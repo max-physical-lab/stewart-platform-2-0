@@ -1,0 +1,628 @@
+warningwarningwarningwarning:: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+::   The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+....                                                                     [100%]
+4 passed in 2.62s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................                                   [100%]
+38 passed in 29.44s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....F.FFFF.FFFFF...........                                               [100%]
+=================================== FAILURES ===================================
+______________ test_a_scripts_own_recording_ends_with_the_script _______________
+
+served = <test_run_replaced.Served object at 0x7f64e9be3e10>
+
+    def test_a_scripts_own_recording_ends_with_the_script(served):
+        _moving(served)
+>       served.live.drive(1, _mode(), recording=realrecord.ServedRecording("routine", "a routine", {}))
+
+tests/test_run_replaced.py:96: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/reallive.py:586: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:75: in start
+    check()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def check() -> None:
+        live.check_install(s, page, work, since)
+        if (why := zerogate.drive_gate(live, installing=True, action=action, rate_deg_s=rate_deg_s)) is not None:
+>           raise refused_for("not run", why)
+E           host.base.refused.Refused: not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment
+
+host/served/realstart.py:45: Refused
+_ test_a_move_alone_ends_there_and_is_told_what_took_its_place[a stream took its place] _
+
+served = <test_run_replaced.Served object at 0x7f64e5929fd0>
+why = 'a stream took its place'
+
+    @pytest.mark.parametrize("why", ["a stream took its place", TRIAL])
+    def test_a_move_alone_ends_there_and_is_told_what_took_its_place(served, why):
+        go = _moving(served)
+        if why == TRIAL:
+            served.trial("one")
+        else:
+>           served.live.drive(1, _mode())
+
+tests/test_run_replaced.py:121: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/reallive.py:586: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:75: in start
+    check()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def check() -> None:
+        live.check_install(s, page, work, since)
+        if (why := zerogate.drive_gate(live, installing=True, action=action, rate_deg_s=rate_deg_s)) is not None:
+>           raise refused_for("not run", why)
+E           host.base.refused.Refused: not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment
+
+host/served/realstart.py:45: Refused
+_ test_a_move_alone_ends_there_and_is_told_what_took_its_place[a balance trial took its place] _
+
+served = <test_run_replaced.Served object at 0x7f64e598d260>
+why = 'a balance trial took its place'
+
+    @pytest.mark.parametrize("why", ["a stream took its place", TRIAL])
+    def test_a_move_alone_ends_there_and_is_told_what_took_its_place(served, why):
+        go = _moving(served)
+        if why == TRIAL:
+>           served.trial("one")
+
+tests/test_run_replaced.py:119: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_run_replaced.py:52: in trial
+    realmodes.start(self.live, 1, {"type": "mode", "mode": "balance"})
+host/served/realmodes.py:200: in start
+    _start(live, page, p, rec, snap, ctx, hold, watch)
+host/served/realmodes.py:245: in _start
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
+host/served/reallive.py:586: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:75: in start
+    check()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def check() -> None:
+        live.check_install(s, page, work, since)
+        if (why := zerogate.drive_gate(live, installing=True, action=action, rate_deg_s=rate_deg_s)) is not None:
+>           raise refused_for("not run", why)
+E           host.base.refused.Refused: not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment
+
+host/served/realstart.py:45: Refused
+_______________ test_a_second_trial_takes_the_tap_from_the_first _______________
+
+served = <test_run_replaced.Served object at 0x7f64e4f18270>
+
+    def test_a_second_trial_takes_the_tap_from_the_first(served):
+        served.trial("one")
+        served.trial("two")
+>       assert served.ends == [("one", "verdict", TRIAL), ("one", "tape", TRIAL)]
+E       AssertionError: assert [('one', 'ver...k its place')] == [('one', 'ver...k its place')]
+E         
+E         At index 0 diff: ('one', 'verdict', 'a balance took its place') != ('one', 'verdict', 'a balance trial took its place')
+E         Use -v to get more diff
+
+tests/test_run_replaced.py:128: AssertionError
+_ test_a_verdict_that_fails_costs_neither_the_tape_nor_the_start_that_took_the_trials_place _
+
+served = <test_run_replaced.Served object at 0x7f64e595f450>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f64e59426d0>
+
+    def test_a_verdict_that_fails_costs_neither_the_tape_nor_the_start_that_took_the_trials_place(served, monkeypatch):
+        """The second trial is installed and drives by then: a start refused would say otherwise."""
+    
+        def broken(job):
+            raise RuntimeError("probe: no thread for the verdict")
+    
+        served.trial("one")
+        monkeypatch.setattr(served.live.trials.finishes, "run", broken)
+        served.trial("two")
+>       assert served.ends == [("one", "tape", TRIAL)]
+E       AssertionError: assert [('one', 'tap...k its place')] == [('one', 'tap...k its place')]
+E         
+E         At index 0 diff: ('one', 'tape', 'a balance took its place') != ('one', 'tape', 'a balance trial took its place')
+E         Use -v to get more diff
+
+tests/test_run_replaced.py:141: AssertionError
+_ test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[the daemon] _
+
+served = <test_run_replaced.Served object at 0x7f64e59f9400>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f64e50e4d50>
+fails = 'the daemon'
+
+    @pytest.mark.parametrize("fails", ["the daemon", "its recording", "its trial"])
+    def test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on(served, monkeypatch, fails):
+        """Before anything of it is in, before its recording is on the tap, or after: the plate holds, no tap is left, and the next recorded trial starts."""
+    
+        def broken(*a, **k):
+            raise RuntimeError("probe: half way")
+    
+        served.trial("one")
+        with monkeypatch.context() as m:
+            where = {
+                "the daemon": (served.live.session.runner.machine, "resume_motion"),
+                "its recording": (realrecord.ServedRecording, "attach"),
+                "its trial": (realmodes, "Trial"),
+            }
+            m.setattr(*where[fails], broken)
+            with pytest.raises(RuntimeError, match="half way"):
+                served.trial("two")
+        why = "its start failed: probe: half way"
+        own = [("two", "tape", why)] if fails == "its trial" else []
+>       assert served.ends == [("one", "verdict", TRIAL), ("one", "tape", TRIAL), *own] and not served.under_lock
+E       AssertionError: assert ([('one', 'ver...k its place')] == [('one', 'ver...k its place')]
+E         
+E         At index 0 diff: ('one', 'verdict', 'a balance took its place') != ('one', 'verdict', 'a balance trial took its place')
+E         Use -v to get more diff)
+
+tests/test_run_replaced.py:175: AssertionError
+_ test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[its recording] _
+
+served = <test_run_replaced.Served object at 0x7f64e59f8d70>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f64fc78aed0>
+fails = 'its recording'
+
+    @pytest.mark.parametrize("fails", ["the daemon", "its recording", "its trial"])
+    def test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on(served, monkeypatch, fails):
+        """Before anything of it is in, before its recording is on the tap, or after: the plate holds, no tap is left, and the next recorded trial starts."""
+    
+        def broken(*a, **k):
+            raise RuntimeError("probe: half way")
+    
+        served.trial("one")
+        with monkeypatch.context() as m:
+            where = {
+                "the daemon": (served.live.session.runner.machine, "resume_motion"),
+                "its recording": (realrecord.ServedRecording, "attach"),
+                "its trial": (realmodes, "Trial"),
+            }
+            m.setattr(*where[fails], broken)
+            with pytest.raises(RuntimeError, match="half way"):
+                served.trial("two")
+        why = "its start failed: probe: half way"
+        own = [("two", "tape", why)] if fails == "its trial" else []
+>       assert served.ends == [("one", "verdict", TRIAL), ("one", "tape", TRIAL), *own] and not served.under_lock
+E       AssertionError: assert ([('one', 'ver...k its place')] == [('one', 'ver...k its place')]
+E         
+E         At index 0 diff: ('one', 'verdict', 'a balance took its place') != ('one', 'verdict', 'a balance trial took its place')
+E         Use -v to get more diff)
+
+tests/test_run_replaced.py:175: AssertionError
+_ test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[its trial] _
+
+served = <test_run_replaced.Served object at 0x7f64e59b1010>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f64e50eb8b0>
+fails = 'its trial'
+
+    @pytest.mark.parametrize("fails", ["the daemon", "its recording", "its trial"])
+    def test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on(served, monkeypatch, fails):
+        """Before anything of it is in, before its recording is on the tap, or after: the plate holds, no tap is left, and the next recorded trial starts."""
+    
+        def broken(*a, **k):
+            raise RuntimeError("probe: half way")
+    
+        served.trial("one")
+        with monkeypatch.context() as m:
+            where = {
+                "the daemon": (served.live.session.runner.machine, "resume_motion"),
+                "its recording": (realrecord.ServedRecording, "attach"),
+                "its trial": (realmodes, "Trial"),
+            }
+            m.setattr(*where[fails], broken)
+            with pytest.raises(RuntimeError, match="half way"):
+                served.trial("two")
+        why = "its start failed: probe: half way"
+        own = [("two", "tape", why)] if fails == "its trial" else []
+>       assert served.ends == [("one", "verdict", TRIAL), ("one", "tape", TRIAL), *own] and not served.under_lock
+E       AssertionError: assert ([('one', 'ver...e: half way')] == [('one', 'ver...e: half way')]
+E         
+E         At index 0 diff: ('one', 'verdict', 'a balance took its place') != ('one', 'verdict', 'a balance trial took its place')
+E         Use -v to get more diff)
+
+tests/test_run_replaced.py:175: AssertionError
+_ test_a_start_that_fails_ends_nothing_of_what_took_the_machine_meanwhile[load_trajectory] _
+
+served = <test_run_replaced.Served object at 0x7f64e4fc3230>
+asked = 'load_trajectory'
+
+    @pytest.mark.parametrize("asked", ["load_trajectory", "start_trajectory"])
+    def test_a_start_that_fails_ends_nothing_of_what_took_the_machine_meanwhile(served, asked):
+        """Two starts at once: the park's path, or its start, is refused because a trial has come in its place."""
+    
+        class Beaten(Answer):
+            def wait(self) -> str:
+                served.trial("one")
+                raise RtRpcRefused("another trajectory came in its place")
+    
+        served.live.session.runner.machine.client.answers[asked] = [Beaten()]
+>       with pytest.raises(ValueError, match="came in its place"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'came in its place'
+E         Actual message: 'not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment'
+
+tests/test_run_replaced.py:192: AssertionError
+_ test_a_start_that_fails_ends_nothing_of_what_took_the_machine_meanwhile[start_trajectory] _
+
+served = <test_run_replaced.Served object at 0x7f64e4dbbd40>
+asked = 'start_trajectory'
+
+    @pytest.mark.parametrize("asked", ["load_trajectory", "start_trajectory"])
+    def test_a_start_that_fails_ends_nothing_of_what_took_the_machine_meanwhile(served, asked):
+        """Two starts at once: the park's path, or its start, is refused because a trial has come in its place."""
+    
+        class Beaten(Answer):
+            def wait(self) -> str:
+                served.trial("one")
+                raise RtRpcRefused("another trajectory came in its place")
+    
+        served.live.session.runner.machine.client.answers[asked] = [Beaten()]
+>       with pytest.raises(ValueError, match="came in its place"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'came in its place'
+E         Actual message: 'not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment'
+
+tests/test_run_replaced.py:192: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced.py::test_a_scripts_own_recording_ends_with_the_script
+FAILED tests/test_run_replaced.py::test_a_move_alone_ends_there_and_is_told_what_took_its_place[a stream took its place]
+FAILED tests/test_run_replaced.py::test_a_move_alone_ends_there_and_is_told_what_took_its_place[a balance trial took its place]
+FAILED tests/test_run_replaced.py::test_a_second_trial_takes_the_tap_from_the_first
+FAILED tests/test_run_replaced.py::test_a_verdict_that_fails_costs_neither_the_tape_nor_the_start_that_took_the_trials_place
+FAILED tests/test_run_replaced.py::test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[the daemon]
+FAILED tests/test_run_replaced.py::test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[its recording]
+FAILED tests/test_run_replaced.py::test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[its trial]
+FAILED tests/test_run_replaced.py::test_a_start_that_fails_ends_nothing_of_what_took_the_machine_meanwhile[load_trajectory]
+FAILED tests/test_run_replaced.py::test_a_start_that_fails_ends_nothing_of_what_took_the_machine_meanwhile[start_trajectory]
+10 failed, 16 passed in 1.88s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..F.F..                                                                      [100%]
+3 passed in 64.63s (0:01:04)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..............................                                           [100%]
+=============================== warnings summary ===============================
+tests/test_rtclient_health.py::test_a_frame_of_the_last_versions_size_ahead_of_the_pong_refuses_the_daemon_and_is_never_read[130-5248]
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-2 (old_daemon)
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_rtclient_health.py", line 541, in old_daemon
+      read_frame(sock)  # until the host closes
+      ~~~~~~~~~~^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/protocol.py", line 296, in read_frame
+      if (hdr := recv_exact(sock, 4)) is None:
+                 ~~~~~~~~~~^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/protocol.py", line 287, in recv_exact
+      if (chunk := sock.recv_into(view[got:])) == 0:
+                   ~~~~~~~~~~~~~~^^^^^^^^^^^^
+  ConnectionResetError: [Errno 104] Connection reset by peer
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+30 passed, 1 warning in 0.97s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..........                                                               [100%]
+10 passed in 1.29s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...                                                                      [100%]
+3 passed in 1.18s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...                                                                       [100%]
+2 passed in 106.02s (0:01:46)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.................                                                       [100%]
+18 passed in 88.51s (0:01:28)
+.................................                                                                        [100%]
+1 passed in 63.08s (0:01:03)
+F                                                                    [100%]
+=================================== FAILURES ===================================
+___ test_a_release_or_mode_idle_sent_while_the_intent_is_saved_sends_nothing ___
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f6624fd2650>
+
+    def test_a_release_or_mode_idle_sent_while_the_intent_is_saved_sends_nothing(monkeypatch):
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                x, me = await _page(c, who="client-x")
+                await until(lambda: hub.lease.holder == me)
+                await enable_on(x, live, 30)
+                sent = _sent(live)
+                real, saving, saved = calhist.append_log, threading.Event(), threading.Event()
+    
+                def slow(path, row):
+                    if row["event"] == "intent":
+                        saving.set()
+                        saved.wait(30)
+                    real(path, row)
+    
+                monkeypatch.setattr(calhist, "append_log", slow)
+                monkeypatch.setattr(jobs, "INTENT_WAIT_S", 30.0)
+                for end, why in (
+                    ({"type": "mode", "mode": "idle"}, "superseded by mode idle"),
+                    ({"type": "power", "action": "release"}, "superseded by release"),
+                ):
+                    saving.clear()
+                    saved.clear()
+                    await x.send_str(json.dumps(_move(Z0 + 4)))
+                    await until(saving.is_set, 90)
+                    watch = live.planning
+                    assert watch is not None
+                    await x.send_str(json.dumps(end))
+                    await until(lambda w=watch: w.stopped, 10)
+                    saved.set()
+                    refused = await next_msg(x, "refused", re="move", timeout=30)
+                    assert refused["message"] == f"not run: {why}"
+                    record = live.jobs.record(refused["job"])
+                    assert (record["status"], record["reason"]) == ("not_sent", f"not run: {why}")
+                await until(lambda: live.session.status().state != "on", 30)  # (the Release itself ran)
+                assert not sent
+                await x.close()
+    
+>       run(go(), 300)
+
+tests/test_move_jobs_emu.py:158: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_move_jobs_emu.py:148: in go
+    await until(lambda w=watch: w.stopped, 10)
+tests/realws.py:162: in until
+    while not pred():
+              ^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+w = Watch(work=<host.safety.certify.Work object at 0x7f66129b6680>, about={'kind': 'move', 'name': 'move', 'move': [0.0, 0...eturned Plan>, at={'stage': "checking the cranks' acceleration", 'percent': 100}, _gen=1, _share=(0.0, 1.0), _peak=100)
+
+>   await until(lambda w=watch: w.stopped, 10)
+                                ^^^^^^^^^
+E   AttributeError: 'Watch' object has no attribute 'stopped'
+
+tests/test_move_jobs_emu.py:148: AttributeError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:55:44.662+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+ERROR    host.served.reallive:jsonlog.py:44 shutdown: the last rows of the job journal may be lost: not done within 2 s
+_ test_the_outcome_says_why_when_the_daemon_refused_the_move_or_a_guard_tripped_on_it _
+
+    def test_the_outcome_says_why_when_the_daemon_refused_the_move_or_a_guard_tripped_on_it():
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                x, me = await _page(c, who="client-x")
+                await until(lambda: hub.lease.holder == me)
+                await enable_on(x, live, 30)
+                client: Any = live.session.runner.machine.client
+                load = client.load_trajectory
+    
+                def refuse(*a, **k):
+                    raise RtRpcRefused("trajectory refused: discontinuous start")
+    
+                client.load_trajectory = refuse
+                await x.send_str(json.dumps(_move(Z0 + 4)))
+                refused = await next_msg(x, "refused", re="move", timeout=90)
+                assert "refused it: trajectory refused: discontinuous start" in refused["message"]
+                assert live.jobs.record(refused["job"])["status"] == "not_sent"
+    
+                # 10 mm in one spacing half way: about 5 deg of crank, where the daemon's guard takes 2 a tick
+                def jump(traj_id, dt, poses, *a, **k):
+                    at = len(poses) // 2
+                    stepped = [[*p[:2], p[2] + 10.0, *p[3:]] for p in poses[at:]]
+                    return load(traj_id, dt, [*poses[:at], *stepped], *a, **k)
+    
+                client.load_trajectory = jump
+                tripped = await _outcome(live, await _moving(x, live, Z0 + 8))
+                assert tripped["outcome"] != "done" and tripped["why"].startswith("guard trip: "), tripped
+                await x.close()
+    
+>       run(go(), 300)
+
+tests/test_move_jobs_emu.py:204: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            x, me = await _page(c, who="client-x")
+            await until(lambda: hub.lease.holder == me)
+            await enable_on(x, live, 30)
+            client: Any = live.session.runner.machine.client
+            load = client.load_trajectory
+    
+            def refuse(*a, **k):
+                raise RtRpcRefused("trajectory refused: discontinuous start")
+    
+            client.load_trajectory = refuse
+            await x.send_str(json.dumps(_move(Z0 + 4)))
+            refused = await next_msg(x, "refused", re="move", timeout=90)
+>           assert "refused it: trajectory refused: discontinuous start" in refused["message"]
+E           AssertionError: assert 'refused it: trajectory refused: discontinuous start' in 'not run: the job journal /tmp/sp2-test-state-fp4np1lb/jobs.jsonl could not save the intent (not done within 1 s): nothing was sent'
+
+tests/test_move_jobs_emu.py:190: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:55:58.657+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+ERROR    host.served.reallive:jsonlog.py:44 shutdown: the last rows of the job journal may be lost: not done within 2 s
+____ test_the_outcome_says_why_when_the_motor_power_was_cut_under_the_move _____
+
+    def test_the_outcome_says_why_when_the_motor_power_was_cut_under_the_move():
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                x, me = await _page(c, who="client-x")
+                await until(lambda: hub.lease.holder == me)
+                job = await _moving(x, live, Z0 + 8)
+                await x.send_str(json.dumps({"type": "power", "action": "motor", "state": "off"}))
+                cut = await _outcome(live, job)
+                # the command's own hold, or the watchdog's when it sees the drives go first
+                assert cut["outcome"] != "done" and cut.get("why"), cut
+                assert cut["why"] == "motor power off" or cut["why"].startswith("because the machine left `on`"), cut
+                await x.close()
+    
+>       run(go(), 300)
+
+tests/test_move_jobs_emu.py:220: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_move_jobs_emu.py:212: in go
+    job = await _moving(x, live, Z0 + 8)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_move_jobs_emu.py:165: in _moving
+    job = (await next_msg(x, "planned", timeout=90))["job"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ws = <tests.realws.Pumped object at 0x7f65f8023110>, kind = 'planned'
+timeout = 90, has = None, answers = None, want = {}
+
+    async def next_msg(ws, kind, timeout=30.0, has=None, answers=None, **want):
+        """The next message of `kind` with these fields (and `has` in its message) on the socket; AssertionError after `timeout` s (aiohttp's own
+        receive timeout does not end a wait for a message that never comes: a test must not hang). `answers`: the command (its type) the message
+        answers: the hub's refusal of it is raised (Refused, with its code), as a client gets it.
+    
+        A failure also says every error and refusal the server sent while we waited (a failed save or a refused command answers with nothing
+        else, #952) and the event loop's longest
+        stall (the hub drops a page whose ping goes unanswered for half of its 10 s HEARTBEAT: a stall that long ends the socket, #758)."""
+        loop = asyncio.get_running_loop()
+        errors: list[str] = []
+        beat = [loop.time(), 0.0]  # the watch's last tick, the longest gap beyond it
+    
+        async def watch():
+            while True:
+                await asyncio.sleep(STALL_TICK)
+                now = loop.time()
+                beat[:] = now, max(beat[1], now - beat[0] - STALL_TICK)
+    
+        def heard() -> str:
+            stall = max(beat[1], loop.time() - beat[0] - STALL_TICK)  # (the watch may not have run since the stall)
+            said = f"; errors heard: {' | '.join(errors[-3:])}" if errors else ""
+            return f"{said}; the event loop's longest stall: {stall:.1f} s"
+    
+        async def read():
+            reason = "no message yet"  # the server's last text message: what it said before the socket ended
+            while True:
+                f = await ws.receive()
+                if (
+                    f.type != aiohttp.WSMsgType.TEXT
+                ):  # a close frame's data is its code (an int): the socket ended before the message came
+                    raise AssertionError(
+                        f"the socket closed (code {f.data}) before {kind} {want or ''}: the server's last message: {reason}{heard()}"
+                    )
+                m = json.loads(f.data)
+                if (
+                    m.get("type") == kind
+                    and all(m.get(k) == v for k, v in want.items())
+                    and (has is None or has in m.get("message", ""))
+                ):
+                    return m
+                if (
+                    m.get("type") == "error" and m.get("fatal") and kind != "error"
+                ):  # the hub stops: no live session (its build failed)
+                    raise AssertionError(f"the server stopped before {kind}: {m.get('message')}")
+                if m.get("type") in ("error", "refused"):
+                    errors.append(_complaint(m, answers))
+                reason = m.get("message", m.get("type"))
+    
+        watching = asyncio.ensure_future(watch())
+        try:
+            return await patient(read(), loaded(timeout))
+        except TimeoutError:
+>           raise AssertionError(f"no {kind} {want or ''}{has or ''} within {loaded(timeout):g} s{heard()}") from None
+E           AssertionError: no planned  within 90 s; errors heard: refused: not run: the job journal /tmp/sp2-test-state-fp4np1lb/jobs.jsonl could not save the intent (not done within 1 s): nothing was sent; the event loop's longest stall: 0.0 s
+
+tests/realws.py:109: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:56:10.783+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_move_jobs_emu.py::test_a_release_or_mode_idle_sent_while_the_intent_is_saved_sends_nothing
+FAILED tests/test_move_jobs_emu.py::test_the_outcome_says_why_when_the_daemon_refused_the_move_or_a_guard_tripped_on_it
+FAILED tests/test_move_jobs_emu.py::test_the_outcome_says_why_when_the_motor_power_was_cut_under_the_move
+3 failed, 2 passed in 155.49s (0:02:35)
+..                                    [100%]
+37 passed in 98.89s (0:01:38)
