@@ -228,6 +228,9 @@ tune-s6 cmd cloud/tune-law tune-s6 export SP2_NO_JOBDESK='cloud session: no jobd
 tune-s7 cmd cloud/tune-law tune-s7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tune/run.py tune 12 goal,fast,push,path,turn,lies,hand,hard $OUT -j 4 $(uv run python tune/lines.py 7 14) > $OUT/log 2>&1
 spc-old cmd cloud/silent-pc-probe spc-old sh tools/probe_loop.sh 0
 spc-wait cmd cloud/silent-pc-probe spc-wait sh tools/probe_loop.sh 1
+sw-a-f cmd cloud/plate-sway sw-a-f uv run python -m evals.balltests F1 F3 --seeds 0-11 -j 4 > "$OUT/r.jsonl" 2> "$OUT/r.err"
+sw-a-gh cmd cloud/plate-sway sw-a-gh uv run python -m evals.balltests G1 G3 H1 H3 --seeds 0-7 -j 4 > "$OUT/r.jsonl" 2> "$OUT/r.err"
+sw-u50-f cmd cloud/plate-sway sw-u50-f uv run python -m evals.balltests F1 F3 --seeds 0-11 -j 4 --ctl u=50 > "$OUT/r.jsonl" 2> "$OUT/r.err"
 tk-a-gh cmd main tk-a-gh uv run python -m evals.balltests G2 G4 G6 H2 H4 H6 --seeds 0-9 -j 4  > $OUT/r.jsonl 2> $OUT/r.err
 tk-b-gh cmd main tk-b-gh uv run python -m evals.balltests G2 G4 G6 H2 H4 H6 --seeds 0-9 -j 4 --kf uneven=150 > $OUT/r.jsonl 2> $OUT/r.err
 tk-c-gh cmd main tk-c-gh uv run python -m evals.balltests G2 G4 G6 H2 H4 H6 --seeds 0-9 -j 4 --kf uneven=150 --ctl u=50 > $OUT/r.jsonl 2> $OUT/r.err
