@@ -1,0 +1,35 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S99 130 passed, 2 warnings in 12.19s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== X01 10 failed, 120 passed, 2 warnings in 12.37s
+LOGgrep E   AssertionError: stopScript held it
+LOGgrep E   AssertionError: stopScript held it
+LOGgrep E   AssertionError: stopScript held it
+LOGgrep E   AssertionError: the mode installed in that window is held
+LOGgrep E   AssertionError: the mode installed in that window is held
+test_a_stop_at_steady_state_holds_the_driving_mode[go]
+test_a_stop_at_steady_state_holds_the_driving_mode[balance]
+test_a_stop_at_steady_state_holds_the_driving_mode[stream]
+test_a_stop_just_after_the_install_holds_the_driving_mode[go]
+test_a_stop_just_after_the_install_holds_the_driving_mode[balance]
+test_a_stop_just_after_the_install_holds_the_driving_mode[stream]
+test_a_stop_holds_a_mode_installed_without_a_trial
+test_a_stop_in_a_starts_last_window_holds_what_was_started[a move]
+test_a_stop_in_a_starts_last_window_holds_what_was_started[a stream]
+test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance
+== X02 5 failed, 125 passed, 2 warnings in 14.49s
+LOGgrep E   AssertionError: the mode installed in that window is held
+LOGgrep E   AssertionError: the mode installed in that window is held
+LOGgrep E   AssertionError: the mode installed in that window is held
+LOGgrep E   AssertionError: the Balance is left installed after the Stop
+LOGgrep E   AssertionError: the script that was installed is held, not left running: []
+test_a_stop_just_after_the_install_holds_the_driving_mode[go]
+test_a_stop_just_after_the_install_holds_the_driving_mode[balance]
+test_a_stop_just_after_the_install_holds_the_driving_mode[stream]
+test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance
+test_a_stop_just_after_a_script_is_installed_holds_it
+== X03 1 failed, 129 passed, 2 warnings in 14.36s
+LOGgrep     assert not _refusals_to(said, 2), "the Stop is a cancel, not refused"
+LOGgrep E   AssertionError: the Stop is a cancel, not refused
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_stop_while_the_balance_mode_is_built_cancels_its_start
