@@ -1,0 +1,11 @@
+==> /tmp/run/sr-lb-04/a.log <==
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+{"ts": "2026-12-25T00:40:35.491+00:00", "level": "INFO", "event": "machine_stop", "logger": "host.rtclient.machine", "msg": "sp2-daemon: stop (connect): the board accepted it: found On at connect; ", "fields": {"cause": "connect", "outcome": "stop"}}
+
+
+==> /tmp/run/sr-lb-04/b.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-ce919a13b282
+sim5-G2-7 True G2 seed 7: passed False 
+sim5-G1-8 True G1 seed 8: passed False 
+sim5-G2-8 True G2 seed 8: passed False 

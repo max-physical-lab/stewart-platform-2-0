@@ -1,0 +1,25 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-ce919a13b282
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/simreal.py", line 59, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/lab/simreal.py", line 28, in main
+    with Hub(free_port(), a.scale, ("--truth-ball", a.ball)) as hub:
+         ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/agentbench/hub.py", line 161, in __enter__
+    return self.start()
+           ~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/agentbench/hub.py", line 82, in start
+    self._wait_up()
+    ~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/agentbench/hub.py", line 99, in _wait_up
+    raise TimeoutError(
+        f"no answer from the hub within {START_S:g} s: {(self.state_dir / 'hub.log').read_text()[-600:]}"
+    )
+TimeoutError: no answer from the hub within 120 s: 40:15.008+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+{"ts": "2026-12-25T00:40:35.491+00:00", "level": "INFO", "event": "machine_stop", "logger": "host.rtclient.machine", "msg": "sp2-daemon: stop (connect): the board accepted it: found On at connect; ", "fields": {"cause": "connect", "outcome": "stop"}}
+
