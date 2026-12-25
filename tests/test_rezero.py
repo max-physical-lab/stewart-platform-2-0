@@ -242,9 +242,7 @@ def test_a_failed_commit_rolls_the_origin_back(s, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("took", [True, False])
-def test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile(
-    s, tmp_path, monkeypatch, took
-):
+def test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile(s, tmp_path, monkeypatch, took):
     """The ORIGIN's answer never comes (took: the board carried it out, its answer was lost on the way back; not took: it never
     landed): the journal stays open naming the new config, Enable is held, the file is unchanged — and reconcile at the next open
     settles it by what the board reports (committed when it holds the new frame, aborted when it holds the file's)."""
@@ -276,9 +274,7 @@ def test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile(
     assert C.load(path).turns == file_calib.turns  # the file took nothing
     if took:  # the newest STATUS naming the new config reaches the host before reconcile judges by it
         pend = doc["pending"]
-        new_crc = replace(
-            file_calib, turns=tuple(pend["new"]["turns"]), zero=tuple(pend["new"]["zero"])
-        ).config().crc
+        new_crc = replace(file_calib, turns=tuple(pend["new"]["turns"]), zero=tuple(pend["new"]["zero"])).config().crc
         deadline = time.monotonic() + 3.0
         while time.monotonic() < deadline and (s.machine.msg is None or s.machine.msg.cfg != new_crc):
             time.sleep(0.05)

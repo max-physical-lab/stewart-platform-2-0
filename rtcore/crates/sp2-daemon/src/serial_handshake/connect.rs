@@ -224,11 +224,14 @@ mod tests {
                     }
                     if heard && let Some(state) = after {
                         seq = seq.wrapping_add(1);
-                        put(&status(seq, if stops.load(Ordering::Relaxed) > 0 {
-                            BoardState::Stopped
-                        } else {
-                            state
-                        }));
+                        put(&status(
+                            seq,
+                            if stops.load(Ordering::Relaxed) > 0 {
+                                BoardState::Stopped
+                            } else {
+                                state
+                            },
+                        ));
                     }
                 }
             })
@@ -262,19 +265,13 @@ mod tests {
             stops, 1,
             "the board is On after the probe's answer: the startup stop must be written once"
         );
-        assert_eq!(
-            got.expect("the handshake").board_state,
-            BoardState::Stopped
-        );
+        assert_eq!(got.expect("the handshake").board_state, BoardState::Stopped);
         let (stops, got) = old_first_then_after(BoardState::On, Some(BoardState::Stopped));
         assert_eq!(
             stops, 0,
             "the board is Stopped after the probe's answer: no startup stop"
         );
-        assert_eq!(
-            got.expect("the handshake").board_state,
-            BoardState::Stopped
-        );
+        assert_eq!(got.expect("the handshake").board_state, BoardState::Stopped);
         let (_, got) = old_first_then_after(BoardState::Off, None);
         assert_eq!(
             got.expect_err("no STATUS after the probe's answer"),
