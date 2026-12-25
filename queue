@@ -18,7 +18,11 @@ t28g-7 cmd train-1228 t28g-7 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
-fwb-1 cmd enable-proof fwb341 sh tools/fw-build.sh > $OUT/fw 2>&1; r=$?; grep -E "warning:|error|RAM:|Flash:|SUCCESS|FAILED|production" $OUT/fw | tail -30; exit $r
+m341-c cmd enable-proof-mutants m341-c uv run --frozen python probe4/mut_prove.py c
+m341-e0 cmd enable-proof-mutants m341-e0 uv run --frozen python probe4/mut_prove.py emu 0/2
+m341-e1 cmd enable-proof-mutants m341-e1 uv run --frozen python probe4/mut_prove.py emu 1/2
+m341-h0 cmd enable-proof-mutants m341-h0 npm run -s delivery > $OUT/delivery 2>&1; uv run --frozen python probe4/mut_prove.py host 0/2
+m341-h1 cmd enable-proof-mutants m341-h1 npm run -s delivery > $OUT/delivery 2>&1; uv run --frozen python probe4/mut_prove.py host 1/2
 heldrev-n1 cmd cloud/heldrev heldrev-n1 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 1/3
 heldrev-n2 cmd cloud/heldrev heldrev-n2 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 2/3
 heldrev-n3 cmd cloud/heldrev heldrev-n3 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 3/3
@@ -254,6 +258,7 @@ hb-hm-rand-f cmd cloud/law-held-b-hm hb-hm-rand-f export SP2_NO_JOBDESK='cloud s
 hb-hl-tennis-a cmd cloud/law-held-b-hl hb-hl-tennis-a export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 0-19 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-hl-tennis-b cmd cloud/law-held-b-hl hb-hl-tennis-b export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 20-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-hl-tennis-f cmd cloud/law-held-b-hl hb-hl-tennis-f export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F 0-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-hl-rand-a cmd cloud/law-held-b-hl hb-hl-rand-a export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 0-19 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hbe-v7 cmd cloud/hbe-u7 hbe-v7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py gapm,gap,hold tennis 0.5,1.0 400-459 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1; uv run python probes/ballclass.py F1,F3,F5 30-33 --usual --level 1.0 -j 4 -o $OUT/k.jsonl >> $OUT/table.txt 2>&1
 hbe-v4 cmd cloud/hbe-u4 hbe-v4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py gapm,gap,hold tennis 0.5,1.0 400-459 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1; uv run python probes/ballclass.py F1,F3,F5 30-33 --usual --level 1.0 -j 4 -o $OUT/k.jsonl >> $OUT/table.txt 2>&1
 hbe-vm cmd cloud/hbe-um hbe-vm export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py gapm,gap,hold tennis 0.5,1.0 400-459 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1; uv run python probes/ballclass.py F1,F3,F5 30-33 --usual --level 1.0 -j 4 -o $OUT/k.jsonl >> $OUT/table.txt 2>&1
@@ -904,6 +909,7 @@ pb-H6-tennis cmd cloud/push-before pb-H6-tennis export SP2_NO_JOBDESK='cloud ses
 lp-a cmd lint-prof lp-a sh lintprof.sh cold1 pyc1 again
 lp-b cmd lint-prof lp-b sh lintprof.sh pyc2 again cold2
 mf-mut1 cmd mac-free-proof mf-mut1 uv run --frozen python mut8.py
+fwb-1 cmd enable-proof fwb341 sh tools/fw-build.sh > $OUT/fw 2>&1; r=$?; grep -E "warning:|error|RAM:|Flash:|SUCCESS|FAILED|production" $OUT/fw | tail -30; exit $r
 tsw-lc3 cmd cloud/probe-legcheck tsw-lc3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; LEGCHECK_SECS=90 uv run python -m pytest -q -s tests/test_probe_legcheck.py -k sound
 tsw-lc2 cmd cloud/probe-legcheck tsw-lc2 sh tools/test-one.sh tests/test_probe_legcheck.py -s
 tsw-lc1 cmd cloud/probe-legcheck tsw-lc1 sh tools/test-one.sh tests/test_probe_legcheck.py -s
@@ -1436,8 +1442,3 @@ h1-kw cmd cloud/health-lab h1-kw bash lab/run.sh 200 4 3 none tests/test_keeper_
 h1-tap cmd cloud/health-lab h1-tap bash lab/run.sh 200 4 2 tap tests/test_session_rec.py -k powered_time
 bt-reda cmd ball-give bt-reda export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo tests/test_balance_plant.py tests/test_balance_target.py tests/test_ballplay.py tests/test_balltest_emu.py | tr ' ' '\n' | grep . | xargs -P4 -I{} sh -c 'sh tools/test-one.sh {} > $OUT/$(basename {}).txt 2>&1; echo $? {} >> $OUT/rc.txt'; npm run lint > $OUT/lint.txt 2>&1; echo $? lint >> $OUT/rc.txt
 pv1-ev1b cmd cloud/pv1-probe pv1-ev1b export PYTHONPATH=.:pv1; (uv run python pv1/p3.py carried,left; uv run python pv1/p4.py leantime) > $OUT/out.txt 2>&1; cat $OUT/out.txt
-m341-c cmd enable-proof-mutants m341-c uv run --frozen python probe4/mut_prove.py c
-m341-e0 cmd enable-proof-mutants m341-e0 uv run --frozen python probe4/mut_prove.py emu 0/2
-m341-e1 cmd enable-proof-mutants m341-e1 uv run --frozen python probe4/mut_prove.py emu 1/2
-m341-h0 cmd enable-proof-mutants m341-h0 npm run -s delivery > $OUT/delivery 2>&1; uv run --frozen python probe4/mut_prove.py host 0/2
-m341-h1 cmd enable-proof-mutants m341-h1 npm run -s delivery > $OUT/delivery 2>&1; uv run --frozen python probe4/mut_prove.py host 1/2
