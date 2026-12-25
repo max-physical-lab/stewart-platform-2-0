@@ -89,6 +89,7 @@ ct2-t2 cmd cloud/read-ct2 ct2-t2 sh review/ct2/run.sh test G1,G3 1
 ct2-t3 cmd cloud/read-ct2 ct2-t3 sh review/ct2/run.sh test H1,F1 1
 ct2-n0 cmd cloud/read-ct2 ct2-n0 sh review/ct2/run.sh nudge golf@40,-10 golf@-50,30
 ct2-n1 cmd cloud/read-ct2 ct2-n1 sh review/ct2/run.sh late golf@30,-20 pingpong@-40,20
+ct2-n2 cmd cloud/read-ct2 ct2-n2 sh review/ct2/run.sh late golf@30,-20 pingpong@-40,20
 ct-blind cmd chain-turn-search ct-blind cp review/tube.count.rs rtcore/crates/sp2-core/src/engine/tube.rs; for f in ballfast balljump; do sh review/judge.sh here adv $f 0 3000 > $OUT/$f.txt; echo $f taken $(grep -c TAKEN $OUT/$f.txt) blind $(grep -c BLIND $OUT/$f.txt); grep -v TAKEN $OUT/$f.txt | grep -v BLIND | grep -E '^==|^tripped|OFF what'; rm $OUT/$f.txt; done
 ct-fam cmd chain-turn-search ct-fam for f in balljump nudge take ends; do for s in ee845e625 9dbb15a16; do sh review/judge.sh $s adv $f 0 1500; done; done
 ct-old cmd chain-turn-search ct-old env HI=0.00125 sh review/cbm/cbm.sh 9dbb15a16 hunt chain 120 21; env HI=0.00125 sh review/cbm/cbm.sh ee845e625 hunt chain 120 21
