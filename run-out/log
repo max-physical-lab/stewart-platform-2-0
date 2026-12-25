@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok   power waits as before for an Enable: rc=1
+     FAILED tests/test_client_power_wait.py::test_an_enable_is_waited_for_as_long_as_the_board_may_take
+     1 failed, 9 passed in 17.33s
+     1 failed, 9 passed in 17.33s
+ok   the texts name another distance: rc=1
+     FAILED tests/test_enable_proof_emu.py::test_the_words_say_how_far_the_plate_goes
+     1 failed, 3 passed in 34.05s
+     1 failed, 3 passed in 34.05s
+ok   Calibrate waits a new fault out: rc=1
+     FAILED tests/test_recalibrate.py::test_an_enable_that_ends_in_a_fault_ends_the_job_with_the_boards_words[fault]
+     FAILED tests/test_recalibrate.py::test_an_enable_that_ends_in_a_fault_ends_the_job_with_the_boards_words[off]
+     2 failed, 34 passed in 127.12s (0:02:07)
+     2 failed, 34 passed in 127.12s (0:02:07)
+ok   one phase: the kernel's torque is full: rc=1
+     FAILED tests/test_bank.py::test_bank_matches_drive_clocked[1] - AssertionErro...
+     FAILED tests/test_bank.py::test_bank_matches_drive_clocked[2] - AssertionErro...
+     FAILED tests/test_bank.py::test_bank_matches_drive_lumped_and_mixed[3] - Asse...
+     5 failed, 18 passed in 13.23s
+4 cases, not as they must be: 0
