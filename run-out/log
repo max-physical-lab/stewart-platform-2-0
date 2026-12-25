@@ -1,0 +1,39 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S42 7 failed, 85 passed in 21.37s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+test_nothing_a_command_does_comes_after_a_stop[stream]
+test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_hold_ran_out-the hold on the benc
+test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[stream]
+test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[stream]
+== S43 6 failed, 86 passed in 21.89s
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_hold_ran_out-the hold on the ben
+test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_hold_ran_out-the hold on the ben
+test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[balance]
+test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[balance]
+== S47 6 failed, 86 passed in 21.57s
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+test_what_ends_a_start_before_its_install_installs_nothing[script-certified-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[script-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[script-not begun-_hold_ran_out-the hold on the benc
+test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[script]
+test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[script]
+test_what_ends_a_start_before_its_install_installs_nothing[script-certified-_idles-superseded by mode idle]
+== S48 92 passed in 21.89s
