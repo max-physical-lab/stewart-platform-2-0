@@ -11,7 +11,7 @@ M = {
     8: ("host/served/recalibrate.py", "lambda: rec._heard is None and rec.ticks() > 0,", "lambda: True,"),
     9: ("host/served/recalibrate.py", "if cfg is None and not simulated:", "if False:"),
 }
-tests = sys.argv[1].split(",")
+tests = [sys.argv[1]]
 for i in map(int, sys.argv[2:]):
     f, a, b = M[i]
     p = pathlib.Path(f)
@@ -22,7 +22,7 @@ for i in map(int, sys.argv[2:]):
     try:
         rc = 0
         for t in tests:
-            r = subprocess.run(["sh", "tools/test-one.sh", t], capture_output=True, text=True, timeout=280)
+            r = subprocess.run(["sh", "tools/test-one.sh", t, "-k", "level"], capture_output=True, text=True, timeout=280)
             out.append(r.stdout[-1500:] + r.stderr[-800:])
             rc = rc or r.returncode
     finally:
