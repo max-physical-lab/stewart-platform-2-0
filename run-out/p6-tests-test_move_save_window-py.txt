@@ -1,0 +1,40 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....................F..........                                         [100%]
+=================================== FAILURES ===================================
+_ test_a_move_the_daemon_refuses_is_told_to_its_page_with_its_job_and_no_job_is_left_running[start_trajectory-ended-dropped] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ff3a71dadd0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-454/test_a_move_the_daemon_refuses1')
+refused_at = 'start_trajectory', status = 'ended', outcome = 'dropped'
+
+    @pytest.mark.parametrize(
+        ("refused_at", "status", "outcome"),
+        [("load_trajectory", "not_sent", None), ("start_trajectory", "ended", "dropped")],
+    )
+    def test_a_move_the_daemon_refuses_is_told_to_its_page_with_its_job_and_no_job_is_left_running(
+        monkeypatch, tmp_path, refused_at, status, outcome
+    ):
+        live, told = _hub(monkeypatch, tmp_path)
+        live.session.runner.machine.client.answers[refused_at] = [Answer(RtRpcRefused("the pose is lost"))]
+>       refused = refused_move(live, told)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_move_save_window.py:268: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+live = <host.served.reallive.RealLive object at 0x7ff3a5d674d0>
+told = [{'type': 'planned', 'to': 1, 'T': 1.0, 'Tmin': 1.0, ...}]
+
+    def refused_move(live, told) -> dict:
+        """The refusal the page hears of a Move that ran as the command queue runs it: under the lease it was sent with."""
+        msg = {"type": "move", "target": [0, 0, 33.5, 0, 0, 0], "speed": 0.5}
+        leasing.stamp(live, msg, 1)
+>       assert live.run_command(1, msg) is not None
+E       AssertionError: assert None is not None
+E        +  where None = run_command(1, {'type': 'move', 'target': [0, 0, 33.5, 0, 0, 0], 'speed': 0.5})
+E        +    where run_command = <host.served.reallive.RealLive object at 0x7ff3a5d674d0>.run_command
+
+tests/test_move_jobs.py:93: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_move_save_window.py::test_a_move_the_daemon_refuses_is_told_to_its_page_with_its_job_and_no_job_is_left_running[start_trajectory-ended-dropped]
+1 failed, 31 passed in 1.72s

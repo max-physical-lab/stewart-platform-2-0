@@ -1,0 +1,237 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..........................F.F.F.F..........................FFFF...       [100%]
+=================================== FAILURES ===================================
+_ test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[script-while the daemon is made ready] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ff9041f7850>
+which = 'script', when = 'while the daemon is made ready'
+
+    @pytest.mark.parametrize("when", ["at its last certification", "while the daemon is made ready"])
+    @pytest.mark.parametrize("which", STARTS)
+    def test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install(monkeypatch, which, when):
+        """The Stop is counted as it is admitted and frees the command thread when it runs: the install may come in between. So may a whole Stop while the start
+        has the daemon take its path, with no lock held: what the daemon is told to start would drive after that Stop."""
+    
+        def counted(live_):
+            live_.stops.epoch += 1
+    
+        certified = when == "at its last certification"
+        live, start, installed = start_with(monkeypatch, which, counted if certified else lambda live_: None)
+        if not certified:
+            live.session.runner.machine.resume_motion = lambda cone=None: counted(live)
+>       with pytest.raises(ValueError, match="a Stop came"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_real_stop_epoch.py:379: Failed
+_ test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[move-while the daemon is made ready] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ff9040f5c50>
+which = 'move', when = 'while the daemon is made ready'
+
+    @pytest.mark.parametrize("when", ["at its last certification", "while the daemon is made ready"])
+    @pytest.mark.parametrize("which", STARTS)
+    def test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install(monkeypatch, which, when):
+        """The Stop is counted as it is admitted and frees the command thread when it runs: the install may come in between. So may a whole Stop while the start
+        has the daemon take its path, with no lock held: what the daemon is told to start would drive after that Stop."""
+    
+        def counted(live_):
+            live_.stops.epoch += 1
+    
+        certified = when == "at its last certification"
+        live, start, installed = start_with(monkeypatch, which, counted if certified else lambda live_: None)
+        if not certified:
+            live.session.runner.machine.resume_motion = lambda cone=None: counted(live)
+>       with pytest.raises(ValueError, match="a Stop came"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_real_stop_epoch.py:379: Failed
+_ test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[stream-while the daemon is made ready] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ff9040f6ac0>
+which = 'stream', when = 'while the daemon is made ready'
+
+    @pytest.mark.parametrize("when", ["at its last certification", "while the daemon is made ready"])
+    @pytest.mark.parametrize("which", STARTS)
+    def test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install(monkeypatch, which, when):
+        """The Stop is counted as it is admitted and frees the command thread when it runs: the install may come in between. So may a whole Stop while the start
+        has the daemon take its path, with no lock held: what the daemon is told to start would drive after that Stop."""
+    
+        def counted(live_):
+            live_.stops.epoch += 1
+    
+        certified = when == "at its last certification"
+        live, start, installed = start_with(monkeypatch, which, counted if certified else lambda live_: None)
+        if not certified:
+            live.session.runner.machine.resume_motion = lambda cone=None: counted(live)
+>       with pytest.raises(ValueError, match="a Stop came"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_real_stop_epoch.py:379: Failed
+_ test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[balance-while the daemon is made ready] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ff9040f5a20>
+which = 'balance', when = 'while the daemon is made ready'
+
+    @pytest.mark.parametrize("when", ["at its last certification", "while the daemon is made ready"])
+    @pytest.mark.parametrize("which", STARTS)
+    def test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install(monkeypatch, which, when):
+        """The Stop is counted as it is admitted and frees the command thread when it runs: the install may come in between. So may a whole Stop while the start
+        has the daemon take its path, with no lock held: what the daemon is told to start would drive after that Stop."""
+    
+        def counted(live_):
+            live_.stops.epoch += 1
+    
+        certified = when == "at its last certification"
+        live, start, installed = start_with(monkeypatch, which, counted if certified else lambda live_: None)
+        if not certified:
+            live.session.runner.machine.resume_motion = lambda cone=None: counted(live)
+>       with pytest.raises(ValueError, match="a Stop came"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_real_stop_epoch.py:379: Failed
+_ test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[script] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ff8ef7386e0>
+which = 'script'
+
+    @pytest.mark.parametrize("which", STARTS)
+    def test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint(
+        monkeypatch, which
+    ):
+        """The setpoint comes to rest within the wait: a start that read it before was refused by its own install. The look again under the lock, where the
+        tick that mirrors the setpoint cannot run, waits for nothing."""
+        live, start, installed = start_with(monkeypatch, which, lambda live_: None)
+        session, asked = live.session, []
+    
+        def require_on(planning=False, settle=False, still=None):
+            locked = _held_by_a_thread(session.runner.lock)
+            asked.append((locked, settle, still is not None))
+            if still is not None:
+                session.host.setpoint = HOME + np.r_[0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+    
+        session.require_on = require_on
+        session.plan_start = lambda: session.host.setpoint.copy()
+        start()
+        assert not isinstance(session.host.mode, Hold) and (which != "balance" or len(installed) == 1), (
+            "the start is installed"
+        )
+>       assert asked == [(False, True, True), (True, False, False), (True, False, False)]
+E       assert [(False, True...False, False)] == [(False, True...False, False)]
+E         
+E         Right contains one more item: (True, False, False)
+E         Use -v to get more diff
+
+tests/test_real_stop_epoch.py:514: AssertionError
+_ test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[move] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ff90406e970>
+which = 'move'
+
+    @pytest.mark.parametrize("which", STARTS)
+    def test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint(
+        monkeypatch, which
+    ):
+        """The setpoint comes to rest within the wait: a start that read it before was refused by its own install. The look again under the lock, where the
+        tick that mirrors the setpoint cannot run, waits for nothing."""
+        live, start, installed = start_with(monkeypatch, which, lambda live_: None)
+        session, asked = live.session, []
+    
+        def require_on(planning=False, settle=False, still=None):
+            locked = _held_by_a_thread(session.runner.lock)
+            asked.append((locked, settle, still is not None))
+            if still is not None:
+                session.host.setpoint = HOME + np.r_[0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+    
+        session.require_on = require_on
+        session.plan_start = lambda: session.host.setpoint.copy()
+        start()
+        assert not isinstance(session.host.mode, Hold) and (which != "balance" or len(installed) == 1), (
+            "the start is installed"
+        )
+>       assert asked == [(False, True, True), (True, False, False), (True, False, False)]
+E       assert [(False, True...False, False)] == [(False, True...False, False)]
+E         
+E         Right contains one more item: (True, False, False)
+E         Use -v to get more diff
+
+tests/test_real_stop_epoch.py:514: AssertionError
+_ test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[stream] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ff904091940>
+which = 'stream'
+
+    @pytest.mark.parametrize("which", STARTS)
+    def test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint(
+        monkeypatch, which
+    ):
+        """The setpoint comes to rest within the wait: a start that read it before was refused by its own install. The look again under the lock, where the
+        tick that mirrors the setpoint cannot run, waits for nothing."""
+        live, start, installed = start_with(monkeypatch, which, lambda live_: None)
+        session, asked = live.session, []
+    
+        def require_on(planning=False, settle=False, still=None):
+            locked = _held_by_a_thread(session.runner.lock)
+            asked.append((locked, settle, still is not None))
+            if still is not None:
+                session.host.setpoint = HOME + np.r_[0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+    
+        session.require_on = require_on
+        session.plan_start = lambda: session.host.setpoint.copy()
+        start()
+        assert not isinstance(session.host.mode, Hold) and (which != "balance" or len(installed) == 1), (
+            "the start is installed"
+        )
+>       assert asked == [(False, True, True), (True, False, False), (True, False, False)]
+E       assert [(False, True...False, False)] == [(False, True...False, False)]
+E         
+E         Right contains one more item: (True, False, False)
+E         Use -v to get more diff
+
+tests/test_real_stop_epoch.py:514: AssertionError
+_ test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[balance] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ff9040f7540>
+which = 'balance'
+
+    @pytest.mark.parametrize("which", STARTS)
+    def test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint(
+        monkeypatch, which
+    ):
+        """The setpoint comes to rest within the wait: a start that read it before was refused by its own install. The look again under the lock, where the
+        tick that mirrors the setpoint cannot run, waits for nothing."""
+        live, start, installed = start_with(monkeypatch, which, lambda live_: None)
+        session, asked = live.session, []
+    
+        def require_on(planning=False, settle=False, still=None):
+            locked = _held_by_a_thread(session.runner.lock)
+            asked.append((locked, settle, still is not None))
+            if still is not None:
+                session.host.setpoint = HOME + np.r_[0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+    
+        session.require_on = require_on
+        session.plan_start = lambda: session.host.setpoint.copy()
+        start()
+        assert not isinstance(session.host.mode, Hold) and (which != "balance" or len(installed) == 1), (
+            "the start is installed"
+        )
+>       assert asked == [(False, True, True), (True, False, False), (True, False, False)]
+E       assert [(False, True...False, False)] == [(False, True...False, False)]
+E         
+E         Right contains one more item: (True, False, False)
+E         Use -v to get more diff
+
+tests/test_real_stop_epoch.py:514: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_real_stop_epoch.py::test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[script-while the daemon is made ready]
+FAILED tests/test_real_stop_epoch.py::test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[move-while the daemon is made ready]
+FAILED tests/test_real_stop_epoch.py::test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[stream-while the daemon is made ready]
+FAILED tests/test_real_stop_epoch.py::test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[balance-while the daemon is made ready]
+FAILED tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[script]
+FAILED tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[move]
+FAILED tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[stream]
+FAILED tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[balance]
+8 failed, 58 passed in 8.41s
