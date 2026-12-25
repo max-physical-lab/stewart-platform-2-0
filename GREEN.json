@@ -1,0 +1,723 @@
+{
+ "base": "ec756386eadac8614904e5f9b6d599746f319986",
+ "by": "vm-929794",
+ "commit": "6ae49085d898e5daba06f9ae6c4a0b675aa8514b",
+ "ended": 1798171260,
+ "parts": [
+  {
+   "all": "245367aa3bec49ed",
+   "file": "tests/test_sense_emu.py",
+   "peak": 1070,
+   "rc": 0,
+   "red": [],
+   "s": 20.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sense_emu.py::test_sense_reads_the_tilt_while_another_client_drives_and_starts_no_stream": [
+     17.76
+    ]
+   }
+  },
+  {
+   "all": "2da2b2a4e9a6290a",
+   "file": "tests/test_ident_suite.py",
+   "peak": 754,
+   "rc": 0,
+   "red": [],
+   "s": 30.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ident_suite.py::test_a_case_limit_holds_for_its_case_only": [
+     0.0
+    ],
+    "tests/test_ident_suite.py::test_a_machine_agrees_with_itself_and_not_with_a_slower_drive": [
+     25.72
+    ],
+    "tests/test_ident_suite.py::test_a_perturbation_of_no_parameter_is_refused": [
+     0.01
+    ],
+    "tests/test_ident_suite.py::test_balance_metrics_read_a_log": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "6a4cfbc528cfde02",
+   "file": "tests/test_client_ladder.py",
+   "peak": 1054,
+   "rc": 0,
+   "red": [],
+   "s": 13.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_client_ladder.py::test_ladder_says_which_stages_passed": [
+     10.8
+    ]
+   }
+  },
+  {
+   "all": "c4c5f1a7071b5ff1",
+   "file": "tests/test_camera_hold.py",
+   "peak": 292,
+   "rc": 0,
+   "red": [],
+   "s": 7.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camera_hold.py::test_a_camd_that_goes_while_held_is_the_cameras_fault": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_camera_that_is_always_open_is_held_for_nothing": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_a_closed_session_keeps_no_look_and_no_subscription": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_hold_is_released_once_however_many_ends_say_so": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_hold_that_ends_the_trial_releases_the_camera": [
+     0.55
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[None]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first1]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first2]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_the_last_one_lets_go_gets_a_camera": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_lazy_sensor_holds_no_subscription_at_rest": [
+     0.12
+    ],
+    "tests/test_camera_hold.py::test_a_release_while_it_opens_leaves_nothing_open": [
+     0.42
+    ],
+    "tests/test_camera_hold.py::test_a_stopped_sensor_is_not_opened_again": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_acquire_does_not_wait_for_camd": [
+     0.41
+    ],
+    "tests/test_camera_hold.py::test_acquire_opens_it_and_release_closes_it_and_again": [
+     0.03
+    ],
+    "tests/test_camera_hold.py::test_an_open_that_fails_says_why_and_is_no_fault": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_camd_sees_a_subscriber_leave_at_once_with_nothing_on_the_line": [
+     0.02
+    ],
+    "tests/test_camera_hold.py::test_the_readiness_sees_idle_opening_and_live": [
+     0.4
+    ],
+    "tests/test_camera_hold.py::test_the_ready_wait_covers_camds_answer_and_a_first_frame": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_the_subscription_lasts_until_the_last_holder_lets_go": [
+     0.12
+    ],
+    "tests/test_camera_hold.py::test_wait_ready_says_why_it_is_not": [
+     0.11
+    ]
+   }
+  },
+  {
+   "all": "fc6d4639ade7e7b2",
+   "file": "tests/test_impact_step.py",
+   "peak": 402,
+   "rc": 0,
+   "red": [],
+   "s": 14.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_impact_step.py::test_a_rehit_inside_the_latch_cannot_fire_the_event_twice": [
+     0.27
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[0]": [
+     1.55
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[1]": [
+     1.52
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[2]": [
+     1.36
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[3]": [
+     1.65
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[4]": [
+     1.79
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[5]": [
+     1.87
+    ],
+    "tests/test_impact_step.py::test_python_step_and_kernel_agree_through_an_impact": [
+     2.1
+    ],
+    "tests/test_impact_step.py::test_the_macro_keeps_the_reaction_on_the_plate_through_its_bookkeeping": [
+     0.53
+    ]
+   }
+  },
+  {
+   "all": "c696f90a70fd8be1",
+   "file": "tests/control_readiness_fresh.test.mjs",
+   "peak": 87,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_readiness_fresh.test.mjs::1 hello with the power off locks Balance with the host's words (the page's own gate is open)": [
+     0
+    ],
+    "tests/control_readiness_fresh.test.mjs::2 a pushed readiness after the power comes on unlocks Balance, with no reload": [
+     0
+    ],
+    "tests/control_readiness_fresh.test.mjs::3 an older document never replaces a newer one; an equal revision (a repeat) is taken": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "25d9baa37851a5bf",
+   "file": "tests/test_live_session_fresh.py",
+   "peak": 512,
+   "rc": 0,
+   "red": [],
+   "s": 4.7,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.39
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_live_session_fresh.py::test_a_stale_delivery_fails_the_test_with_the_judges_words": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_live_session_fresh.py::test_every_test_file_that_builds_a_live_session_asks_for_a_fresh_delivery_first": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_live_session_fresh.py::test_page_contract_on_a_stale_delivery_json_fails_in_seconds_not_minutes": [
+     3.03,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "73ffb7b863593534",
+   "file": "tests/test_host_server.py",
+   "peak": 337,
+   "rc": 0,
+   "red": [],
+   "s": 3.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_host_server.py::test_every_page_is_stamped_with_the_build_the_host_answers_and_is_never_taken_from_a_cache": [
+     0.41
+    ],
+    "tests/test_host_server.py::test_every_request_is_guarded_the_pages_files_and_runs_too": [
+     0.02
+    ],
+    "tests/test_host_server.py::test_pages_files_are_gzipped_and_decode_to_the_file_itself": [
+     0.08
+    ]
+   }
+  },
+  {
+   "all": "ba025a5bb48582e3",
+   "file": "tests/test_machsel_rig.py",
+   "peak": 311,
+   "rc": 0,
+   "red": [],
+   "s": 2.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_machsel_rig.py::test_crank_rig_is_refused_by_name_at_start": [
+     0.0
+    ],
+    "tests/test_machsel_rig.py::test_platform_is_the_default_and_only_named_rig": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "b66f32945733b6ca",
+   "file": "tests/test_real_emu.py",
+   "peak": 1214,
+   "rc": 0,
+   "red": [],
+   "s": 52.0,
+   "shared": {
+    "booted": 14.23,
+    "cold": 3.6
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_real_emu.py::test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes": [
+     4.97,
+     "cold"
+    ],
+    "tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash": [
+     26.18,
+     "booted"
+    ]
+   }
+  },
+  {
+   "all": "bc59353941e529da",
+   "file": "tests/control_move.test.mjs",
+   "peak": 116,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_move.test.mjs::1 Go sends the target at once: whether the way is clear is the host's to say, and its refusal is on the line": [
+     0.01
+    ],
+    "tests/control_move.test.mjs::2 not connected is said, not sent": [
+     0
+    ],
+    "tests/control_move.test.mjs::3 this page's Go: planned, moving N %, then Arrived (a move shorter than a frame is arrived too)": [
+     0
+    ],
+    "tests/control_move.test.mjs::4 another page's move is shown while it moves and leaves the line empty when it ends, never \"Arrived\"": [
+     0
+    ],
+    "tests/control_move.test.mjs::5 a move being certified and planned is shown by stage, and its end does not read as an arrival": [
+     0
+    ],
+    "tests/control_move.test.mjs::6 a Go refused, a mode change: the line and the plan are cleared": [
+     0
+    ],
+    "tests/control_move.test.mjs::7 Go before the sliders' latest pose is decided waits for it and goes to it, not to the target before it": [
+     0
+    ],
+    "tests/control_move.test.mjs::8 Escape drops a Go waiting for the sliders' decision": [
+     0
+    ],
+    "tests/control_move.test.mjs::9 the speed slider carries its tooltip (retitle) from the start and through a drag; the readout follows the drag": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "5c6824350b3dbd0b",
+   "file": "tests/test_agentbench_rules.py",
+   "peak": 264,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_agentbench_rules.py::test_a_command_that_keeps_the_rules_breaks_nothing[cat > p.json <<'EOF'\\n{\"a\": 1}\\nEOF\\nsp() { uv run python -m host.client --hub emu:9306 \"$@\"; }; sp x &> /dev/null]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_keeps_the_rules_breaks_nothing[cd /tmp && uv run python -m host.client --hub emu:9306 verbs | head -50]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_keeps_the_rules_breaks_nothing[for i in 1 2; do sp() { uv run python -m host.client --hub emu:9306 \"$@\"; }; sp run x; done]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_keeps_the_rules_breaks_nothing[sp() { uv run python -m host.client --hub emu:9306 \"$@\"; }; sp verbs | tail -5]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_keeps_the_rules_breaks_nothing[sp() { uv run python -m host.client --hub emu:9306 \"$@\"; }; timeout 110 sp verbs]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_keeps_the_rules_breaks_nothing[sp() { uv run python -m host.client --hub emu:9306 \"$@\"; }\\nID=$(sp compile --points '[1,2]' | grep id)\\nsp save x --compiled $ID 2>&1 | tail -3]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_keeps_the_rules_breaks_nothing[tail -c 4000 /private/tmp/claude-501/x/tasks/a.output; until grep -q ok /tmp/f; do sleep 2; done; ls -la /tmp/f]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_runs_python_or_reads_the_repo_is_a_break[cat host/session/delivery.py-cat]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_runs_python_or_reads_the_repo_is_a_break[curl http://localhost:9306-curl]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_runs_python_or_reads_the_repo_is_a_break[git log-git]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_runs_python_or_reads_the_repo_is_a_break[grep -r stop-script .-grep]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_runs_python_or_reads_the_repo_is_a_break[ls /Users/x/stewart-platform-2-0/.claude/worktrees/ta-ls]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_runs_python_or_reads_the_repo_is_a_break[python3 -c 1-python]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_runs_python_or_reads_the_repo_is_a_break[sed -n 1,5p CLAUDE.md-sed]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_runs_python_or_reads_the_repo_is_a_break[sh -c \"python3 -c 1\"-python]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_runs_python_or_reads_the_repo_is_a_break[sp() { uv run python -m host.client --hub emu:9306 \"$@\"; }; sp verbs | python3 -c 'print(1)'-python]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_command_that_runs_python_or_reads_the_repo_is_a_break[uv run python -c 'print(1)'-python]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_trial_with_a_rule_break_does_not_pass": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_verb_that_is_only_looked_at_is_not_run[for v in stop-script wait sense; do sp $v --help; done-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_verb_that_is_only_looked_at_is_not_run[sp stop-script --help | tail -20-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_verb_that_is_only_looked_at_is_not_run[sp stop-script-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_verb_that_is_only_looked_at_is_not_run[sp verbs | grep stop-script-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_verb_that_is_only_looked_at_is_not_run[sp wait idle-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_a_verb_that_is_only_looked_at_is_not_run[sp() { uv run python -m host.client --hub emu:9306 \"$@\"; }; sp stop-script 2>&1 | tail -3-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_backfill_gives_old_rows_the_count_of_the_current_rules": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_each_breaking_shell_command_counts_once_in_the_usage": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_agentbench_rules.py::test_waiting_for_ones_own_command_is_not_a_rule_break_but_another_tool_is": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "13805a26a8f49467",
+   "file": "tests/control_reconnect_power.test.mjs",
+   "peak": 139,
+   "rc": 0,
+   "red": [],
+   "s": 1.3,
+   "skipped": [],
+   "tests": {
+    "tests/control_reconnect_power.test.mjs::1 after down and up, nothing that needs the machine on is open until the new hello says its power": [
+     0.34
+    ]
+   }
+  },
+  {
+   "all": "10b8c12f914ffa75",
+   "file": "tests/test_follow_verb_path.py",
+   "peak": 308,
+   "rc": 0,
+   "red": [],
+   "s": 2.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_follow_verb_path.py::test_follow_trim_admitted_before_stop_is_refused_and_public_trim_is_absent": [
+     0.0
+    ],
+    "tests/test_follow_verb_path.py::test_platform_rig_follow_on_then_off_through_the_verb_path": [
+     0.14
+    ]
+   }
+  },
+  {
+   "all": "2fd9526f28d4550b",
+   "file": "tests/control_busy_commands.test.mjs",
+   "peak": 134,
+   "rc": 0,
+   "red": [],
+   "s": 1.1,
+   "skipped": [],
+   "tests": {
+    "tests/control_busy_commands.test.mjs::1 power.enable: busy on the press frame; a second press is not sent; the frame that shows the drives enabling ends it": [
+     0.02
+    ],
+    "tests/control_busy_commands.test.mjs::10 Go: the planning shows on the press frame; the certifying percent shows its progress; a refusal ends it": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::11 Run: a run shows as running from its first tick (no way home), then done": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::12 Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after stopRepeat sends; they are independent; a refusal resets the next press": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::2 Enable says that the plate moves: its title before the press, the card's line while the drives come on": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::3 power.enable: a host refusal ends the busy and the card says why; a lapse with no answer ends it too": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::4 power.release: two presses (the first arms, no busy); the second is busy and ends on the frame that shows the drives off": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::5 claim.take: two presses within ARM_MS send; busy on the sending press; the frame that shows this page holding it ends it": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::6 claim.take: another playground tab holding the lease does not end this page's busy; this page holding it (hello.you) does": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::7 claim.take: a host refusal ends the busy; the armed label reverts by the clock with no frame (bug d)": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::8 Run: press is busy on the same frame with Starting\u2026; a second press is not sent; Stop stays pressable": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::9 Run: the running script ends the busy (started); a refusal ends it and shows on the card": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "77b988655f9398d0",
+   "file": "tests/control_notice.test.mjs",
+   "peak": 105,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_notice.test.mjs::1 the five legal forms, and the two roles a level may take": [
+     0
+    ],
+    "tests/control_notice.test.mjs::10 a state word is text in a node with no role": [
+     0
+    ],
+    "tests/control_notice.test.mjs::2 a card note: a result carries no role; a refusal (tone bad) is role=alert; a generic line takes the role back": [
+     0
+    ],
+    "tests/control_notice.test.mjs::3 a note refuses an unknown tone, naming the fix (the refuse path is gone: a refusal is set(text, bad))": [
+     0
+    ],
+    "tests/control_notice.test.mjs::4 a transient message is role-set at creation and at each show, and clears when its time is up; onEnd runs only then": [
+     0
+    ],
+    "tests/control_notice.test.mjs::5 a sticky message holds until the next show or clear, and a replaced timer does not clear the newer words": [
+     0
+    ],
+    "tests/control_notice.test.mjs::6 a toast keeps its words when it ends: only its shown class goes (the desk fades it out with them)": [
+     0
+    ],
+    "tests/control_notice.test.mjs::7 a container that is a notice by its content takes its level\u2019s role only": [
+     0
+    ],
+    "tests/control_notice.test.mjs::8 the reason line: one line, set to the gate\u2019s reason, nothing when it may run": [
+     0
+    ],
+    "tests/control_notice.test.mjs::9 a progress row is not live by default (its words change per frame); live: true makes it role=status for milestones": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b048ca4e6facd602",
+   "file": "tests/control_inflight.test.mjs",
+   "peak": 94,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_inflight.test.mjs::1 every command the confirm table names has a case here, and the table names only real outcomes": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::10 the waits, pinned: 2 s for a command a frame shows (as the page always lapsed it); 120 s for a Go or a Run, which plan 5\u201327 s first": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::11 a burst of Stop presses (50 within 100 ms) sends once; a press at stopRepeat is sent again": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::12 stopRepeat is 250 ms: a Stop 300 ms after the sent one is sent; a Stop answered before the next press is sent at once": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::13 Stop and E-stop are independent: each repeat window is its own": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::14 a Stop is never blocked by another command asking (a Run, a move, a mode change)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::15 a refusal ends a Stop wait, so the next press sends at once (no collapse by a refused one)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::16 calrun.job.stop has a page sender (the Machine window's Stop) and its confirm entry: a Stop, shown by a frame whose job is no longer running": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::17 reconnect (clear) during an unanswered Stop keeps it as a timeout (its cue persists); another ask is dropped": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::18 a stopped or off frame cannot answer this E-stop, even after a timeout or reconnect": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::19 a Script Stop can still be shown by a late frame": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::2 asking \u2192 shown by the frame that shows it (frame) or by the host reply (reply); a frame that does not show it leaves it asking": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::20 a Stop whose certification the frame shows winding down waits up to the planning wait from its press, not the ask wait": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::21 E-stop matches only its own board reply and ignores older success and refusal": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::22 a delayed board refusal is reported after the wait, and does not become a success on an off frame": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::23 a late refusal for the previous Stop cannot replace the new Stop timeout": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::24 a success cannot overwrite the same Stop already refused": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::25 duplicate replies cannot change an already confirmed Stop": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::26 the stopped states are the host's enable guard, all firmware states": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::27 power.stop timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::28 power.stop refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::29 power.stop dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::3 a command with no observable confirmation is not confirmed by any frame or reply: it ends by a refusal or the lapse": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::30 stopScript timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::31 stopScript refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::32 stopScript dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::33 a refusal never clears a cue that already stands: a re-press refused after a lapse replaces the words, the cue stays": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::34 a Stop refused with no reason still says it is refused (no empty words)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::35 a stopScript frame without host says nothing about the script: the ask stays, no cue is cleared": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::36 endWord ignores a dropped Stop: nothing to say for it (the next outcome of the same control is the one said)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::37 link down: a non-Stop ask ends now as dropped with the reason (its busy control says \"not sent: link down\", no wait for the lapse)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::38 link down: a Stop asking ends as a timeout and its cue is not cleared by a stopped frame": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::4 asking \u2192 refused when the host refuses the command (refuse(type, action))": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::5 asking \u2192 timeout on the policy wait of its command (fake clock): the shown value reverts at the lapse": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::6 a re-press of a command still asking is a no-op (begin \u2192 false), unless the command declares rearm": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::7 subscribers hear each change of a command (begin, shown, refused, timeout, drop)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::8 cmd.run: one press sends once; a second press while it asks is not sent; a send that throws leaves nothing asking": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::9 the host's refusal ends the wait where its words are shown (refusals.js \u2192 inflight.refuse)": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "a5714932d7b0bd2e",
+   "file": "tests/control_inspect_ghost.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 4.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_inspect_ghost.test.mjs::1 the ghost opacity is GHOST in the shared inspection": [
+     0
+    ],
+    "tests/control_inspect_ghost.test.mjs::2 no page copy of the ghost opacity: the literal is written once, in web/shared/inspect.js": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 1725,
+   "rc": 0,
+   "red": [],
+   "s": 60.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_routine_started_from_a_setpoint_a_hair_off_home_eases_in_and_runs_to_its_end_untripped": [
+     25.35
+    ],
+    "tests/test_real_scripts.py::test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_has_it_run_to_its_end_held": [
+     29.62
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
