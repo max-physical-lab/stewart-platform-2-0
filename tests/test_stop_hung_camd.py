@@ -15,14 +15,8 @@ DRIVE = frozenset({"drive"})
 
 
 class _Trim:
-    def close_follow(self):
-        pass
-
     def freeze_trim(self):
         pass
-
-    def frozen(self):
-        return False
 
 
 def _admission(cancel):

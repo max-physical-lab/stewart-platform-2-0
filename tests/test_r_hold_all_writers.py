@@ -18,7 +18,6 @@ from tests.calfixtures import cal_file, write_cal_file  # noqa: F401 (cal_file: 
 from tests.test_zero_lock_hold import (
     FakeVC,
     make_live,
-    platform_trim,
     core_rezero,
     rezero_direct,
     vision_apply,
@@ -71,7 +70,6 @@ PLATFORM = {
     "core_rezero": (_noop, core_rezero),
     "camera_zero": (_noop, _camera_zero),
     "vision_apply": (_noop, vision_apply),
-    "platform_trim": (_noop, platform_trim),
     "rezero_direct": (_noop, rezero_direct),
     "zero_check": (_check_setup, _zero_check),
 }

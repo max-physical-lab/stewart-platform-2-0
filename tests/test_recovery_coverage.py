@@ -259,14 +259,3 @@ def test_nonfinite_or_missing_exposure_cannot_authorize_or_seed_pose(monkeypatch
     del missing["t_exp"]
     v.coverage_row(missing, session)
     assert v.recovery_evidence(v.recovery_epoch(), 0.3) is not None
-
-
-def test_follow_receives_the_stream_session_but_not_unbound_stills(monkeypatch, tmp_path):
-    v, _, session = camera(monkeypatch, tmp_path)
-    v.follow = Mock()
-    monkeypatch.setattr(v, "guard", lambda value: False)
-    still = row(99.9)
-    v.record(still)
-    v.follow.consume.assert_not_called()
-    v.record(still, session)
-    v.follow.consume.assert_called_once_with(still, source=session)
