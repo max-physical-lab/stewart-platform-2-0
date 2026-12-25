@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== PAST_MM 25 far0 rc 0
+rand   ok 230/240 v0 G230/240 rail  0 | rest 2.5/5.5/47 >5 14% >10  1% plate 0.02/0.63 | points 466/480 ok; stuck 3 (26 to 47 mm), late 9 (1.7 s), rocked 2 (10 mm) | F nan/nan | H away 0/0 | main
+
+== PAST_MM 25 far1 rc 0
+tennis ok 120/120 v0 G120/120 rail  0 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F nan/nan | H away 0/0 | main
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== PAST_MM 50 far0 rc 0
+rand   ok 232/240 v0 G232/240 rail  0 | rest 2.4/5.4/39 >5 13% >10  0% plate 0.02/0.56 | points 470/480 ok; stuck 0 (0 to 0 mm), late 8 (1.7 s), rocked 2 (10 mm) | F nan/nan | H away 0/0 | main
+
+== PAST_MM 50 far1 rc 0
+tennis ok 120/120 v0 G120/120 rail  0 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F nan/nan | H away 0/0 | main
+
