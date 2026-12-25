@@ -217,10 +217,6 @@ def light(live, page, msg: dict) -> None:
     live._out({"type": "light", "action": msg.get("action"), "to": page, "id": msg.get("id"), "ok": True, "data": got})
 
 
-def ladder(live, page, msg: dict) -> None:
-    live._out({"type": "ladder", "to": page, "id": msg.get("id"), "ok": True, "data": realmodes.ladder_status(live)})
-
-
 def readiness(live, page, msg: dict) -> None:
     live._out({"type": "readiness", "to": page, **modegate.report(live, live.ready.revs)})
 
@@ -339,7 +335,6 @@ REAL_HANDLERS = {
     "power": power_verb,
     "mode": mode_verb,
     "target": realtarget.target,
-    "ladder": ladder,
     "readiness": readiness,
     "rec": realsessionrec.verb,
     "runs": realruns.verb,

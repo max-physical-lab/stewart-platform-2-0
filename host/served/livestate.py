@@ -115,7 +115,6 @@ class TrialState:
 
     trial: Any = None
     meter: Any = None
-    sig: str = "none"
     mark: Any = None
     camera: Any = None  # the trial's hold on the camera's frames (host/served/realsensor.py Hold), released where the trial ends (realhold.locked)
     finishes: LastWrites = field(default_factory=lambda: LastWrites("trial-finish"))  # realmodes.finish_trial

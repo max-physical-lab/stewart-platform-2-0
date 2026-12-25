@@ -11,7 +11,7 @@ from tests.livestub import runner_stub, session_stub
 
 @pytest.fixture(autouse=True)
 def state_tree(tmp_path, monkeypatch):
-    """An empty state tree: no calibration, no ladder evidence."""
+    """An empty state tree: no calibration."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.delenv("SP2_CALIBRATION", raising=False)
 

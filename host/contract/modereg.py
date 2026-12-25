@@ -26,7 +26,7 @@ class ModeSpec:
         False  # the real host runs it today, on the S0 rules (host/session/modegate.py missing: no ladder, no trial)
     )
     tilt: bool = False  # it has a tilt cap: the twin's Balance cone (host/session/modegate.py missing)
-    trial: bool = False  # a real trial: bounded, with its own evidence (host/served/realmodes.py start)
+    trial: bool = False  # a real trial: bounded, with its own verdict (host/served/realmodes.py start)
 
 
 MODES = {
