@@ -1,0 +1,146 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== timer  passes 1707  targets at the board 9565, longest gap 5.5 ms  state on mode Echo  amp 1.5  load 1.8
+  picture: exposure -> hub                   n=  1440 min  24.80 median  24.98 mean  25.21 p90  26.05 p99  26.87 max   28.37
+  at the hub -> the pass takes it            n=  1440 min   0.17 median   3.82 mean   3.60 p90   5.61 p99   6.24 max    7.58
+  the pass, to the written target            n=  1707 min   1.32 median   1.42 mean   1.46 p90   1.64 p99   1.90 max    2.83
+  written -> taken by a tick                 n=  1707 min  -0.09 median   0.88 mean   0.88 p90   1.39 p99   1.62 max    8.12
+  pass to pass                               n=  1706 min   6.57 median   6.97 mean   7.03 p90   7.42 p99   7.80 max    8.40
+  picture at the hub -> taken by a tick      n=  1440 min   1.84 median   6.25 mean   5.95 p90   8.12 p99   8.95 max   16.34
+  exposure -> taken by a tick                n=  1440 min  26.91 median  31.17 mean  31.16 p90  34.05 p99  35.10 max   42.06
+  the swing, from the exposure: at the hub's sending 30.91, the engine's pose 48.56 (roll 1.488 deg), crank command as the board gets it 49.07 ms (legs 0.00 apart)
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== wake  passes 1440  targets at the board 9580, longest gap 3.8 ms  state on mode Echo  amp 1.5  load 1.7
+  picture: exposure -> hub                   n=  1440 min  24.81 median  24.97 mean  24.98 p90  25.09 p99  25.32 max   25.61
+  at the hub -> the pass takes it            n=  1440 min   0.16 median   0.36 mean   0.50 p90   0.88 p99   1.12 max    1.47
+  the pass, to the written target            n=  1440 min   1.31 median   1.43 mean   1.46 p90   1.59 p99   1.90 max    2.18
+  written -> taken by a tick                 n=  1440 min  -0.20 median   0.81 mean   0.81 p90   1.33 p99   1.55 max    1.80
+  pass to pass                               n=  1439 min   6.99 median   8.36 mean   8.33 p90   9.02 p99   9.30 max    9.62
+  picture at the hub -> taken by a tick      n=  1440 min   1.60 median   2.77 mean   2.77 p90   3.41 p99   3.82 max    4.22
+  exposure -> taken by a tick                n=  1440 min  26.56 median  27.84 mean  27.75 p90  28.39 p99  28.84 max   29.29
+  the swing, from the exposure: at the hub's sending 26.94, the engine's pose 45.24 (roll 1.488 deg), crank command as the board gets it 45.83 ms (legs 0.00 apart)
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== wake  passes 1441  targets at the board 9557, longest gap 8.1 ms  state on mode Echo  amp 1.5  load 1.6
+  picture: exposure -> hub                   n=  1440 min  24.82 median  24.97 mean  24.99 p90  25.09 p99  25.38 max   32.32
+  at the hub -> the pass takes it            n=  1440 min   0.15 median   0.37 mean   0.53 p90   0.95 p99   1.24 max    2.48
+  the pass, to the written target            n=  1441 min   1.30 median   1.44 mean   1.48 p90   1.62 p99   2.00 max    8.51
+  written -> taken by a tick                 n=  1441 min  -0.30 median   0.87 mean   0.86 p90   1.39 p99   1.60 max   10.38
+  pass to pass                               n=  1440 min   1.55 median   8.36 mean   8.33 p90   9.05 p99   9.48 max   12.32
+  picture at the hub -> taken by a tick      n=  1440 min   1.62 median   2.83 mean   2.88 p90   3.55 p99   4.11 max   12.43
+  exposure -> taken by a tick                n=  1440 min  26.66 median  27.80 mean  27.87 p90  28.55 p99  29.22 max   37.40
+  the swing, from the exposure: at the hub's sending 27.03, the engine's pose 45.16 (roll 1.489 deg), crank command as the board gets it 45.93 ms (legs 0.00 apart)
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== timer  passes 1707  targets at the board 9573, longest gap 5.7 ms  state on mode Echo  amp 1.5  load 1.6
+  picture: exposure -> hub                   n=  1440 min  24.81 median  24.98 mean  25.21 p90  26.06 p99  27.06 max   28.00
+  at the hub -> the pass takes it            n=  1440 min   0.08 median   3.79 mean   3.58 p90   5.57 p99   6.52 max    7.45
+  the pass, to the written target            n=  1707 min   1.32 median   1.42 mean   1.46 p90   1.63 p99   1.93 max    3.03
+  written -> taken by a tick                 n=  1705 min  -0.29 median   0.83 mean   0.83 p90   1.34 p99   1.56 max    7.87
+  pass to pass                               n=  1706 min   6.58 median   6.97 mean   7.03 p90   7.43 p99   7.91 max    9.27
+  picture at the hub -> taken by a tick      n=  1438 min   1.75 median   6.11 mean   5.87 p90   8.02 p99   8.90 max   14.75
+  exposure -> taken by a tick                n=  1438 min  26.83 median  31.06 mean  31.08 p90  33.94 p99  35.01 max   40.65
+  the swing, from the exposure: at the hub's sending 30.89, the engine's pose 48.40 (roll 1.490 deg), crank command as the board gets it 49.05 ms (legs 0.00 apart)
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== timer  passes 1702  targets at the board 9558, longest gap 10.8 ms  state on mode Echo  amp 1.5  load 1.2
+  picture: exposure -> hub                   n=  1440 min  24.81 median  24.98 mean  25.22 p90  26.06 p99  26.99 max   27.70
+  at the hub -> the pass takes it            n=  1440 min   0.10 median   3.89 mean   3.61 p90   5.64 p99   6.39 max    7.32
+  the pass, to the written target            n=  1702 min   1.32 median   1.42 mean   1.47 p90   1.64 p99   1.95 max    3.15
+  written -> taken by a tick                 n=  1701 min  -0.29 median   0.83 mean   0.84 p90   1.36 p99   1.58 max    7.68
+  pass to pass                               n=  1701 min   6.60 median   6.97 mean   7.05 p90   7.45 p99   7.85 max    9.09
+  picture at the hub -> taken by a tick      n=  1439 min   1.91 median   6.24 mean   5.92 p90   8.05 p99   9.03 max   12.17
+  exposure -> taken by a tick                n=  1439 min  26.79 median  31.18 mean  31.13 p90  34.05 p99  35.04 max   37.12
+  the swing, from the exposure: at the hub's sending 30.93, the engine's pose 48.55 (roll 1.487 deg), crank command as the board gets it 49.13 ms (legs 0.00 apart)
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== wake  passes 1440  targets at the board 9489, longest gap 8.8 ms  state on mode Echo  amp 1.5  load 1.2
+  picture: exposure -> hub                   n=  1440 min  24.81 median  24.97 mean  25.00 p90  25.11 p99  25.65 max   27.70
+  at the hub -> the pass takes it            n=  1440 min   0.16 median   0.37 mean   0.53 p90   0.94 p99   1.32 max    3.83
+  the pass, to the written target            n=  1440 min   1.31 median   1.44 mean   1.49 p90   1.61 p99   2.02 max    8.80
+  written -> taken by a tick                 n=  1439 min  -0.22 median   0.85 mean   0.88 p90   1.39 p99   1.67 max    9.51
+  pass to pass                               n=  1439 min   5.30 median   8.36 mean   8.33 p90   9.05 p99   9.52 max   11.55
+  picture at the hub -> taken by a tick      n=  1439 min   1.69 median   2.90 mean   2.91 p90   3.54 p99   4.30 max   11.71
+  exposure -> taken by a tick                n=  1439 min  26.62 median  27.88 mean  27.91 p90  28.59 p99  29.67 max   36.71
+  the swing, from the exposure: at the hub's sending 27.02, the engine's pose 45.20 (roll 1.490 deg), crank command as the board gets it 45.91 ms (legs 0.00 apart)
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+== wake  passes 1440  targets at the board 9503, longest gap 10.1 ms  state on mode Echo  amp 1.5  load 1.0
+  picture: exposure -> hub                   n=  1440 min  24.81 median  24.98 mean  25.01 p90  25.11 p99  25.69 max   31.08
+  at the hub -> the pass takes it            n=  1440 min   0.17 median   0.38 mean   0.54 p90   0.94 p99   1.33 max    3.02
+  the pass, to the written target            n=  1440 min   1.31 median   1.44 mean   1.50 p90   1.62 p99   1.99 max   14.27
+  written -> taken by a tick                 n=  1440 min  -0.10 median   0.83 mean   0.86 p90   1.35 p99   1.70 max    9.45
+  pass to pass                               n=  1439 min   1.87 median   8.39 mean   8.33 p90   9.04 p99   9.56 max   14.62
+  picture at the hub -> taken by a tick      n=  1440 min   1.76 median   2.84 mean   2.90 p90   3.55 p99   4.41 max   16.18
+  exposure -> taken by a tick                n=  1440 min  26.63 median  27.86 mean  27.91 p90  28.58 p99  30.78 max   41.05
+  the swing, from the exposure: at the hub's sending 27.07, the engine's pose 45.30 (roll 1.487 deg), crank command as the board gets it 46.03 ms (legs 0.00 apart)
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+== timer  passes 1715  targets at the board 9549, longest gap 14.4 ms  state on mode Echo  amp 1.5  load 0.9
+  picture: exposure -> hub                   n=  1437 min  24.80 median  24.96 mean  25.19 p90  25.99 p99  26.86 max   27.34
+  at the hub -> the pass takes it            n=  1437 min   0.09 median   3.80 mean   3.55 p90   5.54 p99   6.20 max    9.00
+  the pass, to the written target            n=  1715 min   1.32 median   1.41 mean   1.45 p90   1.60 p99   1.90 max    3.50
+  written -> taken by a tick                 n=  1714 min  -0.22 median   0.80 mean   0.81 p90   1.32 p99   1.55 max   14.61
+  pass to pass                               n=  1714 min   6.54 median   6.92 mean   7.00 p90   7.36 p99   7.76 max   21.13
+  picture at the hub -> taken by a tick      n=  1436 min   1.82 median   6.09 mean   5.81 p90   7.91 p99   8.77 max   25.04
+  exposure -> taken by a tick                n=  1436 min  26.74 median  31.03 mean  31.00 p90  33.87 p99  34.93 max   49.99
+  the swing, from the exposure: at the hub's sending 30.89, the engine's pose 48.42 (roll 1.489 deg), crank command as the board gets it 49.05 ms (legs 0.00 apart)
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== oldpic10  passes 1440  targets at the board 9578, longest gap 3.4 ms  state on mode Echo  amp 1.5  load 0.7
+  picture: exposure -> hub                   n=  1440 min  34.78 median  34.96 mean  34.97 p90  35.08 p99  35.31 max   35.57
+  at the hub -> the pass takes it            n=  1440 min   0.15 median   0.37 mean   0.49 p90   0.88 p99   1.11 max    2.50
+  the pass, to the written target            n=  1440 min   1.30 median   1.43 mean   1.46 p90   1.58 p99   1.89 max    3.58
+  written -> taken by a tick                 n=  1439 min  -0.24 median   0.79 mean   0.80 p90   1.30 p99   1.54 max    9.08
+  pass to pass                               n=  1439 min   6.02 median   8.39 mean   8.33 p90   8.97 p99   9.26 max   10.63
+  picture at the hub -> taken by a tick      n=  1439 min   1.55 median   2.75 mean   2.75 p90   3.34 p99   3.87 max   11.07
+  exposure -> taken by a tick                n=  1439 min  36.53 median  37.73 mean  37.73 p90  38.29 p99  38.93 max   45.99
+  the swing, from the exposure: at the hub's sending 36.93, the engine's pose 55.14 (roll 1.490 deg), crank command as the board gets it 55.82 ms (legs 0.00 apart)
+SWING {"timer": [[30.909353053109786, 48.55614780487951, 49.07432712684968], [30.89335672764042, 48.39740829064691, 49.049412329518795], [30.93179482010004, 48.54953384793265, 49.12588911649931], [30.891009710493496, 48.41836240531296, 49.04520502581032]], "wake": [[26.944826537555425, 45.23737347686031, 45.83163448512862], [27.029426625341692, 45.15951226234485, 45.9347601286046], [27.016872135992724, 45.19567129753568, 45.91346530546554], [27.071561618967614, 45.30074274706864, 46.02794883035715]], "oldpic10": [[36.92694603994712, 55.14041459802989, 55.82190254379943]]}
