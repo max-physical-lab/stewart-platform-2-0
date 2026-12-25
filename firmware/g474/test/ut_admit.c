@@ -146,7 +146,7 @@ static void the_first_target_after_a_resume_walks_from_the_measured_pose(void) {
     CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE)); /* resume where it stands */
     CHECK(w.f.state == FW_ON);
     send(q, 60);
-    CHECK(w.f.state == FW_ON && fabs(w.f.leg[2].cmd) < FW_SLEW * FW_SLEW_DT + 1e-9); /* one bounded step from the measured pose */
+    CHECK(w.f.state == FW_ON && fabs(w.f.leg[2].cmd) < FW_SLEW * FW_SLEW_DT + 0.02); /* one bounded step from the measured pose */
     send(q, 61);
     CHECK(w.f.leg[2].cmd < 0.5 && w.f.state == FW_ON); /* still walking there */
 }

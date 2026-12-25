@@ -143,11 +143,11 @@ static void one_row(const row_t *r) {
         return;
     }
     CHECK(w.f.state == FW_CLEARING);
+    run_clear(r, t0);
     int first = first_frame(at, r->leg); /* the 0x3D is the first frame to the tripped leg, and the only one inside its quiet time */
     CHECK(first >= at && w.fr[first].d[0] == 0x3D);
     for (int i = 0; i < FW_N; i++)
         if (i != r->leg) CHECK(frames(at, i, 0x3D, -1) == 0);
-    run_clear(r, t0);
     for (int k = first + 1; k < w.n; k++)
         if (w.fr[k].id == r->leg + 1 && w.t[k] < t0 + FW_CLEAR_QUIET) { CHECK(false); break; }
     fw_status_t s = status();
