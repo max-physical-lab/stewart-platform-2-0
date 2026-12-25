@@ -9,6 +9,8 @@ heldrev-emr cmd cloud/heldend-base heldrev-emr sh -c "SP2_NO_JOBDESK=cloud uv ru
 heldrev-eh cmd cloud/heldend heldrev-eh sh review-scripts/heldrev/hands.sh $OUT few
 heldrev-fb cmd cloud/heldrev-base heldrev-fb sh review-scripts/heldrev/sticky.sh $OUT
 heldrev-fn cmd cloud/heldhand heldrev-fn sh review-scripts/heldrev/sticky.sh $OUT
+hbe-esS cmd cloud/hbe-es hbe-esS export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/cost.py G1/120 G2/134 H6/120 F6/120 > $OUT/cost-table.txt 2>&1; uv run python probes/stuckpoint.py G1/17 G1/23 > $OUT/a-table.txt 2>&1 & uv run python probes/stuckpoint.py G1/120-179 > $OUT/b-table.txt 2>&1 & uv run python probes/stuckpoint.py G2/120-179 > $OUT/c-table.txt 2>&1; wait
+hbe-ecC cmd cloud/hbe-ec hbe-ecC export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/cost.py G1/120 G2/134 H6/120 F6/120 > $OUT/cost-table.txt 2>&1; uv run python probes/cost.py G1/120 G2/134 H6/120 F6/120 >> $OUT/cost-table.txt 2>&1
 hbe-er25 cmd cloud/hbe-er hbe-er25 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/reach.py $OUT 25 > $OUT/table.txt 2>&1
 hbe-er50 cmd cloud/hbe-er hbe-er50 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/reach.py $OUT 50 > $OUT/table.txt 2>&1
 hbe-er100 cmd cloud/hbe-er hbe-er100 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/reach.py $OUT 100 > $OUT/table.txt 2>&1
