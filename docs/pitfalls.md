@@ -226,7 +226,7 @@
 - 最終檢查到寫入之間不得有 I/O；寫入後的 `came_since` 只讀 S 鎖。
 - ON 視窗上界＝一次序列寫入的延遲（寫入後 inline stop 的寫入），不是佇列或執行緒跳轉。Stop 本身不取 R（G474 stop 先送），所以只有這一段可能在 stop 之後仍 ON。
 - 量測：ON 視窗的實測數字（G474 序列寫入延遲）尚未量到；測試 double 無延遲，不能當作上界的數字。需在 felix 模擬器（real 路徑）上量寫入往返時間後回填此處。
-- 測試：`tests/test_enable_barrier.py`（Stop 在檢查後、寫入後、命令路徑、crank 直接路徑；寫入端記錄呼叫者，inline stop 的呼叫者必須是 energize_locked／begin_enable，不是 _commands 的 re-Stop）。
+- 測試：`tests/test_stop_rule.py`（每個動作指令、Stop 落在每一刻；檢查與寫入之間若有讀取，表會變紅）。
 
 ## Pose 濾波器的曲柄加速度（rtcore，#1515）
 <a id="crank-check-fixed-gains"></a>
