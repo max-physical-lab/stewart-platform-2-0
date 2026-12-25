@@ -1,0 +1,1 @@
+ps-smoke2 cmd cloud/ps-after 0280d2bd4f3988b5b9751aad5b0ae183edb4ef00 rc=0 ready_s=5 run_s=25 host=vm ended=13:21:40Z cpu_s=38 cores=1.55 mem_mb=1518
