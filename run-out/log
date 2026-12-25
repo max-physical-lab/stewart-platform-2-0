@@ -1,0 +1,39 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+collected 41 items
+
+tests/test_g474c_app.py .......................                          [ 56%]
+tests/test_g474c_scenarios.py ..................                         [100%]
+
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798239386-4719.xml -
+============================= 41 passed in 37.19s ==============================
+bootstrap.log
+log
+meter
+test_g474c_app.app_estop.json
+test_g474c_app.app_mute_release.json
+test_g474c_app.app_stream.json
+test_g474c_scenarios.boot_mute.json
+test_g474c_scenarios.boot_stream.json
+test_g474c_scenarios.clocks_11.json
+test_g474c_scenarios.clocks_12.json
+test_g474c_scenarios.clocks_13.json
+test_g474c_scenarios.disable_on.json
+test_g474c_scenarios.estop_5.json
+test_g474c_scenarios.estop_9.json
+test_g474c_scenarios.follow_recovery.json
+test_g474c_scenarios.held_disable.json
+test_g474c_scenarios.mute_release.json
+test_g474c_scenarios.out_of_turn.json
+test_g474c_scenarios.pattern_2_1.json
+test_g474c_scenarios.pattern_3_1.json
+test_g474c_scenarios.pattern_4_2.json
+test_g474c_scenarios.pattern_8_7.json
+test_g474c_scenarios.restart_blip.json
