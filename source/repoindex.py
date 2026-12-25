@@ -13,6 +13,7 @@ from .closure import _imported, named
 
 PKG = "pkg:"  # a pseudo path: the third-party package a module imports (its top-level import name)
 DOTTED = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
+IMPORT_LINE = re.compile(r"^\s*(?:from ([\w.]+) )?import ([\w.]+)", re.M)  # of a program that stands in a string
 
 
 class Index:
@@ -31,9 +32,16 @@ class Index:
         return {c for c in (base + ".py", base + "/__init__.py") if c in self.all}
 
     def string(self, s: str) -> set[str]:
-        """The repo files a string constant names."""
+        """The repo files a string constant names; of a program in a string (a child process runs it), the modules it imports."""
         s = s.strip().removeprefix("./")
-        if not s or len(s) > 300 or "\n" in s:
+        if "\n" in s:
+            return {
+                f
+                for of, name in IMPORT_LINE.findall(s)
+                for m in (of, f"{of}.{name}".strip("."))
+                for f in self.module(m)
+            }
+        if not s or len(s) > 300:
             return set()
         if s in self.all:
             return {s}

@@ -8,16 +8,16 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from host.base.fwcfg import const
 from host.base.refused import is_int
 from host.base.currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN
 from host.base.linkvocab import ConfigCmd
 from host.base.linkvocab import MAX_TURNS, N, RATIO
-from hw.drive import ABS_AXIS
 
 CALIB_VERSION = 1
 TURN = 2 * math.pi / RATIO  # one motor turn, in crank rad: the unit of `turns`
 TURN_DEG = 360.0 / RATIO  # the same turn in degrees (22.5): wiring's modulo, zerocheck's safety bounds
-COUNT = TURN / ABS_AXIS  # one count of a drive's encoder, in crank rad (0.0014 deg): no crank is known finer
+COUNT = TURN / const("ABS_AXIS")  # one count of a drive's encoder, in crank rad (0.0014 deg): no crank is known finer
 MAX_ZERO = 0.2  # rad: a zero error beyond 11° of crank is a wrong turn, not a zero (§1.1: half a turn is 11.25°)
 FIELDS = {  # field -> (the bring-up step that makes it)
     "legmap": "docs/bringup.md §1 (CAN address <-> leg: ident/legmap.py, signed off by the user against the wiring)",
