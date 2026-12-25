@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tennis ok 120/120 v0 F120/120 rail  0 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 4.9/8 | H away 0/0 | main
+rand   ok 119/120 v0 F119/120 rail  0 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 4.7/12 | H away 0/0 | main
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tennis ok  97/100 v0 F97/100 rail  3 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 3.8/23 | H away 0/0 | main
+rand   ok  70/100 v0 F70/100 rail 23 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 7.2/40 | H away 0/0 | main
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tennis ok 104/115 v5 G49/60 H55/55 rail  0 | rest 4.0/6.3/9 >5 30% >10  0% plate 0.20/1.45 | points 263/280 ok; stuck 3 (12 to 17 mm), late 3 (1.6 s), rocked 11 (11 mm) | F nan/nan | H away 0/240 | main
+rand   ok 103/115 v5 G49/60 H54/55 rail  1 | rest 3.6/7.6/13 >5 35% >10  1% plate 0.04/0.81 | points 269/280 ok; stuck 0 (0 to 0 mm), late 6 (1.9 s), rocked 5 (11 mm) | F nan/nan | H away 4/239 | main
