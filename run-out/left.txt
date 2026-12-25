@@ -1,0 +1,126 @@
+== openlay left (73 s)
+LEFT base 1.0: not as asked 0 of 18, left most 71, all 30 31 32 35 41 48 57 64 69 71 69 64 57 48 41 35 32 31
+LEFT base 1.5: not as asked 0 of 18, left most 92, all 65 63 63 59 56 60 70 81 88 92 88 81 70 60 56 59 63 63
+LEFT base 2.1: not as asked 3 of 18, left most 117, all 105 103 94 86 81 78 87 104 116 117 116 104 87 78 81 86 94 103
+.
+1 passed in 37.56s
+
+== openlay tests (181 s)
+E       AssertionError: (array([2.01897516e+00, 7.87709897e-14]), array([-3.02070486e+02, -9.23266732e-12]), array([ 9.74742847e+01, -1.02973404e-11]), array([8.79716267e+00, 4.92408243e-12]))
+E       assert (np.float64(97.47428469097025) < 60.0)
+E        +  where np.float64(97.47428469097025) = <ufunc 'hypot'>(*array([ 9.74742847e+01, -1.02973404e-11]))
+E        +    where <ufunc 'hypot'> = np.hypot
+E       AssertionError: (array([2.94963926e+00, 5.83134788e-14]), array([-3.70564589e+02, -6.81536667e-12]), array([ 1.09512366e+02, -6.11808342e-12]), array([9.30794519e+00, 1.82905701e-12]))
+E       assert (np.float64(109.51236551647573) < 60.0)
+E        +  where np.float64(109.51236551647573) = <ufunc 'hypot'>(*array([ 1.09512366e+02, -6.11808342e-12]))
+E        +    where <ufunc 'hypot'> = np.hypot
+E       AssertionError: (array([-112.11782014,   28.43859599]), array([-27.94947768,   7.76191793]))
+E       assert (np.float64(115.66831603839093) < 113.0)
+E        +  where np.float64(115.66831603839093) = <ufunc 'hypot'>(*array([-112.11782014,   28.43859599]))
+E        +    where <ufunc 'hypot'> = np.hypot
+E       AssertionError: assert 88.67705667531524 < 75.0
+E        +  where 88.67705667531524 = <built-in function sqrt>((np.float64(3931.8101902985354) * 2))
+E        +    where <built-in function sqrt> = math.sqrt
+E        +    and   np.float64(3931.8101902985354) = <function mean at 0x7f184cde85f0>(array([[2565.00333695, 1384.60174335],\n       [2691.51875265, 1329.51332056],\n       [2820.71276588, 1275.06763008],\n ...93364 , 1263.287657  ],\n       [7540.6193364 , 1
+E        +      where <function mean at 0x7f184cde85f0> = np.mean
+E        +      and   array([[2565.00333695, 1384.60174335],\n       [2691.51875265, 1329.51332056],\n       [2820.71276588, 1275.06763008],\n ...93364 , 1263.287657  ],\n       [7540.6193364 , 1263.287657  ],\n       [7540.6193364 , 1263.287657  ]], shape=(20
+E        +        where <ufunc 'square'> = np.square
+E           AssertionError: (113.0, {'ok': True, 'pos': array([-12.53074767,  -4.28582568]), 'vel': array([-51.20737129,  55.20911648]), 'lies': False, ...})
+E           assert (43.36938906947003 == 113.0 ± 30
+E             
+E             comparison failed
+E             Obtained: 43.36938906947003
+E             Expected: 113.0 ± 30)
+E       AssertionError: {'ok': True, 'pos': array([-13.08582233,  28.59098667]), 'vel': array([0., 0.]), 'lies': True, ...}
+E       assert (True and 147.717220182411 == 60.0 ± 40
+E         
+E         comparison failed
+E         Obtained: 147.717220182411
+E         Expected: 60.0 ± 40)
+E       AssertionError: {'ok': True, 'pos': array([-19.28773271,   3.55919038]), 'vel': array([0., 0.]), 'lies': True, ...}
+E       assert (False == (113.0 == 113.0))
+E       AssertionError: assert np.float64(91.55109803984828) < 80.0
+E        +  where np.float64(91.55109803984828) = <built-in method max of numpy.ndarray object at 0x7f18348af510>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7f18348af510> = array([ 0.        ,  0.        ,  0.        , ..., 53.68257206,\n       53.67913791, 53.67610754], shape=(3200,)).max
+E        +      where array([ 0.        ,  0.        ,  0.        , ..., 53.68257206,\n       53.67913791, 53.67610754], shape=(3200,)) = <ufunc 'hypot'>(*array([[  0.        ,   0.        ,   0.        , ..., -53.68220855,\n        -53.67877498, -53.67574531]
+E        +        where <ufunc 'hypot'> = np.hypot
+E        +        and   array([[  0.        ,   0.        ,   0.        , ..., -53.68220855,\n        -53.67877498, -53.67574531],\n       [  0.        ,   0.        ,   0.        , ...,  -0.19755337,\n         -0.19739021,  -0.19719632]], shape=(2, 3200)) = a
+FAILED tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[40.0]
+FAILED tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[42.0]
+FAILED tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[160.0]
+FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[20.0-75.0]
+FAILED tests/test_ballfilter.py::test_the_drag_turns_with_the_ball_and_the_level_does_not
+FAILED tests/test_ballfilter.py::test_a_ball_that_its_own_drag_stops_tells_it[60.0]
+FAILED tests/test_ballfilter.py::test_what_friction_is_known_to_hold_a_ball_is_told[113.0]
+FAILED tests/test_ball_push.py::test_a_camera_that_gets_six_times_worse_during_a_move_does_not_send_the_ball_far_past[tennis]
+8 failed, 164 passed in 100.13s (0:01:40)
+== openlay G1,G2 (209 s)
+tennis  main
+    G1 7/20  G2 7/20  | rails 0
+    points 226/280 ok; stuck 9 (12 to 21 mm), late 5 (1.6 s), rocked 40 (12 mm)
+    rest mm (median of each: p50/p90/max) 2.72/5.81/9.09; worst of each 5.00/12.52/27.15; >5 mm 17% >10 mm 0%; plate rms deg 0.91/3.10/4.06, most 2.31/5.65/9.47
+    G1/G2 settle s p50/p90 0.70/2.69, never 12/280, later than 1.5: 56
+
+== open left (282 s)
+LEFT base 1.0: not as asked 0 of 18, left most 71, all 30 31 32 35 41 48 57 64 69 71 69 64 57 48 41 35 32 31
+LEFT base 1.5: not as asked 0 of 18, left most 92, all 65 63 63 59 56 60 70 81 88 92 88 81 70 60 56 59 63 63
+LEFT base 2.1: not as asked 3 of 18, left most 117, all 105 103 94 86 81 78 87 104 116 117 116 104 87 78 81 86 94 103
+.
+1 passed in 37.34s
+
+== open tests (389 s)
+E       AssertionError: (array([2.01897516e+00, 7.87709897e-14]), array([-3.02070486e+02, -9.23266732e-12]), array([ 9.74742847e+01, -1.02973404e-11]), array([8.79716267e+00, 4.92408243e-12]))
+E       assert (np.float64(97.47428469097025) < 60.0)
+E        +  where np.float64(97.47428469097025) = <ufunc 'hypot'>(*array([ 9.74742847e+01, -1.02973404e-11]))
+E        +    where <ufunc 'hypot'> = np.hypot
+E       AssertionError: (array([2.94963926e+00, 5.83134788e-14]), array([-3.70564589e+02, -6.81536667e-12]), array([ 1.09512366e+02, -6.11808342e-12]), array([9.30794519e+00, 1.82905701e-12]))
+E       assert (np.float64(109.51236551647573) < 60.0)
+E        +  where np.float64(109.51236551647573) = <ufunc 'hypot'>(*array([ 1.09512366e+02, -6.11808342e-12]))
+E        +    where <ufunc 'hypot'> = np.hypot
+E       AssertionError: (array([-112.11782014,   28.43859599]), array([-27.94947768,   7.76191793]))
+E       assert (np.float64(115.66831603839093) < 113.0)
+E        +  where np.float64(115.66831603839093) = <ufunc 'hypot'>(*array([-112.11782014,   28.43859599]))
+E        +    where <ufunc 'hypot'> = np.hypot
+E       AssertionError: assert 88.67705667531524 < 75.0
+E        +  where 88.67705667531524 = <built-in function sqrt>((np.float64(3931.8101902985354) * 2))
+E        +    where <built-in function sqrt> = math.sqrt
+E        +    and   np.float64(3931.8101902985354) = <function mean at 0x7fd1111088f0>(array([[2565.00333695, 1384.60174335],\n       [2691.51875265, 1329.51332056],\n       [2820.71276588, 1275.06763008],\n ...93364 , 1263.287657  ],\n       [7540.6193364 , 1
+E        +      where <function mean at 0x7fd1111088f0> = np.mean
+E        +      and   array([[2565.00333695, 1384.60174335],\n       [2691.51875265, 1329.51332056],\n       [2820.71276588, 1275.06763008],\n ...93364 , 1263.287657  ],\n       [7540.6193364 , 1263.287657  ],\n       [7540.6193364 , 1263.287657  ]], shape=(20
+E        +        where <ufunc 'square'> = np.square
+E           AssertionError: (113.0, {'ok': True, 'pos': array([-12.53074767,  -4.28582568]), 'vel': array([-51.20737129,  55.20911648]), 'lies': False, ...})
+E           assert (43.36938906947003 == 113.0 ± 30
+E             
+E             comparison failed
+E             Obtained: 43.36938906947003
+E             Expected: 113.0 ± 30)
+E       AssertionError: {'ok': True, 'pos': array([-13.08582233,  28.59098667]), 'vel': array([0., 0.]), 'lies': True, ...}
+E       assert (True and 147.717220182411 == 60.0 ± 40
+E         
+E         comparison failed
+E         Obtained: 147.717220182411
+E         Expected: 60.0 ± 40)
+E       AssertionError: {'ok': True, 'pos': array([-19.28773271,   3.55919038]), 'vel': array([0., 0.]), 'lies': True, ...}
+E       assert (False == (113.0 == 113.0))
+E       AssertionError: assert np.float64(91.55109803984828) < 80.0
+E        +  where np.float64(91.55109803984828) = <built-in method max of numpy.ndarray object at 0x7fd0cef282d0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7fd0cef282d0> = array([ 0.        ,  0.        ,  0.        , ..., 53.68257206,\n       53.67913791, 53.67610754], shape=(3200,)).max
+E        +      where array([ 0.        ,  0.        ,  0.        , ..., 53.68257206,\n       53.67913791, 53.67610754], shape=(3200,)) = <ufunc 'hypot'>(*array([[  0.        ,   0.        ,   0.        , ..., -53.68220855,\n        -53.67877498, -53.67574531]
+E        +        where <ufunc 'hypot'> = np.hypot
+E        +        and   array([[  0.        ,   0.        ,   0.        , ..., -53.68220855,\n        -53.67877498, -53.67574531],\n       [  0.        ,   0.        ,   0.        , ...,  -0.19755337,\n         -0.19739021,  -0.19719632]], shape=(2, 3200)) = a
+FAILED tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[40.0]
+FAILED tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[42.0]
+FAILED tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[160.0]
+FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[20.0-75.0]
+FAILED tests/test_ballfilter.py::test_the_drag_turns_with_the_ball_and_the_level_does_not
+FAILED tests/test_ballfilter.py::test_a_ball_that_its_own_drag_stops_tells_it[60.0]
+FAILED tests/test_ballfilter.py::test_what_friction_is_known_to_hold_a_ball_is_told[113.0]
+FAILED tests/test_ball_push.py::test_a_camera_that_gets_six_times_worse_during_a_move_does_not_send_the_ball_far_past[tennis]
+8 failed, 164 passed in 104.13s (0:01:44)
+== open G1,G2 (424 s)
+tennis  main
+    G1 8/20  G2 7/20  | rails 0
+    points 226/280 ok; stuck 7 (12 to 25 mm), late 4 (1.6 s), rocked 43 (12 mm)
+    rest mm (median of each: p50/p90/max) 2.73/5.73/9.09; worst of each 5.01/12.20/27.35; >5 mm 16% >10 mm 0%; plate rms deg 0.90/3.10/4.57, most 2.30/5.64/9.47
+    G1/G2 settle s p50/p90 0.70/2.66, never 10/280, later than 1.5: 55
+
