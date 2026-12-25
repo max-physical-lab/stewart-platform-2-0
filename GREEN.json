@@ -1,0 +1,1141 @@
+{
+ "base": "2117201a77857c8d6ab1599fe88cfb8b0ddd0ca6",
+ "by": "vm-5dd636",
+ "commit": "e8e50c4cd90023bd2c45cdc2c6ade005052963aa",
+ "ended": 1798227917,
+ "parts": [
+  {
+   "all": "58d866a61b585189",
+   "file": "tests/test_zeros_frame_log.py",
+   "peak": 802,
+   "rc": 0,
+   "red": [],
+   "s": 23.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zeros_frame_log.py::test_frame_host_carries_the_zeros_state": [
+     13.25
+    ],
+    "tests/test_zeros_frame_log.py::test_the_link_logs_the_origin_with_its_source_who_and_client": [
+     7.3
+    ]
+   }
+  },
+  {
+   "all": "7b68e3c135d380ce",
+   "file": "tests/test_queued_lease.py",
+   "part": true,
+   "peak": 1082,
+   "rc": 0,
+   "red": [],
+   "s": 31.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_queued_lease.py::test_a_command_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_taken_the_moment_it_is_queued_runs_too": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-mode idle]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-mode move]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-park 0]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-power motor off]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-power release]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-mode idle]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-mode move]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-park 0]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-power motor off]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-power release]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[mode idle]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[mode move]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[park 0]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[power motor off]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[power release]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_the_session_refuses_does_not_take_the_lease": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_waiting_when_somebody_takes_the_bench_is_not_run": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[fan set 0.5]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[mode balance]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[park]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power clear]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power enable]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power motor on]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power reboot 2]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_free_command_in_the_queue_runs_for_a_page_that_never_led": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_hold_outlives_the_page_that_took_the_lease_and_left_too": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_jobs_waiting_command_is_not_run_once_a_person_took_the_bench_over_though_both_have_left": [
+     0.01
+    ],
+    "tests/test_queued_lease.py::test_a_page_that_left_is_not_covered_by_the_one_that_took_the_free_lease": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_refused_command_leaves_nothing_for_its_pages_reads_to_wait_for": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_a_renewed_claim_and_a_lease_that_only_lapsed_change_nothing": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop": [
+     10.78
+    ],
+    "tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over": [
+     17.27
+    ],
+    "tests/test_queued_lease.py::test_only_the_wait_of_the_idle_park_takes_no_lease": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_saying_how_long_the_hold_waits_takes_no_lease": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_the_first_command_of_a_free_lease_runs_before_the_hub_has_said_whose_the_lease_is": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_the_rows_that_only_end_something_are_the_ones_tried_here": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_the_wait_is_refused_while_another_page_leads_and_leaves_a_lapsed_lease_as_it_is": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[another's-mode idle]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[another's-park 0]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[its own-mode idle]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[its own-park 0]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[none since-mode idle]": [
+     0.0
+    ],
+    "tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[none since-park 0]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "25df687967477352",
+   "file": "tests/test_real_camera_fault_emu.py",
+   "peak": 871,
+   "rc": 0,
+   "red": [],
+   "s": 15.6,
+   "shared": {
+    "cam": 10.77
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_real_camera_fault_emu.py::test_a_failing_camera_holds_the_platform_and_the_session_lives": [
+     1.84,
+     "cam"
+    ],
+    "tests/test_real_camera_fault_emu.py::test_balance_is_refused_while_the_camera_is_down": [
+     0.26,
+     "cam"
+    ],
+    "tests/test_real_camera_fault_emu.py::test_frames_arrive_on_the_tick_from_the_emulators_camera": [
+     0.01,
+     "cam"
+    ]
+   }
+  },
+  {
+   "all": "0c6677015189dde0",
+   "file": "tests/test_lint_node.py",
+   "peak": 231,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.31
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_lint_node.py::test_a_checkout_without_node_modules_gets_a_clone_that_changes_nothing_shared": [
+     0.22,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_node.py::test_a_node_modules_directory_that_lacks_a_tool_is_not_replaced": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "86bdfc03b103bfe8",
+   "file": "tests/test_real_live.py",
+   "peak": 1067,
+   "rc": 0,
+   "red": [],
+   "s": 11.9,
+   "shared": {
+    "session": 7.86
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_real_live.py::test_a_bad_or_malformed_command_is_answered_to_its_page_and_the_session_goes_on": [
+     0.31,
+     "session"
+    ],
+    "tests/test_real_live.py::test_first_command_takes_a_free_lease_and_another_page_is_refused": [
+     0.0,
+     "session"
+    ],
+    "tests/test_real_live.py::test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints": [
+     0.1,
+     "session"
+    ],
+    "tests/test_real_live.py::test_stopscript_free_on_real": [
+     0.0,
+     "session"
+    ],
+    "tests/test_real_live.py::test_the_gate_never_parks_the_host": [
+     1.0,
+     "session"
+    ],
+    "tests/test_real_live.py::test_the_reallive_hello_on_the_emulator_carries_the_judge_table": [
+     0.0,
+     "session"
+    ]
+   }
+  },
+  {
+   "all": "be37b04ec18f05a7",
+   "file": "tests/test_real_no_sim_imports.py",
+   "peak": 499,
+   "rc": 0,
+   "red": [],
+   "s": 4.5,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.34
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_real_no_sim_imports.py::test_the_real_hubs_freshness_judge_loads_no_simulator": [
+     1.7,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_real_no_sim_imports.py::test_the_real_machines_modules_load_no_simulator": [
+     1.46,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "d27959f21913f718",
+   "file": "tests/test_real_safety.py",
+   "part": true,
+   "peak": 1092,
+   "rc": 0,
+   "red": [],
+   "s": 46.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_safety.py::test_a_frame_made_past_its_slot_is_counted_and_told_not_made_up": [
+     7.19
+    ],
+    "tests/test_real_safety.py::test_a_stop_is_not_overtaken_by_an_enable_taken_off_the_queue_before_it": [
+     8.39
+    ],
+    "tests/test_real_safety.py::test_a_stop_with_the_drives_off_still_leaves_the_host_holding": [
+     6.96
+    ],
+    "tests/test_real_safety.py::test_a_thread_that_dies_ends_the_session_at_once_with_the_drives_told_stop": [
+     7.23
+    ],
+    "tests/test_real_safety.py::test_stop_does_not_wait_behind_an_enable_that_waits_for_its_reply": [
+     13.55
+    ]
+   }
+  },
+  {
+   "all": "8a7ad1c0c925b627",
+   "file": "tests/test_real_stop_modes.py",
+   "peak": 338,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_stop_modes.py::test_a_moves_verdict_says_a_stop_ended_it[False]": [
+     0.22
+    ],
+    "tests/test_real_stop_modes.py::test_a_moves_verdict_says_a_stop_ended_it[True]": [
+     0.22
+    ],
+    "tests/test_real_stop_modes.py::test_the_hold_is_installed_before_the_moves_verdict_is_worked_out": [
+     0.22
+    ]
+   }
+  },
+  {
+   "all": "c9a46210c8e87619",
+   "file": "tests/test_calverbs_pure.py",
+   "peak": 254,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calverbs_pure.py::test_a_read_answers_the_page_with_its_id_and_ok": [
+     0.02
+    ],
+    "tests/test_calverbs_pure.py::test_daemon_calibration_is_published_only_after_both_replies[None]": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_daemon_calibration_is_published_only_after_both_replies[config]": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_daemon_calibration_is_published_only_after_both_replies[origin]": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_diff_gives_the_old_and_new_of_each_changed_key": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_diff_of_a_rev_that_is_not_there_says_which_revs_are": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_disconnected_daemon_rolls_back_current_and_refuses_restore": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_failed_restore_never_rolls_back_a_newer_revision": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_history_lists_the_revs_and_refuses_a_limit_out_of_range": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_history_of_one_key_finds_its_revs_and_shows_a_long_value_whole": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_restore_is_off_only_and_at_the_rev_the_page_saw": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_restore_sends_the_restored_config_to_the_off_board": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_status_gives_no_count_of_history_entries_to_be_read_as_a_rev": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_status_has_the_golden_keys": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_status_shows_how_crooked_the_stored_imu_sits": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_the_reads_are_free_and_there_is_no_sign_off": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "5c3dacfbd899683f",
+   "file": "tests/test_realmodes_plan.py",
+   "peak": 241,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realmodes_plan.py::test_a_mode_refused_names_every_missing_item_and_changes_nothing": [
+     0.02
+    ],
+    "tests/test_realmodes_plan.py::test_a_ready_balance_runs_at_the_scale_asked_or_at_the_whole_cap": [
+     0.0
+    ],
+    "tests/test_realmodes_plan.py::test_at_is_a_balance_point_of_two_finite_numbers": [
+     0.0
+    ],
+    "tests/test_realmodes_plan.py::test_at_on_a_mode_that_is_no_trial_is_refused_not_dropped": [
+     0.07
+    ],
+    "tests/test_realmodes_plan.py::test_base_is_balance_s_only_and_only_home_is_offered": [
+     0.0
+    ],
+    "tests/test_realmodes_plan.py::test_secs_is_required_and_bounded": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "2f8b2355a9c793be",
+   "file": "tests/test_real_modes_emu.py",
+   "part": true,
+   "peak": 1101,
+   "rc": 0,
+   "red": [],
+   "s": 49.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_modes_emu.py::test_a_stop_while_the_balance_trial_is_built_installs_no_trial": [
+     17.4
+    ],
+    "tests/test_real_modes_emu.py::test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out_of_reach_is_refused_first": [
+     29.54
+    ]
+   }
+  },
+  {
+   "all": "f833f038ebae0a0b",
+   "file": "tests/test_livestate.py",
+   "peak": 314,
+   "rc": 0,
+   "red": [],
+   "s": 3.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_livestate.py::test_a_write_that_never_ends_holds_the_shutdown_no_longer_than_its_bound": [
+     0.05
+    ],
+    "tests/test_livestate.py::test_port_claim_state_queues_refused_release_and_retries_once": [
+     0.0
+    ],
+    "tests/test_livestate.py::test_port_claim_state_retry_is_single_flight": [
+     0.0
+    ],
+    "tests/test_livestate.py::test_port_claim_state_retry_requeues_unattempted_tokens_on_error": [
+     0.0
+    ],
+    "tests/test_livestate.py::test_reallive_exposes_grouped_state_with_compatible_properties": [
+     0.0
+    ],
+    "tests/test_livestate.py::test_the_shutdown_waits_for_the_writes_still_running_and_starts_no_thread_after": [
+     0.3
+    ],
+    "tests/test_livestate.py::test_writes_that_begin_at_once_are_all_waited_for_and_one_that_cannot_is_none_to_wait_for": [
+     0.81
+    ]
+   }
+  },
+  {
+   "all": "89eafbb17193bef1",
+   "file": "tests/test_camera_authority.py",
+   "peak": 281,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camera_authority.py::test_camera_apply_remains_a_registered_command": [
+     0.0
+    ],
+    "tests/test_camera_authority.py::test_camera_writer_has_no_client_source_override": [
+     0.0
+    ],
+    "tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[trim-None]": [
+     0.0
+    ],
+    "tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-imu]": [
+     0.0
+    ],
+    "tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-landing]": [
+     0.0
+    ],
+    "tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-manual]": [
+     0.02
+    ],
+    "tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-slip]": [
+     0.0
+    ],
+    "tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-vision]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "6d4e47f4c0fa8023",
+   "file": "tests/test_imurec_speed.py",
+   "peak": 175,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_imurec_speed.py::test_invalid_speed_is_rejected_before_connecting[-0.1]": [
+     0.0
+    ],
+    "tests/test_imurec_speed.py::test_invalid_speed_is_rejected_before_connecting[0]": [
+     0.02
+    ],
+    "tests/test_imurec_speed.py::test_invalid_speed_is_rejected_before_connecting[1.01]": [
+     0.0
+    ],
+    "tests/test_imurec_speed.py::test_invalid_speed_is_rejected_before_connecting[bad]": [
+     0.0
+    ],
+    "tests/test_imurec_speed.py::test_invalid_speed_is_rejected_before_connecting[inf]": [
+     0.0
+    ],
+    "tests/test_imurec_speed.py::test_invalid_speed_is_rejected_before_connecting[nan]": [
+     0.0
+    ],
+    "tests/test_imurec_speed.py::test_level_invocation_uses_speed_for_each_position_and_home_return[argument0-0.5-0.5]": [
+     0.01
+    ],
+    "tests/test_imurec_speed.py::test_level_invocation_uses_speed_for_each_position_and_home_return[argument1-0.05-0.5]": [
+     0.0
+    ],
+    "tests/test_imurec_speed.py::test_level_invocation_uses_speed_for_each_position_and_home_return[argument2-0.1-0.1]": [
+     0.0
+    ],
+    "tests/test_imurec_speed.py::test_level_invocation_uses_speed_for_each_position_and_home_return[argument3-0.05-0.1]": [
+     0.0
+    ],
+    "tests/test_imurec_speed.py::test_retry_keeps_the_requested_speed": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "9588a3a53f027f25",
+   "file": "tests/disturb_session.test.mjs",
+   "peak": 111,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_session.test.mjs::1 the actions are exactly Drag, Rotate and Hit": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::2 a hit is an impulse, linear in its hold (a light tap is still felt), down onto the plate": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::3 a drag starts a stream at the press point and ends with the end message; the level saturates at the cap": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::4 a rotate starts a stream with no point; its torque is the sweep over a quarter turn, signed": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::5 Escape: a press in progress is pointer.js\u2019s; else the tool goes back to Move": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::6 Move and a pause take the hands away": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "02602bc483486f49",
+   "file": "tests/control_palette_filter.test.mjs",
+   "peak": 133,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_palette_filter.test.mjs::1 typing filters the controls and resets the selection to the first hit (an input event)": [
+     0.01
+    ],
+    "tests/control_palette_filter.test.mjs::10 the rows are the controls on show, by their own words and window; a hidden one is not there, and a pick only moves to it": [
+     0.01
+    ],
+    "tests/control_palette_filter.test.mjs::11 a group is its controls, not one row of their words run together; an icon and a list go by their label": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::12 a control in a window that is off the desk is found, and picking it opens the window; what the window itself hides, or a window that waits for its mode, is not": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::13 the light goes by itself, at once at a press or a key, and there is one at a time": [
+     1.31
+    ],
+    "tests/control_palette_filter.test.mjs::14 the Enter that picks, held or not, never reaches the control it moved to; the next press does": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::15 picking a control leaves what has the page to itself (a recording playing) before it lights the control; opening and closing the palette does not": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::16 what is typed is a control's own name before its window's": [
+     0.01
+    ],
+    "tests/control_palette_filter.test.mjs::2 the rows are out of the tab order: the input is the palette's only tab stop": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::3 a press on a row keeps the focus in the input (its mousedown is prevented), and the click still picks it": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::4 the highlighted row carries aria-current=\"true\" and no other row does; the arrows move it": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::5 Tab and Shift+Tab in the input are prevented: the palette stays open and the focus stays on the input (a modal)": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::6 while an IME composes (isComposing), the input keys are not the palette's: no preventDefault, no move, no pick": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::7 closing the palette gives the focus back to the element that had it when it opened": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::8 with no element of its own (the body had the focus), closing puts the focus back on the body": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::9 an opener that has left the page is not focused on close": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e7958a8f99dc5a8f",
+   "file": "tests/test_jitcache_guard.py",
+   "peak": 266,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.3
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_jitcache_guard.py::test_every_cached_kernel_module_calls_fresh_before_its_first_kernel": [
+     0.14,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jitcache_guard.py::test_no_kernel_closure_reads_files_or_the_environment_at_import": [
+     0.22,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jitcache_guard.py::test_trees_closure_reaches_what_they_inline": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "46a2dc630bc4115e",
+   "file": "tests/test_entrypoints.py",
+   "peak": 267,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_entrypoints.py::test_doc_paths_exist": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_entrypoints.py::test_entrypoints_doc_names_every_service_and_lab": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_entrypoints.py::test_every_listener_is_registered": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_entrypoints.py::test_no_orphan_entrypoints": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_entrypoints.py::test_registry_and_code_agree_on_start_able_programs": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "4f906a99438274d9",
+   "file": "tests/control_ghost_power_off.test.mjs",
+   "peak": 114,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_ghost_power_off.test.mjs::1 built with the first hello power off, the ghost is not shown until the power comes on": [
+     0.33
+    ]
+   }
+  },
+  {
+   "all": "cdd4251ac0b4016c",
+   "file": "tests/format_widths.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/format_widths.test.mjs::1 padded readouts keep one length over their range": [
+     0.01
+    ],
+    "tests/format_widths.test.mjs::2 signed cells: the sign shows only where the rounded value is not zero": [
+     0
+    ],
+    "tests/format_widths.test.mjs::3 an unknown value is a dash at the same width": [
+     0
+    ],
+    "tests/format_widths.test.mjs::4 a value too long for its width is printed whole, not cut": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f800356967ae0b1a",
+   "file": "tests/control_workspace.test.mjs",
+   "peak": 126,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_workspace.test.mjs::1 a window shows while it is on the desk and its panel wants it; any group mix at once; the choice is remembered": [
+     0
+    ],
+    "tests/control_workspace.test.mjs::2 the palette lists the page's controls by their words and window, filters them, and moves to one (it has no sender)": [
+     0.01
+    ],
+    "tests/control_workspace.test.mjs::3 the palette rows are kit buttons (the control's name on the button), with no listbox or option role on the hand-made list": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "893d36c0ee515047",
+   "file": "tests/catch_pad.test.mjs",
+   "peak": 113,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/catch_pad.test.mjs::1 dragging the ball asks for an aim inside the disc, clamped on the moved axis": [
+     0.01
+    ],
+    "tests/catch_pad.test.mjs::2 dragging the hand asks for the side: its angle in degrees, 0..359": [
+     0
+    ],
+    "tests/catch_pad.test.mjs::3 no drag, or a pointer that is up, asks for nothing": [
+     0
+    ],
+    "tests/catch_pad.test.mjs::4 draw() places the ball, the hand on the rim and the way between them; the side is hidden at rest": [
+     0
+    ],
+    "tests/catch_pad.test.mjs::5 envelope(r): the envelope circle and its label sit on the rim (0: none)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3c5aed830ab79d66",
+   "file": "tests/control_card_skeleton.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 1.5,
+   "skipped": [],
+   "tests": {
+    "tests/control_card_skeleton.test.mjs::1 the two cards: the desk.add fields and the DOM after a fixed sequence match the record": [
+     0.02
+    ],
+    "tests/control_card_skeleton.test.mjs::2 a refused preview clears the arc (onPreview(null)); a refused command does not": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "a3b1a07f8f81b7e8",
+   "file": "tests/control_gate_bind.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 1.3,
+   "skipped": [],
+   "tests": {
+    "tests/control_gate_bind.test.mjs::1 bindLock: the node waits with the gate's reason and is free when the gate is open; it paints at the next change": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::10 a control with no row on this rig is hidden, not locked; a rig that has the row shows it again": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::2 Script: Run waits for the pause and the power; Stop is never locked (DV8)": [
+     0.01
+    ],
+    "tests/control_gate_bind.test.mjs::3 the Calibrate button waits for the lease and is free while off (its row: any power, the lease)": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::4 an open gate (a card on its own) locks nothing": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::5 bindLock locks at its creation: a control built while paused is not pressable before the next gate change": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::6 unbindLock removes the subscription: a removed control is no longer repainted by the gate": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::7 the Machine card: 100 frames leave the gate's subscribers where one frame left them (its controls bind once)": [
+     0.05
+    ],
+    "tests/control_gate_bind.test.mjs::8 the Calibrate button is locked while paused the moment it is drawn (the probe: aria-disabled was null until the next change)": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::9 bindLock with a key function: the verb is asked at each change (the toggle names a verb by its state)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "456e4b3646f3dec7",
+   "file": "tests/control_move.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.9,
+   "skipped": [],
+   "tests": {
+    "tests/control_move.test.mjs::1 Go sends the target at once: whether the way is clear is the host's to say, and its refusal is on the line": [
+     0.01
+    ],
+    "tests/control_move.test.mjs::10 the speed slider carries its tooltip (retitle) from the start and through a drag; the readout follows the drag": [
+     0
+    ],
+    "tests/control_move.test.mjs::2 not connected is said, not sent": [
+     0
+    ],
+    "tests/control_move.test.mjs::3 this page's Go: planned, moving N %, then its record is asked for and said (a move shorter than a frame too)": [
+     0
+    ],
+    "tests/control_move.test.mjs::4 another page's move is shown while it moves and nothing is asked or said when it ends": [
+     0
+    ],
+    "tests/control_move.test.mjs::5 a hub that gives no job id is said to be unable to say how the move ends": [
+     0
+    ],
+    "tests/control_move.test.mjs::6 a move being certified and planned is shown by stage, and its end does not read as an arrival": [
+     0
+    ],
+    "tests/control_move.test.mjs::7 a Go refused, a mode change: the line and the plan are cleared": [
+     0
+    ],
+    "tests/control_move.test.mjs::8 Go before the sliders' latest pose is decided waits for it and goes to it, not to the target before it": [
+     0
+    ],
+    "tests/control_move.test.mjs::9 Escape drops a Go waiting for the sliders' decision": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e4142ef27624d727",
+   "file": "tests/control_props.test.mjs",
+   "peak": 78,
+   "rc": 0,
+   "red": [],
+   "s": 0.9,
+   "skipped": [],
+   "tests": {
+    "tests/control_props.test.mjs::1 gate property: the reason of a stop is always null (DV8), for every row and every fact": [
+     0
+    ],
+    "tests/control_props.test.mjs::10 registry property: an extra member the contract does not have throws, for every window": [
+     0
+    ],
+    "tests/control_props.test.mjs::11 inflight property: a frame received before the press confirms no frame-confirmed command, for every key that the frame would show": [
+     0
+    ],
+    "tests/control_props.test.mjs::12 inflight property: a command with no frame confirmation (by: none) is never ended by any frame": [
+     0
+    ],
+    "tests/control_props.test.mjs::13 the key helper names an action and a bare type the way the table does (keyOf)": [
+     0
+    ],
+    "tests/control_props.test.mjs::2 gate property: a non-stop row with no link waits for the link, first, whatever else holds": [
+     0
+    ],
+    "tests/control_props.test.mjs::3 gate property: with the link up, another page's lease (not free) is the reason before the pause": [
+     0
+    ],
+    "tests/control_props.test.mjs::4 gate property: a row that is not pausedOk waits for the pause when the link is up and no lease holds it": [
+     0
+    ],
+    "tests/control_props.test.mjs::5 gate property: a row with a reason is never run: every non-stop row answers null only when nothing above it holds": [
+     0
+    ],
+    "tests/control_props.test.mjs::6 registry property: every owned key is owned once (the module would throw otherwise), and the owned set is not empty": [
+     0
+    ],
+    "tests/control_props.test.mjs::7 registry property: an owned exact key routes to its owner (type, or type.action)": [
+     0
+    ],
+    "tests/control_props.test.mjs::8 registry property: a widget under an owned prefix routes to the prefix's owner, whatever the type is": [
+     0
+    ],
+    "tests/control_props.test.mjs::9 registry property: a binding missing one required member (gate or refused) throws; one with all members defines": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "964a51020af08779",
+   "file": "tests/disturb_glevel.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_glevel.test.mjs::1 a rotate across the \u00b1\u03c0 seam goes the short way: the sweep is the short arc, not the long one": [
+     0
+    ],
+    "tests/disturb_glevel.test.mjs::2 a drag: the level is its length over the radius, along the hand on the plate (not the screen)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "bcdb2f382bc588d4",
+   "file": "tests/control_cmd_refusal.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_cmd_refusal.test.mjs::1 a bounded value refused on the page reaches onRefused with the host-shaped refusal, and nothing is sent": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::2 a command with no row on this machine is refused with its type, and its action when it has one": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::3 after makeRefusals, a refused command with no onRefused reaches the page fallback and is shown": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::4 with no sink installed, a refused command with no onRefused throws (no silent drop)": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::5 a send that answers false is refused to onRefused and is not left asking": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::6 a refusal of a window that is not shown (closed) reaches Now too; the owner records it; a shown owner alone takes it": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b45aec7618e36476",
+   "file": "tests/viewcube.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/viewcube.test.mjs::1 each face reads upright when the camera looks at it from its own view": [
+     0
+    ],
+    "tests/viewcube.test.mjs::2 the old presets: front, side (right), top with the front below it": [
+     0
+    ],
+    "tests/viewcube.test.mjs::3 straight up or down keeps the azimuth nearest the current view: the side faced stays in view": [
+     0
+    ],
+    "tests/viewcube.test.mjs::4 the keyboard steps through the 26 views a click gives": [
+     0
+    ],
+    "tests/viewcube.test.mjs::5 edges and corners: the diagonal views, the same from every face that shares them": [
+     0
+    ],
+    "tests/viewcube.test.mjs::6 the cube matrix is a pure rotation-reflection (CSS y down): no scale, no shift": [
+     0
+    ],
+    "tests/viewcube.test.mjs::7 the Home button is labelled Home view": [
+     0.32
+    ],
+    "tests/viewcube.test.mjs::8 dispose removes the camera listener and the mounted group": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "a4c6c46f2c67d652",
+   "file": "tests/control_phone_more.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_phone_more.test.mjs::1 the more button opens the bar and says so (aria-expanded true); a second press shuts it": [
+     0.01
+    ],
+    "tests/control_phone_more.test.mjs::2 an outside pointerdown shuts the menu and aria-expanded follows": [
+     0
+    ],
+    "tests/control_phone_more.test.mjs::3 Escape shuts the menu and aria-expanded follows": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ef9f8838a5036681",
+   "file": "tests/control_hubtarget.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_hubtarget.test.mjs::1 on the page's own hub the URLs are relative; on a sibling they name it": [
+     0
+    ],
+    "tests/control_hubtarget.test.mjs::2 an IPv6 host keeps its brackets once": [
+     0
+    ],
+    "tests/control_hubtarget.test.mjs::3 a kept ?hub= is followed only to a sibling of the page's build that is up": [
+     0.01
+    ],
+    "tests/control_hubtarget.test.mjs::4 the page settles a kept ?hub= before its line dials (start.js)": [
+     0
+    ],
+    "tests/control_hubtarget.test.mjs::5 a /api/hubs that does not answer is given up after policy.hub.settle; a page no hub served keeps its own hub": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "bc00005427883306",
+   "file": "tests/control_target_stream.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_target_stream.test.mjs::1 a late close after a newer adopted input is not streamed; the user back on it is": [
+     0.01
+    ],
+    "tests/control_target_stream.test.mjs::10 a rebuilt machine (retell): a leading page tells its target again, one that does not leads nothing": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::11 the mode entered on the host's target: a sure input refused goes back to it as the host's, streamed": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::12 the user's input on the host's own target pose changes its owner: told (hosts off), streamed": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::13 the user back on a pose whose old question still flies: its close is the user's newer input, streamed": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::14 a sure input on the pose the drag sent leads (nothing new to send); a revert after it is streamed": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::2 a late close between a adopted input and the user's newer one streams nothing older than it": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::3 a revert after a newer adopted input is not streamed; Home after it is": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::4 a late close after a newer sent input is not streamed; the user back on it is": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::5 a late close between a sent input and the user's newer one streams nothing older than it": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::6 a revert after a newer sent input is not streamed; Home after it is": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::7 a revert while the user leads is streamed (the host was heading to the refused pose)": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::8 paused: not sent, not told; a resume (retell) sends the target": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::9 leads: the mode entered and the host's own target do not lead; the user's input does, until the host has it": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "49a7a766e025d477",
+   "file": "tests/script_diag.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/script_diag.test.mjs::1 a routine inside the crank's limits is ready, and its crank row says how much room it has": [
+     0
+    ],
+    "tests/script_diag.test.mjs::2 past the speed cap it is bad, and names both ways to fit: the scale of its amplitudes, the divisor of its frequency": [
+     0
+    ],
+    "tests/script_diag.test.mjs::3 past the acceleration cap it is as bad, and the crank row shows which limit it is": [
+     0
+    ],
+    "tests/script_diag.test.mjs::4 a walk that leaves the motion space is bad with the second it leaves at": [
+     0
+    ],
+    "tests/script_diag.test.mjs::5 the facts are the length, peaks, crank, and largest scale in reading order": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
