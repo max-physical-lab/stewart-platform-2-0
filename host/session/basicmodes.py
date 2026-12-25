@@ -40,10 +40,10 @@ class Ends(Protocol):
     dropped: str | None
 
 
-def cut(host: Any, why: str) -> None:
-    """`why` ends what `host` drives, which the caller is about to replace or hold: kept on a mode that keeps it."""
+def cut(host: Any, why: str | None) -> None:
+    """`why` (None: its own end) ends what `host` drives, which the caller is about to replace or hold: kept on a mode that keeps it, the first alone."""
     mode = host.mode
-    if isinstance(mode, Ends):
+    if isinstance(mode, Ends) and mode.cut is None:
         mode.cut = why
 
 

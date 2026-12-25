@@ -5,6 +5,7 @@ legs daemon), a Go pressed while a stop-script's hold still settles, and park (h
 import asyncio
 import json
 import threading
+from types import SimpleNamespace
 
 import aiohttp
 import numpy as np
@@ -17,7 +18,7 @@ from host.session.host import Hold
 from host.cal.calibrate import HOME
 
 from tests.realws import claimed_ws, emu_server, enable_on, frame_where, loaded, next_msg, run, until
-from tests.livestub import live_stub
+from tests.livestub import host_stub, real_live, session_stub
 
 
 def _move(z, **kw):
@@ -170,7 +171,7 @@ def _hold_that_does_not_stand(monkeypatch) -> tuple[threading.Event, threading.E
 @pytest.mark.parametrize(
     "ending, why",
     [
-        ({"type": "stopScript"}, "a Stop came while it was certified"),
+        ({"type": "stopScript"}, "a Stop came after it was asked for"),
         ({"type": "mode", "mode": "idle"}, "superseded by mode idle"),
         ({"type": "power", "action": "release"}, "superseded by release"),
     ],
@@ -261,44 +262,38 @@ def test_a_stop_during_park_does_not_release():
     run(go(), 300)
 
 
-def test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_voids_the_release():
+SHORT = PARK_POSE - np.array([0.0, 0.0, 5.0, 0.0, 0.0, 0.0])
+
+
+@pytest.mark.parametrize(
+    "comes, pose",
+    [("a Stop", PARK_POSE), ("a move", PARK_POSE), ("nothing", PARK_POSE), ("a move", SHORT), ("nothing", SHORT)],
+    ids=["a Stop", "a move", "nothing", "a move, short of the pose", "nothing, short of the pose"],
+)
+def test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it(comes, pose):
     """#593: a Stop admitted during the release's reads (power_rules) must stop it before its write; so must a move that took the machine once
-    the pose was read, or its drives go off under it."""
-    from types import SimpleNamespace
-
-    from host.base.rigdata import PARK_POSE
-    from tests.livestub import session_stub
-
-    class Stops:
-        epoch = 0
-
-        def admitted_epoch(self, command_epoch):
-            return self.epoch
-
-        def came_since(self, epoch):
-            return epoch != self.epoch
-
-        def check(self, epoch):
-            if epoch != self.epoch:
-                raise ValueError("not run: a Stop came while it was certified")
-
-    stops, wrote, held = Stops(), [], []
+    the pose was read, or its drives go off under it, or it is held where it stands for a park that is no more."""
+    wrote: list = []
     go = Go(SimpleNamespace(T=1.0), t0=0.0, park=True)
-    host = SimpleNamespace(mode=go, measured=lambda: PARK_POSE, t=1.5)
-    session = session_stub(
-        host=host,
-        power_rules=lambda action: setattr(stops, "epoch", stops.epoch + 1),  # the Stop is admitted during the reads
-        send_power=lambda action: wrote.append(action),
-    )
-    live = live_stub(stops=stops, hold=lambda *a: held.append(a))
+    move = Go(SimpleNamespace(T=1.0), t0=2.0)
+
+    def measured():
+        if comes == "a move":  # (as the pose is read)
+            host.mode = move
+        return pose
+
+    def power_rules(action):
+        if comes == "a Stop":
+            live.stops.epoch += 1
+
+    host = host_stub(mode=go, t=1.0 + realpark.SETTLE + 0.1, power="on", setpoint=pose, measured=measured)
+    session = session_stub(host=host, power_rules=power_rules, send_power=wrote.append)
+    live = real_live(session, lambda m: None)
     realpark.settle(live, session, go)
-    assert wrote == [] and held == [], "a Stop admitted during the reads did not void the release"
-    assert go.parked is None  # (its record does not say parked)
-    session.power_rules = lambda action: None
-    host.measured = lambda: setattr(host, "mode", "a move") or PARK_POSE  # another command's, as the pose is read
-    realpark.settle(live, session, go)
-    assert (wrote, held, go.parked) == ([], [], None), "the drives were released under the move that took the machine"
-    host.mode = go  # the control: nothing came, the release goes and the park is held as parked
-    host.measured = lambda: PARK_POSE
-    realpark.settle(live, session, go)
-    assert wrote == ["release"] and held == [()] and go.parked is PARK_POSE
+    if comes != "nothing":
+        assert wrote == [] and host.mode is (move if comes == "a move" else go), "it ended what came"
+        assert go.parked is None and live.idle.pinned is None  # (its record does not say parked)
+    else:
+        parked = pose is PARK_POSE
+        assert wrote == (["release"] if parked else []) and isinstance(host.mode, Hold)
+        assert (go.parked is not None) == parked and ("not at the park pose" in (live.idle.pinned or "")) != parked

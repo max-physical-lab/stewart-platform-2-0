@@ -45,7 +45,7 @@ class CertifyTimeout(ValueError):
 def ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tuple[float, float] = (0.0, 1.0)):
     """`walks.call(name, *args)` and its answer, while the worker keeps talking (no word for LIMIT s: stuck). Then the call is cancelled (the worker stops it at its next sample) and, if it is
     still running after certify.GRACE, its child is restarted (host/safety/certify.py Certifier does the same): the next start does not queue behind it.
-    `watch`: told the call and its progress (what the frames say while it runs); a Stop that came during it (watch.stopped) is a refusal here,
+    `watch`: told the call and its progress (what the frames say while it runs); its work over meanwhile (a Stop, say) is a refusal here,
     whatever the call returned or raised (a call cancelled before it started raises its own words): nothing it certified is installed."""
     gen = None if watch is None else watch.begin(share)
     f = walks.call(
@@ -63,10 +63,10 @@ def ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tupl
         ) from e
     except Exception:
         if watch is not None:
-            watch.check(f"{name}: ")
+            watch.work.check(f"{name}: ")
         raise
     if watch is not None:
-        watch.check(f"{name}: ")
+        watch.work.check(f"{name}: ")
         watch.finish(gen)
     return got
 
@@ -111,7 +111,8 @@ def start(live, page, loaded: routinerun.Loaded, recording) -> None:
     refuse_running(live)
     s = live.session
     script = loaded.script()
-    watch = certify.Watch({"kind": "script", "name": script.label, "mode": "script"})
+    work = live.work  # (over once a Stop comes after this command, even after an Enable: `drive`)
+    watch = certify.Watch(work, {"kind": "script", "name": script.label, "mode": "script"})
     with certify.certifying(live, watch):
         s.require_on(settle=True, still=watch)
         if (
@@ -119,16 +120,13 @@ def start(live, page, loaded: routinerun.Loaded, recording) -> None:
         ) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
             raise ValueError(f"script: {why}")
         p = s.ready()[0]
-        epoch = (
-            live.admitted_epoch()
-        )  # (a Stop after this command was admitted voids this run, even after an Enable: `drive`)
         with s.runner.lock:
             since = s.host.setpoint.copy()  # (`drive` looks at it again: a setpoint that moved since voids the start)
         loaded = judged(s, p, loaded, watch)
         routinerun.refuse(loaded)
         way = way_home(s, p, since, watch)
         run = ScriptRun(ROUTINE, way, s.runner.next, script=script)  # (its start is the install's: `drive` rebases it)
-        live.drive(page, run, recording, since, epoch)
+        live.drive(page, run, recording, since, work)
     assert loaded.stamp is not None  # (`judged` gave it one)
     check = loaded.stamp["check"]
     s.log.add(
@@ -146,13 +144,13 @@ def stop(live) -> None:
     """stopScript (every page's): what drives the host is held where it is, whichever mode it is (a script, a Go, a Stream, a Balance trial):
     a Hold at the setpoint, the trial ended as stopped. A start under way (its Watch set from its first wait until its drive
     returns) is cancelled: its worker call stops at its next sample and what it returns is not installed (`ask` refuses the command), and
-    the start is voided by its Stop epoch (`drive`) before the install, and a Stop that lands after the drive's check holds the mode the drive
+    the start is voided by its Stop count (`drive`) before the install, and a Stop that lands after the drive's check holds the mode the drive
     installed (its hold runs under the runner's lock, after the install). Nothing driving and nothing
     certifying: refused. A Stop while only a certification runs (nothing driving yet) cancels it and succeeds: there is nothing to hold, and the
     cancel is the stop. The words and this docstring say the same thing (pinned by test_certify_watch)."""
     watch = live.planning
     if watch is not None:
-        watch.cancel()
+        watch.work.end(certify.STOP_CAME)
     # The mode is read under the runner's lock, which drive holds from its epoch check through its install (round 11 #135): a Stop that lands
     # in that window waits for the install, so it sees the installed mode and holds it. A Hold read here means the drive has not installed yet,
     # and its check (the Stop's epoch bump came first) refuses it.

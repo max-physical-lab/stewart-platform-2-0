@@ -84,7 +84,7 @@ def test_a_caltrim_increment_voided_by_a_stop_changes_neither_memory_nor_file(ca
     before_mem = None if s.host.cal is None else np.array(s.host.cal, float)
     before_file = json.loads(cal_file.read_text())["zero"]
     live = live_of(s)
-    epoch = live.stops.admitted_epoch(None)  # the increment's command, admitted before the Stop
+    epoch = live.stops.epoch  # the increment's command, admitted before the Stop
     live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # a Stop came since
     live.stops.give_token()
 

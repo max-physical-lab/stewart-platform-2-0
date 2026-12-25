@@ -1,6 +1,5 @@
-"""The trial finish (round 7 review): an evidence write that fails is said to the page (never silence), the trial's signature and kind are
-read under the runner's lock (a new trial may replace them at once), and a finish
-still running at the shutdown is joined within FINISH_JOIN_S."""
+"""The trial finish (round 7 review): an evidence write that fails is said to the page (never silence), and the trial's signature and kind are
+read under the runner's lock (a new trial may replace them at once)."""
 
 from __future__ import annotations
 
@@ -85,15 +84,6 @@ def test_the_trial_signature_and_kind_are_read_under_the_lock(monkeypatch):
     assert seen == [("sig", "real")], f"the finish got a later trial's signature or kind: {seen}"
 
 
-def test_a_finish_still_running_at_the_shutdown_is_joined_within_the_bound(monkeypatch):
-    monkeypatch.setattr(realmodes, "FINISH_JOIN_S", 2.0)
-    done = threading.Event()
-    t = threading.Thread(target=lambda: (time.sleep(0.3), done.set()), daemon=True)
-    t.start()
-    realmodes.join_finishers([t])
-    assert done.is_set() and not t.is_alive(), "the shutdown did not wait for the trial's finish"
-
-
 def test_the_ball_size_seen_is_there_for_the_next_trial(monkeypatch, tmp_path):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     assert seenball.load("real") is None
@@ -115,7 +105,7 @@ def test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate():
     live.session.host.mode = mode
     live.session.ready = lambda: [SimpleNamespace(home=np.zeros(6), rig={"camera": {"fps": 90}})]
     req = realmodes.Request("balance", 10.0, 1.0, None, "home", test=program("G4", 2))
-    realmodes.install_trial(live, "page", realmodes.Plan(req, "S2", 1.0), None, "sig")
+    realmodes.install_trial(live, "page", realmodes.Plan(req, "S2", 1.0), None, "sig", live.work)
     assert mode.play is not None
     mode.play.start(12.5)
     assert live.trials.meter.fps == 90.0 and mode.on_sight == live.trials.meter.see

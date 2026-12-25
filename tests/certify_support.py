@@ -100,7 +100,6 @@ def live_of(monkeypatch, frames, worker):
     ref = {}
     live = live_stub(
         session=s,
-        admitted_epoch=lambda: 0,
         planning=None,
         trials=TrialState(),
         drive=lambda *a, **k: ref.setdefault("driven", []).append(a),

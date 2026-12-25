@@ -14,7 +14,7 @@ from host import jsonlog
 from host.base.linkvocab import LinkError
 from host.calrun import calcurrent
 from host.rules import zeros
-from host.session.basicmodes import Ends
+from host.session.basicmodes import cut
 from host.session.brake import stop_mode
 from host.session.host import Hold
 from host.session.modes import Balance
@@ -48,7 +48,7 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     if mt is not None:
         mt.close(s.host.t)
     trial_done = tr is not None and tr.over(s.host.t) and why is None and not (mt is not None and mt.cut)
-    _keep_why(m, why)
+    cut(s.host, why)
     s.host.mode, live.started_by = (
         stop_mode(s.host, label),
         None,
@@ -62,12 +62,6 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
         live.idle.moved = moved
     _job_ended(live, s, m, moved, stopped)
     return played, tr, mt, mark, sig, kind, trial_done, rec, m if isinstance(m, Balance) else None, moved
-
-
-def _keep_why(mode, why: str | None) -> None:
-    """The hold's `why` kept on the motion it ends, unless the command that ends it has said its own (host/session/basicmodes.py cut)."""
-    if why is not None and isinstance(mode, Ends) and mode.cut is None:
-        mode.cut = why
 
 
 def _moved(s, m, stopped: bool) -> dict | None:
@@ -190,12 +184,11 @@ def _finish(live, s, end, why: str | None) -> None:
             # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured) runs on its own thread, so a Stop that
             # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
             seen_mm = None if bal is None else bal.size.other
-            realmodes.start_finisher(
-                live,
+            live.trials.finishes.run(
                 live.end.guarded(
                     lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, seen_mm, test),
                     "trial-finish",
-                ),
+                )
             )
     finally:
         if rec is not None:
@@ -328,19 +321,16 @@ def _cut_short(live, s, mode) -> str | None:
     return dropped or late or camera_lost(live, s)
 
 
-def go_over(live, s, go: realmove.Go, by, lost: bool, trial_over: bool) -> None:
+def go_over(live, s, go: realmove.Go, by, lost: bool) -> None:
     """The watchdog's pass on a Go that has run its length. A park's is released at the park pose (realpark.settle; before `lost`: a page that asked
-    to park and left still gets it parked). A move is held where the plate has arrived (realmove.settle, #1536), the page that left told so; a move
-    under a trial that is over is held at once, as any trial's end is."""
+    to park and left still gets it parked). A move is held where the plate has arrived (realmove.settle, #1536), the page that left told so. No trial
+    runs under either: a Go's install ends it (`make_way`)."""
     live._finishing = None
     if go.park:
         realpark.settle(live, s, go)
         return
     why = f"page #{by} no longer leads (the lease is {live.lease.holder})" if lost else None
-    if trial_over:
-        live.hold(why)
-    else:
-        realmove.settle(live, s, go, why)
+    realmove.settle(live, s, go, why)
 
 
 def _recovery_hold_locked(live, s, sp, mode):
@@ -390,12 +380,12 @@ def watch(live) -> None:
         elif over and isinstance(
             m, realmove.Go
         ):  # a finished move: a park's released, a move's held where the plate has arrived (#1536)
-            go_over(live, s, m, by, lost, trial_over)
+            go_over(live, s, m, by, lost)
         elif lost:
             live._finishing = None
-            live.hold(f"page #{by} no longer leads (the lease is {live.lease.holder})")
+            live.hold(f"page #{by} no longer leads (the lease is {live.lease.holder})", ends=m)
         elif trial_over:
-            live.hold()
+            live.hold(ends=m)
         elif over:  # a script that has run its length: held at home, the recording (if any) written
             live._finishing = None
             live.hold(label=None)

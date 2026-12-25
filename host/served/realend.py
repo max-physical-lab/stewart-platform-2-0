@@ -117,12 +117,9 @@ class SessionEnd:
             if first:
                 self._close_once()
                 self._end_jobs()
-            realmodes.join_finishers(
-                realmodes.close_finishers(self.o)
-            )  # the trial finishes still running: their evidence first (bounded); none starts after
-            runfiles.join_saves(
-                self.o
-            )  # the run exports a finish or a recording started (bounded): written before the port is let go
+            # the trials' evidence, then the run exports: written before the port is let go
+            self.o.trials.finishes.close(realmodes.FINISH_JOIN_S)
+            self.o.recs.saves.close(runfiles.SAVE_JOIN_S)
             self.o.retry_pending_release()  # the last try at a release that stayed pending (it does not raise)
         exit_now = self._fatal_exit()  # the server's FATAL_EXIT (host/server.py sets it on reallive)
         if self.o.fatal and exit_now is not None:
@@ -147,7 +144,7 @@ class SessionEnd:
         )  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
         self.o.port.pending_stop = [name for _, name in stuck]
         with self.o.swap:
-            realhold.close(self.o)  # (the process may end before its worker has written: join_saves waits, bounded)
+            realhold.close(self.o)  # (the process may end before its worker has written: `shutdown` waits, bounded)
             try:
                 self.o.session.close(stop=True)
             except Exception as e:  # noqa: BLE001 (said, not raised: the port's release and the fatal exit below still follow)

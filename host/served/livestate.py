@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -80,18 +81,44 @@ class PortClaimState:
                     raise
 
 
+class LastWrites:
+    """Writes that must not be lost with the process, each on a thread of its own: the shutdown waits for those still running (`close`)."""
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+        self._threads: list[threading.Thread] = []
+        self._closed = False
+        self._lock = threading.Lock()
+
+    def run(self, write: Callable[[], object]) -> None:
+        """`write` on a thread of its own; on the caller's once the list is closed."""
+        with self._lock:
+            if not self._closed:
+                t = threading.Thread(target=write, name=self._name, daemon=True)
+                t.start()  # (before it is listed: one that never started cannot be joined)
+                self._threads = [x for x in self._threads if x.is_alive()] + [t]
+                return
+        write()
+
+    def close(self, wait: float) -> None:
+        """No thread is started any more, and those running get `wait` s, all together."""
+        with self._lock:
+            self._closed, threads = True, self._threads
+        end = time.monotonic() + wait
+        for t in threads:
+            t.join(max(0.0, end - time.monotonic()))
+
+
 @dataclass
 class TrialState:
-    """Active balance/real trial state (under runner.lock) and its shutdown-bounded trial-finish threads (`finish_lock`)."""
+    """Active balance/real trial state (under runner.lock), and what ended trials have still to write."""
 
     trial: Any = None
     meter: Any = None
     sig: str = "none"
     mark: Any = None
     camera: Any = None  # the trial's hold on the camera's frames (host/served/realsensor.py Hold), released where the trial ends (realhold.locked)
-    finishers: list[threading.Thread] = field(default_factory=list)
-    finish_lock: threading.Lock = field(default_factory=threading.Lock)
-    finish_closed: bool = False
+    finishes: LastWrites = field(default_factory=lambda: LastWrites("trial-finish"))  # realmodes.finish_trial
 
 
 @dataclass
@@ -100,9 +127,7 @@ class RecordingState:
 
     recording: Any = None
     saving: set[str] = field(default_factory=set)
-    savers: list[Any] = field(
-        default_factory=list
-    )  # the run-export threads (host/served/runfiles.py save_soon): the shutdown waits for them
+    saves: LastWrites = field(default_factory=lambda: LastWrites("run export"))  # host/served/runfiles.py save_soon
     session_rec: Any = None
     auto: Any = None  # the automatic recording's on or off (host/served/autorecord.py Switch)
     auto_retry_t: float = 0.0  # time.monotonic() before which the automatic recording is not tried again (host/served/realsessionrec.py watch)

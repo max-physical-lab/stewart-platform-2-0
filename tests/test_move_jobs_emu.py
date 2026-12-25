@@ -145,7 +145,7 @@ def test_a_release_or_mode_idle_sent_while_the_intent_is_saved_sends_nothing(mon
                 watch = live.planning
                 assert watch is not None
                 await x.send_str(json.dumps(end))
-                await until(lambda w=watch: w.stopped, 10)
+                await until(lambda w=watch: w.work.over is not None, 10)
                 saved.set()
                 refused = await next_msg(x, "refused", re="move", timeout=30)
                 assert refused["message"] == f"not run: {why}"

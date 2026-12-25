@@ -1,5 +1,5 @@
 """#1868: a command that waited its turn runs only for the client that sent it, under the lease it was sent under (host/session/leasing.py
-run_refusal, asked by host/served/realcmd.py run). One that only ends motion, drive power or the use of the machine (the verb table's `only_ends`)
+check_run, asked by host/served/realcmd.py run). One that only ends motion, drive power or the use of the machine (the verb table's `only_ends`)
 runs with its client gone too, unless another leads by then; a Stop runs whoever leads."""
 
 import contextlib
@@ -124,7 +124,7 @@ def test_a_page_that_left_is_not_covered_by_the_one_that_took_the_free_lease(hub
     hub.send(B, dict(IDLE))  # nobody held it: B's first command takes it
     hub.turn()
     assert hub.ran == [(B, IDLE)]
-    assert "left" in hub.refusals(A)[0] and hub.refusals(B) == []
+    assert "another page took the lease" in hub.refusals(A)[0] and hub.refusals(B) == []
 
 
 def test_a_command_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back(hub):
@@ -177,24 +177,32 @@ def test_a_hold_outlives_the_page_that_took_the_lease_and_left_too(hub):
     assert hub.ran == [(A, IDLE)]
 
 
+@pytest.mark.parametrize("msg", [IDLE, {"type": "park", "after": 0}], ids=words)
 @pytest.mark.parametrize("bench", ["its own", "none since", "another's"])
-def test_a_hold_whose_page_left_runs_under_its_own_bench_hold_and_not_under_anothers(hub, monkeypatch, tmp_path, bench):
-    """The clients of one bench window come and go, each with the window's id (`jobdesk real`): one that left was still the holder's."""
+def test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers(
+    hub, monkeypatch, tmp_path, bench, msg
+):
+    """The clients of one bench window come and go, each with the window's id (`jobdesk real`): one that left was still the holder's. The end of the window
+    ends what was asked for under it, but not this: the keeper's last word (`park --after 0`) may be in the queue then."""
     record = tmp_path / holding.FILE
     monkeypatch.setattr(holding, "record_path", lambda: record)
+    monkeypatch.setattr(hub.live.session, "host", SimpleNamespace(mode=None))
+    monkeypatch.setattr(hub.live, "hold", lambda *a: None)
     holding.take(record, "h1", "me", "a window")
+    leasing.watch_hold(hub.live)
     hub.join(A, hold="h1")
-    hub.send(A, dict(IDLE))
+    hub.send(A, dict(msg))
     hub.leave(A)
     if bench != "its own":
         holding.release(record, "h1")
     if bench == "another's":
         holding.take(record, "h2", "somebody", "their window")
+    leasing.watch_hold(hub.live)
     hub.turn()
     if bench == "another's":
         assert hub.ran == [] and "held by somebody" in hub.refusals(A)[0]
     else:
-        assert hub.ran == [(A, IDLE)], hub.said
+        assert hub.ran == [(A, msg)], hub.said
 
 
 def test_a_jobs_waiting_command_is_not_run_once_a_person_took_the_bench_over_though_both_have_left(
@@ -370,7 +378,7 @@ def test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over(monk
             b, _ = await claimed_ws(c, hub)
             long.end.set()
             refused = await next_msg(a, "refused", re="power")
-            assert f"page #{me} no longer leads" in refused["message"] and "another page" in refused["message"]
+            assert "another page took the lease" in refused["message"]
             assert power.calls == [] and [r["page"] for r in _not_run(live)] == [me]
             await b.send_str(json.dumps(ENABLE))  # B leads: its own goes
             await until(lambda: power.calls == ["enable"])

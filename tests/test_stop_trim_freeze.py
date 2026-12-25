@@ -50,10 +50,6 @@ class _Live:
     def admitted_epoch(self) -> int:
         return self.epoch
 
-    def check_stop(self, epoch) -> None:
-        if epoch is not None and epoch != self.epoch:
-            raise ValueError("not run: a Stop came since")
-
 
 def test_a_trim_whose_stop_came_after_its_admission_changes_no_zero():
     live = live_stub(
@@ -61,7 +57,7 @@ def test_a_trim_whose_stop_came_after_its_admission_changes_no_zero():
         vision=None,
     )
     live.stops = stops_for(live)
-    epoch = live.stops.admitted_epoch(None)  # the command's admission
+    epoch = live.stops.epoch  # the command's admission
     live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # a Stop lands after it
     live.stops.give_token()
     with pytest.raises(ValueError, match="Stop came"):
