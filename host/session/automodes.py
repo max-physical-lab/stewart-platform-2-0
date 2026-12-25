@@ -44,7 +44,7 @@ def limits(mode) -> dict:
     law = mode.policy if isinstance(mode, Balance) else None
     if not isinstance(law, Balancer) or law.limits is None or law.K is None:
         return {}
-    lim, margin = law.limits, loop_margin(law.K, law.omega, law.lag)
+    lim, margin = law.limits, loop_margin(law.K, law.omega, law.spec.calm, law.lag)
     return {
         "cone_deg": round(law.cone, 3),
         "omega": round(law.omega, 3),

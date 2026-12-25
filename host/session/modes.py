@@ -155,7 +155,7 @@ class Balance:
         law = self.policy
         if self.approach is not None or self.levelling or not isinstance(law, StateFeedback) or law.K is None:
             return None
-        return loop_margin(law.K, law.omega, law.lag)
+        return loop_margin(law.K, law.omega, law.spec.calm, law.lag)
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.approach is not None:  # going to base first: the filter runs (the camera reads), nothing is balanced
