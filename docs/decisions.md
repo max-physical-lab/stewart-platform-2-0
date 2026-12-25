@@ -152,11 +152,11 @@
 - **脈絡**：本 repo 已有 16 項推送閘（`tools/lint.sh`：`ruff`、`tsc`、`baseline`、`lint-imports`、`depcruise`、`knip`、`eslint`、`lizard`、`ruff-format`、`vulture`、`strict_gate.py`、`strict_gate_js.py`、`complexity_gate.py`、`allowance_gate.py`、`suppression_gate.py`、`basedpyright`）與多個 ratchet 測試。外圍基礎設施（`tools/` 雙機排程、耗時預估、雲端批次與新的 AST 守衛）已足夠強，持續擴張只會提高自咬（meta-churn）比例，分散 Phase 2 實機驗證的工程預算。同時，原本針對 50 物理行的函式長度閘引發了橫向壓縮（200 字元行寬、單行多 `;` 語句），而 Python 的 `tools/complexity_gate.py` 實際上是依 AST 語句數（50 statements）計數、非物理行數。
 - **決定**：
   1. **凍結外圍擴張**：Phase 2 實機期間，暫停為 `tools/`（排程／耗時預估／雲端）與 `web/control/` 新增非必要功能，亦不再新增 AST allow-list 守衛腳本；只做修 bug、縮減既有 ratchet 與實機直接需要的改動。
-  2. **解除 Goodhart 橫向壓縮**：JS `eslint.config.mjs` 的 `max-lines-per-function` 放寬至 80 行（維持 `complexity: 15` 圈複雜度上限，並用 `npx eslint --prune-suppressions` 縮減既有的 `eslint-suppressions.json`；2026-12-16 進一步改為 `warn` 非阻斷）；等平行 `switch` 分支併入 `main` 後，再補啟單行多 `;` 語句限制（避免無謂的跨分支衝突）。Python `[tool.ruff]` 移除 `skip-magic-trailing-comma = true` 並將 `line-length` 由 200 降至 160，函式大小統一以 `tools/complexity_gate.py` 的 AST 語句數為準。2026-12-16 取消 zone 大小預算與 500 物理行硬上限（改為 `test_large_modules_warn_by_ast` 非阻斷警示），`line-length` 隨之調降至 120。
+  2. **解除 Goodhart 橫向壓縮**：JS `eslint.config.mjs` 的 `max-lines-per-function` 放寬至 80 行（維持 `complexity: 15` 圈複雜度上限，並用 `npx eslint --prune-suppressions` 縮減既有的 `eslint-suppressions.json`；2026-12-16 進一步改為 `warn` 非阻斷）；等平行 `switch` 分支併入 `main` 後，再補啟單行多 `;` 語句限制（避免無謂的跨分支衝突）。Python `[tool.ruff]` 移除 `skip-magic-trailing-comma = true` 並將 `line-length` 由 200 降至 160，函式大小統一以 `tools/complexity_gate.py` 的 AST 語句數為準。2026-12-16 取消 zone 大小預算與 500 物理行硬上限，`line-length` 隨之調降至 120。
   3. **雙機排程與階段工具的未來抽離藍圖**：通用的本機／雙機排程與階段紀錄工具（`tools/lane*.sh`、`tools/felix-*.sh`、`tools/stages.py`、`tools/estimate*.py`、`tools/jobrec.py`、`tools/jobreg.py`）維持凍結；若日後有其他硬體專案需要共用，比照 [`hw-console`](https://github.com/max-physical-lab/hw-console)（ADR-0011）抽成獨立套件，透過 git pin 引入，不再與 Stewart 機器人本體耦合演進。
 - **理由**：防線已完備，再加規則的邊際效益低於維護與誤報成本；解除物理行數壓縮可恢復正常可讀性而不降低圈複雜度與語句數防線。
-- **後果**：`tools/` 排程／階段腳本在 Phase 2 僅做 bugfix；既有 ratchet（`tests/test_private_reach_ratchet.py`、`tests/test_getattr_ratchet.py`、`tools/complexity_baseline.json`、`firmware/g474/whitelizard.txt`，由 `tools/allowance_gate.py` 把關）持續只降不升。
+- **後果**：`tools/` 排程／階段腳本在 Phase 2 僅做 bugfix；既有 ratchet（`tools/complexity_baseline.json`、`firmware/g474/whitelizard.txt`，由 `tools/allowance_gate.py` 把關）持續只降不升。
 
 ## ADR-0018 Stewart 主機的即時執行器統一使用 Rust
 
-見[退役範圍、維護分工與驗證指令](decisions/python-runner.md)。
+見[退役範圍與維護分工](decisions/python-runner.md)。

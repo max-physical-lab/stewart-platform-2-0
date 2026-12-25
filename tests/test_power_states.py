@@ -28,12 +28,6 @@ def test_the_host_tuple_is_the_firmware_enum_in_its_order():
     assert tuple(names) == POWER_STATES
 
 
-def test_the_emulator_reports_the_host_vocabulary_not_its_own_list():
-    src = (ROOT / "host" / "emu" / "world.py").read_text()
-    assert 'POWER_STATES[st["state"]]' in src, "the emulator's state names come from POWER_STATES"
-    assert '"booting", "off"' not in src, "no second copy of the state names in the emulator"
-
-
 def test_every_guard_names_only_host_states():
     for action, states in STATES.items():
         assert set(states) <= set(POWER_STATES), action

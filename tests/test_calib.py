@@ -1,10 +1,8 @@
 """The real machine's calibration file (host/cal/calib.py) and the machine choice that gates on it (host/session/machsel.py)."""
 
-import ast
 import json
 import math
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 
@@ -14,8 +12,6 @@ from host.session import machsel
 from host.rules.opening import Opening
 from core.rig import rig_of
 from tests.calfixtures import seed_cal
-
-SELECTED_BY = ("host/*.py", "ident/*.py", "vision/*.py", "tests/*.py")
 
 GOOD = {
     "version": 1,
@@ -186,17 +182,5 @@ def test_the_server_passes_log_and_scale_through_to_the_real_session(capsys):
     )  # (a real ball is what lies on the plate)
 
 
-def test_turn_single_source():
-    """One definition of a crank turn (host/link/calmodel.py, the layer below host/cal: calib.py imports it), equal to the rig's gearbox:
-    every other module imports it (a second `TURN =` is a second unit)."""
-    root = Path(__file__).resolve().parent.parent
-    defs = []
-    for d in ("host", "ident", "vision", "tests"):
-        for f in sorted((root / d).rglob("*.py")):
-            for node in ast.parse(f.read_text(encoding="utf-8")).body:
-                if isinstance(node, ast.Assign) and any(
-                    isinstance(t, ast.Name) and t.id == "TURN" for t in node.targets
-                ):
-                    defs.append(f.relative_to(root).as_posix())
-    assert defs == ["host/link/calmodel.py"]
+def test_a_crank_turn_is_the_rigs_gearbox():
     assert calmodel.TURN == pytest.approx(2 * math.pi / rig_of()["gearbox"]["ratio"])

@@ -86,7 +86,7 @@ def _digest(out) -> str:
 
 
 def _sample() -> dict:
-    """The space pipeline._init builds, through public names only (the ratchet, tests/test_private_reach_ratchet.py), and the same
+    """The space pipeline._init builds, through public names only, and the same
     computations as its extreme and its home base (pipeline._base: run(tilt(...)))."""
     from space import limits_load
     from space.collide import Collider

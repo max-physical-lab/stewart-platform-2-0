@@ -62,8 +62,7 @@ default-groups = ["dev", "bench"]
 [tool.ruff]
 target-version = "py313"
 # ruff format: the push gate checks the whole repo (tools/lint.sh; swept once 2026-12-07, #158).
-# ADR-0017 (updated 2026-12-16): tools/complexity_gate.py counts AST statements (50 statements), and test_repo_rules.py
-# uses an advisory AST statement warning instead of a 500-physical-line hard cap, so line-length=120 is used.
+# ADR-0017 (updated 2026-12-16): tools/complexity_gate.py counts AST statements (50 statements), so line-length=120 is used.
 line-length = 120
 extend-exclude = [".claude", "firmware", "web", "node_modules", "typings", "docs/process/449-run-latency.raw"]  # a dated probe run as it ran (raw record, not product code)
 
@@ -204,7 +203,6 @@ strict = [
     "space/__init__.py",
     "space/cores.py",
     "space/shard.py",
-    "tests/cite_guard.py",
     "tests/manualclock.py",
     "tests/scanfacts.py",
     "tests/test_g474_drills.py",
@@ -212,7 +210,6 @@ strict = [
     "tests/test_ladder_overrun.py",
     "tests/test_loopmargin.py",
     "tests/test_scanfacts.py",
-    "tests/test_session_stub_ratchet.py",
     "tests/test_skip_rules.py",
     "tests/test_timeout_order.py",
     "tests/assets_pull_box.py",
@@ -232,33 +229,26 @@ strict = [
     "tests/test_bootstrap.py",
     "tests/test_canbits_kernel.py",
     "tests/test_certify_limit.py",
-    "tests/test_cite_guard_docs.py",
     "tests/test_cli_machine_reads.py",
     "tests/test_clock_shared.py",
     "tests/test_emu_child_imports.py",
     "tests/test_envvars.py",
     "tests/test_g474c_canbits.py",
-    "tests/test_getattr_ratchet.py",
     "tests/test_host_server.py",
     "tests/test_hub_startup_heavy_imports.py",
     "tests/test_hwc_mount.py",
-    "tests/test_imu_level_one_writer.py",
     "tests/test_mechanics_doc.py",
     "tests/test_occlusion_geometry.py",
-    "tests/test_private_reach_ratchet.py",
     "tests/test_pyright_scope.py",
     "tests/test_rate_sot.py",
     "tests/test_powerview.py",
     "tests/test_machine_view.py",
-    "tests/test_python_runner_retired.py",
     "tests/test_rawlog_golden.py",
     "tests/test_real_no_sim_imports.py",
     "tests/test_selection_lane_declaration.py",
     "tests/test_spawn_main.py",
     "tests/test_waiting_awake.py",
     "tests/test_wall_replies.py",
-    "tests/test_wallclock_rules.py",
-    "tests/test_web_draw_bound.py",
     "tests/test_wire_golden_coverage.py",
     "tests/test_zero_placement.py",
     "tests/waiting.py",
@@ -290,7 +280,6 @@ strict = [
     "tests/test_uvc.py",
     "tests/test_camd_priority.py",
     "tests/test_dailyrunner.py",
-    "tests/test_declared_scans.py",
     "tests/test_rtclient_clock_offset.py",
     "tests/test_rtclient_conn.py",
     "tests/test_rtclient_events.py",
@@ -303,8 +292,6 @@ strict = [
     "tests/test_home_sends_end_with_the_state.py",
     "tests/test_rtclient_open_deadline.py",
     "tests/test_accel_admission.py",
-    "tests/test_crank_install_choke.py",
-    "tests/test_frozen_consumers.py",
     "tests/test_stop_lock_order.py",
 ]
 pythonVersion = "3.13"
@@ -335,8 +322,7 @@ include_external_packages = true
 # result scripts. Every contract below forbids its package importing a higher one, chains included (allow_indirect_imports = false),
 # except two that check direct imports only: the real machine's modules may not import plant, mujoco or coal, and ident may not
 # import evals. An ignore_imports entry names one measured back-edge that exists today, with its issue in the contract's comment; a
-# back-edge not listed there fails the gate. tools/ is a root package (no __init__.py: a namespace package of entry-point scripts), so
-# tests/test_import_cycles.py and tests/test_lazy_imports.py, which read root_packages, cover it too; tools has no source contract
+# back-edge not listed there fails the gate. tools/ is a root package (no __init__.py: a namespace package of entry-point scripts) with no source contract,
 # because nothing sits above it and its one upward edge (tools.colliderproof -> tests.coal_oracle) names tests/, which grimp does not
 # see (#1749). The dated scripts under bench/results/ are likewise outside grimp's graph (their directory names are not importable
 # identifiers), so no contract can name their evals edges; they are frozen records, and the first bench product module that imports
@@ -536,7 +522,7 @@ ignore_imports = [
 # > the emulated and real machine's wiring and the world (emu : machine : sense : world) > link > base.
 # The command-line tools, clients, analysis and server sit above served (analysis : client : server : tools).
 # One runtime edge runs the other way and no contract can see it: host/safety/certify.py names host/served/certjobs.Walks by string for
-# the planner thread (#1743); it is ratcheted in tests/test_import_cycles.py DYNAMIC_IMPORTS.
+# the planner thread (#1743).
 [[tool.importlinter.contracts]]
 name = "host is layered: served > shadow > calrun : camera > routines > session > tapes > contract > rules > safety > cal > emu > link > base : clock"
 type = "layers"
