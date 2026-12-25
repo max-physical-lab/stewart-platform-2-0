@@ -68,6 +68,12 @@ RELIEF = HEAVY + 1
 ROW, SROW = 5, 4
 
 
+def surface(sd: float, length: float, rng: np.random.Generator) -> np.ndarray:
+    """The waves (WAVES, ROW) of a height over a ball's surface whose slope has the standard deviation `sd` per axis and is another `length` m on."""
+    k, phase = rng.normal(0.0, 1.0 / length, (WAVES, 3)), rng.uniform(0.0, 2.0 * math.pi, WAVES)
+    return np.column_stack([k, phase, np.full(WAVES, sd * length * math.sqrt(2.0 / WAVES))])
+
+
 def constants(ball: Ball) -> np.ndarray:
     """The ball's B slots from FS on."""
     fk = ball.roll / ball.radius
@@ -77,9 +83,7 @@ def constants(ball: Ball) -> np.ndarray:
         el += [f, max(length * ball.give, f * G_M / ((1.0 + ball.k) * W * W))]  # (never stiffer than the hold)
     waves = np.zeros((0, ROW))
     if ball.relief:  # a Gaussian height with the correlation exp(−s²/2·relief_len²) over the ball's surface
-        rng = np.random.default_rng(int(ball.relief_seed))
-        k, phase = rng.normal(0.0, 1.0 / ball.relief_len, (WAVES, 3)), rng.uniform(0.0, 2.0 * math.pi, WAVES)
-        waves = np.column_stack([k, phase, np.full(WAVES, ball.relief * ball.relief_len * math.sqrt(2.0 / WAVES))])
+        waves = surface(ball.relief, ball.relief_len, np.random.default_rng(int(ball.relief_seed)))
     steep = np.zeros((0, SROW))
     if ball.relief and ball.steep:  # over half as steep as at its steepest, one takes 12·steep_len² of the surface
         rng = np.random.default_rng([int(ball.relief_seed), 1])

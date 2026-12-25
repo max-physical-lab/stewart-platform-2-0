@@ -248,6 +248,10 @@ class Plant:
         """The ball in the plate frame and the world (Reads.ball_state)."""
         return self.reads.ball_state()
 
+    def ball_axes(self) -> np.ndarray:
+        """The ball's own axes in the world, its columns (Reads.ball_axes)."""
+        return self.reads.ball_axes()
+
     # the ball (plant/ballworld.py)
 
     @property

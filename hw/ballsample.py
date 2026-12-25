@@ -129,6 +129,13 @@ RANGES: dict[str, Range] = {
         0.6,
         "MEASURED, REAL ping-pong ball: its centre of mass 0.44 mm off its middle, its pull 113 mm/s² (#2123); the upper bound ASSUMED",
     ),
+    "sight_mm": Range(
+        0.0,
+        0.6,
+        "MEASURED, REAL capsule-toy ball: its sightings above 6 Hz are 0.11 mm rms at rest and 0.21 at 30 to 100 mm/s, a tennis ball's 0.02 and 0.06; the "
+        "tilt gives a fiftieth of the acceleration they would be. The upper bound, and that a ball's print or seam does it, ASSUMED",
+    ),
+    "sight_len_mm": Range(2.0, 20.0, "ASSUMED: a seam's width to a ball's radius", log=True),
 }
 
 # what a ball of BALLS does not do alike every time it is put on the plate, as measured on the ball itself
@@ -185,6 +192,8 @@ def sample_ball(seed: int) -> Ball:
         steep=math.tan(math.radians(max(0.0, r["steep_deg"]))),
         steep_share=r["steep_share"],
         heavy=r["heavy_mm"] * 1e-3,
+        sight=r["sight_mm"] * 1e-3,
+        sight_len=r["sight_len_mm"] * 1e-3,
     )
     check(ball)
     return ball
@@ -215,6 +224,8 @@ def _bad_rolling(b: Ball) -> list[str]:
         bad.append(f"give {b.give:g}, relief {b.relief:g} and steep {b.steep:g} must not be negative")
     if not (b.heavy >= 0 and b.heavy < b.radius):
         bad.append(f"heavy {b.heavy:g}: its centre of mass must lie off its middle by less than its radius")
+    if not (b.sight >= 0 and b.sight_len > 0):
+        bad.append(f"sight {b.sight:g} must not be negative, sight_len {b.sight_len:g} must be positive")
     if not (b.relief_len > 0 and b.steep_len > 0 and 0 <= b.steep_share <= 1):
         bad.append(
             f"relief_len {b.relief_len:g} and steep_len {b.steep_len:g} must be positive, steep_share {b.steep_share:g} from 0 to 1"

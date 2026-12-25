@@ -60,6 +60,8 @@ class Ball:
     heavy: float = (
         0.0  # m: its centre of mass is this far off its middle, toward a side the relief_seed draws (0: centred)
     )
+    sight: float = 0.0  # m, sd per axis: how far off its middle the camera takes it to be, by the side it shows (a seam, a print; 0: none)
+    sight_len: float = 5e-3  # m: how far it rolls until that is another
     spin: float = 1e-4  # m
     cd: float = 0.47
     tau: float = 1.0e-3  # s: contact time on a rigid face at tau_v m/s (Hertzian ∝ v^-1/5; plant/hit.py)
