@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+hit at 200, lies: tennis 0/128 (far median 40.0, worst 58) | golfpp 0/32 (far median 45.8, worst 48) | rand 0/120 (far median 41.0, worst 54)
+hit at 300, lies: tennis 0/128 (far median 70.0, worst 96) | golfpp 0/32 (far median 77.0, worst 80) | rand 0/120 (far median 70.9, worst 88)
+hit at 350, lies: tennis 0/128 (far median 87.4, worst 116) | golfpp 0/32 (far median 95.3, worst 100) | rand 0/120 (far median 89.0, worst 109)
