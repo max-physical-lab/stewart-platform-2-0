@@ -1,0 +1,27 @@
+tests/test_calib.py 29 passed in 2.33s
+tests/test_camd_uds.py 14 passed, 1 warning in 4.97s
+tests/test_camera_lost.py 26 passed in 1.60s
+tests/test_camera_replaced.py 3 passed in 1.92s
+tests/test_cite_guard_docs.py 5 passed in 4.02s
+tests/test_declared_scans.py 2 passed in 5.19s
+tests/test_entrypoints.py 5 passed in 0.73s
+tests/test_envvars.py 5 passed in 1.03s
+tests/test_geometry_docs.py 2 passed in 0.56s
+tests/test_handler_registry.py 11 passed in 0.96s
+tests/test_hub_startup_heavy_imports.py 2 passed in 1.94s
+tests/test_imports.py 752 passed in 4.66s
+tests/test_jitcache_guard.py 3 passed in 2.19s
+tests/test_lazy_imports.py 1 passed in 2.31s
+tests/test_legs_retired.py 5 passed in 4.08s
+tests/test_one_implementation.py 95 passed in 1.06s
+tests/test_pose_sot.py 3 passed in 2.35s
+tests/test_python_runner_retired.py 3 passed in 4.50s
+tests/test_remote_sensor.py 7 passed in 1.04s
+tests/test_repo_rules.py 23 passed in 20.61s
+tests/test_session_stub_ratchet.py 3 passed in 3.70s
+tests/test_stub_conformance.py 10 passed in 6.74s
+tests/test_verbs.py 23 passed in 1.31s
+tests/test_vision_detect.py 27 passed, 2 skipped in 13.10s
+tests/test_vision_still.py 18 passed in 0.69s
+tests/test_wallclock_rules.py 2 passed in 0.68s
+RED:
