@@ -1,0 +1,1 @@
+{"id": "S73", "rc": 1, "secs": 5.8, "n": 56, "red": ["tests/test_zero_admission_writers.py::test_a_vision_job_stopped_during_its_stills_writes_no_zero"], "again": ["tests/test_zero_admission_writers.py::test_a_vision_job_stopped_during_its_stills_writes_no_zero"]}

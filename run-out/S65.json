@@ -1,0 +1,1 @@
+{"id": "S65", "rc": 1, "secs": 6.5, "n": 36, "red": ["tests/test_zero_admission_writers.py::test_a_restore_admitted_before_a_stop_writes_nothing"], "again": ["tests/test_zero_admission_writers.py::test_a_restore_admitted_before_a_stop_writes_nothing"]}

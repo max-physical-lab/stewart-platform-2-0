@@ -1,0 +1,1 @@
+{"id": "S57", "rc": 1, "secs": 7.5, "n": 66, "red": ["tests/test_idlepark.py::test_a_park_is_started_under_the_stop_count_it_was_decided_at"], "again": ["tests/test_idlepark.py::test_a_park_is_started_under_the_stop_count_it_was_decided_at"]}
