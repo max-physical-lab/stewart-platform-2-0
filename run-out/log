@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_the_halves_are_the_motions_two_halves_not_the_first_three_stills _____
+
+    def test_the_halves_are_the_motions_two_halves_not_the_first_three_stills():
+        """An accelerometer bias step after still 2: the designed halves (0-4, 5-9) disagree on their levels, so the fit is kept out."""
+        got = synth()
+        got["F"][3:] += [0.03, 0.0, 0.0]
+        out = prepfit.fit(got, A, KA, KG, IK, HOME)
+>       assert any("halves" in w for w in out["why"]), out
+E       AssertionError: {'level_deg': [-0.0331380991328292, -0.30489514220050695], 'level_sd_deg': [0.7815761248459974, 0.7815822431745671], '...099999999999612, 0.9999999999997701], 'bias_g': [0.040810672118580506, -0.00351945545377183, 0.05383328086506626], ...}
+E       assert False
+E        +  where False = any(<generator object test_the_halves_are_the_motions_two_halves_not_the_first_three_stills.<locals>.<genexpr> at 0x7f5bba1042b0>)
+
+tests/test_prepfit.py:134: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_prepfit.py::test_the_halves_are_the_motions_two_halves_not_the_first_three_stills
+1 failed, 10 deselected in 2.21s
