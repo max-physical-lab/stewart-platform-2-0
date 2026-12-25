@@ -121,7 +121,7 @@
     "args": {
       "mode?": "enum"
     },
-    "summary": "which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why); `ok` true: every check passed (of the drives' power, zeros, pose, nothing else running, calibration steps, camera, ball, tilt cap, planner and the deploy's stage, those that mode needs). move, stream and script need the drives `on`: while they are not, the command-line client lists them not ok with code `power` (hello.readiness does not)",
+    "summary": "which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why); `ok` true: every check passed (of the drives' power, zeros, pose, nothing else running, camera, tilt cap, planner and the deploy's stage, those that mode needs). move, stream and script need the drives `on`: while they are not, the command-line client lists them not ok with code `power` (hello.readiness does not)",
     "choices": {
       "mode": [
         "idle",
@@ -491,7 +491,7 @@
       "record?": "slug",
       "routine?": "slug"
     },
-    "summary": "Run a saved routine at its compiled speed and amplitude (`run NAME`). To change the amplitude, use `routines compile`, then `routines save NAME --compiled ID`. A routine last judged under another setup is judged again first (seconds). The host takes the plate home first, by a certified way, and ends at the routine's last pose. A Stop on the way home ends the run. Every run is recorded under `--record ID` or a stamped name. Give that recording name to `runs get`. Tracking numbers are valid only if no more than 0.75 % of host ticks are late or skipped (emulator 0.2 %). The run's checks and `ok` are judged independently. If the computer was overloaded, repeat the run under another name for usable tracking numbers. A new run is refused while one is under way."
+    "summary": "Run a saved routine at its compiled speed and amplitude (`run NAME`). To change the amplitude, use `routines compile`, then `routines save NAME --compiled ID`. A routine last judged under another setup is judged again first (seconds). The host takes the plate home first, by a certified way, and ends at the routine's last pose. A Stop on the way home ends the run. Every run is recorded under `--record ID` or a stamped name. Give that recording name to `runs get`. Tracking numbers are valid only if no more than 0.75 % of host ticks are late (emulator 0.2 %). The run's checks and `ok` are judged independently. If the computer was overloaded, repeat the run under another name for usable tracking numbers. A new run is refused while one is under way."
   },
   {
     "type": "script",
@@ -866,43 +866,13 @@
       "text": "str",
       "wait?": "num"
     },
-    "summary": "one line to the ESP32-C3 (its commands: firmware/esp32c3-link/src/main.cpp) and the lines it answers within wait s (0.5); switching its IMU stream (`imu <hz>`, `imu 0`) is refused: the stream's one owner is the hub's share, held with `esp hold`",
+    "summary": "one line to the ESP32-C3 (its commands: firmware/esp32c3-link/src/main.cpp) and the lines it answers within wait s (0.5); switching its IMU stream (`imu <hz>`, `imu 0`) is refused: the daemon keeps the stream on at 200 Hz",
     "bounds": {
       "wait": [
         0.0,
         5.0
       ]
     }
-  },
-  {
-    "type": "esp",
-    "action": "hold",
-    "lease": "lease",
-    "urgent": false,
-    "widget": null,
-    "cli": "esp hold",
-    "drives": false,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {},
-    "summary": "hold the ESP32-C3's IMU stream for this connection (host/served/recimu.py's share, the drive's and a recording's hold alike: taken at 200 Hz when off, left as found when on); given back by `esp release` or when this connection ends, so a crashed client cannot leave it on"
-  },
-  {
-    "type": "esp",
-    "action": "release",
-    "lease": "lease",
-    "urgent": false,
-    "widget": null,
-    "cli": "esp release",
-    "drives": false,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {},
-    "summary": "give back this connection's hold on the ESP32-C3's IMU stream (`esp hold`); the last holder out turns it off, every other holder's stream stays on"
   },
   {
     "type": "esp",
@@ -1104,23 +1074,6 @@
   },
   {
     "type": "cal",
-    "action": "next",
-    "lease": "free",
-    "urgent": false,
-    "widget": null,
-    "cli": "cal next [--all|--no-all]",
-    "drives": false,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {
-      "all?": "bool"
-    },
-    "summary": "the bring-up's next step (step, title, human, gate); all=true: the whole list with each status (host/cal/bringup_steps: next_info, step_list)"
-  },
-  {
-    "type": "cal",
     "action": "vision",
     "lease": "free",
     "urgent": false,
@@ -1198,7 +1151,7 @@
     "stop": false,
     "power": "off-or-stopped",
     "args": {},
-    "summary": "write the pending zeros from a camera still at rest (off or stopped; refused while on, nothing is stopped for it), without enabling or moving. Near home the write is trusted by the same commit; away from home it writes/proves the whole turns only (nothing written when they already match) and the fraction waits for a still near home. No pending zeros means no still. An injected doubt remains. Poll cal vision until busy is false, then read check. No page control sends it"
+    "summary": "write the pending zeros from a camera still at rest (off or stopped; refused while on, nothing is stopped for it), without enabling or moving. Near home the write is trusted by the same commit; away from home it writes/proves the whole turns only (nothing written when they already match) and the fraction waits for a still near home. No pending zeros means no still. Poll cal vision until busy is false, then read check. No page control sends it"
   },
   {
     "type": "calrun",
@@ -1232,56 +1185,6 @@
   },
   {
     "type": "calrun",
-    "action": "vision.follow",
-    "lease": "lease",
-    "urgent": false,
-    "widget": null,
-    "cli": "cal vision-follow --on|--no-on",
-    "drives": true,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {
-      "on": "bool"
-    },
-    "summary": "Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/camera/visiontrim.py: the median of 6 rows past a 3-sigma deadband, any size; off: Live stays); its increments in cal.vision follow. No page control sends it"
-  },
-  {
-    "type": "calrun",
-    "action": "zeros.inject",
-    "lease": "lease",
-    "urgent": false,
-    "widget": null,
-    "cli": "cal zeros-inject [--legs L] [--reason TEXT]",
-    "drives": true,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {
-      "legs?": "legs",
-      "reason?": "str"
-    },
-    "summary": "the zeros doubted by injection (host/calrun/zerostate.py): Enable and the drives refuse it as a real doubt, shown as injected in readiness and frames; the store is not written; lifted by `cal zeros-clear` or a hub restart (every machine kind); no page control sends it"
-  },
-  {
-    "type": "calrun",
-    "action": "zeros.clear",
-    "lease": "lease",
-    "urgent": false,
-    "widget": null,
-    "cli": "cal zeros-clear",
-    "drives": true,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {},
-    "summary": "lift an injected zeros doubt (calrun.zeros.inject) and nothing else: a real doubt still refuses; with no injection it does nothing; no page control sends it"
-  },
-  {
-    "type": "calrun",
     "action": "dismiss",
     "lease": "lease",
     "urgent": false,
@@ -1309,29 +1212,6 @@
     "power": "any",
     "args": {},
     "summary": "stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped. Through emuadmit it also ends a paused emulator's pause (clock.pause(False)): a stop drives. The Machine window's Stop while a recalibration runs"
-  },
-  {
-    "type": "calrun",
-    "action": "step.run",
-    "lease": "lease",
-    "urgent": false,
-    "widget": null,
-    "cli": "cal step-run STEP NAME",
-    "drives": true,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {
-      "step": "enum",
-      "name": "slug"
-    },
-    "summary": "a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store. No page control sends it (the CLI: cal step-run)",
-    "choices": {
-      "step": [
-        "validate"
-      ]
-    }
   },
   {
     "type": "calrun",
@@ -1403,25 +1283,6 @@
       "expect_rev": "int"
     },
     "summary": "the file as it was at a rev, as a new rev (off only). No page control sends it"
-  },
-  {
-    "type": "calrun",
-    "action": "record",
-    "lease": "lease",
-    "urgent": false,
-    "widget": null,
-    "cli": "cal record STEP [--scale S] [--collect|--no-collect]",
-    "drives": true,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {
-      "step": "str",
-      "scale?": "num",
-      "collect?": "bool"
-    },
-    "summary": "one bring-up step recorded through the hub into runs/ (host/calrun/calrecord.py RECORDABLE; the others say why not). The machine state is per step, not in this row: h5 takes on or off only (calrecord.h5); the others are named there. No page control sends it (the CLI: cal record)"
   },
   {
     "type": "calrun",
