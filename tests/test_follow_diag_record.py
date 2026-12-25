@@ -14,7 +14,7 @@ from host.cal.calibrate import HOME
 from host.rules.excite import FULL, excite
 from host.served.realsession import Session
 from host.session import machsel
-from host.session.host import Follow, Hold
+from host.session.host import Follow
 from tests.emufix import SCALE, powered
 from tests.realws import enable_at_rest
 
@@ -83,7 +83,7 @@ def _release(s: Session) -> None:
     assert s.emulator is not None
     s.emulator.command(f"fault {LEG} frozen_f5 off")
     with s.runner.lock:
-        s.host.mode = Hold(s.host.setpoint)
+        s.runner.orders.hold()
     for _ in range(10):
         try:
             s.drive_power("release")

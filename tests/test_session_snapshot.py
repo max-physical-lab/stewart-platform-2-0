@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import threading
-from collections import deque
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -15,14 +14,11 @@ from host.served.reallive import RealLive
 from host.served.realsession import Session
 from host.session import machsel
 from host.session.host import Hold
-from tests.livestub import session_stub
+from tests.livestub import host_stub, resting_machine, session_stub
 
 
 def _make_stub_session(label: str = "script", log_events: list | None = None):
-    stub = session_stub()
-    hold = Hold(label=label)
-    stub.host = SimpleNamespace(mode=hold, t=1.0, trim=None, trim_frozen=False, setpoint=hold.target, ticks=deque())
-    stub.runner = SimpleNamespace(lock=threading.RLock())
+    stub = session_stub(host=host_stub(mode=Hold(label=label), t=1.0))
     if log_events is not None:
         stub.log = SimpleNamespace(add=lambda kind, **kw: log_events.append((kind, kw)))
     return stub
@@ -108,7 +104,7 @@ def test_session_mode_stop_never_blocks_on_runner_lock():
     clock = Clock()
     log = EventLog(clock=clock)
     powered: list[tuple[str, int | None]] = []
-    machine = SimpleNamespace(power=lambda action, leg=None: powered.append((action, leg)))
+    machine = resting_machine(power=lambda action, leg=None: powered.append((action, leg)))
     s = Session(machine, calmodel.IDENTITY, clock, log)
     s.host.mode = Hold(label="script")
     finished = threading.Event()
@@ -139,7 +135,7 @@ def test_a_release_leaves_the_session_idle_and_a_read_of_the_mode_takes_no_lock(
     clock = Clock()
     log = EventLog(clock=clock)
     powered: list[tuple[str, int | None]] = []
-    machine = SimpleNamespace(power=lambda action, leg=None: powered.append((action, leg)))
+    machine = resting_machine(power=lambda action, leg=None: powered.append((action, leg)))
     s = Session(machine, calmodel.IDENTITY, clock, log)
     s.host.mode = Hold(label="move")  # (a finished move: still Move to the page)
     seen: list[str] = []

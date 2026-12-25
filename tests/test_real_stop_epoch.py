@@ -31,7 +31,7 @@ from host.session.modegate import Snapshot
 from host.session.scriptrun import AtHome
 from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
 from tests.helpers import routine_cmd
-from tests.livestub import LeaseStub, admitted, double_live, live_stub, resting_machine, runner_stub, session_stub
+from tests.livestub import LeaseStub, admitted, double_live, host_stub, resting_machine, runner_stub, session_stub
 
 STOP = {"type": "stopScript"}
 GO = {"type": "move", "target": [0.0] * 6, "speed": 0.5}
@@ -45,27 +45,14 @@ class _StillPlan(SimpleNamespace):
         return HOME.copy()
 
 
-def _plan_stub():
+def plan_stub(T: float = 1.0) -> Any:
     """A move's plan as the start and the install read it: its span, the crank rate it asks (none: the stub moves nothing), and its pose at
     each time, which the start prices through the platform's IK (zerogate.planned_rate_deg_s, #1442, #1549)."""
-    return _StillPlan(T=1.0, Tmin=1.0, binding="x", rate=lambda t: 0.0, start=HOME.copy(), end=HOME.copy())
+    return _StillPlan(T=T, Tmin=T, binding="x", rate=lambda t: 0.0, start=HOME.copy(), end=HOME.copy())
 
 
 def _session():
-    host = SimpleNamespace(
-        ticks=(),
-        mode=None,
-        setpoint=HOME.copy(),
-        t=0.0,
-        trim=None,
-        lost=None,
-        legs_geom=None,
-        measured=lambda: HOME.copy(),
-        enc=None,  # (no leg read yet)
-        trim_frozen=False,
-        tick=lambda t, status: None,
-        frame=lambda f: None,
-    )  # (a Host's; tick and frame: what a recording's tap wraps)
+    host = host_stub(mode=Hold(HOME.copy()), setpoint=HOME.copy(), measured=lambda: HOME.copy())
     runner = runner_stub(rate=100.0)
     # the platform's rig, as a hub's plant carries it: a move's start prices its plan through the platform's IK
     # (host/served/realmove.py zerogate.planned_rate_deg_s, #1442), before the Stop epoch these tests are about (#1549)
@@ -118,7 +105,7 @@ def make_live(monkeypatch, build_hook):
     monkeypatch.setattr(realscripts, "way_home", lambda s, p, since, watch: AtHome(since))
     monkeypatch.setattr(realscripts, "judged", lambda s, p, loaded, watch: loaded)
     monkeypatch.setattr(realscripts.routinerun, "refuse", lambda loaded: build_hook(live))
-    monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: _plan_stub())
+    monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: plan_stub())
     monkeypatch.setattr(realmove.certify, "planner", lambda sig: SimpleNamespace(cancel=lambda f: None))
     return live, said
 
@@ -170,13 +157,10 @@ def test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses
     admit_and_serve(live, msg, 1)
     refusals = [m for m in said if m.get("to") == 1]
     assert refusals and "a Stop came" in refusals[0]["why"], refusals
-    assert live.session.host.mode is None, "a start a Stop voided installs nothing"
+    assert isinstance(live.session.host.mode, Hold), "a start a Stop voided installs nothing"
 
 
 def balance_fakes(monkeypatch, live):
-    live.session.runner.machine = resting_machine(
-        tape_dropped=0
-    )  # (the runner's mark reads the machine's tape count: RtMachine.tape_dropped)
     p = Plan(Request("balance", 1.0, 0.25, None, "home"), "s", 0.25)
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live_: Snapshot(kind="emu", sig="sig"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
@@ -208,8 +192,8 @@ def test_a_direct_drive_after_a_stop_is_refused_even_after_an_enable(monkeypatch
     work = certify.Work(live.stops)
     live.stops.epoch += 1  # a Stop
     with pytest.raises(ValueError, match="a Stop came"):
-        live.drive(1, object(), None, None, work)
-    assert live.session.host.mode is None
+        live.drive(1, SimpleNamespace(label="move"), None, None, work)
+    assert isinstance(live.session.host.mode, Hold)
 
 
 def test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance(monkeypatch):
@@ -217,19 +201,11 @@ def test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_
     install holds the runner's lock is admitted at once (its epoch written then), without waiting for the install. The Stop's run then holds
     the Balance it found installed and sends the daemon its FreezeTrim: the freeze is the daemon's (#1678), acknowledged by that send and
     mirrored into the host's freeze cell, and the Balance left held forwards no pose target to thaw it."""
-    from host.session.host import FreezeCell, Hold
-
     live, _ = make_live(monkeypatch, lambda live_: None)
     balance_fakes(monkeypatch, live)
-    sent: list[str] = []
-    live.session.host.freeze = FreezeCell()  # the mirror the runner writes the daemon's bit into (freeze_trim's ack)
-    live.session.runner.host = live.session.host
-    live.session.runner.machine.client = SimpleNamespace(
-        connected=True, rpc=lambda cmd, timeout_s=None: sent.append(cmd) or "trim frozen"
-    )
     stops: list[threading.Thread] = []
 
-    def trial_while_a_stop_comes(page, p, rec, sig, work=None):
+    def trial_while_a_stop_comes(*_):
         th = threading.Thread(target=live.command, args=(STOP, 2), daemon=True)  # the Stop: admitted on its own thread
         stops.append(th)
         th.start()
@@ -237,14 +213,15 @@ def test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_
         assert not th.is_alive(), "a Stop's admission waited for the install's runner lock"
         assert live.stops.epoch == 1, "the Stop was not admitted during the install"
 
-    monkeypatch.setattr(live, "start_trial", trial_while_a_stop_comes)
+    monkeypatch.setattr(realmodes, "begin_trial", trial_while_a_stop_comes)
     realmodes.start(live, 1, {"type": "mode", "mode": "balance", "secs": 1.0})
     stops[0].join(5)
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline and live.stops.queue.busy:
         time.sleep(0.005)
     assert isinstance(live.session.host.mode, Hold), "the Balance is left installed after the Stop"
-    assert sent == ["freeze_trim"], "the Stop's FreezeTrim never reached the daemon"
+    sent = live.session.runner.machine.client.sent
+    assert sent == ["hold", "freeze_trim"], "the Stop's hold and its FreezeTrim did not reach the daemon"
     assert live.session.host.freeze.value is True, "the daemon-acknowledged freeze was not mirrored into the host"
 
 
@@ -304,40 +281,8 @@ def test_a_stop_just_after_a_script_is_installed_holds_it(monkeypatch):
         stop_and_wait(live)
 
     monkeypatch.setattr(live, "drive", drive_then_stop)
-    from host.session.host import Hold
-
     admit_and_serve(live, routine_cmd(), 1)
     assert isinstance(live.session.host.mode, Hold), f"the script that was installed is held, not left running: {said}"
-
-
-def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial():
-    """Realmodes checks under the runner lock, then installs the mode, then start_trial checks again under the same lock. The Stop
-    count is bumped outside that lock, so a Stop can land between the two: start_trial must refuse (ValueError) and install no trial,
-    and realmodes' except holds the installed Balance. Pinned here, deterministic: the second check sees the Stop."""
-    from typing import Any, cast
-
-    from host.served import reallive
-
-    stub = live_stub(
-        session=session_stub(ready=lambda: (_ for _ in ()).throw(AssertionError("reached"))),
-    )
-    from tests.livestub import stops_for  # lazy: the Stop admission of the stub (RealLive.stops)
-
-    stub.stops = stops_for(stub)
-    work = certify.Work(stub.stops)
-    stub.stops.epoch = 1  # a Stop lands between the caller's check and start_trial's
-    import pytest as _pt
-
-    with _pt.raises(ValueError, match="Stop came"):
-        reallive.RealLive.start_trial(
-            cast(Any, stub),
-            "page",
-            Plan(Request("balance", 1.0, 1.0, None, "home"), "s", 1.0),
-            None,
-            "sig",
-            work,
-        )
-    assert stub.trials.trial is None and stub.trials.meter is None, "a refused trial installed bookkeeping"
 
 
 STARTS = ["script", "move", "stream", "balance"]
@@ -365,7 +310,7 @@ def start_with(monkeypatch, which, certified, hold=None):
         )
         start = lambda: realscripts.start(live, 1, cast(Any, loaded), None)
     elif which == "move":
-        monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: certified(live) or _plan_stub())
+        monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: certified(live) or plan_stub())
         start = lambda: realmove.start(live, 1, GO)
     elif which == "stream":
         budget = SimpleNamespace(at=lambda s: 0.0)
@@ -379,7 +324,7 @@ def start_with(monkeypatch, which, certified, hold=None):
         monkeypatch.setattr(
             automodes, "build", lambda ctx, mode, way: certified(live) or SimpleNamespace(label="balance")
         )
-        monkeypatch.setattr(live, "start_trial", lambda *a, **k: installed.append(a))
+        monkeypatch.setattr(realmodes, "begin_trial", lambda *a: installed.append(a))
         start = lambda: realmodes.start(live, 1, {"type": "mode", "mode": "balance", "secs": 1.0})
 
     def run():
@@ -413,20 +358,26 @@ def test_what_ends_a_start_before_its_install_installs_nothing(monkeypatch, tmp_
     with pytest.raises(ValueError, match=f"not run: {why}"):
         start()
     assert live.planning is None and not installed, "a trial is installed"
-    assert live.session.host.mode is None or isinstance(live.session.host.mode, Hold), "a mode is installed"
+    assert isinstance(live.session.host.mode, Hold), "a mode is installed"
 
 
+@pytest.mark.parametrize("when", ["at its last certification", "while the daemon is made ready"])
 @pytest.mark.parametrize("which", STARTS)
-def test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install(monkeypatch, which):
-    """The Stop is counted as it is admitted and frees the command thread when it runs: the install may come in between."""
+def test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install(monkeypatch, which, when):
+    """The Stop is counted as it is admitted and frees the command thread when it runs: the install may come in between. So may a whole Stop while the start
+    has the daemon take its path, with no lock held: what the daemon is told to start would drive after that Stop."""
 
     def counted(live_):
         live_.stops.epoch += 1
 
-    live, start, installed = start_with(monkeypatch, which, counted)
+    certified = when == "at its last certification"
+    live, start, installed = start_with(monkeypatch, which, counted if certified else lambda live_: None)
+    if not certified:
+        live.session.runner.machine.resume_motion = lambda cone=None: counted(live)
     with pytest.raises(ValueError, match="a Stop came"):
         start()
-    assert live.session.host.mode is None and not installed, "nothing is installed"
+    assert isinstance(live.session.host.mode, Hold) and not installed, "nothing is installed"
+    assert "start_trajectory" not in live.session.runner.machine.client.sent
 
 
 @pytest.mark.parametrize("which", STARTS)
@@ -445,7 +396,7 @@ def test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages(monkeyp
     live, start, installed = start_with(monkeypatch, which, park_then_idle)
     with pytest.raises(ValueError, match="not run: superseded by"):
         start()
-    assert parks and live.session.host.mode is None and not installed, "nothing is installed"
+    assert parks and isinstance(live.session.host.mode, Hold) and not installed, "nothing is installed"
 
 
 @pytest.mark.parametrize("which", STARTS)
@@ -459,7 +410,7 @@ def test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install
     with pytest.raises(Refused, match="not run: the machine moved while it was certified") as e:
         start()
     assert e.value.code == SETPOINT_MOVED
-    assert live.session.host.mode is None and not installed, "nothing is installed"
+    assert isinstance(live.session.host.mode, Hold) and not installed, "nothing is installed"
 
 
 @pytest.mark.parametrize("lost", ["taken over", "left"])
@@ -471,7 +422,7 @@ def test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_not
     )
     with pytest.raises(ValueError, match="not run: the lease moved on while it was certified"):
         start()
-    assert live.session.host.mode is None and not installed, "nothing is installed"
+    assert isinstance(live.session.host.mode, Hold) and not installed, "nothing is installed"
 
 
 @pytest.mark.parametrize("which", STARTS)
@@ -486,7 +437,7 @@ def test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_ha
     live, start, installed = start_with(monkeypatch, which, lost_and_back)
     with pytest.raises(ValueError, match="not run: another page took the lease"):
         start()
-    assert live.session.host.mode is None and not installed, "nothing is installed"
+    assert isinstance(live.session.host.mode, Hold) and not installed, "nothing is installed"
 
 
 @pytest.mark.parametrize("which", STARTS)
@@ -497,7 +448,9 @@ def test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified(monkeypatch,
     live.planning = certify.Watch(parks, {"kind": "move"})
     start()
     assert parks.over == ("another start took its place", None), "the park would be installed over the page's"
-    assert live.session.host.mode is not None and (which != "balance" or len(installed) == 1), "the start is installed"
+    assert not isinstance(live.session.host.mode, Hold) and (which != "balance" or len(installed) == 1), (
+        "the start is installed"
+    )
 
 
 @pytest.mark.parametrize("meanwhile", ["started", "taken"])
@@ -512,7 +465,7 @@ def test_an_idle_park_certified_while_somebody_came_back_to_the_machine_installs
             live.session.host.mode = theirs
         else:
             live.lease.hand(2)
-        return _plan_stub()
+        return plan_stub()
 
     monkeypatch.setattr(realmove, "ask", come_back)
     with pytest.raises(ValueError, match="something else was started" if meanwhile == "started" else "has control"):
@@ -553,8 +506,10 @@ def test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where
     session.require_on = require_on
     session.plan_start = lambda: session.host.setpoint.copy()
     start()
-    assert session.host.mode is not None and (which != "balance" or len(installed) == 1), "the start is installed"
-    assert asked == [(False, True, True), (True, False, False)]
+    assert not isinstance(session.host.mode, Hold) and (which != "balance" or len(installed) == 1), (
+        "the start is installed"
+    )
+    assert asked == [(False, True, True), (True, False, False), (True, False, False)]
 
 
 def test_a_park_decided_before_a_stop_never_starts(monkeypatch):
@@ -583,14 +538,14 @@ def test_a_hold_that_arose_while_the_start_was_certified_or_built_refuses_the_in
         monkeypatch.setattr(
             realmove,
             "ask",
-            lambda walks, name, *a, watch=None: arise() or _plan_stub(),
+            lambda walks, name, *a, watch=None: arise() or plan_stub(),
         )
         cmd, start = GO, realmove.start
     else:
         balance_fakes(monkeypatch, live)
         monkeypatch.setattr(automodes, "build", lambda ctx, mode, way: arise() or SimpleNamespace(label="balance"))
-        monkeypatch.setattr(live, "start_trial", lambda *a, **k: installed.append(a))
+        monkeypatch.setattr(realmodes, "begin_trial", lambda *a: installed.append(a))
         cmd, start = {"type": "mode", "mode": "balance", "secs": 1.0}, realmodes.start
     with pytest.raises(ValueError, match="not run: cal_pending: test hold"):
         start(live, 1, cmd)
-    assert live.session.host.mode is None and not installed, "nothing is installed"
+    assert isinstance(live.session.host.mode, Hold) and not installed, "nothing is installed"
