@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..F........                                                              [100%]
+=================================== FAILURES ===================================
+_ test_the_host_decodes_the_age_of_the_command_the_plate_follows_and_that_its_stream_expired _
+
+    def test_the_host_decodes_the_age_of_the_command_the_plate_follows_and_that_its_stream_expired():
+        """#1876: the flag's bit was sent and nothing on the host read it. No stream followed is no age (None), never an age of 0."""
+        payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
+        t = decode_telemetry(payload)
+        assert (t.aim_age_ms, t.stream_expired) == (f["aim_age_ms"], True) == (62.5, True)
+        none = decode_telemetry(payload[:-12] + struct.pack("<d", float("nan")) + payload[-4:])
+>       assert none.aim_age_ms is None and not replace(none, flags=f["flags"] & ~8).stream_expired
+E       AssertionError: assert (62.5 is None)
+E        +  where 62.5 = Telemetry(t_s=1.5, state='on', board_state='on', mode_kind='Hold', qok=63, flags=9, drives=('on', 'on', 'on', 'on', 'o...eam_expiries': 8}, gyro_resid_deg=0.25, gyro_state='blind: gyro gap', aim_age_ms=62.5, trim_drops=2, trim_without=True).aim_age_ms
+
+tests/test_rtclient_telemetry_golden.py:104: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_telemetry_golden.py::test_the_host_decodes_the_age_of_the_command_the_plate_follows_and_that_its_stream_expired
+1 failed, 10 passed in 0.98s
