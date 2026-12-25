@@ -34,7 +34,7 @@ class TrimFreeze:
         session = self._live.session  # None: no session up, so no runner to tell
         if session is None:
             raise RuntimeError("no session up: the daemon trim freeze was not sent")
-        session.runner.freeze_trim()
+        session.runner.orders.freeze_trim()
 
 
 class StopAdmission:

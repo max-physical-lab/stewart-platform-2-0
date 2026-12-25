@@ -54,7 +54,7 @@ class Go:
         self.recovery_check: Callable[[], str | None] | None = None
         self.recovery_deadline: Callable[[], float | None] | None = None
         self.dropped: str | None = (
-            None  # why the daemon did not carry it out (host/served/realhold.py daemon_dropped, #1525; rtrun.py _abandon): its verdict is `dropped`
+            None  # why the daemon did not carry it out (host/served/realhold.py daemon_dropped, #1525; realstart.py): its verdict is `dropped`
         )
         self.cut: str | None = None  # what ended it before its time was up (host/session/basicmodes.py cut)
 
@@ -206,14 +206,12 @@ def start(live, page, msg: dict, park: bool = False) -> None:
 
 
 def _install(live, page, go: Go, job: str, since, work: certify.Work, **gate) -> None:
-    """`go` installed (RealLive.drive), unless what came while its intent was saved ended its `work`. A refusal before its install
-    is its job's end, not_sent (JobRefused, the refusal's words and code as a command's refusal says them: host/served/reallive.py run_command).
-    Raised after the install, the error stands and the job runs on."""
+    """`go` started (RealLive.drive). A start that raises has left nothing driving, and its job has ended: `not_sent`, or as its hold ended it when the daemon
+    did not play what it was sent (host/served/realstart.py `_not_taken`). JobRefused: the refusal's words and code, as a command's refusal says them
+    (host/served/reallive.py run_command)."""
     try:
         live.drive(page, go, None, since, work, **gate)
     except Exception as e:
-        if live.jobs.is_placed(go):
-            raise
         why = str(e) if isinstance(e, (ValueError, LinkError)) else f"{type(e).__name__}: {e}"
         live.jobs.refused(go, why)
         raise jobs.JobRefused(why, job, code=e.code if isinstance(e, Refused) else None) from e

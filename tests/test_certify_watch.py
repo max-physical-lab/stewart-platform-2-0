@@ -229,7 +229,6 @@ def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_inst
     worker.work = work_of(frames, ref)
     s = live.session
     s.require_on = lambda *a, **k: None
-    s.host.mode = None
     p = Request("balance", 20.0, 1.0, None, "home")
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: Snapshot(kind="emu"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
@@ -241,7 +240,7 @@ def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_inst
     monkeypatch.setattr(certify, "GRACE", 0.05)
     with pytest.raises(ValueError, match="not certified: .* not run"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
-    assert live.planning is None and s.host.mode is None and not ref.get("driven")
+    assert live.planning is None and not ref.get("driven")
 
 
 def test_a_new_call_does_not_take_the_percent_back(monkeypatch):

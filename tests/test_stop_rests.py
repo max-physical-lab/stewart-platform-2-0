@@ -7,14 +7,14 @@ import contextlib
 import json
 import os
 import signal
+import threading
 from collections.abc import Iterator
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import pytest
 
-from host.base.clock import Clock
 from host.cal.calibrate import HOME
 from host.rtclient.conn import RtError, RtRpcRefused
 from host.served.realmove import Go
@@ -22,7 +22,9 @@ from host.served.rtrun import RtRunner
 from host.session.basicmodes import cut
 from host.session.host import Follow, Hold
 
-from tests.livestub import host_stub, resting_machine
+from tests.livestub import host_stub, rt_runner_stub, started
+from tests.machinestub import Answer, DaemonStub
+from tests.test_real_stop_epoch import plan_stub
 from tests.realws import claimed_ws, emu_server, enable_on, home_on, next_msg, run, until
 
 RISE = 12.0  # mm above home the Go climbs
@@ -184,103 +186,65 @@ def test_a_stop_while_the_machine_answers_nothing_for_a_second_is_sent_again_and
     run(body(), 300)
 
 
-class _Client:
-    """The daemon's client as the runner drives it: the commands it sent, in order; `on` runs at a command, as a Stop lands during it."""
-
-    connected = True
-
-    def __init__(self, on) -> None:
-        self.sent: list[str] = []
-        self.on = on
-
-    def load_trajectory(self, *a: Any, **kw: Any) -> None:
-        self.sent.append("load_trajectory")
-
-    def rpc(self, cmd: str, *a: Any, **kw: Any) -> None:
-        self.sent.append(cmd)
-        self.on(cmd)
-
-    def send_pose_target(self, *a: Any) -> None:
-        self.sent.append("pose")
+MOVE = ["load_trajectory", "start_trajectory"]
 
 
-def _runner(host, on=lambda cmd: None) -> tuple[RtRunner, _Client]:
-    machine, client = resting_machine(), _Client(on)
-    machine.client, machine.resume_motion = client, lambda cone=None: None
-    return RtRunner(host, machine, cast(Clock, SimpleNamespace(now=lambda: 0.0)), 400.0), client
+def _runner(on=lambda cmd: None, **answers: list[Answer]) -> tuple[RtRunner, DaemonStub, list]:
+    """(a runner whose host is on and holds, its daemon, the rows it logs)."""
+    rows: list = []
+    runner = rt_runner_stub(
+        host=host_stub(power="on"), log=SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
+    )
+    runner.machine.client = daemon = DaemonStub(on, **answers)
+    return runner, daemon, rows
 
 
-class _Plan:
-    T, end = 0.05, np.zeros(6)
-
-    def __call__(self, t: float) -> np.ndarray:
-        return self.end
+def _hold(runner: RtRunner, label: str = "move", passes: int = 0) -> None:
+    with runner.lock:
+        runner.orders.hold(label)
+    for _ in range(passes):
+        runner.orders.step()
 
 
 @pytest.mark.parametrize("label", ["move", "script", "idle"])
-def test_the_daemon_is_told_to_hold_once_whatever_the_hold_is_labelled(label):
-    host = host_stub(power="on", mode=Go(_Plan()))
-    runner, client = _runner(host)
-    runner.forward_mode()
-    host.mode = Hold(np.ones(6), label)  # (a pose off the setpoint: where the host thought its brake would end)
-    for _ in range(20):
-        runner.forward_mode()
-    assert client.sent == ["load_trajectory", "start_trajectory", "hold"]
+def test_the_daemon_is_told_to_hold_once_and_sent_no_pose_whatever_the_hold_is_labelled(label):
+    runner, daemon, _rows = _runner()
+    started(runner, Go(plan_stub()))
+    runner.host.setpoint = np.ones(6)  # (where the host thinks its brake ends)
+    _hold(runner, label, passes=20)
+    assert daemon.sent == [*MOVE, "hold"] and runner.host.mode.label == label
 
 
 def test_a_hold_that_ends_a_move_is_logged_once_with_what_ended_it_before_the_daemon_hears_it():
     """#1891: a recovery move that a person stopped read in the log like one that lost its camera evidence: no row said the host asked, or why."""
-    host = host_stub(power="on", mode=Go(_Plan()))
-    rows: list = []
-    runner, client = _runner(host, lambda cmd: rows.append(cmd))
-    runner.log = SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
-    runner.forward_mode()
-    cut(host, "recalibrate: stopped: job stop by page #3")
-    host.mode = Hold(np.zeros(6), "idle")
-    for _ in range(3):
-        runner.forward_mode()
-    host.mode = Hold(np.zeros(6), "move")  # (a hold over a hold ends no move)
-    runner.forward_mode()
-    assert rows == ["start_trajectory", ("hold", {"why": "recalibrate: stopped: job stop by page #3"}), "hold", "hold"]
-    assert client.sent == ["load_trajectory", "start_trajectory", "hold", "hold"]
+    runner, _daemon, rows = _runner(lambda cmd: rows.append(cmd))
+    started(runner, Go(plan_stub()))
+    cut(runner.host, "recalibrate: stopped: job stop by page #3")
+    _hold(runner, "idle", passes=3)
+    _hold(runner, passes=1)  # (a hold over a hold ends no move)
+    assert rows == [*MOVE, ("hold", {"why": "recalibrate: stopped: job stop by page #3"}), "hold", "hold"]
 
 
-def test_a_stop_that_lands_while_the_trajectory_is_being_started_is_held_at_the_next_pass():
-    host = host_stub(power="on", mode=Go(_Plan()))
-
-    def stop(cmd: str) -> None:
-        if cmd == "start_trajectory":
-            host.mode = Hold(np.zeros(6), "move")
-
-    runner, client = _runner(host, stop)
-    runner.forward_mode()
-    runner.forward_mode()
-    assert client.sent == ["load_trajectory", "start_trajectory", "hold"]
-
-
-def test_a_stops_hold_is_told_while_the_stop_is_still_being_run():
-    """A Stop installs its Hold, freezes the trim and only then gives its token back (host/served/stopadmission.py run_stop): neither the freeze nor
-    the token keeps the hold from the daemon, which plays the Go on until it is told."""
-    host = host_stub(power="on", mode=Go(_Plan()))
-    runner, client = _runner(host)
-    runner.forward_mode()
-    runner.stop_pending = lambda: True
-    host.mode = Hold(np.zeros(6), "move")
-    runner.freeze_trim()
-    runner.forward_mode()
-    assert client.sent == ["load_trajectory", "start_trajectory", "freeze_trim", "hold"]
-
-
-@pytest.mark.parametrize("mode", [Go(_Plan()), Follow(lambda t: np.zeros(6))], ids=["a move", "a stream"])
+@pytest.mark.parametrize("mode", [Go(plan_stub()), Follow(lambda t: np.zeros(6))], ids=["a move", "a stream"])
 def test_no_motion_is_told_once_a_stop_is_admitted(mode):
-    """Its Hold may still be waiting for the runner's lock: the motion it is about to end is not started meanwhile."""
-    runner, client = _runner(host_stub(power="on", mode=mode))
+    """Its Hold may still be waiting for the runner's lock: the motion it is about to end is not started meanwhile, and a stream already under way is
+    sent no further target. Nor is a machine that is not on."""
+    runner, daemon, _rows = _runner()
     runner.stop_pending = lambda: True
-    runner.forward_mode()
-    assert client.sent == []
+    with pytest.raises(ValueError, match="a Stop is still being applied"):
+        started(runner, mode)
+    runner.orders.step()
+    assert isinstance(runner.host.mode, Hold) and daemon.sent in ([], ["load_trajectory"])
     runner.stop_pending = lambda: False
-    runner.forward_mode()
-    assert client.sent == (["load_trajectory", "start_trajectory"] if isinstance(mode, Go) else ["pose"])
+    started(runner, mode)
+    runner.orders.step()
+    assert daemon.sent[-1] == ("start_trajectory" if isinstance(mode, Go) else "target")
+    runner.stop_pending, sent = lambda: True, list(daemon.sent)
+    runner.orders.step()
+    assert daemon.sent == sent
+    runner.stop_pending, runner.host.power = lambda: False, "off"
+    runner.orders.step()
+    assert daemon.sent == sent
 
 
 UNHEARD = {
@@ -289,51 +253,33 @@ UNHEARD = {
 }
 
 
-def _holds_answered(*answers: Exception | None) -> tuple[RtRunner, _Client, list]:
-    """A runner in a Hold whose daemon answers its `hold`s in turn (None: taken; then each one taken), and the rows it logs."""
-    left, rows = list(answers), []
-
-    def answer(cmd: str) -> None:
-        if cmd == "hold" and left and (e := left.pop(0)) is not None:
-            raise e
-
-    runner, client = _runner(host_stub(power="on", mode=Hold(np.zeros(6), "move")), answer)
-    runner.log = SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
-    return runner, client, rows
-
-
 @pytest.mark.parametrize("error", UNHEARD.values(), ids=UNHEARD)
 def test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round(error):
-    runner, client, rows = _holds_answered(error)
-    for _ in range(5):
-        runner.forward_mode()
-    assert client.sent == ["hold", "hold"]
+    runner, daemon, rows = _runner(hold=[Answer(error)])
+    _hold(runner, passes=5)
+    assert daemon.sent == ["hold", "hold"]
     assert rows == [("hold_unanswered", {"why": str(error)})]
 
 
 @pytest.mark.parametrize("error", UNHEARD.values(), ids=UNHEARD)
 @pytest.mark.parametrize("another", [False, True], ids=["the same hold", "another hold"])
 def test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host(error, another):
-    runner, client, _rows = _holds_answered(error, error)
-    runner.forward_mode()
+    runner, daemon, _rows = _runner(hold=[Answer(error), Answer(error)])
+    _hold(runner, passes=1)
     if another:
-        runner.host.mode = Hold(np.zeros(6), "idle")
+        _hold(runner, "idle")
     with pytest.raises(RtError, match=str(error).split("(")[0]):
-        runner.forward_mode()
-    assert client.sent == ["hold", "hold"]
+        runner.orders.step()
+    assert daemon.sent == ["hold", "hold"]
 
 
 def test_a_hold_that_was_taken_or_a_motion_between_two_lost_ones_starts_the_count_over():
-    lost = UNHEARD["timed out"]
-    runner, client, rows = _holds_answered(lost, None, lost, lost)
-    runner.forward_mode()
-    runner.forward_mode()  # (the first one, taken)
-    runner.host.mode = Hold(np.zeros(6), "idle")
-    runner.forward_mode()
-    runner.host.mode = Go(_Plan())  # (the daemon answered its start)
-    runner.forward_mode()
-    runner.host.mode = Hold(np.zeros(6), "move")
-    runner.forward_mode()
-    runner.forward_mode()
-    assert client.sent == ["hold", "hold", "hold", "load_trajectory", "start_trajectory", "hold", "hold"]
+    """A hold after a motion is told whether or not the answer to the one before it has come."""
+    lost = Answer(UNHEARD["timed out"])
+    runner, daemon, rows = _runner(hold=[lost, Answer(), lost, Answer(comes=threading.Event()), lost])
+    _hold(runner, passes=2)  # (sent again, and taken)
+    _hold(runner, passes=2)
+    started(runner, Go(plan_stub()))
+    _hold(runner, passes=2)
+    assert daemon.sent == ["hold", "hold", "hold", "hold", *MOVE, "hold", "hold"]
     assert [kind for kind, _ in rows] == ["hold_unanswered"] * 3

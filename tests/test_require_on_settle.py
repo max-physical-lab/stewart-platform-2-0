@@ -21,12 +21,12 @@ from host.served.realsession import ON_SETTLE_S, STOOD_S, Session, stood
 from host.base.linkvocab import Status
 from host.base.rate import HOST_HZ
 from host.base.refused import SETPOINT_MOVED, Refused
-from host.rtclient.conn import RtError
 from host.safety import certify
 from host.session import streamverb
 from host.session.host import Hold
 from tests.certify_support import balance_live
 from tests.livestub import host_stub, live_stub, resting_machine, runner_stub, session_stub
+from tests.machinestub import Answer, DaemonStub
 
 
 def session(*, host_sees_on_after: float | None):
@@ -171,13 +171,9 @@ def holding(
             if last_frame is None or t < last_frame + 1e-9:
                 frame(t, moves_from - 1e-9 < t and (moves_until is None or t < moves_until - 1e-9))
 
-    def rpc(cmd: str, timeout_s: float) -> str:
-        if not answers:
-            raise RtError(f"no answer to {cmd} in {timeout_s:g} s")
-        return cmd
-
     clock = SimpleNamespace(now=lambda: now[0], sleep=sleep)
-    daemon = resting_machine(tape_dropped=0, client=SimpleNamespace(connected=True, rpc=rpc))
+    never = [] if answers else [Answer(comes=threading.Event())]
+    daemon = resting_machine(tape_dropped=0, client=DaemonStub(hold=never))
     s = session_stub(
         host=host,
         clock=clock,
@@ -186,8 +182,14 @@ def holding(
         waiting=None,
     )
     if isinstance(host.mode, Hold):
-        s.runner.forward_mode()
+        hold(s, "script")
+        s.runner.orders.step()
     return s, now
+
+
+def hold(s, label: str) -> None:
+    with s.runner.lock:
+        s.runner.orders.hold(label)
 
 
 NOT_AT_REST = r"was not seen at rest in the 2 s this start waited for it"
@@ -270,24 +272,19 @@ def test_a_hold_the_daemon_has_not_taken_is_not_known_to_stand():
         s.require_on(settle=True, still=start_watch())
 
 
-@pytest.mark.parametrize("told", [False, True], ids=["not told of it", "has not answered"])
-def test_a_hold_that_follows_another_does_not_stand_by_the_time_that_one_was_taken_at(told):
+def test_a_hold_that_follows_another_does_not_stand_by_the_time_that_one_was_taken_at():
     """The setpoint stood in the last hold. Until the daemon has taken the next one, nothing says where that one leaves it."""
     s, now = holding(moves_until=0.0)
     s.clock.sleep(STOOD_S + FRAME)
     s.require_on(settle=True, still=start_watch())
-    s.host.mode = Hold(s.host.setpoint.copy(), "stopped")
-
-    def start_meanwhile(*_: Any, **__: Any) -> None:
-        with pytest.raises(Refused, match=NOT_AT_REST):
-            s.require_on(settle=True, still=start_watch())
-
-    if told:
-        s.runner.machine.client.rpc = start_meanwhile
-        s.runner.forward_mode()
-    else:
-        start_meanwhile()
-        s.runner.forward_mode()
+    comes = threading.Event()
+    s.runner.machine.client.answers["hold"] = [Answer(comes=comes)]
+    hold(s, "stopped")
+    s.runner.orders.step()
+    with pytest.raises(Refused, match=NOT_AT_REST):
+        s.require_on(settle=True, still=start_watch())
+    comes.set()
+    s.runner.orders.step()
     taken = now[0]
     assert taken >= ON_SETTLE_S
     s.require_on(settle=True, still=start_watch())

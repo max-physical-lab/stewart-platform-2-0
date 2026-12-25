@@ -1,71 +1,42 @@
-"""Round 11 #135: a stopScript that lands in a drive's check-to-install window (inside the runner's lock, after drive's epoch check and before
-its install) must hold the installed mode. realscripts.stop reads the host's mode under the runner's lock, so it runs after the install and
-holds it; it never answers ok while a script the Stop did not stop is running. The Stop runs through `run_stop`: its `freeze_trim` is
-acknowledged by the daemon (the runner's rpc double) and mirrored into the host's freeze cell, which is what the last assertion reads."""
+"""Round 11 #135: a stopScript that lands in a start's last window (inside the runner's lock, after its last look for a Stop and before the daemon is told)
+holds what was started. The Stop reads the host's mode under the runner's lock, so it runs after the start and the daemon hears them in that order: it
+never answers ok while a motion it did not stop is running. The Stop runs through `run_stop`, whose trim freeze the daemon takes behind the hold and
+the host mirrors."""
 
 from __future__ import annotations
 
 import threading
-from types import SimpleNamespace
 
-import numpy as np
+import pytest
 
-from host.safety import certify
-from host.session.host import FreezeCell, Hold
+from host.served.realmove import Go
 from host.served.realstops import StopQueue
-from tests.livestub import double_live, runner_stub, session_stub
-from tests.machinestub import MachineStub
+from host.session.host import Follow, Hold
+from tests.livestub import double_live, host_stub, rt_runner_stub, session_stub
+from tests.test_real_stop_epoch import plan_stub
 
 
-def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch):
-    from host.served import realhold
-
-    monkeypatch.setattr(
-        realhold.runfiles, "save_soon", lambda *a, **k: None
-    )  # the recording's save is not what this test is about
-    runner = runner_stub(lock=threading.RLock())
-    host = SimpleNamespace(
-        ticks=(), mode=Hold(np.zeros(6)), setpoint=np.zeros(6), trim_frozen=False, trim=None, freeze=FreezeCell()
-    )
-    runner.host = host
-    runner.machine.client = SimpleNamespace(connected=True, rpc=lambda cmd, timeout_s=None: "trim frozen")
-    session = session_stub(runner=runner, host=host, machine=MachineStub())
-    live = double_live(lambda m: None, session=session)
+@pytest.mark.parametrize("kind", ["a move", "a stream"])
+def test_a_stop_in_a_starts_last_window_holds_what_was_started(kind):
+    runner = rt_runner_stub(host=host_stub())
+    live = double_live(lambda m: None, session=session_stub(runner=runner, host=runner.host))
     live.consistency.look("camera", True)
-    live.vision = None
-    live.session = session
-    live.planning = certify.Watch(
-        certify.Work(live.stops), {"kind": "script"}
-    )  # the start's Watch (set until its drive returns)
     live.stops.queue = StopQueue(
         run=live.stops.run_stop, answer=lambda p, m, why: None, start=lambda fn: None
     )  # the Stop runs on the test's thread below
-    result: dict = {}
-    stop_thread: list[threading.Thread] = []
+    answers: list = []
+    stop = threading.Thread(target=lambda: answers.append(live.stops.run_stop({"type": "stopScript"})))
 
-    class Recording:  # attach runs inside drive's locked section, after its check and before its install
-        def attach(self, h, machine, _runner, camera=None, *, ball=None):
-            live.stops.admit(
-                "stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset()
-            )  # admitted now (the admission lock only)
+    def a_stop_comes() -> None:  # (what goes in with a trial's mode: after the start's last look, under its lock)
+        live.stops.admit("stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset())
+        stop.start()  # (not joined here: it waits for the runner's lock)
 
-            def stop_run():
-                out = live.stops.run_stop({"type": "stopScript"})
-                result["stop"] = "ok" if out is None else f"refused: {out}"
-
-            t = threading.Thread(target=stop_run)
-            stop_thread.append(t)
-            t.start()  # not joined here: the Stop waits for the runner's lock, which drive holds until the install
-
-        def detach(self):  # the install window's recording is detached by the Stop's hold
-            pass
-
-    script_mode = SimpleNamespace(label="script")
-    live.drive(page=1, mode=script_mode, recording=Recording())
-    stop_thread[0].join(5)
-    assert not stop_thread[0].is_alive(), "the Stop never finished"
-    assert result.get("stop") == "ok"
-    assert host.mode is not script_mode, "a Stop answered ok while the script it saw installed still runs"
-    assert isinstance(host.mode, Hold)
-    assert host.freeze.value, "run_stop's freeze_trim was not acknowledged and mirrored by the daemon"
-    assert live.stops.tokens == 0
+    mode = Go(plan_stub()) if kind == "a move" else Follow(lambda t: runner.host.setpoint)
+    live.drive(1, mode, trial=a_stop_comes)
+    stop.join(5)
+    assert answers == [None], "the Stop never finished, or was refused"
+    for _ in range(3):
+        runner.orders.step()
+    path = ["load_trajectory", "start_trajectory"] if kind == "a move" else []
+    assert runner.machine.client.sent == [*path, "hold", "freeze_trim"]
+    assert isinstance(runner.host.mode, Hold) and runner.host.freeze.value and live.stops.tokens == 0
