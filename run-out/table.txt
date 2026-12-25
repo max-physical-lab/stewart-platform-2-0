@@ -1,0 +1,5 @@
+test_mode_frame rc=0 3 passed in 2.17s
+test_emucam rc=0 3 passed in 10.72s
+test_real_emu rc=0 2 passed, 2 deselected in 38.50s
+test_run_replaced_emu rc=0 5 passed in 119.13s (0:01:59)
+test_balltest_emu rc=0 4 passed in 170.01s (0:02:50)
