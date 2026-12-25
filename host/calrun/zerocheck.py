@@ -367,7 +367,7 @@ def mark_unsafe(store: CalStore, legs, why: str) -> dict:
         doc["zeros"] = zeros.Zeros(
             zeros.DOUBTED,
             reason=why,
-            legs=tuple(int(i) for i in legs),
+            legs=(),  # mutant
             rev=z.get("rev", doc.get("rev")),
             pose_deg=None if pose is None else tuple(float(x) for x in pose),
         ).to_doc()
