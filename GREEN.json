@@ -1,0 +1,729 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-0815ec",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798235012,
+ "parts": [
+  {
+   "all": "4ab85abc2e053a12",
+   "file": "tests/test_cmachine_enable_emu.py",
+   "peak": 397,
+   "rc": 0,
+   "red": [],
+   "s": 43.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_cmachine_enable_emu.py::test_a_held_enable_is_refused_before_the_power_frame": [
+     10.32
+    ],
+    "tests/test_cmachine_enable_emu.py::test_a_one_turn_relabel_at_enable_is_refused_by_the_whole_turn_gate": [
+     5.89
+    ],
+    "tests/test_cmachine_enable_emu.py::test_a_trial_machine_holds_enable_on_a_turn_disagreement": [
+     3.51
+    ],
+    "tests/test_cmachine_enable_emu.py::test_a_trial_machine_with_no_disagreement_boots_on_through_the_gate": [
+     3.37
+    ],
+    "tests/test_cmachine_enable_emu.py::test_the_boot_judges_an_existing_reference_and_does_not_overwrite_it": [
+     7.79
+    ],
+    "tests/test_cmachine_enable_emu.py::test_the_boot_seeds_a_missing_reference_from_its_reads_and_enables": [
+     4.08
+    ]
+   }
+  },
+  {
+   "all": "383f624cdab7cc6a",
+   "file": "tests/test_r_hold_all_writers.py",
+   "peak": 632,
+   "rc": 0,
+   "red": [],
+   "s": 28.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[camera_zero]": [
+     4.9
+    ],
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[core_rezero]": [
+     4.67
+    ],
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[rezero_direct]": [
+     4.92
+    ],
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[vision_apply]": [
+     5.06
+    ],
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[zero_check]": [
+     5.38
+    ]
+   }
+  },
+  {
+   "all": "b144cd9aa2e9d625",
+   "file": "tests/test_cmachine.py",
+   "peak": 661,
+   "rc": 0,
+   "red": [],
+   "s": 73.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_cmachine.py::test_a_full_speed_move_on_the_c_firmware_ends_at_its_target": [
+     14.27
+    ],
+    "tests/test_cmachine.py::test_a_hidden_zero_error_reads_as_the_encoders_do": [
+     3.48
+    ],
+    "tests/test_cmachine.py::test_a_hidden_zero_that_carries_a_residue_across_the_single_turn_wrap_costs_no_whole_turn": [
+     22.04
+    ],
+    "tests/test_cmachine.py::test_a_refused_power_command_is_the_firmwares_words": [
+     3.2
+    ],
+    "tests/test_cmachine.py::test_an_enable_after_the_boot_makes_the_check_stroke": [
+     10.9
+    ],
+    "tests/test_cmachine.py::test_an_injected_fault_holds_the_drives_on_and_enable_resumes_with_no_release": [
+     3.88
+    ],
+    "tests/test_cmachine.py::test_the_c_machine_boots_on_at_pose_0_and_holds_it": [
+     8.92
+    ]
+   }
+  },
+  {
+   "all": "d7bc7c3536f13fa5",
+   "file": "tests/test_rezero_still.py",
+   "peak": 511,
+   "rc": 0,
+   "red": [],
+   "s": 11.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rezero_still.py::test_a_camera_still_rezero_never_plans_a_second_round_from_a_newer_read": [
+     3.08
+    ],
+    "tests/test_rezero_still.py::test_a_camera_still_write_without_the_stills_time_or_past_its_budget_refuses": [
+     2.12
+    ],
+    "tests/test_rezero_still.py::test_a_turns_only_camera_rezero_keeps_the_fraction_and_leaves_the_zeros_doubted": [
+     2.75
+    ]
+   }
+  },
+  {
+   "all": "7d861423b511b2d7",
+   "file": "tests/test_lint_base.py",
+   "peak": 259,
+   "rc": 0,
+   "red": [],
+   "s": 14.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_lint_base.py::test_a_checkout_without_origin_main_is_refused_not_passed": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_a_clean_checkout_already_in_origin_main_is_refused_and_one_with_a_change_is_judged": [
+     0.17,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_a_python_only_diff_runs_no_js_step": [
+     0.15,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_a_stage_that_dies_without_a_verdict_fails_the_lint": [
+     0.14,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_an_untracked_file_runs_every_js_step": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_an_untracked_python_file_reaches_the_type_check": [
+     0.16,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[.dependency-cruiser.cjs]": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[.dependency-cruiser.control.cjs]": [
+     0.18,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[eslint.config.mjs]": [
+     0.18,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[knip.json]": [
+     0.19,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[package-lock.json]": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[package.json]": [
+     0.23,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[pyproject.toml]": [
+     0.19,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tests/x.js]": [
+     0.18,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tests/x.mjs]": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tools/felix-venv.sh]": [
+     0.21,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tools/strict_gate_js.py]": [
+     0.16,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tools/x.js]": [
+     0.19,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tools/x.mjs]": [
+     0.18,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tsconfig.json]": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tsconfig.strict.json]": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[uv.lock]": [
+     0.19,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[web/x.html]": [
+     0.21,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[web/x.js]": [
+     0.19,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[web/x.mjs]": [
+     0.19,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[web/x.ts]": [
+     0.21,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_the_lint_script_itself_is_a_js_trigger": [
+     0.16,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_the_memory_heavy_groups_take_turns_and_every_failure_of_a_tier_is_still_named[at once]": [
+     2.17,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_the_memory_heavy_groups_take_turns_and_every_failure_of_a_tier_is_still_named[in turn]": [
+     6.19,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "1dab1b964fb55002",
+   "file": "tests/control_status.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_status.test.mjs::1 a refused setpoint outranks everything": [
+     0
+    ],
+    "tests/control_status.test.mjs::10 a move or a way in being planned is said as such": [
+     0
+    ],
+    "tests/control_status.test.mjs::2 a machine still booting has no reads yet: starting, not a pose lost": [
+     0
+    ],
+    "tests/control_status.test.mjs::3 stream and move: moving, at target, ready, following": [
+     0
+    ],
+    "tests/control_status.test.mjs::4 script: ready, going home, running, done": [
+     0
+    ],
+    "tests/control_status.test.mjs::5 balance: no ball, looking for the ball, balancing, balanced; a real machine has no world to ask": [
+     0
+    ],
+    "tests/control_status.test.mjs::6 balance from a real hello: instruments maps it through balanceInputs, so r < hello.judge.settle is balanced": [
+     0
+    ],
+    "tests/control_status.test.mjs::7 progress: a move, a script past its move home, else none": [
+     0
+    ],
+    "tests/control_status.test.mjs::8 a mode asked for is shown until the host carries it, or until it gives up": [
+     0
+    ],
+    "tests/control_status.test.mjs::9 a page draws its own sliders while the host says the target is its": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "c053541d6514df1a",
+   "file": "tests/test_client_digest.py",
+   "peak": 285,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_client_digest.py::test_a_busy_machine_says_in_words_what_is_running": [
+     0.06
+    ],
+    "tests/test_client_digest.py::test_a_digest_carries_a_stream_limit_and_what_the_drives_wait_for_only_while_they_hold": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_carries_what_is_under_way_and_why_it_cannot_drive": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_gives_the_balls_speed_so_that_rest_can_be_told": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_names_the_home_its_pose_is_read_against_when_hello_gives_one": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_names_the_roll_and_pitch_that_are_level_to_gravity": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_says_how_the_motor_supply_stands_where_the_board_has_a_switch": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_says_the_last_calibrations_failure_until_a_later_one_succeeds": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_says_what_is_wrong_and_the_way_back": [
+     0.03
+    ],
+    "tests/test_client_digest.py::test_a_digest_says_what_the_moving_gyro_alarm_is_doing_while_it_is_not_idle": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_says_when_where_and_why_the_ball_left_the_world": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_says_where_the_ball_is_only_while_there_is_one": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_done_move_still_gives_the_reason_its_record_has": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_hub_that_gives_no_job_id_is_said_to_be_unable_to_say_how_the_move_ended": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_late_tick_is_said_only_for_what_ran_late_during_the_motion": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_leg_that_was_never_read_is_named_and_the_host_is_not_blamed": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_moves_outcome_is_its_own_jobs_record_whatever_another_move_said": [
+     0.1
+    ],
+    "tests/test_client_digest.py::test_a_recording_without_out_is_its_facts_and_score_not_its_megabytes": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_run_whose_score_rests_on_old_reads_is_marked": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stopped_or_tripped_machine_says_what_that_is_and_the_way_on": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_is_done_when_its_filter_has_stopped_and_a_moving_one_has_not_ended": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_short_with_no_fault_says_what_the_frames_do_show": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_that_arrived_on_late_reads_says_so_beside_done": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_that_stops_short_names_the_first_of_lost_cancelled_limit_then_the_power_state[extra0-on-no encoder reads yet from legs [1]]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_that_stops_short_names_the_first_of_lost_cancelled_limit_then_the_power_state[extra1-on-a Stop]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_that_stops_short_names_the_first_of_lost_cancelled_limit_then_the_power_state[extra2-on-the stream's budget at z 120]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_that_stops_short_names_the_first_of_lost_cancelled_limit_then_the_power_state[extra3-off-the machine is off]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_that_stops_short_says_so_and_why": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_waits_to_see_the_filter_move_then_for_it_to_stop": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_usage_error_is_a_document_not_a_traceback": [
+     0.05
+    ],
+    "tests/test_client_digest.py::test_any_stale_read_marks_the_score_and_only_a_mostly_stale_one_blames_the_host": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_busy_is_a_motion_under_way[host0-False]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_busy_is_a_motion_under_way[host1-True]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_busy_is_a_motion_under_way[host2-True]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_busy_is_a_motion_under_way[host3-True]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_busy_is_a_motion_under_way[host4-False]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_busy_is_a_motion_under_way[host5-True]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_drives_are_said_only_when_they_differ_and_what_holds_or_blocks_is_said_when_it_does": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_move_takes_home_for_a_target": [
+     0.02
+    ],
+    "tests/test_client_digest.py::test_retired_trajectory_option_is_reported_as_a_usage_error": [
+     0.02
+    ],
+    "tests/test_client_digest.py::test_runs_list_says_outright_whether_a_run_was_tripped": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_the_documents_and_their_exit_codes": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_the_frames_gone_block_is_an_age_not_the_plants_clock": [
+     0.03
+    ],
+    "tests/test_client_digest.py::test_the_idle_parks_wait_on_a_pages_lease_is_left_out_and_on_a_bench_hold_is_said": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "aa739349482e7f8a",
+   "file": "tests/test_relink_rtcore_gate.py",
+   "peak": 322,
+   "rc": 0,
+   "red": [],
+   "s": 4.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relink_rtcore_gate.py::test_a_relink_on_real_without_the_daemon_is_refused_and_builds_no_machine": [
+     0.2
+    ]
+   }
+  },
+  {
+   "all": "5057a51a2b668096",
+   "file": "tests/test_realsession_lifecycle.py",
+   "peak": 297,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realsession_lifecycle.py::test_a_failure_after_the_session_is_built_closes_it_once": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_a_log_that_cannot_be_created_leaves_no_clock_file": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_a_machine_that_fails_to_open_leaves_no_part_behind": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_a_scale_the_clock_refuses_leaves_no_clock_file[-1.0]": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_a_scale_the_clock_refuses_leaves_no_clock_file[0.0]": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_an_emulator_whose_machine_cannot_be_built_is_closed": [
+     0.19
+    ],
+    "tests/test_realsession_lifecycle.py::test_an_undo_that_raises_masks_neither_the_failure_nor_the_other_undos[AssertionError]": [
+     0.01
+    ],
+    "tests/test_realsession_lifecycle.py::test_an_undo_that_raises_masks_neither_the_failure_nor_the_other_undos[OSError]": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_close_stops_the_machine_when_the_sensor_close_raises": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_close_writes_the_rest_of_released_drives_before_the_keeper_stops": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_open_closes_the_machine_when_a_step_after_it_opened_fails": [
+     0.05
+    ],
+    "tests/test_realsession_lifecycle.py::test_the_pipe_check_distinguishes_a_reused_descriptor": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "2f7724d4907df8b4",
+   "file": "tests/playout.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/playout.test.mjs::1 a steady link: frames handed on as they come, no delay": [
+     0.02
+    ],
+    "tests/playout.test.mjs::2 a bursty link: handed on FRAME apart, in order, after the second it takes to learn the spread": [
+     0.02
+    ],
+    "tests/playout.test.mjs::3 tick() reports whether frames are still held: true while some are, false once none is": [
+     0
+    ],
+    "tests/playout.test.mjs::4 frames without w (an older host) and a full queue are handed on at once": [
+     0
+    ],
+    "tests/playout.test.mjs::5 after(fn): at once when nothing is held, else behind the frames pushed before it and ahead of the ones after": [
+     0
+    ],
+    "tests/playout.test.mjs::6 drop discards what is held, frames and queued messages alike, and forgets the clock; reset hands it on first (#408)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a3b1a07f8f81b7e8",
+   "file": "tests/control_gate_bind.test.mjs",
+   "peak": 105,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_gate_bind.test.mjs::1 bindLock: the node waits with the gate's reason and is free when the gate is open; it paints at the next change": [
+     0.01
+    ],
+    "tests/control_gate_bind.test.mjs::10 a control with no row on this rig is hidden, not locked; a rig that has the row shows it again": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::2 Script: Run waits for the pause and the power; Stop is never locked (DV8)": [
+     0.01
+    ],
+    "tests/control_gate_bind.test.mjs::3 the Calibrate button waits for the lease and is free while off (its row: any power, the lease)": [
+     0.01
+    ],
+    "tests/control_gate_bind.test.mjs::4 an open gate (a card on its own) locks nothing": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::5 bindLock locks at its creation: a control built while paused is not pressable before the next gate change": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::6 unbindLock removes the subscription: a removed control is no longer repainted by the gate": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::7 the Machine card: 100 frames leave the gate's subscribers where one frame left them (its controls bind once)": [
+     0.08
+    ],
+    "tests/control_gate_bind.test.mjs::8 the Calibrate button is locked while paused the moment it is drawn (the probe: aria-disabled was null until the next change)": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::9 bindLock with a key function: the verb is asked at each change (the toggle names a verb by its state)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e93d5d19597dcd98",
+   "file": "tests/viewmenu_close.test.mjs",
+   "peak": 110,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/viewmenu_close.test.mjs::1 View \u25be aria-expanded is \"false\" after Escape closes it": [
+     0.01
+    ],
+    "tests/viewmenu_close.test.mjs::2 View \u25be aria-expanded is \"false\" after a press outside the popover and button closes it": [
+     0
+    ],
+    "tests/viewmenu_close.test.mjs::3 a press on the View \u25be button itself is the toggle, not an outside press": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "2243f910c1fe9d47",
+   "file": "tests/control_eyeproj.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_eyeproj.test.mjs::1 the lens: the focal length in sensor pixels is half the sensor height over the half FOV": [
+     0
+    ],
+    "tests/control_eyeproj.test.mjs::2 the centre pixel's ray is the view direction; a right-of-centre pixel leans right, a pixel above centre leans up": [
+     0
+    ],
+    "tests/control_eyeproj.test.mjs::3 the NDC of the view centre is the origin and of a point on the ray is the pixel\u2019s NDC (three project)": [
+     0
+    ],
+    "tests/control_eyeproj.test.mjs::4 the NDC of world points off the ray: three agrees, and a point behind the eye is not drawn in front (depth sign)": [
+     0
+    ],
+    "tests/control_eyeproj.test.mjs::5 holdDraws: a shot is held until shotMs has passed; then a shadow map pending holds one draw, up to twice shotMs": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3cf63015660e5e81",
+   "file": "tests/test_session_snapshot.py",
+   "peak": 270,
+   "rc": 0,
+   "red": [],
+   "s": 3.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_snapshot.py::test_a_release_leaves_the_session_idle_and_a_read_of_the_mode_takes_no_lock": [
+     0.0
+    ],
+    "tests/test_session_snapshot.py::test_hold_after_leaves_a_mode_started_after_locked_releases_runner_lock": [
+     0.0
+    ],
+    "tests/test_session_snapshot.py::test_hold_operates_exclusively_on_snapped_session_even_if_swapped_mid_hold": [
+     0.01
+    ],
+    "tests/test_session_snapshot.py::test_session_mode_stop_never_blocks_on_runner_lock": [
+     0.0
+    ],
+    "tests/test_session_snapshot.py::test_snapshot_always_returns_matching_session_and_spec_across_concurrent_swaps": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "e68c372039f5ee0e",
+   "file": "tests/control_notice_forms.test.mjs",
+   "peak": 92,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_notice_forms.test.mjs::1 a bound reason line shows the first reason that holds, and skips a key that is absent on this rig": [
+     0
+    ],
+    "tests/control_notice_forms.test.mjs::2 a line with no reason among its keys shows none (null), and a key the gate does not hold shows none": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ec3d5e9271cfaa5d",
+   "file": "tests/script_plan.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/script_plan.test.mjs::1 an edit waits for the hands to rest, then asks once with a sequence": [
+     0
+    ],
+    "tests/script_plan.test.mjs::2 the newest ask's answer is shown with the parameters it was sent with, not the form's now": [
+     0
+    ],
+    "tests/script_plan.test.mjs::3 a superseded ask is no answer; a progress word of an older ask is dropped; a newer one is shown": [
+     0
+    ],
+    "tests/script_plan.test.mjs::4 a refused compile is a failed form in the page's words, never the host's, and nothing to save": [
+     0
+    ],
+    "tests/script_plan.test.mjs::5 an interrupted compile is asked again once; the second interruption is shown": [
+     0
+    ],
+    "tests/script_plan.test.mjs::6 a reply of save or delete ends its ask whatever the form says": [
+     0
+    ],
+    "tests/script_plan.test.mjs::7 a new session forgets what was asked: a late answer shows nothing": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b66f32945733b6ca",
+   "file": "tests/test_real_emu.py",
+   "peak": 1810,
+   "rc": 0,
+   "red": [],
+   "s": 196.6,
+   "shared": {
+    "booted": 22.12,
+    "cold": 5.87
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_real_emu.py::test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes": [
+     6.5,
+     "cold"
+    ],
+    "tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash": [
+     30.07,
+     "booted"
+    ]
+   }
+  },
+  {
+   "all": "a1c34e4393f367f4",
+   "file": "tests/test_balance_ending_emu.py",
+   "part": true,
+   "peak": 1107,
+   "rc": 0,
+   "red": [],
+   "s": 210.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_ending_emu.py::test_a_lease_that_comes_back_in_the_ending_does_not_bring_the_trial_back": [
+     77.95
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
