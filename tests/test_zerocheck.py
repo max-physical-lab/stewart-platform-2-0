@@ -284,14 +284,14 @@ def test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten(tmp_pa
 
         def still_while_it_slips(_vc, label):
             # the slip guard's own write, adopted into the session as it does (slipguard.py): the file moved since the check began
-            zerocheck.adopt_rev(s, zerocheck.mark_unsafe(CalStore(path), [0.1, 0.0, 36.0, 0.2, -0.1, 0.0], why))
+            zerocheck.adopt_rev(s, zerocheck.mark_unsafe(CalStore(path), [2], why))
             return row
 
         monkeypatch.setattr(zerocheck, "trusted_still", still_while_it_slips)
         out = zerocheck.run(check_vc(s))
         z = zeros_of(path)
         assert out["ok"] is False and "changed since this check" in out["msg"]
-        assert z.state == zeros.DOUBTED and z.reason == why and s.machine.zeros_unverified is not None
+        assert z.state == zeros.DOUBTED and z.reason == why and z.legs == (2,) and s.machine.zeros_unverified is not None
         monkeypatch.setattr(
             zerocheck, "trusted_still", lambda _vc, label: row
         )  # (the leg fixed: the next check verifies, and clears the refusal)
