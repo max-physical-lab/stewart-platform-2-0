@@ -1,0 +1,62 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...F.....                                                                [100%]
+=================================== FAILURES ===================================
+_ test_a_lost_origin_answer_is_unknown_not_the_boards_refusal[link lost: port closed-LinkError] _
+
+self = <test_rtclient_origin_row._StubClient object at 0x7fb0fe99ec10>
+cmd = 'origin', params = {'turns': [1, -32768, -32768, -32768, -32768, -32768]}
+timeout_s = 2.0
+
+    def rpc(self, cmd, params=None, timeout_s=2.0):
+>       raise RtRpcRefused(self._text)
+E       host.rtclient.conn.RtRpcRefused: link lost: port closed
+
+tests/test_rtclient_origin_row.py:87: RtRpcRefused
+
+The above exception was the direct cause of the following exception:
+
+text = 'link lost: port closed', exc = <class 'host.base.linkvocab.LinkError'>
+
+    @pytest.mark.parametrize(
+        "text,exc",
+        [
+            ("reply timeout", Unanswered),
+            ("link lost: port closed", LinkError),
+            ("refused: link offline", LinkError),
+        ],
+    )
+    def test_a_lost_origin_answer_is_unknown_not_the_boards_refusal(text, exc):
+        """#2080: sp2-daemon's no-answer reports reach `origin` as LinkError (Unanswered for its reply timeout), never as the board's
+        refusal: no `reply ok=False` row says the zero did not move, and the calibration is unpublished."""
+        m = _StubMachine(text)
+        with pytest.raises(exc):
+>           m.origin({0: 1}, origin=ASKED)
+
+tests/test_rtclient_origin_row.py:114: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/rtclient/machine.py:764: in origin
+    text = self._call_rpc("origin", {"turns": [turns.get(i, wire.NO_TURN) for i in range(wire.N)]})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_rtclient_origin_row._StubMachine object at 0x7fb0fe99ead0>
+cmd = 'origin', params = {'turns': [1, -32768, -32768, -32768, -32768, -32768]}
+
+    def _call_rpc(self, cmd: str, params: dict[str, Any] | None = None) -> str:
+        try:
+            return self._require_client().rpc(cmd, params, timeout_s=2.0)
+        except RtRpcRefused as e:
+            text = str(e)
+            # sp2-daemon's own no-answer reports, not the board's refusal: its reply timed out (Unanswered, the board may hold the
+            # command), its link to the board was lost, or it was offline and wrote nothing. Only the board's own answer is its refusal.
+            if text == "reply timeout":
+                raise Unanswered(text) from e
+            if text.startswith("link lost;") or text == "refused: link offline":
+                raise LinkError(text) from e
+>           raise board_refusal(text) from e
+E           ValueError: link lost: port closed
+
+host/rtclient/machine.py:603: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_origin_row.py::test_a_lost_origin_answer_is_unknown_not_the_boards_refusal[link lost: port closed-LinkError]
+1 failed, 8 passed in 1.86s
