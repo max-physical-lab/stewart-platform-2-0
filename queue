@@ -144,6 +144,15 @@ ct-r1m1 cmd cloud/read-ct1 ct-r1m1 env SP2_NO_JOBDESK=cloud python3 -I review/ct
 ct-r1m2 cmd cloud/read-ct1 ct-r1m2 env SP2_NO_JOBDESK=cloud python3 -I review/ct1/mutants.py 2/4
 ct-r1m3 cmd cloud/read-ct1 ct-r1m3 env SP2_NO_JOBDESK=cloud python3 -I review/ct1/mutants.py 3/4
 ct-r1law cmd cloud/read-ct1 ct-r1law sh review/ct1/law.sh cloud/law-held-b-w9 2 G1,G2,G4,G6,H2,H4,H6,F3,F8,F14 tennis,rand 1.0
+ct-r1c cmd cloud/read-ct1 ct-r1c sh review/ct1/r2.sh known
+ct-r1d cmd cloud/read-ct1 ct-r1d sh review/ct1/r2.sh evo ee845e625 11
+ct-r1e cmd cloud/read-ct1 ct-r1e sh review/ct1/r2.sh evo 9dbb15a16 11
+ct-r1f cmd cloud/read-ct1 ct-r1f sh review/ct1/r2.sh law ee845e625 21
+ct-r1g cmd cloud/read-ct1 ct-r1g sh review/ct1/r2.sh law 9dbb15a16 21
+ct-r1h cmd cloud/read-ct1 ct-r1h sh review/ct1/r2.sh hold
+ct-r1i cmd cloud/read-ct1 ct-r1i sh review/ct1/r2.sh found cloud/law-held-b-w9 1 G1,G4,G6,H2,H4,H6,F3,F8,F14 tennis,rand
+ct-r1s0 cmd cloud/read-ct1 ct-r1s0 env SP2_NO_JOBDESK=cloud python3 -I review/ct1/mutants.py 0/1 DTU suite
+ct-r1s1 cmd cloud/read-ct1 ct-r1s1 env SP2_NO_JOBDESK=cloud python3 -I review/ct1/mutants.py 0/1 MKV suite
 hb-final-1 cmd cloud/law-held-b-final hb-final-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; git fetch -q origin train-camera; BASE=6ae57e35692b969b64065732270697bacfaa6769 SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/table.txt 2>&1; echo rc=$? >> $OUT/table.txt
 hb-final-2 cmd cloud/law-held-b-final hb-final-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; echo test_accel_check test_balance_evals test_balance_target test_ballbody test_balltests test_contacts test_host test_ladder test_multirate test_readiness_push_faults test_release_hold test_space_search test_usb test_whatif | tr ' ' '\n' | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/{}.py > $OUT/{}.txt 2>&1; echo {} rc=$? $(tail -1 $OUT/{}.txt)' > $OUT/table.txt; grep -hE '^(FAILED|ERROR)' $OUT/test_*.txt >> $OUT/table.txt
 hb-final-3 cmd cloud/law-held-b-final hb-final-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; echo test_apart test_balance_feasible test_balancer test_ballfilter test_batch_parity test_drive test_host_camera_seed test_lash_config test_page_contract test_reads_pickle test_repo_rules test_stepper test_verbs test_wiring test_held_ball | tr ' ' '\n' | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/{}.py > $OUT/{}.txt 2>&1; echo {} rc=$? $(tail -1 $OUT/{}.txt)' > $OUT/table.txt; grep -hE '^(FAILED|ERROR)' $OUT/test_*.txt >> $OUT/table.txt
