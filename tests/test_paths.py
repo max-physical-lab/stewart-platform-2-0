@@ -38,11 +38,7 @@ _REAL_PARSE = argparse.ArgumentParser.parse_args  # captured before any test pat
 # (module, argv that makes its parser valid, the attribute holding the -o/--out/--dir default, its state-relative path).
 # attr None: the module's --sim directory from bringup._paths (no --dir), which is not an argparse default.
 DEFAULTS = [
-    ("evals.validate", [], "out", "balance"),
-    ("evals.sensing", [], "out", "balance"),
-    ("evals.scenarios", [], "out", "balance"),
     ("evals.fidelity", [], "out", "balance"),
-    ("evals.montecarlo", [], "out", "balance"),
     ("evals.record", [], "out", "runs"),
     ("ident.validate", ["--selftest"], "out", "validate"),
     ("ident.dryrun", [], "dir", "bringup/dry"),
@@ -78,19 +74,6 @@ def test_report_default_follows_state_dir(monkeypatch, module, argv, attr, rel, 
     assert _default(monkeypatch, module, argv, attr) == tmp_path / rel
     monkeypatch.delenv("SP2_STATE_DIR")
     assert _default(monkeypatch, module, argv, attr) == paths.ROOT / "design/out" / rel
-
-
-def test_sensing_main_writes_under_state_dir(monkeypatch, tmp_path):
-    """The default -o is written, not just computed: sensing's check is stubbed (its seconds are not what this checks)."""
-    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    sensing, plots = importlib.import_module("evals.sensing"), importlib.import_module("evals.plots")
-    zero = [0.0, 0.0]
-    stub = {"seen": 1.0, "frame_rms": zero, "est_rms": zero, "vel_rms": zero, "latest_rms": zero, "speed_max": 0.0}
-    monkeypatch.setattr(sensing, "check", lambda *a, **k: stub)
-    monkeypatch.setattr(plots, "sensing_figure", lambda *a, **k: None)
-    monkeypatch.setattr("sys.argv", ["evals.sensing"])
-    sensing.main()
-    assert (tmp_path / "balance" / "sensing.json").is_file()
 
 
 def test_state_dir_env_moves_everything(monkeypatch, tmp_path):

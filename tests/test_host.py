@@ -114,14 +114,11 @@ def test_a_held_pose_is_solved_once_and_every_change_is_solved_again(rig_json, m
 
 
 def test_the_host_has_one_belief_of_the_plate_the_lagged_one():
-    """#1341: the command belief was an ablation, not a mode: no kind to pick on the host, its readers, or the sweep's report."""
+    """#1341: the command belief was an ablation, not a mode: no kind to pick on the host or its readers."""
     assert not hasattr(host_module, "BELIEFS")
     assert list(inspect.signature(Host.__init__).parameters) == ["self", "rig", "rate"]
     assert list(inspect.signature(Host.pose_at).parameters) == ["self", "t"]
     assert list(inspect.signature(Host.belief).parameters) == ["self", "t"]
-    from evals.montecarlo import result
-
-    assert "belief" not in result(0, 0, "", "", [])
 
 
 def test_a_host_that_runs_the_ticks_itself_keeps_no_more_of_them_than_a_late_frame_needs(rig_json):

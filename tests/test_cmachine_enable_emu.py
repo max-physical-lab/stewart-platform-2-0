@@ -8,14 +8,12 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from evals import montecarlo as mc
 from host.emu.cmachine import CMachine
 from host.link.calmodel import TURN
 from host.machine.machine import check_enable
 from host.safety import continuity as c
 from host.safety.lastpose import Keeper
 from host.session.siminproc import assemble
-from hw.camera import CameraSpec
 
 LEG = 2
 
@@ -118,14 +116,3 @@ def test_a_trial_machine_with_no_disagreement_boots_on_through_the_gate():
     assert (
         ref is not None and np.abs(np.array(ref.q) - m.truth()).max() < TURN / 4
     )  # the reference is where the machine stood (it has settled since)
-
-
-def test_the_sweep_scores_a_held_boot_as_refused_not_as_an_exception(monkeypatch):
-    _off_by_one_turn(monkeypatch)
-    case = {"kind": "offset", "angle": 0.0, "level": [0.0, 0.0], "xy": [10.0, 0.0]}
-    t = mc.trial((0, case, "golf", CameraSpec()))
-    # #1559: a turn doubt is motion-only, so Enable is not refused; the motion gate refuses the trial's first move (the eval path applies it)
-    assert t["refused"] is not None and "turn_doubt: continuity" in t["refused"]
-    assert t["settle"] is None and not t["lost"]  # never flown: neither a success nor a lost ball
-    s = mc.result(1, 0, "", "", [t])["summary"]["offset"]
-    assert (s["n"], s["ok"], s["lost"], s["refused"]) == (1, 0, 0, 1)

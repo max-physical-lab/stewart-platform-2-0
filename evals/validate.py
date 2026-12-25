@@ -8,23 +8,16 @@
    a drop rebounds to e² of its height (bounce); a ball left at rest on the
    level plate stays (rest).
 
-    uv run python -m evals.validate [-o DIR]  (default: core/paths.out_dir("balance"))
-
-writes validation JSON and the figures (evals/plots.py). The tests
-(tests/test_balance_plant.py) assert the same quantities.
+The tests (tests/test_balance_plant.py) assert these quantities.
 """
 
 from __future__ import annotations
 
-import argparse
-import json
 import math
-from pathlib import Path
 
 import mujoco
 import numpy as np
 
-from core import paths
 from host.session.host import Hold, Host
 from host.emu.cmachine import CMachine
 from host.base.rate import HOST_HZ
@@ -219,36 +212,3 @@ def rest(ball: str, duration: float = 1.0) -> dict:
     p.advance(p.t + duration)
     s = p.ball_state()
     return {"drift": float(np.hypot(*s["pos"][:2])), "gap": float(s["pos"][2])}
-
-
-def main() -> None:
-    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("-o", "--out", type=Path, default=paths.out_dir("balance"))
-    args = ap.parse_args()
-    args.out.mkdir(parents=True, exist_ok=True)
-    res = {
-        "cross": {s: cross_check(s) for s in SCENARIOS},
-        "roll": {b: roll(b) for b in BALLS},
-        "bounce": {b: bounce(b) for b in BALLS},
-        "rest": {b: rest(b) for b in BALLS},
-    }
-    (args.out / "validation.json").write_text(json.dumps(res))
-    for s, r in res["cross"].items():
-        print(
-            f"{s:6} max |MuJoCo − rigid| {np.round(r['err_max'], 4)}  (amplitude {np.round(r['amp'], 2)}; "
-            f"joint range active on {r['limited']} steps); zero → home {np.round(r['approach']['err_max'], 4)}"
-        )
-    for b in BALLS:
-        r, q, z = res["roll"][b], res["bounce"][b], res["rest"][b]
-        print(
-            f"{b:8} roll a {r['a']:.4f} vs {r['want']:.4f} m/s² ({r['a'] / r['want'] - 1:+.2%}); "
-            f"bounce e {q['e']:.3f} (target {q['target']}); rest drift {z['drift']:.4f} mm"
-        )
-    from evals.plots import figures  # matplotlib only for the figures  # lazy: defers matplotlib
-
-    figures(res, args.out)
-    print(f"-> {args.out}")
-
-
-if __name__ == "__main__":
-    main()

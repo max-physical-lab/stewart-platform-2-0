@@ -58,11 +58,7 @@
 
 報告與錄製的預設輸出在 `<state>` 下：`<state>` = `core/paths.py` 的 `state_dir()`，未設 `SP2_STATE_DIR` 時為 `design/out/`（`-o` 可覆寫）。**校準檔唯一位置 = `<state>/calibration.json`**（`core/paths.py` `calibration_path()`；`SP2_CALIBRATION=<path>` 可整檔覆寫）；其他文件只引用此條，不重述路徑。常駐服務（launchd）設 `SP2_STATE_DIR=~/sp2-state`，寫進 state；felix 的 lane 作業不設它，寫在 worktree 的 `design/out/`，`-o` 由 `tools/run.sh` 拷回 `design/out/<機器>/<短 ref>/`。
 
-- `uv run python -m evals.validate` — 背景跑（~30 s）：球平衡 plant（MuJoCo + 擬合伺服 + 球）對剛體模型（`mech/rigid.py`）與解析解的驗證 → `<state>/balance/`（數據與圖）。
-- `uv run python -m evals.sensing` — ~5 s：相機（壓克力折射、遮擋、延遲）+ Kalman 濾波器開迴路對真值 → `<state>/balance/`（sensing.json、png）。
-- `uv run python -m evals.scenarios` — 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → `<state>/balance/`（scenarios.json、balance-scenarios.png）。
-- `jobdesk run --why "蒙地卡羅驗證" -- uv run python -m evals.montecarlo -n 200` — 背景送件：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → `<state>/balance/`（montecarlo.json、balance-montecarlo.png）。
-- `jobdesk run --why "<為什麼>" -c 2 -m 2.5 -- uv run python -m evals.servedbalance [--cases a,b,c,d,e] [--seeds 4] [--shard i/k]` — 每趟約 1 分鐘：這份 checkout 的主機、守護程式與模擬板一起跑平衡，從 REAL 12-24 的起始球位開始；每趟一行、每案例一行（成功率、安定時間、rms、最大誤差、擺動、tube 出界）。改控制律或守護程式時用它判斷，前面幾個都不含守護程式。
+- `jobdesk run --why "<為什麼>" -c 2 -m 2.5 -- uv run python -m evals.servedbalance [--cases a,b,c,d,e] [--seeds 4] [--shard i/k]` — 每趟約 1 分鐘：這份 checkout 的主機、守護程式與模擬板一起跑平衡，從 REAL 12-24 的起始球位開始；每趟一行、每案例一行（成功率、安定時間、rms、最大誤差、擺動、tube 出界）。改控制律或守護程式時用它判斷，`evals.balltests` 的模擬不含守護程式。
 - `uv run python -m evals.balltests` — 球的測試，見上節 → `<state>/balltests/balltests.json`。
 - `uv run python -m evals.fidelity` — ~1 min：高速撞擊的保真度（剛性面與頂板上的 e、接觸時間、深度對解析解與 Hertz；腿、連桿、底座被撞到）→ `<state>/balance/`（impact.json）。
 - **錄製（任一機器，經 hub）**：control 頁的 Recorder 視窗（Components → Monitor），或 `uv run python -m host.client --hub sim rec start [--name N]` … `rec end`（任何模式下的整段 session，≤ 120 s；實機驅動器 on 時沒有明確錄製就自動錄，每 120 s 一段，`rec start` 會接手），`runs list`／`runs delete NAME`；一包 = tape＋回放文件＋manifest（architecture〈Session 錄製與錄製目錄〉）。

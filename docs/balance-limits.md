@@ -35,10 +35,6 @@ Balance 模式（`host/session/modes.py`）的目標：在**機器樣本**（即
 | MC 1000 | 1000/1000，中位 0.824、p90 1.229 | 1000/1000，中位、p90 相同；998 逐位相同 |
 | 手勢上限（兩顆球，含 4 s 的球風、板推、桌面滑動） | 承諾 | **640/640 撐住** |
 
-```bash
-sh tools/lane.sh -m 0.8 3 uv run python -m evals.montecarlo -n 1000 -j 3
-```
-
 ### 平移通道的界（便宜的界，沒有改控制器）
 
 板水平加速度 a_p 給滾球相對加速度 −a_p/(1+k)。板必須停下（行程有限），所以一整趟的 Δv_rel = 0、Δx_rel = −L/(1+k)：平移換到的是**距離**（25 mm → 18 mm），不是速度，而且要慢慢還回 home。
@@ -123,7 +119,7 @@ sh tools/lane.sh -m 0.8 3 uv run python -m evals.montecarlo -n 1000 -j 3
 
 ## 蒙地卡羅（`evals.montecarlo`，種子 0：擾動 × 球 × 相機延遲 10–40 ms × 雜訊 0.2–1.0 px × 水平誤差 ±1.5°）
 
-同一組抽樣（相同 trial id），所以別的設定與基準逐一成對。
+同一組抽樣（相同 trial id），所以別的設定與基準逐一成對。`evals.montecarlo` 已移除（現用 `evals.balltests --truth rand`），本文引用它的指令與數字在 `623397365` 的樹上重現。
 
 **現行律的值**（`f24764e2a`，`lagged`，n = 1000，十個 `--shard i/10` 合起來就是這組 trial；#1343、#1468）：**872/1000 收斂**（丟球 5，拒絕 0），收斂的沉降中位 0.91 s、p90 1.62 s、穩態 rms 中位 1.94 mm。量尺與舊基準相同（`SETTLE_MM` 5、`LANDED_MM` 0.5、`DWELL` 0.5、`DURATION` 3、`WARMUP` 0.3，抽樣函式逐字相同）。
 
@@ -137,10 +133,6 @@ sh tools/lane.sh -m 0.8 3 uv run python -m evals.montecarlo -n 1000 -j 3
 **1000 → 872 中，大部分是 `ca89bcac4`（`rest` 0 → 8 mm）休止區取捨的實測代價**（shard 0 控制實驗隔離 12 中 10；全體依 final_rms 代理約 88/128 在 5–8 mm 休止區內）；其餘約 40 個（13 個 8–20 mm、21 個 ≥ 20 mm 含 5 丟球、6 個 < 5 mm，含 flick 類）尚未分類，見 #1343。判讀依據：shard 0 的 12 個失敗 id 在 3 s 末，10 個 leaning = 1（|a| 122–237 mm/s²）、e′ = 0、球慢（v 2–10 mm/s）、離目標 3.6–6.2 mm——保持有補償估計的 b（板停在估計水平，`u = −b − K·[e′, …]`），但 e′ = 0 時位置誤差在 `rest` 內不產生任何拉力，球停在 8 mm 的休止區內、5 mm 的判準之外。同一個 shard 只改 `--ctl rest=0`：98/100 收斂（預設 88/100），沉降中位 0.91 s 對 0.89 s。代價換來的是 REAL 上的（`ca89bcac4` 的交錯資料）：收斂 13 → 15/16、沉降 p90 8.1 → 3.8 s、滑移 13.5 → 8.6 次/分，但網球最終誤差中位 2.1 → 5.1 mm。SIM 的判準（5 mm）比休止區（8 mm）窄，所以同一個取捨在 SIM 看起來是「沒收斂」。預設維持 8 mm；要改須重做交錯的 REAL 對照；SIM 判準不動。其餘未收斂：flick 的 id 300、640（shard 0）在 3 s 還在動（e 47／30 mm、v 96／27 mm/s，休止區未介入），10 s 內才落定，是另一類，尚未找根因。
 
 **舊律基準**（`292a0bd5`，積分律，**僅作紀錄，非現行值**）：1000/1000 收斂，沉降中位 0.80 s、p90 1.21 s、穩態 rms 中位 1.62 mm；offset 0.74／1.04、flick 0.95／1.26、push 0.90／1.33、drop 0.73／0.97（中位／p90 s）。
-
-```bash
-sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12
-```
 
 基準不隨 weld／proxy 的改動而變：`53c8ead` 與 `d1726a9` 的 mc_base 逐 trial 相同。穩態 rms 由水平誤差決定（與 level 的相關 0.96）：編碼器零點的誤差讓主機以為的姿態與實際差 ~1.8°，球心在板座標裡偏 ~2 mm，積分與 KF 偏差都看不到它（要有傾角計或放球在中心的標定）；這是設計下限。
 
@@ -166,12 +158,6 @@ sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12
 | 雜訊 1–2 px | 959/1000 | **999/1000** | 0.87（+0.02） |
 | 雜訊 2–4 px（4× 上限） | 197/1000 | **991/1000**（`f14934bd`；之前的版本 989／990） | 1.06，0 球掉 |
 | 延遲 60–120 ms + 雜訊 0.6–3 px（3× × 3×） | — | 948/1000（球掉 2） | 1.20（+0.39） |
-
-```bash
-sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --latency 80:145
-sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --noise 2:4   # 991 是 f14934bd 的這列；cf1beb72 的 mc_f_n24 是 990
-sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --latency 60:120 --noise 0.6:3.0
-```
 
 預設（無旗標）的標稱 MC：1000/1000，成對於 mc_base2 中位 0.000 s、p90 +0.00 s（`f14934bd`）。延遲與雜訊的行列在 `cf1beb72` 量（`f3e7795e` 只重量了標稱與 2–4 px）。
 

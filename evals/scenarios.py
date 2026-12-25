@@ -24,21 +24,15 @@ ball once it has landed, `lost` (off the plate at the end: a ball that falls
 stays fallen). Over the whole run, the commanded crank as a real run's guard
 reads it (host/safety/accel.py guard_readings): `crank_v_peak` deg/s,
 `crank_a_peak` deg/s², `crank_a_over` ticks over A_PLAN.
-
-    uv run python -m evals.scenarios [-o DIR]  (default: core/paths.out_dir("balance"))
 """
 
 from __future__ import annotations
 
-import argparse
-import json
 import logging
 from dataclasses import replace
-from pathlib import Path
 
 import numpy as np
 
-from core import paths
 from host import jsonlog
 from host.safety.accel import A_PLAN, guard_readings
 from hw.ball import BALLS, Ball
@@ -55,7 +49,7 @@ from evals.perturb import Perturb, apply_plant, draw_magnets, host_camera, plant
 from plant.apart import Apart, Touching
 from plant.plant import Plant
 from hw.camera import CameraSpec, ball_stream
-from hw.drop import DWELL, LANDED_MM, SETTLE_MM, drop_case  # noqa: F401 (drop_case: evals/montecarlo.py imports it from here)
+from hw.drop import DWELL, LANDED_MM, SETTLE_MM
 from plant.whatif import set_j0
 
 DURATION = 3.0
@@ -172,7 +166,7 @@ def _flown(trial: Trial, p: Plant, case: dict, t0: float, duration: float) -> di
 
 def _motion_held(trial: Trial) -> None:
     """#1559: the boot's turn doubt holds (Enable is not refused, motion is); the motion gate refuses every move while the hold stands, so a trial
-    that boots held never flies (MotionHeld, the trial's refusal in evals/montecarlo.py)."""
+    that boots held never flies (MotionHeld, the trial's refusal)."""
     if (why := hold_refusal(trial.machine)) is not None:
         raise MotionHeld(why)
 
@@ -303,39 +297,3 @@ def metrics(log: dict, p: Plant, start: float, landing: float = 0.0, target=(0.0
         "hop": float(log["gap"][t >= start + landing].max()),
         "lost": lost,
     }
-
-
-def main() -> None:
-    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("-o", "--out", type=Path, default=paths.out_dir("balance"))
-    args = ap.parse_args()
-    args.out.mkdir(parents=True, exist_ok=True)
-    res = {}
-    for ball in ("golf", "pingpong"):
-        for name, case in NAMED.items():
-            m, log = run(case, ball, seed=1)
-            res[f"{ball}/{name}"] = {
-                "case": case,
-                **m,
-                "target": list(ControlSpec().target),
-                "trace": {
-                    "t": log["t"][::2].tolist(),
-                    "pos": log["pos"][::2].tolist(),
-                    "est": log["est_pos"][::2].tolist(),
-                    "tilt": log["cmd"][::2, 3:5].tolist(),
-                    "gap": log["gap"][::2].tolist(),
-                },
-            }
-            s = "never" if m["settle"] is None else f"{m['settle']:.2f} s"
-            print(
-                f"{ball:9}{name:7} settle {s:>7}  max r {m['max_r']:5.1f} mm  final {m['final_rms']:.2f} mm  tilt ≤ {m['peak_tilt']:4.1f}°  hop {m['hop']:.2f} mm{'  LOST' if m['lost'] else ''}"
-            )
-    (args.out / "scenarios.json").write_text(json.dumps(res))
-    from evals.plots import scenario_figure  # lazy: defers matplotlib
-
-    scenario_figure(res, args.out)
-    print(f"-> {args.out}")
-
-
-if __name__ == "__main__":
-    main()

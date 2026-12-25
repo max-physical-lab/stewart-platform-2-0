@@ -1,7 +1,7 @@
 """The truth off what the host believes: the quantities the real machine will be identified for, one at a time.
 
 Each field moves the TRUTH (or the host's calibration) off the nominal the host plans with, so a sweep of one field is the
-balancer's sensitivity to knowing it wrong (evals/montecarlo.py `--perturb`, the calibration list in docs/balance-limits.md):
+balancer's sensitivity to knowing it wrong (evals/scenarios.py `run(perturb=…)`, the calibration list in docs/balance-limits.md):
 
   kp kv td j0    × the servo's gains, delay and rotor inertia (the plant; the host's lag and model keep the nominal)
   ball_k         × the ball's inertia ratio k (the host's balancer keeps the nominal), ball_mass × its mass, roll × its rolling resistance

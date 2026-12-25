@@ -1,7 +1,7 @@
 """How many processes a parallel job runs: the cores idle now, at most a cap.
 
 Every parallel job sizes itself here (space/pipeline.py, space/audit.py,
-control/envelope.py, evals/contacts.py, evals/montecarlo.py, and `npm test`:
+control/envelope.py, evals/contacts.py, evals/balltests.py, and `npm test`:
 pytest -n auto through tests/conftest.py, node --test-concurrency). The jobs
 are CPU-bound, so processes past the idle cores only time-slice (more memory,
 a numba JIT each, nothing sooner): another suite's workers beside a running
