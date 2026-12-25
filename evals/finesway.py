@@ -38,7 +38,12 @@ ARMS = (
     "wirelimit",
     "wirejitter",
     "steps",
+    "clocked",
+    "woken",
+    "wokenlate",
+    "quiet",
 )
+SCHEDULED = ("clocked", "woken", "wokenlate", "quiet")
 
 
 def camera(arm, scale):
@@ -71,14 +76,34 @@ def camera(arm, scale):
         def release(self):
             return None
 
+        def receive(self):
+            for f in super().update():
+                if not np.isfinite(f.t):
+                    continue
+                delay = BUFFER
+                if arm != "quiet":
+                    delay += self.jitter.uniform(-0.002, 0.002)
+                if arm == "wokenlate":
+                    delay += 0.5 / FPS
+                self.pending.append(replace(f, ready=f.ready + delay))
+
         def wait(self, timeout):
             # The private hub runs slower than wall time. Deadlines are on its link clock.
             now = self.now()
-            if arm == "fast":
+            if arm in ("fast", "clocked"):
                 if self.grid is None or self.grid < now - 0.010:
                     self.grid = now
-                self.grid += 1 / 200
+                self.grid += 1 / (200 if arm == "fast" else FPS)
                 if (left := self.grid - now) > 0:
+                    time.sleep(left / scale)
+                return
+            if arm in SCHEDULED:
+                deadline = now + timeout
+                while not self.pending and self.now() < deadline:
+                    self.receive()
+                    if not self.pending:
+                        time.sleep(0.0003)
+                if self.pending and (left := min(deadline, self.pending[0].ready) - self.now()) > 0:
                     time.sleep(left / scale)
                 return
             deadline = now + (timeout if arm in ("timeout", "wirelimit", "wirejitter") else 0.050)
@@ -109,8 +134,14 @@ def camera(arm, scale):
         def update(self):
             nonlocal batch
             now = self.now()
-            self.pending.extend(super().update())
             got = []
+            if arm in SCHEDULED:
+                self.receive()
+                while self.pending and self.pending[0].ready <= now:
+                    got.append(self.pending.popleft())
+                batch = (len(got), now, got[-1].t if got else -1, sum(f.px is not None for f in got))
+                return got
+            self.pending.extend(super().update())
             # The first exposures can precede the first clock fit, so their stamps are NaN.
             while self.pending and not np.isfinite(self.pending[0].t):
                 self.pending.popleft()
