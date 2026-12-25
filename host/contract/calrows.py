@@ -21,7 +21,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         observe=True,
         paused_ok=True,
         cli="cal status",
-        summary="the calibration file now: rev, zero (the encoder zeros), zeros (whether they are trusted), turns, trims, current_ma (the file's; "
+        summary="the calibration file now: rev, zero (the encoder zeros), zeros (whether they are trusted), turns, current_ma (the file's; "
         "current_live_ma is what the drives run, applied_rev the rev the hub loaded)",
     ),
     Verb(

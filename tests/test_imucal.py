@@ -69,7 +69,7 @@ def test_one_writer(tmp_path):
     store.update(imucal.ACTOR, "sweep", lambda d: d.update({imucal.KEY: stored(np.eye(3), "sweep")}))
     assert store.read()["imu"]["source"] == "sweep" and store.read()["imu"]["accel"]["bias_g"] == BIAS.tolist()
     with pytest.raises(ValueError, match="may not change"):
-        store.update("host:trim", "x", lambda d: d["imu"].update({"source": "other"}))
+        store.update("host:rezero", "x", lambda d: d["imu"].update({"source": "other"}))
 
 
 def test_the_attitude_closes_at_the_park_pose_where_newton_from_pose_0_does_not(setup):

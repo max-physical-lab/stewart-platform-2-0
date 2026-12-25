@@ -29,7 +29,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from core import paths
-from ..link.calmodel import FIELDS, MAX_ZERO, Calib, CalibrationError, validate
+from ..link.calmodel import FIELDS, Calib, CalibrationError, validate
 from .calstore import CalStore
 from .calrules import HOST_KEYS
 
@@ -60,8 +60,8 @@ def load(path: str | Path | None = None, *, data: bytes | None = None) -> Calib:
 
 
 def adopt(base: Calib, doc: dict, zero) -> Calib:
-    """Memory after a write: the file's host keys and rev (a writer the guard did not name may have moved turns). `zero` is given, not read:
-    a trim beyond MAX_ZERO runs the trimmed zero while the file keeps its last one in range."""
+    """Memory after a write: the file's host keys and rev (a writer the guard did not name may have moved turns). `zero`: the one the
+    host runs."""
     return replace(
         base,
         legmap=tuple(doc["legmap"]),
@@ -71,22 +71,6 @@ def adopt(base: Calib, doc: dict, zero) -> Calib:
         current_ma=tuple(doc.get("current_ma", base.current_ma)),
         rev=doc["rev"],
     )
-
-
-def trim_put(zero, at: str):
-    """The store edit that saves a trimmed zero (crank rad, all six legs): within MAX_ZERO the file's zero; beyond it the file keeps its last
-    zero in range and `trim_pending` holds all six (a restart only reports it, applying it would enable the machine; a re-zero clears it)."""
-    zero = [float(z) for z in zero]
-    out = [j for j, z in enumerate(zero) if abs(z) > MAX_ZERO]
-
-    def put(doc: dict) -> None:
-        if out:
-            doc["trim_pending"] = {"zero": zero, "legs": out, "at": at, "base_rev": doc.get("rev")}
-        else:
-            doc["zero"] = zero
-            doc.pop("trim_pending", None)
-
-    return put
 
 
 def store_write(

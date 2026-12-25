@@ -45,9 +45,9 @@ def _cal(tmp_path):
     return path
 
 
-def _trim(path) -> None:
+def _write(path) -> None:
     """A calibration write the guard may refuse: rev + 1 when it lands."""
-    CalStore(path).update("host:trim", "a trim waits", lambda d: d.update(trim_pending={"legs": [0]}))
+    CalStore(path).update("host:rezero", "moved on", lambda d: d.update(turns=[0, 1, -2, 0, 0, 4]))
 
 
 def _note(pid: int, started, token: str = "t-other") -> dict:
@@ -127,7 +127,7 @@ def test_a_live_holder_refuses_even_when_its_since_is_far_in_the_past(tmp_path):
         started = psutil.Process(child.pid).create_time()
         marker.write_text(json.dumps({**_note(child.pid, started), "since": started - 10**6}))
         with pytest.raises(Conflict) as e:
-            _trim(path)
+            _write(path)
         assert e.value.kind == "held"
     finally:
         marker.unlink(missing_ok=True)
@@ -142,7 +142,7 @@ def test_a_marker_whose_process_is_gone_does_not_refuse(tmp_path):
     child.kill()
     child.wait()  # the process is gone
     CalStore(path).held_path().write_text(json.dumps(_note(child.pid, started)))
-    _trim(path)  # allowed
+    _write(path)  # allowed
     assert CalStore(path).rev() == 2
 
 
@@ -154,10 +154,10 @@ def test_a_marker_whose_pid_was_reused_by_another_start_time_does_not_refuse(tmp
     try:
         started = psutil.Process(child.pid).create_time()
         marker.write_text(json.dumps(_note(child.pid, started - 1000)))  # a start time that is not this process's
-        _trim(path)  # allowed
+        _write(path)  # allowed
         marker.write_text(json.dumps(_note(child.pid, started)))  # its own start time: alive, refuses
         with pytest.raises(Conflict) as e:
-            _trim(path)
+            _write(path)
         assert e.value.kind == "held"
     finally:
         marker.unlink(missing_ok=True)
@@ -211,7 +211,7 @@ def test_an_unreadable_serial_note_refuses_even_when_the_marker_is_corrupt(tmp_p
         note.mkdir()  # (a read fails: it is a directory)
     try:
         with pytest.raises(Conflict) as e:
-            _trim(path)
+            _write(path)
         assert e.value.kind == "held" and str(note) in str(e.value)
         assert marker.exists() and CalStore(path).rev() == 1
     finally:
@@ -227,7 +227,7 @@ def test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_throug
     path = _cal(tmp_path)
     marker = CalStore(path).held_path()
     marker.write_text(_corrupt_markers(os.getppid())[name])
-    _trim(path)  # allowed: the stale marker is removed
+    _write(path)  # allowed: the stale marker is removed
     assert not marker.exists() and CalStore(path).rev() == 2
     err = capsys.readouterr().err
     assert str(marker) in err and "stale hub marker" in err  # one line, naming the path and the content
@@ -242,7 +242,7 @@ def test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path(tmp_path, 
         marker.write_text(_corrupt_markers(child.pid)[name])
         _write_serial_note(_note(child.pid, psutil.Process(child.pid).create_time()))  # a live holder: the serial note
         with pytest.raises(Conflict) as e:
-            _trim(path)
+            _write(path)
         assert (
             e.value.kind == "held" and str(marker) in str(e.value) and "host.server other" in str(e.value)
         )  # the path and the holder
