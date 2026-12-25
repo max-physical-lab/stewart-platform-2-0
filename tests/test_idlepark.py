@@ -22,6 +22,7 @@ from host.base.refused import (
     Refused,
     refused_for,
 )
+from host.contract.verbs import policy_for
 from host.safety import certify
 from host.served import idlepark, realmove, realpark
 from host.served.jobs import JobRefused
@@ -182,6 +183,19 @@ def test_a_fault_or_the_drives_off_counts_nothing_and_a_stop_takes_after_back(mo
     f.idle.say(1)
     f.live.stops.epoch = 1  # a Stop, after it was said
     assert f.after(idlepark.PARK_AFTER * 2) == [] and f.idle.after is None
+
+
+def test_a_plain_command_from_another_page_ends_the_first_pages_park_after(monkeypatch):
+    """`power enable` moves nothing and starts nothing, but stamped for another page it takes the lease (`leasing.stamp`'s `_takes`): the
+    turn changes, so what the first page said with `park --after` is over, as it is after a Stop."""
+    f = Fake(monkeypatch)
+    f.live.policy = policy_for("real")
+    f.claim(1)
+    f.idle.watch()
+    f.idle.say(3600)
+    assert f.idle.after == 3600
+    leasing.stamp(f.live, {"type": "power", "action": "enable"}, 2)
+    assert f.live.lease.holder == 2 and f.idle.after is None
 
 
 def test_a_stop_pins_the_hold_until_the_machine_is_off_and_on_again_or_works(monkeypatch):
