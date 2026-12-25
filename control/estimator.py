@@ -25,12 +25,7 @@ for a while before it is said to lie). After the first they are no surer than th
 
 **Frames that do not show the ball** (a glint, a hand, the camera's own hops) are told by how far they are off where the ball should be, against what frames
 miss by as a rule, and passed over; a third such frame in a row is believed (control/kfkernel.py `_odd`). What noise the frames have is the median of what
-they show, so that a few odd ones among them do not raise it. One that a ball just hit would show is acted on until the next, and not remembered (`_hit`).
-
-**A frame's time** may be wrong too: a camera that holds frames back gives several at once, said to be of when they came. The first one after a gap may be as
-old as the gap, but for the time between two frames, and one that comes sooner after another than frames are taken was held back with it. Such a frame is
-taken for one of the middle of that time, and says less by as much as the ball may go in half of it. (Taken at its word, an old one stops the ball, and the
-right ones after it are odd.)
+they show, so that a few odd ones among them do not raise it.
 
 Frames come `latency` s after their exposure. The filter keeps the state of its last frame and the inputs since; a frame takes that state to its exposure,
 corrects it there, and goes on by the inputs to now. So the estimate the controller reads is for this instant, not for the frame's.
@@ -49,7 +44,6 @@ from core.angle import DEG
 from core.units import G_MM
 
 HISTORY = 0.15  # s a frame may be late (> the camera latency)
-FRAME_S = 1 / 120  # s between two frames (vision/camd_modes.py "ball")
 
 
 @dataclass(frozen=True)
@@ -85,10 +79,8 @@ class BallKF:
         self.k, self.spec = k, spec
         self._s = _Numbers(*map(float, astuple(spec)))
         self.x: np.ndarray | None = None  # control/kfkernel.py's x, now
-        self._hit = False  # whether that is a ball just hit, as one frame has it (kfkernel `_hit`), and not _x taken on
         self.t = 0.0
         self.seen = -np.inf  # exposure time of the last frame with the ball
-        self._late = 0.0  # s: the longest that it may have been held back
         self._at = 0.0  # s: the instant of _x and P
         # as the last frame left them, taken on by the inputs that no later one can come before
         self._x, self.P = np.zeros(kfkernel.N), np.zeros((kfkernel.N, kfkernel.N))
@@ -99,7 +91,7 @@ class BallKF:
 
     @property
     def lies(self) -> bool:
-        return self.x is not None and not self._hit and bool(self._m[kfkernel.LIES] > 0)
+        return self.x is not None and bool(self._m[kfkernel.LIES] > 0)
 
     @property
     def noise(self) -> float:
@@ -123,15 +115,9 @@ class BallKF:
     def _pass(self, start: float, end: float, a0: float, a1: float) -> None:
         """No frame of this step will come any more: the state it would have corrected goes over it."""
         if self.x is not None and end > self._at:
-            if self._m[kfkernel.LIES] == 0:
+            if not self.lies:
                 kfkernel.step(self._x, self.P, a0, a1, end - max(start, self._at), self._s)
             self._at = end
-
-    def _taken(self, t: float) -> tuple[float, float]:
-        """When a frame said to be of t was taken (s; the module docstring), and the variance of that (s²)."""
-        gap = t - self.seen
-        self._late = max((gap if gap > FRAME_S / 2 else self._late + gap) - FRAME_S, 0.0)
-        return t - self._late / 2, self._late**2 / 12
 
     def correct(self, t_meas: float, xy: np.ndarray, blur: float = 0.0) -> None:
         """A frame exposed at t_meas (<= self.t) saw the ball at xy (mm); `blur` (mm²): this one's noise beyond every frame's. One older than the frame before it, or
@@ -139,7 +125,7 @@ class BallKF:
         correction of a NaN is NaN)."""
         if t_meas > self.t + 1e-12:
             raise ValueError(f"frame at {t_meas} s is ahead of the filter ({self.t} s): predict first")
-        if not np.isfinite(xy).all() or (self.x is not None and t_meas <= max(self._at, self.seen)):
+        if not np.isfinite(xy).all() or (self.x is not None and t_meas <= self._at):
             return
         z0, z1 = float(xy[0]), float(xy[1])
         inputs = np.array(self._in).reshape(-1, 4)
@@ -147,23 +133,17 @@ class BallKF:
             kfkernel.begin(self._x, self.P, self._m, self._Z, t_meas, z0, z1, blur, self._level, self._s)
             self.x = self._x.copy()
             kfkernel.on(self.x, inputs, t_meas, self._s)
-            self._late, taken = 0.0, t_meas
         else:
-            taken, unsure = self._taken(t_meas)
-            v, P = self._x[2:4], self.P
-            blur += float(v @ v + P[2, 2] + P[3, 3]) * unsure
-            self._hit = kfkernel.seen(
-                self._x, self.P, self._m, self._Z, inputs, self._at, taken, t_meas, z0, z1, blur, self.x, self._s
-            )
-        self.seen, self._at = t_meas, taken
-        while self._in and self._in[0][1] <= taken:
+            kfkernel.seen(self._x, self.P, self._m, self._Z, inputs, self._at, t_meas, z0, z1, blur, self.x, self._s)
+        self.seen = self._at = t_meas
+        while self._in and self._in[0][1] <= t_meas:
             self._in.popleft()
 
     def restart(self) -> None:
         """What was followed was not this ball, or is lost: forget it, keep the inputs and the plate's level; the next frame starts anew."""
         if self.x is not None:
             self._level[:] = *self._x[6:8], self.P[6, 6]
-        self.x, self._hit = None, False
+        self.x = None
 
     def state(self) -> dict:
         """Now: `ok`, whether there is a ball; `level` (mm/s²; (2,)), the pull of the plate that the host takes for level. With a ball also its position and
