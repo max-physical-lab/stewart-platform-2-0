@@ -1,0 +1,80 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.FF....F.F                                                               [100%]
+=================================== FAILURES ===================================
+_ test_an_end_of_the_proof_between_the_starts_check_and_its_write_sends_no_start[end] _
+
+ends = <function end at 0x7f6088b60c20>
+
+    @pytest.mark.parametrize("ends", [end, end_and_prove_again])
+    def test_an_end_of_the_proof_between_the_starts_check_and_its_write_sends_no_start(ends: Callable[[Home], None]):
+        """Proven again meanwhile, it is another proof than the one the move was admitted under."""
+        home = Home()
+        home.does[1] = lambda: ends(home)
+>       with pytest.raises(Refused, match=PROOF):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE Refused
+
+tests/test_home_sends_end_with_the_state.py:77: Failed
+_ test_an_end_of_the_proof_between_the_starts_check_and_its_write_sends_no_start[end_and_prove_again] _
+
+ends = <function end_and_prove_again at 0x7f60720e4fe0>
+
+    @pytest.mark.parametrize("ends", [end, end_and_prove_again])
+    def test_an_end_of_the_proof_between_the_starts_check_and_its_write_sends_no_start(ends: Callable[[Home], None]):
+        """Proven again meanwhile, it is another proof than the one the move was admitted under."""
+        home = Home()
+        home.does[1] = lambda: ends(home)
+>       with pytest.raises(Refused, match=PROOF):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE Refused
+
+tests/test_home_sends_end_with_the_state.py:77: Failed
+_ test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof[the proof] _
+
+what = 'the proof'
+
+    @pytest.mark.parametrize("what", ["the proof", "the evidence"])
+    def test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof(what: str):
+        home = Home()
+        started(home.runner, home.go)
+        if what == "the proof":
+            home.does[2] = lambda: end(home)  # (after the renewal's check)
+        else:
+            home.evidence = EVIDENCE
+        home.runner.orders.step()
+>       assert home.leases() == ["start_recovery"] and home.daemon.sent[-1] == "hold"
+E       AssertionError: assert (['start_recov...new_recovery'] == ['start_recovery']
+E         
+E         Left contains one more item: 'renew_recovery'
+E         Use -v to get more diff)
+
+tests/test_home_sends_end_with_the_state.py:107: AssertionError
+_______________ test_an_end_waits_for_a_lease_write_in_progress ________________
+
+    def test_an_end_waits_for_a_lease_write_in_progress():
+        """The write is made under the proof's own lock, so no end lands between its check and the write (RtMachine.proven_send)."""
+        waited: list[bool] = []
+    
+        def end_meanwhile(cmd: str) -> None:
+            if cmd == "start_recovery":
+                ender.start()
+                ender.join(0.3)
+                waited.append(ender.is_alive())
+    
+        home = Home(on=end_meanwhile)
+        ender = threading.Thread(target=home.machine.end_turns_proven)
+        started(home.runner, home.go)
+        ender.join(5.0)
+>       assert waited == [True] and not ender.is_alive() and home.machine.turns_proven is False
+E       assert ([False] == [True]
+E         
+E         At index 0 diff: False != True
+E         Use -v to get more diff)
+
+tests/test_home_sends_end_with_the_state.py:126: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_home_sends_end_with_the_state.py::test_an_end_of_the_proof_between_the_starts_check_and_its_write_sends_no_start[end]
+FAILED tests/test_home_sends_end_with_the_state.py::test_an_end_of_the_proof_between_the_starts_check_and_its_write_sends_no_start[end_and_prove_again]
+FAILED tests/test_home_sends_end_with_the_state.py::test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof[the proof]
+FAILED tests/test_home_sends_end_with_the_state.py::test_an_end_waits_for_a_lease_write_in_progress
+4 failed, 6 passed in 1.15s

@@ -1,0 +1,96 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......................F.......                                           [100%]
+=================================== FAILURES ===================================
+_ test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move_dropped_with_its_reason _
+
+self = <host.served.orders.Orders object at 0x7fe32b5aabe0>, what = 'trajectory'
+
+    @contextlib.contextmanager
+    def _asking(self, what: str) -> Iterator[None]:
+        """What the daemon refuses, or does not answer in time, as whoever asked for the motion is told it; the log has it too."""
+        try:
+>           yield
+
+host/served/orders.py:130: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/orders.py:197: in started
+    start.wait()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.rtclient.conn.RpcTicket object at 0x7fe32b5b3000>
+
+    def wait(self) -> str:
+        try:
+            if not self.pending.event.wait(max(0.0, self.deadline - time.monotonic())):
+                raise RtError(f"IPC RPC {self.cmd!r} (id={self.req_id}) timed out before its reply")
+        finally:
+            self.cancel()
+        if not self.pending.ok:
+>           raise (RtError if self.pending.transport_err else RtRpcRefused)(self.pending.text)
+E           host.rtclient.conn.RtRpcRefused: another trajectory is staged
+
+host/rtclient/conn.py:173: RtRpcRefused
+
+The above exception was the direct cause of the following exception:
+
+    def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move_dropped_with_its_reason() -> None:
+        """#1525, through the real sp2-daemon: a Move's trajectory plays, then the link clock goes unreadable (its
+        segment NaN for a few ticks), so the daemon's engine abandons it (sp2-core `invalidate_motion`). The daemon says so (`motion_abandoned`,
+        with that id), the machine logs the Python runner's row for it, and the watchdog's read (realhold.daemon_dropped) ends the Go of that id
+        `dropped` with the daemon's reason (realmove.ended), where it ran out its time and read `short`. Read late, after a new trajectory took its
+        place, the same abandon ends nothing: its id is not the new Go's."""
+        bin_path = sp2_daemon_binary()
+        rig = rig_of()
+        q0 = CrankIK(rig).solve(np.zeros(6))
+        board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+        clock_path = shared_clock()
+        clk = Clock(path=clock_path)
+        try:
+            machine = RtMachine(
+                board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3, clock=clk
+            ).open()
+            try:
+                assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+                machine.power("enable")
+                assert wait_until(lambda: machine.status().state == "on", 2.0)
+                runs = _DaemonRuns(machine, clk)
+                first, later = realmove.Go(_Plan(T=2.0)), realmove.Go(_Plan(T=2.0))
+>               runs.run(first)
+
+tests/test_rtclient_e2e.py:1215: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_rtclient_e2e.py:1168: in run
+    started(self.runner, go)
+tests/livestub.py:78: in started
+    runner.orders.started(mode, start)
+host/served/orders.py:196: in started
+    with self._asking("trajectory"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/contextlib.py:162: in __exit__
+    self.gen.throw(value)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.served.orders.Orders object at 0x7fe32b5aabe0>, what = 'trajectory'
+
+    @contextlib.contextmanager
+    def _asking(self, what: str) -> Iterator[None]:
+        """What the daemon refuses, or does not answer in time, as whoever asked for the motion is told it; the log has it too."""
+        try:
+            yield
+        except RtRpcRefused as e:
+            self._say(f"{what}_refused", why=str(e))
+>           raise board_refusal(f"the realtime daemon refused it: {e}") from e
+E           ValueError: the realtime daemon refused it: another trajectory is staged
+
+host/served/orders.py:133: ValueError
+----------------------------- Captured stderr call -----------------------------
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_e2e.py::test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move_dropped_with_its_reason
+1 failed, 29 passed in 14.71s
