@@ -1,0 +1,25 @@
+DIGEST new tests/test_balance_cone.py e3b0c44298fc1c14 0 rc 0
+DIGEST old tests/test_balance_cone.py e3b0c44298fc1c14 0 rc 0
+DIGEST new tests/test_balance_control.py 38c0aa44e7e79421 16656 rc 0
+DIGEST old tests/test_balance_control.py 38c0aa44e7e79421 16656 rc 0
+DIGEST new tests/test_balance_ending.py aa00c20621683b83 65548 rc 0
+DIGEST old tests/test_balance_ending.py aa00c20621683b83 65548 rc 0
+DIGEST new tests/test_balance_envelope.py f0c255245de6bfc1 24 rc 0
+DIGEST old tests/test_balance_envelope.py f0c255245de6bfc1 24 rc 0
+DIGEST new tests/test_balance_evals.py f1f065ec24f6fd2d 3828 rc 0
+DIGEST old tests/test_balance_evals.py f1f065ec24f6fd2d 3828 rc 0
+DIGEST new tests/test_balance_heard.py e01b2e6c919f9e1b 1638 rc 0
+DIGEST old tests/test_balance_heard.py e01b2e6c919f9e1b 1638 rc 0
+DIGEST new tests/test_balance_target.py a7af0c52c779bd0c 48529 rc 0
+DIGEST old tests/test_balance_target.py a7af0c52c779bd0c 48529 rc 0
+DIGEST new tests/test_balancer.py 3680b5ea5d0ff974 101510 rc 0
+DIGEST old tests/test_balancer.py 3680b5ea5d0ff974 101510 rc 0
+DIGEST new tests/test_ball_push.py c4f5e31c50973c60 215840 rc 0
+DIGEST old tests/test_ball_push.py c4f5e31c50973c60 215840 rc 0
+DIGEST new tests/test_ballplay.py 418280faefa50480 60858 rc 0
+DIGEST old tests/test_ballplay.py 418280faefa50480 60858 rc 0
+DIGEST new tests/test_ballthrow.py 593164b79b4a9a4e 61315 rc 0
+DIGEST old tests/test_ballthrow.py 593164b79b4a9a4e 61315 rc 0
+DIGEST new tests/test_held_ball.py 72d5c2f1606a82ab 1800 rc 0
+DIGEST old tests/test_held_ball.py 72d5c2f1606a82ab 1800 rc 0
+pairs 12 different 0 commands 1155092

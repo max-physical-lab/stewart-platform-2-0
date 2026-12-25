@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...                                                                      [100%]
+3 passed in 1.59s
+DIGEST old tests/test_held_ball.py 72d5c2f1606a82ab 1800 rc 0

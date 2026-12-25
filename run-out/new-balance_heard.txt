@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+................                                                         [100%]
+16 passed in 2.98s
+DIGEST new tests/test_balance_heard.py e01b2e6c919f9e1b 1638 rc 0
