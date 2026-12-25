@@ -1,0 +1,56 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............F..............                                              [100%]
+=================================== FAILURES ===================================
+_ test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1f095de780>
+
+    def test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning(monkeypatch):
+        """The hub's own loop, which would sleep for the whole test were it not for the frames."""
+        monkeypatch.setattr(rtrun, "FRAME_S", 10 * WAIT_S)
+        camd, balance, passes = Camd(), Balancing(), []
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        host = host_stub(mode=balance, setpoint=None)
+        host.frame = lambda f: host.mode.frame and host.mode.frame(f, host)
+        runner = rt_runner_stub(host=host, sensor=rs)
+        poll = rs.poll
+        monkeypatch.setattr(rs, "poll", lambda: passes.append(1) or poll())
+        hold = rs.hold()
+        runner.start()
+        try:
+            host.mode = balance
+>           assert until(lambda: balance.seen > 20)
+E           assert False
+E            +  where False = until(<function test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning.<locals>.<lambda> at 0x7f1f095dafc0>)
+
+tests/test_camera_lost.py:238: AssertionError
+=============================== warnings summary ===============================
+tests/test_camera_lost.py::test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 256, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 249, in step
+      pose = [float(x) for x in mode.pose(r.clock.now(), r.host)]
+                                ^^^^^^^^^
+  AttributeError: 'Balancing' object has no attribute 'pose'
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning
+1 failed, 26 passed, 1 warning in 7.17s
