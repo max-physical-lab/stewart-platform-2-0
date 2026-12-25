@@ -24,11 +24,12 @@ from hw.camera import CameraSpec
 # (springs, drives) is drawn far wider than it was measured, so that a law is judged on machines it was not tuned on
 MACHINE = {
     "roll_deg": Range(
-        1.1,
+        -0.8,
         2.1,
-        "MEASURED, REAL: the lean the plate settled at under a ball at rest, 17 runs of 12-25, 76 rests: roll -1.1 to -2.1, the run's mean",
+        "MEASURED, REAL: 1.1 to 2.1 the lean the plate settled at under a ball at rest, 17 runs of 12-25 before Recalibrate measured the level; after it "
+        "0.1 to 0.7 deg of lean are left, any way (evals/simgap.py, 20 runs of 12-26)",
     ),
-    "pitch_deg": Range(-0.9, 0.6, "MEASURED with roll_deg: pitch 0.9 to -0.6"),
+    "pitch_deg": Range(-0.9, 0.8, "MEASURED with roll_deg: -0.9 to 0.6 before, 0.7 at the most after"),
     "latency_ms": Range(
         24.0,
         26.0,
