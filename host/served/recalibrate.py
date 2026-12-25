@@ -221,9 +221,9 @@ class Recalibrate:
         motion's recording is the tape every routine run keeps; the ESP's stream is the daemon's, tapped by that recording."""
         self.step = "level"
         from host.cal import imucal, prepfit
-        from host.calrun import calreads, calroutine
+        from host.calrun import calreads
         from host.sense import imumount as IM
-        from host.served import realmodes, realrecord, realscripts, realsessionrec, routinerun
+        from host.served import realscripts
         from host.session.scriptrun import ScriptRun
         from host.tapes import imutape
         from kin.crank import CrankIK
@@ -240,42 +240,8 @@ class Recalibrate:
             return
         p = s.ready()[0]
         ik = CrankIK(p.rig)
-        from host.routines.model import from_offsets
-        from host.rules.scriptmath import offsets as script_offsets
-        from host.session.posehold import waypoints
-
-        _script = waypoints(
-            prepfit.POSES, [prepfit.MOVE_S] * len(prepfit.POSES), [prepfit.DWELL_S] * len(prepfit.POSES)
-        )
-        _ts = np.arange(0.0, _script.duration + 1e-9, 0.01)
-        routine = from_offsets(script_offsets(_script, _ts), 10_000)
-        loaded = routinerun.Loaded(
-            "prep-level",
-            routine.id,
-            routine,
-            None,
-            {"generator": "waypoints", "params": calroutine.holds(prepfit.POSES, prepfit.DWELL_S, prepfit.MOVE_S)},
-        )
         page = self._page if live.lease is not None and live.lease.holder == self._page else None
-        _, spec = live.snapshot()
-        srec = live.recs.session_rec
-        rec = None
-        if srec is None or realsessionrec.auto(srec):
-            taken = live.recs.names()
-            meta = {
-                "script": realscripts.ROUTINE,
-                "params": loaded.params,
-                **loaded.meta,
-                "machine": str(spec),
-                **leasing.owner_meta(live, page),
-            }
-            rec = realrecord.ServedRecording(
-                routinerun.run_name(loaded.name, taken=taken),
-                f"{spec} machine: {loaded.script().label}",
-                meta,
-                taken=taken,
-            )
-            realmodes.refuse_second_tap(live, rec)
+        loaded, rec, srec = self._level_setup(page)
 
         def start() -> None:
             try:
@@ -317,6 +283,49 @@ class Recalibrate:
             raise _End("level", "; ".join(out["why"]))
         name = rec.name if rec is not None else routinerun.run_name(loaded.name, taken=live.recs.names())
         self._level_store(store, doc, name, out)
+
+    def _level_setup(self, page):
+        """The motion as a routine to play (its table sampled here, judged at its start like any routine) and its
+        recording: its own, unless a session recording that does not give way already taps the run."""
+        import numpy as np
+        from host.cal import prepfit
+        from host.calrun import calroutine
+        from host.routines.model import from_offsets
+        from host.rules.scriptmath import offsets as script_offsets
+        from host.served import realmodes, realrecord, realscripts, realsessionrec, routinerun
+        from host.session.posehold import waypoints
+
+        live = self.live
+        script = waypoints(prepfit.POSES, [prepfit.MOVE_S] * len(prepfit.POSES), [prepfit.DWELL_S] * len(prepfit.POSES))
+        ts = np.arange(0.0, script.duration + 1e-9, 0.01)
+        routine = from_offsets(script_offsets(script, ts), 10_000)
+        loaded = routinerun.Loaded(
+            "prep-level",
+            routine.id,
+            routine,
+            None,
+            {"generator": "waypoints", "params": calroutine.holds(prepfit.POSES, prepfit.DWELL_S, prepfit.MOVE_S)},
+        )
+        _, spec = live.snapshot()
+        srec = live.recs.session_rec
+        rec = None
+        if srec is None or realsessionrec.auto(srec):
+            taken = live.recs.names()
+            meta = {
+                "script": realscripts.ROUTINE,
+                "params": loaded.params,
+                **loaded.meta,
+                "machine": str(spec),
+                **leasing.owner_meta(live, page),
+            }
+            rec = realrecord.ServedRecording(
+                routinerun.run_name(loaded.name, taken=taken),
+                f"{spec} machine: {loaded.script().label}",
+                meta,
+                taken=taken,
+            )
+            realmodes.refuse_second_tap(live, rec)
+        return loaded, rec, srec
 
     def _level_take(self, mode, rec, srec):
         """The motion's run and its aux events: the run's own recording once its tap is handed over, else the session
