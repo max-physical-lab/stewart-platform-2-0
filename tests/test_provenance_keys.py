@@ -28,7 +28,6 @@ def _run(n: int = 1000) -> RunLog:
         Health.absent(),
         frame_truth_t=np.zeros(0),
         meta={},
-        exact=True,
     )
 
 

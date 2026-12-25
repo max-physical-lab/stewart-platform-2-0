@@ -15,17 +15,14 @@ from array import array
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-import json
-from pathlib import Path
 
 import numpy as np
 
-from core import durable
 from host.link import reads as rd
 from host.machine.machine import MachineView
 from host.sense.marker import MarkFrame, pad
 from host.tapes import tape as _tape
-from host.tapes.columns import DET, Floats, Frames, det_columns, det_row
+from host.tapes.columns import DET, Floats, Frames, det_row
 
 
 FIELDS = (
@@ -104,7 +101,6 @@ class RunLog:
         default_factory=lambda: np.zeros(0)
     )  # the exposure time (host s): the simulated camera's true one; REAL's, arrival − τ (meta.camera.tau_s)
     meta: dict = field(default_factory=dict)
-    exact: bool = True  # False: a legacy file, which kept only `stamp − theta` (as `stamp`, theta 0): a read is a jump (rd.LEGACY_JUMP)
     sent_log: SentLog | None = (
         None  # the runner's (link s, crank angles) per tick, when the run had one (a tape's `sent` events)
     )
@@ -151,77 +147,6 @@ class RunLog:
         """(n, 6) host s each drive's last read was taken."""
         return self.stamp - self.theta[:, None]
 
-    @property
-    def tol(self) -> float:
-        return 0.0 if self.exact else rd.LEGACY_JUMP
-
-    def save(self, path) -> None:
-        """One .npz: the arrays, the frames' pixels as (frame, marker, 2) with NaN where a frame saw nothing."""
-        k = max((len(p) for p in self.frame_px if p is not None), default=1)
-        px = np.full((len(self.frame_px), k, 2), np.nan)
-        for i, p in enumerate(self.frame_px):
-            if p is not None:
-                px[i, : len(p)] = p
-        durable.write_file(
-            Path(path),
-            lambda fh: np.savez_compressed(
-                fh,
-                tick_t=self.tick_t,
-                sent=self.sent,
-                setpoint=self.setpoint,
-                stamp=self.stamp,
-                theta=self.theta,
-                read_q=self.read_q,
-                frame_t=self.frame_t,
-                frame_px=px,
-                frame_truth_t=self.frame_truth_t,
-                frame_det=self.frame_det,
-                meta=json.dumps(self.meta),
-                **({} if self.aim_age_ms is None else {"aim_age_ms": self.aim_age_ms}),
-                h_present=self.health.present,
-                h_t=self.health.t,
-                **{f"h_{f}": v for f, v in self.health.core.items()},
-                **{f"h_{f}": v for f, v in self.health.leg.items()},
-            ),
-        )
-
-    @classmethod
-    def load(cls, path) -> RunLog:
-        d = np.load(Path(path))
-        px = [
-            None if np.isnan(p).all() else p for p in d["frame_px"]
-        ]  # (the board's ids stay put: NaN is an unseen corner)
-        exact = "stamp" in d.files
-        stamp, theta = (d["stamp"], d["theta"]) if exact else (d["read_t"], np.zeros(len(d["tick_t"])))
-        # (a file from before the bus counters or the giveups has no h_tec0 / h_giveups: it says it has none, not zeros)
-        ok = "h_present" in d.files and "h_tec0" in d.files and "h_giveups" in d.files
-        health = (
-            Health(
-                bool(d["h_present"]),
-                d["h_t"],
-                {f: d[f"h_{f}"] for f in FIELDS + BUS_FIELDS},
-                {f: d[f"h_{f}"] for f in LEG_FIELDS},
-            )
-            if ok
-            else Health.absent()
-        )
-        return cls(
-            d["tick_t"],
-            d["sent"],
-            d["setpoint"],
-            stamp,
-            theta,
-            d["read_q"],
-            d["frame_t"],
-            px,
-            health,
-            d["frame_truth_t"] if "frame_truth_t" in d.files else np.zeros(0),
-            json.loads(str(d["meta"])),
-            exact,
-            frame_det=det_columns(d["frame_det"] if "frame_det" in d.files else np.zeros((0, len(DET)))),
-            aim_age_ms=d["aim_age_ms"] if "aim_age_ms" in d.files else None,
-        )
-
     def wire(self) -> RunLog:
         """This run with its per-frame lists packed (PackedList), for the trip to the run-files child: the hub pickles the arguments on its own
         thread. A run whose frames are columns (a Recorder's: `_Ragged`) is already two buffers per list: it is sent as it is."""
@@ -261,7 +186,6 @@ class RunLog:
             read_q=cols.wide("read_q"),
             health=_health_of(rec),
             meta={k: v for k, v in rec.header.items() if k != "kind"},
-            exact=True,
             sent_log=sent or None,
             trim=_trim(rec.end),
             aim_age_ms=cols.aim_age_ms(),
@@ -271,7 +195,7 @@ class RunLog:
 
     def reads(self, leg: int) -> tuple[np.ndarray, np.ndarray]:
         """(host s, rad) of leg's distinct reads: each once, at the host time its stamp maps to when it first came."""
-        keep = rd.fresh(self.stamp[:, leg], self.tol)
+        keep = rd.fresh(self.stamp[:, leg])
         return self.read_t[keep, leg], self.read_q[keep, leg]
 
     def read_ages(self, ticks: np.ndarray | None = None) -> np.ndarray:
@@ -296,7 +220,7 @@ class RunLog:
 
     def intervals_ms(self, leg: int, skip: float = 1.0) -> np.ndarray:
         """Spacing (ms) of leg's reads, G474 time; the first `skip` s of the run left out (the stream is starting)."""
-        return rd.intervals_ms(self.stamp[:, leg], self.tol, self.tick_t > self.tick_t[0] + skip)
+        return rd.intervals_ms(self.stamp[:, leg], self.tick_t > self.tick_t[0] + skip)
 
     def cadence(self, skip: float = 1.0) -> list[np.ndarray]:
         """Per leg `intervals_ms`; `reads.cadence` / `reads.line` give the rhythm (Hz, spread, short/long alternation)."""
