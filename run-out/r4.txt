@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..F..                                                                    [100%]
+=================================== FAILURES ===================================
+_ test_the_named_legs_take_the_camera_whole_turn_at_the_first_fresh_pose_and_an_unnamed_whole_turn_waits _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-64/test_the_named_legs_take_the_c0')
+
+    def test_the_named_legs_take_the_camera_whole_turn_at_the_first_fresh_pose_and_an_unnamed_whole_turn_waits(tmp_path):
+        """With no camera the named legs are held (their whole turns are not guessed). The first fresh camera pose names each one's whole turn: the G474
+        takes a q_ref within half a turn of the camera and the leg is rebooted on it. A leg the G474 does not name that reads a whole turn off (LEG here)
+        stays unconfirmed and the session keeps waiting: only a camera apply (ORIGIN) relabels it."""
+        m = boot_machine(tmp_path)
+        cam = PlantCamera(m, SEED, on=False)
+        rig = Rig(m, str(tmp_path / "last_pose.json"), cam)
+        power_gap(m, {LEG: 1.6 * TURN})
+        power_back(rig)
+        assert not any(look_once(rig) for _ in range(5))
+>       assert _unconfirmed_named(rig.s.waiting.why, LEG), rig.s.waiting.why
+E       AssertionError: legs [0, 1, 2, 4, 5] (no valid encoder read: is the motor power on?); legs 0, 1, 2, 4, 5: no fresh trusted camera pose; leg 3: no fresh camera pose to confirm its whole turn (it read again after going silent; the camera has given no pose in this session): a fresh camera pose verifies or refuses it; Stop, then use cal vision-apply to calibrate from the camera
+E       assert False
+E        +  where False = _unconfirmed_named('legs [0, 1, 2, 4, 5] (no valid encoder read: is the motor power on?); legs 0, 1, 2, 4, 5: no fresh trusted camera pos...his session): a fresh camera pose verifies or refuses it; Stop, then use cal vision-apply to calibrate from the camera', 2)
+E        +    where 'legs [0, 1, 2, 4, 5] (no valid encoder read: is the motor power on?); legs 0, 1, 2, 4, 5: no fresh trusted camera pos...his session): a fresh camera pose verifies or refuses it; Stop, then use cal vision-apply to calibrate from the camera' = Waiting(legs=[0, 1, 2, 3, 4, 5], why='legs [0, 1, 2, 4, 5] (no valid encoder read: is the motor power on?); legs 0, 1,... refuses it; Stop, then use cal vision-apply to calibrate from the camera', finish=('calib', 7, False), heartbeat=True).why
+E        +      where Waiting(legs=[0, 1, 2, 3, 4, 5], why='legs [0, 1, 2, 4, 5] (no valid encoder read: is the motor power on?); legs 0, 1,... refuses it; Stop, then use cal vision-apply to calibrate from the camera', finish=('calib', 7, False), heartbeat=True) = <tests.livestub.SessionStub object at 0x7fe842f5c440>.waiting
+E        +        where <tests.livestub.SessionStub object at 0x7fe842f5c440> = <tests.realturn_box.Rig object at 0x7fe8390fe5d0>.s
+
+tests/test_realturn_nocam_emu.py:83: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_realturn_nocam_emu.py::test_the_named_legs_take_the_camera_whole_turn_at_the_first_fresh_pose_and_an_unnamed_whole_turn_waits
+1 failed, 4 passed in 36.75s
