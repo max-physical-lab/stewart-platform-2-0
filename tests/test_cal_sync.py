@@ -292,8 +292,9 @@ def test_zeros_are_the_same_within_half_a_count_of_every_leg(a, b, same):
 
 
 def test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub():
-    """REAL 2026-12-24 (`quiet-daemon`): the daemon's process stopped for longer than the host waits for its answer, with the zeros to be told. The
-    daemon takes its own pause for a lost link and tells the board to stop; the same hub enables again and moves."""
+    """REAL 2026-12-24 (`quiet-daemon`): the daemon's process stopped for longer than the host waits for its answer, with the zeros to be told. Meanwhile
+    the hub says so, and serves no `on` from the last frame (#2003). The daemon takes its own pause for a lost link and tells the board to stop; the
+    same hub enables again and moves."""
 
     async def body():
         async with emu_server(booted=True) as (c, hub, live):
@@ -315,6 +316,10 @@ def test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub(
                 with s.runner.lock:
                     s.host.cal = np.full(6, 1e-3) + (0.0 if s.host.cal is None else np.asarray(s.host.cal, float))
                 await until(lambda: s.runner.failed or s.log.events("cal_sync_late"), 10)
+                assert (
+                    "sp2-daemon has said nothing" in str(s.machine.lost) and s.status().state == s.host.power == "fault"
+                )
+                assert isinstance(s.host.mode, Hold) and s.log.events("daemon_silent")[-1]["why"] == s.machine.lost
             finally:
                 os.kill(daemon, signal.SIGCONT)
             assert s.runner.failed is None, s.runner.failed
