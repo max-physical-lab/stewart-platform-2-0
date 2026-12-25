@@ -413,7 +413,9 @@ class Plant:
         try:
             for j in range(k):
                 if dg:  # (j > 0 only with a drag: k = 1 without)
-                    rolling.substep(j, hits, d.qpos, d.qvel, B, HB, self.push, fb, self.m.opt.gravity, d.xfrc_applied)
+                    rolling.substep(
+                        j, hits, d.qpos, d.qvel, B, HB, self.push, fb, self.m.opt.gravity, d.xfrc_applied, self._dt / k
+                    )
                 fired = dg and impact.strike(
                     hits, d.qpos, d.qvel, self.m.geom_condim, d.xfrc_applied[self._plate], B, HB, self._dt / k, fb[9:15]
                 )

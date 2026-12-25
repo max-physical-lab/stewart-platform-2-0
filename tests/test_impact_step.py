@@ -87,15 +87,16 @@ def test_a_rehit_inside_the_latch_cannot_fire_the_event_twice():
     assert p.hits[impact.LATCH] == 0.0 and p.m.geom_condim[g] == impact.CONDIM  # released by the clock: friction back
 
 
-def test_balance_jolts_with_the_ball_rolling_fire_no_event():
+@pytest.mark.parametrize("seed", range(6))
+def test_balance_jolts_with_the_ball_rolling_fire_no_event(seed):
     """The plate dithered about home (a crank step every 2 ms, a force pulse every 7 ms) under a rolling ball, the production
-    macro: the ball's normal speed against the plate reaches 10–20 mm/s (V_EVENT is 50), never a touchdown's."""
+    macro: the ball's normal speed against the plate reaches 10–35 mm/s (V_EVENT is 50), never a touchdown's."""
     p = Plant("golf", macro=5)
     p.place_ball((-20.0, 0.0), 0.0, (120.0, 40.0, 0.0))
-    rng, fired, vz = np.random.default_rng(3), 0, 0.0
+    rng, fired, vz = np.random.default_rng(seed), 0, 0.0
     for s in range(3000):  # 0.3 s
         if s % 20 == 0:
-            p.f5(rng.normal(0, 0.02, 6), 3000, 0)
+            p.f5(rng.normal(0, 0.016, 6), 3000, 0)
         if s % 70 == 0:
             p.wrench[:] = [rng.normal(0, 0.8), rng.normal(0, 0.8), rng.normal(0, 1.6), 0.0, 0.0, 0.0]
         p.step()

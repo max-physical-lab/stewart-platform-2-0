@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 
 from core.units import MM
-from hw.camera import Frame
+from hw.camera import CameraSpec, Frame
 from host.sense.marker import MARKS, USABLE, MarkFrame, local_of, observe
 from plant.sensor import Sensor
 
@@ -24,6 +24,12 @@ class MarkerSensor(Sensor):
         )  # the printed corners: the board's own marks only
         if cam is not None:  # a camera other than the rig's (the hidden intrinsics of a test)
             self.cam = cam
+
+    @staticmethod
+    def nominal(fps: float) -> CameraSpec:
+        return CameraSpec(
+            fps
+        )  # (the marks' stream is another camera mode: the ball's lag and noise say nothing of it, #1056)
 
     def _expose(self, t: float) -> Frame:
         p = self.plant
