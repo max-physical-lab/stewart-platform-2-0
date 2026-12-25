@@ -1,0 +1,106 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....                                                                        [100%]
+1 passed, 1 deselected in 1.03s
+...........                                                              [100%]..
+11 passed in 1.23s
+.......warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...............                                              [100%]
+27 passed in 2.06s
+.warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............F......................................                               [100%]
+=================================== FAILURES ===================================
+_ test_a_watchdog_pass_inside_a_deliberate_release_never_reads_it_as_a_hold_that_ran_out _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc82b790350>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-224/test_a_watchdog_pass_inside_a_0')
+
+    def test_a_watchdog_pass_inside_a_deliberate_release_never_reads_it_as_a_hold_that_ran_out(monkeypatch, tmp_path):
+        """#1451: admit_hold (the command side) ends the hold record and marks the let-go; watch_hold runs on the watchdog thread (reallive.py
+        `watchdog`). A pass that falls between the two must not see a hold gone with no let-go, the #953 fault: power held, the idle park pinned,
+        the keeper's `park --after 0` refused. Here one pass runs on its own thread inside holding.release."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # (the hold record is a file of the hub's state directory)
+        live, _ = _live("real")
+        held: list = []
+        live.idle, live.hold = _IdlePark(), lambda why=None, ends=None: held.append(why)
+        page = 7
+        leasing.on_page(live.lease)(page, SimpleNamespace(headers={}, host="h:8710", query={"hold": "h1"}, app=APP))
+        holding.take(holding.record_path(), "h1", "keeper", "a REAL task")
+        leasing.watch_hold(live)
+        assert live.idle.hold_id == "h1"
+        real_release = holding.release
+    
+        def release_with_a_watchdog_pass_inside(path, hold_id=None):
+            ended = real_release(path, hold_id)
+            watchdog = threading.Thread(target=leasing.watch_hold, args=(live,), name="real-watch")
+            watchdog.start()
+            watchdog.join(5)
+            assert not watchdog.is_alive(), (
+                "a watchdog pass waited on the release: the watchdog must never block on the command side"
+            )
+            return ended
+    
+        monkeypatch.setattr(holding, "release", release_with_a_watchdog_pass_inside)
+        assert leasing.admit_hold(live, {"type": "hold", "action": "release"}, page) is None
+        leasing.watch_hold(live)  # the watchdog's next pass
+        assert live.idle.pinned != leasing.RAN_OUT, (
+            "a deliberate release read as a hold that ran out (#953 pin): the keeper's wind-down is refused"
+        )
+>       assert held == [None], f"the release must end in one plain hold, the end of work: {held}"
+E       AssertionError: the release must end in one plain hold, the end of work: []
+E       assert [] == [None]
+E         
+E         Right contains one more item: None
+E         Use -v to get more diff
+
+tests/test_leasing.py:210: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_leasing.py::test_a_watchdog_pass_inside_a_deliberate_release_never_reads_it_as_a_hold_that_ran_out
+1 failed, 41 passed in 1.83s
+.......                                                                      [100%]
+3 passed in 1.08s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                                     [100%]
+20 passed in 5.07s
+..warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......F.                                                                   [100%]
+=================================== FAILURES ===================================
+____ test_a_start_during_a_hold_remembers_it_so_the_watchdog_leaves_its_run ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f62becd1cd0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-225/test_a_start_during_a_hold_rem0')
+
+    def test_a_start_during_a_hold_remembers_it_so_the_watchdog_leaves_its_run(monkeypatch, tmp_path):
+        served = Served(monkeypatch, tmp_path)
+        live, s = served.live, served.live.session
+        s.machine.motion_hold = s.runner.machine.motion_hold = lambda: 1  # (the last HEALTH still says it)
+>       live.drive(1, SimpleNamespace(label="stream", outcome=None))
+
+tests/test_silence_hold_watchdog.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/reallive.py:586: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:74: in start
+    check(again=False)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+again = False
+
+    def check(again: bool) -> None:
+        live.check_install(s, page, work, since)
+        why = zerogate.drive_gate(live, installing=True, action=action, rate_deg_s=rate_deg_s, again=again)
+        if why is not None:
+>           raise refused_for("not run", why)
+E           host.base.refused.Refused: not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment
+
+host/served/realstart.py:48: Refused
+=========================== short test summary info ============================
+FAILED tests/test_silence_hold_watchdog.py::test_a_start_during_a_hold_remembers_it_so_the_watchdog_leaves_its_run
+1 failed, 5 passed in 1.16s
+....                                                               [100%]
+10 passed in 6.67s
+..................                                                       [100%]
+18 passed in 69.23s (0:01:09)
