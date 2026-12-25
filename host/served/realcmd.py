@@ -17,7 +17,7 @@ import binascii
 from host.base.poseio import as_pose
 from host.calrun import calhandlers, camdctl
 from host.emu import emureset, emutime, emuworld
-from host.session import leasing, powerverb, scriptverb, settle, streamverb
+from host.session import leasing, powerverb, settle, streamverb
 from host.contract import verbs
 from host.link import stopnote
 from . import emuadmit, idlepark
@@ -228,11 +228,12 @@ def mode_verb(live, page, msg: dict) -> None:
 
 
 def script(live, page, msg: dict) -> None:
-    """A saved routine runs (host/served/realscripts.py, always recorded: `record` below); pause and resume hold or go on (scriptverb)."""
-    if msg.get("action") is None:
-        record(live, page, msg)
-    else:
-        scriptverb.pause(live, msg["action"])
+    """A saved routine runs (host/served/realscripts.py, always recorded: `record` below)."""
+    if (action := msg.get("action")) is not None:  # (an older client's pause or resume: it must not start a run)
+        raise ValueError(
+            f"script {action}: a run cannot be paused or resumed; `stop-script` ends it where the machine is"
+        )
+    record(live, page, msg)
 
 
 def stop_script(live, page, msg: dict) -> None:

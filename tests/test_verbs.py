@@ -120,7 +120,6 @@ DELIBERATE = {
         {
             "claim",
             "readiness",
-            "script",
             "calrun",
             "fw",
             "esp",

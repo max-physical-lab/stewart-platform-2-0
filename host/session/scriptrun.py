@@ -1,8 +1,5 @@
 """The platform's script run: a saved routine's path (the way home first, then the script about the home's end), followed on the one
-script clock (Progress below), paused and resumed through it. The sim's scenarios use the same class (ScriptRun(name, home_plan, t0, script=)).
-
-A pause or a resume takes EASE s to slow to rest / get back to speed, so the command is never a step.
-"""
+script clock (Progress below). The sim's scenarios use the same class (ScriptRun(name, home_plan, t0, script=))."""
 
 from __future__ import annotations
 
@@ -10,28 +7,22 @@ from collections import deque
 
 import numpy as np
 
-from host.base.rigdata import EASE
 from host.rules.scriptmath import Script
 from host.session.scenarios import SCENARIOS
 
 
 class Progress:
-    """The one script clock: the progress along a script (s, 0..duration), advanced by the tick's time at a rate that eases toward 1
-    while it runs and toward 0 while it is paused (`ease` s each way: the command is never a step). In both the hub and simulator, a pause or a resume is `want = False` / `True`."""
+    """The one script clock: the progress along a script (s, 0..duration), advanced by the tick's time."""
 
-    def __init__(self, duration: float, ease: float = EASE):
-        self.duration, self.ease = duration, ease
+    def __init__(self, duration: float):
+        self.duration = duration
         self.prog = 0.0
-        self.rate = 1.0
-        self.want = True
         self.last = None
 
     def advance(self, now: float) -> float:
         dt = 0.0 if self.last is None else max(0.0, now - self.last)
         self.last = now
-        goal = 1.0 if self.want else 0.0
-        self.rate += max(-dt / self.ease, min(dt / self.ease, goal - self.rate))
-        self.prog = min(self.duration, self.prog + self.rate * dt)
+        self.prog = min(self.duration, self.prog + dt)
         return self.prog
 
 
@@ -85,9 +76,7 @@ class ScriptRun:
         self.name = name
         self.script = SCENARIOS[name] if script is None else script
         self.home = home_plan
-        self.progress = Progress(
-            home_plan.T + self.script.duration
-        )  # one clock for the way home and the script: a pause holds either
+        self.progress = Progress(home_plan.T + self.script.duration)  # one clock for the way home and the script
         self.followed = Followed()
         self.rebase(t0)
 
@@ -110,11 +99,6 @@ class ScriptRun:
 
     def over(self, t: float) -> bool:
         return self.progress.prog >= self.progress.duration
-
-    @property
-    def standing(self) -> bool:
-        """Paused and at rest: its end does not come until somebody resumes it."""
-        return not self.progress.want and self.progress.rate == 0.0
 
     def outcome(self) -> str:
         """How a run that reached its end is recorded: `done`, or that the machine left the path it was given, by how much and when."""

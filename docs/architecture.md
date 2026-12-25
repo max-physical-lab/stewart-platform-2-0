@@ -381,7 +381,7 @@ host 回應
 
 **一次一頁開機器**（`hwc.serve.lease`；指令表 `host/session/policy.py`）：會動機器或改變整個 session 的命令只收持有者的；沒人持有、持有者 5 s 沒送命令、或它關掉時，下一個送命令的頁面拿到。Stop、Pause（不含 Resume）、script 的 Stop 每頁都能送，Release 不是；`ranges`、投球 `preview` 只回答自己，不需 lease。
 
-**命令佇列**（`hwc.serve.inbox`）：訊息上限 64 KiB；Stop／Release 插到佇列最前面，之前排著的駕駛命令作廢並告知其頁面；同一頁的 stream 目標與 ranges 只留最新的；超過 256 個等待就丟並告知。輪到一個命令時再查一次控制權：送它的頁面從送出到這時一直持有才執行；頁面已關、或別頁拿走過（後來又拿回也算），就不執行，告知該頁並記入 session log 的 `command_not_run`（`host/session/leasing.py` `run_refusal`）。不啟動任何東西、只結束動作、驅動電源或使用的命令（指令表 `only_ends`：`mode idle`、Release、`power motor off`、`script pause`、`park --after`）在頁面離開後照樣執行，因為它要結束的事（例如 Go）不會跟著頁面停；有別頁接手才不執行。Stop 誰接手都執行。`park --after` 只說等多久，不取得控制權（指令表 `unled`）：取得控制權會讓 idle park 自己正在走的 park 停下。
+**命令佇列**（`hwc.serve.inbox`）：訊息上限 64 KiB；Stop／Release 插到佇列最前面，之前排著的駕駛命令作廢並告知其頁面；同一頁的 stream 目標與 ranges 只留最新的；超過 256 個等待就丟並告知。輪到一個命令時再查一次控制權：送它的頁面從送出到這時一直持有才執行；頁面已關、或別頁拿走過（後來又拿回也算），就不執行，告知該頁並記入 session log 的 `command_not_run`（`host/session/leasing.py` `run_refusal`）。不啟動任何東西、只結束動作、驅動電源或使用的命令（指令表 `only_ends`：`mode idle`、Release、`power motor off`、`park --after`）在頁面離開後照樣執行，因為它要結束的事（例如 Go）不會跟著頁面停；有別頁接手才不執行。Stop 誰接手都執行。`park --after` 只說等多久，不取得控制權（指令表 `unled`）：取得控制權會讓 idle park 自己正在走的 park 停下。
 
 **停機**：`on_shutdown` 以 GOING_AWAY 關掉每頁的 socket（頁面自動重連），`shutdown_timeout` 5 s，接著寫快照；launchd 的 `ExitTimeOut` 60 s。
 
