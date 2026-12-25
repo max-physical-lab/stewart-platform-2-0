@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....F.                                                                   [100%]
+=================================== FAILURES ===================================
+____ test_a_start_during_a_hold_remembers_it_so_the_watchdog_leaves_its_run ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fdfbfbcf5c0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-303/test_a_start_during_a_hold_rem0')
+
+    def test_a_start_during_a_hold_remembers_it_so_the_watchdog_leaves_its_run(monkeypatch, tmp_path):
+        served = Served(monkeypatch, tmp_path)
+        live, s = served.live, served.live.session
+        _moving(served)  # (what runs is looked at; a start from rest would want a fresh look of its own)
+        s.machine.motion_hold = s.runner.machine.motion_hold = lambda: 1  # (the last HEALTH still says it)
+        live.drive(1, SimpleNamespace(label="stream", outcome=None))
+>       assert broken(s, None, False, by=live.started_by, since=live.started_hold) is None
+E       AssertionError: assert 'the G474 holds after a host silence (hold 1): the motion is abandoned, and a new motion ends the hold' is None
+E        +  where 'the G474 holds after a host silence (hold 1): the motion is abandoned, and a new motion ends the hold' = broken(<tests.livestub.SessionStub object at 0x7fdfbb87c590>, None, False, by=1, since=None)
+E        +    where 1 = <tests.livestub.LiveDouble object at 0x7fdfbb9f6510>.started_by
+E        +    and   None = <tests.livestub.LiveDouble object at 0x7fdfbb9f6510>.started_hold
+
+tests/test_silence_hold_watchdog.py:43: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_silence_hold_watchdog.py::test_a_start_during_a_hold_remembers_it_so_the_watchdog_leaves_its_run
+1 failed, 5 passed in 1.57s

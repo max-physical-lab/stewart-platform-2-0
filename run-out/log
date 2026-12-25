@@ -1,0 +1,15 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    p15
+    what runs is not ended before the daemon is made ready
+    FAILED tests/test_run_replaced.py::test_a_mode_that_takes_a_trials_place_ends_it_once[None]
+    FAILED tests/test_run_replaced.py::test_a_mode_that_takes_a_trials_place_ends_it_once[one]
+    FAILED tests/test_run_replaced.py::test_a_move_alone_ends_there_and_is_told_what_took_its_place[a balance trial took its place]
+    FAILED tests/test_run_replaced.py::test_a_move_alone_ends_there_and_is_told_what_took_its_place[a stream took its place]
+    FAILED tests/test_run_replaced.py::test_a_park_is_named_as_one - AssertionErr...
+    FAILED tests/test_run_replaced.py::test_a_scripts_own_recording_ends_with_the_script
+CAUGHT
+    p16
+    the board's hold a start ended is not remembered
+    FAILED tests/test_silence_hold_watchdog.py::test_a_start_during_a_hold_remembers_it_so_the_watchdog_leaves_its_run
+missed: []
