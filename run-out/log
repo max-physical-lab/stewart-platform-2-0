@@ -1,0 +1,11 @@
+==> /tmp/run/sr-smp1-14/a.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+sim1-G1-1 False G1 seed 1: the point told at 0 s was reached after 0.991 s, 25.7 mm off after that (asked: points kept within 10 mm from 1.5 s on) False 
+sim1-G2-1 False G2 seed 1: the point told at 0 s was reached after 0.761 s, 11.9 mm off after that (asked: points kept within 10 mm from 1.5 s on) False 
+sim1-H1-1 False H1 seed 1: at the rail at 0.88 s, 323.1 mm out, at 344 mm/s; the tilt asked was 11.1° of 21.2°, the plate up to 0.4° behind True 
+
+==> /tmp/run/sr-smp1-14/b.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+sim4-G1-4 False G1 seed 4: the point told at 0 s was reached after 0.726 s, 10.5 mm off after that (asked: points kept within 10 mm from 1.5 s on) False 
+sim4-G2-4 False G2 seed 4: the point told at 3 s was reached after 0.756 s, 10.2 mm off after that (asked: points kept within 10 mm from 1.5 s on) False 
+sim4-H1-4 True H1 seed 4: passed False 
