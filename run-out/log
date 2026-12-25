@@ -1,0 +1,46 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/finesway.py", line 207, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/finesway.py", line 201, in main
+    row = quick(a.test, a.seed, a.rate) if a.do == "quick" else served(a.test, a.seed, a.scale)
+          ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/finesway.py", line 68, in quick
+    _, log = scenarios.run(
+             ~~~~~~~~~~~~~^
+        {"kind": "test", "program": p, "level": (0.0, 0.0)},
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        truth=BALLS["tennis"],
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/stewart-platform-2-0/evals/scenarios.py", line 196, in run
+    return _run(*args, contacts=False)
+  File "/home/user/stewart-platform-2-0/evals/scenarios.py", line 236, in _run
+    trial = Trial(
+        p,
+    ...<9 lines>...
+        host_ik=p.host_ik if pt.lash_known and pt.lash else None,
+    )
+  File "/home/user/stewart-platform-2-0/evals/finesway.py", line 64, in at_rate
+    init(self, plant, policy, *args, **kw)
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<string>", line 16, in __init__
+  File "/home/user/stewart-platform-2-0/host/session/simtrial.py", line 98, in __post_init__
+    plan = plan_move(dyn, budget(dyn, self.rate), np.zeros(6), base, 0.5)
+                          ~~~~~~^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/rules/plan.py", line 70, in budget
+    chatter = servo["kv"] * servo["kp"] * N * (1 / rate + delivery_spread(rate)) / 2
+                                                          ~~~~~~~~~~~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/host/rules/plan.py", line 59, in delivery_spread
+    check_rate(rate)
+    ~~~~~~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/host/machine/timing.py", line 86, in check_rate
+    raise ValueError(
+        f"host rate {rate} Hz: the delivery was measured at {RATE_INT} Hz only (web/assets/delivery.json): rerun `uv run python -m host.session.delivery` at the new rate first"
+    )
+ValueError: host rate 200.0 Hz: the delivery was measured at 800 Hz only (web/assets/delivery.json): rerun `uv run python -m host.session.delivery` at the new rate first
