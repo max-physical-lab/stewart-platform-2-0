@@ -376,3 +376,4 @@ hs-t68 cmd handshake hsT68 sh tools/test-one.sh tests/test_rezero.py
 hs-t69 cmd handshake hsRust2 sh tools/rust-test.sh -p sp2-daemon serial_handshake::connect::tests
 t7f-test_sense_ball cmd tests7 t7f-test_sense_ball sh tools/test-one.sh tests/test_sense_ball.py
 t7f-test_zerocheck_write cmd tests7 t7f-test_zerocheck_write sh tools/test-one.sh tests/test_zerocheck_write.py
+t7f-test_rolling cmd tests7 t7f-test_rolling sh tools/test-one.sh tests/test_rolling.py
