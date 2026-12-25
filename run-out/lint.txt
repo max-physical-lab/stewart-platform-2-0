@@ -1,0 +1,40 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[lint] 1/1 est. ~2 min (p90 2 min, 1 runs on unknown, rough)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (1 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (0 s)
+lint: depcruise ok (3 s)
+lint: depcruise-agent ok (1 s)
+lint: strict-js ok (6 s)
+lint: tsc ok (5 s)
+lint: knip ok (2 s)
+lint: eslint ok (3 s)
+lint: lizard ok (1 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 549B  cpu 28s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 549B  cpu 8s  silent, idle  (idle 30s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 194 listed paths unchanged since their pass, not checked
+strict: tests/test_one_implementation.py passes strict with 0 diagnostics: add it to [tool.basedpyright] strict
+strict: tests/test_units.py passes strict with 0 diagnostics: add it to [tool.basedpyright] strict
+strict: 194 listed paths, 11 of 29 candidates checked (failed)
+lint: basedpyright FAILED (46 s)
+lint: vulture ok (9 s)
+lint: rules ok (30 s)
+lint: write-guard ok (11 s)
+lint: hub-imports ok (4 s)
+lint: real-imports ok (6 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 85s  (01-sh-tools-lint-sh.log)
