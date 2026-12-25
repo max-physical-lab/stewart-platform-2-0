@@ -46,6 +46,13 @@ N = [Number(*x) for x in (
     ("bisect", B, "range(«12»)", "", "numeric", "steps of the search for the hardest push", "held ball", False),
     # the way planner
     ("THROW_JERK", P, "THROW_JERK", "mm/s³", "derived (0.7 of the rate bound)", "tilt rate of the test's own push", "H", False),
+    ("LET_GO", P, "LET_GO", "of the speed", "tuned (main, 12-25)", "test's own push: let go of a ball this fast", "H", False),
+    ("LET_GO_MM", P, "LET_GO_MM", "mm", "guessed", "and at the latest this far past", "H", False),
+    ("EASY", P, "EASY", "× the speed", "tuned (main, 12-25)", "a ball up to so fast is not braked before the push", "H", False),
+    ("HELD_MM", P, "HELD_MM", "mm", "guessed", "a ball that has not come so much farther", "H", False),
+    ("HELD_S", P, "HELD_S", "s", "guessed", "for so long is held before the push", "H", False),
+    ("HELD_JERK", P, "HELD_JERK", "mm/s³", "guessed", "and the plate then leans more, so fast", "H", False),
+    ("run_twice", P, "self.duration = «2» * (", "×", "guessed", "a push that takes longer than so many times a free ball's is called off", "H", False),
     ("OUT_MM", P, "OUT_MM", "mm", "rail (120) less 5", "a way that goes farther out is not walked", "G", False),
     ("SPLITS", P, "SPLITS_DEG", "deg", "numeric", "splits of the bounds between the axes that are tried", "G", False),
     ("split_lo", P, "degrees(math.atan2(dy, dx)), «5.0»)", "deg", "numeric", "guard: no axis without a share", "G", False),
@@ -99,6 +106,7 @@ N = [Number(*x) for x in (
     ("creep_v", K, "_rolls(x, P, m, on, R, «5.0»)", "mm/s", "guessed", "σ of the speed it then starts with", "creeping ball"),
     ("lie_gain", K, "m[AT] += «0.05» * (z0;m[AT + 1] += «0.05» * (z1", "a frame", "guessed", "how fast the place of a lying ball follows the frames", "held ball"),
     ("PULL_SD", K, "PULL_SD", "σ", "tuned 12-25 (recordings: 1.94)", "a pull this far off the level is a hand", "hands"),
+    ("elsewhere", K, "> «2» * s.uneven_mm", "× uneven_mm", "derived (95 % forgotten: 3)", "a ball that stops this far from where it last lay tells the level anew", "rest", True),
     ("line_n", K, "if c < «3» or", "frames", "derived (a line and its σ)", "least frames of a line", "gaps", False),
     ("line_half", K, "(t1 - t0) / «2»", "of the time", "guessed", "and the share of the time they reach over", "gaps", False),
 )]

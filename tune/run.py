@@ -36,8 +36,8 @@ def parse(variant: str) -> tuple[dict, list[str], int]:
             id, _, x = part.rpartition("x")
             was = now[id][0]
             to[id] = tuple(q * float(x) for q in was) if isinstance(was, tuple) else was * float(x)
-            if isinstance(was, int) and OF[id].origin == "numeric":
-                to[id] = int(round(to[id]))
+            if isinstance(was, int) and to[id].is_integer():
+                to[id] = int(to[id])
     return to, cuts, int(salt or 0)
 
 
