@@ -203,7 +203,7 @@ def test_a_frame_from_before_the_first_tick_is_not_read_and_the_filter_goes_on_w
 
 
 @pytest.mark.parametrize("ticks", [False, True], ids=["none known", "the last long ago"])
-def test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_was(rig_json, ticks):
+def test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_was(monkeypatch, rig_json, ticks):
     s = Rolling(rig_json)
     host, runner = s.d.host, s.d.runner
     if ticks:
@@ -213,6 +213,9 @@ def test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_wa
     seen, age = s.frame(s.d.clock.now()), s.d.clock.now() - LAG - host.ticks[-1][0] if ticks else None
     host.mode, host.unposed, host.unposed_s = s.bal, 0, 1.0  # (the age is another frame's)
     runner.sensor = SimpleNamespace(poll=lambda: [seen], look=lambda frames, plate: None, fault=None)
+    # the loop here only mirrors and reads frames: a start's Hold would take the balance's place, and a target sent would be a pose to read one against
+    for order in ("hold", "step"):
+        monkeypatch.setattr(runner.orders, order, lambda *_: None)
     runner.start()
     try:
         wait_until(lambda: any(what == "frames_unposed" for what, _ in s.d.rows), 2.0)

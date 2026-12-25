@@ -1,15 +1,12 @@
-"""The shared fixtures of the trim-freeze tests (tests/test_stop_trim_freeze.py, tests/test_stop_trim_freeze_writes.py): a host, a
-RealLive's methods bound to a stub session, and the run helper. Split out so each test module stays under the file limit."""
+"""The shared fixtures of the trim-freeze tests (tests/test_stop_trim_freeze.py, tests/test_stop_trim_freeze_writes.py): a host and the run
+helper. Split out so each test module stays under the file limit."""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 
 import numpy as np
 
 from host.session.host import Host
-from tests.livestub import live_stub, session_stub, snapshot_of, stops_for
-from tests.livestub import LeaseStub
 
 
 def run(host, n, mode) -> list:
@@ -27,27 +24,3 @@ def drive_host(rig_json, cal0: float):
     h.cal = np.array([cal0, 0, 0, 0, 0, 0], float)
     h.trim = np.zeros(6)
     return h, Follow(lambda t: np.zeros(6))
-
-
-def make_live(h, *, ready=None, epoch: int = 0):
-    """A RealLive's methods bound to a stub session: the drive, the start and the hold read only these (round 7 P1, P2)."""
-    from host.served import reallive
-
-    def unready():
-        raise RuntimeError("probe: not ready")
-
-    s = session_stub(host=h, mode="idle", require_on=lambda *a, **k: None, ready=ready or unready)
-    live = live_stub(
-        session=s,
-        vision=None,
-        started_by=None,
-        _out=lambda m: None,
-        lease=LeaseStub(holder=None),
-        spec=SimpleNamespace(kind="emu"),
-    )
-    live.stops = stops_for(live)
-    live.stops.epoch = epoch
-    live.snapshot = snapshot_of(live)
-    for name in ("drive", "make_way", "start_trial", "hold", "hold_locked", "hold_after"):
-        setattr(live, name, (lambda n: lambda *a, **k: getattr(reallive.RealLive, n)(live, *a, **k))(name))
-    return live
