@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,7 +17,7 @@ import pytest
 from host.base import rigdata
 from host.base.fwcfg import QOK_ALL, const
 from host.base.linkvocab import MOVING
-from host.base.refused import CAL_LATE, Refused
+from host.base.refused import CAL_LATE, HOST_STALLED, LOOK_STALE, Refused
 from host.contract import verbs
 from host.rtclient.conn import RtRpcRefused
 from host.rules import zeros
@@ -85,6 +86,8 @@ class World:
         self.fault: str | None = None
         self.reenable: str | None = None  # the next Enable switches a leg off and on, and ends in this state
         self.settling, self.unsettled = 0, "moving"  # Enables refused for now, and the refusal's code
+        self.refuse_starts: list[str] = []  # move starts refused for now, with their codes
+        self.refused_starts = 0
         self.move_ends = lambda go: self.arrive()
         world = self
         machine = resting_machine(
@@ -152,6 +155,9 @@ class World:
         self.session.host.mode = None
 
     def _start(self, live, page, msg):
+        if self.refuse_starts:
+            self.refused_starts += 1
+            raise Refused("move: refused for now", code=self.refuse_starts.pop(0))
         assert self.state == "on" and live.work is self.work
         go = realmove.Go(SimpleNamespace(T=1.0))
         self.moves.append((page, msg["target"]))
@@ -220,6 +226,62 @@ def test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_a
 
 
 NEVER = 10**6  # refusals: more than any wait here asks for
+
+
+NEAR_HOME = HOME + [0.9, 0.9, 0.9, 0.0, 0.0, 0.0]  # near for the look, not arrived for the settle's own measure
+
+
+def test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle(monkeypatch):
+    """#2031: the zeros just written are 11 deg off, so no look has agreed lately; the move home is refused `look_stale` and passes a second later."""
+    w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+    w.refuse_starts = [LOOK_STALE, LOOK_STALE]
+    got = w.run()
+    assert got["ok"] and w.refused_starts == 2 and len(w.moves) == 1, got
+
+
+def test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round(monkeypatch):
+    """Not given up and looked at again at once (ROUNDS): the same round's move goes when the refusal passes."""
+    w = World(monkeypatch)
+    w.refuse_starts = [HOST_STALLED] * 3
+    got = w.run()
+    assert got["ok"] and w.live.vision.calls == 2 and len(w.moves) == 1, got
+
+
+def test_the_wait_between_move_tries_ends_at_once_on_a_stop(monkeypatch):
+    w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+    w.refuse_starts = [LOOK_STALE] * 99
+    w.start()
+    wait_until(lambda: w.refused_starts >= 3, 10.0, "the move to be asked again")
+    w.live.stops.epoch += 1
+    assert w.end()["code"] == "stopped" and not w.moves
+
+
+def test_a_passing_refusal_that_outlasts_its_bound_ends_the_job(monkeypatch):
+    monkeypatch.setattr(recalibrate, "PASSING_S", 0.3)
+    monkeypatch.setattr(recalibrate, "POLL_S", 0.01)
+    w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+    w.refuse_starts = [HOST_STALLED] * 999
+    got = w.run()
+    assert got["code"] == "failed" and w.refused_starts > 1 and not w.moves, got
+
+
+@pytest.mark.parametrize(("outcome", "ok"), [("stale", False), ("done", True)])
+def test_the_settle_move_is_judged_by_its_job_record(monkeypatch, outcome, ok):
+    """#2073: the plate stands at home on the reads, but its own move's record says the reads were stale: not calibrated."""
+    w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+
+    def start(live, page, msg):
+        go = realmove.Go(SimpleNamespace(T=1.0))
+        go.job = "boot-1"
+        w.session.host.mode, w.pose = go, HOME.copy()
+        threading.Timer(0.2, lambda: setattr(w.session.host, "mode", None)).start()
+
+    monkeypatch.setattr(recalibrate.realmove, "start", start)
+    monkeypatch.setattr(w.live.jobs, "record", lambda job: {"status": "ended", "outcome": outcome})
+    got = w.run()
+    assert got["ok"] is ok, got
+    if not ok:
+        assert got["code"] == "not_settled" and outcome in got["why"]
 
 
 @pytest.mark.parametrize("why", ["moving", CAL_LATE])
