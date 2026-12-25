@@ -102,5 +102,3 @@ def _not_taken(s, mode, why: str) -> None:
     """The daemon did not take the start of `mode`, which is the host's. A camera recovery has used up its proof: whether the daemon played it is not known."""
     if isinstance(mode, realmove.Go):
         mode.dropped = why
-    if zeros.recovering(mode):
-        zeros.end_turns_proven(s.machine)
