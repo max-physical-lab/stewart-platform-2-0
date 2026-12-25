@@ -1,0 +1,886 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-6d0b8d",
+ "commit": "d379e5774e1dc800e859f3a63352842e69d9ff8b",
+ "ended": 1798235583,
+ "parts": [
+  {
+   "all": "421cc2f9108b6093",
+   "file": "tests/test_require_on_settle.py",
+   "peak": 540,
+   "rc": 0,
+   "red": [],
+   "s": 29.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_require_on_settle.py::test_a_caller_outside_the_lock_settles_until_the_host_has_taken_them_in": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_caller_under_the_lock_is_refused_while_the_host_has_not_taken_the_drives_in": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_dry_plan_does_not_wait_for_the_setpoint_to_stand": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_hold_that_follows_another_does_not_stand_by_the_time_that_one_was_taken_at": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_hold_the_daemon_has_not_taken_is_not_known_to_stand": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_hold_whose_setpoint_never_stands_is_refused_after_the_settle_time": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_a_host_that_never_takes_them_in_is_refused_after_the_settle_time": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_cannot_drive_is_refused_at_once_whatever_its_setpoint_does[lost-pose is unknown]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_cannot_drive_is_refused_at_once_whatever_its_setpoint_does[off-Enable it first]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_is_coming_on_is_not_told_to_be_enabled[enabling-it is coming on]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_is_coming_on_is_not_told_to_be_enabled[off-Enable it first]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_resting_hold_a_mode_that_drives_and_a_caller_that_does_not_start_are_not_waited_for": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_heard_of_again_after_a_hole_is_not_known_to_have_stood_through_it": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_moved_and_came_back_within_the_40_ms_does_not_stand": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_moved_in_the_last_40_ms_does_not_stand_however_far_apart_its_ticks_are[frames a little late]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_moved_in_the_last_40_ms_does_not_stand_however_far_apart_its_ticks_are[frames lost]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_settled_install_is_never_dropped_on_the_emulator": [
+     27.46
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[balance]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[move]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[script]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[stream]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[1]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[2]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[3]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[4]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[5]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[balance]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[move]": [
+     0.03
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[script]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[stream]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[0]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[1]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[2]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_the_frames_from_before_a_hold_do_not_say_that_it_stands": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_the_tick_that_took_them_in_has_finished_when_the_wait_returns": [
+     0.05
+    ],
+    "tests/test_require_on_settle.py::test_the_wait_for_the_setpoint_comes_after_the_wait_for_the_drives": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "da994108cd0cec1a",
+   "file": "tests/test_zero_lock_hold.py",
+   "peak": 538,
+   "rc": 0,
+   "red": [],
+   "s": 30.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zero_lock_hold.py::test_platform_writer_holds_the_runner_lock_for_o1_only[core_rezero]": [
+     3.68
+    ],
+    "tests/test_zero_lock_hold.py::test_platform_writer_holds_the_runner_lock_for_o1_only[rezero_direct]": [
+     3.84
+    ],
+    "tests/test_zero_lock_hold.py::test_platform_writer_holds_the_runner_lock_for_o1_only[vision_apply]": [
+     4.43
+    ],
+    "tests/test_zero_lock_hold.py::test_rezero_seed_of_the_reference_holds_r_for_o1_only": [
+     4.08
+    ],
+    "tests/test_zero_lock_hold.py::test_stop_between_origin_and_publish_rolls_the_machine_and_the_file_back": [
+     3.75
+    ],
+    "tests/test_zero_lock_hold.py::test_stop_in_the_staged_phase_discards_before_any_write": [
+     3.72
+    ],
+    "tests/test_zero_lock_hold.py::test_vision_apply_writes_every_leg_from_the_camera_and_records_each_residual": [
+     5.09
+    ]
+   }
+  },
+  {
+   "all": "338a2454e957a6e3",
+   "file": "tests/test_cloudgreen.py",
+   "part": true,
+   "peak": 273,
+   "rc": 0,
+   "red": [],
+   "s": 5.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.26
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_cloudgreen.py::test_a_verdict_of_an_older_version_is_not_counted_and_said": [
+     0.22,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_an_older_verdict_is_looked_up_only_when_it_can_leave_less": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_ask_pushes_rewritten_commits_but_not_over_someone_elses": [
+     0.97,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_patch": [
+     1.45,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_the_push_gates_verdict_on_a_stacked_branch_holds_once_the_lower_one_has_landed_as_it_was": [
+     1.11,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_what_a_machine_skipped_is_left_by_name[a name of two words]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_what_a_machine_skipped_is_left_by_name[a name that is a pattern]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_what_a_machine_skipped_is_left_by_name[all passed]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_what_a_machine_skipped_is_left_by_name[all skipped]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_what_a_machine_skipped_is_left_by_name[some skipped]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_what_the_gate_ran_green_is_kept_for_the_next_ship_until_a_change_reaches_it": [
+     0.44,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "2bcffe195fbd0552",
+   "file": "tests/test_run_save_peak.py",
+   "peak": 562,
+   "rc": 0,
+   "red": [],
+   "s": 13.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_run_save_peak.py::test_a_legs_run_export_loads_neither_the_simulator_nor_the_server": [
+     0.85
+    ],
+    "tests/test_run_save_peak.py::test_a_recorder_holds_a_tick_in_bytes_not_objects": [
+     0.25
+    ],
+    "tests/test_run_save_peak.py::test_a_run_packed_for_the_child_comes_back_as_it_was": [
+     0.0
+    ],
+    "tests/test_run_save_peak.py::test_a_save_peaks_at_a_bounded_size_per_tick": [
+     10.68
+    ],
+    "tests/test_run_save_peak.py::test_the_run_files_child_loads_neither_the_simulator_nor_the_server": [
+     0.72
+    ]
+   }
+  },
+  {
+   "all": "c19903780c80bb74",
+   "file": "tests/test_stream_gravity.py",
+   "peak": 326,
+   "rc": 0,
+   "red": [],
+   "s": 5.0,
+   "shared": {
+    "parts": 3.46
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_stream_gravity.py::test_the_budget_refuses_there": [
+     0.14,
+     "parts"
+    ],
+    "tests/test_stream_gravity.py::test_the_stream_stops_short_and_says_why": [
+     0.17,
+     "parts"
+    ]
+   }
+  },
+  {
+   "all": "d3cbddbfa7d180c7",
+   "file": "tests/test_ident_extrinsics.py",
+   "peak": 804,
+   "rc": 0,
+   "red": [],
+   "s": 44.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ident_extrinsics.py::test_a_rim_camera_is_found_from_a_jig_on_the_plate[0-1.0-0.5]": [
+     0.01
+    ],
+    "tests/test_ident_extrinsics.py::test_a_rim_camera_is_found_from_a_jig_on_the_plate[1-3.0-1.0]": [
+     0.01
+    ],
+    "tests/test_ident_extrinsics.py::test_a_rim_camera_is_found_from_a_jig_on_the_plate[2-5.0-2.0]": [
+     0.01
+    ],
+    "tests/test_ident_extrinsics.py::test_the_camera_is_found_in_the_sim_from_the_plate_standing_at_the_homing_poses[0-3.0-1.0-0.005]": [
+     38.31
+    ],
+    "tests/test_ident_extrinsics.py::test_the_pose_set_is_24_distinct_poses_and_the_camera_keeps_its_sensor": [
+     0.01
+    ],
+    "tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[0-1.0-0.5-0.002-pp0]": [
+     0.91
+    ],
+    "tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[1-3.0-1.0-0.005-pp1]": [
+     0.99
+    ],
+    "tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[2-5.0-2.0--0.008-pp2]": [
+     1.0
+    ],
+    "tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[3-3.0-2.0-0.01-pp3]": [
+     1.02
+    ]
+   }
+  },
+  {
+   "all": "ca87674193dd822b",
+   "file": "tests/control_playback.test.mjs",
+   "peak": 110,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_playback.test.mjs::1 entering plays the run through the view steps only: the gate locks, the live frames skip the view steps, the page is told": [
+     0.01
+    ],
+    "tests/control_playback.test.mjs::2 a seek refills the history before it and draws the frame there; speeds and jumps stay inside the run": [
+     0
+    ],
+    "tests/control_playback.test.mjs::3 the gate leaves a stop and the data verbs open and locks every other row while a recording plays": [
+     0
+    ],
+    "tests/control_playback.test.mjs::4 leaving puts the page back: the live frames draw again, the lock lifts, the hooks run; a run the host refuses is said and nothing changes": [
+     0.01
+    ],
+    "tests/control_playback.test.mjs::5 of two recordings asked for quickly the last one plays, whichever is read first; one still being read does not open after Exit": [
+     0
+    ],
+    "tests/control_playback.test.mjs::6 the frames: the history is the span before a sample thinned to a few, the clock reads m:ss.s, the player's run is one sample per frame": [
+     0
+    ],
+    "tests/control_playback.test.mjs::7 while a recording plays the page is its own: only the windows that draw it stay, and the Machine window of a machine that may hold power": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e8eb4cd75445d2d9",
+   "file": "tests/control_bus.test.mjs",
+   "peak": 90,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_bus.test.mjs::1 a frame runs its stages in order, and a stage in registration order": [
+     0
+    ],
+    "tests/control_bus.test.mjs::10 the main page registers its windows on the bus (no hand fan-out)": [
+     0
+    ],
+    "tests/control_bus.test.mjs::11 the registry declares the 24 bus registrations in the page's old order and stages": [
+     0
+    ],
+    "tests/control_bus.test.mjs::12 busFrom runs the hellos and frames in the old order (the stage, then the registration)": [
+     0
+    ],
+    "tests/control_bus.test.mjs::13 busFrom throws on a missing step, an undeclared step, an unknown stage, no stage, or a duplicate": [
+     0
+    ],
+    "tests/control_bus.test.mjs::14 a recording plays through the same steps: its frames go to the view steps only, and the live frames skip them meanwhile": [
+     0
+    ],
+    "tests/control_bus.test.mjs::2 hello and frame are two lists: a hello step never runs on a frame, and the other way round": [
+     0
+    ],
+    "tests/control_bus.test.mjs::3 the frame stages are the page order: power, lease, mode, pause, gate, refusals, world, sim, pose, ball, instruments": [
+     0
+    ],
+    "tests/control_bus.test.mjs::4 the gate runs before the refusals and the adoption, which read what it set": [
+     0
+    ],
+    "tests/control_bus.test.mjs::5 arming: the first press arms; a second of the same thing within ARM_MS completes it; a later one arms again": [
+     0
+    ],
+    "tests/control_bus.test.mjs::6 policy.notice.arm is the kit's ARM_MS (the two-press window), so a press arms for the same time on the page and in the kit": [
+     0
+    ],
+    "tests/control_bus.test.mjs::7 arming is per thing: a press of another thing arms that one instead": [
+     0
+    ],
+    "tests/control_bus.test.mjs::8 put writes a node text only when it changes": [
+     0
+    ],
+    "tests/control_bus.test.mjs::9 has is the verb lookup the page uses everywhere": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "862445445d8c336a",
+   "file": "tests/test_loads.py",
+   "peak": 454,
+   "rc": 0,
+   "red": [],
+   "s": 3.3,
+   "shared": {
+    "plant": 0.24
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_loads.py::test_a_plate_frame_load_turns_with_the_plate": [
+     0.38
+    ],
+    "tests/test_loads.py::test_a_point_force_is_the_force_applied_there": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_loads.py::test_a_profile_gives_its_rows_impulse_and_moment": [
+     0.06,
+     "plant"
+    ],
+    "tests/test_loads.py::test_bad_profiles_are_refused_and_a_stale_handle_stops_nothing": [
+     0.04,
+     "plant"
+    ],
+    "tests/test_loads.py::test_the_kernel_is_the_python_step_with_every_load": [
+     1.17
+    ]
+   }
+  },
+  {
+   "all": "08106d4cf056976f",
+   "file": "tests/test_reprobe.py",
+   "peak": 235,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_reprobe.py::test_a_drive_that_refuses_f3_0_is_stopped_and_released_again_then_every_leg_is_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_with_the_drive_heartbeat_has_only_the_legs_it_reports_back_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_with_the_heartbeat_that_reports_no_drive_back_is_sent_nothing": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_with_the_heartbeat_whose_drives_came_up_enabled_is_released_once_first": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_without_the_heartbeat_is_probed_the_old_way_even_after_an_open_waited_for_it": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_leg_its_stale_health_names_is_neither_sent_nor_rebooted_and_the_wait_says_why": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_leg_left_unread_while_off_is_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_leg_named_before_the_release_whose_health_stops_with_it_is_neither_sent_nor_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_look_that_reboots_nothing_is_logged_once_not_at_every_look": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_reboot_failed_otherwise_stays_a_link_error": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_reboot_the_g474_does_not_answer_is_the_legs_unread_not_a_dead_link": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_stop_the_g474_refuses_while_off_is_nothing_to_brake_not_a_failure": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_an_open_waits_for_the_first_report_of_a_g474_whose_heartbeat_has_not_come_round_yet": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_another_legs_drive_on_does_not_hold_back_the_reboot_of_a_silent_leg_whose_own_drive_is_off": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_drives_that_came_up_on_are_released_once_then_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_drives_that_do_not_go_off_end_the_open_with_why": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_legs_given_up_on_with_the_drives_off_are_rebooted_once_each": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_no_health_since_open_holds_every_silent_leg_and_says_why": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_nothing_is_done_unless_the_g474_is_off_or_in_fault_with_a_leg_unread": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_the_q_ref_sent_after_a_release_is_the_whole_turn_of_the_camera_read_after_it": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "f34c0d1b3122ae38",
+   "file": "tests/test_camera_lost.py",
+   "peak": 308,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camera_lost.py::test_a_broken_subscription_leaves_the_next_one_no_frame_and_no_spot": [
+     0.03
+    ],
+    "tests/test_camera_lost.py::test_a_camd_that_goes_before_a_frame_time_after_time_is_in_the_log_once_and_each_asker_is_told": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_breaks_before_its_first_frame_says_why_at_once[False]": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_breaks_before_its_first_frame_says_why_at_once[True]": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_is_gone_says_why_at_each_try[False]": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_is_gone_says_why_at_each_try[True]": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[False]": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[True]": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning": [
+     0.43
+    ],
+    "tests/test_camera_lost.py::test_a_guard_trip_is_the_reason_of_a_trial_that_lost_its_camera_in_the_same_pass": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_a_held_camera_that_breaks_during_the_ticks_read_is_whole_for_the_next_run": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_a_kept_look_lets_go_of_a_camera_that_broke_under_a_run": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one": [
+     0.27
+    ],
+    "tests/test_camera_lost.py::test_a_silent_camera_ends_its_trial_within_the_life_of_the_filters_estimate": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[False]": [
+     0.05
+    ],
+    "tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[True]": [
+     0.05
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but0-True]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but1-False]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but2-True]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but3-False]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but4-False]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but5-False]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_the_loss_stops_the_mode_with_a_second_run_waiting_for_the_camera": [
+     0.04
+    ],
+    "tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped0-late0-dropped]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped1-late1-late]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped2-late2-the camera stopped: gone]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "af4ee1ecd172b030",
+   "file": "tests/test_move_end_verdict.py",
+   "peak": 208,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_move_end_verdict.py::test_a_move_that_ran_its_length_gives_no_reason": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold[AssertionError]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold[OSError]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold[RuntimeError]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold[ValueError]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared[G474 hold]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared[fault]": [
+     0.01
+    ],
+    "tests/test_move_end_verdict.py::test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared[guard trip]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared[leader left]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_the_reason_a_command_gave_stands_over_the_hold_that_follows_it": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_what_the_pin_says_of_park_is_what_the_gate_refuses": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "bc00005427883306",
+   "file": "tests/control_target_stream.test.mjs",
+   "peak": 99,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_target_stream.test.mjs::1 a late close after a newer adopted input is not streamed; the user back on it is": [
+     0.01
+    ],
+    "tests/control_target_stream.test.mjs::10 a rebuilt machine (retell): a leading page tells its target again, one that does not leads nothing": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::11 the mode entered on the host's target: a sure input refused goes back to it as the host's, streamed": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::12 the user's input on the host's own target pose changes its owner: told (hosts off), streamed": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::13 the user back on a pose whose old question still flies: its close is the user's newer input, streamed": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::14 a sure input on the pose the drag sent leads (nothing new to send); a revert after it is streamed": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::2 a late close between a adopted input and the user's newer one streams nothing older than it": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::3 a revert after a newer adopted input is not streamed; Home after it is": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::4 a late close after a newer sent input is not streamed; the user back on it is": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::5 a late close between a sent input and the user's newer one streams nothing older than it": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::6 a revert after a newer sent input is not streamed; Home after it is": [
+     0.01
+    ],
+    "tests/control_target_stream.test.mjs::7 a revert while the user leads is streamed (the host was heading to the refused pose)": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::8 paused: not sent, not told; a resume (retell) sends the target": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::9 leads: the mode entered and the host's own target do not lead; the user's input does, until the host has it": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "45d0009004b0b5ae",
+   "file": "tests/control_cmd_default.test.mjs",
+   "peak": 100,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_cmd_default.test.mjs::1 a refusal with no onRefused goes to the page sink in the host's shape: nothing is sent, and the route is the card's": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::10 power.js:45: a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::11 power/recovery.js (\u00d7): a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::12 power/recovery.js (Calibrate): a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::13 the Script card's Stop, end to end: the host-less refusal lands in the card (refusals.js \u2192 scriptCard.failed)": [
+     0.01
+    ],
+    "tests/control_cmd_default.test.mjs::14 the guard reads an empty-function refusal as silent, and not an explicit sink": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::15 no cmd.run under web/control hides a refusal with an empty function": [
+     0.2
+    ],
+    "tests/control_cmd_default.test.mjs::2 with no sink and no onRefused a refused command throws: the page never drops one silently": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::3 a call's own onRefused takes the refusal instead of the page sink": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::4 lease.js:51: a machine without the row shows the refusal on its route (console)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::5 scriptcard.js:25 (Run): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::6 scriptcard.js:28 (Stop): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::7 scriptcard.js:52 (loop): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::8 main.js:92 (ranges): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::9 main.js:151 (stream): a machine without the row shows the refusal on its route (target)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e955f8dba92b2df2",
+   "file": "tests/control_reason_slot.test.mjs",
+   "peak": 95,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_reason_slot.test.mjs::1 a window with four locked cards has one reason line in the DOM; the top-most lock says it": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::2 unlock the top: the next lock (in card order) says it; unlock all: the line is empty": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::3 a lane that repeats its own reason does not move the line; a lower lane never overrides a higher one": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::4 the Target window: Go (rank 1) and Run (rank 2) lock together; the one line says the Go words, and neither card keeps a line": [
+     0.01
+    ],
+    "tests/control_reason_slot.test.mjs::5 a lane holding only an absent reason adds no line; a real reason on a lower lane still shows": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::6 reasonSlot: the line shows the top-most lane that is on show AND locked (mode x lock table)": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::7 Auto lane: its words are cleared on select(), so a stale Auto reason does not come back with the mode": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::8 reasonSlot: two lanes on show and locked: the higher (lower rank) says the line, whatever the order they were made in": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "87aa045cc872e003",
+   "file": "tests/control_notice_live.test.mjs",
+   "peak": 91,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_notice_live.test.mjs::1 a Script card: a refusal of its Run is a live alert line until the next press": [
+     0.01
+    ],
+    "tests/control_notice_live.test.mjs::2 a Move card: a refused Go is a live alert line; its progress row is a live status region": [
+     0
+    ],
+    "tests/control_notice_live.test.mjs::3 a Power card: a refused command (not sent, the link is down) is a live alert line": [
+     0
+    ],
+    "tests/control_notice_live.test.mjs::4 a Power card: a command the link refuses (send answers false) is a live alert line, through the real send path": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "ff0b7df14bc7839e",
+   "file": "tests/control_frameq.test.mjs",
+   "peak": 93,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_frameq.test.mjs::1 the flat joint vector is the legs' rows, in order": [
+     0
+    ],
+    "tests/control_frameq.test.mjs::2 a vector that is not a whole number per leg is an error that says so": [
+     0
+    ],
+    "tests/control_frameq.test.mjs::3 the modes are the hello's registry, in its order": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "9588a3a53f027f25",
+   "file": "tests/disturb_session.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_session.test.mjs::1 the actions are exactly Drag, Rotate and Hit": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::2 a hit is an impulse, linear in its hold (a light tap is still felt), down onto the plate": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::3 a drag starts a stream at the press point and ends with the end message; the level saturates at the cap": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::4 a rotate starts a stream with no point; its torque is the sweep over a quarter turn, signed": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::5 Escape: a press in progress is pointer.js\u2019s; else the tool goes back to Move": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::6 Move and a pause take the hands away": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "4c871787de7a8ee8",
+   "file": "tests/test_realturn_emu.py",
+   "part": true,
+   "peak": 394,
+   "rc": 1,
+   "red": [
+    "tests/test_realturn_emu.py::test_a_leg_read_a_whole_turn_off_is_never_drivable"
+   ],
+   "s": 42.5,
+   "shared": {},
+   "skipped": [],
+   "tail": "warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n..F..                                                                    [100%]\n=================================== FAILURES ===================================\n______________ test_a_leg_read_a_whole_turn_off_is_never_drivable ______________\n\ntmp_path = PosixPath('/tmp/pytest-of-root/pytest-90/test_a_leg_read_a_whole_turn_o0')\n\n    def test_a_leg_read_a_whole_turn_off_is_never_drivable(tmp_path):\n        \"\"\"#508, the invariant: a session is drivable only when every leg reads on the whole turn the plate is on (within half a turn of the camera's crank). The G474 can\n        take a leg's whole turn wrong without naming it (a plate moved k whole turns reads as a small move: the residue is the same), so the leg the\n        camera does not match is refused and the session waits on it; it is never driven.\"\"\"\n        m = boot_machine(tmp_path)\n        rig = Rig(m, str(tmp_path / \"last_pose.json\"), PlantCamera(m, SEED))\n        power_gap(m, {LEG: 1.6 * TURN})\n        power_back(rig)\n        ready = any(look_once(rig) for _ in range(LOOKS))\n        if ready:\n            off = np.abs(np.asarray(m.status().q, float) - m.truth())\n            assert np.all(off < TURN / 2), f\"drivable with a leg {np.degrees(off.max()):.2f} deg off the plate\"\n        else:\n>           assert LEG in rig.s.turns.refused or LEG in rig.s.turns.bad, rig.s.waiting.why\nE           AssertionError: leg 3: reads 9.4\u00b0, -67.60\u00b0 from the camera's (a whole turn off): cal vision-apply relabels it from the camera\nE           assert (2 in {} or 2 in {3: \"leg 3: reads 9.4\u00b0, -67.60\u00b0 from the camera's (a whole turn off): cal vision-apply relabels it from the camera\"})\nE            +  where {} = <host.served.realturn.Turns object at 0x7f6cfe1b56a0>.refused\nE            +    where <host.served.realturn.Turns object at 0x7f6cfe1b56a0> = <tests.livestub.SessionStub object at 0x7f6cf43374d0>.turns\nE            +      where <tests.livestub.SessionStub object at 0x7f6cf43374d0> = <tests.realturn_box.Rig object at 0x7f6cf420fb10>.s\nE            +  and   {3: \"leg 3: reads 9.4\u00b0, -67.60\u00b0 from the camera's (a whole turn off): cal vision-apply relabels it from the camera\"} = <host.served.realturn.Turns object at 0x7f6cfe1b56a0>.bad\nE            +    where <host.served.realturn.Turns object at 0x7f6cfe1b56a0> = <tests.livestub.SessionStub object at 0x7f6cf43374d0>.turns\nE            +      where <tests.livestub.SessionStub object at 0x7f6cf43374d0> = <tests.realturn_box.Rig object at 0x7f6cf420fb10>.s\n\ntests/test_realturn_emu.py:230: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_realturn_emu.py::test_a_leg_read_a_whole_turn_off_is_never_drivable\n1 failed, 4 passed, 8 deselected in 41.21s\n",
+   "tests": {
+    "tests/test_realturn_emu.py::test_a_leg_a_whole_turn_off_beside_a_named_one_is_not_trusted": [
+     18.04
+    ],
+    "tests/test_realturn_emu.py::test_a_leg_with_no_angle_on_file_is_measured_from_the_cameras_and_finds_its_turn[0.35-2]": [
+     4.77
+    ],
+    "tests/test_realturn_emu.py::test_the_camera_names_the_whole_turn_even_when_it_is_a_half_turn_from_the_encoders_residue": [
+     3.99
+    ],
+    "tests/test_realturn_emu.py::test_three_legs_moved_the_fault_text_names_what_fits_and_the_host_refuses_the_rest": [
+     4.38
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
