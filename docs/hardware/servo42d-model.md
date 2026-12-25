@@ -196,5 +196,5 @@
 - 空載轉子在 ≥2 A 時的 α（約 8,000 rad/s²）是控制器的限加速，不是轉矩上限。
 - 第一次 n=4、3 A 時軸轂打滑，馬達重開機；資料保留為 `fault_*`，重測後正常。
 - **轉速–轉矩**（`tw_*`，n=4 與 n=0）：加速轉矩 0.37 → 0.185 → 0.110 N·m @ ~280 / 770 / 1250 RPM ≈ 定功率 14.5 W；減速 ≈ 31 W；500 RPM 以上 2 A 與 3 A 相同 → 電壓限制（等於 dq 模型在 13.55 V 的上限：bench 推定 12–14 V 級電源）。空載高速估得 26–30 W（J0 = 128）、n = 0 的 6–9 ms 短斜坡 19–21 W，與 n = 4 的 14.6 W 不一致，模擬取 n = 4（斜坡 27–80 ms，在耦合暫態之外）。
-- **擬合程式**在 git 歷史：`git show 1baffbe5d:mech/servo_fit.py`（同一 commit 的 `mech/servo_bench.py`、`bench/metrics.py`、`bench/load_report.py`、`bench/load_inertia.py`）。它從 `bench/results/` 的原始數據得到 `hw/servo.json`，逐位元相同（2026-12-25 重跑）。裝在機器上的驅動器沒有鑑別指令：`ident/servo.py` 只在模擬裡證明過（[bringup §3](../bringup.md) 的 Limits）。
+- **擬合程式**在 git 歷史：`git show 1baffbe5d:mech/servo_fit.py`（同一 commit 的 `mech/servo_bench.py`、`bench/metrics.py`、`bench/load_report.py`、`bench/load_inertia.py`）。它從 `bench/results/` 的原始數據得到 `hw/servo.json`，逐位元相同（2026-12-25 重跑）。換了驅動器就要重做擬合；機器上的六顆沒有鑑別過（[bringup §3](../bringup.md)）。
 - **模擬採用**（mechanics §2）：J0 128、A_MAX = 0.387/J0、|α| ≤ P/|ω|（14.6 / 30.8 W，bench 的電源）；機器（plant、主機）在 24 V 換成 dq 上限（`hw/servo.py` `with_vdc`）；TD/KP/KV 擬合在空載＋n = 0 的步階與正弦串流（相對 RMS 6.5 %），20 個資料集的誤差見 mechanics §2。
