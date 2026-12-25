@@ -1,6 +1,3 @@
 #!/bin/sh
-# first look on a cloud machine: is there a browser, do four cases run, the unchanged matrix
-{ which google-chrome chromium chromium-browser google-chrome-stable; ls -d ~/.cache/ms-playwright/* /opt/* 2>/dev/null; nproc; free -m; node --version; curl -sI -m 10 https://cdn.playwright.dev | head -3; curl -sI -m 10 https://storage.googleapis.com/chrome-for-testing-public/ | head -3; } > "$OUT/probe.txt" 2>&1
-export PYTHONPATH="$PWD" SP2_NO_JOBDESK='cloud session: no jobdesk'
-for s in matrix loop ambiguous; do uv run --frozen python rr/$s.py > "$OUT/$s.txt" 2>&1; echo "rc $?" >> "$OUT/$s.txt"; done
-sh rr/run.sh "$OUT/moves" none:0 midway:0 sent:0 end:0
+# every point once, and the controls
+sh rr/run.sh "$OUT/moves" asked:1 intent:1 sent:1 sent1:1 midway:1 end:1 end1:1 none:1 twice:1 resend:1 pagelies:1
