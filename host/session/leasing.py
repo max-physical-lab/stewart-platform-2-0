@@ -58,9 +58,6 @@ _USED: weakref.WeakKeyDictionary = (
 _LETGO: weakref.WeakKeyDictionary = (
     weakref.WeakKeyDictionary()
 )  # Lease -> the hold id its holder let go on purpose (`hold.release`)
-_IMU_HOLDS: weakref.WeakKeyDictionary = (
-    weakref.WeakKeyDictionary()
-)  # Lease -> {page: the connection's hold on the ESP's IMU stream (`esp hold`, host/served/realcmd.py)}
 _PERSON_AT: weakref.WeakKeyDictionary = (
     weakref.WeakKeyDictionary()
 )  # Lease -> when a person's page last claimed or commanded: `last` is an agent's too
@@ -105,37 +102,12 @@ def on_page(lease: Lease):
         pages = _PAGES.setdefault(lease, {})
         if request is None:
             pages.pop(page, None)
-            release_imu_hold(
-                lease, page
-            )  # (a connection that is gone gives its stream hold back here: no client can leave it on)
             return
         own = request.app[ALLOW].own(request)
         role = "gui" if request.query.get("role") == "gui" and own else "agent"
         pages[page] = {"role": role, "who": None, "hold": request.query.get("hold")}
 
     return seen
-
-
-def imu_hold(lease: Lease | None, page: int):
-    """A connection's hold on the ESP's IMU stream (`esp hold`), or None."""
-    return None if lease is None else _IMU_HOLDS.get(lease, {}).get(page)
-
-
-def hold_imu(lease: Lease, page: int, hold) -> None:
-    """Register a connection's stream hold: given back at `esp release` or by `on_page` when the connection ends."""
-    _IMU_HOLDS.setdefault(lease, {})[page] = hold
-
-
-def pop_imu_hold(lease: Lease | None, page: int):
-    """A connection's stream hold, taken off the register (None: it holds none)."""
-    return None if lease is None else _IMU_HOLDS.get(lease, {}).pop(page, None)
-
-
-def release_imu_hold(lease: Lease | None, page: int):
-    """Give a connection's stream hold back (its stop runs on its own thread: `recimu.give`)."""
-    if (hold := pop_imu_hold(lease, page)) is not None:
-        hold.stop()
-    return hold
 
 
 def role(live, page) -> str:
