@@ -19,7 +19,10 @@ fn braking_from_trajectory() -> (ControlEngine, f64, u16, [f64; LEGS]) {
         eng.traj
             .load(1, DT, &poses, &crate::engine::spline_curvature(&poses))
     );
-    assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }));
+    assert!(eng.apply_cmd(EngineCmd::StartTrajectory {
+        id: eng.traj.id(),
+        start_t: t
+    }));
     for _ in 0..100 {
         let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
         assert!(out.tripped.is_none(), "the move tripped: {:?}", out.tripped);
@@ -156,7 +159,10 @@ fn a_trajectory_start_during_the_brake_tail_is_refused() {
         "premise: the first point must be position-continuous, so only the brake refuses"
     );
     assert!(
-        !eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+        !eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: eng.traj.id(),
+            start_t: t
+        }),
         "a start while the brake owns the command must be refused"
     );
     assert!(
@@ -167,7 +173,10 @@ fn a_trajectory_start_during_the_brake_tail_is_refused() {
     let braked_pose = eng.setpoint;
     stage_still_trajectory(&mut eng, 3, braked_pose);
     assert!(
-        eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+        eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: eng.traj.id(),
+            start_t: t
+        }),
         "from the braked rest the same-shaped start must be accepted"
     );
 }
