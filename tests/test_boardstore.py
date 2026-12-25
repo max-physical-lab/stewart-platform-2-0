@@ -66,7 +66,7 @@ def test_selfcal_sections_flag_the_twin_and_carry_the_basis():
 def test_the_vision_writers_change_only_their_own_sections(tmp_path):
     store = CalStore(tmp_path / "calibration.json", fullsync=False)
     sec = BS.lens_section(lens(0.2), "lens1", "t")
-    store.update(BS.ACTOR["lens"], "lens", lambda d: BS.set_lens(d, sec, {"status": "done"}), create=True)
+    store.update(BS.ACTOR["lens"], "lens", lambda d: BS.set_lens(d, sec), create=True)
     assert store.read()["lens"]["quality"] == "good" and store.rev() == 1
     with pytest.raises(ValueError, match="may not change"):  # the lens writer may not touch a host key
         store.update(BS.ACTOR["lens"], "steal zero", lambda d: d.__setitem__("zero", [1.0] * 6))
@@ -78,7 +78,7 @@ def test_set_selfcal_marks_an_older_model_stale_through_the_store(tmp_path):
     store.update(
         BS.ACTOR["model"],
         "model",
-        lambda d: BS.set_model(d, {"cam": [0] * 6, "stale": None}, {"status": "done"}),
+        lambda d: BS.set_model(d, {"cam": [0] * 6, "stale": None}),
         create=True,
     )
     sc, prop = BS.selfcal_sections(
@@ -96,8 +96,6 @@ def test_set_selfcal_marks_an_older_model_stale_through_the_store(tmp_path):
         0.4,
         "t",
     )
-    store.update(
-        BS.ACTOR["selfcal"], "selfcal", lambda d: BS.set_selfcal(d, sc, prop, {"square": 19.5}, {"status": "done"})
-    )
+    store.update(BS.ACTOR["selfcal"], "selfcal", lambda d: BS.set_selfcal(d, sc, prop, {"square": 19.5}))
     doc = store.read()
-    assert doc["board"]["model"]["stale"] == "selfcal@rev 2" and doc["steps"]["board"]["status"] == "done"
+    assert doc["board"]["model"]["stale"] == "selfcal@rev 2"

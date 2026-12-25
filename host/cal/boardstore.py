@@ -150,21 +150,18 @@ def selfcal_sections(
     return selfcal, proposal
 
 
-def set_lens(doc: dict, lens: dict, step: dict) -> None:
+def set_lens(doc: dict, lens: dict) -> None:
     doc["lens"] = lens
-    doc.setdefault("steps", {})["lens"] = step
 
 
-def set_selfcal(doc: dict, selfcal: dict, proposal: dict, target: dict, step: dict) -> None:
+def set_selfcal(doc: dict, selfcal: dict, proposal: dict, target: dict) -> None:
     board = doc.setdefault("board", {})
     board["target"], board["selfcal"], board["zero_proposal"] = target, selfcal, proposal
     if isinstance(
         board.get("model"), dict
     ):  # a model fitted before this selfcal no longer matches the camera it was for
         board["model"]["stale"] = f"selfcal@rev {int(doc.get('rev', 0)) + 1}"
-    doc.setdefault("steps", {})["board"] = step
 
 
-def set_model(doc: dict, model: dict, step: dict) -> None:
+def set_model(doc: dict, model: dict) -> None:
     doc.setdefault("board", {})["model"] = model
-    doc.setdefault("steps", {})["baseline"] = step
