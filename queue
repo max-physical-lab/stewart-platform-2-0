@@ -656,15 +656,6 @@ ct-r1m1 cmd cloud/read-ct1 ct-r1m1 env SP2_NO_JOBDESK=cloud python3 -I review/ct
 ct-r1m2 cmd cloud/read-ct1 ct-r1m2 env SP2_NO_JOBDESK=cloud python3 -I review/ct1/mutants.py 2/4
 ct-r1m3 cmd cloud/read-ct1 ct-r1m3 env SP2_NO_JOBDESK=cloud python3 -I review/ct1/mutants.py 3/4
 ct-r1law cmd cloud/read-ct1 ct-r1law sh review/ct1/law.sh cloud/law-held-b-w9 2 G1,G2,G4,G6,H2,H4,H6,F3,F8,F14 tennis,rand 1.0
-ct-r1c cmd cloud/read-ct1 ct-r1c sh review/ct1/r2.sh known
-ct-r1d cmd cloud/read-ct1 ct-r1d sh review/ct1/r2.sh evo ee845e625 11
-ct-r1e cmd cloud/read-ct1 ct-r1e sh review/ct1/r2.sh evo 9dbb15a16 11
-ct-r1f cmd cloud/read-ct1 ct-r1f sh review/ct1/r2.sh law ee845e625 21
-ct-r1g cmd cloud/read-ct1 ct-r1g sh review/ct1/r2.sh law 9dbb15a16 21
-ct-r1h cmd cloud/read-ct1 ct-r1h sh review/ct1/r2.sh hold
-ct-r1i cmd cloud/read-ct1 ct-r1i sh review/ct1/r2.sh found cloud/law-held-b-w9 1 G1,G4,G6,H2,H4,H6,F3,F8,F14 tennis,rand
-ct-r1s0 cmd cloud/read-ct1 ct-r1s0 env SP2_NO_JOBDESK=cloud python3 -I review/ct1/mutants.py 0/1 DTU suite
-ct-r1s1 cmd cloud/read-ct1 ct-r1s1 env SP2_NO_JOBDESK=cloud python3 -I review/ct1/mutants.py 0/1 MKV suite
 ct2-hold0 cmd cloud/read-ct2 ct2-hold0 sh review/ct2/run.sh hold 0
 ct2-t0 cmd cloud/read-ct2 ct2-t0 sh review/ct2/run.sh test G1,G3 0
 ct2-prep cmd cloud/read-ct2 ct2-prep sh review/ct2/run.sh prep
