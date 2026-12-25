@@ -537,3 +537,6 @@ ss6t1 cmd ss-mut ss-time sh mutx/time.sh
 rc-2047r cmd records-red2047 rc-2047r sh tools/test-one.sh tests/test_slipguard.py tests/test_rotation_alarm.py tests/test_zerocheck.py
 rc-2047 cmd records rc-2047 sh tools/test-one.sh tests/test_slipguard.py tests/test_rotation_alarm.py tests/test_zerocheck.py
 ss6r1 cmd sharp-stop ss-rule2 sh tools/test-one.sh tests/test_stop_rule.py
+rc-2103r cmd records-red2103 rc-2103r sh tools/test-one.sh tests/test_rtclient_origin_row.py
+rc-2103 cmd records rc-2103 sh tools/test-one.sh tests/test_rtclient_origin_row.py
+rc-extra cmd records rc-extra sh tools/test-one.sh tests/test_agentbench_emu.py
