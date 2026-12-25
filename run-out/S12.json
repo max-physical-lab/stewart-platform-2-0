@@ -1,0 +1,1 @@
+{"id": "S12", "rc": 1, "secs": 11.5, "n": 37, "red": ["tests/test_follow_window.py::test_follow_on_admitted_after_a_stop_is_refused_and_leaves_follow_off"], "again": ["tests/test_follow_window.py::test_follow_on_admitted_after_a_stop_is_refused_and_leaves_follow_off"]}

@@ -1,0 +1,1 @@
+{"id": "S09", "rc": 1, "secs": 11.2, "n": 61, "red": ["tests/test_stop_lock_order.py::test_the_admission_lock_is_never_held_over_any_lock_but_the_follow_lock"], "again": ["tests/test_stop_lock_order.py::test_the_admission_lock_is_never_held_over_any_lock_but_the_follow_lock"]}
