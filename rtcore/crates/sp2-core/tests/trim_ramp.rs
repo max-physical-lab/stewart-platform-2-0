@@ -92,8 +92,8 @@ fn keeps_to_its_share(what: &str, from: f64, mut add: impl FnMut(f64) -> f64) {
     }
 }
 
-/// A trim that starts for a new zero at 0 s, and a switch between two sources there: where each puts a crank (rad) at a time (s).
-fn on_their_ramps() -> (impl FnMut(f64) -> f64, impl FnMut(f64) -> f64) {
+/// A trim that starts for a new zero at 0 s, and a switch between two sources there and to a third at `again`: where each puts a crank (rad) at a time (s).
+fn on_their_ramps(again: f64) -> (impl FnMut(f64) -> f64, impl FnMut(f64) -> f64) {
     let still = [0.0; LEGS];
     let mut trim = TrimState::new(800.0);
     trim.cal = Some(still);
@@ -110,17 +110,22 @@ fn on_their_ramps() -> (impl FnMut(f64) -> f64, impl FnMut(f64) -> f64) {
         trim.cur.unwrap()[0]
     };
     (trimmed, move |t| {
-        switch.step(still, source(true), true, t)[0]
+        let third = t >= again;
+        let at = if third { SWITCH_MAX / 3.0 } else { 0.0 };
+        switch.step([at; LEGS], source(!third), true, t)[0]
     })
 }
 
 /// The trim and the switch between two sources go on their ramps by the time that passed, up to the longest tick. (Moved by less than a long tick, they lose
-/// speed on it that the board reads.)
+/// speed on it that the board reads.) A source that changes again while the switch is on its ramp takes no speed from it (#2010).
 #[test]
 fn the_trim_and_the_switch_go_on_by_the_time_that_passed() {
-    let (trim, switch) = on_their_ramps();
-    keeps_to_its_share("trim", 0.0, trim);
-    keeps_to_its_share("switch", SWITCH_MAX, switch);
+    keeps_to_its_share("trim", 0.0, on_their_ramps(f64::INFINITY).0);
+    for again in 1..=200 {
+        let again = f64::from(again) / 800.0;
+        let what = format!("switch, again at {again} s,");
+        keeps_to_its_share(&what, SWITCH_MAX, on_their_ramps(again).1);
+    }
 }
 
 /// A gap longer than the longest tick moves them as far as that tick: the filter under them goes no further either.
@@ -128,7 +133,7 @@ fn the_trim_and_the_switch_go_on_by_the_time_that_passed() {
 fn a_gap_moves_the_trim_and_the_switch_as_the_longest_tick_does() {
     let longest = filter_spacing_window(800.0).1;
     let after = |gap: f64| {
-        let (mut trim, mut switch) = on_their_ramps();
+        let (mut trim, mut switch) = on_their_ramps(f64::INFINITY);
         let mut at = |t| (trim(t), switch(t));
         for k in 1..=40 {
             at(f64::from(k) / 800.0);
