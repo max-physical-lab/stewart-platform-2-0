@@ -592,3 +592,6 @@ ss9t4 cmd sharp-stop ss-admcom3 sh tools/test-one.sh tests/test_stop_admission_c
 ss9t5 cmd sharp-stop ss-zerocon3 sh tools/test-one.sh tests/test_stop_zero_consistency.py
 ss9t6 cmd sharp-stop ss-drive3 sh tools/test-one.sh tests/test_real_drive_guard.py
 ss9t7 cmd sharp-stop ss-turn3 sh tools/test-one.sh tests/test_turn_apply.py
+ck-fix2-lint cmd clock ckfx2lin npm run lint
+ck-fix2-cal cmd clock ckfx2cal sh tools/test-one.sh tests/test_cal_sync.py
+ck-fix2-gold cmd clock ckfx2gold sh tools/test-one.sh tests/test_rtclient_telemetry_golden.py
