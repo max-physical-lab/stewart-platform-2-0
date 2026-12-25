@@ -1,0 +1,11 @@
+clean rc=0 
+turn_dir rc=101 test engine::tube::tests::a_turn_is_priced_by_the_speed_across_times_how_long_it_persists ... FAILED;test result: FAILED. 128 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.80s;error: test failed, to rerun pass `-p sp2-core --lib`;
+turn_share rc=101 test engine::tube::tests::a_turn_is_priced_by_the_speed_across_times_how_long_it_persists ... FAILED;test result: FAILED. 128 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.67s;error: test failed, to rerun pass `-p sp2-core --lib`;
+trav_abs rc=101 test engine::modes::tests::traverse_time_is_the_covering_time_at_the_allowance_along_the_way ... FAILED;test result: FAILED. 128 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.37s;error: test failed, to rerun pass `-p sp2-core --lib`;
+trav_abs2 rc=101 test engine::modes::tests::traverse_time_is_the_covering_time_at_the_allowance_along_the_way ... FAILED;test result: FAILED. 128 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.57s;error: test failed, to rerun pass `-p sp2-core --lib`;
+trav_two rc=101 test engine::modes::tests::traverse_time_is_the_covering_time_at_the_allowance_along_the_way ... FAILED;test result: FAILED. 128 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.72s;error: test failed, to rerun pass `-p sp2-core --lib`;
+dt_min rc=101 test engine::modes::tests::dt_min_is_the_least_of_the_window_and_the_step ... FAILED;test result: FAILED. 128 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.30s;error: test failed, to rerun pass `-p sp2-core --lib`;
+a_g_plan rc=0 
+a_g_kept rc=0 
+limited rc=101 test engine::crank_check::tests::crank_limited_counts_each_cut_step_and_work_max_counts_the_most_solves ... FAILED;test result: FAILED. 128 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.11s;error: test failed, to rerun pass `-p sp2-core --lib`;
+work_max rc=101 test engine::crank_check::tests::crank_limited_counts_each_cut_step_and_work_max_counts_the_most_solves ... FAILED;test result: FAILED. 128 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.13s;error: test failed, to rerun pass `-p sp2-core --lib`;
