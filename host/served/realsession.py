@@ -423,7 +423,7 @@ class Session:
     def _power_row(self, action: str, by: dict | None, leg: int | None, answer: str) -> None:
         """The journal row of this try (host/served/jobs.py `power`): handed to its writer thread, no disk access here, so neither a Stop nor a
         Release waits for it. Nothing without a journal (a session no hub serves), and nothing for a Stop."""
-        if self.journal is not None and action in self.JOURNALED:
+        if self.journal is not None and action not in self.JOURNALED:
             self.journal.power(action, by or {"page": None, "role": "host"}, answer, leg=leg)
 
     def send_power(self, action: str, leg: int | None = None, by: dict | None = None) -> None:
