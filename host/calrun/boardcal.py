@@ -119,14 +119,14 @@ def lens_cal(rec: Path, target: Target, through_cover: bool = True, cam: Camera 
     return calibrate(target, [frames[i] for i in pick], through_cover, K0=K0)
 
 
-def write_lens(store, sec: dict, rec_name: str, now: str, expect_rev: int) -> dict:
+def write_lens(store, sec: dict, rec_name: str, expect_rev: int) -> dict:
     """The lens section into the store, conditioned on `expect_rev` (the rev read before the fit): Conflict if another writer moved it."""
     from host.cal import boardstore as BS  # lazy: defers cv2
 
     return store.update(
         BS.ACTOR["lens"],
         f"lens from {rec_name}",
-        lambda d: BS.set_lens(d, sec, {"status": "done", "at": now, "rec": rec_name}),
+        lambda d: BS.set_lens(d, sec),
         create=not store.path.exists(),
         expect_rev=expect_rev,
     )
@@ -232,7 +232,7 @@ def main(argv: list[str] | None = None) -> None:
         sec = BS.lens_section(intr, rec.name, now)
         try:
             write_lens(
-                store, sec, rec.name, now, basis_rev
+                store, sec, rec.name, basis_rev
             )  # the lens is the first step: it creates the store if there is none
         except Conflict as e:
             hint = (
@@ -299,12 +299,11 @@ def main(argv: list[str] | None = None) -> None:
         now,
     )
     tgt = asdict(target)  # every field (the dictionary and the plate layout too: a re-home rebuilds the board from it)
-    step = {"status": "done", "at": now, "recs": [r.name for r in a.recs]}
     try:
         store.update(
             BS.ACTOR["selfcal"],
             f"selfcal over {len(a.recs)} recording(s)",
-            lambda d: BS.set_selfcal(d, selfcal_sec, proposal, tgt, step),
+            lambda d: BS.set_selfcal(d, selfcal_sec, proposal, tgt),
             expect_rev=basis["rev"],
         )
     except Conflict as e:
