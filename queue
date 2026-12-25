@@ -74,6 +74,7 @@ hb-final-f6main-100 cmd cloud/law-held-b-hm hb-final-f6main-100 export SP2_NO_JO
 hb-final-f6base-0 cmd cloud/law-held-b-finh hb-final-f6base-0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F6 0-99 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-final-f6base-100 cmd cloud/law-held-b-finh hb-final-f6base-100 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F6 100-199 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-final-hand2-1 cmd cloud/law-held-b-hand2 hb-final-hand2-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; echo test_kfkernel test_ballfilter test_ball_push test_balancer test_held_ball test_balance_heard test_private_reach_ratchet test_repo_rules | tr ' ' '\n' | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/{}.py > $OUT/{}.txt 2>&1; echo {} rc=$? $(tail -1 $OUT/{}.txt)' > $OUT/table.txt; grep -hE '^(FAILED|ERROR)' $OUT/test_*.txt >> $OUT/table.txt
+hb-final-hand2-2 cmd cloud/law-held-b-hand2 hb-final-hand2-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; git fetch -q origin train-camera; BASE=6ae57e35692b969b64065732270697bacfaa6769 SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/table.txt 2>&1; echo rc=$? >> $OUT/table.txt
 m341-c cmd enable-proof-mutants m341-c uv run --frozen python probe4/mut_prove.py c
 m341-e0 cmd enable-proof-mutants m341-e0 uv run --frozen python probe4/mut_prove.py emu 0/2
 m341-e1 cmd enable-proof-mutants m341-e1 uv run --frozen python probe4/mut_prove.py emu 1/2
