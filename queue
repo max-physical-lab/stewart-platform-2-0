@@ -69,3 +69,7 @@ px-mg1 cmd cloud/px-mutg px-mg1 sh tools/test-one.sh tests/test_prepfit.py -k te
 px-mh1 cmd cloud/px-muth px-mh1 sh tools/test-one.sh tests/test_prepfit.py -k test_the_halves_are_the_motions
 px-mi1 cmd cloud/px-muti px-mi1 sh tools/test-one.sh tests/test_prepfit.py -k test_the_still_window_skips
 px-mj1 cmd cloud/px-mutj px-mj1 sh tools/test-one.sh tests/test_recalibrate.py -k test_level_not_measured
+px-red1 cmd cloud/px-red px-red1 sh tools/test-one.sh tests/test_recalibrate.py -k test_a_
+px-red2 cmd cloud/px-red px-red2 sh tools/test-one.sh tests/test_recalibrate.py -k test_level_not_measured
+px-red3 cmd cloud/px-red px-red3 sh tools/test-one.sh tests/test_prepfit.py
+px-red4 cmd cloud/px-red px-red4 sh tools/test-one.sh tests/test_recalibrate.py -k test_through_the_hub_the_level_step_reads
