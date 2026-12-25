@@ -122,6 +122,8 @@ be-bench2 cmd ball-env be-ballenv-bench2 uv run python -m evals.ballenv G1 --see
 be-test3 cmd ball-env be-ballenv-test3 sh tools/test-one.sh tests/test_ballenv.py
 be-lint3 cmd ball-env be-ballenv-lint3 npm run lint
 be-bench3 cmd ball-env be-ballenv-bench3 uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
+bk_2ecce5d84 cmd cloud/bk-2ecce5d84 bk-2ecce5d84 sh tools/test-one.sh tests/test_realturn_nocam_emu.py
+bk_d10fe6ebd cmd cloud/bk-d10fe6ebd bk-d10fe6ebd sh tools/test-one.sh tests/test_realturn_nocam_emu.py
 bj_9365ded83 cmd cloud/bj-9365ded83 bj-9365ded83 sh tools/test-one.sh tests/test_realturn_nocam_emu.py
 bj_9cb2af7a8 cmd cloud/bj-9cb2af7a8 bj-9cb2af7a8 sh tools/test-one.sh tests/test_realturn_nocam_emu.py
 bj_25d9ee488 cmd cloud/bj-25d9ee488 bj-25d9ee488 sh tools/test-one.sh tests/test_realturn_nocam_emu.py
