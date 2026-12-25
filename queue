@@ -346,3 +346,7 @@ be2lint2 cmd ball-env be2-lint2 npm run lint
 be2test2 cmd ball-env be2-test2 sh tools/test-one.sh tests/test_ballenv.py
 hv5lint cmd heavy-side hv-h-lint npm run lint
 hv5bf cmd heavy-side hv-h-bf sh tools/test-one.sh tests/test_ballfilter.py
+fss1 cmd fine-sway fss1 uv run python -m evals.finesway served F1 1 --scale 1
+fssg cmd fine-sway fssg uv run python -m evals.finesway served G1 0 --scale 1
+fsqg cmd fine-sway fsqg uv run python -m evals.finesway quick G1 0
+fsq2 cmd fine-sway fsq2 uv run python -m evals.finesway quick F1 0 --rate 200
