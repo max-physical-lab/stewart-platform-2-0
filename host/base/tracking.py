@@ -13,7 +13,7 @@ Fields, one name and one unit each, present only when measured (a motion with fe
   planned_s   a move's own planned time T, s (what late_s is against; only a move has one)
   tol         {mm, deg}: the tolerance reach_s and settle_s are judged by (MOVE_TOL_MM, MOVE_TOL_DEG)
   late_s      settle_s less `planned_s` (a move's own T): how much slower than planned (null without a plan or a settle)
-  and, in a recording's score that kept loop counts, `loop` {ticks, overruns, skipped, max_ms, load1, valid, why} (host/safety/ladder.py loop_health): how the host's
+  and, in a recording's score that kept loop counts, `loop` {ticks, overruns, max_ms, load1, valid, why} (host/safety/ladder.py loop_health): how the host's
   loop kept time during the run; `valid` false: it ran late enough that the numbers above are the loaded computer's, so run it again
   and, when the samples say how old the encoders' reads were (`age`, the oldest leg's, per sample): `read`, because the measured pose is the
   encoders' FK, so a leg read late shows as an error of the plate that is the read's, not the plate's:

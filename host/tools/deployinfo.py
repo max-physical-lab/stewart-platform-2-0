@@ -127,14 +127,14 @@ def power_info(live) -> dict | None:
 
 def loop_info(live) -> dict | None:
     """How the control loop keeps its deadline: `target_gap_ms` is the daemon's RT tick lateness max over its recent ring, in ms (the
-    host-load signal; not a gap between TARGET writes, the key name is kept for jobdesk; None until the daemon has measured it), and the tick's counters since the session began (ticks, overruns, skipped, None until a daemon sends such a count: it sends none, so the trial's `overrun` share rests on overruns). A reader that
+    host-load signal; not a gap between TARGET writes, the key name is kept for jobdesk; None until the daemon has measured it), and the tick's counters since the session began (ticks, overruns). A reader that
     keeps two answers has the share between them: jobdesk's bench log, every 5 s of a REAL window. None where there is no link (the simulated
     machine, or before it is built)."""
     session = _machine_session(live)
     if session is None or (link := session.machine.link) is None:
         return None
-    ticks, overruns, skipped, _ = session.runner.mark()
-    return {"target_gap_ms": link.target_gap_ms(), "ticks": ticks, "overruns": overruns, "skipped": skipped}
+    ticks, overruns = session.runner.mark()
+    return {"target_gap_ms": link.target_gap_ms(), "ticks": ticks, "overruns": overruns}
 
 
 def hold_off(live) -> dict | None:
