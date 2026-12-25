@@ -1,0 +1,275 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFFFFF                                                                   [100%]
+=================================== FAILURES ===================================
+______ test_a_smeared_ball_is_read_in_the_middle_of_its_smear[12.0-33.5] _______
+
+cam = <hw.camera.Camera object at 0x7f20a07e2270>, radius = 33.5
+smear_px = 12.0
+
+    @pytest.mark.parametrize("radius", [33.5, 20.0, 21.34])  # tennis, ping-pong, golf
+    @pytest.mark.parametrize("smear_px", [12.0, 20.0])
+    def test_a_smeared_ball_is_read_in_the_middle_of_its_smear(cam, radius, smear_px):
+        """#2063: at 12-20 px of smear the outline fit took either side of the smear (about 1 mm ahead or behind, by
+        the picture's noise); told how far the ball moves over the exposure, it reads the middle, and stands the
+        smear being 20 % and 10 deg wrong."""
+        expo = 0.004  # the REAL ball profile's exposure
+        im = synth.Imaging(
+            markers=False,
+            glare=False,
+            ball_albedo=0.6,
+            ambient=0.95,
+            read_noise=CAMERA_NOISE,
+            shot_gain=0.0,
+            sharpen=1.05,
+            exposure=expo,
+        )
+        det = Detector(DetectorSpec(**ball_gate(cam, radius)), cam.f, (cam.cx, cam.cy))
+        dirw = cam.right * np.cos(0.6) + cam.up * np.sin(0.6)
+        turn = np.radians(10.0)
+        wrong = 1.2 * np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
+        for xy in ((30.0, -20.0), (-60.0, 40.0)):
+            R, x, ball = scene(cam, Case(xy, radius))
+            px, d = synth.truth(cam, R, ball, radius)
+            v = dirw * (smear_px / expo / (d / (2 * radius)))
+            sv = cam.project(ball + v * expo / 2, R) - cam.project(ball - v * expo / 2, R)
+            u = sv / np.hypot(*sv)
+            for seed in range(4):
+                img = synth.render(cam, R, x, ball, radius, im, np.random.default_rng(seed), velocity=v)
+                for given in (sv, wrong @ sv):
+                    r = det.detect(img, (px[0] + 0.7, px[1] - 0.7, d, float(given[0]), float(given[1])))
+                    assert r is not None and r.mode == "track"
+                    e = r.px - px
+>                   assert abs(e @ u) < 0.75 and abs(e @ np.array([-u[1], u[0]])) < 0.5, (radius, smear_px, xy, seed, e)
+E                   AssertionError: (33.5, 12.0, (30.0, -20.0), 0, array([-2.70905093,  2.15624893]))
+E                   assert (np.float64(3.453383953063327) < 0.75)
+E                    +  where np.float64(3.453383953063327) = abs((array([-2.70905093,  2.15624893]) @ array([ 0.82534011, -0.5646359 ])))
+
+tests/test_vision_detect.py:204: AssertionError
+______ test_a_smeared_ball_is_read_in_the_middle_of_its_smear[12.0-20.0] _______
+
+cam = <hw.camera.Camera object at 0x7f20a07e2270>, radius = 20.0
+smear_px = 12.0
+
+    @pytest.mark.parametrize("radius", [33.5, 20.0, 21.34])  # tennis, ping-pong, golf
+    @pytest.mark.parametrize("smear_px", [12.0, 20.0])
+    def test_a_smeared_ball_is_read_in_the_middle_of_its_smear(cam, radius, smear_px):
+        """#2063: at 12-20 px of smear the outline fit took either side of the smear (about 1 mm ahead or behind, by
+        the picture's noise); told how far the ball moves over the exposure, it reads the middle, and stands the
+        smear being 20 % and 10 deg wrong."""
+        expo = 0.004  # the REAL ball profile's exposure
+        im = synth.Imaging(
+            markers=False,
+            glare=False,
+            ball_albedo=0.6,
+            ambient=0.95,
+            read_noise=CAMERA_NOISE,
+            shot_gain=0.0,
+            sharpen=1.05,
+            exposure=expo,
+        )
+        det = Detector(DetectorSpec(**ball_gate(cam, radius)), cam.f, (cam.cx, cam.cy))
+        dirw = cam.right * np.cos(0.6) + cam.up * np.sin(0.6)
+        turn = np.radians(10.0)
+        wrong = 1.2 * np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
+        for xy in ((30.0, -20.0), (-60.0, 40.0)):
+            R, x, ball = scene(cam, Case(xy, radius))
+            px, d = synth.truth(cam, R, ball, radius)
+            v = dirw * (smear_px / expo / (d / (2 * radius)))
+            sv = cam.project(ball + v * expo / 2, R) - cam.project(ball - v * expo / 2, R)
+            u = sv / np.hypot(*sv)
+            for seed in range(4):
+                img = synth.render(cam, R, x, ball, radius, im, np.random.default_rng(seed), velocity=v)
+                for given in (sv, wrong @ sv):
+                    r = det.detect(img, (px[0] + 0.7, px[1] - 0.7, d, float(given[0]), float(given[1])))
+                    assert r is not None and r.mode == "track"
+                    e = r.px - px
+>                   assert abs(e @ u) < 0.75 and abs(e @ np.array([-u[1], u[0]])) < 0.5, (radius, smear_px, xy, seed, e)
+E                   AssertionError: (20.0, 12.0, (30.0, -20.0), 0, array([-3.09918244,  1.7427071 ]))
+E                   assert (np.float64(3.5418752233010924) < 0.75)
+E                    +  where np.float64(3.5418752233010924) = abs((array([-3.09918244,  1.7427071 ]) @ array([ 0.82534128, -0.56463419])))
+
+tests/test_vision_detect.py:204: AssertionError
+______ test_a_smeared_ball_is_read_in_the_middle_of_its_smear[12.0-21.34] ______
+
+cam = <hw.camera.Camera object at 0x7f20a07e2270>, radius = 21.34
+smear_px = 12.0
+
+    @pytest.mark.parametrize("radius", [33.5, 20.0, 21.34])  # tennis, ping-pong, golf
+    @pytest.mark.parametrize("smear_px", [12.0, 20.0])
+    def test_a_smeared_ball_is_read_in_the_middle_of_its_smear(cam, radius, smear_px):
+        """#2063: at 12-20 px of smear the outline fit took either side of the smear (about 1 mm ahead or behind, by
+        the picture's noise); told how far the ball moves over the exposure, it reads the middle, and stands the
+        smear being 20 % and 10 deg wrong."""
+        expo = 0.004  # the REAL ball profile's exposure
+        im = synth.Imaging(
+            markers=False,
+            glare=False,
+            ball_albedo=0.6,
+            ambient=0.95,
+            read_noise=CAMERA_NOISE,
+            shot_gain=0.0,
+            sharpen=1.05,
+            exposure=expo,
+        )
+        det = Detector(DetectorSpec(**ball_gate(cam, radius)), cam.f, (cam.cx, cam.cy))
+        dirw = cam.right * np.cos(0.6) + cam.up * np.sin(0.6)
+        turn = np.radians(10.0)
+        wrong = 1.2 * np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
+        for xy in ((30.0, -20.0), (-60.0, 40.0)):
+            R, x, ball = scene(cam, Case(xy, radius))
+            px, d = synth.truth(cam, R, ball, radius)
+            v = dirw * (smear_px / expo / (d / (2 * radius)))
+            sv = cam.project(ball + v * expo / 2, R) - cam.project(ball - v * expo / 2, R)
+            u = sv / np.hypot(*sv)
+            for seed in range(4):
+                img = synth.render(cam, R, x, ball, radius, im, np.random.default_rng(seed), velocity=v)
+                for given in (sv, wrong @ sv):
+                    r = det.detect(img, (px[0] + 0.7, px[1] - 0.7, d, float(given[0]), float(given[1])))
+                    assert r is not None and r.mode == "track"
+                    e = r.px - px
+>                   assert abs(e @ u) < 0.75 and abs(e @ np.array([-u[1], u[0]])) < 0.5, (radius, smear_px, xy, seed, e)
+E                   AssertionError: (21.34, 12.0, (30.0, -20.0), 0, array([-3.19299968,  2.26454411]))
+E                   assert (np.float64(3.9139534953863655) < 0.75)
+E                    +  where np.float64(3.9139534953863655) = abs((array([-3.19299968,  2.26454411]) @ array([ 0.82534115, -0.56463439])))
+
+tests/test_vision_detect.py:204: AssertionError
+______ test_a_smeared_ball_is_read_in_the_middle_of_its_smear[20.0-33.5] _______
+
+cam = <hw.camera.Camera object at 0x7f20a07e2270>, radius = 33.5
+smear_px = 20.0
+
+    @pytest.mark.parametrize("radius", [33.5, 20.0, 21.34])  # tennis, ping-pong, golf
+    @pytest.mark.parametrize("smear_px", [12.0, 20.0])
+    def test_a_smeared_ball_is_read_in_the_middle_of_its_smear(cam, radius, smear_px):
+        """#2063: at 12-20 px of smear the outline fit took either side of the smear (about 1 mm ahead or behind, by
+        the picture's noise); told how far the ball moves over the exposure, it reads the middle, and stands the
+        smear being 20 % and 10 deg wrong."""
+        expo = 0.004  # the REAL ball profile's exposure
+        im = synth.Imaging(
+            markers=False,
+            glare=False,
+            ball_albedo=0.6,
+            ambient=0.95,
+            read_noise=CAMERA_NOISE,
+            shot_gain=0.0,
+            sharpen=1.05,
+            exposure=expo,
+        )
+        det = Detector(DetectorSpec(**ball_gate(cam, radius)), cam.f, (cam.cx, cam.cy))
+        dirw = cam.right * np.cos(0.6) + cam.up * np.sin(0.6)
+        turn = np.radians(10.0)
+        wrong = 1.2 * np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
+        for xy in ((30.0, -20.0), (-60.0, 40.0)):
+            R, x, ball = scene(cam, Case(xy, radius))
+            px, d = synth.truth(cam, R, ball, radius)
+            v = dirw * (smear_px / expo / (d / (2 * radius)))
+            sv = cam.project(ball + v * expo / 2, R) - cam.project(ball - v * expo / 2, R)
+            u = sv / np.hypot(*sv)
+            for seed in range(4):
+                img = synth.render(cam, R, x, ball, radius, im, np.random.default_rng(seed), velocity=v)
+                for given in (sv, wrong @ sv):
+                    r = det.detect(img, (px[0] + 0.7, px[1] - 0.7, d, float(given[0]), float(given[1])))
+                    assert r is not None and r.mode == "track"
+                    e = r.px - px
+>                   assert abs(e @ u) < 0.75 and abs(e @ np.array([-u[1], u[0]])) < 0.5, (radius, smear_px, xy, seed, e)
+E                   AssertionError: (33.5, 20.0, (30.0, -20.0), 0, array([-6.65910747,  3.95722047]))
+E                   assert (np.float64(7.7304172402474425) < 0.75)
+E                    +  where np.float64(7.7304172402474425) = abs((array([-6.65910747,  3.95722047]) @ array([ 0.82534011, -0.56463591])))
+
+tests/test_vision_detect.py:204: AssertionError
+______ test_a_smeared_ball_is_read_in_the_middle_of_its_smear[20.0-20.0] _______
+
+cam = <hw.camera.Camera object at 0x7f20a07e2270>, radius = 20.0
+smear_px = 20.0
+
+    @pytest.mark.parametrize("radius", [33.5, 20.0, 21.34])  # tennis, ping-pong, golf
+    @pytest.mark.parametrize("smear_px", [12.0, 20.0])
+    def test_a_smeared_ball_is_read_in_the_middle_of_its_smear(cam, radius, smear_px):
+        """#2063: at 12-20 px of smear the outline fit took either side of the smear (about 1 mm ahead or behind, by
+        the picture's noise); told how far the ball moves over the exposure, it reads the middle, and stands the
+        smear being 20 % and 10 deg wrong."""
+        expo = 0.004  # the REAL ball profile's exposure
+        im = synth.Imaging(
+            markers=False,
+            glare=False,
+            ball_albedo=0.6,
+            ambient=0.95,
+            read_noise=CAMERA_NOISE,
+            shot_gain=0.0,
+            sharpen=1.05,
+            exposure=expo,
+        )
+        det = Detector(DetectorSpec(**ball_gate(cam, radius)), cam.f, (cam.cx, cam.cy))
+        dirw = cam.right * np.cos(0.6) + cam.up * np.sin(0.6)
+        turn = np.radians(10.0)
+        wrong = 1.2 * np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
+        for xy in ((30.0, -20.0), (-60.0, 40.0)):
+            R, x, ball = scene(cam, Case(xy, radius))
+            px, d = synth.truth(cam, R, ball, radius)
+            v = dirw * (smear_px / expo / (d / (2 * radius)))
+            sv = cam.project(ball + v * expo / 2, R) - cam.project(ball - v * expo / 2, R)
+            u = sv / np.hypot(*sv)
+            for seed in range(4):
+                img = synth.render(cam, R, x, ball, radius, im, np.random.default_rng(seed), velocity=v)
+                for given in (sv, wrong @ sv):
+                    r = det.detect(img, (px[0] + 0.7, px[1] - 0.7, d, float(given[0]), float(given[1])))
+                    assert r is not None and r.mode == "track"
+                    e = r.px - px
+>                   assert abs(e @ u) < 0.75 and abs(e @ np.array([-u[1], u[0]])) < 0.5, (radius, smear_px, xy, seed, e)
+E                   AssertionError: (20.0, 20.0, (30.0, -20.0), 2, array([-4.09561321,  2.99076896]))
+E                   assert (np.float64(5.068969072084335) < 0.75)
+E                    +  where np.float64(5.068969072084335) = abs((array([-4.09561321,  2.99076896]) @ array([ 0.82534128, -0.56463419])))
+
+tests/test_vision_detect.py:204: AssertionError
+______ test_a_smeared_ball_is_read_in_the_middle_of_its_smear[20.0-21.34] ______
+
+cam = <hw.camera.Camera object at 0x7f20a07e2270>, radius = 21.34
+smear_px = 20.0
+
+    @pytest.mark.parametrize("radius", [33.5, 20.0, 21.34])  # tennis, ping-pong, golf
+    @pytest.mark.parametrize("smear_px", [12.0, 20.0])
+    def test_a_smeared_ball_is_read_in_the_middle_of_its_smear(cam, radius, smear_px):
+        """#2063: at 12-20 px of smear the outline fit took either side of the smear (about 1 mm ahead or behind, by
+        the picture's noise); told how far the ball moves over the exposure, it reads the middle, and stands the
+        smear being 20 % and 10 deg wrong."""
+        expo = 0.004  # the REAL ball profile's exposure
+        im = synth.Imaging(
+            markers=False,
+            glare=False,
+            ball_albedo=0.6,
+            ambient=0.95,
+            read_noise=CAMERA_NOISE,
+            shot_gain=0.0,
+            sharpen=1.05,
+            exposure=expo,
+        )
+        det = Detector(DetectorSpec(**ball_gate(cam, radius)), cam.f, (cam.cx, cam.cy))
+        dirw = cam.right * np.cos(0.6) + cam.up * np.sin(0.6)
+        turn = np.radians(10.0)
+        wrong = 1.2 * np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
+        for xy in ((30.0, -20.0), (-60.0, 40.0)):
+            R, x, ball = scene(cam, Case(xy, radius))
+            px, d = synth.truth(cam, R, ball, radius)
+            v = dirw * (smear_px / expo / (d / (2 * radius)))
+            sv = cam.project(ball + v * expo / 2, R) - cam.project(ball - v * expo / 2, R)
+            u = sv / np.hypot(*sv)
+            for seed in range(4):
+                img = synth.render(cam, R, x, ball, radius, im, np.random.default_rng(seed), velocity=v)
+                for given in (sv, wrong @ sv):
+                    r = det.detect(img, (px[0] + 0.7, px[1] - 0.7, d, float(given[0]), float(given[1])))
+                    assert r is not None and r.mode == "track"
+                    e = r.px - px
+>                   assert abs(e @ u) < 0.75 and abs(e @ np.array([-u[1], u[0]])) < 0.5, (radius, smear_px, xy, seed, e)
+E                   AssertionError: (21.34, 20.0, (30.0, -20.0), 0, array([-4.03204652,  3.01552802]))
+E                   assert (np.float64(5.030484715957612) < 0.75)
+E                    +  where np.float64(5.030484715957612) = abs((array([-4.03204652,  3.01552802]) @ array([ 0.82534115, -0.56463439])))
+
+tests/test_vision_detect.py:204: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[12.0-33.5]
+FAILED tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[12.0-20.0]
+FAILED tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[12.0-21.34]
+FAILED tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[20.0-33.5]
+FAILED tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[20.0-20.0]
+FAILED tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[20.0-21.34]
+6 failed, 29 deselected in 5.25s
