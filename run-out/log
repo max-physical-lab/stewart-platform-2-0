@@ -1,0 +1,8 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warningwarning::  The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+hand 0 811 {'near-new': 5.9, 'near-old': 5.68, 'far-new': 5.61, 'far-old': 5.38, 'search-new': 9.51, 'search-old': 9.36}
+rail 0 818 {'near-new': 6.34, 'near-old': 6.15, 'far-new': 5.96, 'far-old': 5.77, 'search-new': 10.44, 'search-old': 10.26}
+leg 0 818 {'near-new': 6.28, 'near-old': 6.08, 'far-new': 5.92, 'far-old': 5.67, 'search-new': 9.14, 'search-old': 8.89}
+motion 0 90 {'near-new': 6.93, 'near-old': 6.69, 'far-new': 6.4, 'far-old': 5.89, 'search-new': 11.1, 'search-old': 10.84}
