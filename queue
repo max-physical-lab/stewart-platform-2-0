@@ -81,7 +81,6 @@ bf-tests3 cmd ball-flip bf-tests3 export SP2_NO_JOBDESK='cloud session: no jobde
 bf-lint3 cmd ball-flip bf-lint3 npm run lint
 ipc1-lint cmd ipc-class ipc1-lint npm run lint
 ipc2-lint cmd ipc-class ipc2-lint npm run lint
-ipc2-t cmd ipc-class ipc2-t uv run pytest -q -p no:cacheprovider -m "not timing" tests/test_rtclient_conn.py tests/test_rtclient_e2e.py tests/test_threadqos_role.py tests/test_lowthread.py
 gflint1 cmd go-not-refused gflint1 npm run lint
 gfpage1 cmd cloud/go-refused-page gfpage1 sh rr/page.sh midway sent1 end end1 none
 gftest1 cmd go-not-refused gftest1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/node-test.sh tests/*.test.mjs > $OUT/node.txt 2>&1; echo node $? > $OUT/rc.txt; printf '%s\n' tests/test_affected.py tests/test_codemap_zones.py tests/test_envvars.py tests/test_frame_builders.py tests/test_g474c_admit.py tests/test_legs_retired.py tests/test_page_contract.py tests/test_plan_ids.py tests/test_pose_sot.py tests/test_python_runner_retired.py tests/test_regression_test_check.py tests/test_removed_keys.py tests/test_repo_rules.py tests/test_single_source.py tests/test_skip_rules.py tests/test_vendor_three.py tests/test_wallclock_rules.py tests/test_web_draw_bound.py | xargs -P4 -I{} sh -c 'sh tools/test-one.sh {} > $OUT/$(basename {}).txt 2>&1; echo {} $? >> $OUT/rc.txt'; cat $OUT/rc.txt
