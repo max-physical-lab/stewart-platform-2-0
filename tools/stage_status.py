@@ -1,6 +1,6 @@
 """A stage's status file: the record of one pipeline run or one `exec` job and each of its stages, rewritten atomically every tick by
 tools/stages.py (design/out/stages/<pipeline>/status.json, design/out/stages/jobs/<job>/status.json). Read by tools/stage_pump.py
-(the groups a dead runner left) and tools/estimate_history.py (backfill).
+(the groups a dead runner left).
 """
 
 from __future__ import annotations
@@ -12,7 +12,6 @@ from pathlib import Path
 
 from core import durable
 from jobreg import _now  # beside this file: tools/ is not a package (tools/stages.py puts it on the path)
-import estimate_history
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -34,7 +33,6 @@ class Status:
             "pid": os.getpid(),
             "state": "running",
             "started": _now(),
-            "under_test": estimate_history.in_test_run(),  # read by the backfill: a test's own stage is not history (#320)
             **provenance(cwd),
             "stages": [
                 {"n": i + 1, "cmd": c, "state": "pending", "log": f"{i + 1:02d}-{_slug(c)}.log"}
