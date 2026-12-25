@@ -787,3 +787,15 @@ fblint3 cmd fast-ball fblint3 npm run lint
 fbdetect3 cmd fast-ball fbdetect3 export SP2_NO_JOBDESK="fb cloud"; sh tools/test-one.sh tests/test_vision_detect.py
 fbsensor3 cmd fast-ball fbsensor3 export SP2_NO_JOBDESK="fb cloud"; sh tools/test-one.sh tests/test_vision_sensor.py
 fbapplied3 cmd fast-ball fbapplied3 export SP2_NO_JOBDESK="fb cloud"; sh tools/test-one.sh tests/test_applied.py
+er2071 cmd end-rest er2071 uv run python -m evals.balltests G1 --seeds 0-29 --truth tennis -j 4
+er2071 cmd end-rest er2071 uv run python -m evals.balltests G1 --seeds 0-29 --truth rand -j 4
+er2071 cmd end-rest er2071 uv run python -m evals.balltests G2 --seeds 0-29 --truth tennis -j 4
+er2071 cmd end-rest er2071 uv run python -m evals.balltests G2 --seeds 0-29 --truth rand -j 4
+er2071 cmd end-rest er2071 uv run python -m evals.balltests G3 --seeds 0-29 --truth tennis -j 4
+er2071 cmd end-rest er2071 uv run python -m evals.balltests G3 --seeds 0-29 --truth rand -j 4
+er2071 cmd end-rest er2071 uv run python -m evals.balltests G4 --seeds 0-29 --truth tennis -j 4
+er2071 cmd end-rest er2071 uv run python -m evals.balltests G4 --seeds 0-29 --truth rand -j 4
+er2071 cmd end-rest er2071 uv run python -m evals.balltests G5 --seeds 0-29 --truth tennis -j 4
+er2071 cmd end-rest er2071 uv run python -m evals.balltests G5 --seeds 0-29 --truth rand -j 4
+er2071 cmd end-rest er2071 uv run python -m evals.balltests G6 --seeds 0-29 --truth tennis -j 4
+er2071 cmd end-rest er2071 uv run python -m evals.balltests G6 --seeds 0-29 --truth rand -j 4
