@@ -15,6 +15,8 @@ sys.path.insert(0, ".")
 from evals.agentbench.hub import Hub  # noqa: E402
 from evals.servedbalance import free_port, read, told  # noqa: E402
 from host.base.rigdata import PARK_POSE  # noqa: E402
+from host.client.api import Client  # noqa: E402
+from host.client.trials import run_trial  # noqa: E402
 from host.served.runbundle import tape_file  # noqa: E402
 from host.tapes.runlog import RunLog  # noqa: E402
 
@@ -113,15 +115,19 @@ def late(code: str, cases: list[str]) -> list[dict]:
         with CodeHub(code, "--truth-ball", ball) as hub:
             ready(hub)
             name, seen = f"ct2-late{n}", []
-            run = ThreadPoolExecutor(1).submit(hub.cli, "mode", "balance", "--secs", "20", "--record", name, timeout=400)
-            while not run.done():
-                st = hub.state()
-                seen.append([st.get("mode"), st.get("pose")])
-                if "balance" in str(st.get("mode")) and st["pose"][2] < 60:
-                    time.sleep(2)
-                    told(hub, "sim", "place", f"xy={xy}")
-                    break
-            said = run.result()
+            cl = Client(f"http://127.0.0.1:{hub.port}")
+            cl.claim()
+            run = ThreadPoolExecutor(1).submit(run_trial, cl, {"type": "mode", "mode": "balance", "secs": 20.0, "record": name}, 60.0)
+            cl.wait_for(lambda f: f["host"]["mode"] == "balance" and f["host"]["pose"][2] < 40, 120.0)
+            time.sleep(2)
+            cl.command({"type": "sim", "action": "place", "xy": [float(v) for v in xy.split(",")]})
+            said = {}
+            try:
+                seen.append(run.result(300)["trial"].get("ended"))
+            except Exception as e:  # (a trial that did not pass: its tape is read all the same)
+                said = {"error": f"{type(e).__name__}: {e}"}
+                seen.append(said["error"][:300])
+            cl.close()
             got = lines(hub, 0)
             row = {"code": code, "run": name, "case": case, "into_cone": sum(x == "CT2 in the cone" for x in got), "out_of_cone": [x for x in got if "aimed at" in x], "polls": seen[-2:]}
             file = tape_file(name, hub.state_dir / "tapes")
