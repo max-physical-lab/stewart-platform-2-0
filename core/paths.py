@@ -75,7 +75,7 @@ def out_dir(*parts: str) -> Path:
 
 
 def imu_dir(name: str) -> Path:
-    """One plate-IMU campaign's folder (host/analysis/imurec.py records it; imuana and camtrack read it): state_dir()/imu/<name>."""
+    """One plate-IMU campaign's folder (host/analysis/imurec.py records it; imuana reads it): state_dir()/imu/<name>."""
     return out_dir("imu", name)
 
 

@@ -142,7 +142,7 @@ def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monke
 
 def test_the_host_frame_reads_add_the_tapes_trim(tmp_path):
     """The hub's crank angles are the reads plus its trim (host/session/host.py tick): RunLog.host_reads gives them from the tape's end trim,
-    the frame the analyses (camtrack, imuana) compare with the hub's (12-05 follow-1205c: without it the camera read 3-11° off per leg, the trim)."""
+    the frame the analysis (imuana) compares with the hub's (12-05 follow-1205c: without it the camera read 3-11° off per leg, the trim)."""
     run = make_run()
     trim = np.radians([5.7, -3.2, -2.5, 10.9, 9.6, 3.4])
     back = RunLog.from_tape(write_run(tmp_path / "r.tape.mcap", HDR, run, trim=trim, loop=None, ended="done"))

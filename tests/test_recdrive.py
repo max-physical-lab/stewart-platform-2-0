@@ -1,4 +1,4 @@
-"""host/analysis/recdrive.py go, still and release: a move is over when the client says the plate arrived, and one that ended short stops the
+"""host/analysis/recdrive.py go and still: a move is over when the client says the plate arrived, and one that ended short stops the
 recorder; a `cal.vision.still` refused while the hub's own zero check holds the vision thread ("busy (zerocheck)")
 is asked again; any other refusal is not (12-05: c1205e stopped at its first hold on it)."""
 
@@ -50,33 +50,6 @@ def test_busy_past_the_bound_raises(monkeypatch):
     with pytest.raises(Refused):
         recdrive.still(c, 24)
     assert c.asks < 1000
-
-
-class _Power:
-    def __init__(self, refusals: list[str]):
-        self.refusals, self.calls = list(refusals), 0
-
-    def power(self, action: str, timeout: float) -> None:
-        self.calls += 1
-        if self.refusals:
-            raise Refused(self.refusals.pop(0))
-
-
-def test_a_release_refused_for_a_late_read_is_asked_again(monkeypatch):
-    monkeypatch.setattr(recdrive.time, "sleep", lambda s: None)
-    c = _Power(["release: legs [2] have not answered a position read for 100 ms: not known to be at rest"] * 2)
-    recdrive.release(c)
-    assert c.calls == 3
-
-
-def test_a_release_refused_otherwise_raises_and_the_late_read_gives_up(monkeypatch):
-    monkeypatch.setattr(recdrive.time, "sleep", lambda s: None)
-    with pytest.raises(Refused):
-        recdrive.release(_Power(["release: the platform is moving (stop, let it come to rest)"]))
-    c = _Power(["...: not known to be at rest"] * 99)
-    with pytest.raises(Refused):
-        recdrive.release(c)
-    assert c.calls == recdrive.RELEASE_TRIES
 
 
 class _Mover:
@@ -144,10 +117,6 @@ def test_each_retry_is_said_once_with_its_refusal_and_try_count(monkeypatch):
     recdrive.still(_Client(["busy (zerocheck): wait for it"] * 2), 24, log=said.append)
     assert [json.loads(line)["try"] for line in said] == [1, 2]
     assert all("busy (zerocheck)" in line for line in said)
-    said.clear()
-    recdrive.release(_Power(["release: legs [2] not known to be at rest"] * 2), log=said.append)
-    assert [json.loads(line)["try"] for line in said] == [1, 2]
-    assert all("not known to be at rest" in line for line in said)
 
 
 def test_a_retry_surfaces_on_stderr_when_no_log_is_given(monkeypatch, capsys):

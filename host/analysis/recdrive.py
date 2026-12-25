@@ -1,5 +1,5 @@
-"""How a recorder drives the hub as a client (host/client): a certified Go that returns when the plate is there, a camd still, the drives' state
-and release. Used by host/analysis/imurec.py, e5rec.py and currentsweep.py. Arrival is the client's own rule (host/client/api.py finish_move):
+"""How a recorder drives the hub as a client (host/client): a certified Go that returns when the plate is there, a camd still and the
+drives' state. Used by host/analysis/imurec.py. Arrival is the client's own rule (host/client/api.py finish_move):
 no recorder judges it for itself."""
 
 from __future__ import annotations
@@ -81,25 +81,6 @@ def still(c, frames: int = FRAMES, *, log: Callable[[str], None] | None = None) 
             tries += 1
             say(json.dumps({"recdrive": "still", "refused": str(e)[:200], "try": tries}))
             time.sleep(0.5)
-
-
-RELEASE_TRIES = 5  # a release the G474 refused for a leg whose last position read is past its 100 ms (a skipped read: leg 2 skips ~4/s on a
-# loaded bus, 12-05 e5-1205 stopped at pose 0 on it): asked again, 0.2 s apart; the G474 itself asks again for unknown legs
-
-
-def release(c, *, log: Callable[[str], None] | None = None) -> None:
-    """`power release`, asked again while the refusal is only a leg's late position read (`not known to be at rest`), each retry said
-    once (`log`, else stderr) with the refusal and its try count."""
-    say = _said(log)
-    for k in range(RELEASE_TRIES):
-        try:
-            c.power("release", timeout=20)
-            return
-        except Refused as e:
-            if "not known to be at rest" not in str(e) or k == RELEASE_TRIES - 1:
-                raise
-            say(json.dumps({"recdrive": "release", "refused": str(e)[:200], "try": k + 1, "tries": RELEASE_TRIES}))
-            time.sleep(0.2)
 
 
 def power_block(c) -> dict:

@@ -6,16 +6,12 @@ once the delay is removed. A run slower than `min_peak` (MIN_PEAK) deg/s has no 
 
 The rest of a run's statistics live here too: which ticks a statistic counts (`ticks`, the one selector: a caller names it),
 the executed path (`command`), the identity of a run's command (`identity`: its label and its root through replays), the drop
-accounting (`lossy`), and the gap table and its ledger. Nothing here imports a simulator."""
+accounting (`lossy`). Nothing here imports a simulator."""
 
-import datetime
-import json
-import os
 from collections.abc import Callable
 
 import numpy as np
 
-from core import paths
 from host.tapes import tape
 from host.tapes.tape import REPLAY_DT, TapeFile
 
@@ -184,96 +180,3 @@ def lossy(rec: TapeFile) -> bool | None:
     if end.get("write_error") or (end.get("dropped") or 0) > 0:
         return True
     return None if end.get("dropped") is None else False
-
-
-def name(path: str) -> str:
-    return os.path.basename(path).removesuffix(".gz").removesuffix(".jsonl")
-
-
-def _vals(st: dict) -> list[float | None] | None:
-    """[peak, delay ms, spread of the per-leg delays, rms, max, bias]; None: a run too slow for a delay."""
-    if st.get("slow"):
-        return None
-    d = [
-        x for x in (st.get("delay_leg_ms") or []) if x is not None
-    ]  # a shadow window keeps no per-leg delays; a leg left out has none
-    return [st["peak"], st["delay_ms"], (max(d) - min(d)) if d else None, st["rms"], st["max"], st["bias"]]
-
-
-HEAD = (
-    f"{'run':34s}{'machine':>12s}{'peak':>6s}{'delay ms':>10s}{'spread':>8s}{'rms deg':>9s}{'max deg':>9s}{'bias':>8s}"
-)
-
-
-def table(runs: list[tuple[str, str, dict]]) -> list[str]:
-    """Lines of the table for (name, machine, stat) of each run, then the difference of each other run from the first."""
-    out = [HEAD]
-    first = _vals(runs[0][2])
-    for k, (nm, machine, st) in enumerate(runs):
-        v = _vals(st)
-        if v is None:
-            out.append(f"{nm:34s}{machine:>12s}   (too slow: no delay)")
-            continue
-        cells = [
-            _cell(v[0], 6, 0),
-            _cell(v[1], 10, 2),
-            _cell(v[2], 8, 2),
-            _cell(v[3], 9, 3),
-            _cell(v[4], 9, 3),
-            _cell(v[5], 8, 3),
-        ]
-        out.append(f"{nm:34s}{machine:>12s}{''.join(cells)}")
-        if k and first is not None:
-            d = [None if a is None or b is None else a - b for a, b in zip(v, first, strict=True)]
-            dc = [
-                _cell(d[0], 6, 0, "+"),
-                _cell(d[1], 10, 2, "+"),
-                _cell(d[2], 8, 2, "+"),
-                _cell(d[3], 9, 3, "+"),
-                _cell(d[4], 9, 3, "+"),
-                _cell(d[5], 8, 3, "+"),
-            ]
-            out.append(f"{'  vs ' + runs[0][0][:28]:34s}{'':>12s}{''.join(dc)}")
-    return out
-
-
-def ledger_path() -> str:
-    """The gap ledger's file: <state>/legs-ledger.jsonl (core/paths.py)."""
-    return str(paths.state_dir() / "legs-ledger.jsonl")
-
-
-def ledger_row(rec: TapeFile, st: dict) -> dict:
-    """One ledger row of a run: its date, name, machine, firmware, command identity, drop accounting and stat."""
-    wall = rec.header.get("wall")
-    date = datetime.datetime.fromtimestamp(wall, datetime.UTC).isoformat(timespec="seconds") if wall else None
-    ident = identity(rec)
-    return {
-        "date": date,
-        "run": name(rec.path),
-        "machine": rec.header.get("machine"),
-        "fw": rec.header.get("fw"),
-        "cmd_sha1": ident["cmd_sha1"],
-        "cmd_root": ident["cmd_root"],
-        "lossy": lossy(rec),
-        "stat": st,
-    }
-
-
-def append_ledger(path: str, rows: list[dict]) -> list[dict]:
-    """Append the rows whose run is not in the ledger yet; returns those appended."""
-    seen = set()
-    if os.path.exists(path):
-        with open(path) as f:
-            seen = {json.loads(ln)["run"] for ln in f if ln.strip()}
-    new = [r for r in rows if r["run"] not in seen]
-    if new:
-        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        with open(path, "a") as f:
-            for r in new:
-                f.write(json.dumps(r) + "\n")
-    return new
-
-
-def _cell(x: float | None, width: int, prec: int, sign: str = "") -> str:
-    """One column: a number in `width` characters with `prec` decimals (`sign` "+" for a difference), `-` for a missing one."""
-    return f"{'-':>{width}}" if x is None else f"{x:{sign}{width}.{prec}f}"

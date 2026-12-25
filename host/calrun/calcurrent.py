@@ -5,7 +5,7 @@ Enable after boots the drives with it (0x83, RAM only: a drive's flash is never 
 machine's writer; the store write outside it; the adoption and the CONFIG published under that lock after the Stop check (`stops.commit`). A
 Stop that came during the write rolls the file's current back and refuses the command.
 
-A trial (`trial: true`, the platform rig; host/analysis/currentsweep.py) is published and never written: the file keeps the operator's
+A trial (`trial: true`, the platform rig) is published and never written: the file keeps the operator's
 current, so a restarted hub has it back, and so does the trial's end (`end: true`, or its page no longer leading: host/served/realhold.py,
 which first releases the drives once no motion runs) once the G474 is off. The drives' own 0x83 is read back and written by the G474 at each boot; a refused write faults the board."""
 

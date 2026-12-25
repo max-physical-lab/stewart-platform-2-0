@@ -1,6 +1,6 @@
 """host/tapes/tapestat.py is the one home of a run's statistics and command identity. On a leg-bench run
-(tests/fixtures/legs_realrun.jsonl.gz) it gives, bit for bit, what host/tapes/tapestat.py gave before the move (3cb331ce), and the gap
-table of it is unchanged. (The file's own stat line is the engine's, computed on its in-memory ticks before they were rounded into the
+(tests/fixtures/legs_realrun.jsonl.gz) it gives, bit for bit, what host/tapes/tapestat.py gave before the move (3cb331ce).
+(The file's own stat line is the engine's, computed on its in-memory ticks before they were rounded into the
 file: it differs in the 6th digit and is not the reference.)"""
 
 from pathlib import Path
@@ -10,7 +10,6 @@ import pytest
 
 from host.tapes import tape, tapestat
 from host.tapes import tapestat as runstat
-from host.analysis import gap
 from host.tapes.tape import TapeFile
 
 RUN = Path(__file__).resolve().parent / "fixtures/legs_realrun.jsonl.gz"
@@ -41,12 +40,6 @@ GOLDEN = {
     "bias": 0.048290843148161545,
     "unread_leg": [0, 0, 0, 0, 0, 0],
 }
-GAP_GOLDEN = [
-    "run                                    machine  peak  delay ms  spread  rms deg  max deg    bias",
-    "a                                         real    96     12.60    0.80    0.129    0.750   0.048",
-    "b                                          emu    96     12.60    0.80    0.129    0.750   0.048",
-    "  vs a                                            +0     +0.00   +0.00   +0.000   +0.000  +0.000",
-]
 
 
 def _rec(ticks, header=None, end=None, path="x.jsonl") -> TapeFile:
@@ -90,11 +83,6 @@ def test_min_peak_is_a_parameter_with_the_old_default():
     )  # the run gate; the per-leg gate is its own test
 
 
-def test_gap_table_is_unchanged():
-    s = tapestat.stat_of(tape.read(str(RUN)))
-    assert tapestat.table([("a", "real", s), ("b", "emu", s)]) == GAP_GOLDEN
-
-
 def test_command_keeps_final_sample():
     n = 37
     traj = np.stack([16 + np.sin(np.arange(n) * 0.3) * (k + 1) for k in range(6)], 1)
@@ -127,36 +115,11 @@ def test_replay_label_is_hash_of_sent_bytes_with_root():
     assert tapestat.identity(twice)["cmd_root"] == "b" * 40  # a replay keeps the root it came from
 
 
-def test_gap_same_root_no_warning_different_root_warns():
-    a = _rec(_run_ticks(40), header={"cmd_sha1": "a" * 40}, path="a.jsonl")
-    same = _rec(_run_ticks(40), header={"replay_of": "a" * 40}, path="b.jsonl")
-    other = _rec(_run_ticks(40), header={"cmd_sha1": "d" * 40}, path="c.jsonl")
-    assert gap.root_warning([a, same]) is None
-    warn = gap.root_warning([a, other])
-    assert warn is not None and "c" in warn and "cmd_root differs" in warn
-
-
 def test_lossy_none_for_tape0_true_for_dropped():
     assert tapestat.lossy(_rec([], end={})) is None  # tape/0: its drops are not said
     assert tapestat.lossy(_rec([], end={"dropped": 0})) is False
     assert tapestat.lossy(_rec([], end={"dropped": 2})) is True
     assert tapestat.lossy(_rec([], end={"dropped": 0, "write_error": "OSError()"})) is True
-    assert gap.drop_notes([_rec([], end={"dropped": 2}, path="x.jsonl")]) == [
-        "NOTE: x: lossy (lines dropped or a write failed: its stat may be off)"
-    ]
-
-
-def test_ledger_appends_each_run_once(tmp_path):
-    rec = _rec(
-        _run_ticks(40),
-        header={"cmd_sha1": "e" * 40, "wall": 1.0, "machine": "emu"},
-        end={"dropped": 0},
-        path="r1.jsonl",
-    )
-    row = tapestat.ledger_row(rec, {"slow": True, "n": 40})
-    assert row["run"] == "r1" and row["cmd_root"] == "e" * 40 and row["lossy"] is False and row["machine"] == "emu"
-    led = str(tmp_path / "led.jsonl")
-    assert len(tapestat.append_ledger(led, [row])) == 1 and tapestat.append_ledger(led, [row]) == []
 
 
 def test_a_tick_time_that_is_not_finite_raises_and_is_not_called_slow():

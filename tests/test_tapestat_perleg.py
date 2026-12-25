@@ -52,10 +52,3 @@ def test_no_leg_fast_enough_is_no_delay_with_a_reason():
     )
     assert s["slow"] is True and s["delay_ms"] is None and s["delay_legs"] == []
     assert "no leg moves" in s["delay_reason"]
-
-
-def test_the_table_prints_a_run_with_legs_left_out():
-    _, t, cmd, rd, _ = _run()
-    rows = [("roll+", "emu", tapestat.stat(t, cmd, rd))]
-    lines = tapestat.table(rows)
-    assert len(lines) == 2 and "12.05" in lines[1] and "0.50" in lines[1]  # the spread is over the two legs that count
