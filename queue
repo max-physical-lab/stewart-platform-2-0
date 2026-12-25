@@ -313,3 +313,4 @@ be1 cmd ball-env be-test sh tools/test-one.sh tests/test_ballenv.py
 be2 cmd ball-env be-lint npm run lint
 be3 cmd ball-env be-prof uv run python -m evals.ballenv G1 --seed 0 --episode-s 12 --profile
 be4 cmd ball-env be-test2 sh tools/test-one.sh tests/test_ballenv.py
+be5 cmd ball-env be-lint2 npm run lint
