@@ -12,7 +12,7 @@ from host.base.worker import CallFuture
 from host.rules.excite import home as stream_home
 from host.served import realmodes, realscripts
 from host.served.livestate import TrialState
-from tests.livestub import LeaseStub, live_stub, session_stub
+from tests.livestub import LeaseStub, host_stub, live_stub, session_stub
 from host.session.modegate import Snapshot
 from host.served.realmodes import Plan, Request
 
@@ -93,7 +93,7 @@ def work_of(record_frames: list, live_ref: dict):
 def live_of(monkeypatch, frames, worker):
     s = session_stub(
         require_on=lambda *a, **k: None,
-        host=SimpleNamespace(mode=None, setpoint=np.zeros(6)),
+        host=host_stub(),
         ready=lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None),
         way_home=lambda plan=None: plan(np.zeros(6), stream_home(), 800.0) if plan else PLAN,
     )
@@ -109,24 +109,22 @@ def live_of(monkeypatch, frames, worker):
 
     live.stops = stops_for(live)
     monkeypatch.setattr(realscripts.certify, "planner", lambda sig: worker)
-    monkeypatch.setattr(
-        realscripts.zerogate, "drive_gate", lambda live, installing=False, action="move", rate_deg_s=None: None
-    )
+    monkeypatch.setattr(realscripts.zerogate, "drive_gate", lambda *a, **k: None)
     monkeypatch.setattr(realscripts, "ScriptRun", type("ScriptRun", (), {"__init__": lambda self, *a, **k: None}))
     worker.work = work_of(frames, ref)
     return live, ref
 
 
 def balance_live(monkeypatch, frames: list):
-    """A stub hub whose Balance start runs through realmodes.start with a worker that plans the way home: (live, worker)."""
+    """A stub hub whose Balance start runs through realmodes.start with a worker that plans the way home: (live, worker). The mode built is a stand-in; it
+    takes the machine as the product starts any mode (RealLive.drive)."""
     worker = FakeWorker({})
     live, ref = live_of(monkeypatch, frames, worker)
     worker.work = work_of(frames, ref)
     s = live.session
     s.ready = lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None)
     s.require_on = lambda *a, **k: None
-    s.host.mode = None
-    p = Plan(Request("balance", 20.0, 1.0, None, "home"), "s", 1.0)
+    p = Plan(Request("balance", 20.0, 1.0, None, "home"), "S1", 1.0)
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: Snapshot(kind="emu", sig="sig"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
@@ -134,10 +132,9 @@ def balance_live(monkeypatch, frames: list):
     import host.session.automodes as automodes
 
     monkeypatch.setattr(modectx, "from_real", lambda live, scale, ctl=None: CTX)
-    monkeypatch.setattr(automodes, "build", lambda ctx, mode, way: ("built", way))
+    monkeypatch.setattr(automodes, "build", lambda ctx, mode, way: SimpleNamespace(label="balance", way=way))
     monkeypatch.setattr(automodes, "rebase", lambda mode, t: None)
-    live.start_trial = lambda *a, **k: None
+    del live.drive
     live.lease = LeaseStub(holder="page")  # (the page that sent the start)
-    s.runner.lock = threading.Lock()
     s.log = SimpleNamespace(add=lambda *a, **k: None)
     return live, worker
