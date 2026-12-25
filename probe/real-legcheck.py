@@ -13,6 +13,7 @@ Two things are read from the plate's IMU against the encoders, and one from the 
   spring  how much more the plate swings than the encoder at that leg's own frequency, over the middle of the other five legs: 1.08 and more is loose.
           (Six springs under the plate, computed: a leg at half its stiffness gives 1.11, and only that leg's own line rises.)
   camera  how far the crank moved against its encoder between the two camera readings: 1.0 deg and more is loose.
+Legs lie in pairs that tilt the plate along nearly one line, so a small slide says "leg 2 or 3"; the camera then says which.
 The last line is PASS, or FAIL with the leg and why. After a FAIL the drives are released. After a PASS the machine holds at home.
 PASS says: no leg slid or was soft under this much shaking. It does not say that a clamp will never slip."""
 
@@ -30,6 +31,7 @@ from kin.crank import CrankIK
 from space.scene import home_pose
 
 SLIDE, SPRING, CAMERA = 0.30, 1.08, 1.0
+ALIKE = 0.07  # deg of tilt: legs whose explanations of a slide differ by less are not told apart (the 0.16 deg of crank a sound machine shows)
 SWING = 2.0  # deg of each crank
 HZ = np.array([5.0, 5.2, 5.4, 5.6, 5.8, 6.0])  # leg 0 to 5: a line each, 0.2 Hz apart (90 s part them 20 times over)
 F_TILT = 20.0  # Hz: the plate's own tilt resonance on six sound legs (measured 12-25), which lifts the lines by 1/(1-(f/F)^2)
@@ -60,7 +62,8 @@ def shaking(ik, secs):
 
 
 def compare(file, pretend=None):
-    """(t s, the plate's tilt by the IMU less by the encoders (n, 2) deg, its swing a sample by the encoders and by the IMU (n-1, 2) deg, tilt a degree of each crank (6, 2))."""
+    """(t s, the plate's tilt by the IMU less by the encoders (n, 2) deg, its swing a sample by the encoders, by the IMU and as asked (n-1, 2) deg, tilt a degree of each
+    crank (6, 2))."""
     file, rig, _ = inputs.of(str(file))
     ik = CrankIK(rig)
     run, rec = RunLog.read_tape(file, frames=False)
@@ -79,8 +82,13 @@ def compare(file, pretend=None):
     J = per_crank(ik, np.median(pose, 0))[:, 3:5]
     R = imudyn.rotations(pose)
     rate, dt = (w - BIAS) @ MOUNT.T, np.diff(t)
-    E = np.einsum("nji,njk->nik", R[:-1], R[1:])
-    enc = np.stack([E[:, 2, 1] - E[:, 1, 2], E[:, 0, 2] - E[:, 2, 0]], 1) / 2
+
+    def swing(R):
+        E = np.einsum("nji,njk->nik", R[:-1], R[1:])
+        return np.degrees(np.stack([E[:, 2, 1] - E[:, 1, 2], E[:, 0, 2] - E[:, 2, 0]], 1) / 2)
+
+    enc = swing(R)
+    ask = swing(imudyn.rotations(np.column_stack([np.interp(t - IMU_LATE, run.tick_t, run.setpoint[:, j]) for j in range(6)])))
     plate = ((rate[:-1] + rate[1:]) / 2 * dt[:, None])[:, :2]
     from scipy.signal import butter, sosfiltfilt
 
@@ -88,44 +96,47 @@ def compare(file, pretend=None):
     p = sosfiltfilt(butter(2, 12, fs=1 / np.median(dt), output="sos"), p, axis=0)
     want = np.einsum("nji,nj->ni", R, cal.up + np.gradient(np.gradient(p, t, axis=0), t, axis=0) / 9.80665)
     d = cal.specific_force(f) @ cal.A.T - want
-    tilt, enc, plate, t = np.degrees(np.column_stack([d[:, 1], -d[:, 0]])), np.degrees(enc), np.degrees(plate), t - t[0]
+    tilt, enc, plate, t = np.degrees(np.column_stack([d[:, 1], -d[:, 0]])), enc, np.degrees(plate), t - t[0]
     if pretend:  # (a test of this script: leg L slides from A to B deg through the recording and its line is G times as large)
         L, a, b, G = pretend
         tilt = tilt + np.outer(a + (b - a) * t / t[-1], J[L])
         x = np.exp(2j * np.pi * HZ[L] * t[1:])
         own = 2 * (enc * x[:, None]).mean(0)
         plate = plate + (G - 1) * (own[None] * x.conj()[:, None]).real
-    return t, tilt, enc, plate, J
+    return t, tilt, enc, plate, ask, J
 
 
-def slide_of(change, J):
-    """(deg of one crank, the leg that explains the change of tilt best, what that leg leaves of it)."""
+def slide_of(change, J, cam=None):
+    """(deg of one crank, the legs that may have slid): those that explain the change of tilt as well as the best one does; of them the one the camera saw move too."""
     a = np.array([change @ j / (j @ j) for j in J])
     left = np.array([np.linalg.norm(change - x * j) for x, j in zip(a, J)])
-    return float(np.linalg.norm(change) / np.linalg.norm(J, axis=1).mean()), int(left.argmin()), float(left.min())
+    legs = [int(i) for i in np.flatnonzero(left <= left.min() + ALIKE)]
+    seen = [i for i in legs if cam is not None and abs(cam[i]) > abs(a[i]) / 2]
+    return float(np.linalg.norm(change) / np.linalg.norm(J, axis=1).mean()), seen or legs
 
 
-def springs(t, enc, plate, a, b):
-    """Each leg's line: the plate's swing over the encoders', the resonance of a sound plate taken out; and how much of the swing they share (1: all)."""
+def springs(t, enc, plate, ask, a, b):
+    """Each leg's line: the plate's swing over the encoders', the resonance of a sound plate taken out; the encoders' over the asked (1: it swung as asked); the asked,
+    largest 1."""
     m = (t[1:] > a) & (t[1:] < b)
     tm, win = (t[1:] + t[:-1])[m] / 2, np.hanning(m.sum())[:, None]
     X = np.column_stack([fn(2 * np.pi * f * tm) for f in HZ for fn in (np.cos, np.sin)] + [np.ones(len(tm))])
-    c = [np.linalg.lstsq(X * win, y[m] * win, rcond=None)[0] for y in (enc, plate)]
-    e, p = (np.array([x[2 * i] - 1j * x[2 * i + 1] for i in range(6)]) for x in c)
+    c = [np.linalg.lstsq(X * win, y[m] * win, rcond=None)[0] for y in (enc, plate, ask)]
+    e, p, q = (np.array([x[2 * i] - 1j * x[2 * i + 1] for i in range(6)]) for x in c)
     g = np.array([np.vdot(e[i], p[i]) / np.vdot(e[i], e[i]) for i in range(6)])
-    size = np.linalg.norm(e, axis=1) / np.linalg.norm(e, axis=1).max()
-    return np.abs(g) * (1 - (HZ / F_TILT) ** 2), size
+    size = np.linalg.norm(q, axis=1)
+    return np.abs(g) * (1 - (HZ / F_TILT) ** 2), np.linalg.norm(e, axis=1) / size, size / size.max()
 
 
 def tapes(files):
     """Recordings already made, in order: the slide of each against the first."""
     first = None
     for f in files:
-        t, tilt, _, _, J = compare(f)
+        t, tilt, *_, J = compare(f)
         y = tilt[t > 1.0].mean(0)
         first = y if first is None else first
-        s, leg, left = slide_of(y - first, J)
-        print(f"{os.path.basename(f)[:48]:48s} slide {s:5.2f} deg of crank" + (f", leg {leg} explains it best ({left:.2f} deg of tilt left)" if s > SLIDE else ""), flush=True)
+        s, legs = slide_of(y - first, J)
+        print(f"{os.path.basename(f)[:48]:48s} slide {s:5.2f} deg of crank" + (f", leg {' or '.join(map(str, legs))}" if s > SLIDE else ""), flush=True)
 
 
 def camera(c, n=5):
@@ -202,20 +213,24 @@ def main():
         got = [compare(f, None if fake is None else (fake[0], fake[1] * k / 2, fake[1] * (k + 1) / 2, fake[2])) for k, f in enumerate(files)]
         first = got[0][1][(got[0][0] > 3) & (got[0][0] < 13)].mean(0)
         last = got[1][1][got[1][0] > got[1][0][-1] - 13][: 200 * 10].mean(0)
-        s, leg, left = slide_of(last - first, got[0][4])
-        g, size = zip(*(springs(t, e, p, 3.0, t[-1] - 3.0) for t, _, e, p, _ in got))
-        g = np.array(g).max(0)
-        rel = np.array([g[i] / np.median(np.delete(g, i)) for i in range(6)])
         cam = None if before is None else after - before
         if cam is not None and fake:
             cam[fake[0]] += fake[1]
+        s, slid = slide_of(last - first, got[0][-1], cam)
+        slid = slid if s >= SLIDE else []
+        g, size, asked = map(np.array, zip(*(springs(t, e, p, q, 3.0, t[-1] - 3.0) for t, _, e, p, q, _ in got)))
+        g = g.max(0)
+        rel = np.array([g[i] / np.median(np.delete(g, i)) for i in range(6)])
         print("leg  spring  camera   verdict")
         for i in range(6):
-            bad = [x for x, b in (("spring", rel[i] >= SPRING), ("camera", cam is not None and abs(cam[i]) >= CAMERA), ("slide", s >= SLIDE and i == leg)) if b]
-            print(f" {i}    {rel[i]:.3f}  {'  -  ' if cam is None else f'{cam[i]:+5.2f}'}    {'LOOSE (' + ', '.join(bad) + ')' if bad else 'tight'}")
+            bad = [x for x, b in (("spring", rel[i] >= SPRING), ("camera", cam is not None and abs(cam[i]) >= CAMERA)) if b]
+            marks = bad + ["slide"] * (i in slid)
+            print(f" {i}    {rel[i]:.3f}  {'  -  ' if cam is None else f'{cam[i]:+5.2f}'}    {'LOOSE (' + ', '.join(marks) + ')' if marks else 'tight'}")
             why += [f"leg {i} (drive {i + 1}) is loose: {', '.join(bad)}"] if bad else []
-        print(f"slide by the IMU: {s:.2f} deg of crank (bar {SLIDE}), leg {leg} would explain it best and leaves {left:.2f} deg of tilt; lines' sizes {np.round(size[0], 2).tolist()}; gains {np.round(g, 3).tolist()}")
-        if min(x.min() for x in size) < 0.5:
+        if slid:
+            why.append(f"leg {' or '.join(map(str, slid))} (drive {' or '.join(str(i + 1) for i in slid)}) is loose: slide {s:.2f} deg")
+        print(f"slide by the IMU: {s:.2f} deg of crank (bar {SLIDE}); gains {np.round(g, 3).tolist()}; swung/asked {np.round(size, 2).tolist()}; asked {np.round(asked, 2).tolist()}")
+        if size.min() < 0.8 or asked.min() < 0.2:
             why.append("a leg did not swing as asked: the spring reading is void")
     except BaseException as e:  # noqa: BLE001 (the last line says how it ended, whatever ended it)
         why.append(f"not finished: {type(e).__name__}: {e}")
