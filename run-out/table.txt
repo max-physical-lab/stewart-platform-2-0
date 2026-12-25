@@ -1,0 +1,7 @@
+test_emureset rc=0 4 passed in 14.00s
+test_plate_pose_emu rc=0 1 passed in 22.64s
+test_cmachine rc=0 6 passed in 39.97s
+test_unknown_ball_emu rc=0 3 passed in 27.65s
+test_balance_ending_emu rc=0 5 passed in 177.70s (0:02:57)
+test_real_modes_emu rc=1 1 failed, 9 passed in 255.98s (0:04:15)
+FAILED tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does
