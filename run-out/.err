@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+usage: evals.balltests [-h] [--from FIRST] [--to LAST] [--runs RUNS]
+                       [--seeds SEEDS] [-j J] [--hub HUB] [--record RECORD]
+                       [--ball {golf,pingpong,tennis}] [--truth TRUTH]
+                       [--ctl CTL] [--kf KF] [-o OUT]
+                       [MODE ...]
+evals.balltests: error: argument --truth: expected one argument
