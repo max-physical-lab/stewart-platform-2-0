@@ -1,0 +1,44 @@
+"""PROBE. One change at a time to law-held-b, to isolate what throws a ball that comes to lie, and what leaves one stuck: python probes/cause.py VARIANT[,VARIANT…] OUTDIR
+base; cap: the learnt pull is never more off the level than any relief (300 mm/s²), nor the level more than any lean (220); stand: a ball that lies says what friction can hold, not what drags it (400);
+both; total: the push's limit holds for the whole tilt; far: how hard to push is counted from the target, not from the point of the way that waits for the ball."""
+import json, os, shutil, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numbs
+K, B = "control/kfkernel.py", "control/balancer.py"
+WITHIN = '''@numba.njit(cache=True)
+def _within(x):
+    n = math.sqrt(x[6] * x[6] + x[7] * x[7])
+    if n > 220.0:
+        x[6], x[7] = x[6] * 220.0 / n, x[7] * 220.0 / n
+    ex, ey = x[4] - x[6], x[5] - x[7]
+    n = math.sqrt(ex * ex + ey * ey)
+    if n > 300.0:
+        x[4], x[5] = x[6] + ex * 300.0 / n, x[7] + ey * 300.0 / n
+
+
+@numba.njit(cache=True)
+def ahead(x, a0, a1, dt, s):'''
+CAP = [(K, "@numba.njit(cache=True)\ndef ahead(x, a0, a1, dt, s):", WITHIN),
+       (K, "    x[5] += (x[11] * vx + x[12] * vy) * dt\n", "    x[5] += (x[11] * vx + x[12] * vy) * dt\n    _within(x)\n"),
+       (K, "        _lay(x, P, m, Z, t, z0, z1, blur, a0, a1, R, s)\n        return\n", "        _lay(x, P, m, Z, t, z0, z1, blur, a0, a1, R, s)\n        _within(x)\n        return\n"),
+       (K, "    x[9] = min(max(x[9], -GAIN_MAX), GAIN_MAX)\n", "    x[9] = min(max(x[9], -GAIN_MAX), GAIN_MAX)\n    _within(x)\n"),
+       (K, "        told_alone(x, P, 5, -(1 + x[9]) * a1, sd * sd)\n", "        told_alone(x, P, 5, -(1 + x[9]) * a1, sd * sd)\n        _within(x)\n")]
+STAND = [(K, "sd = max(SAYS * x[8], SAYS_MIN)", "sd = max(SAYS * x[8], 400.0)")]
+TOTAL = [(B, "u = _clip(u - self.push * e / d + b, self._most(d, age, est)) - b", "u = _clip(_clip(u - self.push * e / d + b, self._most(d, age, est)) - b, self._most(d, age, est))")]
+FAR = [(B, "self._most(d, age, est)) - b", "self._most(max(d, math.dist(est[\"pos\"], self.r) if self.path is None else 0.0), age, est)) - b")]
+numbs.V.update({"cap": CAP, "stand": STAND, "both": CAP + STAND, "total": TOTAL, "far": FAR, "all": CAP + STAND + FAR})
+
+if __name__ == "__main__":
+    out, t0 = sys.argv[2], time.time()
+    for name in sys.argv[1].split(","):
+        d = numbs.tree(name)
+        env = {**os.environ, "PYTHONPATH": str(d)}
+        for tag, cmd in (("F", ["lab/fast.py", "main", "F1,F3,F5", "0-39", "tennis,rand", "-j", "4", "--short"]), ("GH", ["lab/fast.py", "main", "G1,G2,H1,H6", "100-107", "tennis,rand", "-j", "4", "--short"]),
+                         ("hand", ["probes/poison.py", "hold,taken,endheld,kick", "tennis,golf", "0.5,1.5", "300-303", "-j", "4"]), ("class", ["probes/ballclass.py", "G2", "0", "-j", "4"])):
+            r = subprocess.run([sys.executable, *cmd, "-o", f"{out}/{name}-{tag}.jsonl"], cwd=d, capture_output=True, text=True, env=env)
+            print(f"== {name} {tag} ({time.time() - t0:.0f} s)\n" + (r.stdout.strip() or r.stderr[-1500:]), flush=True)
+        for l in open(f"{out}/{name}-F.jsonl"):
+            v = json.loads(l)
+            if (v.get("path") or {}).get("max_mm", 0) > 35:
+                print("   off", v["test"], v["seed"], v["truth"], v["path"]["max_mm"], "rail", v["rail"]["contacts"])
+        shutil.rmtree(d)
