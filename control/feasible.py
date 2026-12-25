@@ -72,10 +72,11 @@ class CrankLimits:
         """mm/s⁴: the bound on |ẇ| on regular ticks at level, 2·ω·rate[0]."""
         return 2 * self.omega * float(self.rate[0])
 
-    def rate_at(self, a_norm: float, h: float) -> float:
+    def rate_at(self, a_norm: float | np.ndarray, h: float) -> float | np.ndarray:
         """mm/s³: the rate bound for a step of h s from |a| = a_norm: the disk of radius a_norm + rate[0]·h (as far as the step can go),
-        read one ring out so that the interpolation is never above a disk that holds it."""
-        return float(np.interp(a_norm + float(self.rate[0]) * h, self.rho[:-1], self.rate[1:]))
+        read one ring out so that the interpolation is never above a disk that holds it. An array of a_norm reads an array of bounds."""
+        out = np.interp(np.asarray(a_norm, float) + float(self.rate[0]) * h, self.rho[:-1], self.rate[1:])
+        return float(out) if np.ndim(a_norm) == 0 else out
 
 
 def crank_limits(ik, base, c, k: float, cone: float, budget: float, v_max: float) -> CrankLimits:

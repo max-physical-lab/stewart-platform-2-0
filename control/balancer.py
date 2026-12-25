@@ -69,7 +69,8 @@ from control.ctlkernel import tilt_pose
 from control.feasible import crank_limits
 from control.kfkernel import OFF_MM
 from control.pointplan import PointPlan, RunUp, onward, plan, throw
-from control.reference import Path, check
+from control import balltests
+from control.reference import Path, check, smoothed
 from core.angle import DEG
 from core.units import G_MM
 
@@ -209,7 +210,7 @@ class Balancer:
         self.omega, self.w_cap = float(omega), float(w_cap)
         self.K = gains(self.spec, self.omega)
 
-    def rate_at(self, a_norm: float, h: float) -> float:
+    def rate_at(self, a_norm: float | NDArray[np.float64], h: float) -> float | NDArray[np.float64]:
         """mm/s³: the rate bound for a step of h s from |a| = a_norm (bound: the crank's there, control/feasible.py; shaped: w_cap)."""
         return self.w_cap if self.limits is None else self.limits.rate_at(a_norm, h)
 
@@ -249,15 +250,21 @@ class Balancer:
         check(path, self.a_cap, reach)
 
     def set_path(self, path: Path, t0: float) -> None:
-        """Follow `path`, one that `check_path` let pass, from host time t0 on (at rest where it starts until then), then rest the ball where it ends."""
+        """Follow `path`, one that `check_path` let pass, from host time t0 on (at rest where it starts until then), then rest the ball where it ends.
+        Where the tilt rate `path` asks passes the law's (`rate_at` where the plate is), the way led is `path` averaged just enough to keep within it
+        (control/reference.py `smoothed`, never further from `path` than the largest distance a followed path may be off it by, `balltests.OFF_MM`):
+        the path itself is still the order (`path`, `goal`), and the judge reads it."""
         self.r = path.at(path.duration)[0]
-        self.way, self.way_t0, self.way_due = path, float(t0), False
+        self.asked = path
+        self.way = smoothed(path, lambda a: self.rate_at(a, 0.0), balltests.OFF_MM[1]) if self.K is not None else path
+        self.way_t0, self.way_due = float(t0), False
         self.walked = self.thrown = None
 
     @property
     def path(self) -> Path | None:
-        """The path being followed: an order, as the target is, where a way to the target is only how the law goes there."""
-        return self.way if isinstance(self.way, Path) and not self.way_due else None
+        """The path being followed: an order, as the target is, where a way to the target is only how the law goes there. The path as asked, where the
+        way led is its average."""
+        return self.asked if isinstance(self.way, Path) and not self.way_due else None
 
     def goal(self, t: float) -> np.ndarray:
         """Where the ball should be at host time t (mm, plate): the followed path's point, else the target."""
@@ -271,6 +278,7 @@ class Balancer:
         self.way: PointPlan | RunUp | Path | None = None  # what the ball is led along, from way_t0
         self.way_t0, self.way_due = 0.0, True  # (due: planned at the next tick, _way)
         self.walked: PointPlan | Path | None = None  # the last to end, until the next, a ball lost or a reset
+        self.asked: Path | None = None  # the path as asked, where the way led may be its average (`path`, `goal`)
         self.thrown = None  # mm/s: the next way is to go past the target at this velocity (`throw`)
         self.thrown_at: float | None = None  # host s it let go of the ball last told to be thrown (None: it has not)
         self.push = 0.0  # mm/s², on a ball that friction holds where it is not to be, besides the feedback's
