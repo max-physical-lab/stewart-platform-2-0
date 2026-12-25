@@ -1,0 +1,8 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tennis 80: rail 1/320 p90 82 tilt 1368
+golfpp 80: rail 7/160 p90 82 tilt 1404
+rand   80: rail 1/160 p90 80 tilt 1320
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tennis at once: rail 10/96 out p90 48 max 83 tilt 1310/1653 drag 136/465 | late: rail 13/96 out p90 48 max 83 tilt 1152/1661 drag 110/449
+golfpp at once: rail 5/48 out p90 47 max 59 tilt 1321/1789 drag 35/184 | late: rail 7/48 out p90 47 max 63 tilt 1128/1627 drag 29/182
+rand   at once: rail 6/48 out p90 50 max 83 tilt 1380/1797 drag 78/484 | late: rail 6/48 out p90 48 max 83 tilt 1121/1641 drag 65/484
