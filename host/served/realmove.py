@@ -73,12 +73,14 @@ class Go:
 
 
 def ended(s, go: Go) -> dict:
-    """How the move `go` ended, the frames' `moved` (#1117): `dropped` when the daemon abandoned or refused it (`why`: its reason, #1525); `done` is the
+    """How the move `go` ended, the frames' `moved` (#1117): `dropped` when the daemon abandoned or refused it (`why`: its reason, #1525, and the machine's fault); `done` is the
     plate within the tolerance (host/base/tracking.py) on reads no older than the firmware's own limit, and for a park its release (`Go.parked`: the plate
     may sink once the drives are off); else `short`, or `stale` (where the plate is is not known). `t`: the run clock's, as the frames'. Under the
     runner's lock."""
     if go.dropped is not None:  # not carried out by the daemon: where the plate stopped is not the move's doing (#1525)
-        return {"outcome": "dropped", "why": go.dropped, "t": round(s.runner.clock.now(), 6)}
+        st = s.machine.status()  # (a daemon that refuses a motion of a faulted machine does not say the fault)
+        fault = f"; the machine is in fault: {st.fault or 'no reason given'}" if st.state == "fault" else ""
+        return {"outcome": "dropped", "why": f"{go.dropped}{fault}", "t": round(s.runner.clock.now(), 6)}
     h = s.host
     age = float(np.max(h.sync.local(h.t) - h.enc.t)) if h.enc is not None else math.inf
     if go.parked is not None:
