@@ -1,0 +1,8 @@
+lock:80:keep rc=0
+lock:80 rc=0
+burst:80 rc=0
+burst:80:keep rc=0
+cut:45 rc=0
+cut:55 rc=0
+cut:650 rc=0
+cut:600 rc=0
