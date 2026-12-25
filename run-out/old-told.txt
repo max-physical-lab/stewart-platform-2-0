@@ -1,0 +1,51 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.53s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/cb90bfabcccaf5b8/out/sp2_core-cb90bfabcccaf5b8)
+
+running 1 test
+test engine::tick::tests::probe_ipcr2::probe_ipcr2 ... == start 5 mm under the edge, zeros 25.804 deg, retell 16
+ P1 zeros told while on, a Go away at once, then a second Go
+  after Go 1 (taken true): mode Hold z 0.000 real cranks off by 25.804 deg, trim 0.000, frozen true, drops 0, max accel 17 deg/s2, trip None
+  3 s held: mode Hold z 0.000 real cranks off by 25.804 deg, trim 0.000, frozen true, drops 0, max accel 17 deg/s2, trip None
+  after Go 2 (taken true): mode Hold z 10.000 real cranks off by 8.399 deg, trim 17.405, frozen false, drops 0, max accel 57 deg/s2, trip None
+ P2 a stream from there to zero
+  10 s (drops while held there 3, arrived after Some(0.5) s, refused 0): mode PoseStream z 0.000 real cranks off by 0.000 deg, trim 25.804, frozen false, drops 12, max accel 4338 deg/s2, trip None
+ P3 a stream that stays there 5 s, then small moves there 5 s
+  still (cranks move 0.0001 deg peak to peak): mode PoseStream z 95.120 real cranks off by 25.804 deg, trim none, frozen false, drops 250, max accel 58 deg/s2, trip None
+  small moves (refused 0): mode PoseStream z 89.127 real cranks off by 17.402 deg, trim none, frozen false, drops 500, max accel 1392 deg/s2, trip None
+ P5 a hold there, the zeros corrected during it
+  held 1 s: mode Hold z 95.117 real cranks off by 25.800 deg, trim none, frozen false, drops 50, max accel 57 deg/s2, trip None
+  corrected zeros, held 5 s: mode Hold z 95.117 real cranks off by 0.004 deg, trim -5.161, frozen false, drops 50, max accel 57 deg/s2, trip None
+  then streamed 5 s: mode PoseStream z 95.120 real cranks off by 0.000 deg, trim -5.161, frozen false, drops 50, max accel 67 deg/s2, trip None
+== start 0.5 mm under the edge, zeros 8.122 deg, retell 16
+ P1 zeros told while on, a Go away at once, then a second Go
+  after Go 1 (taken false): mode Hold z 0.000 real cranks off by 94.280 deg, trim 8.122, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 8.121667817728705, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+  3 s held: mode Hold z 0.000 real cranks off by 94.280 deg, trim 8.122, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 8.121667817728705, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+  after Go 2 (taken false): mode Hold z 0.000 real cranks off by 87.307 deg, trim 8.122, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 8.121667817728705, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+ P2 a stream from there to zero
+  10 s (drops while held there 0, arrived after Some(0.1) s, refused 1005): mode Hold z 0.000 real cranks off by 94.280 deg, trim 8.122, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 8.121667817728705, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+ P3 a stream that stays there 5 s, then small moves there 5 s
+  still (cranks move 0.0000 deg peak to peak): mode Hold z 0.000 real cranks off by 8.122 deg, trim 8.122, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 8.121667817728705, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+  small moves (refused 500): mode Hold z 0.000 real cranks off by 8.122 deg, trim 8.122, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 8.121667817728705, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+ P5 a hold there, the zeros corrected during it
+  held 1 s: mode Hold z 0.000 real cranks off by 8.122 deg, trim 8.122, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 8.121667817728705, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+  corrected zeros, held 5 s: mode Hold z 0.000 real cranks off by 1.624 deg, trim 8.122, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 8.121667817728705, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+  then streamed 5 s: mode Hold z 0.000 real cranks off by 1.624 deg, trim 8.122, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 8.121667817728705, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+== start 0.05 mm under the edge, zeros 2.568 deg, retell 16
+ P1 zeros told while on, a Go away at once, then a second Go
+  after Go 1 (taken false): mode Hold z 0.000 real cranks off by 92.429 deg, trim 2.568, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 2.5677260083695748, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+  3 s held: mode Hold z 0.000 real cranks off by 92.429 deg, trim 2.568, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 2.5677260083695748, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+  after Go 2 (taken false): mode Hold z 0.000 real cranks off by 85.456 deg, trim 2.568, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 2.5677260083695748, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+ P2 a stream from there to zero
+  10 s (drops while held there 0, arrived after Some(0.1) s, refused 1005): mode Hold z 0.000 real cranks off by 92.429 deg, trim 2.568, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 2.5677260083695748, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+ P3 a stream that stays there 5 s, then small moves there 5 s
+  still (cranks move 0.0000 deg peak to peak): mode Hold z 0.000 real cranks off by 2.568 deg, trim 2.568, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 2.5677260083695748, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+  small moves (refused 500): mode Hold z 0.000 real cranks off by 2.568 deg, trim 2.568, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 2.5677260083695748, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+ P5 a hold there, the zeros corrected during it
+  held 1 s: mode Hold z 0.000 real cranks off by 2.568 deg, trim 2.568, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 2.5677260083695748, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+  corrected zeros, held 5 s: mode Hold z 0.000 real cranks off by 0.514 deg, trim 2.568, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 2.5677260083695748, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+  then streamed 5 s: mode Hold z 0.000 real cranks off by 0.514 deg, trim 2.568, frozen false, drops 0, max accel 0 deg/s2, trip Some("Jump { gap_deg: 2.5677260083695748, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false } at tick 1")
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 124 filtered out; finished in 1.47s
+
