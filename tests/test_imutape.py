@@ -11,7 +11,6 @@ import numpy as np
 
 from host.emu import espwire as E
 from host.emu import imusim as S
-from host.machine import espaux
 from host.machine.espaux import Heard
 from host.served import realrecord
 from host.sense import imumount as IM
@@ -73,8 +72,6 @@ def test_a_sim_tape_carries_the_emulated_esps_imu_and_reads_back_at_the_ranges_i
         board, axes=np.eye(3), lever=np.array([10.0, 0.0, 5.0]), bias_rad_s=np.zeros(3)
     )  # (the rest assertion below is the ideal gyro's; the fitted bias is not what it tests)
     wire.rate_line(200)
-    # (the recording starts the ESP's stream: tests/test_imu_stream.py tests that)
-    monkeypatch.setattr(espaux, "send", lambda link, text, wait=0.0: {"lines": []})
     heard = Heard(_Meter())
     machine = SimpleNamespace(
         msg=None,
