@@ -22,14 +22,14 @@ fresh(__file__)
 N = 13
 # m: 1 while it lies; where (mm); the frames' noise (mm²); how many; since when it lies; what the frames miss its forecast by, as a share of the variance that is
 # expected of it; how many odd ones came in a row (2 at most), and the last two of them: (t, x, y) each, the older first
-LIES, AT, NOISE, COUNT, SINCE, MISS, ODD, ODDS, M = 0, 1, 3, 4, 5, 6, 7, 8, 14
+LIES, AT, NOISE, COUNT, SINCE, MISS, ODD, ODDS, SHOWN, M = 0, 1, 3, 4, 5, 6, 7, 8, 14, 15
 FRAMES = 64  # kept: CREEP_S of them at 200 a second
 
 SLOW = 8.0  # mm/s: the speed about which the drag turns round with the ball
 # mm/s² and a share: no ball rolls worse, none feels a tilt more differently from the one the host takes it for
 DRAG_MAX, GAIN_MAX = 1000.0, 0.3
 # × `uneven`: no place pulls a ball farther than this off the plate's level: what seems to is a hand that holds the ball, or carries it
-PULL_SD = 2.0
+PULL_SD = 1.0
 LEVEL_WALK, DRAG_WALK = 20.0, 10.0  # mm/s² per √s
 
 NOISE_GAP = 0.06  # s: four frames within this long tell the noise; over a gap they do not
@@ -207,15 +207,18 @@ def begin(x, P, m, Z, t, z0, z1, blur, level, s):
         P[4 + i, 6 + i] = P[6 + i, 4 + i] = level[2]
         P[10 + 2 * i, 10 + 2 * i] = uneven2 / (s.uneven_mm * s.uneven_mm)
     P[8, 8], P[9, 9], P[11, 11] = s.drag_sd * s.drag_sd, s.gain_sd * s.gain_sd, P[10, 10] / 2
-    m[LIES], m[COUNT], m[MISS], m[ODD] = 0.0, 0.0, 1.0, 0.0
-    _keep(m, Z, t, z0, z1)
+    m[LIES], m[COUNT], m[MISS], m[ODD], m[SHOWN] = 0.0, 0.0, 1.0, 0.0, 1e3
+    _keep(m, Z, t, z0, z1, x, P)
 
 
 @numba.njit(cache=True)
-def _keep(m, Z, t, z0, z1):
+def _keep(m, Z, t, z0, z1, x, P):
     """The frame put with the last ones."""
     j = int(m[COUNT]) % FRAMES
     Z[j, 0], Z[j, 1], Z[j, 2] = t, z0, z1
+    Z[j, 3:7] = x[6:10]
+    for i in range(4):
+        Z[j, 7 + i] = P[6 + i, 6 + i]
     m[COUNT] += 1
 
 
@@ -301,9 +304,9 @@ def _odd(x, P, m, Z, t, z0, z1, R, s):
         vx, vy, w = (z0 - a[1]) / span, (z1 - a[2]) / span, (b[0] - a[0]) / span
         dx, dy = b[1] - (1 - w) * a[1] - w * z0, b[2] - (1 - w) * a[2] - w * z1
         if dx * dx + dy * dy <= ODD_SD * ODD_SD * R * (1 + w * w + (1 - w) * (1 - w)):
-            _keep(m, Z, a[0], a[1], a[2])
-            _keep(m, Z, b[0], b[1], b[2])
-            _keep(m, Z, t, z0, z1)
+            _keep(m, Z, a[0], a[1], a[2], x, P)
+            _keep(m, Z, b[0], b[1], b[2], x, P)
+            _keep(m, Z, t, z0, z1, x, P)
             shows = 2 * R / (span * span)
             w = s.v0 * s.v0 / (s.v0 * s.v0 + shows)
             _rolls(x, P, m, (z0, z1, x[2] + w * (vx - x[2]), x[3] + w * (vy - x[3]), 0.0, 4), R, math.sqrt(w * shows))
@@ -357,7 +360,9 @@ def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
     _noise(m, Z, t, z0, z1, s)  # (of an odd one too: where most are odd, the camera has got worse)
     if _odd(x, P, m, Z, t, z0, z1, R, s):
         return
-    _keep(m, Z, t, z0, z1)
+    _keep(m, Z, t, z0, z1, x, P)
+    on = line(Z, int(m[COUNT]), t - OFF_S, t)
+    m[SHOWN] = math.sqrt(on[2] * on[2] + on[3] * on[3]) if on[4] < math.inf else 1e3
     if m[LIES] > 0:
         _lay(x, P, m, Z, t, z0, z1, blur, a0, a1, R, s)
         return
@@ -365,6 +370,14 @@ def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
     told(x, P, 1, z1, R)
     x[8] = min(max(x[8], 0.0), DRAG_MAX)
     x[9] = min(max(x[9], -GAIN_MAX), GAIN_MAX)
+    ex, ey = x[4] - x[6], x[5] - x[7]
+    if ex * ex + ey * ey > (PULL_SD * s.uneven * 1.0) ** 2:
+        for j in range(max(0, int(m[COUNT]) - FRAMES), int(m[COUNT])):
+            if Z[j % FRAMES, 0] >= t - 0.5:
+                x[6:10] = Z[j % FRAMES, 3:7]
+                for i in range(4):
+                    P[6 + i, 6 + i] = max(P[6 + i, 6 + i], Z[j % FRAMES, 7 + i])
+                break
     _bounded(x, s)
     if x[2] * x[2] + x[3] * x[3] >= STOPS_V * STOPS_V:
         return
@@ -372,6 +385,12 @@ def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
     if yes:
         m[LIES], m[AT], m[AT + 1], m[SINCE] = 1.0, px, py, t
         x[0], x[1], x[2], x[3] = px, py, 0.0, 0.0
+        for j in range(max(0, int(m[COUNT]) - FRAMES), int(m[COUNT])):
+            if Z[j % FRAMES, 0] >= t - 0.5:
+                x[6:10] = Z[j % FRAMES, 3:7]
+                for i in range(4):
+                    P[6 + i, 6 + i] = max(P[6 + i, 6 + i], Z[j % FRAMES, 7 + i])
+                break
         zx, zy, most = -(1 + x[9]) * a0, -(1 + x[9]) * a1, PULL_SD * s.uneven
         if (zx - x[6]) ** 2 + (zy - x[7]) ** 2 > most * most:  # (held by something else, it says nothing)
             x[4], x[5] = x[6], x[7]

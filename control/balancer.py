@@ -368,12 +368,13 @@ class Balancer:
             self.push = 0.0
             return _clip(-est["pull"], self.a_cap)
         u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (self.x1 + b - f1) + K[3] * (self.a + b - f0))
+        moves = 0.0 if held else _between(est['shown'], 8.0, 25.0)
         if not held or (self.way is not None and self.way.thrown):
             self.push = 0.0
-        elif (d := math.hypot(e[0], e[1])) > 0:
+        if moves < 1 and not (self.way is not None and self.way.thrown) and (d := math.hypot(e[0], e[1])) > 0:
             # (a way waits for the ball: this is as far as it has to go, not as far as it is behind)
             far = d if isinstance(self.way, Path) else math.dist(est["pos"], self.r)
-            most, push = self._most(far, age, est), self.push + PUSH * _between(d, *BEHIND_MM) * dt
+            most, push = self._most(far, age, est) + moves * 2 * self.a_cap, self.push + PUSH * _between(d, *BEHIND_MM) * dt * held
             net = u - push * e / d + est["level"]
             if math.hypot(net[0], net[1]) <= most:
                 self.push = push
