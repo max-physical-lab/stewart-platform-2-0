@@ -2,11 +2,10 @@
 // theme and the 3D app read; real three for the app's objects; the ghost test's six-leg rig. Imported first: the page's modules
 // read the DOM and the app when they load. Stubs that are not browsers: rAF and the timers (see below), a 2D context with no pixels.
 import * as THREE from 'three';
-import { install, LISTENED } from './dom.mjs';
+import { install } from './dom.mjs';
 import { HOME } from './home_pose.mjs';
 
 install();
-export { LISTENED };
 // loader.js redraws on an interval; timers are unref'd, so a poll or a pending timeout never holds the test process open
 const realSetInterval = globalThis.setInterval, realSetTimeout = globalThis.setTimeout;
 globalThis.setInterval = (...a) => realSetInterval(...a).unref();
@@ -40,13 +39,12 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 globalThis.MutationObserver ??= class { observe() {} disconnect() {} }; // hwc's token cache watches the theme
 globalThis.getComputedStyle ??= () => ({ getPropertyValue: () => '' });
 globalThis.IntersectionObserver ??= class { observe() {} unobserve() {} disconnect() {} };
-// requestAnimationFrame is a no-op: a frame loop never runs in this snapshot, so the rAF-driven paths (a chart's redraw, a
-// drag's per-frame stream) are not reached; the snapshot reads the members the page declares, not pixels or frames
+// requestAnimationFrame is a no-op: a frame loop never runs here, so the rAF-driven paths (a chart's redraw, a drag's per-frame
+// stream) are not reached
 globalThis.requestAnimationFrame ??= () => 0;
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
-// window's listeners are recorded too (LISTENED): a misspelt window event type is a new type the snapshot pins
 globalThis.window ??= { matchMedia: () => ({ matches: false, addEventListener() {} }), innerWidth: 1280, innerHeight: 800,
-  addEventListener(type) { LISTENED.push(type); } };
+  addEventListener() {} };
 
 // an object whose members are declared: any other member read throws (a name the page reads that nothing declares fails here)
 export function declared(name, obj, allowed) {

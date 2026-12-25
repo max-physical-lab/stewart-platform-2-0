@@ -12,8 +12,8 @@ import { background, clamp } from './band.js';
 
 export * from 'hwc/ui/index.js';
 
-// the control's verb (`type.action`) and widget (the row's `widget`), on the element (the GUI half of the parity hook;
-// tests/control_verbs.test.mjs reads these literals, so both are written out at the call)
+// the control's verb (`type.action`) and widget (the row's `widget`), on the element (both are
+// literals at the call: the palette finds a control by its data-verb)
 export function tag(node, verb, widget) {
   node.setAttribute('data-verb', verb);
   node.setAttribute('data-widget', widget);

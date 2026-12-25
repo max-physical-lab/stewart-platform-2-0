@@ -39,7 +39,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - `web/script.html`（Routine 規劃頁，程式在 `web/control/script/`）：選生成器與參數、看主機編譯出的預覽與曲柄檢查、存檔、看該動作的 run；**只規劃、編譯、存檔與讀紀錄，不下令給機器**：執行在 control.html 的 Script 卡（選已存的 Routine、Run／Stop，沒有參數；顯示該動作編譯時的條件；`web/control/scriptcard.js`）；與 control.html 共用同一條線路與動詞列（`routines`、`runs`；皆免租約、不看電源），兩台 hub 的 run 另由 `/api/runs`（`host/tools/runsinfo.py`）列出、跨 hub 讀取（`web/control/script/hubdata.js`），頁面不跑 IK。
   - `web/replay.html`：回放 hwc.run/1 錄製檔（`host/served/tape_export.py` 匯出；實機與 emu 的錄製為 `host/served/realrecord.py`，先寫 sp2.tape/1（MCAP）再匯出）。control.html 的 Recorder 不再嵌它：Play 是頁內回放（「4D 影片」，`web/control/playback/`）。主機把 run 的 hwc.run/1 文件組成與即時 frame 同信封的 frames（`host/served/playframe.py`，`GET /api/runs/{name}/frames`，CLI `runs frames NAME [--t T] [--t0 A --t1 B] [--full]`：預設只印每幀的時間與命令／量測姿態，`--full` 印與頁面同一份的整幀），頁面的 hwc 播放器依時間走，每個 frame 交給 bus 的 view 步驟（`kin` 板、`ball`、`readouts` 讀數與時間圖：與即時 frame 同一條管線，只換來源；電源、租約、gate 仍跟即時 host）；播放中 `gate` 的 `playback` 事實鎖住所有指令，只留 stop 與 `data` 列（`routines.*`、`runs.*`），在 `web/control/gate/gate.js` 一處決定。run 只由同種機器的 hub 播（SIM 播 emu、REAL 播 real，主機拒絕另一種，`wrong_kind`）。`/replay.html` 保留僅供它獨有的用途：`?vs=` 比較、evals 試驗、legs-run、離線檔。
   - `host.client`（`host/client/`）：腳本與代理的同步 API 與 CLI，就是一個頁面的客戶端，沒有旁路。`python -m host.client verbs` 列出這個 hub 接受的動詞。
-  - 控制頁的控件由 hwc 的 ui kit 建（`hwc/web/ui/`：el、button、toggle、seg、slider、table、meter、format；`web/control/ui.js` 轉出它，另加 tag／settled／shut 與 band 滑桿）；禁手寫按鈕、輸入、選項、`.disabled`／`.title`（含 setAttribute、el() 的 disabled／title 鍵）與 toFixed；手刻的可點節點（`onclick`／`onkeydown` 等鍵、`.onclick =`、`addEventListener` 的 click／dblclick／keydown／keyup／keypress）、`role`（控件角色與 `tabindex`）、鎖的繞過（`aria-disabled`、`inert`、`pointer-events: none`）、以及 kit 控件 `attrs` 內的禁用鍵，皆在守則內。指標拖曳、滾輪、輸入、變更、焦點、失焦的監聽器不在禁止之列；守則與機械檢查見 `tests/control_kit_ast.test.mjs`（acorn AST 掃描，掃描器 `tests/control_kit_scan.mjs`，同 `web_reach` 的解析）。例外在 `tests/control_kit_allow.mjs`，逐 (檔, 種類, 該節點的原文) 記一筆並附理由：改了的行是新命中而失敗，無對應命中的舊項目是失效而失敗。可例外的種類：`title write`（文字節點、連結的 title）、`attr key`（el() 的 disabled／title 鍵，用於非控件的 span、i、div 與拖曳把手）、`on-class`（hwc desk.css 的 toast 狀態）、`clickable`（鍵盤快捷鍵與面板的全域監聽、調色盤的 Escape／↑↓Enter 路徑、遮罩點擊關閉、hub 切換連結的同頁換線，各附理由）、`role`（3D 方塊的鍵盤焦點停靠）、`lock-bypass`（目前無）；按鈕、輸入、disabled 寫入、kit 控件的 `attrs` 禁用鍵等不可例外。已知限制（掃描器只讀字面名稱）：動態標籤 `el(kind, …)`、展開的屬性 `{...attrs}`、解構寫入與解構的內建方法（`const {toFixed} = Number.prototype`）、變數名的鍵、變數裡的 role／style／監聽事件名、變數裡的 `attrs` 物件、`innerHTML = html`。
+  - 控制頁的控件由 hwc 的 ui kit 建（`hwc/web/ui/`：el、button、toggle、seg、slider、table、meter、format；`web/control/ui.js` 轉出它，另加 tag／settled／shut 與 band 滑桿）；不手寫按鈕、輸入、選項、可點節點、控件的 `role`／`tabindex`，也不自己寫 `disabled`、`aria-disabled` 或 `pointer-events: none` 來鎖（鎖走 gate 的 `bindLock`）。計時常數進 `policy.js`，動態樣式走 `style.js` 的 `setVar`，指令走 `cmd.run`（慣例，審查時看，沒有掃描）。
   - 瀏覽器模組（three.js viewer、FK、服務骨架、run 格式、軌道相機）在 hw-console（uv 套件 `hwc`，hw-console repo 的 `hwc/web/`，importmap `hwc/`）；本 repo 只留 Stewart 專屬部分。
 - **主機 `host.server`**（`host/server.py`）
   - 唯一控制器。行程擁有機器；頁面與腳本都是它的 `/ws` 客戶端，所有人看同一份 frame；lease（`hwc.serve.lease`）決定誰能下指令。指令分類見 `host/session/policy.py`。
@@ -201,7 +201,7 @@ agent 頁（`web/agent.html`）**畫面純觀看，沒有任何 UI 互動**，�
 | 送出 | `web/control/proto/cmd.js`（`cmd.run`） | 唯一的送出路徑。訊息由 verb row 建（`verbmsg.js`，args／bounds／defaults）；建不出或值越界就是本地拒絕，形狀同主機的 refusal |
 | 進行中 | `web/control/proto/inflight.js`（表在 `web/control/proto/confirm.js`） | 每個命令 `asking → shown｜refused｜timeout`；同一命令同值不重送 |
 | 閘門 | `web/control/gate/gate.js`（控件綁定 `web/control/gate/bind.js`） | `why(key)`：link、lease、power、paused、readiness、verb 列是否存在；鎖定理由只從這裡來 |
-| 通知 | `notice/`（`index.js` 列五形式；`role.js` 是唯一寫回饋 live region（role `status`／`alert`、aria-live）的地方；其餘靜態 role（`dialog`、`group`、`img`）由各模組設定，不是回饋（守門：`control_notice_ast.test.mjs` 第 1 點）） | 所有回饋的政策（見〈通知〉） |
+| 通知 | `notice/`（`index.js` 列五形式；`role.js` 是唯一寫回饋 live region（role `status`／`alert`、aria-live）的地方；其餘靜態 role（`dialog`、`group`、`img`）由各模組設定，不是回饋） | 所有回饋的政策（見〈通知〉） |
 | 視窗 | `web/control/window/registry.js`（宣告）、`web/control/window/defineWindow.js`（契約、`route`）、`web/control/window/card.js`（卡片骨架） | 視窗只宣告一次；拒絕路由、bus、版面都由 registry 衍生 |
 | 頁面狀態 | `web/control/state/pageState.js`（store）、`web/control/state/modeController.js`、`web/control/state/targetController.js` | 跨窗口共享的值只在 store；模式與目標的副作用各有一個 owner |
 | 時間 | `policy.js` | 時間常數一張表；計時器呼叫只在 `policy.js`（`after`／`every`） |
@@ -333,23 +333,12 @@ host 回應
 - **主題**：頂部列 Dark 切換，跟隨系統為預設。全頁英文，字體 JetBrains Mono，CDN 釘版本。
 
 
-## 控制頁守衛（AST）
+## 控制頁守衛
 
-守衛都在 `tests/`，用 acorn 讀 `web/control/**/*.js` 的語法樹，不是 grep。每條規則的「禁止」與「不查」寫在各檔檔頭；這裡只列索引。例外（allow-list）每筆都要有理由；它們的位置與規則如下表。
-
-| 守衛（檔） | 禁止 | allow-list：位置與規則 | OUT_OF_SCOPE（刻意不抓） | 新增一項 |
-|---|---|---|---|---|
-| `control_cmd_ast.test.mjs` | 頁面模組手寫主機訊息（物件的 `type` 鍵、`.type` 賦值、pair、JSON 字串，含動態鍵） | `TYPE_ALLOW`（同檔，只有 `verbmsg.js` 一項）；`DYNAMIC_ALLOW`（同檔，依檔＋精確原始碼，理由 ≥ 40 字；過期項失敗） | 檔頭「Out of scope BY DESIGN」：data: URL 的 import、字串拼接的成員名、`Object.fromEntries(keys.map…)`、變數裡的計時器字串 | 在 `DYNAMIC_ALLOW` 該檔下加一筆 `'原始碼': '理由'`；訊息仍走 `cmd.run` |
-| `control_inline_style_ast.test.mjs` | 寫 element 的 `style`（賦值、`setProperty`／`removeProperty`、`setAttribute('style')`、別名、builder 的 `style` 屬性、`attributeStyleMap`、`delete`） | `ALLOW`（同檔 line 23，2 項，皆在 `style.js`）；不查過期項 | `OUT_OF_SCOPE`（同檔 line 165，4 項）：經參數傳遞的 style 物件 | 原則上不加；動態值改 `setVar` 的 custom property，狀態改 class／hidden |
-| `control_kit_ast.test.mjs`（掃描 `control_kit_scan.mjs`） | 手寫 hwc ui kit 已取代的控件形式（標題寫入、屬性鍵、on-class、可點擊 div、role、繞過鎖） | `control_kit_allow.mjs` 的 `ALLOW`（24 項，依檔＋kind＋精確文字；行改了是新命中，行不見了是過期項，皆失敗） | 檔頭「Known limits」：動態 tag、spread 屬性、解構寫入、變數裡的 role／style | 在該檔陣列加 `{ kind, text, why }`，`why` 寫成這個節點是什麼（非 kit 控件的理由） |
-| `control_lets_ast.test.mjs` | 模組頂層的 `let`（`ALLOW_MODULE` 為空 Map，0 項） | `ALLOW_BUILD`（同檔 line 17，12 個名稱，各附理由，只給 `page.js` 的 `build()`）；不查過期項 | 無 | 不加模組層 `let`；共享狀態進 store（`web/control/state/pageState.js`）或具名 controller 物件 |
-| `control_timing_ast.test.mjs` | 字面延遲（`setTimeout(fn, 500)`）；計時常數不在 `policy.js`；`window.setTimeout` 當值用 | `ALLOW`（同檔 line 31，5 項，依檔＋名稱＋理由，理由寫明「不是時間」，如 `GAP` 是寬度比例）；不查過期項 | 檔頭「Limits」：經三層 helper 傳遞的延遲不追蹤 | 時間一律加進 `policy.js` 並附理由；非時間的大寫常數才進 `ALLOW` |
-| `control_notice_ast.test.mjs`（walker `control_notice_walk.mjs`） | `notice/` 以外的 role／aria-live、kit 的 note／progressRow、文字寫入、計時器與延遲回呼寫訊息 | `ALLOW_TIMERS`（18 項，分在 14 個檔，依檔＋函式＋用途，同檔 `const ALLOW_TIMERS`）；`ALLOW_TEXT`（51 項，分在 26 個檔，依函式＋目標表達式，同檔 `const ALLOW_TEXT`，換目標即失敗）；`ALLOW_DEFERRED`（1 項，同檔 `const ALLOW_DEFERRED`）；過期或未登記都失敗 | `OUT_OF_SCOPE`（`control_notice_walk.mjs` line 240，6 項）：刻意的規避（`Reflect.set`、`classList`、`dataset` 等） | 訊息改走 `notice/` 五形式；確有非訊息的文字寫入，在 `ALLOW_TEXT` 登記函式與目標並寫用途 |
-| `knip`（`tools/lint.sh` 的 `knip` 步驟；`knip.json` 的 entries；knip 6.45.1 pinned） | 無任何 import 的 export（`web/`、`tests/`、`tools/`），含 re-export 鏈（#139）；已查：depcruise 無 unused-export 規則，knip 為社群維護的標準工具 | 無 allow 清單；豁免須在 `knip.json` 寫明 | `web/` 內僅被 HTML 載入的入口，列入 entries | 刪 export 或補 importer；行內不留死碼 |
-
-- 這些守衛只看字面與已知形式；它們擋的是**意外**的手寫，不是蓄意繞過（每張表的 OUT_OF_SCOPE 都明寫）。
-- `control_window_api.mjs` 是 build() 的測試裝置（實際執行 `page.js` 的 build，讓測試讀到各窗口），不是守衛；`control_golden_*.mjs` 是控件送出訊息的 golden：改了訊息要更新 golden，不是加 allow。
-
+- 每個控件送出的訊息：`tests/control_golden_messages.test.mjs`（表 `control_golden_messages.mjs`、`control_golden_disturb.mjs`；由控件或 `page.js` 的那一行真的送一次，逐欄比對）。改了訊息就更新表。
+- 鎖：`tests/control_gate_table.test.mjs`（每個動詞列在各種機器狀態下鎖或不鎖；Stop 永不鎖）、`control_gate_absent.test.mjs`、`control_power.test.mjs`（E-stop 斷線也可按）。
+- 視窗契約：`tests/control_window_contract.test.mjs`（每個視窗的 gate、refused、status；拒絕落到它的擁有者），以 `control_window_api.mjs` 實際執行 `page.js` 的 `build()`。
+- 模組圖與死碼：`tools/lint.sh` 的 `depcruise`、`depcruise-agent`、`knip`（無任何 import 的 export，`knip.json`）。
 
 ## 實機與模擬機（`--machine`）
 

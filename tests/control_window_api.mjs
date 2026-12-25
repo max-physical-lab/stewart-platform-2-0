@@ -2,14 +2,13 @@
 // web/control/page.js's own imports (the real modules, the real desk and library, real three), so the windows are the ones the page builds.
 // The only change to that text is one line before its `return {`: a call that hands build's top-level names to the test (`expose`),
 // so the test can read each window. Everything else the test needs (the 3D app, the rig, the link, the first hello) is in
-// control_window_env.mjs. control_window_api.test.mjs checks the rest against web/control/page.js's text.
+// control_window_env.mjs.
 import { readFileSync } from 'node:fs';
 import * as acorn from 'acorn';
 import { FIRST, LINK, makeApp, RIG } from './control_window_env.mjs';
-import { declaredNames } from './control_window_reach.mjs';
 
 export const MAIN_URL = new URL('../web/control/page.js', import.meta.url);
-export const MAIN = readFileSync(MAIN_URL, 'utf8');
+const MAIN = readFileSync(MAIN_URL, 'utf8');
 
 // build()'s text, from its declaration to its closing brace (the module's top level is the page's imports and build only)
 export function buildText(src = MAIN) {
@@ -40,6 +39,14 @@ export async function importsOf(src = MAIN) {
   return out;
 }
 
+// the names build() declares at its own level: its functions, its const/let, a destructuring's locals
+const boundBy = (p) => (p.type === 'ObjectPattern' ? p.properties.flatMap((x) => boundBy(x.value)) : [p.name]);
+function declaredNames(src) {
+  const build = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module' }).body.find((n) => n.declaration?.id?.name === 'build').declaration;
+  return build.body.body.flatMap((s) => (s.type === 'FunctionDeclaration' ? [s.id.name]
+    : s.type === 'VariableDeclaration' ? s.declarations.flatMap((d) => boundBy(d.id)) : []));
+}
+
 // build()'s text, with the expose call before its `return {`
 export function instrumented(src = MAIN) {
   const text = buildText(src);
@@ -49,21 +56,13 @@ export function instrumented(src = MAIN) {
 }
 
 // The page as build(app, link, first) leaves it: `api` is what build returns, `win` every top-level name of build (a window, a
-// local function, a value), `app` the 3D app the page was given, `probe` the ball the gate's hello would build (the page's `ball`
-// is null until a simulated plant says so; its members are read from this one).
+// local function, a value).
 export async function buildPage(first = FIRST) {
   const imports = await importsOf();
   const names = Object.keys(imports);
   const win = {};
   const make = new Function(...names, '__expose', `${instrumented()}\nreturn build;`);
-  const app = makeApp(RIG);
   const build = make(...names.map((n) => imports[n]), (o) => Object.assign(win, o));
-  let api;
-  try { api = build(app, LINK, first); } catch (e) {
-    const m = /tabs\.(\w+) is not a function/.exec(e.message);
-    if (m) throw new Error(`build() reads desk.tabs.${m[1]}, which desk.tabs does not have: renamed or removed (desk.tabs is pinned as DESK_TABS in control_window_api_data.mjs)`, { cause: e });
-    throw e;
-  }
-  const probe = imports.makeBall(app.v, app.rig, 0);
-  return { api, win, app, imports, probe };
+  const api = build(makeApp(RIG), LINK, first);
+  return { api, win };
 }

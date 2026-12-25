@@ -6,7 +6,7 @@ import { levelRole, setRole } from './role.js';
 
 // a message's full text is its title (a clipped line keeps its words); none while there is no text
 function titled(node, text) {
-  node.title = text; // a property, as the kit writes a note's title (a text node, no lock: tests/control_kit_allow.mjs)
+  node.title = text; // a property, as the kit writes a note's title (a text node, no lock)
 }
 
 /**
