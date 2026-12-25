@@ -75,8 +75,9 @@ def test_the_view_is_one_instant_not_the_speed_of_one_reading_with_the_pose_of_t
             host.enc, host.lost = read_once, None
 
     before = powerview.view(cast(Any, host), machine)
-    after = powerview.view(cast(Any, host), machine)
     assert R.verdict("enable", before, ctx).code == "pose_unknown"
+    host.enc, host.lost = read_once, None  # (the tick: the leg's first read arrived, the pose is known again)
+    after = powerview.view(cast(Any, host), machine)
     assert R.verdict("enable", after, ctx).code == "moving"  # (one read is no speed, #1924)
     host.enc, host.lost = unread, "crank angles have no platform pose"
     mixed = powerview.view(cast(Any, host), machine, lock=TickOnExit())
