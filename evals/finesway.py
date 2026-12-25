@@ -209,6 +209,81 @@ def linear(t, u):
     return y
 
 
+def physical(run, doc, t, y, ik, win, out):
+    from host.cal.imudyn import host_times
+    from host.emu.espwire import gyro_fit
+    from host.sense.imumount import sensor_axes
+    from host.tapes.imutape import of
+
+    imu = of(doc)
+    if not imu.simulated:
+        raise ValueError("this calibration applies to the emulator only")
+    m = {"aux": len(imu)}
+    reads = [run.host_reads(i) for i in range(6)]
+    if min(len(tt) for tt, _ in reads) > 100:
+        q = np.column_stack([np.interp(t, tt, qq) for tt, qq in reads])
+        fk = np.array([ik.forward(qi, p) for qi, p in zip(q, run.setpoint[win], strict=True)])[:, 3:5]
+        m["readFk"] = bands(t, fk)
+        m["read_ms"] = [pct(np.diff(tt) * 1000) for tt, _ in reads]
+    if len(imu) < 500:
+        return m
+    stamps = host_times(imu.stamp, imu.t)
+    bias, gain = gyro_fit()
+    w = np.degrees(((imu.w - bias) / gain) @ sensor_axes().T)[:, :2]
+    np.savez_compressed(out / "measured.npz", stamps=stamps, gyro=w)
+    use = (stamps >= t[0]) & (stamps <= t[-1])
+    g = stamps[use]
+    if len(g) < 500:
+        return m
+    m["imu_ms"] = pct(np.diff(g) * 1000)
+    if m["imu_ms"][-1] > 12 or m["imu_ms"][0] <= 0 or m["imu_ms"][2] > 6:
+        return m
+    m["gyro"] = cross(t, y, g, w[use])
+    return m
+
+
+def cross(t, y, g, w):
+    # Project the plate gyro onto the command rate. Shuffling windows keeps the same two power spectra.
+    def fft(x, sec):
+        return np.fft.rfft((x - x.mean(axis=1, keepdims=True)) * np.hanning(sec)[None, :, None], axis=1) / np.sqrt(
+            sec * np.sum(np.hanning(sec) ** 2)
+        )
+
+    start = np.arange(max(t[0], g[0]), min(t[-1], g[-1]) - 1.0, 0.5)
+
+    def segments(rows, times, rate):
+        grid = start[:, None] + np.arange(rate)[None, :] / rate
+        return fft(along(times, rows, grid.ravel()).reshape(len(start), rate, 2), rate)
+
+    f = np.arange(101)
+    u = segments(y, t, 800)[:, :101] * (2j * np.pi * f)[None, :, None]
+    v = segments(w, g, 200)
+    a = 2 * np.mean(np.sum(abs(u) ** 2, axis=2), axis=0)
+    b = 2 * np.mean(np.sum(abs(v) ** 2, axis=2), axis=0)
+
+    def projection(z):
+        c = 2 * np.mean(np.sum(np.conjugate(u) * z, axis=2), axis=0)
+        return abs(c) ** 2 / np.maximum(a, 1e-24)
+
+    rng = np.random.default_rng(37)
+    null = np.array([projection(rng.permutation(v, axis=0)) for _ in range(199)])
+    p = projection(v)
+    info = {}
+    for low, high in ((25, 40), (40, 58)):
+        i = slice(low, high)
+        info[str(low)] = np.round(
+            [
+                np.sqrt(a[i].sum()),
+                np.sqrt(b[i].sum()),
+                np.sqrt(p[i].sum()),
+                np.sqrt(np.percentile(null[:, i].sum(axis=1), 95)),
+                1000 * np.sqrt((p[i] / (2 * np.pi * f[i]) ** 2).sum()),
+            ],
+            5,
+        ).tolist()
+    return info
+
+
 def sample(file, asks, out):
     from bench import inputs
     from host.tapes.runlog import RunLog
@@ -283,6 +358,9 @@ def sample(file, asks, out):
     ik = CrankIK(rig)
     fk = np.array([ik.forward(q, p) for q, p in zip(run.sent[win], run.setpoint[win], strict=True)])[:, 3:5]
     z.update(fk=bands(t, fk), fkdiff=bands(t, fk - y))
+    if not z["late"] and not loop["overruns"]:
+        z["native"] = examine(file)
+        z["physical"] = physical(run, doc, t, y, ik, win, out)
     return z
 
 
