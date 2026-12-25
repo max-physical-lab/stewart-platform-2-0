@@ -1,0 +1,41 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+stroke    park leg 0 place None  | a over 1 ms    940, over 10 ms    265, other legs   3243,    931 deg/s2 | at 0.000 s with 0.01 deg behind (most 0.02) | on
+stroke    park leg 0 place 0.0   | a over 1 ms    837, over 10 ms    206, other legs   3246,    933 deg/s2 | at 0.359 s with 0.00 deg behind (most 0.30) | on
+stroke    park leg 0 place 0.125 | a over 1 ms    837, over 10 ms    206, other legs   3246,    933 deg/s2 | at 0.359 s with 0.00 deg behind (most 0.30) | on
+stroke    park leg 0 place 0.25  | a over 1 ms    839, over 10 ms    198, other legs   3246,    933 deg/s2 | at 0.381 s with 0.00 deg behind (most 0.31) | on
+stroke    park leg 0 place 0.375 | a over 1 ms    836, over 10 ms    198, other legs   3244,    940 deg/s2 | at 0.390 s with 0.00 deg behind (most 0.30) | on
+stroke    park leg 0 place 0.5   | a over 1 ms    832, over 10 ms    193, other legs   3250,    933 deg/s2 | at 0.400 s with 0.00 deg behind (most 0.29) | on
+stroke    park leg 0 place 0.625 | a over 1 ms    838, over 10 ms    198, other legs   3244,    945 deg/s2 | at 0.419 s with 0.00 deg behind (most 0.30) | on
+stroke    park leg 0 place 0.75  | a over 1 ms    902, over 10 ms    398, other legs   3246,    933 deg/s2 | at 0.523 s with 0.01 deg behind (most 0.30) | on
+stroke    park leg 0 place 0.875 | a over 1 ms   5650, over 10 ms   2624, other legs   3246,   1079 deg/s2 | at 0.255 s with 0.17 deg behind (most 0.30) | on
+stroke    park leg 4 place None  | a over 1 ms   3094, over 10 ms    931, other legs   3243,    920 deg/s2 | at 0.132 s with 0.03 deg behind (most 0.03) | on
+stroke    park leg 4 place 0.0   | a over 1 ms    849, over 10 ms    194, other legs   2268,    784 deg/s2 | at 0.455 s with 0.00 deg behind (most 0.31) | on
+stroke    park leg 4 place 0.125 | a over 1 ms    849, over 10 ms    194, other legs   2268,    784 deg/s2 | at 0.455 s with 0.00 deg behind (most 0.30) | on
+stroke    park leg 4 place 0.25  | a over 1 ms    797, over 10 ms    194, other legs   2390,    769 deg/s2 | at 0.476 s with 0.00 deg behind (most 0.32) | on
+stroke    park leg 4 place 0.375 | a over 1 ms   1294, over 10 ms    277, other legs   2712,    779 deg/s2 | at 0.132 s with 0.04 deg behind (most 0.31) | on
+stroke    park leg 4 place 0.5   | a over 1 ms   1655, over 10 ms    379, other legs   2931,    795 deg/s2 | at 0.132 s with 0.04 deg behind (most 0.30) | on
+stroke    park leg 4 place 0.625 | a over 1 ms   1369, over 10 ms    325, other legs   2735,    794 deg/s2 | at 0.132 s with 0.04 deg behind (most 0.31) | on
+stroke    park leg 4 place 0.75  | a over 1 ms    746, over 10 ms    371, other legs   2839,    764 deg/s2 | at 0.524 s with 0.00 deg behind (most 0.30) | on
+stroke    park leg 4 place 0.875 | a over 1 ms   5428, over 10 ms   2610, other legs   2608,   1044 deg/s2 | at 0.253 s with 0.18 deg behind (most 0.31) | on
+park-home park leg 0 place None  | a over 1 ms   6868, over 10 ms   1437, other legs   6514,    773 deg/s2 | at 0.837 s with 0.06 deg behind (most 0.21) | on
+park-home park leg 0 place 0.0   | a over 1 ms  54141, over 10 ms  32852, other legs  41723,  15905 deg/s2 | at 0.974 s with 5.72 deg behind (most 18.78) | leg 0: drive does not follow F5 (reads within 0.00 deg for 731 ms, tar
+park-home park leg 0 place 0.125 | a over 1 ms  51745, over 10 ms  31477, other legs  41610,  15937 deg/s2 | at 0.842 s with 13.07 deg behind (most 18.76) | leg 0: drive does not follow F5 (reads within 0.02 deg for 731 ms, tar
+park-home park leg 0 place 0.25  | a over 1 ms  56055, over 10 ms  32513, other legs  41611,  15937 deg/s2 | at 0.986 s with 5.71 deg behind (most 18.74) | leg 0: drive does not follow F5 (reads within 0.05 deg for 731 ms, tar
+park-home park leg 0 place 0.375 | a over 1 ms  54896, over 10 ms  32101, other legs  41612,  15937 deg/s2 | at 0.972 s with 5.70 deg behind (most 18.62) | leg 0: drive does not follow F5 (reads within 0.08 deg for 731 ms, tar
+park-home park leg 0 place 0.5   | a over 1 ms  56324, over 10 ms  32529, other legs  41613,  15937 deg/s2 | at 0.972 s with 5.70 deg behind (most 18.59) | leg 0: drive does not follow F5 (reads within 0.10 deg for 731 ms, tar
+park-home park leg 0 place 0.625 | a over 1 ms  54186, over 10 ms  32409, other legs  41615,  15937 deg/s2 | at 0.973 s with 5.67 deg behind (most 18.57) | leg 0: drive does not follow F5 (reads within 0.13 deg for 731 ms, tar
+park-home park leg 0 place 0.75  | a over 1 ms  53161, over 10 ms  32190, other legs  41616,  15937 deg/s2 | at 0.975 s with 5.73 deg behind (most 18.56) | leg 0: drive does not follow F5 (reads within 0.16 deg for 731 ms, tar
+park-home park leg 0 place 0.875 | a over 1 ms  48266, over 10 ms  28641, other legs  47568,  15133 deg/s2 | at 0.998 s with 5.92 deg behind (most 19.93) | leg 0: drive does not follow F5 (reads within 0.02 deg for 340 ms, tar
+park-home park leg 4 place None  | a over 1 ms   4850, over 10 ms    684, other legs   6868,   1437 deg/s2 | at 0.889 s with 0.09 deg behind (most 0.21) | on
+park-home park leg 4 place 0.0   | a over 1 ms  53470, over 10 ms  27039, other legs  47455,  14809 deg/s2 | at 0.975 s with 5.69 deg behind (most 18.82) | leg 4: drive does not follow F5 (reads within 0.00 deg for 693 ms, tar
+park-home park leg 4 place 0.125 | a over 1 ms  52309, over 10 ms  27323, other legs  47358,  14831 deg/s2 | at 0.989 s with 5.77 deg behind (most 18.81) | leg 4: drive does not follow F5 (reads within 0.02 deg for 693 ms, tar
+park-home park leg 4 place 0.25  | a over 1 ms  52768, over 10 ms  28117, other legs  47357,  14831 deg/s2 | at 0.978 s with 5.70 deg behind (most 18.79) | leg 4: drive does not follow F5 (reads within 0.05 deg for 693 ms, tar
+park-home park leg 4 place 0.375 | a over 1 ms  51362, over 10 ms  28109, other legs  47360,  14832 deg/s2 | at 0.845 s with 13.10 deg behind (most 18.77) | leg 4: drive does not follow F5 (reads within 0.07 deg for 693 ms, tar
+park-home park leg 4 place 0.5   | a over 1 ms  53892, over 10 ms  32830, other legs  47363,  14832 deg/s2 | at 0.984 s with 5.71 deg behind (most 18.75) | leg 4: drive does not follow F5 (reads within 0.10 deg for 693 ms, tar
+park-home park leg 4 place 0.625 | a over 1 ms  52770, over 10 ms  32990, other legs  47366,  14832 deg/s2 | at 0.978 s with 5.72 deg behind (most 18.65) | leg 4: drive does not follow F5 (reads within 0.13 deg for 693 ms, tar
+park-home park leg 4 place 0.75  | a over 1 ms  56926, over 10 ms  33029, other legs  47369,  14833 deg/s2 | at 0.976 s with 5.70 deg behind (most 18.61) | leg 4: drive does not follow F5 (reads within 0.16 deg for 693 ms, tar
+park-home park leg 4 place 0.875 | a over 1 ms  54074, over 10 ms  31593, other legs  51888,  15274 deg/s2 | at 0.990 s with 5.95 deg behind (most 19.30) | leg 4: drive does not follow F5 (reads within 0.10 deg for 340 ms, tar
+WORST stroke park leg 0: 5650 over 1 ms (place 0.875), 2624 over 10 ms; the other legs 3250, 1079
+WORST stroke park leg 4: 5428 over 1 ms (place 0.875), 2610 over 10 ms; the other legs 2931, 1044
+WORST park-home park leg 0: 56324 over 1 ms (place 0.5), 32852 over 10 ms; the other legs 47568, 15937
+WORST park-home park leg 4: 56926 over 1 ms (place 0.75), 33029 over 10 ms; the other legs 51888, 15274

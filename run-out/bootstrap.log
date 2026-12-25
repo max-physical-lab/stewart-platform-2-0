@@ -1,0 +1,37 @@
+
+> bootstrap
+> sh tools/bootstrap.sh
+
+bootstrap: npm ci
+bootstrap: sp2-daemon (deploy/build-rtcore.sh)
+bootstrap: uv sync --frozen
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Checked 132 packages in 0.90ms
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+> prepare
+> git config core.hooksPath tools/hooks && git config merge.regen.driver true || true
+
+
+added 163 packages in 5s
+bootstrap: built products are not fresh here: looking on this Mac (tools/assets-pull.sh local)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: term balls; code changed since deploy/20261224T191633Z-d0b880a6e9f5-45-gaefe0ad3bb04 (host.session.balllag; `npm run lag`)
+delivery.json      stale: term firmware; code changed since deploy/20261224T155459Z-f5337802e513-107-gf40b0213fdd8 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: term balls; code changed since deploy/20261224T191633Z-d0b880a6e9f5-45-gaefe0ad3bb04 (host.session.balllag; `npm run lag`)
+delivery.json      stale: term firmware; code changed since deploy/20261224T155459Z-f5337802e513-107-gf40b0213fdd8 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+assets: stale here; 
+bootstrap: none here: trying the newest published copy (tools/products-fetch.sh)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-made: delivery.json taken from cloud/made
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-fetch: placed products-20261221T155425Z-5d9e253b75ffb7f7a98eb09fef7e3335005e68a6.tar.gz from the published products (fresh for this checkout)
+bootstrap: built products taken, fresh for this checkout
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `release` profile [optimized] target(s) in 6.19s
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-172ed7c18a77
+bootstrap: ready. The push gate (pre-push hook) is on: commit, `sh tools/ship.sh` (merge queue). ship runs lint and the tests the branch reaches before anything is pushed.
