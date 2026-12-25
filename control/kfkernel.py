@@ -20,9 +20,10 @@ from source.jitcache import fresh
 fresh(__file__)
 
 N = 13
-# m: 1 while it lies; where (mm); the frames' noise (mm²); how many; since when it lies; what the frames miss its forecast by, as a share of the variance that is
-# expected of it; how many odd ones came in a row (2 at most), and the last two of them: (t, x, y) each, the older first
+# m: 1 while it lies; where it does, or did last (mm); the frames' noise (mm²); how many; since when it lies; what the frames miss its forecast by, as a
+# share of the variance that is expected of it; how many odd ones came in a row (2 at most), and the last two of them: (t, x, y) each, the older first
 LIES, AT, NOISE, COUNT, SINCE, MISS, ODD, ODDS, M = 0, 1, 3, 4, 5, 6, 7, 8, 14
+NOWHERE = 1e6  # mm, for a ball that did not lie yet
 FRAMES = 64  # kept: CREEP_S of them at 200 a second
 
 SLOW = 8.0  # mm/s: the speed about which the drag turns round with the ball
@@ -195,19 +196,31 @@ def line(Z, n, t0, t1):
 
 
 @numba.njit(cache=True)
+def _unsure(x, P, level2, s):
+    """What x has of the level (with the variance level2), the drag and the gain may be wrong by as much as any ball's, and nothing is known of its place."""
+    P[4:] = 0.0
+    P[:, 4:] = 0.0
+    uneven2 = s.uneven * s.uneven
+    for i in range(2):
+        x[4 + i] = x[6 + i]
+        P[4 + i, 4 + i], P[6 + i, 6 + i] = level2 + uneven2, level2
+        P[4 + i, 6 + i] = P[6 + i, 4 + i] = level2
+        P[10 + 2 * i, 10 + 2 * i] = uneven2 / (s.uneven_mm * s.uneven_mm)
+    P[8, 8], P[9, 9], P[11, 11] = s.drag_sd * s.drag_sd, s.gain_sd * s.gain_sd, P[10, 10] / 2
+    x[10:] = 0.0
+
+
+@numba.njit(cache=True)
 def begin(x, P, m, Z, t, z0, z1, blur, level, s):
     """A ball first seen at z at t (`blur`: as in `seen`), on a plate whose `level` is (x, y, variance): what is believed of any ball."""
     x[:] = 0.0
-    P[:] = 0.0
-    x[0], x[1], x[4], x[5], x[6], x[7], x[8] = z0, z1, level[0], level[1], level[0], level[1], s.drag0
-    uneven2 = s.uneven * s.uneven
+    x[0], x[1], x[6], x[7], x[8] = z0, z1, level[0], level[1], s.drag0
+    P[:4] = 0.0
+    P[:, :4] = 0.0
     for i in range(2):
         P[i, i], P[2 + i, 2 + i] = s.meas_mm * s.meas_mm + blur, s.v0 * s.v0
-        P[4 + i, 4 + i], P[6 + i, 6 + i] = level[2] + uneven2, level[2]
-        P[4 + i, 6 + i] = P[6 + i, 4 + i] = level[2]
-        P[10 + 2 * i, 10 + 2 * i] = uneven2 / (s.uneven_mm * s.uneven_mm)
-    P[8, 8], P[9, 9], P[11, 11] = s.drag_sd * s.drag_sd, s.gain_sd * s.gain_sd, P[10, 10] / 2
-    m[LIES], m[COUNT], m[MISS], m[ODD] = 0.0, 0.0, 1.0, 0.0
+    _unsure(x, P, level[2], s)
+    m[LIES], m[AT], m[COUNT], m[MISS], m[ODD] = 0.0, NOWHERE, 0.0, 1.0, 0.0
     _keep(x, m, Z, t, z0, z1)
 
 
@@ -377,7 +390,7 @@ def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
     was = Z[max(0, int(m[COUNT]) - FRAMES) % FRAMES]
     if _not_its_own(x, a0, a1, was, s):
         _unlearns(x, m, Z, was[0])
-        x[4], x[5] = x[6], x[7]
+        _unsure(x, P, s.level0 * s.level0, s)
     lean = math.sqrt(x[6] * x[6] + x[7] * x[7])
     if lean > s.level0:  # (more than any base leans)
         x[6], x[7] = x[6] * s.level0 / lean, x[7] * s.level0 / lean
@@ -385,6 +398,7 @@ def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
         return
     yes, px, py = _stands(x, P, m, Z, t)
     if yes:
+        elsewhere = math.hypot(px - m[AT], py - m[AT + 1]) > 2 * s.uneven_mm
         m[LIES], m[AT], m[AT + 1], m[SINCE] = 1.0, px, py, t
         x[0], x[1], x[2], x[3] = px, py, 0.0, 0.0
         _unlearns(x, m, Z, t - STILL_S)  # (it stood all that time)
@@ -392,7 +406,10 @@ def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
         if (zx - x[6]) ** 2 + (zy - x[7]) ** 2 > most * most:  # (held by something else, it says nothing)
             x[4], x[5] = x[6], x[7]
             return
-        sd = max(SAYS * x[8], SAYS_MIN)
+        sd, own = max(SAYS * x[8], SAYS_MIN), x[8] + math.sqrt(P[8, 8])
+        if elsewhere and (zx - x[6]) ** 2 + (zy - x[7]) ** 2 <= own * own:  # (its drag alone may have stopped it)
+            told_alone(x, P, 6, zx, sd * sd + s.uneven * s.uneven)
+            told_alone(x, P, 7, zy, sd * sd + s.uneven * s.uneven)
         told_alone(x, P, 4, zx, sd * sd)
         told_alone(x, P, 5, zy, sd * sd)
 
