@@ -17,6 +17,9 @@ FILES = {
     "pkg/c.py": "C = 1\n",
     "pkg/gone.py": "G = 1\n",
     "pkg/tool.py": "print(1)\n",
+    "pkg/low.py": "L = 1\n",
+    "pkg/mid.py": "from .low import L\nM = L\n",
+    "pkg/top.py": "from .mid import M\nT = M\n",
     "web/lib.js": "export const x = 1;\n",
     "tests/run.mjs": "import { x } from '../web/lib.js';\nconsole.log(x);\n",
     "tests/conftest.py": "import pytest\n\n@pytest.fixture\ndef thing():\n    from pkg.c import C\n    return C\n",
@@ -24,6 +27,8 @@ FILES = {
     "tests/test_b.py": "from pkg.b import B\n",
     "tests/test_data.py": "from pathlib import Path\nP = Path('x') / 'web' / 'assets' / 'rig.json'\n",
     "tests/test_cli.py": "import subprocess\nsubprocess.run(['python', '-m', 'pkg.tool'])\n",
+    "tests/test_top.py": "from pkg.top import T\n",
+    "tests/test_light.py": "CODE = 'import sys\\nfrom pkg import top\\nprint(sys.modules)'\n",  # a child process that says what it imported
     "tests/test_js.py": "import subprocess\nsubprocess.run(['node', 'tests/run.mjs'])\n",
     "tests/test_gone.py": "from pkg.gone import G\n",
     "tests/test_fx.py": "def test_it(thing):\n    assert thing\n",
@@ -85,6 +90,13 @@ def test_the_gate_reaches_the_importers_of_importers(repo):
     assert pick(repo) == ["test_a.py", "test_b.py"]  # test_b through pkg.b: distance 2
     assert pick(repo, depth=1) == ["test_a.py"]
     assert pick(repo, depth=-1) == ["test_a.py", "test_b.py"]
+
+
+def test_a_test_that_asks_what_a_process_imported_is_one_step_from_all_of_it(repo):
+    """Mutants: its distance counted as any test's (3 here); the import lines of a program in a string not read."""
+    (repo / "pkg/low.py").write_text("import numpy\nL = 1\n")
+    assert pick(repo) == pick(repo, depth=1) == ["test_light.py"]
+    assert pick(repo, depth=-1) == ["test_light.py", "test_top.py"]
 
 
 def test_a_named_build_product_and_a_module_run_by_name(repo):

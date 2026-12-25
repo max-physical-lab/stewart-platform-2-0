@@ -4,7 +4,8 @@ A test file depends on every repo file it reaches, transitively, through
   - imports (any depth of the code, as source/closure.py reads them);
   - string constants that name a repo file: a path ("web/shared/kin/placement.js"),
     a file name (ROOT / "web" / "assets" / "rig JSON" holds "rig JSON"), or a
-    dotted module ("-m", "design.select") — a subprocess, node, or a data file;
+    dotted module ("-m", "design.select") — a subprocess, node, or a data file; the
+    import lines of a program that stands in a string (python -c);
   - the ES imports of a JS file it names (node runs it: the same step);
   - the tests/conftest.py fixtures it names (their own imports and strings);
   - SELECTED_BY = ("glob", …) at a test module's top: a check over the whole
@@ -16,7 +17,8 @@ DEPTH 2: the changed test files, the ones that import or name a changed file,
 and the ones that import those (rule 8's "the changed modules' pytest files",
 read through the modules that share them: at depth 1 a change to core/units.py
 selected 16 of 255 test files, its dependents' breakage waiting for the nightly
-run); --depth 1 is the direct set, --depth -1 lists the whole reach.
+run); --depth 1 is the direct set, --depth -1 lists the whole reach. A test that asks a child process what it imported (sys.modules) is one step
+from every module below: one import line anywhere down there turns it red.
 What changed: `git diff <base>` (the working tree too) + untracked files + the
 build products (web/assets, cad/out: gitignored) whose content changed since
 the last passing run here (sp2-products JSON (generated in .pytest_cache/)) + paths given.
@@ -203,7 +205,8 @@ def deps(
                 memo[f] = edges(f, ix)
             nxt |= memo[f]
         ring, d = nxt - dist.keys(), d + 1
-    return {f: d - f.startswith((PKG, BUILT)) for f, d in dist.items()}
+    asks = any("sys.modules" in n for n in names)  # what a process imported: every module below decides it
+    return {f: min(d, 1) if asks and f.endswith(".py") else d - f.startswith((PKG, BUILT)) for f, d in dist.items()}
 
 
 def _hash(f: str) -> str:
