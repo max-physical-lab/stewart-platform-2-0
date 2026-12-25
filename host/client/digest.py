@@ -72,12 +72,15 @@ def _facts(h: dict) -> dict[str, Any]:
 
 
 def _zeros(h: dict) -> dict[str, Any]:
-    """The doubt about the zeros and the step of the recalibration under way."""
+    """The doubt about the zeros, the step of the recalibration under way, and the last calibration's failure while no later one succeeded."""
     out: dict[str, Any] = {}
     if (z := h.get("zeros") or {}).get("unverified"):
         out["zeros"] = z["reason"]
-    if (job := h.get("recalibrate") or {}).get("running"):
+    job = h.get("recalibrate") or {}
+    if job.get("running"):
         out["recalibrate"] = job["step"]
+    elif (result := job.get("result")) and not result.get("ok"):
+        out["calibration_failed"] = {"code": result["code"], "why": result["why"], "at": result["at"]}
     return out
 
 

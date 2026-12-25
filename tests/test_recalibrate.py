@@ -22,7 +22,7 @@ from host.contract import verbs
 from host.rtclient.conn import RtRpcRefused
 from host.rules import zeros
 from host.safety import certify
-from host.served import realmove, recalibrate
+from host.served import jobs, realmove, recalibrate
 from host.session import holding, leasing
 from space.scene import home_pose
 from tests.livestub import LeaseStub, host_stub, live_stub, resting_machine, session_stub
@@ -340,8 +340,19 @@ def test_a_camera_that_does_not_see_the_plate_ends_it_before_anything_moves(monk
     assert w.live.vision.calls == recalibrate.TRIES and w.moves == [] and w.state == "off"
 
 
-def test_an_emulated_camera_is_refused_at_the_start(monkeypatch):
+def test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal(monkeypatch):
+    """#2045: a new hub (a new journal over the same file) still says the failure, until a later calibration succeeds."""
+    w = World(monkeypatch, looks=(turns,))
+    assert w.run()["code"] == "not_settled"
+    assert w.live.jobs.close("restart") is None  # (the rows on disk, as a clean end leaves them)
+    w.live.jobs = jobs.Journal(w.live.jobs.path)
+    said = recalibrate.Recalibrate(w.live).view()["result"]
+    assert said["code"] == "not_settled" and said["why"] == w.job.result["why"] and said["at"] == w.job.result["at"]
+
+
+def test_an_emulated_camera_is_refused_at_the_start(monkeypatch, tmp_path):
     w = World(monkeypatch)
+    w.live.jobs = jobs.Journal(tmp_path / "jobs.jsonl")  # (this hub's own journal: no earlier calibration to speak of)
     assert w.job.view() == {"running": False, "step": None, "result": None}
     w.live.vision.emulated = True
     assert w.job.view() is None  # the pages offer no Calibrate
