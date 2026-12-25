@@ -1,0 +1,583 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-23fba3",
+ "commit": "79fe4b84a2e524850c3e2aa62fe50d713b5fdc44",
+ "ended": 1798236545,
+ "parts": [
+  {
+   "all": "85379269dcc91806",
+   "file": "tests/test_balance_crank.py",
+   "part": true,
+   "peak": 805,
+   "rc": 0,
+   "red": [],
+   "s": 34.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[lost]": [
+     15.19
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[offset]": [
+     7.22
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[push]": [
+     7.18
+    ]
+   }
+  },
+  {
+   "all": "696c1754c1a55166",
+   "file": "tests/test_apart.py",
+   "peak": 975,
+   "rc": 0,
+   "red": [],
+   "s": 36.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_apart.py::test_a_balance_trial_is_the_same_bits_without_the_machines_contacts": [
+     20.0
+    ],
+    "tests/test_apart.py::test_a_powered_machine_at_home_touches_nothing": [
+     0.28
+    ],
+    "tests/test_apart.py::test_a_trial_whose_parts_met_is_run_again_with_their_contacts": [
+     6.25
+    ],
+    "tests/test_apart.py::test_parts_that_meet_are_found_and_named": [
+     0.31
+    ],
+    "tests/test_apart.py::test_the_ball_still_hits_the_parts_and_the_parts_it_drives_together_are_found": [
+     4.73
+    ]
+   }
+  },
+  {
+   "all": "d440cae61f0a7681",
+   "file": "tests/test_balance_control.py",
+   "peak": 806,
+   "rc": 0,
+   "red": [],
+   "s": 45.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_control.py::test_the_balancer_catches_the_ball[flick-1.5]": [
+     7.9
+    ],
+    "tests/test_balance_control.py::test_the_balancer_catches_the_ball[offset-1.0]": [
+     14.77
+    ],
+    "tests/test_balance_control.py::test_the_filter_follows_the_frames_while_the_machine_is_stopped": [
+     5.93
+    ],
+    "tests/test_balance_control.py::test_the_fitted_lag_follows_the_build_products": [
+     0.03
+    ],
+    "tests/test_balance_control.py::test_the_fitted_lag_is_a_few_milliseconds": [
+     5.13
+    ],
+    "tests/test_balance_control.py::test_the_tilt_map_inverts_ball_accel_and_caps_the_tilt": [
+     0.02
+    ],
+    "tests/test_balance_control.py::test_turning_about_the_pivot_does_not_throw_the_ball": [
+     6.69
+    ]
+   }
+  },
+  {
+   "all": "8c01fdd0e1657a4c",
+   "file": "tests/control_drives_meter.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_drives_meter.test.mjs::1 before any frame: an empty fill and the dash in the value cell": [
+     0.01
+    ],
+    "tests/control_drives_meter.test.mjs::2 an unknown load (NaN, Infinity, -Infinity, null frame) is an empty fill and the dash, never NaN%": [
+     0
+    ],
+    "tests/control_drives_meter.test.mjs::3 a known load: its width and percent text; past the share the fill is the alarm tone, not the ones below": [
+     0
+    ],
+    "tests/control_drives_meter.test.mjs::4 the share is the kit tick: shown from the first frame, at torqueShare": [
+     0
+    ],
+    "tests/control_drives_meter.test.mjs::5 configure moves the tick to the new share, in every meter": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "1b38b7de45cd0d05",
+   "file": "tests/test_real_fatal_exit.py",
+   "peak": 1288,
+   "rc": 0,
+   "red": [],
+   "s": 13.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_fatal_exit.py::test_a_fatal_session_tells_the_pages_and_exits_75": [
+     10.67
+    ]
+   }
+  },
+  {
+   "all": "b7e25b86d9efd5fa",
+   "file": "tests/control_inflight_store.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_inflight_store.test.mjs::1 the loop goes on across a hello: a shown run stays shown when the new session ends the asking commands": [
+     0.02
+    ],
+    "tests/control_inflight_store.test.mjs::10 a shown command is not overwritten: a refusal or the lapse after the answer changes nothing": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::11 the repeat policy: E-stop and Stop repeat after stopRepeat while they ask, a burst is one press; a state change already asking is not sent twice": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::12 the timescale is shown at the float the host reports for the asked value (0.1 \u00d7 3 is not 0.3 exactly)": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::13 a compile that keeps telling its progress outlasts its wait; one the host goes silent on lapses a wait after its last word": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::2 a stale frame of a finished run of the same script confirms no new Run; the host starting this one does": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::3 a mode certification is pending, not its answer: the wait is the planning one, and only host.mode confirms it": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::4 a frame received before the press is not its answer, even when playout hands it on after the press": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::5 the arrival stamp is kept outside the frame: a recorded or copied frame carries no field of the page": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::6 link.js stamps each frame on arrival (before playout holds it), so the store can tell an older frame from a newer one": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::7 a Go the link refuses at once leaves no planning row: the refusal ends the wait and clears the row": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::8 the planned reply ends the Go wait (shown), and the row says it was planned in": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::9 Pause: the press shows its asking state; the lapse with no frame repaints the host's state (through the store)": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "79097efdda34f264",
+   "file": "tests/control_verbmsg.test.mjs",
+   "peak": 111,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_verbmsg.test.mjs::1 an optional declared arg given null is left out of the message (null means not given), a required one is refused": [
+     0
+    ],
+    "tests/control_verbmsg.test.mjs::2 a null value default (the enum row's valueDefaults) is not a value either: an optional arg is left out, a required one is refused": [
+     0
+    ],
+    "tests/control_verbmsg.test.mjs::3 a declared arg given NaN or \u00b1Infinity is refused, bounded or not (the wire would carry null)": [
+     0
+    ],
+    "tests/control_verbmsg.test.mjs::4 an open row refuses NaN, Infinity and -Infinity as its field, and inside a nested object or array (JSON turns all three into null)": [
+     0
+    ],
+    "tests/control_verbmsg.test.mjs::5 an open row sends finite numbers, nested or not, unchanged": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "462efb5fd8ef646a",
+   "file": "tests/test_emureset.py",
+   "peak": 1091,
+   "rc": 0,
+   "red": [],
+   "s": 17.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emureset.py::test_a_new_ball_comes_back_as_a_new_emulator_adopted_and_the_old_one_is_gone": [
+     13.89
+    ],
+    "tests/test_emureset.py::test_an_unknown_ball_or_an_emulator_still_starting_is_refused_and_nothing_is_opened": [
+     0.0
+    ],
+    "tests/test_emureset.py::test_kind_opens_a_new_emulator_with_the_ball_booted_as_the_machine_was_at_the_pages_speed": [
+     0.0
+    ],
+    "tests/test_emureset.py::test_reset_is_power_cycled_cold_with_the_same_ball": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "ae27484e114bdefc",
+   "file": "tests/test_trial_finish.py",
+   "peak": 233,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_trial_finish.py::test_a_ball_tests_verdict_is_the_trials": [
+     0.02
+    ],
+    "tests/test_trial_finish.py::test_an_error_while_the_trial_is_judged_is_said_to_the_page_and_the_trial_still_ends": [
+     0.01
+    ],
+    "tests/test_trial_finish.py::test_the_ball_size_seen_is_there_for_the_next_trial": [
+     0.0
+    ],
+    "tests/test_trial_finish.py::test_the_machines_kind_is_read_under_the_lock": [
+     0.0
+    ],
+    "tests/test_trial_finish.py::test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "1f0bd2ff81908375",
+   "file": "tests/test_session_calib_one_store.py",
+   "peak": 167,
+   "rc": 0,
+   "red": [],
+   "s": 2.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_calib_one_store.py::test_the_link_log_names_each_rev_the_session_takes": [
+     0.04
+    ],
+    "tests/test_session_calib_one_store.py::test_the_sessions_calibration_is_the_machines": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "a0c5531f575e5945",
+   "file": "tests/test_envvars.py",
+   "peak": 233,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.3
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_envvars.py::test_entries_are_names_with_one_line_meanings": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_envvars.py::test_every_registered_name_is_used": [
+     0.12,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_envvars.py::test_every_used_name_is_registered": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_envvars.py::test_scan_sees_the_tree": [
+     0.15,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_envvars.py::test_selected_by_is_what_is_scanned": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "983520868a5c25ae",
+   "file": "tests/test_emu_child_imports.py",
+   "peak": 409,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.3
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_child_imports.py::test_the_emulator_child_loads_no_space_module": [
+     0.84,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "456e4b3646f3dec7",
+   "file": "tests/control_move.test.mjs",
+   "peak": 100,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_move.test.mjs::1 Go sends the target at once: whether the way is clear is the host's to say, and its refusal is on the line": [
+     0.01
+    ],
+    "tests/control_move.test.mjs::10 the speed slider carries its tooltip (retitle) from the start and through a drag; the readout follows the drag": [
+     0
+    ],
+    "tests/control_move.test.mjs::2 not connected is said, not sent": [
+     0
+    ],
+    "tests/control_move.test.mjs::3 this page's Go: planned, moving N %, then its record is asked for and said (a move shorter than a frame too)": [
+     0
+    ],
+    "tests/control_move.test.mjs::4 another page's move is shown while it moves and nothing is asked or said when it ends": [
+     0
+    ],
+    "tests/control_move.test.mjs::5 a hub that gives no job id is said to be unable to say how the move ends": [
+     0
+    ],
+    "tests/control_move.test.mjs::6 a move being certified and planned is shown by stage, and its end does not read as an arrival": [
+     0
+    ],
+    "tests/control_move.test.mjs::7 a Go refused, a mode change: the line and the plan are cleared": [
+     0
+    ],
+    "tests/control_move.test.mjs::8 Go before the sliders' latest pose is decided waits for it and goes to it, not to the target before it": [
+     0
+    ],
+    "tests/control_move.test.mjs::9 Escape drops a Go waiting for the sliders' decision": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "bcdb2f382bc588d4",
+   "file": "tests/control_cmd_refusal.test.mjs",
+   "peak": 114,
+   "rc": 0,
+   "red": [],
+   "s": 0.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_cmd_refusal.test.mjs::1 a bounded value refused on the page reaches onRefused with the host-shaped refusal, and nothing is sent": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::2 a command with no row on this machine is refused with its type, and its action when it has one": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::3 after makeRefusals, a refused command with no onRefused reaches the page fallback and is shown": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::4 with no sink installed, a refused command with no onRefused throws (no silent drop)": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::5 a send that answers false is refused to onRefused and is not left asking": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::6 a refusal of a window that is not shown (closed) reaches Now too; the owner records it; a shown owner alone takes it": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "516133f807c9ffe4",
+   "file": "tests/control_rig_rows.test.mjs",
+   "peak": 113,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_rig_rows.test.mjs::1 the words of an absent control are the page's: \"Not available\"; isAbsent names exactly them": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::10 the page shows the absent reason nowhere as a lock: the console line, the notice lines and the bound controls read isAbsent": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::11 a reason line bound to an absent row shows nothing; a present reason shows": [
+     0.01
+    ],
+    "tests/control_rig_rows.test.mjs::2 real page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::3 real page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::4 real page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::5 emu page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::6 emu page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::7 emu page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::8 a key and its object form are one control: the stop check follows the name, not the spelling": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::9 a stop with no row on the page is still never locked; a non-stop with no row is not here": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "964a51020af08779",
+   "file": "tests/disturb_glevel.test.mjs",
+   "peak": 113,
+   "rc": 0,
+   "red": [],
+   "s": 0.4,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_glevel.test.mjs::1 a rotate across the \u00b1\u03c0 seam goes the short way: the sweep is the short arc, not the long one": [
+     0
+    ],
+    "tests/disturb_glevel.test.mjs::2 a drag: the level is its length over the radius, along the hand on the plate (not the screen)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "fef24095c76b223a",
+   "file": "tests/test_kernwarm.py",
+   "peak": 221,
+   "rc": 0,
+   "red": [],
+   "s": 10.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_kernwarm.py::test_fresh_assets_are_warmed": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_kernwarm.py::test_missing_assets_are_not_warmed_and_nothing_is_raised": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_kernwarm.py::test_one_hub_is_started_for_the_kernels_of_these_sources[0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_kernwarm.py::test_one_hub_is_started_for_the_kernels_of_these_sources[1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_kernwarm.py::test_stale_assets_are_not_warmed_and_nothing_is_raised": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_kernwarm.py::test_the_hubs_kernels_are_those_its_start_compiles_and_no_other_file_of_it": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "573f3ff6ac74e486",
+   "file": "tests/test_recalibrate_boot.py",
+   "peak": 1226,
+   "rc": 0,
+   "red": [],
+   "s": 20.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate_boot.py::test_a_boot_that_no_later_try_can_follow_ends_the_job_at_once[a G474 that reports no drive back]": [
+     0.0
+    ],
+    "tests/test_recalibrate_boot.py::test_a_boot_that_no_later_try_can_follow_ends_the_job_at_once[the link is gone]": [
+     0.0
+    ],
+    "tests/test_recalibrate_boot.py::test_a_boot_the_g474_did_not_answer_is_tried_again_while_the_job_waits[a later try]": [
+     0.1
+    ],
+    "tests/test_recalibrate_boot.py::test_a_boot_the_g474_did_not_answer_is_tried_again_while_the_job_waits[the first try]": [
+     0.06
+    ],
+    "tests/test_recalibrate_boot.py::test_a_g474_that_never_answers_a_boot_ends_the_job_with_that_reason[reboot]": [
+     0.21
+    ],
+    "tests/test_recalibrate_boot.py::test_a_g474_that_never_answers_a_boot_ends_the_job_with_that_reason[release]": [
+     0.21
+    ],
+    "tests/test_recalibrate_boot.py::test_a_leg_that_stays_silent_ends_it_naming_the_leg": [
+     0.21
+    ],
+    "tests/test_recalibrate_boot.py::test_a_leg_the_g474_did_not_boot_at_once_is_tried_again_while_the_job_waits": [
+     0.06
+    ],
+    "tests/test_recalibrate_boot.py::test_a_leg_the_g474_refused_to_boot_ends_it_with_the_g474s_words": [
+     0.21
+    ],
+    "tests/test_recalibrate_boot.py::test_a_leg_the_wait_left_to_a_person_is_booted_again": [
+     0.02
+    ],
+    "tests/test_recalibrate_boot.py::test_a_leg_with_no_angle_is_booted_again_before_the_photo[off]": [
+     0.02
+    ],
+    "tests/test_recalibrate_boot.py::test_a_leg_with_no_angle_is_booted_again_before_the_photo[stopped]": [
+     0.01
+    ],
+    "tests/test_recalibrate_boot.py::test_a_lost_reply_is_not_the_reason_once_a_later_try_was_answered": [
+     0.21
+    ],
+    "tests/test_recalibrate_boot.py::test_a_waiting_sessions_own_looks_try_its_legs_again_not_the_job": [
+     0.21
+    ],
+    "tests/test_recalibrate_boot.py::test_the_end_gives_no_reason_for_a_leg_that_reads_or_whose_boot_was_taken": [
+     0.21
+    ]
+   }
+  },
+  {
+   "all": "c130f2a4bb975a8f",
+   "file": "tests/test_vision_detect.py",
+   "part": true,
+   "peak": 431,
+   "rc": 0,
+   "red": [],
+   "s": 71.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_vision_detect.py::test_a_detector_expecting_a_tennis_ball_finds_any_balls_size[20.0]": [
+     0.49
+    ],
+    "tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[12.0-33.5]": [
+     16.71
+    ],
+    "tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[20.0-20.0]": [
+     11.96
+    ],
+    "tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[20.0-21.34]": [
+     13.27
+    ],
+    "tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[20.0-33.5]": [
+     27.65
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
