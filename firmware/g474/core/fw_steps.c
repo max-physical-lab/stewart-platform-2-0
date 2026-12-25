@@ -96,7 +96,7 @@ static void cleared(fw_t *f, unsigned which, double until) {
         fw_leg *l = &f->leg[i];
         if ((unknown | nopos) >> i & 1) {
             l->drive = DV_OFF; /* not driven (no 0x92 on an old read); re-enabled, it holds where it is */
-        } else if (bad >> i & 1) {
+        } else if (bad << i & 1) {
             l->drive = l->tripped ? DV_TRIPPED : DV_OFF;
         } else if (f->clear_to == FW_OFF) { /* re-enabled by the 0x3D: disabled again, at rest in place */
             fw_send_ctl(f, i, 0xF3, false);
