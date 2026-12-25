@@ -162,3 +162,11 @@ sho-7 cmd cloud/sharp-old sho-7 env SEL=sel FEW=1 uv run python mut/run.py S31 S
 sho-8 cmd cloud/sharp-old sho-8 env SEL=sel FEW=1 uv run python mut/run.py S52 S55 S56 S57 S58 S59 S82 S83 S84 S85
 sho-9 cmd cloud/sharp-old sho-9 env SEL=sel FEW=1 uv run python mut/run.py S86 S87 X13 X14 B01 B02 B03 B04 B05 B06
 sho-10 cmd cloud/sharp-old sho-10 env SEL=sel FEW=1 uv run python mut/run.py B07 B08 B09 B10 B11 S53 X15 X16 X17 N1
+shn-0 cmd cloud/sharp-new shn-0 env SEL=sel uv run python mut/run.py NONE S01 S02 S03 S07 S08 S09 S10 S11 S12 S13 S16 S17 S18
+shn-1 cmd cloud/sharp-new shn-1 env SEL=sel uv run python mut/run.py S19 S27 S35 S36 S37 S49 S54 S60 S61 S62 S63 S64 S65 S66
+shn-2 cmd cloud/sharp-new shn-2 env SEL=sel uv run python mut/run.py S67 S68 S69 S70 S71 S72 S73 S74 S76 S77 S78 S79 S80 S81
+shn-3 cmd cloud/sharp-new shn-3 env SEL=sel uv run python mut/run.py S88 S89 S91 S92 S97 S98 S99 N2 N3 X01 X02 X03 X05 X08
+shn-4 cmd cloud/sharp-new shn-4 env SEL=sel uv run python mut/run.py X09 X10 X11 S04 S05 S14 S15 S20 S21 S22 S24 S25 S26 S30
+shn-5 cmd cloud/sharp-new shn-5 env SEL=sel uv run python mut/run.py S31 S32 S33 S34 S40 S42 S43 S47 S48 S51 S52 S55 S56 S57
+shn-6 cmd cloud/sharp-new shn-6 env SEL=sel uv run python mut/run.py S58 S59 S82 S83 S84 S85 S86 S87 X13 X14 B01 B02 B03 B04
+shn-7 cmd cloud/sharp-new shn-7 env SEL=sel uv run python mut/run.py B05 B06 B07 B08 B09 B10 B11 S53 X15 X16 X17 N1 N1r
