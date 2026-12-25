@@ -1,46 +1,22 @@
-"""The real machine's ladder: what each stage's trial must show and the scale each run may take. No stage waits for another's pass (#623);
-which stages a deploy runs is --stage-max (host/session/modegate.py). The thresholds are the bring-up proposal, not yet confirmed: this
-file is the one place the program reads them from.
-
-A graded stage runs at any scale of the certified tilt cap (a run that names none: 1) and passes at 1; the others run at
-FIRST_SCALE. No rungs between: a tilt too small to move the ball can pass nothing (REAL 2026-12-12: 3° held it for 28 s), and the
-plate's motion is bounded by the crank's limits at any cap (control/feasible.py).
-"""
+"""What a balance trial must show to pass, and whether a run's loop kept time. The thresholds are the bring-up proposal, not yet confirmed:
+this file is the one place the program reads them from."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping
 from typing import Any, TypedDict
 
-from host.base.refused import is_number
 from host.cal.calfile import Check
-from host.contract.modereg import MODES
 
-FIRST_SCALE = 0.25  # the scale of a stage that is not graded (docs/bringup.md §3)
-TOP = 1.0  # a graded stage is passed at this scale
-S2_BALL_MM = (
-    20.0  # mm: S2's ball stays this near where it should rest (chosen: under one ball radius; not yet confirmed)
-)
-S2_HOLD_S = 3.0  # s it stays there on end (REAL 2026-12-12: runs pushed by hand held 4.5 and 6.0 s between pushes, a stuck ball 0 s)
-
-
-def scale_ok(scale: object, allowed: float, what: str, why: str = "") -> float:
-    """`scale` as a run's (a number in (0, allowed]): the one check every start makes (a mode, a script, a trial). ValueError says the
-    allowance: `what` names the run, `why` follows the allowance (its stage, its rung)."""
-    if not is_number(scale) or not 0 < scale <= allowed + 1e-12:
-        raise ValueError(f"{what}: scale {scale!r}: the ladder allows at most {allowed:.3g}{why}")
-    return float(scale)
+BALL_MM = 20.0  # mm: the ball stays this near where it should rest (chosen: under one ball radius; not yet confirmed)
+HOLD_S = 3.0  # s it stays there on end (REAL 2026-12-12: runs pushed by hand held 4.5 and 6.0 s between pushes, a stuck ball 0 s)
 
 
 class Summary(TypedDict):
-    """What a stage's checks read: a trial's summary (host/safety/trialmeter.py Meter.summary)."""
+    """What `checks` reads: a trial's summary (host/safety/trialmeter.py Meter.summary)."""
 
     ended: str
     secs: float
-    dev_mm: float
-    roll_deg: float
-    pitch_deg: float
     overrun: float
     lost: bool
     seen_frac: float
@@ -91,66 +67,28 @@ def loop_health(loop: Mapping[str, Any] | None, machine: object) -> dict[str, An
     }
 
 
-S1_MIN_SECS = 10.0  # s: the shortest trial that counts (its checks read the second half of a trial this long)
+MIN_SECS = 10.0  # s: the shortest trial that counts (its checks read the second half of a trial this long)
 
 
-def _trial_checks(s: Summary) -> list[Check]:
-    """Every stage's: ended done, at least S1_MIN_SECS, no overrun, no lost reading."""
+def checks(s: Summary) -> list[Check]:
+    """A trial's checks: ended done, at least MIN_SECS, no overrun, no lost reading, and the ball. It is judged by where the ball was
+    seen, not by the plate, which stands off home by whatever tilt holds the ball (a base that is not level, friction), nor by the
+    estimate, which runs off the plate while a hand hides the ball (#603). Seen in >= 80 % of the samples after the first sighting, no
+    LOST reset after it, and in the second half held within BALL_MM of where it should rest for HOLD_S on end: a hand's push breaks the
+    stretch, not the verdict; a ball not held never makes one."""
     return [
         _c("ended", s["ended"], "done", s["ended"] == "done"),
-        _c("secs", s["secs"], f">= {S1_MIN_SECS:g} s", s["secs"] >= S1_MIN_SECS),
+        _c("secs", s["secs"], f">= {MIN_SECS:g} s", s["secs"] >= MIN_SECS),
         _c(
             "overrun", round(s["overrun"] * 100, 4), f"<= {OVERRUN_MAX * 100:g} %", s["overrun"] <= OVERRUN_MAX
         ),  # (the value in the limit's own unit: a fraction beside "%" read as passing)
         _c("lost", s["lost"], "none", not s["lost"]),
-    ]
-
-
-def s1_checks(s: Summary) -> list[Check]:
-    """S1 (no camera, the plate holds home): the second half inside 1.0 mm and 0.3° of home."""
-    tilt = max(s["roll_deg"], s["pitch_deg"])
-    return _trial_checks(s) + [
-        _c("xyz from home", s["dev_mm"], "<= 1.0 mm", s["dev_mm"] <= 1.0),
-        _c("roll, pitch", tilt, "<= 0.3 deg", tilt <= 0.3),
-    ]
-
-
-def s2_checks(s: Summary) -> list[Check]:
-    """S2 (a ball): judged by where the ball was seen, not by the plate, which stands off home by whatever tilt holds the ball (a
-    base that is not level, friction), nor by the estimate, which runs off the plate while a hand hides the ball (#603). Seen in
-    >= 80 % of the samples after the first sighting, no LOST reset after it, and in the second half held within S2_BALL_MM of where
-    it should rest for S2_HOLD_S on end: a hand's push breaks the stretch, not the verdict; a ball not held never makes one."""
-    return _trial_checks(s) + [
         _c("seen after first sight", s["seen_frac"], ">= 0.80", s["seen_frac"] >= 0.8),
         _c("LOST resets after sight", s["lost_resets"], "0", s["lost_resets"] == 0),
         _c(
             "ball held, 2nd half only: the pass mark (report score.held_s, the whole trial)",
             s["held_s"],
-            f">= {S2_HOLD_S:g} s within {S2_BALL_MM:g} mm, in the second half",
-            s["held_s"] >= S2_HOLD_S,
+            f">= {HOLD_S:g} s within {BALL_MM:g} mm, in the second half",
+            s["held_s"] >= HOLD_S,
         ),
     ]
-
-
-@dataclass(frozen=True)
-class Stage:
-    name: str
-    graded: bool  # runs at any scale up to TOP (True) or at FIRST_SCALE (False)
-    checks: Callable[[Summary], list[Check]]  # the trial's pass conditions, over Meter.summary()
-
-
-STAGES = {
-    "S1": Stage("S1", False, s1_checks),
-    "S2": Stage("S2", True, s2_checks),
-}
-
-
-def stage_of(mode: str, camera: bool) -> str | None:
-    """The stage a real machine's mode runs under: its modereg stage (host/contract/modereg.py), S2 instead of S1 with a camera; None: no stage."""
-    stage = MODES[mode].stage if mode in MODES else None
-    return "S2" if stage == "S1" and camera else stage
-
-
-def allowed(stage: str) -> float:
-    """The largest scale a run of `stage` may take: TOP for a graded stage, FIRST_SCALE for the others."""
-    return TOP if STAGES[stage].graded else FIRST_SCALE

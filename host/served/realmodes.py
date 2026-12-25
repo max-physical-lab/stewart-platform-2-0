@@ -1,7 +1,7 @@
 """The real machine's mode request, checked before anything moves (`{type: mode, mode, secs, scale?, record?, base?}`).
 
 Pure: `plan` joins the request's own limits (secs, record name, base: balance only, host/served/realmodes.py `parse`) with the readiness
-gate (host/session/modegate.py `require`: the stage and scale the mode runs at, or every missing item). It changes nothing. Starting
+gate (host/session/modegate.py `require`: every missing item). It changes nothing. Starting
 the mode (the way home, the drive, the trial's recording) is host/served/reallive.py's and host/served/realcmd.py's, which call `plan` first and
 refuse with its ValueError; that wiring waits for p1-7 on main (the hot files)."""
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from core import paths
 
@@ -23,7 +23,6 @@ from host.session import leasing
 from host.session import modegate
 from host.session.basicmodes import cut
 from host.session.policy import CERTIFY_S
-from ..safety.ladder import TOP, scale_ok
 from host.contract.modereg import MODES, TRIAL_MODES
 from ..safety.trialmeter import TRIAL_MAX_S, Meter, Trial, verdict
 from host.session import automodes, modectx
@@ -39,7 +38,7 @@ from .realscripts import CertifyTimeout, ask
 class Request:
     mode: str
     secs: float
-    scale: float
+    scale: float  # of the certified tilt cap, in (0, 1]
     record: str | None
     base: str  # "home" (the only base offered yet)
     at: tuple[float, float] | None = (
@@ -48,13 +47,6 @@ class Request:
     ctl: str = ""  # balance only: this trial's settings of the law, 'k=v,…' (control/balancer.py trial_overrides); "": the deploy's
     test: balltests.Program | None = None  # balance only: the ball test this trial plays (`secs` is then its program's)
     asked: str | None = None  # the id its command gave: its verdict carries it (`_told`)
-
-
-@dataclass(frozen=True)
-class Plan:
-    request: Request
-    stage: str | None  # None: a mode with no stage (idle, move, script)
-    scale: float | None
 
 
 def at_of(at: object, mode: str) -> tuple[float, float] | None:
@@ -95,7 +87,7 @@ def test_of(msg: dict, mode: str) -> balltests.Program | None:
 
 
 def parse(msg: dict) -> Request:
-    """A mode request's fields, checked (what its stage allows is the gate's to say: host/session/modegate.py require)."""
+    """A mode request's fields, checked (whether it may run now is the gate's to say: host/session/modegate.py require)."""
     mode = msg.get("mode")
     if mode not in MODES:
         raise ValueError(f"mode {mode!r}: one of {tuple(MODES)}")
@@ -103,7 +95,9 @@ def parse(msg: dict) -> Request:
     secs = msg.get("secs") if test is None else test.secs
     if not is_number(secs) or not 0 < secs <= TRIAL_MAX_S:
         raise ValueError(f"mode {mode}: secs {secs!r}: want a number in (0, {TRIAL_MAX_S:g}] (a trial is bounded)")
-    scale = scale_ok(msg.get("scale", TOP), TOP, f"mode {mode}")
+    scale = msg.get("scale", 1.0)
+    if not is_number(scale) or not 0 < scale <= 1:
+        raise ValueError(f"mode {mode}: scale {scale!r}: want a number in (0, 1] (of the certified tilt cap)")
     record = msg.get("record")
     if record is not None and not (isinstance(record, str) and paths.RECORD_NAME.fullmatch(record)):
         raise ValueError(f"mode {mode}: record {record!r}: a name of letters, digits, '_', '.', '-' (1 to 64)")
@@ -127,60 +121,53 @@ def parse(msg: dict) -> Request:
     )
 
 
-def plan(snap: modegate.Snapshot, msg: dict) -> Plan:
-    """The start of `msg`'s mode on the machine `snap` describes: refused (ValueError) with every missing item, or the stage and
-    scale it runs at. The request's own limits are checked against the ladder's allowance for that stage."""
+def plan(snap: modegate.Snapshot, msg: dict) -> Request:
+    """The start of `msg`'s mode on the machine `snap` describes: refused (ValueError) with every missing item, or the request, its own
+    limits checked."""
     mode = msg.get("mode")
     if mode not in MODES:
         raise ValueError(f"mode {mode!r}: one of {tuple(MODES)}")
-    stage, scale = modegate.require(snap, mode, {"scale": msg["scale"]} if "scale" in msg else {})
-    req = parse(msg)
-    if scale is not None:  # (none named: the stage's allowance, not parse's)
-        req = replace(req, scale=scale)
-    return Plan(req, stage, scale)
+    modegate.require(snap, mode)
+    return parse(msg)
 
 
 def start(live, page, msg: dict) -> None:
     """{type: mode, mode: balance, secs, scale?, record?}, or a ball test ({…, test, seed}): the real machine's trial. Refused (ValueError, nothing
-    changed) unless the readiness gate and the request's limits pass; then the session's Balance at the rung's tilt cap, the trial's clock and meter,
+    changed) unless the readiness gate and the request's limits pass; then the session's Balance at the scale's tilt cap, the trial's clock and meter,
     and the recording, if asked for. A trial whose time is up puts the ball down, goes level and then holds (realhold.watch)."""
     snap = modegate.snapshot(live)
     p = plan(snap, msg)
-    if p.request.mode not in TRIAL_MODES:
-        raise ValueError(
-            f"mode {p.request.mode}: the real trials run {' and '.join(TRIAL_MODES)} for now (its stage's trial is not built yet)"
-        )
-    if p.request.at is not None:  # (before the recording's name is taken)
-        check_reach(live.session.ready()[0], *p.request.at, f"mode {p.request.mode}: at")
+    if p.mode not in TRIAL_MODES:
+        raise ValueError(f"mode {p.mode}: the real trials run {' and '.join(TRIAL_MODES)}")
+    if p.at is not None:  # (before the recording's name is taken)
+        check_reach(live.session.ready()[0], *p.at, f"mode {p.mode}: at")
 
     rec = (
         realrecord.ServedRecording(
-            p.request.record,
-            f"trial {p.request.mode}",
+            p.record,
+            f"trial {p.mode}",
             {
-                "mode": p.request.mode,
-                "stage": p.stage,
+                "mode": p.mode,
                 "scale": p.scale,
                 "machine": str(live.spec),
-                **({"ctl": p.request.ctl} if p.request.ctl else {}),
+                **({"ctl": p.ctl} if p.ctl else {}),
                 **leasing.owner_meta(live, page),
             },
             video_s=min(
-                p.request.secs + balltests.START_S + 30.0, 600.0
+                p.secs + balltests.START_S + 30.0, 600.0
             ),  # a trial is filmed: a test's start, the trial and a margin (camd ends a video at 600 s at most)
             taken=live.recs.names(),
         )
-        if p.request.record is not None
+        if p.record is not None
         else None
     )  # (a bad or taken name is refused here, before the machine moves)
     s = live.session
-    watch = certify.Watch({"kind": "balance", "name": p.request.mode, "mode": "balance"})
+    watch = certify.Watch({"kind": "balance", "name": p.mode, "mode": "balance"})
     with certify.certifying(live, watch):
         s.require_on(settle=True, still=watch)
         if (why := zerogate.drive_gate(live)) is not None:
-            raise ValueError(f"mode {p.request.mode}: {why}")
-        assert p.scale is not None  # (a ball mode has a stage, so a rung: plan)
-        ctx = modectx.from_real(live, p.scale, trial_overrides(p.request.ctl))  # (refused: ValueError, nothing started)
+            raise ValueError(f"mode {p.mode}: {why}")
+        ctx = modectx.from_real(live, p.scale, trial_overrides(p.ctl))  # (refused: ValueError, nothing started)
         hold = (
             s.runner.sensor.hold() if s.runner.sensor is not None else None
         )  # the camera opens now, while the way home is certified (#550: it is closed at rest)
@@ -212,36 +199,36 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
         way = s.way_home(lambda start, _home, r: ask(walks, "plan_home", start, ctx.base, r, rig, watch=watch))
     except CertifyTimeout as e:  # (the certify worker said nothing for CERTIFY_S: refused, nothing installed)
         raise ValueError(
-            f"mode {p.request.mode}: its way home was not certified: the certify worker said nothing for {CERTIFY_S:g} s (stuck): not run"
+            f"mode {p.mode}: its way home was not certified: the certify worker said nothing for {CERTIFY_S:g} s (stuck): not run"
         ) from e
-    mode = automodes.build(ctx, p.request.mode, way)
+    mode = automodes.build(ctx, p.mode, way)
     law = automodes.limits(mode)  # (what the law was bound to: kept with the trial and in the log)
     if rec is not None:
         rec.meta["law"] = law
     known = seenball.load(snap.kind)
     if isinstance(mode, Balance):
         mode.size.recall(known)
-        if p.request.test is not None:
-            ballplay.check(p.request.test, mode.policy)
+        if p.test is not None:
+            ballplay.check(p.test, mode.policy)
     if hold is not None:
         if (why := s.runner.sensor.wait_ready()) is not None:
-            raise ValueError(f"mode {p.request.mode}: camera: {why}: the trial is not run")
-        _see_light(p.request.mode, s.runner.sensor.newest)
+            raise ValueError(f"mode {p.mode}: camera: {why}: the trial is not run")
+        _see_light(p.mode, s.runner.sensor.newest)
     # one section: the check, the install and the trial's bookkeeping (no Stop lands between them); the automatic recording, if on, gives
     # its tap to the trial's and is saved once the lock is let go (host/served/realsessionrec.py handover)
     with realsessionrec.handover(live) as given, s.runner.lock:
         live.check_install(s, page, since, epoch, watch)
         if (why := zerogate.drive_gate(live, installing=True)) is not None:
             raise ValueError(f"not run: {why}")
-        if p.request.at is not None:
+        if p.at is not None:
             if not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
-                raise ValueError(f"mode {p.request.mode}: at: this mode has no target")
-            mode.policy.set_target(p.request.at)  # (the trial's score reads the target in effect at each frame)
+                raise ValueError(f"mode {p.mode}: at: this mode has no target")
+            mode.policy.set_target(p.at)  # (the trial's score reads the target in effect at each frame)
         automodes.rebase(
             mode, s.runner.next
         )  # the way home starts at the next tick after it is installed (building took seconds)
         refuse_second_tap(live, rec)
-        live.make_way(s, why := f"a {p.request.mode} trial took its place", given)
+        live.make_way(s, why := f"a {p.mode} trial took its place", given)
         cut(s.host, why)
         s.host.mode = mode
         try:
@@ -258,18 +245,17 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
             raise
     s.log.add(
         "mode",
-        mode=p.request.mode,
-        stage=p.stage,
+        mode=p.mode,
         scale=p.scale,
         level=ctx.level[3:5].tolist(),
         level_why=level_why,
-        ctl=p.request.ctl,
+        ctl=p.ctl,
         seen_mm=known,
         law=law,
-        **({} if p.request.test is None else {"test": p.request.test.test, "seed": p.request.test.seed}),
+        **({} if p.test is None else {"test": p.test.test, "seed": p.test.seed}),
     )
-    if p.request.at is not None:  # (as realtarget.target logs it: bench/ballrun.py reads the returns from these)
-        s.log.add("target", x=p.request.at[0], y=p.request.at[1])
+    if p.at is not None:  # (as realtarget.target logs it: bench/ballrun.py reads the returns from these)
+        s.log.add("target", x=p.at[0], y=p.at[1])
 
 
 # the picture's mean below which a trial is refused: a dark room with the lamp off read 6/255 and no frame saw the ball (REAL ab2348-ball, #995);
@@ -343,7 +329,7 @@ def finish_trial(
         _test_told(live, tr, ended, test)
         return
     score = None if mt is None else mt.ball()["score"]
-    ok, checks = (False, []) if mt is None else verdict(tr.stage, mt.summary(ended, overrun))
+    ok, checks = (False, []) if mt is None else verdict(mt.summary(ended, overrun))
     told = [{"name": c.name, "value": c.value, "limit": c.limit, "ok": c.ok} for c in checks]
     live._out({**_told(tr, ended, ok, told), "score": score})
 
@@ -353,7 +339,6 @@ def _told(tr, ended: str, ok: bool, checks: list) -> dict:
     out = {
         "type": "trial",
         "id": tr.asked,
-        "stage": tr.stage,
         "mode": tr.mode,
         "ended": ended,
         "ok": ok,
@@ -408,17 +393,16 @@ def install_trial(live, page, p, rec, epoch: int | None = None) -> None:
     its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick.
     `epoch` (the Stop count taken before the build): a Stop since starts none of it (check_stop)."""
     s = live.session
-    req = p.request
     with s.runner.lock:
         live.stops.check(epoch)
         h = s.host
-        secs = req.secs if req.test is None else balltests.START_S
-        tr = Trial(req.mode, p.stage, p.scale, h.t, secs, req.record, req.ctl, req.test, asked=req.asked)
+        secs = p.secs if p.test is None else balltests.START_S
+        tr = Trial(p.mode, p.scale, h.t, secs, p.record, p.ctl, p.test, asked=p.asked)
         plant = s.ready()[0]
         meter = Meter(tr, plant.home, automodes.limits(h.mode).get("cone_deg"))
         if isinstance(h.mode, Balance):
             h.mode.on_sight = meter.see
-            if req.test is not None:
+            if p.test is not None:
                 h.mode.play = _player(live, h.mode, tr, meter, plant.rig)
         if rec is not None:
             rec.attach(h, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live), ball=s.ball)

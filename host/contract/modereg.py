@@ -19,12 +19,7 @@ class ModeSpec:
         False  # about home: the way there certified like a move, then the mode (host/session/automodes.py build)
     )
     needs: tuple[str, ...] = ()  # host/session/modegate.py CODES it needs on the real machine (no `ext`)
-    stage: str | None = (
-        None  # the real machine's ladder stage that opens it (host/safety/ladder.py stage_of); balance is S1, S2 with a camera
-    )
-    runs: bool = (
-        False  # the real host runs it today, on the S0 rules (host/session/modegate.py missing: no ladder, no trial)
-    )
+    runs: bool = False  # the real host runs it today whatever the power (host/session/modegate.py missing: no trial)
     tilt: bool = False  # it has a tilt cap: the twin's Balance cone (host/session/modegate.py missing)
     trial: bool = False  # a real trial: bounded, with its own verdict (host/served/realmodes.py start)
 
@@ -40,7 +35,6 @@ MODES = {
         "the host keeps a ball on the plate",
         True,
         ("camera", "tilt_cap"),
-        "S1",
         tilt=True,
         trial=True,
     ),
@@ -49,7 +43,7 @@ RUNS = tuple(
     n for n, m in MODES.items() if m.runs
 )  # what the real host runs today (Stream, the wall's: host/session/streamverb.py)
 TILT_MODES = tuple(n for n, m in MODES.items() if m.tilt)  # the modes with a tilt cap
-TRIAL_MODES = tuple(n for n, m in MODES.items() if m.trial)  # the real trials (balance waits for its stages)
+TRIAL_MODES = tuple(n for n, m in MODES.items() if m.trial)  # the real trials
 
 
 def hello_modes() -> list[dict]:

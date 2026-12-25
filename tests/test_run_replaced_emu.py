@@ -28,15 +28,15 @@ def _own_state(monkeypatch, tmp_path):
 
 
 async def _leader(c, live) -> hc.Client:
-    live.stage_max = "S1"
     cl = await off_loop(hc.Client, client_url(c))
     await off_loop(cl.claim)
     await enable_when_allowed(cl)
+    await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
     return cl
 
 
 async def _trial(cl, live, name: str) -> None:
-    """A recorded trial of a minute whose plate stands still: there is no camera, so no ball to balance."""
+    """A recorded trial of a minute whose plate stands still: there is no ball on it."""
     before = live.trials.trial
     msg = {"type": "mode", "mode": "balance", "secs": 60, "record": name}
     await off_loop(cl.command, msg, lambda: live.trials.trial is not None and live.trials.trial is not before, 120.0)
@@ -61,7 +61,7 @@ async def _ended(cl, name: str, why: str) -> None:
 
 def test_what_takes_a_trials_place_ends_it_and_its_tape_says_so():
     async def go():
-        async with emu_server(booted=True) as (c, _, live):
+        async with emu_server(booted=True, camera="emu") as (c, _, live):
             cl = await _leader(c, live)
             try:
                 await _trial(cl, live, "one")
@@ -83,14 +83,14 @@ def test_what_takes_a_trials_place_ends_it_and_its_tape_says_so():
 
 def test_the_client_of_the_second_trial_gets_its_own_verdict_and_keeps_the_lease_until_then():
     async def go():
-        async with emu_server(booted=True) as (c, _, live):
+        async with emu_server(booted=True, camera="emu") as (c, _, live):
             cl = await _leader(c, live)
             try:
                 await _trial(cl, live, "one")
                 msg = {"type": "mode", "mode": "balance", "secs": 10, "record": "two"}
                 try:
                     got = await off_loop(run_trial, cl, msg, 60.0)
-                except Fail as e:  # (S1 has no check of a ball: whether it passes is up to this node's overruns)
+                except Fail as e:  # (no ball was held)
                     got = cast(dict, e.result)
                 assert (got["trial"]["run"], got["trial"]["ended"]) == ("two", "done")
                 assert got["recorded"]["name"] == "two" and got["recorded"]["ended"] == "done"
@@ -112,7 +112,7 @@ def test_a_start_that_fails_half_way_leaves_no_recording_on_and_the_next_one_sta
     monkeypatch.setattr(realrecord.ServedRecording, "attach", fails)
 
     async def go():
-        async with emu_server(booted=True) as (c, _, live):
+        async with emu_server(booted=True, camera="emu") as (c, _, live):
             cl = await _leader(c, live)
             try:
                 await _trial(cl, live, "one")
@@ -131,7 +131,7 @@ def test_a_start_that_fails_half_way_leaves_no_recording_on_and_the_next_one_sta
 
 def test_a_session_that_goes_ends_its_trial_and_the_tape_is_written():
     async def go():
-        async with emu_server(booted=True) as (c, _, live):
+        async with emu_server(booted=True, camera="emu") as (c, _, live):
             cl = await _leader(c, live)
             try:
                 await _trial(cl, live, "reset")
@@ -148,7 +148,7 @@ def test_a_session_that_goes_ends_its_trial_and_the_tape_is_written():
 
 def test_a_hub_that_shuts_down_writes_the_tape_of_its_trial():
     async def go():
-        async with emu_server(booted=True) as (c, _, live):
+        async with emu_server(booted=True, camera="emu") as (c, _, live):
             cl = await _leader(c, live)
             await _trial(cl, live, "last")
         await off_loop(cl.close)

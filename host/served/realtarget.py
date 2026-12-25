@@ -20,7 +20,7 @@ APPROACH_MM = 15.0
 
 
 def plate_radius_mm(plant) -> float:
-    """The plate's half-width (mm) from the plant's geometry: the estimate must stay this far from the centre (S2's 20 mm margin)."""
+    """The plate's half-width (mm) from the plant's geometry: the estimate must stay this far from the centre (a 20 mm margin)."""
     return float(plant.m.geom("plate").size[0]) / MM
 
 

@@ -33,12 +33,11 @@ def readiness_session(
     )
 
 
-def readiness_live(session: Any, stage_max: str | None = "S1") -> Any:
+def readiness_live(session: Any) -> Any:
     """A real machine's live (the attributes modegate.snapshot and ReadyPush read)."""
     return SimpleNamespace(
         spec=SimpleNamespace(kind="real"),
         rig_kind="platform",
-        stage_max=stage_max,
         session=session,
         ready=readypush.ReadyPush(),
     )

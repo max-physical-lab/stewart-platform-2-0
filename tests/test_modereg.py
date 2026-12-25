@@ -42,19 +42,11 @@ def test_every_code_a_mode_needs_is_a_code_of_the_readiness_table():
     assert all(set(spec.needs) <= set(CODES) for spec in MODES.values())
 
 
-def test_every_stage_a_mode_names_is_a_ladder_stage_and_matches_stage_of():
-    from host.safety.ladder import STAGES, stage_of
-
-    assert all(spec.stage is None or spec.stage in STAGES for spec in MODES.values())
-    assert {n: spec.stage for n, spec in MODES.items() if spec.stage} == {"balance": "S1"}
-    assert stage_of("balance", True) == "S2"
-
-
 def test_the_readiness_codes_have_no_ext():
     from host.session.modegate import CODES
 
     assert (
-        {"power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max"} <= set(CODES)
+        {"power", "pose", "busy", "camera", "tilt_cap", "planner"} <= set(CODES)
         and "rig" not in CODES
         and "ext" not in CODES
         and "signoff" not in CODES

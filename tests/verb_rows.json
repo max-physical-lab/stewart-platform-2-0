@@ -121,7 +121,7 @@
     "args": {
       "mode?": "enum"
     },
-    "summary": "which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why); `ok` true: every check passed (of the drives' power, zeros, pose, nothing else running, camera, tilt cap, planner and the deploy's stage, those that mode needs). move, stream and script need the drives `on`: while they are not, the command-line client lists them not ok with code `power` (hello.readiness does not)",
+    "summary": "which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why); `ok` true: every check passed (of the drives' power, zeros, pose, nothing else running, camera, tilt cap and planner, those that mode needs). move, stream and script need the drives `on`: while they are not, the command-line client lists them not ok with code `power` (hello.readiness does not)",
     "choices": {
       "mode": [
         "idle",
@@ -376,7 +376,7 @@
       "x": "num",
       "y": "num"
     },
-    "summary": "where the running Balance rests the ball (mm, plate frame), from its next tick; refused when no Balance runs or the point is beyond the reach (plate radius \u2212 S2's estimate margin \u2212 the approach overshoot: host/served/realtarget.py)"
+    "summary": "where the running Balance rests the ball (mm, plate frame), from its next tick; refused when no Balance runs or the point is beyond the reach (plate radius \u2212 the estimate's margin \u2212 the approach overshoot: host/served/realtarget.py)"
   },
   {
     "type": "stream",

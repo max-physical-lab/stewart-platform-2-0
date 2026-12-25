@@ -12,7 +12,7 @@ from tests.trim_freeze_support import drive_host, make_live, run
 from host.base.linkvocab import Status
 from host.session.host import Hold, Host
 from kin.crank import ZERO
-from host.served.realmodes import Plan, Request
+from host.served.realmodes import Request
 
 
 def _status(t: float, q: np.ndarray) -> Status:
@@ -85,7 +85,7 @@ def test_a_start_trial_that_fails_before_its_install_leaves_the_trim_frozen(rig_
     h, _ = drive_host(rig_json, 0.05)
     h.trim_frozen = True
     live = make_live(h)
-    p = Plan(Request("balance", 1.0, 1.0, None, "home"), "S1", 1.0)
+    p = Request("balance", 1.0, 1.0, None, "home")
     with pytest.raises(RuntimeError):
         reallive.RealLive.start_trial(cast(Any, live), "page", p, None, None)
     assert h.trim_frozen is True, "a start that failed before its install thawed the trim"

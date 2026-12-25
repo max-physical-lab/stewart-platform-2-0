@@ -27,7 +27,7 @@ def _rep(live):
 
 
 def _live(kind=None) -> Any:  # a duck-typed live: the readiness reads only these attributes
-    return live_stub(spec=SimpleNamespace(kind=kind) if kind else None, stage_max=None, session=None)
+    return live_stub(spec=SimpleNamespace(kind=kind) if kind else None, session=None)
 
 
 def test_every_code_a_document_carries_is_in_the_table():
@@ -40,16 +40,13 @@ def test_every_code_a_document_carries_is_in_the_table():
             seen |= {x["code"] for x in m["missing"]}
     snaps = [
         _ready(power="off", lost="no encoder pose", busy=True, camera="dead", tilt_cap=None, planner=False),
-        _ready(camera="live", stage_max=None),
-        _ready(camera="live", stage_max="S1"),
-        _ready(camera="live", stage_max="S2"),
         _ready(delivery="delivery.json is stale"),
     ]
     for snap in snaps:
         for mode in MODES:
             seen |= set(_codes(snap, mode))
     assert seen <= set(modegate.CODES), seen - set(modegate.CODES)
-    assert {"kind", "power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max", "delivery"} <= seen, seen
+    assert {"kind", "power", "pose", "busy", "camera", "tilt_cap", "planner", "delivery"} <= seen, seen
     assert all(c in modegate.CODES for m in MODES.values() for c in m.needs)
 
 
@@ -65,17 +62,17 @@ def test_p1_rules():
     ok = lambda doc: {n for n, m in doc["modes"].items() if m["ok"]}
     real = _rep(_live("real"))
     assert ok(real) == set(modegate.RUNS)  # what the real host runs today (Stream since dcc27381)
-    assert [x["code"] for x in real["modes"]["balance"]["missing"]] == ["power", "tilt_cap", "planner", "stage_max"]
-    assert set(real["modes"]["balance"]) == {"ok", "stage", "scale", "tiltCapDeg", "missing"}
-    assert modegate.refusal(real, "idle") is None and "stage_max" in (modegate.refusal(real, "balance") or "")
+    assert [x["code"] for x in real["modes"]["balance"]["missing"]] == ["power", "camera", "tilt_cap", "planner"]
+    assert set(real["modes"]["balance"]) == {"ok", "tiltCapDeg", "missing"}
+    assert modegate.refusal(real, "idle") is None and "camera" in (modegate.refusal(real, "balance") or "")
 
 
 # ---- the rules over a snapshot (pure) ----
 
 
 def _ready(**kw):
-    """A real machine that passes every rule for S1 (balance, no camera) with stage_max S1, unless `kw` says otherwise."""
-    base = dict(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1")
+    """A real machine that passes every rule for balance, unless `kw` says otherwise."""
+    base = dict(kind="real", power="on", tilt_cap=2.4, planner=True, camera="live")
     return modegate.Snapshot(**{**base, **kw})
 
 
@@ -83,18 +80,12 @@ def _codes(snap, mode):
     return [x["code"] for x in modegate.missing(snap, mode)]
 
 
-def test_s1_balance_runs_on_a_real_machine_that_is_ready():
-    assert _codes(_ready(), "balance") == []
-
-
-def test_s2_balance_with_a_camera_needs_it_live_and_no_earlier_pass():
-    assert _codes(_ready(camera="stale", stage_max="S2"), "balance") == ["camera"]  # (camera set: S2)
-    assert _codes(_ready(camera="live", stage_max="S2"), "balance") == []
-
-
-def test_stage_max_stops_a_stage_past_the_deploy():
-    snap = _ready(camera="live", stage_max="S1")
-    assert [x for x in modegate.missing(snap, "balance") if x["code"] == "stage_max"][0]["why"].startswith("S2 is past")
+def test_balance_runs_on_a_ready_machine_and_never_without_its_camera():
+    for cam in ("live", "idle", "opening"):
+        assert _codes(_ready(camera=cam), "balance") == []
+    for cam in ("none", "stale", "dead", "slow"):
+        assert _codes(_ready(camera=cam), "balance") == ["camera"]
+    assert modegate.missing(_ready(camera="none"), "balance")[0]["why"] == "this hub has no camera"
 
 
 def test_stream_needs_power_and_a_pose_never_a_camera():
@@ -117,24 +108,23 @@ def test_a_supply_that_is_off_is_named_before_an_enable_that_cannot_be_taken():
     assert "Motor on" in why["off"] and why["on"] == why[None] == "the machine is fault: Enable it first"
 
 
-def test_a_stalled_camera_refuses_the_camera_modes_and_a_dead_one_says_so():
-    assert "camera" in _codes(_ready(camera="stale", stage_max="S2"), "balance")
-    assert [
-        x["why"] for x in modegate.missing(_ready(camera="dead", stage_max="S2"), "balance") if x["code"] == "camera"
-    ] == ["camera is dead"]
-    gone = _ready(camera="dead", camera_why="OSError: camera unplugged", stage_max="S2")
+def test_a_dead_camera_says_so():
+    assert [x["why"] for x in modegate.missing(_ready(camera="dead"), "balance") if x["code"] == "camera"] == [
+        "camera is dead"
+    ]
+    gone = _ready(camera="dead", camera_why="OSError: camera unplugged")
     assert modegate.missing(gone, "balance")[0]["why"] == "camera is dead: OSError: camera unplugged"
 
 
-def test_the_view_gives_stage_and_scale_only_when_ok():
-    view = modegate._stage_view(_ready(), "balance", modegate.missing(_ready(), "balance"))
-    assert view["ok"] and view["stage"] == "S1" and "tier" not in view and view["scale"] == 0.25
-    bad = modegate._stage_view(_ready(power="off"), "balance", modegate.missing(_ready(power="off"), "balance"))
-    assert not bad["ok"] and bad["scale"] is None and bad["stage"] == "S1"
+def test_the_view_gives_the_tilt_cap_only_when_ok_and_of_a_mode_that_has_one():
+    view = modegate._mode_view(_ready(), "balance")
+    assert view["ok"] and view["tiltCapDeg"] == 2.4 and modegate._mode_view(_ready(), "move")["tiltCapDeg"] is None
+    bad = modegate._mode_view(_ready(power="off"), "balance")
+    assert not bad["ok"] and bad["tiltCapDeg"] is None
 
 
 def test_the_snapshot_of_a_session_that_is_not_up_refuses_everything():
-    live: Any = live_stub(spec=SimpleNamespace(kind="real"), session=None, stage_max=None)
+    live: Any = live_stub(spec=SimpleNamespace(kind="real"), session=None)
     snap = modegate.snapshot(live)
     assert snap.kind == "real" and snap.power == "off"
     assert all(x["code"] for m in _rep(live)["modes"].values() for x in m["missing"])
