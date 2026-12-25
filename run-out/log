@@ -1,0 +1,58 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (0 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (3 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (1 s)
+lint: imports ok (0 s)
+lint: depcruise ok (3 s)
+lint: depcruise-agent ok (2 s)
+lint: strict-js ok (6 s)
+lint: tsc ok (6 s)
+lint: knip ok (3 s)
+lint: eslint ok (3 s)
+lint: lizard ok (1 s)
+lint: rust ok (2 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 569B  cpu 25s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 569B  cpu 2s  silent, idle  (idle 30s)
+lint: basedpyright ok (54 s)
+lint: vulture ok (7 s)
+lint: rules ok (20 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F...                                                                    [100%]
+=================================== FAILURES ===================================
+_____ test_every_writer_goes_through_the_admission_helper_or_says_why_not ______
+
+    def test_every_writer_goes_through_the_admission_helper_or_says_why_not():
+        found = writers_by_unit()
+        unguarded = {k for k, guarded in found.items() if not guarded}
+>       assert unguarded == set(EXEMPT), (
+            f"unguarded writers not exempt: {sorted(unguarded - set(EXEMPT))}; exemptions that no longer apply: {sorted(set(EXEMPT) - unguarded)}"
+        )
+E       AssertionError: unguarded writers not exempt: [('host/calrun/rezero.py', 'undo')]; exemptions that no longer apply: []
+E       assert {('host/cal/c... 'main'), ...} == {('host/cal/c... 'main'), ...}
+E         
+E         Extra items in the left set:
+E         ('host/calrun/rezero.py', 'undo')
+E         Use -v to get more diff
+
+tests/test_write_path_guard.py:381: AssertionError
+============================ missing build products ============================
+/tmp/tmp.6K3lBlzQtx/no-assets lacks rig.json, stewart.xml, motion_space.json: run `npm run bootstrap` (takes a built copy) or `npm run assets` (builds) first: the failures above may be from this alone
+=========================== short test summary info ============================
+FAILED tests/test_write_path_guard.py::test_every_writer_goes_through_the_admission_helper_or_says_why_not
+1 failed, 4 passed in 7.80s
+lint: write-guard FAILED (12 s)
+lint: hub-imports ok (2 s)
+lint: real-imports ok (3 s)
+lint: failed: write-guard (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 86s  (01-sh-tools-lint-sh.log)
