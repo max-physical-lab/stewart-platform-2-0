@@ -1,6 +1,6 @@
 #!/bin/sh
 # sh mutx/runold.sh "TESTS" FAULT...: like run.sh but the copy first takes the OLD test files (mutx/OLD.patch: origin/main's tests)
-T=$1; shift; W=$PWD; PY=$(uv run --no-sync python -c "import sys; print(sys.executable)")
+T=$1; shift; [ -f "$T" ] && case $T in *old10|*kept10) T=$(cat "$T");; esac; W=$PWD; PY=$(uv run --no-sync python -c "import sys; print(sys.executable)")
 for f in "$@"; do
   D=$(cd "$(mktemp -d)" && pwd -P)
   for e in *; do case $e in web|cad|docs|bench|firmware|rtcore|node_modules) ln -s "$W/$e" "$D/$e" ;; mutx) ;; *) cp -R "$e" "$D/$e" ;; esac; done
