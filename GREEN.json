@@ -1,0 +1,730 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-af37a3",
+ "commit": "d379e5774e1dc800e859f3a63352842e69d9ff8b",
+ "ended": 1798235589,
+ "parts": [
+  {
+   "all": "7faf2356ec9643b8",
+   "file": "tests/test_sim_enable_gate_emu.py",
+   "part": true,
+   "peak": 877,
+   "rc": 0,
+   "red": [],
+   "s": 65.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_enable_gate_emu.py::test_enable_refuses_an_unreadable_leg": [
+     16.95
+    ],
+    "tests/test_sim_enable_gate_emu.py::test_sim_enable_refused_by_a_set_hold": [
+     16.05
+    ],
+    "tests/test_sim_enable_gate_emu.py::test_sim_hub_keeper_lives_in_its_own_state_dir": [
+     13.49
+    ]
+   }
+  },
+  {
+   "all": "4cc10a82fb7a2871",
+   "file": "tests/test_sim_restart_enable_emu.py",
+   "part": true,
+   "peak": 956,
+   "rc": 0,
+   "red": [],
+   "s": 67.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_restart_enable_emu.py::test_a_new_dark_emulator_is_not_judged_against_the_last_ones_legs[_two_turns_on_every_leg]": [
+     48.92
+    ]
+   }
+  },
+  {
+   "all": "032b7b4c45b99d44",
+   "file": "tests/test_geomsim.py",
+   "peak": 679,
+   "rc": 0,
+   "red": [],
+   "s": 24.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_geomsim.py::test_a_store_write_changes_sim_geometry_with_no_extra_command": [
+     0.05
+    ],
+    "tests/test_geomsim.py::test_backlash_readings_are_the_host_frame_encoders_at_the_plate_pose": [
+     7.56
+    ],
+    "tests/test_geomsim.py::test_emulator_host_frame_is_the_identified_encoder_frame": [
+     6.85
+    ],
+    "tests/test_geomsim.py::test_identified_legs_are_the_store_s_accepted_fit_and_refused_for_another_cad": [
+     0.01
+    ],
+    "tests/test_geomsim.py::test_identified_plant_closed_chain_gives_ik_of_pose": [
+     5.43
+    ],
+    "tests/test_geomsim.py::test_identified_rig_is_ik_of_in_the_rest_frame": [
+     0.22
+    ],
+    "tests/test_geomsim.py::test_refusals_say_what_to_do": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "7d861423b511b2d7",
+   "file": "tests/test_lint_base.py",
+   "peak": 259,
+   "rc": 0,
+   "red": [],
+   "s": 16.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.35
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_lint_base.py::test_a_checkout_without_origin_main_is_refused_not_passed": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_a_clean_checkout_already_in_origin_main_is_refused_and_one_with_a_change_is_judged": [
+     0.25,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_a_python_only_diff_runs_no_js_step": [
+     0.21,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_a_stage_that_dies_without_a_verdict_fails_the_lint": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_an_untracked_file_runs_every_js_step": [
+     0.31,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_an_untracked_python_file_reaches_the_type_check": [
+     0.28,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[.dependency-cruiser.cjs]": [
+     0.18,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[.dependency-cruiser.control.cjs]": [
+     0.18,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[eslint.config.mjs]": [
+     0.23,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[knip.json]": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[package-lock.json]": [
+     0.21,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[package.json]": [
+     0.25,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[pyproject.toml]": [
+     0.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tests/x.js]": [
+     0.33,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tests/x.mjs]": [
+     0.32,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tools/felix-venv.sh]": [
+     0.22,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tools/strict_gate_js.py]": [
+     0.26,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tools/x.js]": [
+     0.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tools/x.mjs]": [
+     0.31,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tsconfig.json]": [
+     0.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[tsconfig.strict.json]": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[uv.lock]": [
+     0.3,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[web/x.html]": [
+     0.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[web/x.js]": [
+     0.28,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[web/x.mjs]": [
+     0.29,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_each_js_trigger_class_runs_every_js_step[web/x.ts]": [
+     0.27,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_the_lint_script_itself_is_a_js_trigger": [
+     0.23,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_the_memory_heavy_groups_take_turns_and_every_failure_of_a_tier_is_still_named[at once]": [
+     2.25,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_base.py::test_the_memory_heavy_groups_take_turns_and_every_failure_of_a_tier_is_still_named[in turn]": [
+     6.27,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "6f5187f88fa791b7",
+   "file": "tests/test_sim_help.py",
+   "peak": 361,
+   "rc": 0,
+   "red": [],
+   "s": 11.4,
+   "shared": {
+    "world": 5.8
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_help.py::test_a_drop_needs_only_what_differs_from_its_defaults": [
+     0.06,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[drop-fields2-unknown aim]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[drop-fields3-given alone]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[drop-fields4-given alone]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[flick-fields6-takes no keys]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[place-fields0-unknown height]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[place-fields1-off the plate]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[remove-fields5-takes no keys]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_every_sim_verb_has_a_help_that_names_its_fields": [
+     0.03
+    ],
+    "tests/test_sim_help.py::test_place_sets_the_ball_at_rest_where_asked_and_it_stays_there": [
+     2.79,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_the_command_lines_help_says_it": [
+     0.1
+    ]
+   }
+  },
+  {
+   "all": "8e006bc32748acb7",
+   "file": "tests/test_command_age_emu.py",
+   "peak": 1334,
+   "rc": 0,
+   "red": [],
+   "s": 56.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_command_age_emu.py::test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was": [
+     52.32
+    ]
+   }
+  },
+  {
+   "all": "f28a276aba30f9cb",
+   "file": "tests/test_visioncal.py",
+   "peak": 319,
+   "rc": 0,
+   "red": [],
+   "s": 6.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_visioncal.py::test_a_calibrate_proves_the_zeros_only_when_it_passed_near_home[out0-None]": [
+     0.02
+    ],
+    "tests/test_visioncal.py::test_a_calibrate_proves_the_zeros_only_when_it_passed_near_home[out1-None]": [
+     0.02
+    ],
+    "tests/test_visioncal.py::test_a_calibrate_proves_the_zeros_only_when_it_passed_near_home[out2-None]": [
+     0.02
+    ],
+    "tests/test_visioncal.py::test_a_calibrate_proves_the_zeros_only_when_it_passed_near_home[out3-check]": [
+     0.03
+    ],
+    "tests/test_visioncal.py::test_a_job_that_raises_leaves_the_thread_running": [
+     0.03
+    ],
+    "tests/test_visioncal.py::test_a_judged_row": [
+     0.26
+    ],
+    "tests/test_visioncal.py::test_a_machine_without_one_refuses": [
+     0.01
+    ],
+    "tests/test_visioncal.py::test_a_stop_during_the_stills_writes_no_re_zero": [
+     0.01
+    ],
+    "tests/test_visioncal.py::test_a_stop_that_times_out_keeps_the_stream_and_the_judge_open": [
+     0.07
+    ],
+    "tests/test_visioncal.py::test_after_a_trip_a_failed_sticker_calibrate_leaves_enable_refused": [
+     0.11
+    ],
+    "tests/test_visioncal.py::test_an_injected_judge_is_not_closed_by_stop": [
+     0.01
+    ],
+    "tests/test_visioncal.py::test_calibrate_arms_the_issuer_and_epoch_before_the_thread_is_woken": [
+     0.62
+    ],
+    "tests/test_visioncal.py::test_calibration_lights_the_plate_and_restores_its_setting[capture_failed]": [
+     0.02
+    ],
+    "tests/test_visioncal.py::test_calibration_lights_the_plate_and_restores_its_setting[completed]": [
+     0.01
+    ],
+    "tests/test_visioncal.py::test_calibration_lights_the_plate_and_restores_its_setting[manual_change]": [
+     0.01
+    ],
+    "tests/test_visioncal.py::test_calibration_lights_the_plate_and_restores_its_setting[profile_busy]": [
+     0.01
+    ],
+    "tests/test_visioncal.py::test_live_off_still_guards_a_slipped_leg_holds_and_logs_only_the_trip": [
+     0.18
+    ],
+    "tests/test_visioncal.py::test_live_streams_rows_and_the_verb": [
+     0.57
+    ],
+    "tests/test_visioncal.py::test_no_board_model_and_camd_down": [
+     0.01
+    ],
+    "tests/test_visioncal.py::test_no_still_says_why[still0-neither the board nor the plate's stickers detected]": [
+     0.0
+    ],
+    "tests/test_visioncal.py::test_no_still_says_why[still1-too few corners for a still (peak 0 board corners, 8 sticker corners; need 12 from one target). Check lighting and visibility.]": [
+     0.0
+    ],
+    "tests/test_visioncal.py::test_no_still_says_why[still2-no stable sequence of paired frames (peak 0 board corners, 36 sticker corners). Retry with the plate still and the same corners visible.]": [
+     0.0
+    ],
+    "tests/test_visioncal.py::test_no_still_says_why[still3-no encoder reads to pair the still's frames with (the machine sent none)]": [
+     0.0
+    ],
+    "tests/test_visioncal.py::test_recovery_lighting_follows_the_whole_turn_proof[home]": [
+     0.02
+    ],
+    "tests/test_visioncal.py::test_recovery_lighting_follows_the_whole_turn_proof[proof_lost]": [
+     0.22
+    ],
+    "tests/test_visioncal.py::test_recovery_lighting_follows_the_whole_turn_proof[session_swap]": [
+     0.21
+    ],
+    "tests/test_visioncal.py::test_recovery_lighting_follows_the_whole_turn_proof[shutdown]": [
+     0.02
+    ],
+    "tests/test_visioncal.py::test_stop_joins_the_thread_before_its_own_judge_closes": [
+     0.21
+    ],
+    "tests/test_visioncal.py::test_the_hub_opens_on_the_stores_camera_latency_and_says_when_none_is_measured": [
+     0.01
+    ],
+    "tests/test_visioncal.py::test_untrusted_still": [
+     0.0
+    ],
+    "tests/test_visioncal.py::test_vision_check_reserves_the_job_without_moving_or_rezeroing": [
+     0.01
+    ],
+    "tests/test_visioncal.py::test_with_live_on_a_trip_row_is_logged_once_and_live_after_stop_makes_no_stream": [
+     0.07
+    ]
+   }
+  },
+  {
+   "all": "f8ca72d23639d0bd",
+   "file": "tests/test_realbuild_judge.py",
+   "peak": 317,
+   "rc": 0,
+   "red": [],
+   "s": 5.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realbuild_judge.py::test_a_companion_that_raises_does_not_skip_the_others": [
+     0.01
+    ],
+    "tests/test_realbuild_judge.py::test_a_failed_attach_closes_the_judge_it_made": [
+     0.01
+    ],
+    "tests/test_realbuild_judge.py::test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim": [
+     0.57
+    ],
+    "tests/test_realbuild_judge.py::test_shutdown_closes_the_shared_judge_last_and_once": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "3cf63015660e5e81",
+   "file": "tests/test_session_snapshot.py",
+   "peak": 316,
+   "rc": 0,
+   "red": [],
+   "s": 4.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_snapshot.py::test_a_release_leaves_the_session_idle_and_a_read_of_the_mode_takes_no_lock": [
+     0.0
+    ],
+    "tests/test_session_snapshot.py::test_hold_after_leaves_a_mode_started_after_locked_releases_runner_lock": [
+     0.0
+    ],
+    "tests/test_session_snapshot.py::test_hold_operates_exclusively_on_snapped_session_even_if_swapped_mid_hold": [
+     0.01
+    ],
+    "tests/test_session_snapshot.py::test_session_mode_stop_never_blocks_on_runner_lock": [
+     0.0
+    ],
+    "tests/test_session_snapshot.py::test_snapshot_always_returns_matching_session_and_spec_across_concurrent_swaps": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "456b8637788007ab",
+   "file": "tests/test_certify_warm.py",
+   "peak": 315,
+   "rc": 0,
+   "red": [],
+   "s": 3.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_certify_warm.py::test_a_failed_warm_up_is_printed_and_does_not_stop_the_session": [
+     0.01
+    ],
+    "tests/test_certify_warm.py::test_an_absent_machine_warms_nothing": [
+     0.1
+    ],
+    "tests/test_certify_warm.py::test_the_first_certification_gets_the_warmed_worker": [
+     0.01
+    ],
+    "tests/test_certify_warm.py::test_the_session_start_does_not_wait_for_the_worker_to_be_started": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "915d677e41beffd4",
+   "file": "tests/control_link.test.mjs",
+   "peak": 78,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_link.test.mjs::1 silence while the session runs drops the line and dials anew; before the hello or paused, silence is expected": [
+     0
+    ],
+    "tests/control_link.test.mjs::2 a line that never was up says there is no host; one that was says it is reconnecting, on every failed redial": [
+     0
+    ],
+    "tests/control_link.test.mjs::3 a line lost hands on the frames it had sent before it reports it; a handler that throws costs one message": [
+     0.01
+    ],
+    "tests/control_link.test.mjs::4 the host's messages reach their handlers (hidden tab: as they come); send is refused while down, JSON while up": [
+     0
+    ],
+    "tests/control_link.test.mjs::5 a recording's end and its write reach their handlers, once each": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "af28b1c870dce7e1",
+   "file": "tests/test_balance_fidelity.py",
+   "peak": 224,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_fidelity.py::test_crossings_of_a_bounce": [
+     0.06
+    ],
+    "tests/test_balance_fidelity.py::test_crossings_without_a_full_contact_raises_instead_of_none[gap0-never touched]": [
+     0.0
+    ],
+    "tests/test_balance_fidelity.py::test_crossings_without_a_full_contact_raises_instead_of_none[gap1-had not ended]": [
+     0.05
+    ]
+   }
+  },
+  {
+   "all": "d693d4f3c475a966",
+   "file": "tests/test_certify_watch.py",
+   "peak": 316,
+   "rc": 0,
+   "red": [],
+   "s": 3.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_certify_watch.py::test_a_balance_start_that_fails_before_its_try_leaves_no_planning_watch": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_installed": [
+     0.05
+    ],
+    "tests/test_certify_watch.py::test_a_call_cancelled_before_it_starts_is_said_as_a_stop[err0]": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_call_cancelled_before_it_starts_is_said_as_a_stop[err1]": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_call_that_answers_after_the_start_was_cancelled_is_refused_with_the_cancels_words_and_code": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_call_that_fails_on_its_own_without_a_stop_says_its_own_failure": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_new_call_does_not_take_the_percent_back": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_start_that_ends_leaves_the_watch_of_one_that_began_meanwhile": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_before_the_call_attaches_cancels_it_on_attach": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_command_runs_on_its_own_thread_and_voids_the_drives_certified_before_it": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_during_an_attached_call_cancels_that_call": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_restarts_a_cancelled_call_that_still_runs_after_grace": [
+     0.4
+    ],
+    "tests/test_certify_watch.py::test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_with_nothing_running_or_certifying_is_refused_as_before": [
+     0.12
+    ],
+    "tests/test_certify_watch.py::test_a_word_from_the_call_before_does_not_move_the_new_call": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_an_e_stop_cancels_what_is_being_certified": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_an_unmeasured_stage_shows_its_name_and_no_percent": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_within_one_call_the_percent_never_goes_back": [
+     0.02
+    ],
+    "tests/test_certify_watch.py::test_work_is_refused_for_what_ended_it_first_and_for_a_stop_whenever_one_came": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "aba104ac0f65354d",
+   "file": "tests/test_machsel_sn.py",
+   "peak": 185,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_machsel_sn.py::test_a_port_spec_and_the_other_kinds_are_returned_as_they_are": [
+     0.0
+    ],
+    "tests/test_machsel_sn.py::test_an_unplugged_g474_is_no_device_not_a_crash": [
+     0.0
+    ],
+    "tests/test_machsel_sn.py::test_empty_serial_is_refused": [
+     0.07
+    ],
+    "tests/test_machsel_sn.py::test_sn_spec_parses_and_prints_back": [
+     0.0
+    ],
+    "tests/test_machsel_sn.py::test_sn_spec_resolves_to_the_port_that_carries_the_serial": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "180c995cd3d00d54",
+   "file": "tests/control_reason_line.test.mjs",
+   "peak": 99,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_reason_line.test.mjs::1 bindReason: the line says the first held reason among its keys, repaints on each gate change, and unbinds": [
+     0
+    ],
+    "tests/control_reason_line.test.mjs::2 a Move card: its one reason line says why Go waits; the status line keeps its results and is not the reason": [
+     0.01
+    ],
+    "tests/control_reason_line.test.mjs::3 a Script card: Run waits for the gate, and the one reason line says why; no other line repeats it": [
+     0.01
+    ],
+    "tests/control_reason_line.test.mjs::4 a reason line is not a live region: it is read where the operator looks, the refusals are the announced lines": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e68c372039f5ee0e",
+   "file": "tests/control_notice_forms.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_notice_forms.test.mjs::1 a bound reason line shows the first reason that holds, and skips a key that is absent on this rig": [
+     0
+    ],
+    "tests/control_notice_forms.test.mjs::2 a line with no reason among its keys shows none (null), and a key the gate does not hold shows none": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "bcdb2f382bc588d4",
+   "file": "tests/control_cmd_refusal.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_cmd_refusal.test.mjs::1 a bounded value refused on the page reaches onRefused with the host-shaped refusal, and nothing is sent": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::2 a command with no row on this machine is refused with its type, and its action when it has one": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::3 after makeRefusals, a refused command with no onRefused reaches the page fallback and is shown": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::4 with no sink installed, a refused command with no onRefused throws (no silent drop)": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::5 a send that answers false is refused to onRefused and is not left asking": [
+     0
+    ],
+    "tests/control_cmd_refusal.test.mjs::6 a refusal of a window that is not shown (closed) reaches Now too; the owner records it; a shown owner alone takes it": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "d7d8dc3a9512826b",
+   "file": "tests/css_tokens.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "skipped": [],
+   "tests": {
+    "tests/css_tokens.test.mjs::1 every var(--x) of the look sheets is defined: in tokens.css, in a look sheet, or by a script": [
+     0.02
+    ],
+    "tests/css_tokens.test.mjs::2 every token(--x) read by the shared modules is defined in tokens.css or a look sheet": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::3 the detector sees what it looks for": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::4 weights: tokens.css and the look sheets use 400 and 600 only": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::5 no hard-coded color in the look sheets outside tokens.css": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::6 shared/tokens.js: read, cache, and drop the cache on a theme change": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::7 a button reads its --btn-* variables with a fallback and declares none of them": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e218216304cf3825",
+   "file": "tests/test_wiring_motion_emu.py",
+   "peak": 1518,
+   "rc": 0,
+   "red": [],
+   "s": 150.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs": [
+     111.0
+    ]
+   }
+  },
+  {
+   "file": "lint",
+   "peak": 2831,
+   "rc": 1,
+   "s": 43.0,
+   "tail": "warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\nlint: ruff ok (1 s)\nlint: ruff-format ok (1 s)\nlint: baseline ok (0 s)\nlint: complexity ok (1 s)\nlint: allowances ok (1 s)\nlint: test_weaken ok (2 s)\nlint: step-trailer ok (1 s)\nlint: suppression ok (6 s)\nlint: regen ok (8 s)\nlint: imports ok (2 s)\nlint: depcruise ok (6 s)\nlint: depcruise-agent ok (3 s)\nlint: strict-js ok (14 s)\nlint: tsc ok (12 s)\nlint: knip ok (5 s)\nlint: eslint ok (7 s)\nlint: lizard ok (2 s)\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\nstrict: 188 of 188 listed paths unchanged since their pass, not checked\nstrict: tests/test_balance_sensing.py has type errors (1):\n  161: \"radius_mm\" is not a known attribute of \"None\" (reportOptionalMemberAccess)\nstrict: 188 listed paths, 4 of 14 candidates checked (failed)\nlint: basedpyright FAILED (43 s)\nlint: vulture ok (21 s)\nlint: rules ok (27 s)\nlint: write-guard ok (26 s)\nlint: hub-imports ok (15 s)\nlint: real-imports ok (16 s)\nlint: failed: basedpyright\n"
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
