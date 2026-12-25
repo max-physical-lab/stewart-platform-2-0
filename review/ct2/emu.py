@@ -105,9 +105,39 @@ def nudges(code: str, cases: list[str]) -> list[dict]:
     return out
 
 
+def late(code: str, cases: list[str]) -> list[dict]:
+    """The ball is put on the plate once the balance runs, at rest: another size than the one believed in, so the plate is nudged to tell."""
+    out = []
+    for n, case in enumerate(cases):
+        ball, xy = case.split("@")
+        with CodeHub(code, "--truth-ball", ball) as hub:
+            ready(hub)
+            name, seen = f"ct2-late{n}", []
+            run = ThreadPoolExecutor(1).submit(hub.cli, "mode", "balance", "--secs", "20", "--record", name, timeout=400)
+            while not run.done():
+                st = hub.state()
+                seen.append([st.get("mode"), st.get("pose")])
+                if "balance" in str(st.get("mode")) and st["pose"][2] < 60:
+                    time.sleep(2)
+                    told(hub, "sim", "place", f"xy={xy}")
+                    break
+            said = run.result()
+            got = lines(hub, 0)
+            row = {"code": code, "run": name, "case": case, "into_cone": sum(x == "CT2 in the cone" for x in got), "out_of_cone": [x for x in got if "aimed at" in x], "polls": seen[-2:]}
+            file = tape_file(name, hub.state_dir / "tapes")
+            row |= motion(file, 20.0) if file.is_file() else {"error": str(said.get("error"))[:400]}
+            if file.is_file():
+                run_, _ = RunLog.read_tape(file)
+                t, sp, age = np.asarray(run_.tick_t, float), np.asarray(run_.setpoint, float), np.asarray(run_.aim_age_ms, float)
+                k = max(1, len(t) // 4000)
+                (OUT / f"{name}-{code}-trace.json").write_text(json.dumps({"t": np.round(t[::k] - t[0], 4).tolist(), "sp": np.round(sp[::k, :5], 3).tolist(), "age": np.round(age[::k], 1).tolist()}))
+            out.append(row)
+    return out
+
+
 def main() -> None:
     kind, *rest = sys.argv[2:]
-    job = (lambda c: tests(c, rest[0].split(","), int(rest[1]))) if kind == "test" else (lambda c: nudges(c, rest))
+    job = (lambda c: tests(c, rest[0].split(","), int(rest[1]))) if kind == "test" else (lambda c: late(c, rest)) if kind == "late" else (lambda c: nudges(c, rest))
     with ThreadPoolExecutor(2) as pool:
         both = list(pool.map(job, CODES))
     for pair in zip(*both, strict=True):
