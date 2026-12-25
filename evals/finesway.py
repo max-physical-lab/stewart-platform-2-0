@@ -89,15 +89,90 @@ def quick(test: str, seed: int, rate: float | None) -> dict:
     return out
 
 
+def _aim(run, win) -> dict | None:
+    """Aim age percentiles on a tape window, and the median period between newer targets taken."""
+    if run.aim_age_ms is None:
+        return None
+    tick = np.asarray(run.tick_t[win], float)
+    age = np.asarray(run.aim_age_ms[win], float)
+    ok = np.isfinite(age)
+    tick, age = tick[ok], age[ok]
+    if not len(age):
+        return None
+    at = np.flatnonzero(np.diff(age) < -0.1) + 1  # a newer target was taken at these ticks
+    every = np.diff(tick[at]) * 1e3 if len(at) > 1 else np.zeros(0)
+    return {
+        "p25": round(float(np.percentile(age, 25)), 3),
+        "med": round(float(np.median(age)), 3),
+        "p75": round(float(np.percentile(age, 75)), 3),
+        "p95": round(float(np.percentile(age, 95)), 3),
+        "max": round(float(age.max()), 3),
+        "zero_pct": round(float(np.mean(age < 0.05) * 100), 2),
+        "target_every_med_ms": round(float(np.median(every)), 3) if len(every) else None,
+        "target_every_p95_ms": round(float(np.percentile(every, 95)), 3) if len(every) else None,
+    }
+
+
+def _loop(doc) -> dict:
+    """A tape's daemon-loop health and put-down time, or the reason it could not be read."""
+    try:
+        from bench.ballrun import ended_at
+        from host.safety.ladder import loop_health
+
+        return {
+            "loop": loop_health((doc.end or {}).get("loop"), "emu").get("loop"),
+            "ended_at": ended_at(doc.events),
+        }
+    except Exception as e:  # noqa: BLE001 - a probe reports, never hides, what it could not read
+        return {"loop_error": str(e)}
+
+
+def _recorded_row(file, radius: float, run, win) -> dict:
+    """`signature` numbers of a served tape through simgap's reader, or the tape pose's bands."""
+    try:
+        _, tr = simgap.recorded(str(file), radius)
+    except Exception as e:  # noqa: BLE001 - the tape pose bands below still say what the run asked
+        pose = bands(np.asarray(run.tick_t[win], float), np.asarray(run.setpoint[win], float)[:, 3:5])
+        return {"recorded_error": f"{type(e).__name__}: {e}", "tape_pose": pose}
+    out: dict = {"asked": bands(tr.tick, tr.tilt), "asked_ticks": spaced(tr.tick)}
+    try:
+        out["signature"] = simgap.signature(tr)
+    except ValueError as e:
+        out["signature_error"] = str(e)
+    return out
+
+
+def _fk_row(file, run, win) -> dict:
+    """Bands of the pose the sent cranks close on (FK), against the tape's setpoint pose."""
+    try:
+        from bench import inputs
+        from kin.crank import CrankIK
+
+        _, rig, _cam = inputs.of(str(file))
+        ik = CrankIK(rig)
+        pose = np.asarray(run.setpoint[win], float)
+        fk = np.empty_like(pose)
+        guess = pose[0].copy()
+        for i, q in enumerate(np.asarray(run.sent[win], float)):
+            if np.isfinite(q).all():
+                try:
+                    guess = ik.forward(q, guess)
+                except ValueError:
+                    pass
+            fk[i] = guess
+        return {"fk_sent": bands(np.asarray(run.tick_t[win], float), fk[:, 3:5])}
+    except Exception as e:  # noqa: BLE001 - a probe reports, never hides, what it could not read
+        return {"fk_error": f"{type(e).__name__}: {e}"}
+
+
 def served(test: str, seed: int, scale: float) -> dict:
     """One ball test on a served emulator hub (this checkout's host, daemon and emulated board)."""
-    from bench import inputs
     from evals.agentbench.hub import Hub, free_port
     from evals.servedbalance import build_daemon
     from host.base.rigdata import PARK_POSE
     from host.served.runbundle import tape_file
+    from host.tapes import tape as tape_mod
     from host.tapes.runlog import RunLog
-    from kin.crank import CrankIK
 
     build_daemon()
     name = f"finesway{test}{seed}"
@@ -107,17 +182,7 @@ def served(test: str, seed: int, scale: float) -> dict:
         hub.do("move", "--target", ",".join(f"{v:g}" for v in PARK_POSE))
         hub.do("sim", "place", "xy=0,0")
         wall0 = time.monotonic()
-        said = hub.cli(
-            "mode",
-            "balance",
-            "--test",
-            test,
-            "--seed",
-            str(seed),
-            "--record",
-            name,
-            timeout=600.0,
-        )
+        said = hub.cli("mode", "balance", "--test", test, "--seed", str(seed), "--record", name, timeout=600.0)
         wall_s = time.monotonic() - wall0
         file = tape_file(name, hub.state_dir / "tapes")
         out: dict = {
@@ -131,10 +196,7 @@ def served(test: str, seed: int, scale: float) -> dict:
         if not file.is_file():
             return out | {"error": f"no recording: {said.get('error')}"}
         run, doc = RunLog.read_tape(file)
-        from host.tapes import tape as tape_mod
-
-        meta = tape_mod.run_meta(doc.header)
-        kept = meta.get("test") or {}
+        kept = tape_mod.run_meta(doc.header).get("test") or {}
         t0, secs = kept.get("t0"), (kept.get("program") or {}).get("secs")
         win = (
             (run.tick_t >= t0) & (run.tick_t <= t0 + secs)
@@ -143,60 +205,10 @@ def served(test: str, seed: int, scale: float) -> dict:
         )
         out["ticks"] = spaced(np.asarray(run.tick_t[win], float))
         out["tape_link_span_s"] = round(float(run.tick_t[-1] - run.tick_t[0]), 2) if len(run.tick_t) else None
-        if run.aim_age_ms is not None:
-            tick = np.asarray(run.tick_t[win], float)
-            age = np.asarray(run.aim_age_ms[win], float)
-            ok = np.isfinite(age)
-            tick, age = tick[ok], age[ok]
-            if len(age):
-                at = np.flatnonzero(np.diff(age) < -0.1) + 1  # a newer target was taken at these ticks
-                every = np.diff(tick[at]) * 1e3 if len(at) > 1 else np.zeros(0)
-                out["aim_age_ms"] = {
-                    "p25": round(float(np.percentile(age, 25)), 3),
-                    "med": round(float(np.median(age)), 3),
-                    "p75": round(float(np.percentile(age, 75)), 3),
-                    "p95": round(float(np.percentile(age, 95)), 3),
-                    "max": round(float(age.max()), 3),
-                    "zero_pct": round(float(np.mean(age < 0.05) * 100), 2),
-                    "target_every_med_ms": round(float(np.median(every)), 3) if len(every) else None,
-                    "target_every_p95_ms": round(float(np.percentile(every, 95)), 3) if len(every) else None,
-                }
-        try:
-            from host.safety.ladder import loop_health
-            from bench.ballrun import ended_at
-
-            out["loop"] = loop_health((doc.end or {}).get("loop"), "emu").get("loop")
-            out["ended_at"] = ended_at(doc.events)
-        except Exception as e:  # noqa: BLE001 - a probe reports, never hides, what it could not read
-            out["loop_error"] = str(e)
-        try:
-            _, tr = simgap.recorded(str(file), radius)
-            try:
-                out["signature"] = simgap.signature(tr)
-            except ValueError as e:
-                out["signature_error"] = str(e)
-            out["asked"] = bands(tr.tick, tr.tilt)
-            out["asked_ticks"] = spaced(tr.tick)
-        except Exception as e:  # noqa: BLE001
-            out["recorded_error"] = f"{type(e).__name__}: {e}"
-            out["tape_pose"] = bands(np.asarray(run.tick_t[win], float), np.asarray(run.setpoint[win], float)[:, 3:5])
-        try:
-            _, rig, _cam = inputs.of(str(file))
-            ik = CrankIK(rig)
-            pose = np.asarray(run.setpoint[win], float)
-            sent = np.asarray(run.sent[win], float)
-            fk = np.empty_like(pose)
-            guess = pose[0].copy()
-            for i, q in enumerate(sent):
-                if np.isfinite(q).all():
-                    try:
-                        guess = ik.forward(q, guess)
-                    except ValueError:
-                        pass
-                fk[i] = guess
-            out["fk_sent"] = bands(np.asarray(run.tick_t[win], float), fk[:, 3:5])
-        except Exception as e:  # noqa: BLE001
-            out["fk_error"] = f"{type(e).__name__}: {e}"
+        out["aim_age_ms"] = _aim(run, win)
+        out |= _loop(doc)
+        out |= _recorded_row(file, radius, run, win)
+        out |= _fk_row(file, run, win)
         return out
 
 
