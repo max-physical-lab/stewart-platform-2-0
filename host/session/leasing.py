@@ -409,6 +409,28 @@ def holder(live) -> str | None:
 RAN_OUT = "a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go"  # the idle park's pin (#953)
 
 
+def _hold_ended(live, before: str, now: str | None, ran_out: bool) -> None:
+    """The watchdog's pass on a hold on the bench, `before`, that has ended (`now`: the next one, None: none; `ran_out`: with its holder gone or
+    silent): what was asked for under it ends, and the drives hold."""
+    how = "ran out" if ran_out else "was let go" if now is None else "went to the next holder"
+    why = f"the hold on the bench {how}"
+    # (before the hold: a start installed ahead of its end is a running motion)
+    _end_under(live, before, why)
+    if not ran_out:
+        s = live.snapshot()[0]
+        with s.runner.lock:
+            if now is not None and names_hold(live, live.started_by) == now:  # (the next holder's own start is in)
+                return
+            ran = s.host.mode
+            cut(s.host, why)
+        live.hold(ends=ran)
+        return
+    live.idle.pin(RAN_OUT)
+    live.hold(
+        "the hold on the bench ran out with its holder gone or silent: the drives stay enabled where they stand until someone releases them"
+    )
+
+
 def watch_hold(live) -> None:
     """One pass of the watchdog: a hold on the bench that ends ends the work asked for under it and stops the running motion, and the drives hold where they
     stand; none is released here. Let go on purpose (its record is gone), or with the next holder there, it is the end of work and the idle park takes it
@@ -441,18 +463,7 @@ def watch_hold(live) -> None:
             live.idle.lift(RAN_OUT)
         if before is None or before == now:
             return
-        how = "ran out" if ran_out else "was let go" if now is None else "went to the next holder"
-        why = f"the hold on the bench {how}"
-        # (before the hold: a start installed ahead of its end is a running motion)
-        _end_under(live, before, why)
-        if not ran_out:
-            cut(live.snapshot()[0].host, why)
-            live.hold()
-            return
-        live.idle.pin(RAN_OUT)
-        live.hold(
-            "the hold on the bench ran out with its holder gone or silent: the drives stay enabled where they stand until someone releases them"
-        )
+        _hold_ended(live, before, now, ran_out)
     except Exception as e:  # noqa: BLE001 told, and the watchdog goes on: the drives stay held in place, which is safe
         live._out({"type": "error", "message": f"the end of a hold: {type(e).__name__}: {e}"})
 

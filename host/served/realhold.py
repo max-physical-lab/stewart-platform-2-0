@@ -338,6 +338,32 @@ def _recovery_hold_locked(live, s, sp, mode):
     return live.hold_locked(why, False, session=s, spec=sp), why
 
 
+def _run_to_end(live, s, m, by, lost, running, over, trial_over) -> None:
+    """The watchdog's pass on what runs in `m` with nothing cutting it short: it is left to run, or ends where its end has come."""
+    if (
+        lost and running and not over
+    ):  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
+        if (
+            live._finishing != by
+        ):  # (30,394 deg/s² on 11-30, the acceleration guard stopped the machine): it runs on to its end, held there
+            live._finishing = by
+            s.log.add(
+                "leader_left", why=f"page #{by} no longer leads: the certified {type(m).__name__} runs to its end"
+            )
+    elif over and isinstance(
+        m, realmove.Go
+    ):  # a finished move: a park's released, a move's held where the plate has arrived (#1536)
+        go_over(live, s, m, by, lost)
+    elif lost:
+        live._finishing = None
+        live.hold(f"page #{by} no longer leads (the lease is {live.lease.holder})", ends=m)
+    elif trial_over:
+        live.hold(ends=m)
+    elif over:  # a script that has run its length: held at home, the recording (if any) written
+        live._finishing = None
+        live.hold(label=None, ends=m)
+
+
 def watch(live) -> None:
     """One pass of the watchdog, on the session as it is now: a demote or a relink's adoption swaps it (a sim reset, a replug); a host
     read once at the thread's start was the old session's after that (a finished move never held, a lost lease never seen: #351)."""
@@ -353,33 +379,14 @@ def watch(live) -> None:
         if recovery_end is not None:
             live.hold_after(recovery_end, recovery_why, session=s)
             return
+        broke = broken(s, trip, cut, by, live.started_hold)
         if (
-            why := broken(s, trip, cut, by, live.started_hold) or short
+            broke or short
         ) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
             live._finishing = None
-            live.hold(why)
-        elif (
-            lost and running and not over
-        ):  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
-            if (
-                live._finishing != by
-            ):  # (30,394 deg/s² on 11-30, the acceleration guard stopped the machine): it runs on to its end, held there
-                live._finishing = by
-                s.log.add(
-                    "leader_left", why=f"page #{by} no longer leads: the certified {type(m).__name__} runs to its end"
-                )
-        elif over and isinstance(
-            m, realmove.Go
-        ):  # a finished move: a park's released, a move's held where the plate has arrived (#1536)
-            go_over(live, s, m, by, lost)
-        elif lost:
-            live._finishing = None
-            live.hold(f"page #{by} no longer leads (the lease is {live.lease.holder})", ends=m)
-        elif trial_over:
-            live.hold(ends=m)
-        elif over:  # a script that has run its length: held at home, the recording (if any) written
-            live._finishing = None
-            live.hold(label=None)
+            live.hold(broke or short, ends=None if broke else m)  # (a broken machine holds whatever drives it by now)
+        else:
+            _run_to_end(live, s, m, by, lost, running, over, trial_over)
         realsessionrec.watch(live)
         calcurrent.expire(live, isinstance(m, Hold))
         live.idle.watch()
