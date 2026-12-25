@@ -73,7 +73,9 @@ def view(
         return View("unknown", host_dead=failed)
     with lock if lock is not None else contextlib.nullcontext():
         speed = None if host.enc is None else fastest_crank(host.enc)
-        pose_lost = host.lost  # (one instant: a tick between the speed and the pose pairs two readings that never held together, #1982)
+        pose_lost = (
+            host.lost
+        )  # (one instant: a tick between the speed and the pose pairs two readings that never held together, #1982)
     unread = tuple(
         i for i in range(len(st.q)) if not (np.isfinite(st.q[i]) and np.isfinite(st.t[i]))
     )  # (host/session/ready.py unread, which this layer does not import)

@@ -80,7 +80,9 @@ class Owed:
         self.cmd, self.row = cmd, row
         self.late: str | None = None  # why the last one was not taken
         self.sent: RpcTicket | None = None  # the one whose answer is awaited
-        self._late_at: deque[float] = deque()  # monotonic s of the late answers in the window: what a taken answer does not clear
+        self._late_at: deque[float] = (
+            deque()
+        )  # monotonic s of the late answers in the window: what a taken answer does not clear
 
     def send(self, client: RtClient, params: dict[str, Any] | None = None) -> None:
         self.sent = client.begin_rpc(self.cmd, params, ANSWER_S)
@@ -314,7 +316,9 @@ class Orders:
         if self._zeros.taken(r.log):
             self._driven_by, self._told_cal = self._telling
             if self._trim_dropped and self._trim_seen == self._drop_seen_at_send:
-                self._trim_dropped = False  # (taken again since the drop it answers: the daemon rides its zeros again, #1995)
+                self._trim_dropped = (
+                    False  # (taken again since the drop it answers: the daemon rides its zeros again, #1995)
+                )
         if self._zeros.sent is not None:
             return
         base, z, cal = r.host.trim_target(), r.z_geom(), self._calibration()
@@ -349,7 +353,9 @@ class Orders:
         the ones it drives by and has yet to take them again (#1995); None: it did, or its answer may still come. Until it does no target is sent, and no
         motion or Enable is let start (host/cal/zerogate.py drive_gate, `enable_late`). A path the daemon plays already runs on, by the zeros it began with."""
         if self._trim_dropped:
-            return _late(f"the daemon dropped the calibrated zeros {self._trim_seen} times and has not taken them again")
+            return _late(
+                f"the daemon dropped the calibrated zeros {self._trim_seen} times and has not taken them again"
+            )
         return None if (why := self._zeros.late) is None else _late(why)
 
     @property
