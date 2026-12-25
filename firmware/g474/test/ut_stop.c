@@ -180,6 +180,49 @@ static void a_lost_f3_1_is_asked_again_and_a_drive_that_never_takes_it_faults(vo
     CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "legs [4] did not take F3 1") != NULL);
 }
 
+/* a boot that ends adopted in a fault is no stall trip: STATUS does not offer Clear for it, and Clear refuses */
+static void an_adopted_boot_fault_is_not_clearable(void) {
+    boot(1u << 2);
+    b.d[5].mute = true; /* leg 5 never answers: the boot stays under way */
+    ud_run(&w, &b, 0.02);
+    CHECK(w.f.state == FW_BOOTING && w.f.adopted_mask == 4);
+    w.f.leg[4].drive = DV_TRIPPED; /* a leg tripped while the boot is still open */
+    b.d[5].mute = false;
+    ud_run(&w, &b, 1.5);
+    CHECK(w.f.state == FW_FAULT);
+    fw_status_t st;
+    fw_status(&w.f, w.now, &st);
+    CHECK(!st.clearable);
+    CHECK(!fw_power(&w.f, w.now, FW_POWER_CLEAR));
+}
+
+/* an Enable resume forgets a fault's bookkeeping (fw_power.c): a Stop's settling left standing by the resume
+ * must not settle a later fault that never had a Stop of its own */
+static void a_resume_forgets_a_stop_settling_it_never_finished(void) {
+    on();
+    fw_fail(&w.f, "a fault that holds the drives", false);
+    ud_run(&w, &b, w.now + 0.01);
+    CHECK(w.f.state == FW_FAULT);
+    w.refuse = true;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_STOP)); /* settles to stopped only once its F7s are out: they wait */
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE)); /* the resume: the settling goes with the fault */
+    w.refuse = false;
+    ud_run(&w, &b, w.now + 0.3);
+    CHECK(w.f.state == FW_ON);
+    CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE));
+    ud_run(&w, &b, w.now + 0.4);
+    CHECK(w.f.state == FW_OFF);
+    b.d[4].tripped = true;
+    b.d[4].enabled = false;
+    for (double end = w.now + 2.0; w.now < end && w.f.leg[4].drive != DV_TRIPPED;) ud_run(&w, &b, w.now + 0.01);
+    CHECK(w.f.leg[4].drive == DV_TRIPPED);
+    CHECK(fw_power(&w.f, w.now, FW_POWER_CLEAR));
+    ud_run(&w, &b, w.now + 2.6); /* the leg never re-enables: the clear ends in a fault, no Stop settling it */
+    fw_status_t st;
+    fw_status(&w.f, w.now, &st);
+    CHECK(st.state == FW_FAULT && st.has_fault && strstr(st.fault, "did not re-enable") != NULL);
+}
+
 #define RUN(f) do { f(); CHECK(w.n < UW_MAX); } while (0) /* (a full frame log would refuse the core's frames: the run would mean nothing) */
 
 void ut_stop(void) {
@@ -193,4 +236,6 @@ void ut_stop(void) {
     RUN(an_enable_waiting_for_its_bus_does_not_enable_after_a_fault);
     RUN(an_adopted_leg_that_goes_silent_after_0x3a_gets_no_f5_ever);
     RUN(a_lost_f3_1_is_asked_again_and_a_drive_that_never_takes_it_faults);
+    RUN(an_adopted_boot_fault_is_not_clearable);
+    RUN(a_resume_forgets_a_stop_settling_it_never_finished);
 }

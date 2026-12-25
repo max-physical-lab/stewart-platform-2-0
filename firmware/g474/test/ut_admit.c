@@ -131,6 +131,26 @@ static void the_first_target_after_enable_walks_from_the_held_pose(void) {
     CHECK(fabs(w.f.leg[2].target - fw_motor(&w.f, 2, w.f.leg[2].cmd)) < 1e-12);
 }
 
+/* a resume from a fault (fw_admit_reset in power_enable) takes the measured pose as the slew base and the
+ * acceleration reference: the first TARGET after it walks from where the machine stands, not from the
+ * command the fault interrupted */
+static void the_first_target_after_a_resume_walks_from_the_measured_pose(void) {
+    double q[FW_N];
+    on();
+    zeros(q);
+    q[2] = 0.5;
+    for (int i = 0; i < FW_N; i++) b.d[i].frozen = true; /* the drives stand: command and measured pose part */
+    for (int k = 0; k < 60; k++) send(q, k);
+    CHECK(w.f.state == FW_ON && fabs(w.f.leg[2].cmd - 0.5) < 1e-9 && fabs(w.f.leg[2].q) < 0.01);
+    fw_fail(&w.f, "a fault that holds the drives", false);
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE)); /* resume where it stands */
+    CHECK(w.f.state == FW_ON);
+    send(q, 60);
+    CHECK(w.f.state == FW_ON && fabs(w.f.leg[2].cmd) < FW_SLEW * FW_SLEW_DT + 1e-9); /* one bounded step from the measured pose */
+    send(q, 61);
+    CHECK(w.f.leg[2].cmd < 0.5 && w.f.state == FW_ON); /* still walking there */
+}
+
 static void a_late_or_replayed_frame_is_dropped_and_does_not_feed_the_watchdog(void) {
     double q[FW_N];
     on();
@@ -496,6 +516,7 @@ void ut_admit(void) {
     the_envelope_edges_are_inside_and_the_mirror_legs_mirror();
     a_speed_above_certified_slew_within_accel_is_cut_and_counted_not_a_fault();
     the_first_target_after_enable_walks_from_the_held_pose();
+    the_first_target_after_a_resume_walks_from_the_measured_pose();
     a_late_or_replayed_frame_is_dropped_and_does_not_feed_the_watchdog();
     the_f5_field_is_never_sent_a_count_it_cannot_hold();
     two_playout_frames_a_microsecond_apart_do_not_extrapolate_a_huge_rate();

@@ -202,6 +202,41 @@ static void a_frozen_drive_under_a_constant_command_is_not_a_fault(void) {
 #define A_HELD_FAULT "a fault that holds the drives"
 static void held_fault(void) { fw_fail(&w.f, A_HELD_FAULT, false); }
 
+/* an Enable out of a fault over a leg whose read says disabled (a clear that never ran the others left it so)
+ * is refused by name: the resume would send F5 to a drive that is off */
+static void an_enable_over_a_leg_read_disabled_is_refused(void) {
+    int k = 0;
+    on_and_streaming(&k);
+    held_fault();
+    ud_run(&w, &b, w.now + 0.01);
+    CHECK(w.f.state == FW_FAULT);
+    w.f.leg[2].enabled = false; /* its drive dropped in the fault: the read says disabled, the core still holds it */
+    CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE) && strstr(w.f.err, "legs [2] are disabled (a fault that dropped them)") != NULL);
+    CHECK(w.f.state == FW_FAULT);
+}
+
+/* the acceleration guard starts over at a host silence (fw_admit.c host_back): the first two TARGETs of the
+ * returning host only establish its reference, however the stream jumps among them */
+static void a_returning_host_establishes_a_fresh_acceleration_reference(void) {
+    int k = 0;
+    on_and_streaming(&k);
+    for (int i = 0; i < FW_N; i++) b.d[i].frozen = false; /* (the drives follow the move) */
+    double qq[FW_N], t0 = w.now;
+    while (w.now < t0 + 0.5) { /* a constant-velocity move, still moving when the host goes silent */
+        for (int i = 0; i < FW_N; i++) qq[i] = (w.now - t0) * 0.4;
+        fw_usb(&w.f, w.now, qq, 10.0 + k++ * 1.25e-3, true);
+        ud_run(&w, &b, w.now + 1.25e-3);
+    }
+    CHECK(w.f.state == FW_ON && fabs(w.f.leg[0].cmd - 0.2) < 0.01);
+    ud_run(&w, &b, w.now + 0.4);
+    CHECK(w.f.host_quiet && w.f.quiet_n == 1);
+    CHECK(fw_motion(&w.f, w.now, 1));
+    for (int i = 0; i < FW_N; i++) qq[i] = 0.7; /* the returning host repositions at once */
+    CHECK(fw_usb(&w.f, w.now, qq, 10.0 + k++ * 1.25e-3, true));
+    ud_run(&w, &b, w.now + 1.25e-3);
+    CHECK(w.f.state == FW_ON && !w.f.has_fault); /* establishing the reference is no acceleration fault */
+}
+
 /* Issue #276: the host's Stop after a fault lands even when the fault came first (a loss's Stop reaches a stalled-then-resumed emulator after the
  * firmware's own fault), and settles the fault to `stopped` (braked, holding, no latch) once every F7 is on the wire. */
 static void a_stop_after_a_fault_settles_to_stopped(void) {
@@ -328,6 +363,8 @@ static void the_longest_status_fault_is_whole(void) {
 #define RUN(f) do { f(); CHECK(w.n < UW_MAX); } while (0) /* (a full frame log would refuse the core's frames: the run would mean nothing) */
 
 void ut_silent(void) {
+    RUN(an_enable_over_a_leg_read_disabled_is_refused);
+    RUN(a_returning_host_establishes_a_fresh_acceleration_reference);
     RUN(a_stop_after_a_fault_settles_to_stopped);
     RUN(a_stop_in_a_fault_settles_when_its_f7s_are_out);
     RUN(a_host_stall_is_a_hold_that_the_stream_coming_back_does_not_end);
