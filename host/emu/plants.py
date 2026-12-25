@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import math
+import os
 from types import SimpleNamespace
 
 import numpy as np
@@ -80,6 +82,10 @@ class MujocoPlant:
 
     def _wrap(self, plant, log: Record) -> None:
         self.plant = plant
+        if lean := os.environ.get("HBE_LEAN"):  # PROBE: the base leans: "roll,pitch" deg
+            roll, pitch = (math.radians(float(v)) for v in lean.split(","))
+            g = float(np.hypot.reduce(plant.m.opt.gravity))
+            plant.m.opt.gravity[:] = (g * math.sin(pitch), -g * math.sin(roll), -g * math.sqrt(1 - math.sin(pitch) ** 2 - math.sin(roll) ** 2))
         self.dt, self.n, self.ratio = plant.m.opt.timestep, plant.n, plant.ratio
         self.drives = [DriveLink(i, log, dv) for i, dv in enumerate(plant.drives)]
 
