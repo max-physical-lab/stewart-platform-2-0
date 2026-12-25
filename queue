@@ -595,3 +595,5 @@ ss9t7 cmd sharp-stop ss-turn3 sh tools/test-one.sh tests/test_turn_apply.py
 ck-fix2-lint cmd clock ckfx2lin npm run lint
 ck-fix2-cal cmd clock ckfx2cal sh tools/test-one.sh tests/test_cal_sync.py
 ck-fix2-gold cmd clock ckfx2gold sh tools/test-one.sh tests/test_rtclient_telemetry_golden.py
+rc-f-lint4 cmd records rc-f-lint4 npm run lint
+rc-f-realemu2 cmd records rc-f-realemu2 sh tools/test-one.sh tests/test_real_emu.py tests/test_rotation_alarm.py
