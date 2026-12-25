@@ -22,7 +22,7 @@ static void zero_and_hold(fw_t *f, unsigned all) {
 static void enabled_step(fw_t *f, double until) {
     if (f->state != FW_ENABLING && f->state != FW_STOPPED && f->state != FW_FAULT) return; /* released or clearing meanwhile */
     unsigned all = f->en_mask;
-    if (f->state == FW_FAULT && (all & f->pair_mask) != all) return; /* a plain Enable's legs: nothing enables itself after a fault (fw_ctl.c); a pair's legs finish theirs below */
+    if (f->state == FW_FAULT) return; /* MUTANT fb-mut3-2034: no completion in fault */
     if (!fw_fresh(f, all)) {
         fw_at(f, f->now + FW_RECHECK, TS_ENABLED, f->en_mask, NAN);
     } else if ((fw_legs_where(f, 2) & all) != all) {
@@ -63,7 +63,7 @@ static void enabled_step(fw_t *f, double until) {
  * stopped and in fault too (#2034): a Stop, or a fault of another leg, between F3 0 and F3 1 leaves the state there, and the legs that took the F3 0 are enabled
  * again anyway - in stopped the enable check then brakes them at their zero, in fault it holds them there; neither state is undone by the pair. */
 /* a re-enable's pair is open in enabling, and in stopped or fault after a cut there (#2034) */
-static bool pair_open(const fw_t *f, bool legs) { return legs && (f->state == FW_ENABLING || f->state == FW_STOPPED || f->state == FW_FAULT); }
+static bool pair_open(const fw_t *f, bool legs) { return legs && f->state == FW_ENABLING; } /* MUTANT fb-mut3-2034: the pair ends with the Enable, as before the fix */
 
 /* legs of `held` refused the F3 0 (still running): held where they stand and faulted by name; a pair's legs stay follow-faulted, so the next Enable asks again */
 static void released_held(fw_t *f, unsigned held, bool legs) {
