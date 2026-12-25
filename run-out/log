@@ -1,0 +1,35 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_the_session_snapshot_reads_the_stored_levels_staleness_and_rereads_it_when_the_file_changes _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-65/test_the_session_snapshot_read0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f092846eb10>
+
+    def test_the_session_snapshot_reads_the_stored_levels_staleness_and_rereads_it_when_the_file_changes(
+        tmp_path, monkeypatch
+    ):
+        """Through the snapshot a page reads: the stored section stands until a later zero replaces what it was fitted through,
+        and the snapshot says so at once (the history is re-read when the calibration file changes)."""
+        from host.cal.calstore import CalStore
+        from tests.calfixtures import write_cal_file
+    
+        path = write_cal_file(tmp_path, monkeypatch)
+        store = CalStore(path)
+        store.update("ident:imu", "imu section", lambda d: d.__setitem__("imu", {"level_rad": [0.0, 0.0]}))
+        live = live_stub(
+            spec=SimpleNamespace(kind="real"),
+            session=session_stub(machine=resting_machine(), host=host_stub(mode=None, lost=None)),
+        )
+        assert modegate.snapshot(live).level_stale is None
+        store.update("host:rezero", "zero", lambda d: d.__setitem__("zero", [0.11, -0.02, 0.0, 0.003, 0.0, -0.1]))
+        snap = modegate.snapshot(live)
+>       assert snap.level_stale is not None and "older than the zeros" in snap.level_stale, snap
+E       AssertionError: Snapshot(kind='real', power='off', motor=None, lost=None, busy=False, camera='none', camera_why=None, tilt_cap=None, t...t:rezero', 'at': '2026-12-25T20:27:51Z'}, zeros=None, level_stale=None, turns_proven=False, delivery=None, unread=None)
+E       assert (None is not None)
+E        +  where None = Snapshot(kind='real', power='off', motor=None, lost=None, busy=False, camera='none', camera_why=None, tilt_cap=None, t...t:rezero', 'at': '2026-12-25T20:27:51Z'}, zeros=None, level_stale=None, turns_proven=False, delivery=None, unread=None).level_stale
+
+tests/test_modegate.py:209: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_modegate.py::test_the_session_snapshot_reads_the_stored_levels_staleness_and_rereads_it_when_the_file_changes
+1 failed, 19 deselected in 2.46s
