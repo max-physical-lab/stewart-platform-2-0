@@ -25,7 +25,6 @@ def test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_ag
 
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, hub, live):
-            live.stage_max = "S2"
             cl = await off_loop(hc.Client, client_url(c))
             try:
                 await off_loop(cl.claim)

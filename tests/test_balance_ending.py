@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from host.safety.ladder import STAGES
 from host.safety.trialmeter import Trial
 from host.served import realhold
 from host.session.modes import Balance
@@ -26,7 +25,7 @@ def _to_end(bal: Balance, ends: str, lost: str | None):
     if ends != "its time is up":
         live.started_by = 1
     if ends != "its page has left":
-        live.trials.trial = Trial("balance", next(iter(STAGES)), 1.0, 0.0, 10.0)
+        live.trials.trial = Trial("balance", 1.0, 0.0, 10.0)
     return live, told, held
 
 

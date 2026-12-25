@@ -1,4 +1,4 @@
-"""`target` (host/served/realtarget.py): the running Balance rests the ball where it is told, within the reach S2 allows; beyond it the
+"""`target` (host/served/realtarget.py): the running Balance rests the ball where it is told, within the reach; beyond it the
 approach takes the estimate past the edge margin (the reach is a rule that binds, not a cap of its own)."""
 
 import threading

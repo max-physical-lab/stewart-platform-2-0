@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from host.base import tracking
-from host.safety.ladder import S2_BALL_MM
+from host.safety.ladder import BALL_MM
 from host.safety.trialmeter import Meter, Trial
 from host.session.modes import Balance
 from hw.ball import BALLS
@@ -58,7 +58,7 @@ def test_without_two_frames_nothing_is_measured():
 
 
 def test_the_meters_record_gives_the_same_score_after_a_trip_through_a_file():
-    m = Meter(Trial("balance", "S2", 0.25, 100.0, 12.0), np.zeros(6))
+    m = Meter(Trial("balance", 0.25, 100.0, 12.0), np.zeros(6))
     for i in range(600):
         m.see(100.0 + i / 59.94, (30.0 * np.exp(-i / 100.0), 7.0 * np.sin(i / 9.0)))
     for i in range(100):
@@ -100,7 +100,7 @@ def test_a_ball_seen_and_not_taken_is_untracked_not_unseen():
 
 def test_the_meters_seen_share_is_of_the_sightings_taken():
     """The ladder's "seen after first sight" asks for a tracked ball: untaken frames do not count as sight of it."""
-    m = Meter(Trial("balance", "S2", 0.25, 0.0, 10.0), np.zeros(6))
+    m = Meter(Trial("balance", 0.25, 0.0, 10.0), np.zeros(6))
     for i in range(1001):
         m.see(i / 100, (0.0, 0.0) if i <= 500 else None)
     assert m.summary("done", 0.0)["seen_frac"] == 0.5 and m.ball()["score"]["untracked_s"] == 5.0
@@ -132,7 +132,7 @@ def test_a_balance_tells_the_meter_of_every_frame_and_of_a_sighting_its_gate_did
 
 
 def test_the_short_help_states_the_band_the_score_is_judged_in():
-    assert f"within {S2_BALL_MM:g} mm" in tracking.BALL_SHORT
+    assert f"within {BALL_MM:g} mm" in tracking.BALL_SHORT
 
 
 def test_the_balls_distance_does_not_share_the_plates_name():

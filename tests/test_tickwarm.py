@@ -34,7 +34,6 @@ def test_a_balance_trial_loads_nothing_once_it_is_commanded(tmp_path, monkeypatc
 
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, hub, live):
-            live.stage_max = "S2"
             a = await c.ws_connect("/ws")
             me = (await next_msg(a, "hello"))["you"]
             await a.send_str(json.dumps({"type": "claim"}))

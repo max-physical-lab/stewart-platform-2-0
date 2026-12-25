@@ -1,5 +1,5 @@
 """host/served/realmodes.py plan and host/session/modegate.py require: a mode's start on a snapshot of the real machine is refused with every
-missing item, or runs at the stage and scale the ladder allows. Pure: snapshots."""
+missing item, or is its request. Pure: snapshots."""
 
 import pytest
 
@@ -8,14 +8,8 @@ from host.session import modegate
 
 
 def ready(**kw):
-    base = dict(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S2", camera="live")
+    base = dict(kind="real", power="on", tilt_cap=2.4, planner=True, camera="live")
     return modegate.Snapshot(**{**base, **kw})
-
-
-def test_a_ready_s1_balance_runs_at_the_first_rung_and_its_plan_says_so():
-    snap = ready(camera="none", stage_max="S1")
-    p = realmodes.plan(snap, {"mode": "balance", "secs": 10.0})
-    assert (p.stage, p.scale) == ("S1", 0.25) and p.request.secs == 10.0
 
 
 def test_a_mode_refused_names_every_missing_item_and_changes_nothing():
@@ -27,30 +21,17 @@ def test_a_mode_refused_names_every_missing_item_and_changes_nothing():
 
 
 def test_secs_is_required_and_bounded():
-    snap = ready(camera="none", stage_max="S1")
+    snap = ready()
     with pytest.raises(ValueError, match="secs"):
         realmodes.plan(snap, {"mode": "balance"})
     with pytest.raises(ValueError, match="secs"):
         realmodes.plan(snap, {"mode": "balance", "secs": 500.0})
 
 
-def test_a_scale_above_the_allowance_is_refused_with_the_allowance():
-    snap = ready(camera="none", stage_max="S2")
-    with pytest.raises(ValueError, match="ladder allows at most"):
-        realmodes.plan(snap, {"mode": "balance", "secs": 10.0, "scale": 0.64})
-
-
-def test_s2_needs_no_earlier_pass_and_takes_any_scale():
-    snap = ready(camera="live", stage_max="S2")
-    for msg, scale in (({}, 1.0), ({"scale": 0.4}, 0.4)):  # (none named: all of the certified cap)
-        p = realmodes.plan(snap, {"mode": "balance", "secs": 10.0, **msg})
-        assert p.stage == "S2" and p.scale == p.request.scale == pytest.approx(scale)
-
-
-def test_a_mode_with_no_stage_runs_without_a_ladder():
-    snap = ready(kind="real", power="off")
-    p = realmodes.plan(snap, {"mode": "idle", "secs": 1.0})
-    assert (p.stage, p.scale) == (None, None)
+def test_a_ready_balance_runs_at_the_scale_asked_or_at_the_whole_cap():
+    for msg, scale in (({}, 1.0), ({"scale": 0.4}, 0.4)):
+        p = realmodes.plan(ready(), {"mode": "balance", "secs": 10.0, **msg})
+        assert (p.secs, p.scale) == (10.0, scale)
 
 
 def test_base_is_balance_s_only_and_only_home_is_offered():

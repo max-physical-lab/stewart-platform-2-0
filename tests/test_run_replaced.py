@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from host.served import realcmd, realhold, realmodes, realrecord, realsessionrec, runfiles
-from host.served.realmodes import Plan, Request
+from host.served.realmodes import Request
 from host.served.realmove import Go
 from host.session.host import Hold
 from tests.livestub import host_stub
@@ -46,7 +46,7 @@ class Served:
             self.under_lock.append(run)
 
     def trial(self, record: str | None) -> None:
-        p = Plan(Request("balance", 60.0, 0.25, record, "home"), "S1", 0.25)
+        p = Request("balance", 60.0, 0.25, record, "home")
         self.patch.setattr(realmodes, "plan", lambda snap, msg: p)
         realmodes.start(self.live, 1, {"type": "mode", "mode": "balance"})
 

@@ -33,7 +33,7 @@ def _live(monkeypatch, log: list):
         log=SimpleNamespace(add=lambda kind, **f: log.append(kind)),
     )
     live.spec = SimpleNamespace(kind="real")
-    live.trials.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
+    live.trials.trial = SimpleNamespace(over=lambda t: False, mode="balance", record=None)
     live.trials.mark = 0
     return live
 
