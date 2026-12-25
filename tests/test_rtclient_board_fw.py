@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from bench import catalog
-from host.analysis import followfault
+from host.analysis import followscan
 from host.base.eventlog import EventLog
 from host.link.calmodel import IDENTITY
 from host.rtclient.machine import RtMachine
@@ -76,8 +76,8 @@ def test_the_link_log_names_the_board_image_to_the_tools_that_read_it(
         log.close()
     assert [(e["fw"], e["was"]) for e in log.events("firmware")] == [(BOARD_FW, None), (OTHER_FW, BOARD_FW)]
 
-    scan = followfault.Scan()
-    followfault.scan_log(path, scan)
+    scan = followscan.Scan()
+    followscan.scan_log(path, scan)
     assert dict(scan.firmwares) == {f"0x{BOARD_FW:08X}": 1}  # the Enable came under the first
     catalog.main(["--root", str(tmp_path), "--json", "--fw", str(OTHER_FW)])
     assert [json.loads(line)["name"] for line in capsys.readouterr().out.splitlines()] == [path.name]
@@ -102,8 +102,8 @@ def test_a_fault_standing_as_the_hub_connects_is_counted_under_the_board_image(t
     finally:
         board.close()
         log.close()
-    scan = followfault.Scan()
-    followfault.scan_log(path, scan)
+    scan = followscan.Scan()
+    followscan.scan_log(path, scan)
     assert [(f.leg, f.fw) for f in scan.faults] == [(2, f"0x{BOARD_FW:08X}")]
 
 
