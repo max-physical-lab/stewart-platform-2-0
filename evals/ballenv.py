@@ -18,8 +18,9 @@ in order) and its ball's numbers (evals/balltests.py describe).
 Reward, per step and reported apart in `info["reward_terms"]` in its own unit: `off_mm`, the sightings' mean distance from the goal over the step (mm; the
 ball tests' own distance, host/base/ballmarks.py), scaled by the program's mark (arrive_mm, BACK_MM or the path's rms limit); `shake_deg_s`, tilt travelled
 for nothing over the step (deg/s, host/base/steady.py's spare, read causally), scaled by SPARE_MAX, the steady mark. The scalar is the step's seconds times
-the sum of the two scaled terms, negated. A rail contact (host/base/tracking.py rail_score on the sightings) ends the episode terminated; the program's
-end (or `episode_s`) ends it truncated.
+the sum of the two scaled terms, negated. A rail contact (host/base/tracking.py rail_score on the sightings) ends the episode terminated and charges
+the rest of the episode's seconds at the mark (1/s of them, `rail_s`), so ending early cannot forgive the distance still to go; the program's end (or
+`episode_s`) ends it truncated, uncharged.
 
 Gymnasium is not a dependency of this repo (checked 2026-12-26; current release 1.4.0), so this is a plain class with the gymnasium 1.x reset/step
 signature; the training code that lands later adds gymnasium and subclasses or wraps it. No training code lives here.
@@ -101,6 +102,11 @@ def _off(sightings: list[tuple[float, float, float, float, float]], lo: float, h
     pool = inside or [s for s in sightings if s[0] <= hi][-1:]
     mean = float(np.mean([math.hypot(s[1] - s[3], s[2] - s[4]) for s in pool])) if pool else 0.0
     return mean, rail_score([s[0] for s in sightings], [(s[1], s[2]) for s in sightings])["contacts"]
+
+
+def _rail_cost(limit_s: float, rel_s: float) -> float:
+    """Seconds charged when the rail ends the episode: the episode's seconds still to go (s), at the mark's 1/s."""
+    return max(0.0, limit_s - rel_s)
 
 
 def _machine_vec(drawn: machines.Drawn) -> np.ndarray:
@@ -245,6 +251,8 @@ class _Residual(Balancer):
 
     def _decide(self, t: float) -> None:
         """At a decision tick: post what the host knows and the truth (for the critic), and take the next action. Before the program starts, nothing."""
+        if self._chan.stop:
+            raise _Stop
         play = None if self._mode is None else self._mode.play
         if play is None or play.t0 is None or t < play.t0:
             return
@@ -359,17 +367,22 @@ class BallEnv:
             if self._chan.error is not None:
                 raise self._chan.error
             raise RuntimeError(f"{self.test}: the trial ended without the episode ending")
+        if snap["rel"] < self._prev_rel - 1e-9:  # the trial touched itself and was run again from its start (evals/scenarios.py run)
+            self._active = False
+            self._stop()
+            raise RuntimeError(f"{self.test}: the trial restarted itself (its parts touched); the episode is invalid, reset with another seed")
         dt = snap["rel"] - self._prev_rel
         mean_d, contacts = _off(snap["sightings"], self._prev_rel, snap["rel"])
         raw, slow = snap["seg"]
         shake = max(0.0, raw - slow) / dt if dt > 0 else 0.0
-        reward = -dt * (mean_d / self._scale + shake / SPARE_MAX)
+        rail_s = _rail_cost(self._limit, snap["rel"]) if snap["ended"] == "rail" else 0.0
+        reward = -dt * (mean_d / self._scale + shake / SPARE_MAX) - rail_s
         self._prev_rel, self._prev_action = snap["rel"], a
         terminated, truncated = snap["ended"] == "rail", snap["ended"] == "time"
         if terminated or truncated:
             self._active = False
             self._stop()
-        return self._obs(snap), float(reward), terminated, truncated, self._info(snap, mean_d, shake, contacts)
+        return self._obs(snap), float(reward), terminated, truncated, self._info(snap, mean_d, shake, contacts, rail_s)
 
     def close(self) -> None:
         """Stop the episode's trial, if one is running. The env may be reset after."""
@@ -432,9 +445,9 @@ class BallEnv:
             self._prev_action,
         )
 
-    def _info(self, snap: dict, mean_d: float, shake: float, contacts: int) -> dict:
+    def _info(self, snap: dict, mean_d: float, shake: float, contacts: int, rail_s: float = 0.0) -> dict:
         return {
-            "reward_terms": {"off_mm": float(mean_d), "shake_deg_s": float(shake), "rail": int(contacts)},
+            "reward_terms": {"off_mm": float(mean_d), "shake_deg_s": float(shake), "rail": int(contacts), "rail_s": float(rail_s)},
             "privileged": np.concatenate([snap["true"], self._machine]).astype(np.float32),
             "drawn": {**self._drawn.numbers, "ball": self._drawn.ball},
             "elapsed_s": float(snap["rel"]),

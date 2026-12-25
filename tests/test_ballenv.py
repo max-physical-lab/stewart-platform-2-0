@@ -7,7 +7,7 @@ import pytest
 
 from evals import balltests as bt
 from evals import machines
-from evals.ballenv import AGE_CAP_S, OBS_DIM, BallEnv, _machine_vec, _observation, _off
+from evals.ballenv import AGE_CAP_S, OBS_DIM, BallEnv, _machine_vec, _observation, _off, _rail_cost
 
 
 def _run(env: BallEnv, seed: int, action) -> tuple[list[np.ndarray], list[dict]]:
@@ -68,7 +68,7 @@ def test_residual_is_clipped_and_the_cone_still_binds():
     for info in bounded:
         assert np.hypot(*info["asked_tilt_deg"]) <= info["cone_deg"] + 1e-6
         terms = info["reward_terms"]
-        assert terms["off_mm"] >= 0 and terms["shake_deg_s"] >= 0 and terms["rail"] == 0
+        assert terms["off_mm"] >= 0 and terms["shake_deg_s"] >= 0 and terms["rail"] == 0 and terms["rail_s"] == 0.0
 
 
 def test_observation_holds_no_truth():
@@ -82,9 +82,12 @@ def test_observation_holds_no_truth():
     assert a.shape == (OBS_DIM,) and a.dtype == np.float32
     assert a[30:32].tolist() == [0.5, -0.5]  # the asked tilt, oldest padded forward
     assert a[2] == AGE_CAP_S  # nothing seen yet there: as old as the cap reads
-    priv_a = np.concatenate([np.zeros(7), _machine_vec(machines.measured("tennis", 1))])
-    priv_b = np.concatenate([np.ones(7), _machine_vec(machines.wide("tennis", 1))])
-    assert not np.array_equal(priv_a, priv_b)  # the truth and machine live only in the privileged vector
+    same_machine = _machine_vec(machines.measured("tennis", 1))
+    priv_a = np.concatenate([np.zeros(7), same_machine])
+    priv_b = np.concatenate([np.ones(7), same_machine])
+    assert not np.array_equal(priv_a, priv_b)  # changing only the true state moves only the privileged vector
+    priv_c = np.concatenate([np.zeros(7), _machine_vec(machines.wide("tennis", 1))])
+    assert not np.array_equal(priv_a, priv_c)  # and changing only the machine likewise
 
 
 def test_off_and_rail_from_sightings():
@@ -101,6 +104,8 @@ def test_off_and_rail_from_sightings():
     assert contacts == 1
     same, _c = _off(sightings, 0.3, 0.4)
     assert same == pytest.approx(0.0)
+    assert _rail_cost(6.0, 2.5) == pytest.approx(3.5)  # a rail at 2.5 s of a 6 s episode charges the 3.5 s still to go
+    assert _rail_cost(6.0, 6.5) == 0.0
 
 
 def test_misuse_is_refused_before_anything_runs():
