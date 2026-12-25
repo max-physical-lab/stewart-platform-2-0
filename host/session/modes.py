@@ -164,13 +164,15 @@ class Balance:
     def _capture_rest(self, t: float, est: dict, pos: np.ndarray, speed: float) -> np.ndarray | None:
         """Take `rest` once the ball has lain still by CENTRE for REST_S (the filter's level, or its pull once
         that did not hold it); at `end_by` without it, rest at the level anyway and say if the ball is rolling."""
+        end_by = self.end_by
+        assert end_by is not None  # (`_end_rest` set it)
         if not (math.dist(pos, CENTRE) <= REST_MM and speed <= SETTLE_V):
             self.still = t
         if t - self.still >= REST_S:
             self.rest = np.asarray(est["level"] if not self.tried else est["pull"], float).copy()
             self.rest_pos, self.rest_still = pos.copy(), t
             return self.rest
-        if t >= self.end_by:
+        if t >= end_by:
             self.levelling, self.rolling = True, speed > SETTLE_V
             return np.asarray(est["level"], float)
         return None
@@ -180,8 +182,10 @@ class Balance:
         of where it lay when taken (it may roll to a stop there); farther than that the plate does not hold
         it there, and feedback takes it back (`tried`). At `end_by`: rested anyway, `rolling` as it stands."""
         assert self.rest is not None and self.rest_pos is not None
+        end_by = self.end_by
+        assert end_by is not None  # (`_end_rest` set it)
         drift = math.dist(pos, self.rest_pos)
-        if t >= self.end_by:
+        if t >= end_by:
             self.levelling = True
             self.rolling = speed > SETTLE_V or drift > BREAK_MM
             return self.rest
