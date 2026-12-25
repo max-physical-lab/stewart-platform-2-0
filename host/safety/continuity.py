@@ -106,6 +106,16 @@ def _is_mapping(x: object) -> TypeIs[dict[str, Any]]:
     return isinstance(x, dict)
 
 
+def _doubt_fields(d: dict) -> tuple[str | None, float | None] | None:
+    """The doubt's reason and time from a file document: (None, None) when neither is kept (an older file), None: either is malformed."""
+    why, at = d.get("doubt_why"), d.get("doubt_t")
+    if why is not None and not isinstance(why, str):
+        return None
+    if at is not None and (not isinstance(at, (int, float)) or isinstance(at, bool) or not math.isfinite(at)):
+        return None
+    return why, None if at is None else float(at)
+
+
 def read_last_pose(path: str, frame: Frame | None = None) -> LastPose | None:
     """None (= unknown: fail closed) for a missing, unparseable or malformed file, and, given `frame`, for another sign/turns than it was written under."""
     try:
@@ -127,11 +137,9 @@ def read_last_pose(path: str, frame: Frame | None = None) -> LastPose | None:
         if frame is not None and (fr["sign"], fr["turns"]) != (list(frame["sign"]), list(frame["turns"])):
             return None
         doubt = tuple(int(i) for i in d.get("doubt", ()))
-        why, at = d.get("doubt_why"), d.get("doubt_t")
-        if (why is not None and not isinstance(why, str)) or (
-            at is not None and (not isinstance(at, (int, float)) or isinstance(at, bool) or not math.isfinite(at))
-        ):
+        if (got := _doubt_fields(d)) is None:
             return None  # (a malformed reason: the file is unknown, fail closed as any other bad field)
+        why, at = got
         return LastPose(
             q,
             Frame(sign=fr["sign"], turns=fr["turns"], cal_rev=fr.get("cal_rev")),
@@ -140,7 +148,7 @@ def read_last_pose(path: str, frame: Frame | None = None) -> LastPose | None:
             d.get("rest") is True,
             doubt,
             why,
-            None if at is None else float(at),
+            at,
         )
     except (OSError, ValueError, KeyError, TypeError, OverflowError):  # (OverflowError: int(inf), a "seq" of 1e400)
         return None
