@@ -1,0 +1,1 @@
+{"id": "S97", "rc": 1, "secs": 90.3, "n": 68, "red": ["tests/test_certify_watch.py::test_a_stop_command_runs_on_its_own_thread_and_voids_the_drives_certified_before_it"], "again": ["tests/test_certify_watch.py::test_a_stop_command_runs_on_its_own_thread_and_voids_the_drives_certified_before_it"]}
