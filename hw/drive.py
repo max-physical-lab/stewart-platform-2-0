@@ -174,7 +174,10 @@ class Drive:
                 om, sv = self.omega, self.servo
                 self._servo_idle()
                 sv.r, sv.rd = th, om
-                sv.v, sv.slew = max(abs(om), 1e-3), max(abs(om), 1e-3) / BRAKE
+                # the reference brakes at slew (its speed never passes |om| on the way to its target); the velocity loop's own correction is
+                # not clipped to |om| — in a slow move that clip leaves a load free to push the shaft off the braking reference, and the
+                # snap back when the hold engages reads as a jolt no real Stop makes (#2033)
+                sv.v, sv.slew = math.inf, max(abs(om), 1e-3) / BRAKE
                 sv.target = th + om * BRAKE / 2  # constant deceleration to rest in BRAKE
                 self.braking = True
 
