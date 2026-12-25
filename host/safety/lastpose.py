@@ -160,7 +160,9 @@ class Keeper:
         self.mark: tuple[
             int, ...
         ] = ()  # legs the reference file is yet to be marked in doubt for (the next pass writes it)
-        self._doubt_why: str | None = None  # the standing hold's words, for the file's doubt reason (host/safety/continuity.py)
+        self._doubt_why: str | None = (
+            None  # the standing hold's words, for the file's doubt reason (host/safety/continuity.py)
+        )
         self._doubt_t: float | None = None  # when that hold was set (utc s)
         self._lk = threading.Lock()  # the in-memory state and check (Enable): never held across a durable write (its fsync can take hundreds of ms)
         self._wlk = threading.Lock()  # every write of the reference (a pass, a seed), one at a time: a seed never lands between a pass's sample and its write
@@ -297,7 +299,9 @@ class Keeper:
         if last is None:
             return NO_REFERENCE, ()
         if last.doubt:  # (marked by a run before this one: the reads may well agree with it)
-            if last.doubt_why:  # (the reason and its time the file kept: said again, not replaced by a generic turn unknown)
+            if (
+                last.doubt_why
+            ):  # (the reason and its time the file kept: said again, not replaced by a generic turn unknown)
                 at = (
                     f" (at {datetime.fromtimestamp(last.doubt_t, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')})"
                     if last.doubt_t is not None
@@ -520,7 +524,9 @@ class Keeper:
         end_turns_proven(m)
         with self._wlk:
             left = self._unproved(proved)
-            why, at = (self._doubt_why, self._doubt_t) if left else (None, None)  # (the doubt's own reason survives a commit that leaves it)
+            why, at = (
+                (self._doubt_why, self._doubt_t) if left else (None, None)
+            )  # (the doubt's own reason survives a commit that leaves it)
             try:
                 q = _legs(m.status().q if angles is None else np.asarray(angles, float))
                 c.seed_last_pose(
@@ -553,7 +559,9 @@ class Keeper:
                 self._lift()
                 if left:
                     self._hold(_left_why(left), left)
-                    if why is not None:  # (the file keeps the doubt's reason: this keeper keeps it too, not the generic words)
+                    if (
+                        why is not None
+                    ):  # (the file keeps the doubt's reason: this keeper keeps it too, not the generic words)
                         self._doubt_why, self._doubt_t = why, at if at is not None else self._doubt_t
                 self._note("seed", seq=self.seq, rev=rev)
             self._ref_moved()
