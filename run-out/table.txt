@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F7 rand seeds 100-119 as_is    passed 8/20 rail 10 largest off med 51 p90 105 rms med 19.2; rail at [(101, 2.434), (102, 3.731), (103, 3.425), (106, 2.515), (109, 2.866), (114, 2.567), (115, 2.657), (116, 5.481), (117, 2.803), (119, 2.531)]
+F8 rand seeds 100-119 as_is    passed 13/20 rail 1 largest off med 23 p90 30 rms med 10.7; rail at [(101, 2.284)]
+F12 rand seeds 100-119 as_is    passed 18/20 rail 0 largest off med 31 p90 35 rms med 8.9; rail at []
+F13 rand seeds 100-119 as_is    passed 9/20 rail 6 largest off med 38 p90 53 rms med 13.7; rail at [(101, 2.3), (106, 2.967), (110, 3.031), (114, 4.325), (117, 2.982), (119, 2.206)]
