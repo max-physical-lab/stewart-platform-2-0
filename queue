@@ -377,3 +377,4 @@ hs-t69 cmd handshake hsRust2 sh tools/rust-test.sh -p sp2-daemon serial_handshak
 t7f-test_sense_ball cmd tests7 t7f-test_sense_ball sh tools/test-one.sh tests/test_sense_ball.py
 t7f-test_zerocheck_write cmd tests7 t7f-test_zerocheck_write sh tools/test-one.sh tests/test_zerocheck_write.py
 t7f-test_rolling cmd tests7 t7f-test_rolling sh tools/test-one.sh tests/test_rolling.py
+t7f-test_ballsample cmd tests7 t7f-test_ballsample sh tools/test-one.sh tests/test_ballsample.py
