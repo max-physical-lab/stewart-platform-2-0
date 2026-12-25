@@ -57,6 +57,7 @@ def main():
     d = Path(tempfile.mkdtemp(prefix="sp2-sa-"))
     os.environ["SP2_STATE_DIR"], os.environ["SP2_CALIBRATION"] = str(d), str(d / "calibration.json")
 
+    from control.estimator import BallKF
     from host.rtclient import protocol as proto
     from host.session.basicmodes import Hold
     from host.session.modes import Balance
@@ -109,7 +110,7 @@ def main():
                 return armed.is_set() and t >= t0[0] and (t - t0[0]) % period < late
 
             send = client.send_pose_target
-            made, gave, far = [math.nan], [-math.inf], []
+            made, gave, far, knows = [math.nan], [-math.inf], [], []
 
             def judged(item):
                 """The ttl a target read now goes on with; None: refused."""
@@ -186,22 +187,27 @@ def main():
             mode = s.host.mode
             margin = mode.loop_margin()
             out["law_allows_ms"], out["law_turn_s"] = round(margin.max_command_age_s * 1e3, 1), round(margin.period_s, 3)
-            est, frame, pose_of = mode.est, mode.frame, mode.pose
+            frame, pose_of = mode.frame, mode.pose
+            filters = [id(mode.est)]  # one more each time the mode forgets its ball
 
             def posed(t, host):
                 made[0] = t
-                return pose_of(t, host)
+                got = pose_of(t, host)
+                if id(mode.est) != filters[-1]:
+                    filters.append(id(mode.est))
+                knows.append(mode.est.x is not None)
+                return got
 
-            correct = est._correct
+            correct = BallKF._correct
 
             def looked(f, host):
                 newest[0] = f.t
                 return frame(f, host)
 
-            def corrected(t_meas, xy, blur):
+            def corrected(est, t_meas, xy, blur):
                 before = est.t
                 x0 = None if est.x is None else est.x.copy()
-                r = correct(t_meas, xy, blur)
+                r = correct(est, t_meas, xy, blur)
                 used = x0 is None or est.x is None or not np.array_equal(x0, est.x)
                 pics.append((t_meas, before, used))
                 return r
@@ -227,7 +233,7 @@ def main():
             t1 = s.host.t
             await until(lambda: s.host.t > t1 + 2.0, 60)
             with s.runner.lock:
-                mode.frame, mode.pose, est._correct, source.update = looked, posed, corrected, updated
+                mode.frame, mode.pose, BallKF._correct, source.update = looked, posed, corrected, updated
             await until(lambda: s.host.t > t1 + 2.5, 60)
             board = lambda: next(({k: getattr(m, k, None) for k in BOARD} for _, m in reversed(link.health())), None)
             out["board_before"] = str(board())
@@ -237,7 +243,7 @@ def main():
                 await until(lambda: now() > t0[0] + 0.7, 60)  # (a delay that begins is a hole of its own length: not part of the case)
             events0 = len(link.log.events())
             exp0 = link.stats.get("stream_expiries")
-            for x in (sent, lost, refused, ticks, pics, asked):
+            for x in (sent, lost, refused, ticks, pics, asked, knows):
                 x.clear()
             w0, l0 = time.monotonic(), now()
             end_at = [None]
@@ -252,6 +258,7 @@ def main():
 
             await until(over, 200)
             end = now()
+            out["passes_the_filter_had_a_ball"], out["times_it_forgot"] = round(float(np.mean(knows)), 3) if knows else None, len(filters) - 1
             out["ball_from_its_point_mm"] = spread(far)
             out["stream_expiries"] = [exp0, link.stats.get("stream_expiries")]
             await asyncio.sleep(0.3)
