@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  0 % of frames, at random, off 0 mm tennis: rail runs 0/8, worst    7.8, median   5.5 | golf/pp: rail runs 0/2, worst    3.9, median   3.6 | rand: rail runs 0/14, worst    8.4, median   2.1
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/review-scripts/heldrev/odd2.py", line 2, in <module>
+    for mm, sh in ((0, 0), (3, .05), (8, .05), (20, .05), (3, .1), (8, .1), (20, .1), (8, .2)): c.case(f"{100*sh:.0f} % of frames, at random, off {mm} mm", mk(mm, share=sh))
+                                                                                                ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/review-scripts/heldrev/cases.py", line 12, in case
+    rows.append((b, *f(b, i)))
+                     ~^^^^^^
+  File "/home/user/stewart-platform-2-0/review-scripts/heldrev/odd.py", line 9, in f
+    r.see = see; r.run(8.0); return r.rails, c.far(r.a(), 3, 8)
+                 ~~~~~^^^^^
+  File "/home/user/stewart-platform-2-0/review-scripts/heldrev/loop.py", line 69, in run
+    s.host(s.t - last); last = s.t
+    ~~~~~~^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/review-scripts/heldrev/loop.py", line 51, in host
+    s.kf.correct(te, np.array(xy, float))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/estimator.py", line 136, in correct
+    kfkernel.seen(self._x, self.P, self._m, self._Z, inputs, self._at, t_meas, z0, z1, blur, self.x, self._s)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ZeroDivisionError: division by zero

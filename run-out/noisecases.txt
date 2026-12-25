@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  sigma 0.15, at once 0.6, moves     tennis: rail runs 0/8, worst   85.0, median  66.3 | golf/pp: rail runs 0/2, worst   77.1, median  69.5 | rand: rail runs 0/22, worst   80.3, median  71.4
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/review-scripts/heldrev/noisecases.py", line 6, in <module>
+    for s1 in (0.6, 1.0, 1.5, 3.0): c.case(f"sigma 0.15, at once {s1}, moves", rises(s1, moves=True)); c.case(f"sigma 0.15, at once {s1}, rest", rises(s1))
+                                                                                                       ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/review-scripts/heldrev/cases.py", line 12, in case
+    rows.append((b, *f(b, i)))
+                     ~^^^^^^
+  File "/home/user/stewart-platform-2-0/review-scripts/heldrev/more.py", line 10, in f
+    r.run(0.9)
+    ~~~~~^^^^^
+  File "/home/user/stewart-platform-2-0/review-scripts/heldrev/loop.py", line 69, in run
+    s.host(s.t - last); last = s.t
+    ~~~~~~^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/review-scripts/heldrev/loop.py", line 51, in host
+    s.kf.correct(te, np.array(xy, float))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/estimator.py", line 136, in correct
+    kfkernel.seen(self._x, self.P, self._m, self._Z, inputs, self._at, t_meas, z0, z1, blur, self.x, self._s)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ZeroDivisionError: division by zero
