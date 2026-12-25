@@ -1,4 +1,4 @@
-"""Saved routines and the platform pause and Stop handlers."""
+"""Saved routines and their Stop on the platform."""
 
 from types import SimpleNamespace
 
@@ -45,9 +45,9 @@ def test_a_platform_script_runs_a_saved_routine_recorded_and_names_nothing_else(
     assert seen == [(3, bare["routine"], None)]
 
 
-def test_a_pause_with_no_run_is_refused():
-    with pytest.raises(ValueError, match="script pause: no script is running"):
-        realcmd.script(platform_live(mode=object()), 1, {"type": "script", "action": "pause"})
+def test_an_older_clients_pause_is_refused_by_name():
+    with pytest.raises(ValueError, match="script pause: a run cannot be paused"):
+        realcmd.script(platform_live(), 1, {"type": "script", "action": "pause"})
 
 
 def test_stop_routes_to_realscripts(monkeypatch):
