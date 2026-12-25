@@ -1,0 +1,11 @@
+make: Entering directory '/home/user/stewart-platform-2-0/firmware/esp32c3-link'
+mkdir -p .pio
+cc -std=c99 -Wpedantic -I../common -Wall -Wextra -Werror -o .pio/test_nmea_line test/test_nmea_line.c && .pio/test_nmea_line
+nmea_line: ok (6 good, 3 bad)
+cc -std=c99 -Wpedantic -I../common -Wall -Wextra -Werror -o .pio/test_otaline test/test_otaline.c && .pio/test_otaline
+otaline: ok
+cc -std=c99 -Wpedantic -I../common -Wall -Wextra -Werror -o .pio/test_imuavg test/test_imuavg.c && .pio/test_imuavg
+test_imuavg: test/test_imuavg.c:50: main: Assertion `imuwin_read(&win, NULL, 1000 * k, 5) == (k == 4)' failed.
+Aborted
+make: *** [Makefile:6: test] Error 134
+make: Leaving directory '/home/user/stewart-platform-2-0/firmware/esp32c3-link'
