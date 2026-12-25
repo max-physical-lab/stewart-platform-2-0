@@ -1169,3 +1169,4 @@ pv1-ev1b cmd cloud/pv1-probe pv1-ev1b export PYTHONPATH=.:pv1; (uv run python pv
 legstick-1 cmd probe-legstick legstick-1 sh tools/test-one.sh tests/test_probe_legstick.py -s
 rrsmoke cmd cloud/restart-recovery rrsmoke sh rr/smoke.sh
 rrstale1 cmd cloud/restart-recovery rrstale1 sh rr/recovery.sh
+legstick-b cmd probe-legstick legstick-b npm run lint > $OUT/lint 2>&1; tail -3 $OUT/lint; uv run --frozen python -m pytest -q -s tests/test_probe_legstick.py
