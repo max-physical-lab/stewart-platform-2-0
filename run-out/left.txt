@@ -1,0 +1,42 @@
+== openown left (64 s)
+LEFT base 1.0: not as asked 0 of 18, left most 71, all 32 32 33 37 40 49 57 64 69 71 69 64 57 49 40 37 33 32
+LEFT base 1.5: not as asked 0 of 18, left most 92, all 66 65 65 62 59 61 71 81 88 92 88 81 71 61 59 62 65 65
+LEFT base 2.1: not as asked 3 of 18, left most 117, all 105 103 94 86 81 78 97 104 116 117 116 104 97 78 81 86 94 103
+.
+1 passed in 36.76s
+
+== openown tests (155 s)
+E       AssertionError: (array([-112.11782014,   28.43859599]), array([-27.98000255,   7.76966063]))
+E       assert (np.float64(115.66831603839093) < 113.0)
+E        +  where np.float64(115.66831603839093) = <ufunc 'hypot'>(*array([-112.11782014,   28.43859599]))
+E        +    where <ufunc 'hypot'> = np.hypot
+FAILED tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[160.0]
+1 failed, 171 passed in 87.52s (0:01:27)
+== openown G1,G2 (186 s)
+tennis  main
+    G1 15/20  G2 12/20  | rails 0
+    points 264/280 ok; stuck 1 (13 to 13 mm), late 5 (1.9 s), rocked 10 (12 mm)
+    rest mm (median of each: p50/p90/max) 3.38/6.01/8.80; worst of each 3.91/7.75/16.81; >5 mm 21% >10 mm 0%; plate rms deg 0.06/1.23/3.22, most 0.32/3.18/7.17
+    G1/G2 settle s p50/p90 0.67/1.03, never 1/280, later than 1.5: 19
+
+== none left (262 s)
+LEFT base 1.0: not as asked 0 of 18, left most 71, all 32 32 33 37 40 49 57 64 69 71 69 64 57 49 40 37 33 32
+LEFT base 1.5: not as asked 0 of 18, left most 92, all 66 65 65 62 59 61 71 81 88 92 88 81 71 61 59 62 65 65
+LEFT base 2.1: not as asked 3 of 18, left most 117, all 105 103 94 86 81 78 97 104 116 117 116 104 97 78 81 86 94 103
+.
+1 passed in 37.72s
+
+== none tests (363 s)
+E       AssertionError: (array([-112.11782014,   28.43859599]), array([-27.98000255,   7.76966063]))
+E       assert (np.float64(115.66831603839093) < 113.0)
+E        +  where np.float64(115.66831603839093) = <ufunc 'hypot'>(*array([-112.11782014,   28.43859599]))
+E        +    where <ufunc 'hypot'> = np.hypot
+FAILED tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[160.0]
+1 failed, 171 passed in 97.98s (0:01:37)
+== none G1,G2 (389 s)
+tennis  main
+    G1 15/20  G2 13/20  | rails 0
+    points 266/280 ok; stuck 1 (13 to 13 mm), late 5 (1.9 s), rocked 8 (12 mm)
+    rest mm (median of each: p50/p90/max) 3.39/6.17/71.47; worst of each 3.91/7.50/75.85; >5 mm 22% >10 mm 0%; plate rms deg 0.06/1.03/4.63, most 0.32/2.96/8.24
+    G1/G2 settle s p50/p90 0.67/0.94, never 1/280, later than 1.5: 16
+
