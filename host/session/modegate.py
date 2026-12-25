@@ -22,6 +22,7 @@ from core import fileid, paths
 if TYPE_CHECKING:
     from host.session.modectx import TiltPlant
 from host.base.rigdata import PLATFORM
+from host.cal import imucal
 from host.cal.calstore import CalStore
 from host.rules.zeros import DOUBT, REMEDIES, ZeroTrust, trust_of
 from host.machine.timing import BUILT, FILES, FIRMWARE
@@ -39,6 +40,7 @@ CODES = {
     "busy": "a script is running",
     "camera": "no camera, or a stale, dead or slow one",
     "tilt_cap": "motion_space.json has no Balance cone for this ball (npm run space)",
+    "imu_level": "the stored IMU level was measured through zeros the store has since replaced: a new zero makes it stale",
     "planner": "the planner process is not alive or not warm",
     "unreadable": "a file or the session could not be read (the read error is the reason): the rule cannot be judged",
 }
@@ -137,6 +139,7 @@ class Snapshot:
     zeros: str | None = (
         None  # the machine's zeros refusal (host/rules/zeros.py), the same text Enable gives; None: trusted
     )
+    level_stale: str | None = None  # why the stored IMU level no longer stands (imuid.DEPENDS), or None: it stands, or none is stored
     turns_proven: bool = (
         False  # doubted, but the whole turns are proven: a move home is let through (zeros.PROVEN_ACTIONS)
     )
@@ -198,6 +201,10 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
     ):  # a read failed: nothing about this mode can be judged, and no default (power off) is blamed
         return [_missing("unreadable", snap.unread)]
     out = _motion_missing(snap, mode)
+    if mode == "balance" and snap.level_stale is not None:
+        stale = _missing("imu_level", snap.level_stale)
+        stale["hint"] = "uv run python -m host.client cal recalibrate"
+        out.append(stale)
     if mode in RUNS:
         return out
     spec = MODES.get(mode)  # (an unknown mode needs nothing here: its refusal is the caller's)
@@ -267,6 +274,7 @@ def _session_snapshot(snap: Snapshot, s: SessionLike) -> Snapshot:
         tilt_cap=cap,
         tilt_why=why,
         zero=zero_fact(doc),
+        level_stale=imucal.trim_why(doc, _history()),
         zeros=s.machine.zeros_unverified,
         turns_proven=trust_of(s.machine) is ZeroTrust.WHOLE_TURNS,
     )
@@ -320,6 +328,23 @@ def _calibration() -> dict:
     with _cal_lock:
         _cal_memo[path] = (key, doc)
     return doc
+
+
+_hist_memo: dict[Path, tuple[object, list]] = {}  # the calibration's history, by its file's identity (as _cal_memo)
+
+
+def _history() -> list:
+    """The calibration file's history entries, read again only when the file changed (the stale-level judgement reads it every frame)."""
+    path = paths.calibration_path()
+    key = fileid.identity(path)
+    with _cal_lock:
+        hit = _hist_memo.get(path)
+    if hit is not None and hit[0] == key:
+        return hit[1]
+    entries = CalStore(path).history()
+    with _cal_lock:
+        _hist_memo[path] = (key, entries)
+    return entries
 
 
 def _cap(twin: Sequence[TiltPlant] | None) -> tuple[float | None, str | None]:

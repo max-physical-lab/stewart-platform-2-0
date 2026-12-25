@@ -179,6 +179,15 @@ def test_doubted_zeros_are_named_before_power_with_the_one_next_step():
     assert _codes(_ready(zeros=None), "balance") == []
 
 
+def test_a_stale_level_refuses_balance_only():
+    """A level measured through zeros the store has replaced (DEPENDS) refuses Balance, with recalibrate as the fix; no other mode reads it."""
+    why = "the IMU calibration (rev 1) is older than the zeros (rev 2 changed zero): measure it again (imurec level) first"
+    miss = modegate.missing(_ready(level_stale=why), "balance")
+    assert [x["code"] for x in miss] == ["imu_level"]
+    assert miss[0]["why"] == why and miss[0]["hint"].endswith("cal recalibrate")
+    assert _codes(_ready(level_stale=why), "move") == []
+
+
 def test_the_page_has_words_for_every_code():
     """A code the page does not know would lock a mode with no reason that helps (web/control/plain.js NEEDS)."""
     src = (Path(__file__).resolve().parent.parent / "web/control/plain.js").read_text()

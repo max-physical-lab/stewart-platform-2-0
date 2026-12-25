@@ -21,7 +21,7 @@ from host.contract import verbs
 from host.rtclient.conn import RtRpcRefused
 from host.rules import zeros
 from host.safety import certify
-from host.served import jobs, realmove, recalibrate
+from host.served import jobs, realmove, recalibrate, realrecord
 from host.session import holding, leasing
 from space.scene import home_pose
 from tests.livestub import LeaseStub, host_stub, live_stub, resting_machine, session_stub
@@ -555,6 +555,105 @@ def test_every_code_it_ends_with_is_declared():
 def test_the_verb_drives_and_wants_the_lease():
     v = verbs.find({"type": "calrun", "action": "recalibrate"})
     assert v is not None and v.drives and v.lease and not v.stop
+
+
+def _imu_section() -> tuple[str, dict]:
+    """The emulator's IMU truth as a stored section (espwire's axes, its gyro fit, an ideal accelerometer)."""
+    from host.cal import imucal
+    from host.emu import espwire
+    from host.sense import imumount as IM
+
+    bias, gain = espwire.gyro_fit()
+    return imucal.ACTOR, {
+        "A": IM.sensor_axes().tolist(),
+        "gyro": {"k": gain.tolist(), "bias_rad_s": bias.tolist(), "tau_s": 0.0},
+        "accel": {"k": [1.0, 1.0, 1.0], "bias_g": [0.0, 0.0, 0.0]},
+        "level_rad": [0.0, 0.0],
+        "r_mm": IM.lever().tolist(),
+    }
+
+
+async def _level_run(monkeypatch, section=True, silent=False, stop_midway=False):
+    """Through the hub on the emulator: the job with the camera stood in for, its result and the live."""
+    from host.cal import imucal
+    from host.calrun import calreads
+
+    async with emu_server(booted=True) as (c, hub, live):
+        pumping(c)
+        ws, _ = await claimed_ws(c, hub)
+        m = live.session.machine
+        store = calreads.store(live.session)
+        if section:
+            actor, sec = _imu_section()
+            store.update(actor, "test section", lambda d: d.__setitem__(imucal.KEY, sec))
+        if silent:  # (the recording's aux tap swallows the lines: a silent IMU on the tape)
+            monkeypatch.setattr(realrecord.ServedRecording, "_aux", lambda self, now, m: None)
+        home = live.session.ready()[0].home
+
+        class Seen(Camera):
+            def __getattr__(self, name):
+                return getattr(real, name)
+
+            def recovery_evidence(self, epoch, max_age_s):
+                return None
+
+            def recovery_deadline(self, epoch, max_age_s):
+                return time.monotonic() + max_age_s
+
+        real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+        cam = Seen(w, [])
+
+        def at_pose(world, machine):
+            w.pose = live.session.host.measured()
+            w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+            return trusted(world, machine)
+
+        cam.looks = [turns, at_pose]
+        m.zeros_unverified, m.turns_proven = DOUBT, False
+        monkeypatch.setattr(live, "vision", cam)
+        await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
+        await until(lambda: live.recal.running, 30)
+        if stop_midway:
+            await frame_where(ws, lambda f: (f["host"]["recalibrate"] or {}).get("step") == "level", 240)
+            await ws.send_str(json.dumps({"type": "power", "action": "stop"}))
+        f = await frame_where(ws, lambda f: fresh(f, time.perf_counter() - 1) and f["host"]["recalibrate"]["result"] is not None, 240)
+        sec = store.read().get("imu") or {}
+        return {
+            "result": f["host"]["recalibrate"]["result"],
+            "state": live.session.status().state,
+            "level_deg": np.degrees(sec["level_rad"]).tolist() if sec.get("level_rad") is not None else None,
+            "level_source": sec.get("level_source"),
+        }
+
+
+def test_through_the_hub_the_level_step_stores_the_level(monkeypatch):
+    async def go():
+        out = await _level_run(monkeypatch)
+        got = out["result"]
+        assert got["ok"] and "level not measured" not in got["why"], got
+        assert out["level_source"] and max(abs(x) for x in out["level_deg"]) < 0.5, out["level_deg"]
+        assert out["state"] == "on"  # (holding at home: never released)
+
+    run(go(), 300)
+
+
+def test_through_the_hub_a_stop_in_the_level_motion_holds_where_it_stopped(monkeypatch):
+    async def go():
+        out = await _level_run(monkeypatch, stop_midway=True)
+        assert out["result"]["code"] == "stopped", out["result"]
+        assert out["state"] == "stopped"  # (braked and holding, not released)
+
+    run(go(), 300)
+
+
+def test_through_the_hub_a_silent_imu_ends_ok_with_the_level_unmeasured(monkeypatch):
+    async def go():
+        out = await _level_run(monkeypatch, silent=True)
+        got = out["result"]
+        assert got["ok"] and "level not measured" in got["why"], got
+        assert out["state"] == "on"
+
+    run(go(), 300)
 
 
 @pytest.mark.parametrize("hung", [False, True])

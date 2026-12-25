@@ -3,6 +3,8 @@
     look      drives stopped where they are (off stays off), the camera's zeros taken there (host/camera/visionzero.py)
     home      away from home: Enable and the move home, at the recovery's speed while only the whole turns are proven
     settle    at home on trusted zeros: Enable, and the rest of the way to the exact home pose
+    level     at home: the prepare motion (host/cal/prepfit.py) measures the base's level and checks the six legs; stored through
+              `calrun.adopt` when it passes. No stored IMU section, or a silent IMU: not measured, the job still ends done
 
 `look` and `home` repeat until a look near home trusts the zeros (ROUNDS). It uses the same steps the single verbs do, all of them the one piece of
 work its command was admitted as (host/safety/certify.py Work), so any Stop, and the end of the bench hold it was asked for under, ends it where the
@@ -40,6 +42,7 @@ LOOK_S = 90.0  # s: one calibration on the vision thread (two stills, each at mo
 POWER_S = 15.0  # s: a stop or an enable to show in the board's state
 BOOT_S = 15.0  # s for the drives that were booted again to give their angles (a boot takes about 3)
 MOVE_S = 180.0  # s past which a move home has not ended (the recovery speed from the park pose takes about 60)
+LEVEL_S = 90.0  # s for the level step: its certification walk, the 16 s motion and the recording's hand-over
 PASSING_S = max(
     consistency.FRESH_S, zerogate.STALL_HOLD_S
 )  # s: a move refused for a passing reason is asked again this long at most (the longest such refusal's own bound: a host stall's hold)
@@ -55,6 +58,8 @@ CODES = {  # code -> what ended the job, in the fewest words (the CLI's; the pag
     "taken": "someone else took control",
     "disconnected": "the machine disconnected",
     "not_settled": "home could not be confirmed",
+    "slipped": "a leg slipped",
+    "level": "the level could not be measured",
     "failed": "calibration failed",
 }
 PASSING = ("enabling", "clearing")  # the board's states on the way out of a fault
@@ -95,6 +100,8 @@ class Recalibrate:
         self._session: Any = None  # the session the job was started on (host/served/realsession.py Session)
         self._near = False
         self._held_back = ""  # why the last move home did not start
+        self._level_note = ""  # why the level step measured nothing (empty: it stored, or has not run)
+        self._level_deg: list[float] | None = None  # the stored level (deg), for the done result's why
 
     @property
     def busy(self) -> bool:
@@ -145,6 +152,7 @@ class Recalibrate:
             self.running, self.result, self.step = True, None, "look"
             self._by = leasing.by(live, page)
             self._held_back = ""
+            self._level_note, self._level_deg = "", None
             work.page, work.start = None, False  # (the hub's own: no page's leaving ends it, and no `mode idle`)
             self._page, self._issuer, self._work, self._session = page, issuer, work, live.session
         try:
@@ -157,7 +165,7 @@ class Recalibrate:
         try:
             with self.live.under(self._work):
                 self._recover()
-            code, why = "done", CODES["done"]
+            code, why = "done", CODES["done"] + self._level_tail()
         except _End as e:
             code, why = e.code, str(e)
         except Exception as e:  # noqa: BLE001 a refusal or a bug on the way: the job's result, never the session's end
@@ -203,7 +211,131 @@ class Recalibrate:
             if outcome != "done":  # (its record's word, not the reads': they may be stale while they show home)
                 raise _End("not_settled", f"the move home ended {outcome}")
         self._check()
+        self._level()
         self.live.idle.taken(self.live.admitted_epoch())
+
+    def _level(self) -> None:
+        """The prepare motion at home: play it recorded under this job's Work, fit the level and the legs (host/cal/prepfit.py),
+        store through `calrun.adopt`. No IMU section in the store (or no gyro gains in it), ranges never heard, or a silent IMU:
+        not measured (`_level_note`), done as before. A slipped leg or a fit past the bars ends the job, storing nothing. The
+        motion's recording is the tape every routine run keeps; the ESP's stream is the daemon's, tapped by that recording."""
+        self.step = "level"
+        import json
+
+        from core import paths
+        from host.cal import imucal, prepfit
+        from host.calrun import caladopt, calreads, calroutine
+        from host.sense import imumount as IM
+        from host.served import realmodes, realrecord, realscripts, realsessionrec, routinerun
+        from host.session.scriptrun import ScriptRun
+        from host.tapes import imutape
+        from kin.crank import CrankIK
+
+        live, s = self.live, self._session
+        store = calreads.store(s)
+        doc = store.read()
+        if not isinstance(doc.get(imucal.KEY), dict):
+            self._level_note = "the store has no IMU section"
+            return
+        cal = imucal.of(doc)
+        if cal.kg is None:
+            self._level_note = "the stored IMU section has no gyro gains"
+            return
+        p = s.ready()[0]
+        ik = CrankIK(p.rig)
+        routine = prepfit.routine()
+        loaded = routinerun.Loaded(
+            "prep-level",
+            routine.id,
+            routine,
+            None,
+            {"generator": "waypoints", "params": calroutine.holds(prepfit.POSES, prepfit.DWELL_S, prepfit.MOVE_S)},
+        )
+        page = self._page if live.lease is not None and live.lease.holder == self._page else None
+        _, spec = live.snapshot()
+        srec = live.recs.session_rec
+        rec = None
+        if srec is None or realsessionrec.auto(srec):
+            taken = live.recs.names()
+            meta = {
+                "script": realscripts.ROUTINE,
+                "params": loaded.params,
+                **loaded.meta,
+                "machine": str(spec),
+                **leasing.owner_meta(live, page),
+            }
+            rec = realrecord.ServedRecording(
+                routinerun.run_name(loaded.name, taken=taken),
+                f"{spec} machine: {loaded.script().label}",
+                meta,
+                taken=taken,
+            )
+            realmodes.refuse_second_tap(live, rec)
+        realscripts.start(live, page, loaded, rec)
+        mode = s.host.mode
+        assert isinstance(mode, ScriptRun)
+        span = (mode.t0 + mode.home.T, mode.t0 + mode.progress.duration)
+        self._until(
+            lambda: not isinstance(s.host.mode, ScriptRun), LEVEL_S, "failed", "the level motion did not end"
+        )
+        st = s.machine.status()
+        if st.state != "on":
+            raise _End("failed", f"the level motion: the machine is {st.state}" + (f": {st.fault}" if st.fault else ""))
+        if rec is not None:
+            self._until(
+                lambda: rec._heard is None and rec.ticks() > 0,
+                LEVEL_S,
+                "failed",
+                "the level recording's hand-over did not happen",
+            )
+            run, _sent, events = rec.kept()
+            trim, meta, simulated = rec.trim, rec.meta, rec.simulated()
+        else:
+            run, _sent, events = srec.kept()
+            end = mode.progress.last or span[1]
+            run = run.between(span[0], end)
+            events = [e for e in events if span[0] <= e["t"] <= end]
+            trim, meta, simulated = s.host.trim, srec.meta, srec.simulated()
+        cfg = IM.parse_cfg(str(meta.get("imu_cfg") or ""))
+        if cfg is None and not simulated:
+            self._level_note = "the IMU ranges were never heard"
+            return
+        rows = imutape.samples(
+            [(e["t"], e["seq"], e["text"]) for e in events if e["kind"] == "aux"], cfg or IM.RESET
+        )
+        got = prepfit.stills(
+            run,
+            np.array([r[5] for r in rows], float),
+            np.array([r[0] for r in rows], float),
+            np.array([r[2] for r in rows], float).reshape(-1, 3),
+            np.array([r[3] for r in rows], float).reshape(-1, 3),
+            ik,
+            trim,
+        )
+        if got["why"]:
+            self._level_note = "; ".join(got["why"])
+            return
+        out = prepfit.fit(got, cal.A, cal.ka, cal.kg, ik, p.home)
+        if out.get("slipped"):
+            raise _End("slipped", next(w for w in out["why"] if "slipped" in w))
+        if out["why"]:
+            raise _End("level", "; ".join(out["why"]))
+        name = rec.name if rec is not None else routinerun.run_name(loaded.name, taken=live.recs.names())
+        d = paths.imu_dir(name)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "header.json").write_text(json.dumps({"store": doc}))
+        (d / "level.json").write_text(
+            json.dumps({k: out[k] for k in ("level_deg", "level_sd_deg", "k", "bias_g", "why")})
+        )
+        caladopt.adopt(store, "level", name, self._issuer[0], self._issuer[1])
+        self._level_deg = [float(x) for x in out["level_deg"]]
+
+    def _level_tail(self) -> str:
+        """The done result's word on the level step: stored (its degrees), or not measured (its why)."""
+        if self._level_deg is not None:
+            x, y = self._level_deg
+            return f", level {x:+.2f}° {y:+.2f}°"
+        return f", level not measured: {self._level_note}" if self._level_note else ""
 
     def _look(self) -> None:
         """The drives at rest and the camera's zeros written there; `_near`: whether the stills stood near home."""
