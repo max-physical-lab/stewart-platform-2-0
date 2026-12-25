@@ -422,3 +422,4 @@ t7f2-jobdesk cmd tests7 t7f2-jobdesk sh tools/test-one.sh tests/test_jobdesk_rul
 t7f-lint cmd tests7 t7f-lint npm run lint
 t7f-rust cmd tests7 t7f-rust sh tools/rust-test.sh -p sp2-core
 t7f-senseprobe cmd tests7 t7f-senseprobe sh -c 'printf "import pytest\nfrom host.camera import camproxy\n@pytest.fixture(autouse=True)\ndef _recording(monkeypatch):\n    monkeypatch.setattr(camproxy, \"health\", lambda: {\"recording\": {\"name\": \"x\"}})\n" > tests/t7probe.py; uv run pytest -q -p no:cacheprovider -p tests.t7probe tests/test_sense_ball.py::test_sense_says_why_there_is_no_ball tests/test_sense_ball.py::test_camd_lost_while_only_readers_look_leaves_the_camera_usable tests/test_sense_ball.py::test_sense_reads_the_ball_through_camd'
+t7f-test_calstatus_applied cmd tests7 t7f-test_calstatus_applied sh tools/test-one.sh tests/test_calstatus_applied.py
