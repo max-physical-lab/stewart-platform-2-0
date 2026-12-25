@@ -1,0 +1,28 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...F...........................                                          [100%]
+=================================== FAILURES ===================================
+______ test_a_stream_whose_ranges_were_never_heard_is_asked_once_and_read ______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fafa8e1c6b0>
+rig = (<kin.crank.CrankIK object at 0x7faf97331cd0>, Cal(A=array([[ 0.       , -0.5      ,  0.8660254],
+       [ 0.       , ...), ka=array([1., 1., 1.]), ba=array([0., 0., 0.]), level=array([0., 0.]), rev=None, kg=None, r_mm=array([0., 0., 0.])))
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-193/test_a_stream_whose_ranges_wer0')
+
+    def test_a_stream_whose_ranges_were_never_heard_is_asked_once_and_read(monkeypatch, rig, tmp_path):
+        """The daemon asks no more while the stream runs, so a look that only waited would skip for ever, and no motion be let through (consistency.py)."""
+        q = np.zeros(6)
+        esp = Esp(counts_at(rig, q), cfg=None)
+        esp.run_for(0.5)
+        live, *_ = world(monkeypatch, rig, esp, q)
+        w = tiltwatch.TiltWatch(live, tmp_path)
+>       assert [w.sample(), w.sample()] == ["ok", "ok"], w.last
+E       AssertionError: {'at': 1798180539.6501927, 'skipped': 'imu: the stream is not known to be in the ranges the reads are scaled for (Range(accel=1, gyro=1, dlpf=3); no `imu cfg` answer heard): not read'}
+E       assert ['skipped', 'skipped'] == ['ok', 'ok']
+E         
+E         At index 0 diff: 'skipped' != 'ok'
+E         Use -v to get more diff
+
+tests/test_imu_stream_share.py:133: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_imu_stream_share.py::test_a_stream_whose_ranges_were_never_heard_is_asked_once_and_read
+1 failed, 30 passed in 1.19s

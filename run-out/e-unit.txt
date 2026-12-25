@@ -1,0 +1,36 @@
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+warning: unused variable: `now`
+  --> crates/sp2-daemon/src/imu_range.rs:41:41
+   |
+41 |     pub fn heard(&mut self, text: &str, now: f64) {
+   |                                         ^^^ help: if this is intentional, prefix it with an underscore: `_now`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `sp2-daemon` (lib test) generated 1 warning (run `cargo fix --lib -p sp2-daemon --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.89s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 6 tests
+test imu_range::tests::a_new_connection_asks_at_once_and_again_after_the_retry_until_it_is_answered_and_runs ... ok
+test imu_range::tests::an_answer_with_another_full_scale_is_asked_again ... ok
+test imu_range::tests::other_lines_change_nothing ... ok
+test imu_range::tests::the_ask_is_its_line_in_an_aux_frame ... ok
+test imu_range::tests::the_esps_restart_takes_the_answer_back_and_asks_at_once ... ok
+test imu_range::tests::a_stream_that_fell_silent_is_asked_for_after_the_retry_and_again_until_it_is_back ... FAILED
+
+failures:
+
+---- imu_range::tests::a_stream_that_fell_silent_is_asked_for_after_the_retry_and_again_until_it_is_back stdout ----
+
+thread 'imu_range::tests::a_stream_that_fell_silent_is_asked_for_after_the_retry_and_again_until_it_is_back' (22496) panicked at crates/sp2-daemon/src/imu_range.rs:118:9:
+asked while the stream runs
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    imu_range::tests::a_stream_that_fell_silent_is_asked_for_after_the_retry_and_again_until_it_is_back
+
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 200 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`

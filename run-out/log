@@ -1,0 +1,33 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+a  the silence rule removed  |  unit  rc  101  |  test imu_range::tests::a_stream_that_fell_silent_is_asked_for_after_the_retry_and_again_until_it_is_back ... FAILED
+a  the silence rule removed  |  e2e  rc  0  |
+a  the silence rule removed  |  alarm  rc  1  |  E            +    and   <host.rtclient.machine.RtMachine object at 0x7f495c26e350> = <host.served.realsession.Session object at 0x7f495c26ed50>.machine  E            +    where <function flowing at 0x7f4964665bc0> = espaux.flowing  E            +  where False = <function flowing at 0x7f4964665bc0>(<host.rtclient.machine.RtMachine object at 0x7f495c26e350>)  E           assert (False)  FAILED tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking
+a  the silence rule removed  |  update  rc  1  |  E           AssertionError: no ask came during the update  E           assert 'ok imu rate=200' in ['K000027', 'K00004e', 'K000075', 'K00009c', 'K0000c3', 'K0000ea', ...]  FAILED tests/test_espota.py::test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream
+CAUGHT by a the silence rule removed ['unit', 'alarm', 'update']
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+c  asked every 20 ms  |  unit  rc  101  |  test imu_range::tests::a_stream_that_fell_silent_is_asked_for_after_the_retry_and_again_until_it_is_back ... FAILED  test imu_range::tests::other_lines_change_nothing ... FAILED
+c  asked every 20 ms  |  e2e  rc  101  |  test rawlog::a_connected_daemon_asks_the_esp_for_the_imu_ranges_and_the_stream_once ... FAILED
+c  asked every 20 ms  |  alarm  rc  1  |  E            +    and   <host.rtclient.machine.RtMachine object at 0x7f12d0a7df90> = <host.served.realsession.Session object at 0x7f12d0a7e990>.machine  E            +    where <function flowing at 0x7f12d8e1d760> = espaux.flowing  E            +  where True = <function flowing at 0x7f12d8e1d760>(<host.rtclient.machine.RtMachine object at 0x7f12d0a7df90>)  E           assert not True  FAILED tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking
+c  asked every 20 ms  |  update  rc  0  |
+CAUGHT by c asked every 20 ms ['unit', 'e2e', 'alarm']
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+e  samples not counted  |  unit  rc  101  |  test imu_range::tests::a_stream_that_fell_silent_is_asked_for_after_the_retry_and_again_until_it_is_back ... FAILED
+e  samples not counted  |  e2e  rc  0  |
+e  samples not counted  |  alarm  rc  1  |  E            +    and   <host.rtclient.machine.RtMachine object at 0x7f555a5b9f90> = <host.served.realsession.Session object at 0x7f555a5ba990>.machine  E            +    where <function flowing at 0x7f556294d760> = espaux.flowing  E            +  where True = <function flowing at 0x7f556294d760>(<host.rtclient.machine.RtMachine object at 0x7f555a5b9f90>)  E           assert not True  FAILED tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking
+e  samples not counted  |  update  rc  0  |
+CAUGHT by e samples not counted ['unit', 'alarm']
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+h  a restart not asked at once  |  unit  rc  101  |  test imu_range::tests::the_esps_restart_takes_the_answer_back_and_asks_at_once ... FAILED
+h  a restart not asked at once  |  e2e  rc  0  |
+h  a restart not asked at once  |  alarm  rc  0  |
+h  a restart not asked at once  |  update  rc  0  |
+CAUGHT by h a restart not asked at once ['unit']
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+j  an answer from before the silence counts  |  unit  rc  101  |  test imu_range::tests::a_stream_that_fell_silent_is_asked_for_after_the_retry_and_again_until_it_is_back ... FAILED
+j  an answer from before the silence counts  |  e2e  rc  0  |
+j  an answer from before the silence counts  |  alarm  rc  0  |
+j  an answer from before the silence counts  |  update  rc  0  |
+CAUGHT by j an answer from before the silence counts ['unit']
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+k  the window does not ask for unknown ranges  |  window  rc  1  |  E  E         At index 0 diff: 'skipped' != 'ok'  E         Use -v to get more diff  E       AssertionError: {'at': 1798180539.6501927, 'skipped': 'imu: the stream is not known to be in the ranges the reads are scaled for (Range(accel=1, gyro=1, dlpf=3); no `imu cfg` answer heard): not read'}  E       assert ['skipped', 'skipped'] == ['ok', 'ok']  FAILED tests/test_imu_stream_share.py::test_a_stream_whose_ranges_were_never_heard_is_asked_once_and_read
+CAUGHT by k the window does not ask for unknown ranges ['window']

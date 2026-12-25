@@ -1,0 +1,39 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F.                                                                      [100%]
+=================================== FAILURES ===================================
+____________ test_the_daemon_keeps_the_stream_on_with_nobody_asking ____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-187/test_the_daemon_keeps_the_stre0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5562b57bf0>
+
+    def test_the_daemon_keeps_the_stream_on_with_nobody_asking(tmp_path: Path, monkeypatch) -> None:
+        """rtcore imu_range.rs: on at the connect, and on again within RETRY_S (2 s) of its silence: anyone's `imu 0` leaves the ESP as a power cut
+        does whose `boot` line was lost."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+        s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
+        try:
+            s.clock.sleep(3.0)
+            assert espaux.flowing(s.machine) and espaux.stream_ranges(s.machine) == IM.RANGE
+            s.machine.esp("imu 0", 0.0)
+            s.clock.sleep(1.0)
+>           assert not espaux.flowing(s.machine)
+E           assert not True
+E            +  where True = <function flowing at 0x7f556294d760>(<host.rtclient.machine.RtMachine object at 0x7f555a5b9f90>)
+E            +    where <function flowing at 0x7f556294d760> = espaux.flowing
+E            +    and   <host.rtclient.machine.RtMachine object at 0x7f555a5b9f90> = <host.served.realsession.Session object at 0x7f555a5ba990>.machine
+
+tests/test_gyro_alarm_emu.py:93: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T06:32:29.806+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+FAILED tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking
+1 failed, 2 passed in 39.94s
