@@ -173,7 +173,6 @@ def served_run(n: int = 1000):
         health,
         frame_truth_t=np.zeros(0),
         meta={},
-        exact=True,
     )
 
 
@@ -405,7 +404,7 @@ def test_unknown_run_kind_refused_with_list(tmp_path):
 
     t = 1.0 + np.arange(20) * 0.005
     z = np.zeros((20, 6))
-    run = RunLog(t, z, z, z, np.zeros(20), z, np.zeros(0), [], Health.absent(), meta={}, exact=True)
+    run = RunLog(t, z, z, z, np.zeros(20), z, np.zeros(0), [], Health.absent(), meta={})
     p = write_run(
         tmp_path / "x.tape.mcap",
         {"schema": tape.SCHEMA, "run_kind": "mystery", "machine": "emu", "scale": None, "hz": None},
