@@ -15,6 +15,7 @@ import pytest
 from control.balltests import program
 from evals import balltests as bt
 from hw.ball import BALLS
+from hw.ballsample import of_run
 
 
 def verdict(test: str, seed: int, how: str) -> dict[str, Any]:
@@ -132,7 +133,7 @@ def test_a_simulated_ladder_is_climbed_with_the_hosts_ball_and_with_unknown_ones
     """Each run says which it was, in the lines of a part and in the ladder's file."""
 
     def run(self, test, attempt, seed):
-        return {**verdict(test, seed, "ok"), "truth": self.spec(seed)}
+        return {**verdict(test, seed, "ok"), "truth": of_run(self.truth, seed)}
 
     monkeypatch.setattr(bt.Machine, "run", run)
     monkeypatch.setattr(bt.procpool, "pool", lambda _: ThreadPoolExecutor(1))
