@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S72 3 failed, 127 passed, 2 warnings in 15.04s
+LOGgrep E   AssertionError: the file kept the discarded zero
+LOGgrep E   AssertionError: the machine and the file disagree on the zeros check
+LOGgrep E   assert None == 'motion refused: zeros doubted (re-zeroed legs [0]: a camera still must verify them): `cal recalibrate`: the camera reads the plate, the machine goes home slowly and the zeros are written there'
+LOGgrep E    +  and   'motion refused: zeros doubted (re-zeroed legs [0]: a camera still must verify them): `cal recalibrate`: the camera reads the plate, the machine goes home slowly and the zeros are written there' = _file_zeros_pending(PosixPath('/tmp/pytest-of-root/pytest-71/popen-gw1/test_repro_207_a_stop_voiding_0/calibration.json'))
+LOGgrep E   AssertionError: host.cal kept the reverted zero
+test_a_stop_admitted_during_the_round_discards_the_zero_and_leaves_consistent_state
+test_repro_207_a_stop_voiding_a_committed_zero_restores_host_cal_and_zeros
+test_repro_207_a_publish_that_fails_after_host_cal_is_set_is_reverted_in_full
+== S73 1 failed, 129 passed, 2 warnings in 14.71s
+LOGgrep E   AssertionError: the vision job wrote a zero after a Stop was admitted
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_vision_job_stopped_during_its_stills_writes_no_zero
+== S74 130 passed, 2 warnings in 14.74s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== S76 130 passed, 2 warnings in 15.90s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
