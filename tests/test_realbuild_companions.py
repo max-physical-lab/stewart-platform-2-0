@@ -127,8 +127,7 @@ def test_a_platform_hub_doubts_its_zeros_on_three_looks_over_the_threshold_and_r
         monkeypatch.setattr(
             tiltwatch, "samples", lambda m, between=None: (np.linspace(0.0, 1.0, 100), np.tile(g, (100, 1)))
         )
-        monkeypatch.setattr(espaux, "streaming", lambda m: False)
-        monkeypatch.setattr(espaux, "stream_gate", lambda m: None)
+        monkeypatch.setattr(espaux, "flowing", lambda m: True)
         hold_callbacks = []
 
         def owe(s, why, hold):
