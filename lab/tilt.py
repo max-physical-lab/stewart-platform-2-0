@@ -33,6 +33,7 @@ HOME, PIV, CONE = np.r_[DOC["home"], 0, 0, 0].astype(float), np.array(DOC["pivot
 LAG, PX_MM = 0.005410793666727478, 3.084444267599281  # s, the lag the host leads by (ball_lag.json); px a mm (lab/machine.py)
 HZ, LAW_HZ, SUB = 800.0, 120.0, 3
 W_ENG, V_ENG, A_ENG = 135.0, 74.3, 2400.0  # the engine: its filter's rad/s; crank deg/s; deg/s² of tilt (4398 of crank, shared among the axes)
+TTL = 0.050  # s an order is in force for: then the engine brakes to a stand and waits for the next (rtcore sp2-core engine/tick.rs)
 WAIT, DRIVE = 1, 0.0066  # ticks and s from the engine's command to the plate (REAL 12-25: 7 to 8 ms in all)
 D = G / (1 + K) * math.pi / 180  # mm/s² per deg of lean
 LEVEL, LATENCY_MS = 0.6, (10.0, 40.0)  # as evals/balltests.py draws them
@@ -119,7 +120,7 @@ def fly(name, test, seed, truth, keep=False):
     law, new_kf, o = made(name)
     w_eng, lo, span = o.get("eng", W_ENG), o.get("lo", 8.0), o.get("len", 5.0)
     gap, late, cam = (o.get(k, 0.0) / 1000 for k in ("gap", "late", "cam"))
-    orders, acted = deque(), -1.0
+    orders, acted, came = deque(), -1.0, 0.0
     est, prog = new_kf(), program(test, seed)
     check(prog, law)
     rng = np.random.default_rng([seed, 5])
@@ -138,9 +139,9 @@ def fly(name, test, seed, truth, keep=False):
     k_drive = 1 - math.exp(-dt / DRIVE)
     while t < end and not over:
         while orders and orders[0][0] <= t:
-            told = orders.popleft()[1]
+            told, came = orders.popleft()[1], t
         # the engine's tick: a critically damped follow within the speed and the acceleration the cranks have
-        acc = w_eng * w_eng * (told - cmd) - 2 * w_eng * cv
+        acc = w_eng * w_eng * (told - cmd) - 2 * w_eng * cv if t - came <= TTL else -cv / dt
         n = math.hypot(*acc)
         if n > A_ENG * D:
             acc *= A_ENG * D / n
