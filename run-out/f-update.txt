@@ -1,0 +1,38 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...........F                                                             [100%]
+=================================== FAILURES ===================================
+_____ test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream _____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-44/test_an_update_goes_through_wh0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f149990e8a0>
+
+    def test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream(tmp_path, monkeypatch):
+        """The real daemon asks every 2 s while no sample comes (rtcore imu_range.rs), and the ESP takes none during an update: nothing goes again for it."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+        popen, mine = subprocess.Popen, {"host.emu.emulator": "tests.test_espota"}  # (run as the emulator: _emulator)
+        monkeypatch.setattr(subprocess, "Popen", lambda cmd, **kw: popen([mine.get(x, x) for x in cmd], **kw))
+        s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
+        try:
+            link, img = s.machine.link, _image(60_000)
+            got = espota.flash(link, img)
+            said = [m.text for _, m in link.aux_rx]
+            k = [i for i, x in enumerate(said) if x.startswith("K")]
+>           assert "ok imu rate=200" in said[k[0] : k[-1]], "no ask came during the update"
+E           AssertionError: no ask came during the update
+E           assert 'ok imu rate=200' in ['K000027', 'K00004e', 'K000075', 'K00009c', 'K0000c3', 'K0000ea', ...]
+
+tests/test_espota.py:300: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:53:34.430+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+FAILED tests/test_espota.py::test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream
+1 failed, 11 passed in 21.91s

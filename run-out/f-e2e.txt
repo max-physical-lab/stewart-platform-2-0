@@ -1,0 +1,30 @@
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.05s
+     Running tests/daemon_e2e.rs (rtcore/target/debug/build/sp2-daemon/538bed8de0bd9f51/out/daemon_e2e-538bed8de0bd9f51)
+
+running 1 test
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 585 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: reading from the client failed: Connection reset by peer (os error 104) (8 telemetry frames were dropped for it)
+test rawlog::a_connected_daemon_asks_the_esp_for_the_imu_ranges_and_the_stream_once ... FAILED
+
+failures:
+
+---- rawlog::a_connected_daemon_asks_the_esp_for_the_imu_ranges_and_the_stream_once stdout ----
+
+thread 'rawlog::a_connected_daemon_asks_the_esp_for_the_imu_ranges_and_the_stream_once' (27958) panicked at crates/sp2-daemon/tests/daemon_e2e/rawlog.rs:176:5:
+assertion `left == right` failed: in one second
+  left: ["imu cfg 1 1 3", "imu 100"]
+ right: ["imu cfg 1 1 3", "imu 200"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    rawlog::a_connected_daemon_asks_the_esp_for_the_imu_ranges_and_the_stream_once
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 34 filtered out; finished in 1.08s
+
+error: test failed, to rerun pass `-p sp2-daemon --test daemon_e2e`

@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+f  another rate  |  unit  rc  0  |
+f  another rate  |  e2e  rc  101  |  test rawlog::a_connected_daemon_asks_the_esp_for_the_imu_ranges_and_the_stream_once ... FAILED
+f  another rate  |  alarm  rc  0  |
+f  another rate  |  update  rc  1  |  E           AssertionError: no ask came during the update  E           assert 'ok imu rate=200' in ['K000027', 'K00004e', 'K000075', 'K00009c', 'K0000c3', 'K0000ea', ...]  FAILED tests/test_espota.py::test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream
+CAUGHT by f another rate ['e2e', 'update']
