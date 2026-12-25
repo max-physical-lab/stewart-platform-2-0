@@ -1,0 +1,26 @@
+delivery 0 02:16:08
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+continuity_emu 0 5 passed in 22.66s 
+client_hub 0 23 passed in 1.18s 
+playframe 0 11 passed in 1.13s 
+fault_matrix_supply_emu 1 WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (ValueError: motor power on refused: a drive is on or held while the switch is off (its supply does not come t
+continuity_slowboot_emu 0 1 passed in 7.53s 
+realpowerup_emu 0 3 passed, 1 deselected in 17.73s 
+turns_away_from_home_emu 0 1 passed in 23.10s 
+reboot_limit_emu 0 4 passed in 79.21s (0:01:19) 
+replug 0 4 passed in 3.74s 
+readiness_push 0 12 passed in 2.42s 
+readiness_push_faults 0 23 passed in 1.67s 
+real_client 0 6 passed in 33.46s 
+realturn_emu 0 13 passed in 108.43s (0:01:48) 
+gate_rows 0 17 passed in 1.01s 
+real_fatal_exit 0 1 passed in 12.78s 
+zeros_frame_log 0 2 passed in 19.14s 
+enable_after_stop 1             powerview, "view", lambda host, machine, failed=None, lock=None: powerview.View("off")         assert not errors, f"the Enable failed before its wait for R: {errors}" FAILED tests/test_ena
+real_safety 0 10 passed, 1 warning in 63.47s (0:01:03) 
+enable_barrier 0 4 passed in 1.00s 
+reboot_refused 0 15 passed in 1.03s 
+client_power_wait 0 9 passed in 11.05s 
+recalibrate 0 32 passed in 46.34s 
+02:18:53

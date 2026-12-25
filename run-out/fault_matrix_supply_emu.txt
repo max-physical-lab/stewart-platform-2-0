@@ -1,0 +1,142 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F
+=================================== FAILURES ===================================
+___ test_an_agent_that_follows_next_gets_the_whole_machine_back[g474_reboot] ___
+
+name = 'g474_reboot'
+
+    @pytest.mark.parametrize("name", SUPPLY)
+    def test_an_agent_that_follows_next_gets_the_whole_machine_back(name):
+>       comes_back(name)
+
+tests/test_fault_matrix_supply_emu.py:12: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'g474_reboot'
+
+    def comes_back(name: str) -> None:
+        """The cell `name`, judged."""
+        row = run(cell(name), timeout=600)
+        print("MATRIX " + json.dumps(row, ensure_ascii=False))
+>       assert row["back"], f"{name}: not back by `next`: ran {row['ran']}, ends {row['end']}"
+E       AssertionError: g474_reboot: not back by `next`: ran ['power reboot 0 -> refused: reboot: leg 0 is not disabled (drive held or running, 0x3A = 1): Release first', 'power reboot 0 -> refused: reboot: leg 0 is not disabled (drive held or running, 0x3A = 1): Release first', 'power reboot 0 -> refused: reboot: leg 0 is not disabled (drive held or running, 0x3A = 1): Release first'], ends {'power': 'fault', 'fault': 'legs [0, 1, 2, 3, 4, 5]: enabled at power-up (0x3A = 1), held where they stand, crank angle unknown (qok 0): Release, then reboot the legs', 'next': ['power reboot 0', 'power reboot 1', 'power reboot 2', 'power reboot 3', 'power reboot 4', 'power reboot 5', 'power release'], 'lost': 'the crank angles have no platform pose'}
+E       assert False
+
+tests/test_fault_matrix_emu.py:182: AssertionError
+----------------------------- Captured stdout call -----------------------------
+STEP power enable => {"power": "on"}
+DURING {"power": "fault", "fault": "legs [0, 1, 2, 3, 4, 5]: enabled at power-up (0x3A = 1), held where they stand, crank angle unknown (qok 0): Release, then reboot the legs", "next": ["power reboot 0", "power reboot 1", "power reboot 2", "power reboot 3", "power reboot 4", "power reboot 5", "power release"], "lost": "the crank angles have no platform pose"}
+STEP power reboot 0 -> refused: reboot: leg 0 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "legs [0, 1, 2, 3, 4, 5]: enabled at power-up (0x3A = 1), held where they stand, crank angle unknown (qok 0): Release, then reboot the legs", "next": ["power reboot 0", "power reboot 1", "power reboot 2", "power reboot 3", "power reboot 4", "power reboot 5", "power release"], "lost": "the crank angles have no platform pose"}
+STEP power reboot 0 -> refused: reboot: leg 0 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "legs [0, 1, 2, 3, 4, 5]: enabled at power-up (0x3A = 1), held where they stand, crank angle unknown (qok 0): Release, then reboot the legs", "next": ["power reboot 0", "power reboot 1", "power reboot 2", "power reboot 3", "power reboot 4", "power reboot 5", "power release"], "lost": "the crank angles have no platform pose"}
+STEP power reboot 0 -> refused: reboot: leg 0 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "legs [0, 1, 2, 3, 4, 5]: enabled at power-up (0x3A = 1), held where they stand, crank angle unknown (qok 0): Release, then reboot the legs", "next": ["power reboot 0", "power reboot 1", "power reboot 2", "power reboot 3", "power reboot 4", "power reboot 5", "power release"], "lost": "the crank angles have no platform pose"}
+MATRIX {"cell": "g474_reboot", "during": {"power": "fault", "fault": "legs [0, 1, 2, 3, 4, 5]: enabled at power-up (0x3A = 1), held where they stand, crank angle unknown (qok 0): Release, then reboot the legs", "next": ["power reboot 0", "power reboot 1", "power reboot 2", "power reboot 3", "power reboot 4", "power reboot 5", "power release"], "lost": "the crank angles have no platform pose"}, "after_removal": {"power": "fault", "fault": "legs [0, 1, 2, 3, 4, 5]: enabled at power-up (0x3A = 1), held where they stand, crank angle unknown (qok 0): Release, then reboot the legs", "next": ["power reboot 0", "power reboot 1", "power reboot 2", "power reboot 3", "power reboot 4", "power reboot 5", "power release"], "lost": "the crank angles have no platform pose"}, "healed_alone": false, "ran": ["power reboot 0 -> refused: reboot: leg 0 is not disabled (drive held or running, 0x3A = 1): Release first", "power reboot 0 -> refused: reboot: leg 0 is not disabled (drive held or running, 0x3A = 1): Release first", "power reboot 0 -> refused: reboot: leg 0 is not disabled (drive held or running, 0x3A = 1): Release first"], "back": false, "link_s": 15.1, "end": {"power": "fault", "fault": "legs [0, 1, 2, 3, 4, 5]: enabled at power-up (0x3A = 1), held where they stand, crank angle unknown (qok 0): Release, then reboot the legs", "next": ["power reboot 0", "power reboot 1", "power reboot 2", "power reboot 3", "power reboot 4", "power reboot 5", "power release"], "lost": "the crank angles have no platform pose"}}
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T02:16:16.742+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (2 telemetry frames were dropped for it)
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.00 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.38 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.76 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.25 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.75 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.25 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.76 s of the 3.00 s dwell (link s)
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (ValueError: motor power on refused: a drive is on or held while the switch is off (its supply does not come through the switch): Release it first); it is tried again
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.00 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.50 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.00 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.50 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.99 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.48 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.98 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.00 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.50 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.01 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.51 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.00 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.47 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.97 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.00 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.50 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.99 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.49 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.97 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.48 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.99 s of the 3.00 s dwell (link s)
+ERROR    host.safety.supplywant:jsonlog.py:44 the motor supply went off 3 times within 60 s of being restored: left off; `power motor on` tries again
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: restored 3 times within 60 s: left off
+=========================== short test summary info ============================
+FAILED tests/test_fault_matrix_supply_emu.py::test_an_agent_that_follows_next_gets_the_whole_machine_back[g474_reboot]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed in 30.55s
