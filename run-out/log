@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+old1 rc=1 1 failed, 18 deselected in 88.85s (0:01:28)
+E               AssertionError: assert {'real-emu-au...yielded', ...} == {'real-emu-au...yielded', ...}
+E                 
+E                 Omitting 4 identical items, use -vv to show
+E                 Differing items:
+E                 {'real-emu-auto-1225-060528': 'still'} != {'real-emu-auto-1225-060528': 'yielded'}
+E                 Use -v to get more diff
+old2 rc=1 1 failed, 18 deselected in 89.90s (0:01:29)
+E               AssertionError: assert {'real-emu-au...yielded', ...} == {'real-emu-au...yielded', ...}
+E                 
+E                 Omitting 4 identical items, use -vv to show
+E                 Differing items:
+E                 {'real-emu-auto-1225-060528': 'still'} != {'real-emu-auto-1225-060528': 'yielded'}
+E                 Use -v to get more diff
+new2 rc=0 1 passed, 18 deselected in 91.08s (0:01:31)
+new1 rc=0 1 passed, 18 deselected in 93.95s (0:01:33)
+clean2 rc=0 1 passed, 18 deselected in 33.86s
+clean1 rc=0 1 passed, 18 deselected in 34.19s

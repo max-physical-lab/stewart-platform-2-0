@@ -1,0 +1,113 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_the_powered_time_records_itself_rolls_on_and_gives_the_tap_to_a_recording_asked_for _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-25/test_the_powered_time_records_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fcdb36ab5c0>
+
+    @pytest.mark.usefixtures("patient_emulator")
+    def test_the_powered_time_records_itself_rolls_on_and_gives_the_tap_to_a_recording_asked_for(tmp_path, monkeypatch):
+        """#1004 on the emulated served machine (AUTO_MACHINES widened to it): the drives on start the automatic recording; `rec end` does not
+        end it; it ends once the machine is still, and rolls on at MAX_S with no tick lost or held twice between its segments; a routine run without `record` gets its own recording
+        (the automatic one gives it the tap, again with no tick between, and starts again after it), and so does a session recording; the drives
+        off end it."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        monkeypatch.setattr(realsessionrec, "AUTO_MACHINES", ("emu",))
+        monkeypatch.setattr(autorecord, "LEAD_S", 1e6)  # (all of a stretch's ticks: the hand-over is compared tick by tick)
+        monkeypatch.setattr(autorecord, "TAIL_S", 1e6)
+        at = _tap_switches(monkeypatch)
+    
+        async def go():
+            async with emu_server(booted=True) as (c, _hub, live):
+                cl = await off_loop(hc.Client, client_url(c))
+                try:
+                    await off_loop(cl.claim)
+                    still, first, second = await _auto_rolls(cl, live, monkeypatch)
+                    third, fourth = await _auto_yields(cl, live)
+                    await off_loop(cl.power, "release", 30.0)
+                    await until(lambda: live.recs.session_rec is None, 30)
+                    got = {n: await off_loop(cl.wait_recorded, n, 240.0) for n in (still, first, second, third, "s1")}
+                    assert {n: g["ended"] for n, g in got.items()} == {
+                        still: "still",
+                        first: "limit",
+                        second: "yielded",
+                        third: "yielded",
+                        "s1": "ended",
+                    }
+                    (script,) = [
+                        m["name"] for m in cl.recorded if m.get("type") == "recorded" and m["name"] not in (*got, fourth)
+                    ]  # the routine run's own
+                finally:
+                    await off_loop(cl.close)
+            _no_tick_between(tmp_path, at, ((first, second), (second, script)))
+            doc = hwcrun.read(tmp_path / "runs" / f"{second}.json", robotjson.robot_of(realrecord_rig()))
+            assert doc["meta"]["kind"] == "session" and doc["meta"]["auto"] is True
+            kinds = [e["kind"] for e in doc["meta"]["events"]]
+            assert kinds[0] == "rec_start" and kinds[-1] == "rec_end"
+    
+>       run(go(), 600)
+
+tests/test_zz_held_old.py:400: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True) as (c, _hub, live):
+            cl = await off_loop(hc.Client, client_url(c))
+            try:
+                await off_loop(cl.claim)
+                still, first, second = await _auto_rolls(cl, live, monkeypatch)
+                third, fourth = await _auto_yields(cl, live)
+                await off_loop(cl.power, "release", 30.0)
+                await until(lambda: live.recs.session_rec is None, 30)
+                got = {n: await off_loop(cl.wait_recorded, n, 240.0) for n in (still, first, second, third, "s1")}
+>               assert {n: g["ended"] for n, g in got.items()} == {
+                    still: "still",
+                    first: "limit",
+                    second: "yielded",
+                    third: "yielded",
+                    "s1": "ended",
+                }
+E               AssertionError: assert {'real-emu-au...yielded', ...} == {'real-emu-au...yielded', ...}
+E                 
+E                 Omitting 4 identical items, use -vv to show
+E                 Differing items:
+E                 {'real-emu-auto-1225-060528': 'still'} != {'real-emu-auto-1225-060528': 'yielded'}
+E                 Use -v to get more diff
+
+tests/test_zz_held_old.py:382: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T06:05:12.269+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 746 ms (no request answered meanwhile)
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+=========================== short test summary info ============================
+FAILED tests/test_zz_held_old.py::test_the_powered_time_records_itself_rolls_on_and_gives_the_tap_to_a_recording_asked_for
+1 failed, 18 deselected in 88.85s (0:01:28)
