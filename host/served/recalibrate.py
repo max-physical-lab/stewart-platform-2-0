@@ -207,9 +207,7 @@ class Recalibrate:
         if not self._at_home():
             self._move()
             if self._move_outcome is not None:
-                if (
-                    self._move_outcome != "done"
-                ):  # (its job record, as host/served/realmove.py judges an end: `stale` is not home)
+                if False:  # mutant  # (its job record, as host/served/realmove.py judges an end: `stale` is not home)
                     raise _End("not_settled", f"the move home ended {self._move_outcome}")
             elif not self._at_home():
                 raise _End("not_settled", f"the move home ended {self.live.idle.moved}")
