@@ -53,6 +53,9 @@ fblint cmd fw-quiet-bus fb-lint npm run lint
 be-test1 cmd ball-env be-ballenv-test sh tools/test-one.sh tests/test_ballenv.py
 be-lint1 cmd ball-env be-ballenv-lint npm run lint
 be-bench1 cmd ball-env be-ballenv-bench uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
+be-test2 cmd ball-env be-ballenv-test2 sh tools/test-one.sh tests/test_ballenv.py
+be-lint2 cmd ball-env be-ballenv-lint2 npm run lint
+be-bench2 cmd ball-env be-ballenv-bench2 uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
 sgw018 cmd cloud/sim-gap sg2-w-pingpong-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-15 --wide -j 4 > $OUT/r.jsonl
 sgw019 cmd cloud/sim-gap sg2-w-pingpong-g2h2-100-115 uv run python -m evals.simgap sim G2 H2 --truth pingpong --draws 100-115 --wide -j 4 > $OUT/r.jsonl
 sgw020 cmd cloud/sim-gap sg2-w-pingpong-g3h3-200-215 uv run python -m evals.simgap sim G3 H3 --truth pingpong --draws 200-215 --wide -j 4 > $OUT/r.jsonl
