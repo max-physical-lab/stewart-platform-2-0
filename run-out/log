@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F...................................                                    [100%]
+=================================== FAILURES ===================================
+__________ test_a_restart_says_the_rotation_alarm_again_with_its_time __________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-68/test_a_restart_says_the_rotati0')
+
+    def test_a_restart_says_the_rotation_alarm_again_with_its_time(tmp_path):
+        """#2047: the doubt's reason and time ride beside `doubt` in last_pose.json; a fresh keeper says them again instead of
+        'leg N turn unknown' for every leg. An older file without them still opens, with the old words."""
+        k, m, path = _keeper(tmp_path)
+        k.trip_driven(TURNED, rotation=True)
+        k.housekeep()
+        last = c.read_last_pose(path, k.frame())
+>       assert last is not None and last.doubt_why and ROTATION_ALARM in last.doubt_why and last.doubt_t
+E       AssertionError: assert (LastPose(q=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), frame={'sign': [1, 1, 1, 1, 1, 1], 'turns': [0, 0, 0, 0, 0, 0], 'cal_rev': 0}, seq=2, t=1798199774.453607, rest=False, doubt=(0, 1, 2, 3, 4, 5), doubt_why=None, doubt_t=1798199774.4535365) is not None and None)
+E        +  where None = LastPose(q=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), frame={'sign': [1, 1, 1, 1, 1, 1], 'turns': [0, 0, 0, 0, 0, 0], 'cal_rev': 0}, seq=2, t=1798199774.453607, rest=False, doubt=(0, 1, 2, 3, 4, 5), doubt_why=None, doubt_t=1798199774.4535365).doubt_why
+
+tests/test_rotation_alarm.py:74: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rotation_alarm.py::test_a_restart_says_the_rotation_alarm_again_with_its_time
+1 failed, 36 passed in 10.79s
