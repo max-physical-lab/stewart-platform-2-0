@@ -555,3 +555,9 @@ ss7t4 cmd sharp-stop ss-admcom sh tools/test-one.sh tests/test_stop_admission_co
 ss7t5 cmd sharp-stop ss-zerocon sh tools/test-one.sh tests/test_stop_zero_consistency.py
 ss7t6 cmd sharp-stop ss-drive sh tools/test-one.sh tests/test_real_drive_guard.py
 ss7t7 cmd sharp-stop ss-turn sh tools/test-one.sh tests/test_turn_apply.py
+ck-final-lint cmd clock ckflin npm run lint
+ck-final-pv cmd clock ckfpv sh tools/test-one.sh tests/test_powerview.py
+ck-final-cal cmd clock ckfcal sh tools/test-one.sh tests/test_cal_sync.py
+ck-final-sp cmd clock ckfsp sh tools/test-one.sh tests/test_script_pause.py
+ck-final-gold cmd clock ckfgold sh tools/test-one.sh tests/test_rtclient_telemetry_golden.py
+ck-final-trim cmd clock ckftrim sh tools/test-one.sh tests/test_host_trim.py
