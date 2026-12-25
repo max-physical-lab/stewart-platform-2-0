@@ -1,11 +1,13 @@
 """The link's records as typed events (host/shadow/events.py): the golden frames (tests/fixtures/wire_frames.json) decode to
 their events; a frame cut across two records decodes once; HEALTH, FDIAG, the ESP tunnel (AUX, AUXLINE) and the fan and the lamp (FAN, FANSTATE, LIGHT, LIGHTSTATE) are not
-events, nor is a MOTION (the shadow's tape host never falls silent); the motor supply (MPWR, MPWRSTATE) is."""
+events, nor is a MOTION; the motor supply (MPWR, MPWRSTATE) is."""
 
+import gzip
 import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from host.link import wire
 from host.shadow import events as ev
@@ -84,4 +86,33 @@ def test_health_and_the_directions_are_kept_apart():
     got = e.feed([(1.0, UP, half[:5]), (1.0, DOWN, bytes.fromhex(target["hex"])), (1.0, UP, half[5:])])
     assert [type(x) for x in got] == [ev.Target, ev.Status]  # the down frame between the up halves does not cut it
     assert ev.event(1.0, object()) is None  # (HEALTH and anything else: no event)
-    assert wire.Decoder  # the decoder the replay uses
+    assert wire.Decoder  # the decoder the events use
+
+
+def test_decoder_yields_before_reading_the_next_record():
+    status = next(f for f in FRAMES if f["fields"]["type"] == "status")
+    source = iter(records([status, status]))
+    events = ev.Events().iter_events(source)
+    assert isinstance(next(events), ev.Status)
+    assert next(source)[0] == 1.001  # the second record is still with the caller
+
+
+def test_the_event_log_names_its_raw_segments_and_nothing_is_refused(tmp_path):
+    (tmp_path / "link-1.jsonl").write_text("")
+    (tmp_path / "link-1.jsonl.raw.0").write_bytes(b"")
+    assert ev.raw_base(str(tmp_path / "link-1.jsonl")) == str(tmp_path / "link-1.jsonl.raw")
+    assert ev.raw_base(str(tmp_path / "link-1.jsonl.raw")) == str(tmp_path / "link-1.jsonl.raw")
+    with pytest.raises(SystemExit, match="no raw segments"):
+        ev.raw_base(str(tmp_path / "link-2.jsonl"))
+
+
+def test_a_catalog_id_is_a_log_under_the_state_dir(tmp_path, monkeypatch):
+    """bench/catalog.py's `rel` names a log from any folder (#1048)."""
+    state, elsewhere = tmp_path / "state", tmp_path / "cwd"
+    (state / "links").mkdir(parents=True)
+    elsewhere.mkdir()
+    monkeypatch.setenv("SP2_STATE_DIR", str(state))
+    monkeypatch.chdir(elsewhere)
+    log = state / "links" / "link-20261214-000542.jsonl"
+    (state / "links" / "link-20261214-000542.jsonl.raw.0.gz").write_bytes(gzip.compress(b""))
+    assert ev.raw_base("links/link-20261214-000542.jsonl") == f"{log}.raw"
