@@ -34,7 +34,7 @@ pub fn handshake(
     let probe = connect_probe(port, dec, probes, origin, shutdown, ch, cfg)?;
     let judged = wait_for_status(port, dec, origin, CONNECT_TIMEOUT_S, shutdown, ch, cfg)?;
     if let Some(want_fw) = cfg.expected_fw
-        && judged.fw != want_fw
+        && judged.fw == want_fw
     {
         return Err(format!(
             "firmware {:#010x} != expected {want_fw:#010x}",
