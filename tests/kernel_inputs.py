@@ -144,7 +144,7 @@ def kf_frames(n: int = 40, chunk: int = 10, seed: int = 12) -> dict:
                     p = [q + u * h for q, u in zip(p, v, strict=True)]
             off, blur = 30.0 if m.u() < 0.01 else 0.0, m.span(0.0, 4.0) if m.u() < 0.1 else 0.0
             z0, z1 = p[0] + off + m.span(-wide, wide), p[1] + m.span(-wide, wide)
-            kfkernel.seen(x, P, k, Z, A, t - 0.01, t, z0, z1, blur, now, s)
+            kfkernel.seen(x, P, k, Z, A, t - 0.01, t, t, z0, z1, blur, now, s)
             lay += int(k[kfkernel.LIES])
             out += [now.copy(), x.copy(), P.copy(), k.copy()]
         if (i + 1) % chunk == 0 or i + 1 == n:
