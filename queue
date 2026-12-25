@@ -24,6 +24,15 @@ gfmain3 cmd cloud/restart-recovery-main gfmain3 sh rr/served.sh $OUT 2; sh rr/pa
 cvprobe1 cmd cloud/client-versions cvprobe1 sh cv/probe.sh
 rbk-d1 cmd cloud/rollback rbk-d1 sh rb/run.sh "$OUT" A:midway:1 B:midway:2 A:end1:2 B:intent:1
 rbk-d2 cmd cloud/rollback rbk-d2 sh rb/run.sh "$OUT" A:midway:2 B:lost:1 B:resend:2 A:none:1
+rbk-r1 cmd cloud/rollback rbk-r1 sh rb/run.sh "$OUT" A:intent:1 B:intent:1 A:midway:1 B:midway:1
+rbk-r2 cmd cloud/rollback rbk-r2 sh rb/run.sh "$OUT" A:end1:1 B:end1:1 A:intent:2 B:intent:2
+rbk-r3 cmd cloud/rollback rbk-r3 sh rb/run.sh "$OUT" B:midway:2 A:end1:2 B:end1:2 A:intent:3
+rbk-r4 cmd cloud/rollback rbk-r4 sh rb/run.sh "$OUT" B:intent:3 A:midway:3 B:midway:3 A:end1:3
+rbk-r5 cmd cloud/rollback rbk-r5 sh rb/run.sh "$OUT" B:end1:3 A:intent:4 B:intent:4 A:midway:4
+rbk-r6 cmd cloud/rollback rbk-r6 sh rb/run.sh "$OUT" B:midway:4 A:end1:4 B:end1:4 A:intent:5
+rbk-r7 cmd cloud/rollback rbk-r7 sh rb/run.sh "$OUT" B:intent:5 A:midway:5 B:midway:5 A:end1:5
+rbk-r8 cmd cloud/rollback rbk-r8 sh rb/run.sh "$OUT" B:end1:5 B:none:1 A:none:2 B:none:2
+rbk-r9 cmd cloud/rollback rbk-r9 sh rb/run.sh "$OUT" A:lost:2 A:forged:1 B:forged:2 A:resend:1
 m341-c cmd enable-proof-mutants m341-c uv run --frozen python probe4/mut_prove.py c
 m341-e0 cmd enable-proof-mutants m341-e0 uv run --frozen python probe4/mut_prove.py emu 0/2
 m341-e1 cmd enable-proof-mutants m341-e1 uv run --frozen python probe4/mut_prove.py emu 1/2
