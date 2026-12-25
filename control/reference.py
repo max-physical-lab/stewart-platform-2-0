@@ -268,9 +268,10 @@ def _one(
         (6 * u2 - 6 * u, 3 * u2 - 4 * u + 1, -6 * u2 + 6 * u, 3 * u2 - 2 * u),
         (12 * u - 6, 6 * u - 4, -12 * u + 6, 6 * u - 2),
     )
-    return tuple(
-        np.array([mix(*coef, j) for j in (0, 1)]) / s for coef, s in zip(cs, (1.0, GRID_S, GRID_S**2), strict=True)
-    )
+    r = np.array([mix(*cs[0], j) for j in (0, 1)])
+    v = np.array([mix(*cs[1], j) for j in (0, 1)]) / GRID_S
+    a = np.array([mix(*cs[2], j) for j in (0, 1)]) / GRID_S**2
+    return r, v, a
 
 
 def _later(terms: Iterable[tuple[int, float, float]], lap: float, by: float) -> Terms:
