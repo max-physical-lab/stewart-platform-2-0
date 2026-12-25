@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...............F.............................                            [100%]
+=================================== FAILURES ===================================
+_____________ test_a_ball_that_only_turns_round_does_not_lie[6.0] ______________
+
+drag = 6.0
+
+    @pytest.mark.parametrize("drag", [0.0, 6.0])
+    def test_a_ball_that_only_turns_round_does_not_lie(drag):
+        """One that rolls almost freely is slow for a moment at each end of its swing: held there, the plate would let it go."""
+        b = Ball(p=(8.0, 0.0), drag=drag)
+        lies = []
+        b.run(4.0, lambda t: -25.0 * b.p, lambda s: lies.append(s["lies"]))
+>       assert not any(lies[800:])
+E       assert not True
+E        +  where True = any([False, False, False, False, False, False, ...])
+
+tests/test_ballfilter.py:174: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ballfilter.py::test_a_ball_that_only_turns_round_does_not_lie[6.0]
+1 failed, 44 passed in 22.58s

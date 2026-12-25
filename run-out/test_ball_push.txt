@@ -1,0 +1,39 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......................................F.....F.                           [100%]
+=================================== FAILURES ===================================
+___ test_a_ball_that_nothing_holds_is_kept_at_its_place_on_a_base_that_leans ___
+
+    def test_a_ball_that_nothing_holds_is_kept_at_its_place_on_a_base_that_leans():
+        """A golf ball: left alone, as a tennis ball that has come to rest is, it would roll off."""
+        path, _, _ = _run(6.0, lambda t: LEAN * _dir(30), start=(40.0, 0.0), roll=4.0)
+>       assert np.hypot(*path[-2400:].T).max() < 3.0
+E       AssertionError: assert np.float64(3.5402977782132705) < 3.0
+E        +  where np.float64(3.5402977782132705) = <built-in method max of numpy.ndarray object at 0x7fbafd941ef0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7fbafd941ef0> = array([2.71182821, 2.70798032, 2.70399328, ..., 2.07865621, 2.06323613,\n       2.04772311], shape=(2400,)).max
+E        +      where array([2.71182821, 2.70798032, 2.70399328, ..., 2.07865621, 2.06323613,\n       2.04772311], shape=(2400,)) = <ufunc 'hypot'>(*array([[-2.69334243, -2.68950534, -2.68552997, ...,  2.07862208,\n         2.06319628,  2.04767702],\n       [ 0.31609942,  0.31578222,  0.31544954, ...,  0.01191155,\n         0.01282349,  0.01373878]], shape=(2, 2400)))
+E        +        where <ufunc 'hypot'> = np.hypot
+E        +        and   array([[-2.69334243, -2.68950534, -2.68552997, ...,  2.07862208,\n         2.06319628,  2.04767702],\n       [ 0.31609942,  0.31578222,  0.31544954, ...,  0.01191155,\n         0.01282349,  0.01373878]], shape=(2, 2400)) = array([[-2.69334243,  0.31609942],\n       [-2.68950534,  0.31578222],\n       [-2.68552997,  0.31544954],\n       ...,\n       [ 2.07862208,  0.01191155],\n       [ 2.06319628,  0.01282349],\n       [ 2.04767702,  0.01373878]], shape=(2400, 2)).T
+
+tests/test_ball_push.py:148: AssertionError
+___________ test_a_target_moved_by_five_millimetres_is_gone_to[golf] ___________
+
+roll = 4.0, off = 1.0
+
+    @pytest.mark.parametrize("roll, off", [(ROLL, 9.5), (4.0, 1.0)], ids=["tennis", "golf"])
+    def test_a_target_moved_by_five_millimetres_is_gone_to(roll, off):
+        """A ball that friction holds may lie as far off as after any move; at rest or while it is being led."""
+        moves = ((0.5, 5.0), (2.5, 10.0), (4.5, 15.0), (6.5, 60.0), (6.6, 65.0), (6.8, 70.0), (9.0, 75.0))
+        path, _, _ = _run(11.0, targets=tuple((t, x * _dir(200)) for t, x in moves), roll=roll)
+        for t, x in ((2.5, 5.0), (4.5, 10.0), (6.5, 15.0), (9.0, 70.0), (11.0, 75.0)):
+>           assert math.dist(path[round(t / DT) - 1], x * _dir(200)) < off, t
+E           AssertionError: 2.5
+E           assert 1.386810574622307 < 1.0
+E            +  where 1.386810574622307 = <built-in function dist>(array([-6.00957577, -2.16201569]), (5.0 * array([-0.93969262, -0.34202014])))
+E            +    where <built-in function dist> = math.dist
+E            +    and   array([-0.93969262, -0.34202014]) = _dir(200)
+
+tests/test_ball_push.py:178: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ball_push.py::test_a_ball_that_nothing_holds_is_kept_at_its_place_on_a_base_that_leans
+FAILED tests/test_ball_push.py::test_a_target_moved_by_five_millimetres_is_gone_to[golf]
+2 failed, 44 passed in 32.17s

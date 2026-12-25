@@ -1,0 +1,71 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.............FFF                                                         [100%]
+=================================== FAILURES ===================================
+____ test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.0] ____
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+lost = 0.0
+
+    @pytest.mark.parametrize("lost", [0.0, 0.7, 1.0])
+    def test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost(rig_json, lost):
+        s, rnd = Held(rig_json), random.Random(1)
+        s.run(0.1)
+        s.d.tape = False
+        far = []
+        for _ in range(round(4.0 / (STRIDE * P))):
+            s.d.telemetry = rnd.random() >= lost
+            s.run(STRIDE * P)
+            far.append(float(np.hypot(*s.x)))
+>       assert max(far) < 80 and max(far[100:]) < 1
+E       assert (72.03259351101507 < 80 and 3.3941362463054676 < 1)
+E        +  where 72.03259351101507 = max([72.03259351101507, 71.88939985141909, 71.62507600830001, 71.19623449916428, 70.5603666024903, 69.68214003282395, ...])
+E        +  and   3.3941362463054676 = max([0.8457402268306522, 0.9647509516820574, 1.067190841954432, 1.151299539000632, 1.2155826085134456, 1.2589407710841223, ...])
+
+tests/test_balance_heard.py:259: AssertionError
+____ test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.7] ____
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+lost = 0.7
+
+    @pytest.mark.parametrize("lost", [0.0, 0.7, 1.0])
+    def test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost(rig_json, lost):
+        s, rnd = Held(rig_json), random.Random(1)
+        s.run(0.1)
+        s.d.tape = False
+        far = []
+        for _ in range(round(4.0 / (STRIDE * P))):
+            s.d.telemetry = rnd.random() >= lost
+            s.run(STRIDE * P)
+            far.append(float(np.hypot(*s.x)))
+>       assert max(far) < 80 and max(far[100:]) < 1
+E       assert (72.03259351101507 < 80 and 3.4626593070438663 < 1)
+E        +  where 72.03259351101507 = max([72.03259351101507, 71.88940001296886, 71.62566259981755, 71.2008091340803, 70.57283811063158, 69.70326708898, ...])
+E        +  and   3.4626593070438663 = max([0.7967071946984191, 0.9205578919964026, 1.028563079475417, 1.1188535879659673, 1.189777316992256, 1.2400994301442916, ...])
+
+tests/test_balance_heard.py:259: AssertionError
+____ test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[1.0] ____
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+lost = 1.0
+
+    @pytest.mark.parametrize("lost", [0.0, 0.7, 1.0])
+    def test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost(rig_json, lost):
+        s, rnd = Held(rig_json), random.Random(1)
+        s.run(0.1)
+        s.d.tape = False
+        far = []
+        for _ in range(round(4.0 / (STRIDE * P))):
+            s.d.telemetry = rnd.random() >= lost
+            s.run(STRIDE * P)
+            far.append(float(np.hypot(*s.x)))
+>       assert max(far) < 80 and max(far[100:]) < 1
+E       assert (72.03259351101507 < 80 and 1.8519888748617652 < 1)
+E        +  where 72.03259351101507 = max([72.03259351101507, 71.88940001296886, 71.62568769649633, 71.20159527389416, 70.57760322846728, 69.71703325276387, ...])
+E        +  and   1.8519888748617652 = max([0.985203036694793, 1.1781514785740808, 1.3514442315770032, 1.50225255073584, 1.6281257116352523, 1.7272477307914125, ...])
+
+tests/test_balance_heard.py:259: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.0]
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.7]
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[1.0]
+3 failed, 13 passed in 2.12s

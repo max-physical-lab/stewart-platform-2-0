@@ -1,0 +1,14 @@
+test_balancer rc=0 26 passed in 6.79s
+test_kfkernel rc=0 16 passed in 21.18s
+test_ballfilter rc=1 1 failed, 44 passed in 22.58s
+test_balance_heard rc=1 3 failed, 13 passed in 2.12s
+test_private_reach_ratchet rc=0 1 passed in 2.61s
+test_held_ball rc=0 3 passed in 19.31s
+test_ball_push rc=1 2 failed, 44 passed in 32.17s
+test_repo_rules rc=0 23 passed in 6.81s
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.0]
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.7]
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[1.0]
+FAILED tests/test_ball_push.py::test_a_ball_that_nothing_holds_is_kept_at_its_place_on_a_base_that_leans
+FAILED tests/test_ball_push.py::test_a_target_moved_by_five_millimetres_is_gone_to[golf]
+FAILED tests/test_ballfilter.py::test_a_ball_that_only_turns_round_does_not_lie[6.0]
