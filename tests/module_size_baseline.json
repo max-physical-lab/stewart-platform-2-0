@@ -12,7 +12,7 @@
  "rtcore/crates/sp2-daemon/src/rt_loop.rs": 1784,
  "rtcore/crates/sp2-daemon/src/serial_handshake.rs": 715,
  "rtcore/crates/sp2-daemon/src/serial_io.rs": 1390,
- "tests/test_imu_stream_share.py": 440,
+ "tests/test_imu_stream_share.py": 413,
  "tests/test_rezero.py": 402,
  "tests/test_rtclient_e2e.py": 981,
  "tests/test_visioncal.py": 402
