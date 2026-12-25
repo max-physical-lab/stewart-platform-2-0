@@ -109,8 +109,8 @@ def test_reallive_exposes_grouped_state_with_compatible_properties():
 
     live.port.serial_token = "t1"
     assert live.port.serial_token == "t1"
-    live.trials.sig = "sig-x"
-    assert live.trials.sig == "sig-x"
+    live.trials.mark = 7
+    assert live.trials.mark == 7
     live.recs.saving.add("run-1")
     assert "run-1" in live.recs.saving
 

@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
 from typing import Any
 
 import numpy as np
@@ -24,7 +23,7 @@ from control.balltests import Program
 from host.base import balljudge, tracking
 from host.cal.calfile import Check
 
-from .ladder import S2_BALL_MM, STAGES, CheckEntry, Evidence, Summary
+from .ladder import S2_BALL_MM, STAGES, Summary
 
 TRIAL_MAX_S = 120.0
 
@@ -190,7 +189,7 @@ class Meter:
         worst = math.inf if self.bad else self.dev
         half = tracking.ball_score(
             self.off, self.trial.secs, S2_BALL_MM, start=self.trial.secs / 2
-        )  # (the ladder judges the second half)
+        )  # (its checks judge the second half)
         return {
             "ended": ended,
             "secs": self.trial.secs,
@@ -209,35 +208,3 @@ def verdict(stage: str, summary: Summary) -> tuple[bool, list[Check]]:
     """(passed, the checks): passed when every check of the stage holds."""
     checks = STAGES[stage].checks(summary)
     return all(c.ok for c in checks), checks
-
-
-def judge(
-    trial: Trial,
-    summary: Summary,
-    *,
-    machine: str,
-    sig: str,
-    run: str | None = None,
-    rig_sha: str | None = None,
-    git: str | None = None,
-    at: datetime | None = None,
-) -> Evidence:
-    """The evidence of a finished trial: what the ladder keeps (host/safety/ladder.py Ladder.add), passed or not."""
-    ok, checks = verdict(trial.stage, summary)
-    when = (at or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    entries: list[CheckEntry] = [{"name": c.name, "value": c.value, "limit": c.limit, "ok": c.ok} for c in checks]
-    return Evidence(
-        stage=trial.stage,
-        mode=trial.mode,
-        machine=machine,
-        scale=trial.scale,
-        secs=trial.secs,
-        ended=summary["ended"],
-        ok=ok and summary["ended"] == "done",
-        checks=entries,
-        sig=sig,
-        at=when,
-        run=run,
-        rig_sha=rig_sha,
-        git=git,
-    )

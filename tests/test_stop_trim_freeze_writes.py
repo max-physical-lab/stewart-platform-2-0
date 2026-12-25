@@ -116,7 +116,7 @@ def test_a_start_trial_that_fails_keeps_the_freeze_it_had_and_creates_none(rig_j
         live = _real(h)  # its ready gate raises
         p = Plan(Request("balance", 1.0, 1.0, None, "home"), "S1", 1.0)
         with pytest.raises(RuntimeError):
-            reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
+            reallive.RealLive.start_trial(cast(Any, live), "page", p, None, None)
         assert h.trim_frozen is before, f"a failed start changed the freeze (it was {before})"
 
 
