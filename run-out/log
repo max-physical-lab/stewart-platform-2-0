@@ -1,0 +1,29 @@
+W=/home/user/stewart-platform-2-0 D=/tmp/tmp.SawrUk4hDG
+/tmp/tmp.SawrUk4hDG
+conftest.py
+pyproject.toml
+tests/test_stop_rule.py
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+PY=/home/user/stewart-platform-2-0/.venv/bin/python3
+tests/test_stop_rule.py::test_every_command_of_the_hub_has_a_row_or_a_reason
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[power.enable]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[power.clear]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[power.motor]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[move]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[park]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[mode]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[target]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[stream]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[script]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.restore]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.current]
+tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.current, a trial]
+
+20 tests collected in 7.02s
