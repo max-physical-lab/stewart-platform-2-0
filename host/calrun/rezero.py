@@ -469,7 +469,7 @@ def settle_for_zero(session) -> None:
     if m.status().state == "on":
         try:
             m.power("stop")
-        except (ValueError, LinkError):  # (somebody stopped it a moment ago: the status read here was older)
+        except ValueError:  # (somebody stopped it a moment ago: the status read here was older)
             pass
         for _ in range(100):
             session.clock.sleep(0.02)
