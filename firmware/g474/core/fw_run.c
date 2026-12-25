@@ -55,7 +55,6 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
         l->q = l->t_read = NAN;
         l->q_ref = l->q_pre = NAN;
         l->heard = -INFINITY;
-        l->ping_next = NAN; /* (fw_ping.c schedules it when the leg is first silent) */
         l->up_heard = l->up_en = NAN; /* no power-up waited for (fw_supply) */
         l->up_by = -INFINITY;
         l->fz_t = l->fz_c = NAN; /* no follow window yet (fw_reads.c follow_check) */
