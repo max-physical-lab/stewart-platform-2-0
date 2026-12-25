@@ -192,7 +192,7 @@ def test_adopted_session_cannot_start_recovery_on_old_session_row(monkeypatch, t
 
     monkeypatch.setattr(threading.Thread, "start", lambda self: None)
     v.coverage_row(row(99.9), old)
-    machine = resting_machine(zeros_unverified="unverified", zeros_injected=None)
+    machine = resting_machine(zeros_unverified="unverified")
     new = session_stub(host=host_stub(), machine=machine)
     now[0] = 100.1
     live.adopt(new, live.spec)

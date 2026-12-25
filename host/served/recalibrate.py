@@ -189,8 +189,6 @@ class Recalibrate:
                 self._near = bool(got["near"])
                 return
             why = str((vc.check or {}).get("msg") if got.get("ok") else got.get("msg"))
-        if self._session.machine.zeros_injected is not None:
-            raise _End("failed", why)
         stream = vc.snapshot()["stream"]
         raise _End("no_camera" if stream is None or stream["error"] else "no_view", why)
 

@@ -24,8 +24,7 @@ if TYPE_CHECKING:
 from host.base.rigdata import PLATFORM
 from host.cal.calstore import CalStore
 from host.safety.ladder import FIRST_SCALE, Ladder, scale_ok, signature, stage_of
-from host.machine.machine import zeros_refusal
-from host.rules.zeros import DOUBT, INJECTED, REMEDIES
+from host.rules.zeros import DOUBT, REMEDIES
 from host.machine.timing import BUILT, FILES, FIRMWARE
 from source.assetsfresh import delivery_check
 from host.base.linkvocab import Status
@@ -116,7 +115,6 @@ class ZerosHolderLike(Protocol):
     """The machine's zeros refusal: the flags Enable reads (host/rtclient/machine.py power), None when the zeros are trusted."""
 
     zeros_unverified: str | None
-    zeros_injected: str | None
 
     @property
     def lost(self) -> str | None: ...
@@ -155,9 +153,6 @@ class Snapshot:
     zeros: str | None = (
         None  # the machine's zeros refusal (host/rules/zeros.py), the same text Enable gives; None: trusted
     )
-    zeros_kind: str | None = (
-        None  # the kind of that refusal (zeros.DOUBT | zeros.INJECTED): its remedy is the zeros blocker's hint
-    )
     sig: str = "none"  # the calibration signature the ladder's evidence must match (host/safety/ladder.py signature)
     ladder: Ladder | None = None
     delivery: str | None = (
@@ -174,11 +169,11 @@ def _missing(code: str, why: str | None = None) -> Missing:
 
 
 def _zeros_blocker(snap: Snapshot) -> list[Missing]:
-    """The zeros refusal as the mode's first blocker when the zeros are doubted (its hint: its kind's remedy command); none when trusted."""
+    """The zeros refusal as the mode's first blocker when the zeros are doubted (its hint: the remedy command); none when trusted."""
     if snap.zeros is None:
         return []
     out = _missing("zeros", snap.zeros)
-    out["hint"] = REMEDIES[snap.zeros_kind or DOUBT][1]
+    out["hint"] = REMEDIES[DOUBT][1]
     return [out]
 
 
@@ -189,11 +184,6 @@ def _power_why(snap: Snapshot) -> str:
         if snap.motor == "off"
         else f"the machine is {snap.power}: Enable it first"
     )
-
-
-def zeros_kind_of(unverified: str | None, injected: str | None) -> str | None:
-    """The kind of the zeros refusal the machine shows (a real doubt first, as zeros_refusal): DOUBT or INJECTED; None when trusted."""
-    return DOUBT if unverified is not None else INJECTED if injected is not None else None
 
 
 def _rank(stage: str | None) -> int:
@@ -310,10 +300,7 @@ def _session_snapshot(snap: Snapshot, s: SessionLike) -> Snapshot:
         tilt_cap=cap,
         tilt_why=why,
         zero=zero_fact(doc),
-        zeros=zeros_refusal(
-            s.machine.zeros_unverified, s.machine.zeros_injected
-        ),  # (what Enable reads: one source for the refusal and this report)
-        zeros_kind=zeros_kind_of(s.machine.zeros_unverified, s.machine.zeros_injected),
+        zeros=s.machine.zeros_unverified,
         sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")),
     )
 

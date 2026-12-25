@@ -188,7 +188,6 @@ class RtMachine:
     enable_check: Callable[[], None] | None = None
     hold_enable: str | None = None
     zeros_unverified: str | None = None
-    zeros_injected: str | None = None
     turns_proven: bool = (
         False  # in memory only (a hub restart clears it): the camera's whole-turn proof (host/rules/zeros.py)
     )

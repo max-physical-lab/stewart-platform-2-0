@@ -26,7 +26,6 @@ def test_frame_host_carries_the_zeros_state(tmp_path, monkeypatch):
             "next": "cal recalibrate",
             "unverified": True,
             "reason": "zeros rev 3 unverified: a still is needed",
-            "injected": False,
             "legs": [],  # this reason names none
         }
         assert realframe.frame(live)["host"]["zeros"] == unconfirmed
@@ -41,7 +40,6 @@ def test_frame_host_carries_the_zeros_state(tmp_path, monkeypatch):
             "next": None,
             "unverified": False,
             "reason": None,
-            "injected": False,
             "legs": [],
         }
     finally:

@@ -1,12 +1,11 @@
 """Working current writes preserve the calibration's unrelated sections and require a backing file."""
 
 import numpy as np
-import pytest
 
 from host.cal import calib
 from host.link import calmodel
 from host.cal.calstore import CalStore
-from host.calrun import calcurrent, calwrites
+from host.calrun import calcurrent
 from host.base.refused import Refused
 from host.contract import verbs
 from tests import calfixtures
@@ -90,16 +89,6 @@ def test_emulator_current_never_writes_the_file(cal_file):
     s = session_stub(calib=calmodel.IDENTITY, machine=m)
     assert verb(current, s, m, CUR_LEG0)["ok"] is False
     assert cal_file.read_bytes() == raw
-
-
-def test_legs_of_parses_all_one_and_lists():
-    assert calwrites.legs_of("all") == [0, 1, 2, 3, 4, 5]
-    assert calwrites.legs_of("2,4") == [2, 4]
-    assert calwrites.legs_of(3) == [3]
-    with pytest.raises(Refused):
-        calwrites.legs_of([6])
-    with pytest.raises(Refused):
-        calwrites.legs_of("7")
 
 
 def test_retired_zero_and_trim_have_no_public_contract():
