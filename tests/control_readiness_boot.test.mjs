@@ -1,25 +1,23 @@
-// The page's readiness routing, tested on the functions the real pages call: readinessRouter (web/control/earlyready.js, start.js),
-// adoptHello and newer (modebar.js, web/control/main.js), lockModes and the gate (web/control/gate/gate.js). Balance must unlock with no reload when the
-// host's push came in the boot window, and a stale session's push must not replay. The wiring of the pages to these functions is
-// pinned by reading their source (a page with side effects is not imported here), as tests/control_bus.test.mjs does.
+// What the line brings reaches the page (start.js). First the readiness routing on the functions the page calls: readinessRouter
+// (web/control/earlyready.js), adoptHello and newer (modebar.js), lockModes and the gate (web/control/gate/gate.js): Balance must unlock with
+// no reload when the host's push came in the boot window, and a stale session's push must not replay. Then start.js itself, run on the real
+// line and the real page.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parse } from 'acorn';
-import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import test, { mock } from 'node:test';
+import { importsOf } from './control_window_api.mjs'; // first: it installs the DOM the page's modules read at load
+import { FIRST, makeApp, RIG } from './control_window_env.mjs';
+import { FakeSocket, sockets } from './control_fakes.mjs';
 import { readinessRouter } from '../web/control/earlyready.js';
 import { adoptHello, lockModes, newer } from '../web/control/modebar.js';
 import { createGate } from '../web/control/gate/gate.js';
 import { rowOf } from '../web/control/verbmsg.js';
-import { OPTS } from './control_golden_code.mjs';
-
-import { useVerbRows } from './control_rows.mjs'; // the page's rows (a platform page: the mode row is on it)
+import { useVerbRows, VERB_ROWS } from './control_rows.mjs'; // the page's rows (a platform page: the mode row is on it)
 useVerbRows();
 
 const OFF = 'Enable first';
 const helloOff = { readiness: { rev: 1, modes: { balance: { ok: false, missing: [{ code: 'power', why: OFF }] } } } };
 const pushedOn = { rev: 2, modes: { balance: { ok: true, missing: [] } } };
-const src = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
 // the page's panels as web/control/main.js drives them: its `ready` variable, set by hello (adoptHello) and by a push (newer)
 function panels() {
@@ -88,138 +86,64 @@ test('after a reconnect a hello with a lower rev replaces the stale document (ad
   assert.equal(newer(stale, helloOff.readiness).rev, 9, 'the hazard: newer would keep rev 9, so the hello must adopt');
 });
 
-// ---- the page wiring, by AST (acorn, parsed with the golden table's OPTS). A pin is a DIRECT statement of the named function's body.
-// Accepted forms: a call written on its name (`readiness.hello()`, `readiness?.hello()`, `ui.hello(hello)`); the makeLink options as an
-// object literal in the one `link` declaration; onHello / onReadiness / main's modes hello as a function: an arrow with an expression
-// body, an arrow or a `function` expression with a block body. Not counted: a comment, a string, a function never called, an
-// `if (false)`, anything after a return/throw/break/continue or after a literal `if (true)` that exits, a second makeLink, a call
-// inside a try (a `try { readiness.hello(); } catch {}` swallows the failure, so it is no wiring). An alias (`const r = readiness`) is
-// not followed: write the call on its name. A nested re-declaration of readiness, ui, ready or link inside start() or build() (a
-// shadowing) makes the wiring unreadable and fails the pin. Deliberate evasion beyond these rules is out of scope: the pins guard
-// against accidental loss of wiring, not against a reader writing declarations to fool them.
-const RUNS_OUT = new Set(['ReturnStatement', 'ThrowStatement', 'BreakStatement', 'ContinueStatement']);
-const NAMES = new Set(['readiness', 'ui', 'store', 'link']);
-const parseText = (text) => parse(text, OPTS);
-const fnNamed = (ast, name) => ast.body.find((n) => n.type === 'FunctionDeclaration' && n.id?.name === name)
-  ?? ast.body.flatMap((n) => (n.type === 'ExportNamedDeclaration' && n.declaration ? [n.declaration] : []))
-    .find((n) => n.type === 'FunctionDeclaration' && n.id?.name === name);
-// the dotted callee text of a call (`readiness.hello`, `ui.hello`, `bus.add`), through an optional chain; null for anything else
-const callee = (node) => {
-  const call = node?.type === 'ChainExpression' ? node.expression : node;
-  if (call?.type !== 'CallExpression') return null;
-  const dotted = (c) => (c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed ? dottedOf(c) : null);
-  const dottedOf = (c) => { const o = dotted(c.object); return o && `${o}.${c.property.name}`; };
-  return dotted(call.callee);
-};
-const stmtCall = (s) => (s?.type === 'ExpressionStatement' ? callee(s.expression) : null);
-const propOf = (obj, key) => obj?.properties?.find((p) => p.type === 'Property' && (p.key.name ?? p.key.value) === key)?.value;
-// a statement that ends its block's run: return, throw, break, continue, or a literal `if (true)` whose branch does
-const exits = (s) => RUNS_OUT.has(s.type)
-  || (s.type === 'IfStatement' && s.test.type === 'Literal' && s.test.value === true && exits(s.consequent))
-  || (s.type === 'BlockStatement' && s.body.some(exits));
-// the statements of a block that run: those before its first exit
-const direct = (block) => {
-  const i = block.body.findIndex(exits);
-  return i < 0 ? block.body : block.body.slice(0, i);
-};
-// the statements of a function value that run: a block body (arrow or function expression) by direct(); an arrow's expression body as
-// one expression statement; anything else (an identifier, a missing function) runs nothing
-const fnStmts = (fn) => {
-  if (fn?.type === 'ArrowFunctionExpression' && fn.body.type !== 'BlockStatement') return [{ type: 'ExpressionStatement', expression: fn.body }];
-  return (fn?.type === 'ArrowFunctionExpression' || fn?.type === 'FunctionExpression') && fn.body.type === 'BlockStatement' ? direct(fn.body) : [];
-};
-// visit every node under node (a dead branch included: the callers ask for what is anywhere, a second makeLink is a second wiring)
-function each(node, visit) {
-  visit(node);
-  for (const v of Object.values(node)) for (const c of Array.isArray(v) ? v : [v]) if (c && typeof c.type === 'string') each(c, visit);
+// start.js, run with the real page (page.js build) and the real line on a fake socket; only the 3D model, which needs WebGL, is handed in
+async function starter(boot) {
+  const src = readFileSync(new URL('../web/control/start.js', import.meta.url), 'utf8');
+  const names = { ...(await importsOf(src)), boot };
+  const text = src.slice(src.indexOf('export async function start(')).replace('export ', '');
+  return new Function(...Object.keys(names), `${text}\nreturn start;`)(...Object.values(names));
 }
-const callsNamed = (node, name) => {
-  const found = [];
-  each(node, (n) => { if (n.type === 'CallExpression' && callee(n) === name) found.push(n); });
-  return found;
+const ready = (rev, missing = null) => ({ rev, modes: { idle: { ok: true, missing: [] }, balance: { ok: !missing, missing: missing ? [{ code: missing }] : [] } } });
+const hello = (readiness) => ({ ...FIRST, type: 'hello', you: 1, power: 'on', verbs: VERB_ROWS, readiness,
+  modes: ['idle', 'balance'].map((name) => ({ name, label: name, summary: name, group: 'Auto' })) });
+const push = (readiness) => ({ type: 'readiness', ...readiness });
+// why the control waits (its title), or null while it takes a press
+const waits = (sel) => {
+  const b = document.body.querySelector(sel);
+  assert.ok(b, `${sel} is on the page`);
+  return b.getAttribute('aria-disabled') === 'true' ? b.title : null;
 };
-// true when one of the four names is declared (const, let, var, a parameter) more than once under node: a shadowing
-const shadowed = (node) => {
-  const seen = new Map();
-  const note = (name) => { if (NAMES.has(name)) seen.set(name, (seen.get(name) ?? 0) + 1); };
-  each(node, (n) => {
-    if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier') note(n.id.name);
-    if (/Function/.test(n.type)) for (const p of n.params) if (p.type === 'Identifier') note(p.name);
-  });
-  return [...seen.values()].some((k) => k > 1);
-};
+const PARK = '[data-verb="park"]', STOP = '[data-verb="power.stop"]', BALANCE = '[data-mode="balance"]';
+const alerts = () => document.body.querySelectorAll('.machine [role="alert"]').map((n) => n.textContent);
 
-// the wiring facts of start.js's text
-function startWiring(text) {
-  const start = fnNamed(parseText(text), 'start');
-  if (!start || shadowed(start)) return { hello: false, push: false, built: false };
-  const body = direct(start.body);
-  const makes = callsNamed(start, 'makeLink');
-  const decl = body.find((s) => s.type === 'VariableDeclaration' && s.declarations.some((d) => d.id.name === 'link'));
-  const init = decl?.declarations.find((d) => d.id.name === 'link').init;
-  const opts = makes.length === 1 && init === makes[0] ? init.arguments[0] : null; // the one makeLink, and it is `link`'s
-  const i = body.findIndex((s) => stmtCall(s) === 'ui.hello');
-  return {
-    hello: fnStmts(propOf(opts, 'onHello')).some((s) => stmtCall(s) === 'readiness.hello'),
-    push: fnStmts(propOf(opts, 'onReadiness')).some((s) => stmtCall(s) === 'readiness.push'),
-    built: i >= 0 && stmtCall(body[i + 1]) === 'readiness.built',
-  };
-}
-// the modes hello of web/control/page.js's build(): the adoption is a running statement of the handler
-function mainWiring(text) {
-  const build = fnNamed(parseText(text), 'build');
-  if (!build || shadowed(build)) return false;
-  // the windows' steps (web/control/main.js `const steps`): the modes' hello is its fn (the order and stage are web/control/window/registry.js BUS)
-  const steps = direct(build.body).find((s) => s.type === 'VariableDeclaration' && s.declarations[0]?.id?.name === 'steps');
-  const handler = propOf(propOf(steps?.declarations[0].init, 'modes'), 'hello');
-  // store.setReady(adoptHello(m)): the page's shared state holds the readiness (web/control/state/pageState.js)
-  return fnStmts(handler).some((s) => s.type === 'ExpressionStatement' && s.expression.type === 'CallExpression'
-    && s.expression.callee.property?.name === 'setReady' && callee(s.expression.arguments[0]) === 'adoptHello');
-}
+test('start.js: the pushes of the boot window, a refusal, a lost line and its return all reach the page', async () => {
+  const { build } = await import('../web/control/page.js');
+  let loaded = (_app) => {};
+  const start = await starter(() => new Promise((r) => { loaded = r; }));
+  globalThis.WebSocket = FakeSocket;
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  try {
+    const up = start(build);
+    await new Promise(setImmediate); // (the kept hub is settled, then the line dials)
+    const line = () => sockets.at(-1);
+    const redialled = () => { line().onclose(); mock.timers.tick(1000); line().open(); };
+    line().open();
+    line().say(hello(ready(1, 'power')));
+    line().say(push(ready(9, 'lease'))); // the first session's
+    redialled();
+    line().say(hello(ready(1, 'power')));
+    line().say(push(ready(2))); // the second session's, while the model still loads
+    loaded(makeApp(RIG));
+    await up;
+    assert.equal(waits(BALANCE), null, 'the newest push of this session is applied: not its hello\'s word, nor the first session\'s');
+    assert.equal(waits(PARK), null);
 
-test('wiring (start.js): onHello calls readiness.hello(), onReadiness pushes, readiness.built(ui) follows ui.hello(hello)', () => {
-  const w = startWiring(src('../web/control/start.js'));
-  assert.deepEqual(w, { hello: true, push: true, built: true });
-});
+    line().say(push(ready(9, 'lease')));
+    assert.equal(waits(BALANCE), 'Someone else has control', 'a push with the panels up');
+    line().say({ type: 'refused', re: 'park', action: null, message: 'the host\'s own words' });
+    assert.ok(alerts().includes('Couldn\'t park'), `the refused press is said: ${JSON.stringify(alerts())}`);
 
-test('wiring (main.js): the modes hello adopts the document (adoptHello), as a running statement of its handler', () => {
-  assert.ok(mainWiring(src('../web/control/page.js')));
-  assert.doesNotMatch(src('../web/control/page.js'), /ready = newer\(ready, m\.readiness\)/, 'a hello is never merged with newer');
-});
+    line().onclose();
+    assert.ok(alerts().includes('Reconnecting…'), `the lost line is said: ${JSON.stringify(alerts())}`);
+    assert.equal(waits(PARK), 'Not connected');
+    assert.equal(waits(STOP), null, 'a stop is never locked');
 
-// the accepted forms: legitimate code the pins must not reject (block bodies, function expressions, a call on the optional chain)
-const ACCEPTED = "export async function start(build) { const link = makeLink({ onHello: function (h) { readiness?.hello(); }, onReadiness: (r) => { readiness.push(r); } }); ui.hello(hello); readiness.built(ui); }";
-test('accepted forms: a block-body onReadiness, a function-expression onHello and an optional call are wiring', () => {
-  assert.deepEqual(startWiring(ACCEPTED), { hello: true, push: true, built: true });
-  const main = "export async function build() { const steps = { modes: { hello: function (m) { modes = modeNames(m); store.setReady(adoptHello(m)); } } }; }";
-  assert.ok(mainWiring(main));
-});
-
-// the traps: each reads as a wiring to a text search and is not one. Every one must come back with a missing wiring from the AST check.
-const TRAPS = {
-  'commented out': "export async function start(build) { const link = makeLink({ onHello: (h) => { // readiness.hello();\n }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); /* readiness.built(ui); */ }",
-  'in an if (false)': "export async function start(build) { const link = makeLink({ onHello: (h) => { if (false) { readiness.hello(); } }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); if (false) { readiness.built(ui); } }",
-  'in an unused function': "function unused() { readiness.hello(); readiness.built(ui); } export async function start(build) { const link = makeLink({ onHello: (h) => {}, onReadiness: (r) => {} }); ui.hello(hello); }",
-  'in a string': "export async function start(build) { const link = makeLink({ onHello: (h) => { const s = 'readiness.hello();'; }, onReadiness: (r) => { const q = 'readiness.push(r)'; } }); const t = 'ui.hello(hello); readiness.built(ui);'; }",
-  'in a template copy': "export async function start(build) { const link = makeLink({ onHello: (h) => {}, onReadiness: (r) => {} }); const t = `ui.hello(hello);\nreadiness.built(ui);`; }",
-  'in an unused object': "const unusedObj = { onHello: (h) => { readiness.hello(); }, onReadiness: (r) => readiness.push(r) }; export async function start(build) { const link = makeLink({ onHello: (h) => {}, onReadiness: (r) => {} }); ui.hello(hello); }",
-  'lazy span to an unused function': "export async function start(build) { const link = makeLink({ onHello: (h) => { function f() { readiness.hello(); } }, onReadiness: (r) => {} }); ui.hello(hello); }",
-  'after a return in the same block': "export async function start(build) { const link = makeLink({ onHello: (h) => { return; readiness.hello(); }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); readiness.built(ui); }",
-  'after a literal if (true) throw': "export async function start(build) { const link = makeLink({ onHello: (h) => { if (true) throw new Error('x'); readiness.hello(); }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); readiness.built(ui); }",
-  'inside a swallowing try': "export async function start(build) { const link = makeLink({ onHello: (h) => { try { readiness.hello(); } catch {} }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); readiness.built(ui); }",
-  'a local readiness shadowing the wiring': "export async function start(build) { const readiness = readinessRouter(); const link = makeLink({ onHello: (h) => { const readiness = { hello() {} }; readiness.hello(); }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); readiness.built(ui); }",
-};
-for (const [name, text] of Object.entries(TRAPS)) {
-  test(`the pins reject a trap: ${name}`, () => {
-    const w = startWiring(text);
-    assert.ok(!w.hello || !w.push || !w.built, `the trap reads as a full wiring: ${JSON.stringify(w)}`);
-  });
-}
-test('a second makeLink (a dummy first, the real one unwired) is no wiring at all', () => {
-  const text = "export async function start(build) { const dummy = makeLink({ onHello: (h) => { readiness.hello(); }, onReadiness: (r) => readiness.push(r) }); const link = makeLink({ onHello: (h) => {}, onReadiness: (r) => {} }); ui.hello(hello); readiness.built(ui); }";
-  assert.deepEqual(startWiring(text), { hello: false, push: false, built: true });
-});
-test('page.js: a local `store` shadowing the page state fails the pin', () => {
-  const main = "export async function build() { const store = null; const steps = { modes: { hello: (m) => { let store = 0; modes = modeNames(m); store.setReady(adoptHello(m)); } } }; }";
-  assert.equal(mainWiring(main), false);
+    mock.timers.tick(1000);
+    line().open();
+    line().say(hello(ready(1)));
+    assert.equal(waits(PARK), null, 'the line is back: the controls are, too');
+    assert.equal(waits(BALANCE), null, 'the new session\'s word, though its revision is lower');
+  } finally {
+    mock.timers.reset();
+  }
 });
