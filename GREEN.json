@@ -1,0 +1,743 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-caec1d",
+ "commit": "79fe4b84a2e524850c3e2aa62fe50d713b5fdc44",
+ "ended": 1798236675,
+ "parts": [
+  {
+   "all": "d3cbddbfa7d180c7",
+   "file": "tests/test_ident_extrinsics.py",
+   "peak": 1104,
+   "rc": 0,
+   "red": [],
+   "s": 98.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ident_extrinsics.py::test_a_rim_camera_is_found_from_a_jig_on_the_plate[0-1.0-0.5]": [
+     0.01
+    ],
+    "tests/test_ident_extrinsics.py::test_a_rim_camera_is_found_from_a_jig_on_the_plate[1-3.0-1.0]": [
+     0.01
+    ],
+    "tests/test_ident_extrinsics.py::test_a_rim_camera_is_found_from_a_jig_on_the_plate[2-5.0-2.0]": [
+     0.01
+    ],
+    "tests/test_ident_extrinsics.py::test_the_camera_is_found_in_the_sim_from_the_plate_standing_at_the_homing_poses[0-3.0-1.0-0.005]": [
+     67.63
+    ],
+    "tests/test_ident_extrinsics.py::test_the_pose_set_is_24_distinct_poses_and_the_camera_keeps_its_sensor": [
+     0.03
+    ],
+    "tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[0-1.0-0.5-0.002-pp0]": [
+     2.51
+    ],
+    "tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[1-3.0-1.0-0.005-pp1]": [
+     1.24
+    ],
+    "tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[2-5.0-2.0--0.008-pp2]": [
+     1.23
+    ],
+    "tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[3-3.0-2.0-0.01-pp3]": [
+     1.25
+    ]
+   }
+  },
+  {
+   "all": "fb410477af065f11",
+   "file": "tests/test_envelope_contract.py",
+   "peak": 1501,
+   "rc": 0,
+   "red": [],
+   "s": 51.4,
+   "shared": {
+    "hub": 33.45
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_envelope_contract.py::test_every_verb_is_accepted_in_its_envelope[cli]": [
+     4.71,
+     "hub"
+    ],
+    "tests/test_envelope_contract.py::test_every_verb_is_accepted_in_its_envelope[page]": [
+     9.78,
+     "hub"
+    ]
+   }
+  },
+  {
+   "all": "c755f9750f3c30c6",
+   "file": "tests/test_balance_sensing.py",
+   "peak": 585,
+   "rc": 0,
+   "red": [],
+   "s": 23.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_sensing.py::test_a_ball_unlike_all_round_is_seen_off_its_middle_by_the_side_it_shows": [
+     4.48
+    ],
+    "tests/test_balance_sensing.py::test_a_frame_without_a_finite_position_is_no_sighting[bad0]": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_a_frame_without_a_finite_position_is_no_sighting[bad1]": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_a_frame_without_a_finite_position_is_no_sighting[bad2]": [
+     0.04
+    ],
+    "tests/test_balance_sensing.py::test_a_gap_in_the_frames_does_not_read_as_noise": [
+     0.01
+    ],
+    "tests/test_balance_sensing.py::test_a_parked_ball_is_not_projected": [
+     0.21
+    ],
+    "tests/test_balance_sensing.py::test_a_parked_ball_is_not_seen": [
+     0.25
+    ],
+    "tests/test_balance_sensing.py::test_camera_fps_has_one_owner": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_diameter_given_its_pixel_is_the_diameter_projected_anew": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_field_edges_match_the_twin": [
+     0.17
+    ],
+    "tests/test_balance_sensing.py::test_frames_must_come_after_the_filter_and_within_its_history": [
+     0.37
+    ],
+    "tests/test_balance_sensing.py::test_late_frames_give_the_same_estimate_as_timely_ones": [
+     0.05
+    ],
+    "tests/test_balance_sensing.py::test_mounts_hide_the_ball_only_where_they_are": [
+     0.31
+    ],
+    "tests/test_balance_sensing.py::test_one_misdetected_frame_does_not_blind_the_filter[10.0]": [
+     0.01
+    ],
+    "tests/test_balance_sensing.py::test_one_misdetected_frame_does_not_blind_the_filter[100.0]": [
+     0.01
+    ],
+    "tests/test_balance_sensing.py::test_one_misdetected_frame_does_not_blind_the_filter[20.0]": [
+     0.01
+    ],
+    "tests/test_balance_sensing.py::test_open_loop_sensing_is_sharp_and_beats_the_latest_frame": [
+     8.37
+    ],
+    "tests/test_balance_sensing.py::test_project_backproject_round_trip_through_a_tilted_plate": [
+     0.01
+    ],
+    "tests/test_balance_sensing.py::test_slab_shift_matches_the_twin": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_the_blur_of_a_frame_is_noise_beyond_every_frames": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_the_filter_learns_an_unmodeled_push": [
+     0.02
+    ],
+    "tests/test_balance_sensing.py::test_the_first_frames_use_meas_mm_not_a_multiple_of_it": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_the_gain_follows_the_frames_scatter_and_never_uses_less_than_meas_mm": [
+     0.03
+    ],
+    "tests/test_balance_sensing.py::test_the_host_reads_frames_with_its_belief_of_the_plate": [
+     7.53
+    ]
+   }
+  },
+  {
+   "all": "b144cd9aa2e9d625",
+   "file": "tests/test_cmachine.py",
+   "part": true,
+   "peak": 610,
+   "rc": 0,
+   "red": [],
+   "s": 10.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_cmachine.py::test_an_injected_fault_holds_the_drives_on_and_enable_resumes_with_no_release": [
+     8.02
+    ]
+   }
+  },
+  {
+   "all": "c4c5f1a7071b5ff1",
+   "file": "tests/test_camera_hold.py",
+   "peak": 313,
+   "rc": 0,
+   "red": [],
+   "s": 7.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camera_hold.py::test_a_camd_that_goes_while_held_is_the_cameras_fault": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_camera_that_is_always_open_is_held_for_nothing": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_a_closed_session_keeps_no_look_and_no_subscription": [
+     0.02
+    ],
+    "tests/test_camera_hold.py::test_a_hold_is_released_once_however_many_ends_say_so": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_hold_that_ends_the_trial_releases_the_camera": [
+     0.62
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[None]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first1]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first2]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_the_last_one_lets_go_gets_a_camera": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_lazy_sensor_holds_no_subscription_at_rest": [
+     0.15
+    ],
+    "tests/test_camera_hold.py::test_a_release_while_it_opens_leaves_nothing_open": [
+     0.42
+    ],
+    "tests/test_camera_hold.py::test_a_stopped_sensor_is_not_opened_again": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_acquire_does_not_wait_for_camd": [
+     0.41
+    ],
+    "tests/test_camera_hold.py::test_acquire_opens_it_and_release_closes_it_and_again": [
+     0.02
+    ],
+    "tests/test_camera_hold.py::test_an_open_that_fails_says_why_and_is_no_fault": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_camd_sees_a_subscriber_leave_at_once_with_nothing_on_the_line": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_the_readiness_sees_idle_opening_and_live": [
+     0.41
+    ],
+    "tests/test_camera_hold.py::test_the_ready_wait_covers_camds_answer_and_a_first_frame": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_the_subscription_lasts_until_the_last_holder_lets_go": [
+     0.12
+    ],
+    "tests/test_camera_hold.py::test_wait_ready_says_why_it_is_not": [
+     0.11
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 1091,
+   "rc": 0,
+   "red": [],
+   "s": 196.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False]": [
+     57.03
+    ]
+   }
+  },
+  {
+   "all": "08a6817504a5a2df",
+   "file": "tests/test_dynamics_fresh.py",
+   "peak": 299,
+   "rc": 0,
+   "red": [],
+   "s": 5.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_dynamics_fresh.py::test_a_copy_costs_a_copy": [
+     0.06
+    ],
+    "tests/test_dynamics_fresh.py::test_a_copy_is_a_new_model_bit_for_bit_with_its_own_branch": [
+     3.44
+    ]
+   }
+  },
+  {
+   "all": "3de3cfa37f1e1c5a",
+   "file": "tests/control_layout.test.mjs",
+   "peak": 96,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_layout.test.mjs::1 snap: a view edge, beside another window with the gap, edges aligned; nothing out of reach": [
+     0
+    ],
+    "tests/control_layout.test.mjs::10 end labels: at least the gap apart, in place where they can be, inside the box": [
+     0
+    ],
+    "tests/control_layout.test.mjs::11 cranks: odd legs (limits mirrored) drawn in their own sense, one pair of bands": [
+     0
+    ],
+    "tests/control_layout.test.mjs::12 time scale: the ceiling (min of kMax and the measured rtMax) only marks the track; settles on powers of two up to kMax": [
+     0
+    ],
+    "tests/control_layout.test.mjs::13 keep: a window that fits keeps its bottom M px above the view; one taller keeps its title in view": [
+     0
+    ],
+    "tests/control_layout.test.mjs::14 defaults: a left window that does not fit under the last goes into a second column beside it": [
+     0
+    ],
+    "tests/control_layout.test.mjs::15 clashes: an overlap, or a box below the bottom margin of a view it fits in": [
+     0
+    ],
+    "tests/control_layout.test.mjs::16 nearestFree: the nearest clear place inside the view, beside a window or on the grid": [
+     0
+    ],
+    "tests/control_layout.test.mjs::17 clear: an unsaved window moves off a saved one; saved windows stand; a grown window with no room fails": [
+     0.01
+    ],
+    "tests/control_layout.test.mjs::18 a column never stacks a window over a fixed card, and squeezes a scrolling one into the room left": [
+     0
+    ],
+    "tests/control_layout.test.mjs::19 aside: what a grown window covers moves to a free place, the grown one stays; apart, nothing moves": [
+     0.01
+    ],
+    "tests/control_layout.test.mjs::2 anchor: kept by the nearest corner, so a resized view keeps a window by its edges": [
+     0
+    ],
+    "tests/control_layout.test.mjs::20 aside: an overlap the user made stays; a pinned window never moves; a place another window holds is not free": [
+     0.01
+    ],
+    "tests/control_layout.test.mjs::21 aside: the larger window takes the nearest place under the pinned one, and the smaller one in that place gives way": [
+     0.01
+    ],
+    "tests/control_layout.test.mjs::3 a size step grows away from the nearest edges; KEEP px always stay in view": [
+     0
+    ],
+    "tests/control_layout.test.mjs::4 the default layout: two columns under the bar, the bottom row filling the room between": [
+     0
+    ],
+    "tests/control_layout.test.mjs::5 the view's measured top (under the bar): keep, snap, the nearest free place and the default layout respect it; no top: TOP": [
+     0
+    ],
+    "tests/control_layout.test.mjs::6 strip: tiles fill rows left to right on the bottom margin; one that does not fit wraps to the next row": [
+     0
+    ],
+    "tests/control_layout.test.mjs::7 the window: 1\u201360 s, log, continuous both ways": [
+     0
+    ],
+    "tests/control_layout.test.mjs::8 history: SPAN_MAX s kept, a time going back starts over; the window found by search": [
+     0
+    ],
+    "tests/control_layout.test.mjs::9 scale: fixed, or automatic in 1-2-5 steps that grow at once and shrink after HOLD s": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "bf2d786b524c86e7",
+   "file": "tests/control_target_controller.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_target_controller.test.mjs::1 stream, running: streamed once, this page leads afterwards": [
+     0.01
+    ],
+    "tests/control_target_controller.test.mjs::10 a slider mode: the ghost is the sliders' (null), not the host's target": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::11 a resume in Stream: a page that leads tells its target again; a held ask is made once": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::12 a resume outside Stream: a held ask is made (Move), nothing is told": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::13 a resume with nothing held and no Stream: nothing": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::14 a non-slider mode entered: its first frame adopts nothing (the host's target is the ghost's)": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::2 stream, paused: nothing sent, false, the page does not lead": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::3 a Go this page sent: it leads (sentOwn) and nothing is streamed": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::4 a slider mode entered: its first frame in that mode adopts the host's target; the next frame adopts nothing": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::5 a frame from before the host took the mode adopts nothing": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::6 another page sets a target while the sliders are the user's: the target is adopted each time it changes": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::7 this page leads (its own target): nothing of the host's is adopted": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::8 the machine is off: no adoption": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::9 a non-slider mode: the ghost draws the host's target (and its joints); no slider adopts": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "41acefad59fa4748",
+   "file": "tests/test_emu_state_dir.py",
+   "peak": 235,
+   "rc": 0,
+   "red": [],
+   "s": 2.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_state_dir.py::test_a_fresh_emulated_state_dir_is_created_and_reads_on_without_an_error": [
+     0.0
+    ],
+    "tests/test_emu_state_dir.py::test_a_real_machines_missing_state_dir_is_not_created": [
+     0.04
+    ]
+   }
+  },
+  {
+   "all": "e21134d98607250e",
+   "file": "tests/test_watch_session_swap.py",
+   "peak": 311,
+   "rc": 0,
+   "red": [],
+   "s": 3.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_watch_session_swap.py::test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why": [
+     0.0
+    ],
+    "tests/test_watch_session_swap.py::test_no_full_collection_starts_while_the_session_is_powered_and_a_lost_device_gives_the_collector_back": [
+     0.0
+    ],
+    "tests/test_watch_session_swap.py::test_the_watchdog_holds_a_finished_move_on_the_session_swapped_in_after_it_started": [
+     0.11
+    ]
+   }
+  },
+  {
+   "all": "38d8a366f0a43b45",
+   "file": "tests/eyecam.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/eyecam.test.mjs::1 a first view (nothing remembered) starts collapsed at the bottom left, not over the model": [
+     0
+    ],
+    "tests/eyecam.test.mjs::2 a remembered placement is kept as it was left: no first-view default over it": [
+     0
+    ],
+    "tests/eyecam.test.mjs::3 a defined --dock-w sets the window width (px, as the CSS length reads)": [
+     0
+    ],
+    "tests/eyecam.test.mjs::4 no --dock-w defined: the default 320 px, not NaN and not the canvas size": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3a7de8d09057f266",
+   "file": "tests/pointer.test.mjs",
+   "peak": 93,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "skipped": [],
+   "tests": {
+    "tests/pointer.test.mjs::1 a press has one owner: the highest priority of the tool gets it, the others never hear of it": [
+     0
+    ],
+    "tests/pointer.test.mjs::10 an owned press leaves the rest of the page to hear it: only the orbit is switched off": [
+     0
+    ],
+    "tests/pointer.test.mjs::11 a press nobody owns is the orbit's: not stopped, controls on; a click is a tap, a drag is not": [
+     0
+    ],
+    "tests/pointer.test.mjs::12 an owned press that only clicked is a tap too when its session says so": [
+     0
+    ],
+    "tests/pointer.test.mjs::13 the orbit is off while a session lives and on after it, however it ends": [
+     0
+    ],
+    "tests/pointer.test.mjs::14 Escape cancels the live session once; what the pointer does after is nobody's": [
+     0
+    ],
+    "tests/pointer.test.mjs::15 only the owner's pointer moves it; a second finger is the owner's, and ends it when it says so": [
+     0
+    ],
+    "tests/pointer.test.mjs::16 the tool cannot change under a live press: not by the switch, not by a key": [
+     0
+    ],
+    "tests/pointer.test.mjs::17 M and D pick the tool; a held key is borrowed and goes back, a tapped one stays; typing in a field is not a key": [
+     0.38
+    ],
+    "tests/pointer.test.mjs::18 the default follows what can be done: Move where the plate can be dragged, else Disturb; a pick the user made holds through a mode change": [
+     0
+    ],
+    "tests/pointer.test.mjs::19 hover is the tool's: the cursor comes from its owners only, and leaves when the tool or the pointer goes": [
+     0.06
+    ],
+    "tests/pointer.test.mjs::2 a higher owner that declines passes the press down; the tool decides which owners are asked at all": [
+     0
+    ],
+    "tests/pointer.test.mjs::20 remove(name) takes the named owner out: its press goes to the owner left, or to the orbit when none is left": [
+     0
+    ],
+    "tests/pointer.test.mjs::3 a throwing Escape handler does not stop a later one: the walk goes on past a broken dismissal": [
+     0
+    ],
+    "tests/pointer.test.mjs::4 the window losing the keyboard or the pointer cancels the live press and frees the orbit and the tool": [
+     0
+    ],
+    "tests/pointer.test.mjs::5 a held key lost to a blur goes back; a tapped one stays": [
+     0.38
+    ],
+    "tests/pointer.test.mjs::6 the context menu is kept away while a press is live, not otherwise": [
+     0
+    ],
+    "tests/pointer.test.mjs::7 a right or middle button mid-press neither ends it nor starts another": [
+     0
+    ],
+    "tests/pointer.test.mjs::8 a mode, power or link change mid-press moves nothing until the press ends": [
+     0
+    ],
+    "tests/pointer.test.mjs::9 M held, then D: the tool goes back to the one before M; shift or ctrl is not a tool key": [
+     0.38
+    ]
+   }
+  },
+  {
+   "all": "ecfab72a68f7eb3f",
+   "file": "tests/test_perturb.py",
+   "peak": 268,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "rig_json": 0.26
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_perturb.py::test_a_lash_sweeps_zero_baseline_draws_the_same_magnets_as_its_lash_rows": [
+     0.04
+    ],
+    "tests/test_perturb.py::test_lash_is_validated_and_lash_known_needs_a_lash": [
+     0.0
+    ],
+    "tests/test_perturb.py::test_nothing_moved_is_the_nominal_object_and_a_move_is_a_new_ball": [
+     0.0
+    ],
+    "tests/test_perturb.py::test_parse_reads_known_fields_and_refuses_the_rest": [
+     0.06
+    ],
+    "tests/test_perturb.py::test_the_hosts_camera_is_the_truths_shifted_and_tilted": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_perturb.py::test_the_truths_backlash_is_beta_on_every_drive_of_cads_legs": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "ad90c80385ba7631",
+   "file": "tests/control_stale_refusal.test.mjs",
+   "peak": 57,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_stale_refusal.test.mjs::1 each ask is stamped with its own positive sequence on the wire, and a message the page did not ask carries none": [
+     0
+    ],
+    "tests/control_stale_refusal.test.mjs::2 a late refusal of a lapsed ask does not end the ask asked again (the stale refusal of a new ask)": [
+     0
+    ],
+    "tests/control_stale_refusal.test.mjs::3 after clear() (a new session), a stale refusal of the cleared ask ends nothing": [
+     0
+    ],
+    "tests/control_stale_refusal.test.mjs::4 a refusal with no ask, or an ask the page never sent, ends nothing (the wait lapses)": [
+     0
+    ],
+    "tests/control_stale_refusal.test.mjs::5 the host fixture carries the ask it echoes (one for each refused command)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3222e1b33de31c2d",
+   "file": "tests/control_phone_tools.test.mjs",
+   "peak": 70,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_phone_tools.test.mjs::1 the tools row the fixture models is labelled as the console labels it: Drag and Disturb": [
+     0.01
+    ],
+    "tests/control_phone_tools.test.mjs::2 a tool picked from the \u22ef menu (a press on its pictogram inside the seg) shuts the menu": [
+     0
+    ],
+    "tests/control_phone_tools.test.mjs::3 a press on the tools row that is not a tool option, or outside the row, leaves the menu as it is": [
+     0
+    ],
+    "tests/control_phone_tools.test.mjs::4 a press on a button of the menu outside the tools row, or on a range in it, leaves the menu open": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "e8eb4cd75445d2d9",
+   "file": "tests/control_bus.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_bus.test.mjs::1 a frame runs its stages in order, and a stage in registration order": [
+     0
+    ],
+    "tests/control_bus.test.mjs::10 the main page registers its windows on the bus (no hand fan-out)": [
+     0
+    ],
+    "tests/control_bus.test.mjs::11 the registry declares the 24 bus registrations in the page's old order and stages": [
+     0
+    ],
+    "tests/control_bus.test.mjs::12 busFrom runs the hellos and frames in the old order (the stage, then the registration)": [
+     0
+    ],
+    "tests/control_bus.test.mjs::13 busFrom throws on a missing step, an undeclared step, an unknown stage, no stage, or a duplicate": [
+     0
+    ],
+    "tests/control_bus.test.mjs::14 a recording plays through the same steps: its frames go to the view steps only, and the live frames skip them meanwhile": [
+     0
+    ],
+    "tests/control_bus.test.mjs::2 hello and frame are two lists: a hello step never runs on a frame, and the other way round": [
+     0
+    ],
+    "tests/control_bus.test.mjs::3 the frame stages are the page order: power, lease, mode, pause, gate, refusals, world, sim, pose, ball, instruments": [
+     0
+    ],
+    "tests/control_bus.test.mjs::4 the gate runs before the refusals and the adoption, which read what it set": [
+     0
+    ],
+    "tests/control_bus.test.mjs::5 arming: the first press arms; a second of the same thing within ARM_MS completes it; a later one arms again": [
+     0
+    ],
+    "tests/control_bus.test.mjs::6 policy.notice.arm is the kit's ARM_MS (the two-press window), so a press arms for the same time on the page and in the kit": [
+     0
+    ],
+    "tests/control_bus.test.mjs::7 arming is per thing: a press of another thing arms that one instead": [
+     0
+    ],
+    "tests/control_bus.test.mjs::8 put writes a node text only when it changes": [
+     0
+    ],
+    "tests/control_bus.test.mjs::9 has is the verb lookup the page uses everywhere": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "11b28b25ee2c37c3",
+   "file": "tests/control_link_retarget.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_link_retarget.test.mjs::1 retarget drops the frames and messages the old line still held; the new line is shown as usual": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "a66aef71df67cb89",
+   "file": "tests/viewcube_geom.test.mjs",
+   "peak": 108,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/viewcube_geom.test.mjs::1 a pole click and the last keyboard step reach the same camera limit": [
+     0
+    ],
+    "tests/viewcube_geom.test.mjs::2 the CSS matrices are homogeneous: the last column is (0, 0, 0, 1), so a point keeps its w": [
+     0
+    ],
+    "tests/viewcube_geom.test.mjs::3 the arrow keys are the four unit steps: Left and Right turn in az, Up and Down go a ring": [
+     0
+    ],
+    "tests/viewcube_geom.test.mjs::4 a cell is named for the faces it leans to: the centre of a face is its name, an edge two, a corner three": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 1849,
+   "rc": 0,
+   "red": [],
+   "s": 208.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_client_records_a_script_into_an_hwc_run_file": [
+     22.13
+    ],
+    "tests/test_real_scripts.py::test_a_run_the_machine_core_did_not_follow_is_recorded_as_off_its_path": [
+     44.3
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 1978,
+   "rc": 0,
+   "red": [],
+   "s": 243.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_through_the_hub_the_level_step_stores_the_level": [
+     104.17
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
