@@ -1,6 +1,5 @@
-"""Round 18 #207/#208/#209: a Stop admitted while a re-zero runs leaves one consistent state. The re-zero holds the engine's (or runner's) lock for
-its whole round, so a Stop's hold waits for it: the zero completes (the file, the session's calibration, host.cal, zeros_unverified and the
-journal agree) and no stray hold_enable refuses Enable. A Stop admitted before the re-zero's check refuses it, and nothing moves."""
+"""#207/#208: a re-zero that fails late leaves one consistent state (the file, the session's calibration, host.cal, zeros_unverified and the journal
+agree) and no stray hold_enable that refuses Enable. What a Stop makes of one is tests/test_stop_rule.py's."""
 
 from __future__ import annotations
 
@@ -9,7 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.calrun import calwrites, rezero
+from host.calrun import rezero
 from host.cal import calib
 from host.cal.calstore import CalStore
 from host.served.stopadmission import StopAdmission, TrimFreeze
@@ -19,7 +18,6 @@ from host.base.linkvocab import Status
 from tests.machinestub import MachineStub
 
 cal_file = _cal_file_fixture
-STOP = {"type": "power", "action": "stop"}
 
 
 class _Machine(MachineStub):
@@ -30,15 +28,12 @@ class _Machine(MachineStub):
         self.zeros_unverified = None
         self.origins: list = []
         self.q = np.zeros(6)
-        self.on_origin = None
 
     def status(self):
         return Status(np.zeros(6), self.q.copy(), state="off", now=0.0)
 
     def origin(self, k_of, origin=None):
         self.origins.append(dict(k_of))
-        if self.on_origin is not None:
-            self.on_origin()
 
 
 def _session(cal_path):
@@ -71,66 +66,6 @@ def _reads(session, truth_deg, monkeypatch):
         return truth - new.zero_error
 
     monkeypatch.setattr(rezero, "read_after", read_after)
-
-
-def test_a_stop_admitted_during_the_round_discards_the_zero_and_leaves_consistent_state(cal_file, monkeypatch):
-    """#230: a Stop admitted after ORIGIN, before the publish, is in the staged phase: the zero is discarded (the file, the session and host.cal
-    go back, the journal is closed, the G474's ORIGIN is undone); no stray hold is set; the Stop stands."""
-    session, live = _session(cal_file)
-    _reads(session, [0.0] * 6, monkeypatch)
-    before = CalStore(cal_file).read()
-    m = session.machine
-    fired: list = []
-
-    def stop_once():  # (the revert's own ORIGIN calls on_origin too: the Stop is admitted once)
-        if not fired:
-            fired.append(True)
-            live.stops.admit(1, "stop", True, STOP, frozenset())
-
-    m.on_origin = stop_once  # a Stop admitted after the check, before the publish
-    stops = live.stops
-    with pytest.raises(ValueError):
-        calwrites.zero_from_truth(
-            session,
-            [0],
-            [0.0] * 6,
-            session.calib.rev,
-            10.0,
-            stops=stops,
-            epoch=stops.epoch,
-            camera=True,
-            keep_fraction=False,
-        )
-    doc = CalStore(cal_file).read()
-    assert "pending" not in doc, "the journal is still open"
-    assert doc["turns"] == before["turns"] and np.allclose(doc["zero"], before["zero"]), (
-        "the file kept the discarded zero"
-    )
-    assert session.calib.rev == doc["rev"], "the session's calibration rev does not follow the file"
-    assert stops.epoch == 1, "the Stop was not admitted"
-
-
-def test_a_zero_admitted_before_a_stop_is_refused_before_it_moves(cal_file, monkeypatch):
-    """The Stop count is checked before the round's first move: a zero admitted before a Stop moves nothing, and the file is as it was."""
-    session, live = _session(cal_file)
-    _reads(session, [0.0] * 6, monkeypatch)
-    before = CalStore(cal_file).rev()
-    epoch = live.stops.epoch
-    live.stops.admit(1, "stop", True, STOP, frozenset())
-    with pytest.raises(ValueError, match="Stop came"):
-        calwrites.zero_from_truth(
-            session,
-            [0],
-            [0.0] * 6,
-            session.calib.rev,
-            10.0,
-            stops=live.stops,
-            epoch=epoch,
-            camera=True,
-            keep_fraction=False,
-        )
-    assert session.machine.origins == [], "the G474 was told to relabel after a Stop"
-    assert CalStore(cal_file).rev() == before and session.machine.hold_enable is None
 
 
 def test_an_undo_after_a_landed_commit_is_not_attempted(cal_file, monkeypatch):
@@ -180,32 +115,6 @@ def _file_zeros_pending(cal_path) -> str | None:
     from host.calrun import zerocheck
 
     return zerocheck.flags(CalStore(cal_path).read().get("zeros"))
-
-
-def test_repro_207_a_stop_voiding_a_committed_zero_restores_host_cal_and_zeros(cal_file, monkeypatch):
-    """#207 (reproduction): the Stop is admitted after the file took the zero, before its publish. The voided commit must leave the running
-    zero (host.cal), the machine's zeros_unverified and the file's zeros marker as they were before it."""
-    session, live = _session(cal_file)
-    _reads(session, [0.0] * 6, monkeypatch)
-    pre_zeros = CalStore(cal_file).read().get("zeros")
-    real_commit = CalStore.commit
-
-    def commit_then_stop(self, op_id, *a, **k):
-        doc = real_commit(self, op_id, *a, **k)
-        live.stops.admit(
-            1, "stop", True, STOP, frozenset()
-        )  # the Stop lands between the file's write and the publish's check
-        return doc
-
-    monkeypatch.setattr(CalStore, "commit", commit_then_stop)
-    epoch = live.stops.epoch
-    with pytest.raises(ValueError, match="Stop came"):
-        rezero.rezero(session, np.radians([0.1, 0, 0, 0, 0, 0]), [0], path=cal_file, stops=live.stops, epoch=epoch)
-    assert session.host.cal is None, "host.cal kept the voided zero"
-    assert session.machine.zeros_unverified == _file_zeros_pending(cal_file), (
-        "the machine and the file disagree on the zeros check"
-    )
-    assert CalStore(cal_file).read().get("zeros") == pre_zeros, "the file's zeros marker was not restored"
 
 
 def test_repro_207_a_publish_that_fails_after_host_cal_is_set_is_reverted_in_full(cal_file, monkeypatch):
