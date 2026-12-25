@@ -37,30 +37,15 @@ def emit(heard, at, text):
 
 
 @pytest.mark.parametrize("line", ["imu 1 2 3 4 5 6 7 broken!", "imu 1 2 nope 4 5 6 7 0000100"])
-def test_malformed_sample_does_not_refresh_or_consume_a_single_read(line):
+def test_malformed_sample_does_not_refresh(line):
     clock, meter, heard, machine = source()
-    heard.asked = 1
     emit(heard, 10.0, line)
-    assert heard.asked == 1
-    assert not espaux.streaming(machine)
+    assert not espaux.flowing(machine)
     assert not meter.samples
-    emit(heard, 10.1, "imu 1 2 3 4 5 6 7 0000100")
-    assert heard.asked == 0
-    assert not espaux.streaming(machine)
-    assert len(meter.samples) == 1
     clock.t = 10.2
     emit(heard, clock.t, "imu 1 2 3 4 5 6 7 0000200")
+    assert len(meter.samples) == 1
     assert espaux.flowing(machine)
-
-
-def test_invalid_line_cannot_revive_a_stopped_stream():
-    clock, _, heard, machine = source()
-    emit(heard, 10.0, "imu 1 2 3 4 5 6 7 0000100")
-    emit(heard, 10.1, "ok imu rate=0")
-    clock.t = 10.5
-    emit(heard, clock.t, "imu 1 2 bad 4 5 6 7 0000200")
-    assert heard.stopped()
-    assert not espaux.streaming(machine)
 
 
 def test_valid_samples_are_accepted_across_clock_wrap_and_reboot():
@@ -75,13 +60,4 @@ def test_valid_samples_are_accepted_across_clock_wrap_and_reboot():
         emit(heard, at, text)
     assert len(meter.samples) == 3
     assert heard.imu_at == 10.03
-    assert espaux.flowing(machine)
-
-
-def test_a_valid_averaged_sample_can_follow_a_later_stamped_single_read():
-    clock, _, heard, machine = source()
-    heard.asked = 1
-    emit(heard, 10.0, "imu 1 2 3 4 5 6 7 0100000")
-    clock.t = 10.01
-    emit(heard, clock.t, "imu 1 2 3 4 5 6 7 0099900")
     assert espaux.flowing(machine)

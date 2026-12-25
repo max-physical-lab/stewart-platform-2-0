@@ -18,8 +18,6 @@ REFUSED = {
     "fw.settle",
     "esp.send",
     "esp.flash",
-    "esp.hold",
-    "esp.release",
     "fan.set",
     "cal.vision.live",
     "cal.vision.measure",

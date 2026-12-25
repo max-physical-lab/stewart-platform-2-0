@@ -7,8 +7,7 @@ Two parts, each where its parameters are seen (host/cal/imudyn.py):
 - motions: recorded scripts (tapes: each leg's reads with their G474 stamps), per-axis chirps and an all-axis wave and a brown noise
   under the IMU at its full rate. The rates: the IMU's lag, its mount (the gyro turns about every axis), the frequency response
   against the encoders; the accelerations: its place on the plate (lever arm).
-All through: the IMU stream is held through the hub (`esp hold` at the start, `esp release` at the end, never a raw `imu <rate>`),
-its lines read back from the hub (`esp lines`, the hub keeps AUX_KEEP of them) with their
+All through: the IMU's stream (the daemon keeps it on) is read back from the hub (`esp lines`, the hub keeps AUX_KEEP of them) with their
 arrival on this process's monotonic clock (felix: camd's too), and the hub's link time against it (each frame's host.t), so the
 analysis (host/analysis/imuana.py) maps every sample to the encoders' clock.
 
@@ -217,13 +216,6 @@ def esp(c, text: str) -> list[str]:
     return [ln["text"] for ln in got.get("lines", [])]
 
 
-def stream_hold(c, action: str) -> dict:
-    """`esp hold|release`: this campaign's share of the IMU stream (the hub's one owner, host/served/recimu.py), taken at the
-    campaign's start and given back at its end; the hub gives it back when this connection ends, so a crashed campaign cannot
-    leave it on."""
-    return c.ask({"type": "esp", "action": action}, timeout=10.0) or {}
-
-
 def read_still(c, secs: float = HOLD_READ) -> dict:
     """A still without the camera: the encoders' reads (the frames' host.q, the read theta) over `secs`, their mean and spread."""
     q, end = [], time.monotonic() + secs
@@ -404,9 +396,8 @@ def _args() -> argparse.Namespace:
 
 
 def _campaign(c, a: argparse.Namespace, rows: list[dict], todo: tuple, d: Path) -> str:
-    """The stream held, Enable, the holds, the motions, home: how it ended. Raises what the hub raised (main stops the drives)."""
+    """Enable, the holds, the motions, home: how it ended. Raises what the hub raised (main stops the drives)."""
     with Tap(c, d) as tap:
-        stream_hold(c, "hold")
         if recdrive.state(c) != "on":
             c.power("enable", timeout=20)
             time.sleep(1.0)
@@ -422,12 +413,7 @@ def _campaign(c, a: argparse.Namespace, rows: list[dict], todo: tuple, d: Path) 
 
 
 def _close(c, ended: str) -> str:
-    """On every way out: this campaign's share of the stream given back (the last holder out turns it off), and a campaign that
-    stopped has the drives stopped and held."""
-    try:
-        stream_hold(c, "release")
-    except Exception as e:  # noqa: BLE001 written into the record's end
-        ended += f"; stream hold not given back: {type(e).__name__}: {e}"
+    """On every way out: a campaign that stopped has the drives stopped and held."""
     if ended.startswith("stopped"):
         try:
             c.power("stop", timeout=10)
