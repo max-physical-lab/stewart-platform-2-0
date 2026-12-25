@@ -21,22 +21,6 @@ t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/r
 tsw-lc3 cmd cloud/probe-legcheck tsw-lc3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; LEGCHECK_SECS=90 uv run python -m pytest -q -s tests/test_probe_legcheck.py -k sound
 tsw-lc2 cmd cloud/probe-legcheck tsw-lc2 sh tools/test-one.sh tests/test_probe_legcheck.py -s
 tsw-lc1 cmd cloud/probe-legcheck tsw-lc1 sh tools/test-one.sh tests/test_probe_legcheck.py -s
-tsw-lm6 cmd cloud/slip-late-main tsw-lm6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run main G1 0,1,2 sends -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lb6 cmd cloud/slip-late-b tsw-lb6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run b G1 0,1,2 sends -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lm7 cmd cloud/slip-late-main tsw-lm7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run main G1 3,4,5 sends -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lb7 cmd cloud/slip-late-b tsw-lb7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run b G1 3,4,5 sends -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lm0 cmd cloud/slip-late-main tsw-lm0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run main G1 0,1 ontime,late,nobrake -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lb0 cmd cloud/slip-late-b tsw-lb0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run b G1 0,1 ontime,late,nobrake -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lm1 cmd cloud/slip-late-main tsw-lm1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run main G1 2,3 ontime,late,nobrake -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lb1 cmd cloud/slip-late-b tsw-lb1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run b G1 2,3 ontime,late,nobrake -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lm2 cmd cloud/slip-late-main tsw-lm2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run main G1 4,5 ontime,late,nobrake -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lb2 cmd cloud/slip-late-b tsw-lb2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run b G1 4,5 ontime,late,nobrake -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lm3 cmd cloud/slip-late-main tsw-lm3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run main G2 0,1 ontime,late,nobrake -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lb3 cmd cloud/slip-late-b tsw-lb3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run b G2 0,1 ontime,late,nobrake -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lm4 cmd cloud/slip-late-main tsw-lm4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run main G2 2,3 ontime,late,nobrake -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lb4 cmd cloud/slip-late-b tsw-lb4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run b G2 2,3 ontime,late,nobrake -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lm5 cmd cloud/slip-late-main tsw-lm5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run main H1 0,1 ontime,late,nobrake -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
-tsw-lb5 cmd cloud/slip-late-b tsw-lb5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run b H1 0,1 ontime,late,nobrake -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
 tsw-en4 cmd review/tsw-p tsw-en4 sh lab/endings.sh 8 4 "0 30 60"
 tsw-eo4 cmd review/tsw-q tsw-eo4 sh lab/endings.sh 8 4 "0 30 60"
 tsw-en3 cmd review/tsw-p tsw-en3 sh lab/endings.sh 8 4 "0 30 60"
