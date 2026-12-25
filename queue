@@ -443,3 +443,5 @@ t7f-test_hold_hub cmd tests7 t7f-test_hold_hub sh tools/test-one.sh tests/test_h
 t7f-test_hold_takeover cmd tests7 t7f-test_hold_takeover sh tools/test-one.sh tests/test_hold_takeover.py
 t7f-test_idlepark_emu cmd tests7 t7f-test_idlepark_emu sh tools/test-one.sh tests/test_idlepark_emu.py
 ss4d1 cmd ss-mut ss-dbg1 V=1 sh mutx/run.sh mutx/kept10 NONE
+ss4d2 cmd ss-mut ss-dbg2 SP2_NO_JOBDESK='mutx dbg' uv run pytest -q -p no:cacheprovider -m 'not timing' -n 2 --timeout 60 tests/test_stop_rule.py
+ss4d3 cmd ss-mut ss-dbg3 SP2_NO_JOBDESK='mutx dbg' sh tools/test-one.sh tests/test_stop_rule.py -n 2
