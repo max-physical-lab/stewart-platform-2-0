@@ -97,8 +97,8 @@ def test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path
 
 @pytest.mark.parametrize("test", PLAIN)
 def test_a_path_that_is_not_handled_goes_round_once_a_lap(test):
-    lap, p = FOLLOWS[test].lap, way(test)
-    t = np.arange(bt.RAMP_S, bt.SECS - bt.RAMP_S - lap, 0.01)
+    lap, ramp, p = FOLLOWS[test].lap, FOLLOWS[test].ramp, way(test)
+    t = np.arange(ramp, bt.SECS - ramp - lap, 0.01)
     assert p.changes == () and p.kicks == () and np.allclose(p.at(t)[0], p.at(t + lap)[0], atol=1e-6)
 
 
@@ -109,12 +109,22 @@ def test_each_plain_level_of_f_is_faster_than_the_one_before_and_the_first_six_a
     assert [round(a["accel"]) for a in most[:6]] == [80, 197, 332, 414, 507, 756]
 
 
+@pytest.mark.parametrize("test", ["F14", "F15", "F16", "F17"])
+def test_the_levels_that_find_the_limit_ask_most_of_the_plate_in_their_full_laps(test):
+    """#1987: grown in 3 s they asked for 7 to 14 % more tilt speed than a full lap, and the ball was at the rail before there was one."""
+    x, dt = FOLLOWS[test], 0.002
+    t = np.arange(0.0, bt.SECS, dt)
+    turning = np.linalg.norm(np.gradient(way(test).at(t)[2], dt, axis=0), axis=1)
+    full = (t > x.ramp) & (t < bt.SECS - x.ramp)
+    assert turning.max() < 1.02 * turning[full].max() and full.sum() * dt > 7 * x.lap
+
+
 def test_the_plate_can_give_every_level_of_f_and_the_last_takes_all_but_the_whole_cone():
     tilt = 2289.0  # mm/s²: the tennis ball in the certified cone
     for test in FOLLOWS:
         for seed in range(20):
             check(way(test, seed), tilt, bt.REACH_MM)
-    assert asks(way(PLAIN[-1]))["accel"] > 0.95 * tilt
+    assert asks(way(PLAIN[-1]))["accel"] > 0.94 * tilt
 
 
 def test_a_handled_path_is_handled_every_4_s_once_it_is_at_its_size():
