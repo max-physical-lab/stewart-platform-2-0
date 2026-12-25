@@ -1,0 +1,74 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...............F..F........ss                                            [100%]
+=================================== FAILURES ===================================
+______ test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline _______
+
+cam = <hw.camera.Camera object at 0x7f19125b6f90>
+
+    def test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline(cam):
+        """#2019: a second edge lies 3 px outside the ball's; the outline, or a part of it, was read from it in some frames, and the ball hopped 0.5 mm.
+        Read from where a moving ball's track looks for it, a pixel off."""
+        places = [(54.4, 16.0), (55.0, 54.0), (-60.0, 40.0), (20.0, -70.0), (-30.0, -30.0), (70.0, 20.0), (0.0, 60.0)]
+        det, rng = Detector(DetectorSpec(**ball_gate(cam, 33.5)), cam.f, (cam.cx, cam.cy)), np.random.default_rng(0)
+        off, wide = [], []
+        for xy in places:
+            R, x, ball = scene(cam, Case(xy, 33.5))
+            px, d = synth.truth(cam, R, ball, 33.5)
+            for _ in range(4):
+                r = det.detect(synth.render(cam, R, x, ball, 33.5, REAL_TENNIS, rng), (px[0] + 0.7, px[1] - 0.7, d))
+                assert r is not None and r.mode == "track"
+                off.append(np.hypot(*(r.px - px)))
+                wide.append(abs(r.d_px - d))
+>       assert max(off) < 0.1 and max(wide) < 0.5, (np.round(off, 2), np.round(wide, 1))  # px (0.2 mm is 0.6 px)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: (array([0.  , 0.  , 0.  , 0.01, 0.48, 0.47, 0.47, 0.47, 0.44, 0.45, 0.45,
+E                0.46, 0.03, 0.03, 0.03, 0.03, 0.03, 0....3, 6.3, 6.3, 6.3, 6.3, 0.1,
+E                0.1, 0.1, 0.1, 0.2, 6.3, 6.3, 6.3, 6.2, 6.3, 6.2, 6.3, 6.5, 6.4,
+E                6.5, 6.5]))
+E       assert (np.float64(0.4775096389421657) < 0.1)
+E        +  where np.float64(0.4775096389421657) = max([np.float64(0.002473322331847559), np.float64(0.002768425855287037), np.float64(0.0015191435922264826), np.float64(0.005330174145359571), np.float64(0.4775096389421657), np.float64(0.47034083148192113), ...])
+
+tests/test_vision_detect.py:168: AssertionError
+_ test_an_edge_close_to_the_balls_own_is_not_read_for_it[the halo's brighter side inside it] _
+
+cam = <hw.camera.Camera object at 0x7f19125b6f90>, limb = 110.0, near = 20.0
+radii = (-3.5, 0.0), arc = 360
+
+    @pytest.mark.parametrize(
+        "limb, near, radii, arc",
+        [
+            pytest.param(40.0, 100.0, (4.0, 400.0), 180, id="a thing 2.5 times as strong outside it"),
+            pytest.param(110.0, -110.0, (-8.0, -4.0), 180, id="a print as strong inside it"),
+            pytest.param(110.0, 20.0, (-3.5, 0.0), 360, id="the halo's brighter side inside it"),
+        ],
+    )
+    def test_an_edge_close_to_the_balls_own_is_not_read_for_it(cam, limb, near, radii, arc):
+        """Over `arc` degrees of its outline the ball has an edge of the other sign beside its own: a white bar of the plate behind a faint ball, a dark
+        ring printed on it, or a sixth as strong what the sharpening leaves inside. The ball's own edge is read."""
+        at, radius = np.array([700.0, 450.0]), 105.0
+        v, u = np.mgrid[0 : cam.h, 0 : cam.w].astype(np.float32)
+        out, turn = np.hypot(u - at[0], v - at[1]) - radius, np.degrees(np.arctan2(v - at[1], u - at[0])) % 360
+        img = 100.0 + np.where(out < 0, limb, 0.0) + np.where((out > radii[0]) & (out < radii[1]) & (turn < arc), near, 0.0)
+        img = cv2.GaussianBlur(img.astype(np.float32), (0, 0), 0.7)
+        det = Detector(DetectorSpec(d_min=60.0, d_max=330.0, d_expect=2 * radius, polarity="either"))
+        for seed in range(8):
+            noise = np.random.default_rng(seed).normal(0, CAMERA_NOISE, u.shape)
+            frame = np.clip(np.rint(img + noise), 0, 255).astype(np.uint8)
+            r = det.detect(frame, prior=(at[0] + 1.0, at[1], 2 * radius))
+>           assert r is not None and np.hypot(*(r.px - (at + 0.5))) < 0.2 and abs(r.d_px - 2 * radius) < 0.4, (seed, r)
+E           AssertionError: (0, Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([...820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle=162.24054718017578))
+E           assert (Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([700....0820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle=162.24054718017578) is not None and np.float64(0.012995651849882155) < 0.2 and 7.550506591796875 < 0.4)
+E            +  where np.float64(0.012995651849882155) = <ufunc 'hypot'>(*(array([700.51190186, 450.50521851]) - (array([700., 450.]) + 0.5)))
+E            +    where <ufunc 'hypot'> = np.hypot
+E            +    and   array([700.51190186, 450.50521851]) = Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([700....0820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle=162.24054718017578).px
+E            +  and   7.550506591796875 = abs((202.44949340820312 - (2 * 105.0)))
+E            +    where 202.44949340820312 = Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([700....0820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle=162.24054718017578).d_px
+
+tests/test_vision_detect.py:192: AssertionError
+----------- declared skips and xfails: 2 premises (no issue), 0 gaps -----------
+  premise [skip] tests/test_vision_detect.py::test_a_search_of_saved_trial_starts_reports_only_the_ball: the REAL frames are kept outside the repo, where they show the room: this node has none
+  premise [skip] tests/test_vision_detect.py::test_a_search_of_the_marker_board_alone_finds_no_ball: the detecteval clips are kept outside the repo, where they show the room: this node has none
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[the halo's brighter side inside it]
+2 failed, 25 passed, 2 skipped in 12.58s

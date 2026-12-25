@@ -1,0 +1,18 @@
+asis: 27 passed, 2 skipped in 12.71s
+undone: 2 failed, 25 passed, 2 skipped in 12.58s
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[the halo's brighter side inside it]
+halo05: 1 failed, 26 passed, 2 skipped in 12.04s
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[a thing 2.5 times as strong outside it]
+halo04: 1 failed, 26 passed, 2 skipped in 12.80s
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[a thing 2.5 times as strong outside it]
+halo02: 27 passed, 2 skipped in 12.48s
+px2: 27 passed, 2 skipped in 11.94s
+px10: 27 passed, 2 skipped in 11.97s
+only_inside: 1 failed, 26 passed, 2 skipped in 11.73s
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+only_outside: 1 failed, 26 passed, 2 skipped in 11.98s
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[the halo's brighter side inside it]
+same_sign: 2 failed, 25 passed, 2 skipped in 12.60s
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[the halo's brighter side inside it]

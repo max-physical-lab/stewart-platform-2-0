@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+mosaic 0 848 {'near-new': 4.02, 'near-old': 3.87, 'far-new': 3.61, 'far-old': 3.47, 'search-new': 11.58, 'search-old': 11.68}
+empty 0 1337 {'search-new': 6.27, 'search-old': 6.64}

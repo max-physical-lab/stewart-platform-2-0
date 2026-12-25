@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...........................ss                                            [100%]
+----------- declared skips and xfails: 2 premises (no issue), 0 gaps -----------
+  premise [skip] tests/test_vision_detect.py::test_a_search_of_saved_trial_starts_reports_only_the_ball: the REAL frames are kept outside the repo, where they show the room: this node has none
+  premise [skip] tests/test_vision_detect.py::test_a_search_of_the_marker_board_alone_finds_no_ball: the detecteval clips are kept outside the repo, where they show the room: this node has none
+27 passed, 2 skipped in 11.94s
