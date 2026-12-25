@@ -1,0 +1,68 @@
+ff6ee4893 The ball's outline no longer takes the halo of the camera's sharpening for its edge
+##### old
+ 1 file changed, 3 insertions(+), 14 deletions(-)
+             6.5, 6.5]))
+    assert (np.float64(0.4775096389421657) < 0.1)
+     +  where np.float64(0.4775096389421657) = max([np.float64(0.002473322331847559), np.float64(0.002768425855287037), np.float64(0.0015191435922264826), np.float64(0.005330174145359571), np.float64(0.4775096389421657), np.float64(0.47034083148192113), ...])
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:168: AssertionError: (array([0.  , 0.  , 0.  , 0.01, 0.48, 0.47, 0.47, 0.47, 0.44, 0.45, 0.45,
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+1 failed, 2 passed, 25 deselected in 8.68s
+##### new
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...                                                                      [100%]
+3 passed, 25 deselected in 10.01s
+##### outward
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+     +    where <ufunc 'hypot'> = np.hypot
+     +    and   array([700.51194763, 453.04389954]) = Detection(px=array([700.51194763, 453.04389954]), d_px=213.879150390625, conf=0.9796445944738705, center=array([700.51...50390625), inliers=64, rays=64, snr=109.75392038540483, rms=0.8705426651189232, mode='track', angle=182.46189880371094).px
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:191: AssertionError: (0, Detection(px=array([700.51194763, 453.04389954]), d_px=213.879150390625, conf=0.9796445944738705, center=array([70...0390625), inliers=64, rays=64, snr=109.75392038540483, rms=0.8705426651189232, mode='track', angle
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_does_not_hide_it[a thing three times as strong outside it]
+2 failed, 1 passed, 25 deselected in 12.45s
+##### twosided
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+     +  where np.float64(2.5439275924922127) = <ufunc 'hypot'>(*(array([700.51194763, 453.04389954]) - (array([700., 450.]) + 0.5)))
+     +    where <ufunc 'hypot'> = np.hypot
+     +    and   array([700.51194763, 453.04389954]) = Detection(px=array([700.51194763, 453.04389954]), d_px=213.879150390625, conf=0.9796445944738705, center=array([700.51...50390625), inliers=64, rays=64, snr=109.75392038540483, rms=0.8705426651189232, mode='track', angle=182.46189880371094).px
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:191: AssertionError: (0, Detection(px=array([700.51194763, 453.04389954]), d_px=213.879150390625, conf=0.9796445944738705, center=array([70...0390625), inliers=64, rays=64, snr=109.75392038540483, rms=0.8705426651189232, mode='track', angle
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_does_not_hide_it[a thing three times as strong outside it]
+1 failed, 2 passed, 25 deselected in 9.66s
+##### ratio1.0
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+     +  where np.float64(1.9995979397620587) = <ufunc 'hypot'>(*(array([700.4236145 , 448.50186157]) - (array([700., 450.]) + 0.5)))
+     +    where <ufunc 'hypot'> = np.hypot
+     +    and   array([700.4236145 , 448.50186157]) = Detection(px=array([700.4236145 , 448.50186157]), d_px=205.50704956054688, conf=0.6246418327677942, center=array([700....956054688), inliers=40, rays=64, snr=107.05991159248002, rms=0.2547235281007229, mode='track', angle=358.8204956054688).px
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:191: AssertionError: (0, Detection(px=array([700.4236145 , 448.50186157]), d_px=205.50704956054688, conf=0.6246418327677942, center=array([...56054688), inliers=40, rays=64, snr=107.05991159248002, rms=0.2547235281007229, mode='track', angl
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_does_not_hide_it[a print as strong inside it]
+1 failed, 2 passed, 25 deselected in 9.38s
+##### ratio0.1
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+             6.5, 6.5]))
+    assert (np.float64(0.4775096389421657) < 0.1)
+     +  where np.float64(0.4775096389421657) = max([np.float64(0.002473322331847559), np.float64(0.002768425855287037), np.float64(0.0015191435922264826), np.float64(0.005330174145359571), np.float64(0.4775096389421657), np.float64(0.47034083148192113), ...])
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:168: AssertionError: (array([0.  , 0.  , 0.  , 0.01, 0.48, 0.47, 0.47, 0.47, 0.44, 0.45, 0.45,
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+1 failed, 2 passed, 25 deselected in 7.72s
+##### reach0.5
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+             6.5, 6.5]))
+    assert (np.float64(0.4775096389421657) < 0.1)
+     +  where np.float64(0.4775096389421657) = max([np.float64(0.002473322331847559), np.float64(0.002768425855287037), np.float64(0.0015191435922264826), np.float64(0.005330174145359571), np.float64(0.4775096389421657), np.float64(0.47034083148192113), ...])
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:168: AssertionError: (array([0.  , 0.  , 0.  , 0.01, 0.48, 0.47, 0.47, 0.47, 0.44, 0.45, 0.45,
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+1 failed, 2 passed, 25 deselected in 8.85s
+##### samesign
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+             6.5, 6.5]))
+    assert (np.float64(0.4775096389421657) < 0.1)
+     +  where np.float64(0.4775096389421657) = max([np.float64(0.002473322331847559), np.float64(0.002768425855287037), np.float64(0.0015191435922264826), np.float64(0.005330174145359571), np.float64(0.4775096389421657), np.float64(0.47034083148192113), ...])
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:168: AssertionError: (array([0.  , 0.  , 0.  , 0.01, 0.48, 0.47, 0.47, 0.47, 0.44, 0.45, 0.45,
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+1 failed, 2 passed, 25 deselected in 9.48s
