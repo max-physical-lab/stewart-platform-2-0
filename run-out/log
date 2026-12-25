@@ -1,0 +1,77 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== B08 17 failed, 75 passed in 17.19s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+test_a_stop_cancels_the_calibration_job_after_its_run_and_holds_no_lock
+test_a_stop_whose_admission_raises_still_stops_and_is_reported
+test_a_stop_whose_inbox_put_raises_still_stops_and_is_reported
+test_a_stop_whose_thread_cannot_start_still_stops
+test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_back
+test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_returns
+== B09 17 failed, 75 passed in 17.18s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+test_nothing_a_command_does_comes_after_a_stop[power.motor]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+== B10 25 failed, 67 passed in 16.64s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+test_nothing_a_command_does_comes_after_a_stop[stream]
+test_what_ends_a_start_before_its_install_installs_nothing[script-certified-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[script-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[script-not begun-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[move-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[move-certified-_hold_ran_out-the hold on the bench 
+test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_hold_ran_out-the hold on the bench 
+test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_hold_ran_out-the hold on the ben
+== B11 10 failed, 82 passed in 6.55s
+LOGgrep E   AssertionError: with no Stop it does a stream target: [], [{'type': 'refused', 'to': 1, 're': 'stream', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'target.sliders'}, {'type': 'refused', 'to': 1, 're': 'stream', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'target.sliders'}]
+LOGgrep E   AssertionError: with no Stop it does a path: [], [{'type': 'park', 'to': 1, 'id': None, 'ok': True, 'data': {'waits_for': 'page #1 has control', 'after_s': 0.0}}]
+LOGgrep E   AssertionError: with no Stop it does a pose: [], [{'type': 'refused', 'to': 1, 're': 'script', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'script.run'}]
+LOGgrep E   AssertionError: with no Stop it does a path: [], [{'type': 'refused', 'to': 1, 're': 'stopScript', 'message': 'Stop: no script is running', 'widget': 'script.stop'}, {'type': 'refused', 'to': 1, 're': 'move', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'move.go'}]
+LOGgrep E   AssertionError: with no Stop it does a path: [], [{'type': 'refused', 'to': 1, 're': 'park', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'power.park'}]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[target]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
