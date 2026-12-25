@@ -30,6 +30,7 @@ STATE = (
     "frozen",
     "over_since",
     "reenable_at",
+    "phase_off",
     "deaf",
     "dropped",
     "refused",
@@ -89,6 +90,14 @@ def _frame(rng, dv, t, log, tag):
         dv.poll(t)
 
 
+def _seen(dv, t) -> set:
+    """What state the drive is in, by name."""
+    s = {k for k in ("tripped", "braking", "stopped", "refused", "dropped") if getattr(dv, k)}
+    s |= {"deaf"} if dv.deaf[0] <= t < dv.deaf[1] else set()
+    s |= {"queued"} if len(dv.queue) > 32 else set()
+    return s | ({"one phase"} if dv.phase_off is not None else set())
+
+
 def _run(clocks, seed, steps, rate):
     P, _ = servo()
     DT = P["dt"]
@@ -101,9 +110,12 @@ def _run(clocks, seed, steps, rate):
         ref[i].enabled = bank[i].enabled = i != 1
     log_r, log_b = [], []
     shafts, seen = np.zeros((n, 2)), set()
-    rng_r, rng_b = np.random.default_rng(seed), np.random.default_rng(seed)
+    rng_r, rng_b, arm = np.random.default_rng(seed), np.random.default_rng(seed), np.random.default_rng((seed, 1))
     for s in range(steps):
         t = s * DT
+        if arm.random() < 0.01:  # a drive's next Enable leaves it one phase only
+            i, at = int(arm.integers(n)), float(arm.uniform(-3, 3))
+            ref[i].phase_next = bank[i].phase_next = at
         for rng, dvs, log in ((rng_r, ref, log_r), (rng_b, bank.views, log_b)):
             while rng.random() < rate:
                 i = int(rng.integers(n))
@@ -116,10 +128,8 @@ def _run(clocks, seed, steps, rate):
             bad = [k for k in sr if not _same(sr[k], sb[k])]
             assert not bad, (s, i, {k: (sr[k], sb[k]) for k in bad})
         assert len(log_r) == len(log_b) and all(_same(x, y) for x, y in zip(log_r, log_b, strict=True)), s
-        for i in range(n):
-            seen |= {k for k in ("tripped", "braking", "stopped", "refused", "dropped") if getattr(ref[i], k)}
-            seen |= {"deaf"} if ref[i].deaf[0] <= t < ref[i].deaf[1] else set()
-            seen |= {"queued"} if len(ref[i].queue) > 32 else set()
+        for dv in ref:
+            seen |= _seen(dv, t)
         jam = s % 4000 > 3000  # now and then a jammed shaft: stall trips
         shafts[:, 1] = 0.0 if jam else shafts[:, 1] + (np.array(a_r) - 20 * shafts[:, 1]) * DT
         shafts[:, 0] += shafts[:, 1] * DT
@@ -131,13 +141,13 @@ def test_bank_matches_drive_clocked(seed):
     clocks = [(0.995e-3 * (1 + 0.004 * k), 0.3e-3 * k) for k in range(3)]
     log, seen = _run(clocks, seed, 30000, 0.12)
     assert {"req", "stall", "silence"} <= {e[1] for e in log}  # every path taken
-    assert {"tripped", "braking", "stopped", "refused", "dropped", "deaf"} <= seen, seen
+    assert {"tripped", "braking", "stopped", "refused", "dropped", "deaf", "one phase"} <= seen, seen
 
 
 @pytest.mark.parametrize("seed", [3, 4])
 def test_bank_matches_drive_lumped_and_mixed(seed):
     log, seen = _run([None, None, (0.995e-3, 0.5e-3)], seed, 20000, 0.05)
-    assert {"tripped", "braking", "deaf"} <= seen, seen
+    assert {"tripped", "braking", "deaf", "one phase"} <= seen, seen
 
 
 def test_a_lumped_drive_keeps_any_number_of_commands_in_flight():
