@@ -28,7 +28,7 @@ def _session(real: str | None = None, injected: str | None = None) -> SimpleName
 
 
 def test_each_kind_of_doubt_names_its_own_remedy_and_only_the_injected_one_names_the_clear():
-    assert REAL.endswith(zeros.REMEDIES[zeros.DOUBT][0]) and "stickers" in REAL and "zeros-clear" not in REAL
+    assert REAL.endswith(zeros.REMEDIES[zeros.DOUBT][0]) and "recalibrate" in REAL and "zeros-clear" not in REAL
     assert (
         INJECTED.endswith(zeros.REMEDIES[zeros.INJECTED][0])
         and "cal zeros-clear" in INJECTED
@@ -101,8 +101,6 @@ def test_frames_show_an_injection_as_injected():
     zerostate.inject(s)
     block = zerocheck.frame_block(SimpleNamespace(session=s, vision=None))
     assert block == {
-        "stage": "unconfirmed",
-        "next": "cal zeros-clear",
         "unverified": True,
         "reason": INJECTED,
         "injected": True,

@@ -74,6 +74,9 @@ class View:
     recal: tuple[int, ...] | None = (
         None  # the legs a re-zero would name (those the keeper doubts; empty: not known, all), None: none can be made
     )
+    doubted: bool = False  # the zeros are doubted (the machine's zeros_unverified)
+    injected: bool = False  # a live test's doubt of them (its zeros_injected)
+    slipped: bool = False  # the doubt names the legs the camera saw slip
 
     @property
     def reads_all(self) -> bool:
@@ -129,7 +132,7 @@ WORDS = {  # code -> the few plain words the pages show for a refusal drawn from
 # an Enable hold's code is its message's prefix: the whole-turn keeper's (host/safety/lastpose.py) or the calibration journal's
 # (host/calrun/rezero.py, calwrites.py); a hold that names neither is the journal's, the stricter way out
 HELD_HINTS = {
-    "turn_doubt": "fix the whole turns first: cal vision-check writes them when its still finds them changed; while off or stopped, cal vision-apply writes them from the camera. `cal recalibrate` does both and goes home.",
+    "turn_doubt": "`cal recalibrate`: the camera reads the plate, the machine goes home slowly and the zeros are written there",
     "rotation_alarm": "`cal dismiss` if the machine itself was turned or bumped (nothing moves, no zero is written); otherwise a crank slipped: `cal recalibrate`.",
     "cal_pending": "restart the server: its open reconciles the journal (host/calrun/reconcile.py; still held: the log says why it could not)",
 }
@@ -276,22 +279,17 @@ def _reboot_no(v: View, c: Ctx) -> Verdict | None:
 
 
 def next_steps(v: View, c: Ctx, waiting: WaitingLike | None = None, back: tuple[int, ...] | None = None) -> list[str]:
-    """The power verbs that take this instant, in the order that leads back to `on` (#626): clear (stall trips), reboot (each leg with no angle),
-    enable, then release (a fault holds the drives on, #953: Enable resumes from the held pose with no release; Release stays, listed after it as the
-    explicit option; stopped lists release only when Enable is refused). An Enable that only the release in front of it opens is listed too, marked
-    `once off`. With the motor supply switched off and no drive on, the one step is `power motor on`: the host's own retry cannot bring the drives
-    back. (Switch off with a drive on: a G474 that rebooted says `off` while something else still feeds the held drives, and it refuses the switch
-    until they are released.) An enabled emulator with a turn_doubt hold needs Release to reach its off-state recovery. Otherwise an enabled
-    platform needs no power step. Off or stopped with every leg read but a whole turn not to be trusted (a `turn_doubt` hold, or cranks that fit no pose) no power
-    verb mends it: the one step is `cal vision-apply`, the camera re-zero, when a re-zero can be named (View.recal).
-    The rotation alarm takes `cal recalibrate`, right in every case, or `cal dismiss` for who knows the machine was turned; on or not.
-    An emulator with no calibration file takes `sim reset` instead (#866). With the supply off and a drive still tripped, Clear comes first (#865).
-    A platform still moving (the brake's settle after a Stop) comes to rest by itself, so it has the steps it will have at rest, those
-    refused until then marked `once at rest` (#714: read as none, an agent had no way back). A reboot names each leg can_all offers, no other: only a
-    leg whose drive answers (`back`: the G474's Status.back), so a leg gone silent for good has no power step, its power and cable are the way
-    (frame.board: legs_unread). While a turn wait holds (`waiting`) the steps are only the ones it lets go (wait_refusal, through can_all)."""
+    """The commands that lead from this instant back to a machine that moves, in order: the one owner of that list (#626).
+
+    Something no power verb mends stands first and alone (_only_step): a link that is down (none), a supply switched off (`power motor on`; `power
+    clear` before it while a drive is tripped, #865), a silent drive in a fault (`power motor off`), the rotation alarm, a doubt of the zeros or of a
+    whole turn. Else the power verbs: clear, reboot (each leg with no angle whose drive answers, `back`: the G474's Status.back, the legs can_all
+    offers), enable (a fault is resumed with the drives kept on, #953), release (the explicit option after it, the one way on from stopped when
+    Enable is refused), and an Enable that only that release opens, marked `once off`. A platform still moving (the brake's settle after a Stop) has
+    the steps it will have at rest, those refused until then marked `once at rest` (#714). While a turn wait holds (`waiting`) the power steps are
+    only the ones it lets go (wait_refusal, through can_all)."""
     waiting = effective_waiting(v, waiting)
-    if (only := _only_step(v, c, waiting)) is not None:
+    if (only := _only_step(v, c, waiting, back)) is not None:
         return only
     at_rest = replace(v, crank_speed=None)
     can = can_all(at_rest, c, waiting, back)
@@ -323,11 +321,22 @@ def _offer_release(v: View, c: Ctx, *, can_enable: bool) -> bool:
     return c.kind == "emu" and v.state == "on" and v.held is not None and held_code(v.held) == "turn_doubt"
 
 
-def _only_step(v: View, c: Ctx, waiting: WaitingLike | None = None) -> list[str] | None:
+def _only_step(v: View, c: Ctx, waiting: WaitingLike | None, back: tuple[int, ...] | None) -> list[str] | None:
     """The steps while something no power verb mends stands in the way; None: the power verbs lead back. A link that is down has none: the
     machine takes nothing but a Stop until the host has reconnected, which it does by itself (#730)."""
     if v.link is not None:
         return []
+    if (supply := _supply_step(v, c, waiting, back)) is not None:
+        return supply
+    if _rotation_alarmed(v):
+        return [*(["cal recalibrate"] if v.recal is not None else []), *([] if v.slipped else ["cal dismiss"])]
+    if v.injected and not v.doubted:
+        return ["cal zeros-clear"]
+    return _zeros_step(v, c)
+
+
+def _supply_step(v: View, c: Ctx, waiting: WaitingLike | None, back: tuple[int, ...] | None) -> list[str] | None:
+    """The motor supply's step: on while it is switched off, off while a drive is silent in a fault; None: the supply is not what is wrong."""
     if v.motor == "off" and "on" not in v.drives:
         # (the G474 takes no supply ON while it holds any drive, a tripped one too: fw_app.c holds_a_drive, #865)
         return (
@@ -339,13 +348,10 @@ def _only_step(v: View, c: Ctx, waiting: WaitingLike | None = None) -> list[str]
             )
             else ["power motor on"]
         )
-    if _rotation_alarmed(v):
-        return [*(["cal recalibrate"] if v.recal is not None else []), "cal dismiss"]
-    if _turns_doubted(v, c):
-        if v.recal is not None:
-            return ["cal vision-apply"]
-        if c.kind == "emu":  # (no calibration file to re-zero: a new emulator is the way, #866)
-            return ["sim reset"]
+    # Why: a release out of this fault is refused or faults again; only a supply cycle reaches a drive that does not answer (#2043)
+    silent = back is not None and any(not v.qok >> i & 1 and i not in back for i in range(N))
+    if silent and v.state == "fault" and v.motor != "off" and waiting is None:
+        return ["power motor off"]
     return None
 
 
@@ -356,11 +362,24 @@ def _rotation_alarmed(v: View) -> bool:
     return bool(v.held) and held_code(v.held) == "rotation_alarm"
 
 
-def _turns_doubted(v: View, c: Ctx) -> bool:
-    """Every leg reads, at rest off or stopped, and what stands in the way is a whole turn not to be trusted."""
-    if v.state not in ("off", "stopped") or v.qok != QOK_ALL or v.unread:
-        return False
-    return held_code(v.held) == "turn_doubt" if v.held else v.pose_lost is not None
+def _turn_doubted(v: View) -> bool:
+    """A whole turn is doubted: the hold says so, or with no hold the cranks at rest fit no pose."""
+    if v.held:
+        return held_code(v.held) == "turn_doubt"
+    return v.state in ("off", "stopped") and v.pose_lost is not None
+
+
+def _zeros_step(v: View, c: Ctx) -> list[str] | None:
+    """The way out of a real doubt of the zeros or of a whole turn, every leg read; None: neither, or no camera step can be named."""
+    if v.state not in ("on", "off", "stopped", "fault") or v.qok != QOK_ALL or v.unread:
+        return None
+    if v.held and held_code(v.held) == "cal_pending":  # (the journal's: every re-zero waits for the server's restart)
+        return None
+    turns = _turn_doubted(v)
+    if c.kind == "emu":  # Why: calrun.recalibrate refuses an emulated camera
+        step = "cal vision-apply" if v.recal is not None else "sim reset"
+        return [step] if turns and v.state in ("off", "stopped") else None
+    return ["cal recalibrate"] if v.recal is not None and (turns or v.doubted) else None
 
 
 def _when(step: str, v: View, c: Ctx) -> str:

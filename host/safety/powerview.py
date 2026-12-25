@@ -14,7 +14,7 @@ from typing import Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-from ..machine.machine import MachineView
+from ..machine.machine import SLIPPED, MachineView
 from .powerrules import View
 
 
@@ -42,6 +42,13 @@ class HostLike(Protocol):
     def enc(self) -> EncoderReads | None: ...
 
 
+class Viewed(MachineView, Protocol):
+    """A session's machine: its link's view and why its zeros are doubted (a real doubt, a live test's)."""
+
+    zeros_unverified: str | None
+    zeros_injected: str | None
+
+
 def fastest_crank(enc: EncoderReads) -> float | None:
     """The fastest crank among the legs that read (None: none does): one unread leg (NaN) must not hide the others' speed from the at-rest
     refusal (NaN > REST is False). A leg that reads with no speed yet (its first read) is not known to be at rest: inf. A leg that reads no
@@ -54,7 +61,7 @@ def fastest_crank(enc: EncoderReads) -> float | None:
 
 def view(
     host: HostLike,
-    machine: MachineView,
+    machine: Viewed,
     *,
     failed: str | None = None,
     lock: contextlib.AbstractContextManager[object] | None = None,
@@ -83,4 +90,7 @@ def view(
         motor=machine.motor_supply(),
         link=machine.lost,
         recal=recal,
+        doubted=machine.zeros_unverified is not None,
+        injected=machine.zeros_injected is not None,
+        slipped=SLIPPED in (machine.zeros_unverified or ""),
     )

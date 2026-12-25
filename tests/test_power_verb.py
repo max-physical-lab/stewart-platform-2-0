@@ -118,7 +118,7 @@ def test_power_motor_answers_the_asking_page_with_the_state_the_board_said():
             "to": "p1",
             "id": "cli-1",
             "ok": True,
-            "data": {"on": False, "ms": 40, "dwell_ms": 900},
+            "data": {"on": False},
         }
     ]
 

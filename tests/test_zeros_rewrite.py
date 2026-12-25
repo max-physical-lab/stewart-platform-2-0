@@ -1,7 +1,7 @@
 """The machine's zeros state and the IMU tilt watch (the calibration rewrite, phase 1).
 
-The state is the machine's, not a leg's: trusted(source, rev) or doubted(reason, legs). Doubted refuses Enable and names the one remedy (the board
-calibration). The watch is detect only: it judges each look's tilt residual against zeroswatch.THRESHOLD_DEG (#992); the look itself is tested in
+The state is the machine's, not a leg's: trusted(source, rev) or doubted(reason, legs). Doubted refuses motion and names the one remedy
+(`cal recalibrate`). The watch is detect only: it judges each look's tilt residual against zeroswatch.THRESHOLD_DEG (#992); the look itself is tested in
 test_zeroswatch_look.py."""
 
 from __future__ import annotations
@@ -30,13 +30,13 @@ def test_trusted_zeros_name_their_source_and_rev():
         zeros.Zeros(zeros.TRUSTED, source="imu", rev=2011)  # only the board calibration writes zeros
 
 
-def test_doubted_zeros_refuse_motion_and_name_the_still_remedy_never_enable():
+def test_doubted_zeros_refuse_motion_and_name_the_one_remedy_never_enable():
     z = zeros.Zeros(zeros.DOUBTED, reason="a whole-turn jump on leg 2 (turn_jump)", legs=(2,))
     msg = z.refusal()
     assert msg is not None
     assert msg.startswith("motion refused")  # Enable is never refused for the zeros (#1559)
     assert "whole-turn jump" in msg  # the reason is named as given
-    assert "board" in msg and "stickers" in msg and "still" in msg  # the one remedy, the same for every leg
+    assert "`cal recalibrate`" in msg  # the one remedy, the same for every leg
     with pytest.raises(ValueError, match="reason"):
         zeros.Zeros(zeros.DOUBTED, reason="")
 
@@ -174,7 +174,7 @@ def test_a_legacy_zeros_marker_with_no_state_refuses_enable_as_doubted():
     """The old marker (checked, safe, no state) read as safe and refused nothing. Only a board-written state is trusted: a marker with none is doubted."""
     m = _restored({"zeros": {"rev": 2011, "safe": True, "checked": True, "by": "camera"}})
     assert m.zeros_unverified is not None
-    assert "board" in m.zeros_unverified
+    assert "`cal recalibrate`" in m.zeros_unverified
 
 
 def test_a_board_written_trusted_state_lets_enable_through():

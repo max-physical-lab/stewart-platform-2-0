@@ -76,7 +76,7 @@
   "stmts": 58
  },
  "host/session/modegate.py::missing": {
-  "cc": 26,
+  "cc": 21,
   "stmts": 0
  },
  "host/world/dstream.py::stream": {

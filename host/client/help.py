@@ -211,7 +211,9 @@ def unsplit(argv: list[str], heads: set[str]) -> list[str]:
 
 
 def usage_hint(message: str) -> str:
-    """What a usage error leaves out: a `--flag` where the command takes `k=v`."""
+    """What a usage error leaves out: a `--flag` where the command takes `k=v`, and the Stop's whole name."""
+    if "invalid choice: 'stop'" in message:
+        return ". The Stop is `power stop`"
     if "unrecognized arguments: --" in message:
         return ". `<command> --help` lists a command's arguments; where it says k=v they are written `xy=1,2`, not `--at 1,2`"
     return ""

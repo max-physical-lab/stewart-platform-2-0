@@ -333,9 +333,23 @@ def _claim(x: Ctx) -> object:
     return {"driver": x.c.you, "note": CLAIM_NOTE}
 
 
+DRIVES_BOOT_S = 15.0  # s `power motor on` waits for the drives (one boots in about 3 s)
+
+
+def _drives_settled(frame: dict) -> bool:
+    """The drives can be used (every leg reads), or a turn wait names what is left for a person. While a wait stands with nothing to name, its
+    next look ends it: `next` is not yet the machine's."""
+    if waiting := frame["host"]["power"].get("waiting"):
+        return bool(waiting["next"])
+    return frame["board"]["state"] not in ("booting", "no_motor_power", "legs_unread")
+
+
 def _power(x: Ctx) -> object:
     if x.msg["action"] == "motor":  # (answered: the G474's own supply state is the command's result)
-        return x.c.ask(x.msg, x.timeout)
+        got = x.c.ask(x.msg, x.timeout)
+        if x.msg["state"] == "on":
+            x.c.wait_for(_drives_settled, min(x.timeout, DRIVES_BOOT_S))
+        return got
     x.c.power(x.msg["action"], x.timeout, **{k: v for k, v in x.msg.items() if k not in ("type", "action")})
 
 

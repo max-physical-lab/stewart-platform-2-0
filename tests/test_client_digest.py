@@ -125,6 +125,9 @@ def test_a_usage_error_is_a_document_not_a_traceback(capsys, tmp_path, monkeypat
     assert e.value.code == envelope.USAGE and doc["error"]["code"] == "usage"
     assert str(missing) in doc["error"]["message"]
     assert not missing.exists()
+    with pytest.raises(SystemExit):
+        cli.main(["stop"])
+    assert "`power stop`" in json.loads(capsys.readouterr().out.splitlines()[-1])["error"]["message"]
 
 
 def test_retired_trajectory_option_is_reported_as_a_usage_error(capsys, monkeypatch):
@@ -299,9 +302,7 @@ def test_a_stopped_or_tripped_machine_says_what_that_is_and_the_way_on():
     tripped = digest({**_frame(), "board": {"state": "tripped", "why": "acceleration cap at leg 2"}})["stopped"]
     assert tripped == {"cause": "trip", "why": "acceleration cap at leg 2"}
     said = digest({**_frame(), "board": {"state": "tripped", "why": None}})["stopped"]["why"]
-    assert (
-        STATES["tripped"]["means"] in said and STATES["tripped"]["next"] in said
-    )  # (no reason given: what a trip is and the way on)
+    assert STATES["tripped"]["means"] in said  # (no reason given: what a trip is; the way on is `next`)
 
 
 @pytest.mark.parametrize(

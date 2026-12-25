@@ -2,7 +2,7 @@
 
 The states are mutually exclusive and checked in layer order (the first that holds is the state): a lower layer means nothing while
 a higher one is down (no drive state without a link, no position without the drives' reads). STATES is the one table of what each
-means and what to do (host/client/digest.py says it to an agent); `classify` is the one rule (frame.board).
+means (host/client/digest.py says it to an agent; what to run is host/safety/powerrules.py next_steps); `classify` is the one rule (frame.board).
 
     layer       state           holds when
     host        host_dead       the host's tick (or its legs loop) died
@@ -38,119 +38,97 @@ from dataclasses import dataclass
 from host.base.fwcfg import QOK_ALL
 from host.safety.powerrules import held_code  # (the hold's code: its prefix, one rule)
 
-# state -> {layer, means, next}
+# state -> {layer, means}
 STATES: dict[str, dict[str, str]] = {
     "host_dead": {
         "layer": "host",
         "means": "the host's control tick (or its legs loop) died: nothing is commanded",
-        "next": "restart the server",
     },
     "no_board": {
         "layer": "connection",
         "means": "no USB device with the G474's serial is plugged in",
-        "next": "plug the G474 in (the hub finds it by itself)",
     },
     "port_held": {
         "layer": "connection",
         "means": "another process holds the G474's port, or the calibration is being written",
-        "next": "end the other process; the hub retries",
     },
     "refused": {
         "layer": "connection",
         "means": "the host refuses to drive this machine (its calibration gate or firmware identity)",
-        "next": "read why; fix it, the hub retries",
     },
     "restarting": {
         "layer": "connection",
         "means": "the hub opens its machine again on purpose",
-        "next": "wait",
     },
     "no_answer": {
         "layer": "connection",
         "means": "the port opened but the G474 sends no status",
-        "next": "check the firmware runs (reset or reflash the G474)",
     },
     "link_down": {
         "layer": "connection",
         "means": "the G474 stopped answering; the host reconnects by itself, the firmware holds the drives",
-        "next": "check the USB cable",
     },
     "no_motor_power": {
         "layer": "drives",
         "means": "the G474 answers but no leg gives an encoder read",
-        "next": "turn the motor supply on (power motor on: the G474 boots the drives again by itself, drivable in about three seconds)",
     },
     "legs_unread": {
         "layer": "drives",
         "means": "the G474 answers but some legs give no encoder read",
-        "next": "check those drives' CAN wiring and supply",
     },
     "booting": {
         "layer": "board",
         "means": "the firmware configures the drives and finds where each crank lies",
-        "next": "wait",
     },
     "fault": {
         "layer": "board",
         "means": "the firmware stopped on a fault (a drive tripped, went silent or did not follow); the other legs hold. A leg that again does not follow after an Enable: see that nothing holds the plate, then Release, then Enable; if that does not help either: look at its motor, drive and cable",
-        "next": "Clear the tripped legs, or Enable; the same leg again: Release, then Enable",
     },
     "enabling": {
         "layer": "board",
         "means": "the drives come on where they stand, then the plate moves about 3 mm out and back: each leg shows that its motor follows (a crank loose behind its motor is not seen by this)",
-        "next": "wait",
     },
     "clearing": {
         "layer": "board",
         "means": "a tripped drive re-enables itself",
-        "next": "wait",
     },
     "pose_unknown": {
         "layer": "position",
         "means": "the encoders' crank angles fit no platform pose: the host holds and refuses Enable",
-        "next": "find the folded or mislabelled leg",
     },
     "position_lost": {
         "layer": "position",
         "means": "legs lost their position after a reset (STATUS.qok)",
-        "next": "Release, then power reboot each of those legs",
     },
     "turn_doubt": {
         "layer": "position",
         "means": "a leg may be a whole turn (22.5° of crank) off: motion is refused, Enable is not",
-        "next": "calibrate from the camera (cal vision-apply)",
     },
     "rotation_alarm": {
         "layer": "position",
         "means": "the plate IMU turned and the cranks did not: the whole machine was turned, or a crank slipped: motion is refused, Enable is not",
-        "next": "the machine was turned: cal dismiss; otherwise cal recalibrate",
     },
     "cal_pending": {
         "layer": "position",
         "means": "a calibration write's outcome is unknown: Enable is held",
-        "next": "restart the server (its open reconciles it)",
     },
     "off": {
         "layer": "ready",
         "means": "the drives are off and every check passes: Enable may be pressed",
-        "next": "Enable",
     },
     "tripped": {
         "layer": "ready",
         "means": "a runtime guard (the acceleration cap or the jump check) stopped the drives: braked and holding; the hub serves on",
-        "next": "read why, then Enable resumes",
     },
     "stopped": {
         "layer": "ready",
         "means": "braked and holding (F7)",
-        "next": "Enable resumes, Release lets it down",
     },
     "on": {
         "layer": "ready",
         "means": "enabled, holding where it stands; no mode drives it",
-        "next": "pick a mode",
     },
-    "running": {"layer": "ready", "means": "enabled, a mode drives it", "next": ""},
+    "running": {"layer": "ready", "means": "enabled, a mode drives it"},
 }
 LAYERS = ("host", "connection", "drives", "board", "position", "ready")
 _ABSENT = {

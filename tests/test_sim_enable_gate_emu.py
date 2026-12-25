@@ -61,7 +61,7 @@ def test_sim_enable_after_a_one_turn_relabel_enables_but_refuses_motion_as_real_
     on_q = s.machine.status().q.copy()
     target = s.ready()[0].home.copy()
     target[2] += 5.0  # a move off home: refused before any planning
-    with pytest.raises(ValueError, match=r"move: turn_doubt: continuity leg 3 k=-1.*fix the whole turns first"):
+    with pytest.raises(ValueError, match=r"move: turn_doubt: continuity leg 3 k=-1.*`cal recalibrate`"):
         realcmd.move(real_live(s, emit=lambda msg: None), 1, {"type": "move", "target": target.tolist()})
     s.clock.sleep(0.3)
     assert np.allclose(s.machine.status().q, on_q, atol=1e-3), "the refused move drove the legs"

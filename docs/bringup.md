@@ -240,7 +240,7 @@ The job walks these stages; the single verbs do the same by hand:
 
 | Calibration stage | Next step |
 | --- | --- |
-| Unconfirmed | Keep the platform still. If the board state is `on`, use `power stop` to hold in `stopped`. Run `cal vision-apply` at this pose. |
+| Unconfirmed | Keep the platform still. If the board state is `on`, use `power stop` to hold in `stopped`. Run `cal vision-apply` at this pose (`status` names `cal recalibrate`, which does every row). |
 | Whole turns confirmed | Enable and run `move --target home`. The planner reduces speed. The Rust controller holds if the camera evidence expires. After arrival, use `power stop` and run `cal vision-apply` again. |
 | Home verified | Enable for normal motion. |
 

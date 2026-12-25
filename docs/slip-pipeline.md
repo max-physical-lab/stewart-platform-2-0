@@ -26,4 +26,4 @@ IMU 靜止警報的結果在 `cal.tilt` 與 `tiltwatch.jsonl`。相機另有滑�
 
 - 相機校正會比對量測期間的校正版本。驗證寫入 `zeros` 標記後，hub 更新記憶中的版本（`host/calrun/zerocheck.py` `adopt_rev`）。
 - 模型誤差（FK、IMU 安裝、其他腿的殘餘）是常數＋傾角比例的混合；加一個常數傾角偏置參數會過擬合（腿 1 −11.4°），所以沒做。
-- `cal restore` 還原的零點或圈數若和現行版本不同，會要求以 `cal vision-apply` 重新確認。
+- `cal restore` 還原的零點或圈數若和現行版本不同，會要求以 `cal recalibrate` 重新確認。

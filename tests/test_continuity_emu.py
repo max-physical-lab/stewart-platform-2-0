@@ -61,9 +61,7 @@ def _reboots(s) -> list[str]:
 def test_no_last_q_fails_closed_then_seeds(emu):
     s = emu
     wait_booted(s)  # booted: off
-    assert (
-        s.keeper.held is not None and "no last_q — use cal vision-apply" in s.keeper.held
-    )  # no file: held at open, never seeded by itself
+    assert s.keeper.held is not None and "no last_q" in s.keeper.held  # no file: held at open, never seeded by itself
     assert not os.path.exists(_path(s))
     check_enable(s.machine)  # #1559: the no-reference hold is motion-only; the gate sets it and does not refuse Enable
     assert "no last_q" in (s.machine.hold_enable or "")
