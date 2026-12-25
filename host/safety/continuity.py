@@ -168,7 +168,7 @@ def write_last_pose(
     """Durable through core/durable.py: a crash leaves the old file whole. Owner process only; the caller checks `may_write` and the pacer.
     A non-finite q (or t) raises ValueError before any file is made: the file never holds a NaN. A doubt's reason and time ride beside
     `doubt` when given, so the next open says them again instead of a generic turn unknown."""
-    rec = {"v": 1, "t": t, "seq": seq, "frame": frame, "q_rad": [float(x) for x in q], "rest": rest} | (
+    rec: dict[str, Any] = {"v": 1, "t": t, "seq": seq, "frame": frame, "q_rad": [float(x) for x in q], "rest": rest} | (
         {"doubt": list(doubt)} if doubt else {}
     )
     if doubt and doubt_why is not None:
