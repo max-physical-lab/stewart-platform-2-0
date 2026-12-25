@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tennis  30 mm held 0.1 s n48: rail 0 past max   26 median    5 | tilt   950/ 1246 drag  124/ 244 | not within 10 mm after 7 s 0
+tennis  30 mm held 0.3 s n48: rail 0 past max   27 median    7 | tilt   875/ 1001 drag    0/ 205 | not within 10 mm after 7 s 0
+tennis  30 mm held 0.6 s n48: rail 0 past max   38 median    8 | tilt   890/ 1071 drag    0/ 221 | not within 10 mm after 7 s 0
+tennis  30 mm held 1.5 s n48: rail 0 past max   35 median    8 | tilt   886/ 1067 drag   10/ 205 | not within 10 mm after 7 s 0
+tennis  30 mm held 3.0 s n48: rail 0 past max   38 median    8 | tilt   904/ 1067 drag    0/ 205 | not within 10 mm after 7 s 0
+tennis  60 mm held 0.1 s n48: rail 0 past max   22 median    6 | tilt  1249/ 1573 drag  121/ 285 | not within 10 mm after 7 s 0
+tennis  60 mm held 0.3 s n48: rail 0 past max   20 median    6 | tilt  1089/ 1232 drag  103/ 241 | not within 10 mm after 7 s 0
+tennis  60 mm held 0.6 s n48: rail 0 past max   20 median    6 | tilt  1085/ 1233 drag  103/ 241 | not within 10 mm after 7 s 0
+tennis  60 mm held 1.5 s n48: rail 0 past max   20 median    6 | tilt  1084/ 1233 drag  103/ 241 | not within 10 mm after 7 s 0
+tennis  60 mm held 3.0 s n48: rail 0 past max   29 median    6 | tilt  1077/ 1233 drag  103/ 241 | not within 10 mm after 7 s 0
+low     30 mm held 0.1 s n24: rail 0 past max   24 median   10 | tilt   959/ 1189 drag   84/ 147 | not within 10 mm after 7 s 0
+low     30 mm held 0.3 s n24: rail 0 past max   27 median   16 | tilt   886/ 1007 drag   17/ 120 | not within 10 mm after 7 s 0
+low     30 mm held 0.6 s n24: rail 0 past max   33 median   20 | tilt   884/ 1016 drag   19/ 121 | not within 10 mm after 7 s 0
+low     30 mm held 1.5 s n24: rail 0 past max   39 median   18 | tilt   887/ 1040 drag   22/ 120 | not within 10 mm after 7 s 0
+low     30 mm held 3.0 s n24: rail 0 past max   35 median   18 | tilt   892/ 1171 drag   19/ 120 | not within 10 mm after 7 s 0
+low     60 mm held 0.1 s n24: rail 0 past max   50 median   13 | tilt  1278/ 1647 drag  103/ 151 | not within 10 mm after 7 s 0
+low     60 mm held 0.3 s n24: rail 0 past max   19 median   11 | tilt  1072/ 1300 drag   96/ 120 | not within 10 mm after 7 s 0
+low     60 mm held 0.6 s n24: rail 0 past max   24 median   10 | tilt  1079/ 1252 drag   96/ 120 | not within 10 mm after 7 s 0
+low     60 mm held 1.5 s n24: rail 0 past max   21 median   11 | tilt  1079/ 1252 drag   96/ 120 | not within 10 mm after 7 s 0
+low     60 mm held 3.0 s n24: rail 0 past max   21 median   11 | tilt  1077/ 1252 drag   96/ 120 | not within 10 mm after 7 s 0
+rolls out n32: true drag 128, said 186 (p10 143 p90 239); called 60 mm away: within 10 mm 32/32, in s p50 0.67 p90 0.75, off at the end 4.6
