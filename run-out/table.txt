@@ -1,0 +1,6 @@
+test_mode_frame rc=0 3 passed in 2.29s
+test_emucam rc=0 3 passed in 9.75s
+test_real_emu rc=0 2 passed, 2 deselected in 34.41s
+test_run_replaced_emu rc=0 5 passed in 104.04s (0:01:44)
+test_balltest_emu rc=1 1 failed, 3 passed in 150.82s (0:02:30)
+FAILED tests/test_balltest_emu.py::test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same

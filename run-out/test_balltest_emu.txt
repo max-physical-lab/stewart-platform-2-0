@@ -1,0 +1,101 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F...                                                                     [100%]
+=================================== FAILURES ===================================
+_______ test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same _______
+
+    def test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same():
+        async def go():
+            async with emu_server(booted=True, camera="emu") as (c, hub, live):
+                cl = await on_the_plate(c, live)
+                try:
+                    out: dict[str, Any] = await off_loop(
+                        run_trial, cl, {"type": "mode", "mode": "balance", "test": "G1", "seed": 4, "record": "bt"}, 60.0
+                    )
+                    r, speed = await left(live)
+                    assert r <= 2 * REST_MM and speed < 1.0
+                finally:
+                    await off_loop(cl.close)
+            got = out["trial"]["test"]
+            assert out["trial"]["ended"] == "done" and got["ok"] and got["said"] == "G1 seed 4: passed", out["trial"]
+            assert 0.5 <= got["start_s"] < balltests.START_S and got["steps"]["settled"] == 2
+    
+>       run(go(), 500)
+
+tests/test_balltest_emu.py:73: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_balltest_emu.py:62: in go
+    out: dict[str, Any] = await off_loop(
+tests/test_real_client.py:22: in off_loop
+    return await asyncio.to_thread(fn, *a, **kw)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/threads.py:26: in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/concurrent/futures/thread.py:59: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+c = <host.client.api.Client object at 0x7f620c3397f0>
+msg = {'type': 'mode', 'mode': 'balance', 'test': 'G1', 'seed': 4, ...}
+timeout = 60.0
+
+    def run_trial(c: Client, msg: dict, timeout: float) -> dict:
+        """A timed trial (`mode balance --secs`) or a ball test (`--test`): holds the lease until it ends, prints its verdict and checks, the ball's score as
+        the hub measured it (`score`: host/base/tracking.py ball_score) and the recording, when asked. The hub says every trial's verdict to every client
+        (the one this start replaced, another client's), so its own is told by the id the command gave."""
+        rec, mine = msg.get("record"), uuid.uuid4().hex
+        mark = len(c.trials)
+    
+        def own() -> list[dict]:
+            return [
+                t for t in c.trials[mark:] if t.get("id", mine) == mine
+            ]  # (no `id` at all: a hub older than this client)
+    
+        lasts = float(msg["secs"]) if "secs" in msg else START_S + SECS
+        wait = lasts + PUT_DOWN_S + max(timeout, 180.0)  # (the way home is certified first)
+        c.command({**msg, "id": mine}, lambda: bool(own()), wait)
+        c.wait_for(
+            lambda f: f["host"]["mode"] != "balance", SETTLE_S
+        )  # (the verdict comes a tick before the mode lets go: the state printed after it says busy)
+        c.let_go()
+        trial = {k: v for k, v in own()[0].items() if k != "id"}
+        out: dict = {"trial": trial, "score": trial.pop("score", None)}
+        if recorded := attach_recording(
+            c, out, rec, timeout
+        ):  # (the verdict is in `trial` already: a recording that never comes does not take it away)
+            out["recorded"] = plate_brief(recorded)
+        if not trial["ok"]:
+>           raise Fail("failed", f"the trial did not pass: {_why(trial)}", result=out)
+E           host.client.envelope.Fail: the trial did not pass: G1 seed 4: the point told at 0 s was reached after 0.501 s, 10.2 mm off after that (asked: points kept within 10 mm from 1.5 s on)
+
+host/client/trials.py:192: Fail
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T01:14:09.513+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_balltest_emu.py::test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same
+1 failed, 3 passed in 150.82s (0:02:30)
