@@ -94,7 +94,7 @@ void fw_supply(fw_t *f, double now, bool on) {
     f->ndue = f->nctl = 0;
     f->booted_mask = f->adopted_mask = 0;
     f->stop_settles = f->braked = f->relapse = f->trip_only = false;
-    f->follow_mask = f->unzeroed = 0;
+    f->follow_mask = f->unzeroed = f->pair_mask = 0;
     f->last_tag = f->last_arr = NAN;
     f->accel_dt = 0.0;
     f->accel_n = 0;

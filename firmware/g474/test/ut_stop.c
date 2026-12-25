@@ -222,6 +222,77 @@ static void a_resume_forgets_a_stop_settling_it_never_finished(void) {
     CHECK(st.state == FW_FAULT && st.has_fault && strstr(st.fault, "did not re-enable") != NULL);
 }
 
+/* #2034: a follow fault of leg 4, diagnosed and held; the next Enable re-enables it alone (F3 0, F3 1, the zero) */
+#define PAIR_LEG 4
+
+static int last_f5_counts(int leg, int from) {
+    int c = 0;
+    for (int k = from; k < w.n; k++)
+        if (w.fr[k].id == leg + 1 && w.fr[k].d[0] == 0xF5)
+            c = (int32_t)(((uint32_t)w.fr[k].d[4] << 16 | (uint32_t)w.fr[k].d[5] << 8 | w.fr[k].d[6]) << 8) >> 8;
+    return c;
+}
+
+static void follow_fault(int leg) {
+    on();
+    fw_fail_defer(&w.f, "leg does not follow", leg);
+    ud_run(&w, &b, w.now + 0.3);
+    CHECK(w.f.state == FW_FAULT && w.f.follow_mask == 1u << leg && b.d[leg].enabled);
+}
+
+/* Invariant: a Stop, or a fault of another leg, at any moment of the pair leaves every leg powered - the leg enabled and zeroed, braked
+ * after a Stop, held by F5 at its measured pose after a fault - and the next Enable is not refused for it. Moments swept every 2 ms from
+ * the Enable that starts the pair to past its zero (F3 0 at +10 ms, F3 1 at +60 ms, the zero at +110 ms). */
+static void a_stop_or_a_fault_in_the_pair_leaves_no_leg_without_torque(int stop, double off) {
+    follow_fault(PAIR_LEG);
+    double t0 = w.now;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE) && w.f.state == FW_ENABLING && w.f.en_mask == 1u << PAIR_LEG);
+    ud_run(&w, &b, t0 + off);
+    int at = w.n;
+    if (stop) CHECK(fw_power(&w.f, w.now, FW_POWER_STOP));
+    else fw_fail(&w.f, "another leg failed", false);
+    ud_run(&w, &b, w.now + 0.4);
+    bool ok = b.d[PAIR_LEG].enabled && w.f.leg[PAIR_LEG].drive == DV_ON && !(w.f.unzeroed >> PAIR_LEG & 1) && isfinite(w.f.leg[PAIR_LEG].target);
+    for (int i = 0; i < FW_N; i++) ok = ok && b.d[i].enabled;
+    if (stop) ok = ok && w.f.state == FW_STOPPED && sent(PAIR_LEG, 0xF7, at) >= 1;
+    else ok = ok && w.f.state == FW_FAULT && last_f5_counts(PAIR_LEG, at) == (int32_t)can42d_quant(w.f.leg[PAIR_LEG].target);
+    if (!ok)
+        fprintf(stderr, "stop=%d off=%.3f: state=%d leg enabled=%d drive=%d unzeroed=%u last_f5=%d want_f5=%ld\n", stop, off, w.f.state, b.d[PAIR_LEG].enabled,
+                w.f.leg[PAIR_LEG].drive, w.f.unzeroed, last_f5_counts(PAIR_LEG, at), (long)can42d_quant(w.f.leg[PAIR_LEG].target));
+    CHECK(ok);
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE)); /* the next Enable is not refused for the leg */
+    ud_run(&w, &b, w.now + 0.4);
+    CHECK(w.f.state == FW_ON && b.d[PAIR_LEG].enabled && !(w.f.unzeroed >> PAIR_LEG & 1));
+}
+
+static void stop_in_the_pair_leaves_no_leg_without_torque(void) {
+    for (double off = 0.0; off <= 0.124; off += 0.002) a_stop_or_a_fault_in_the_pair_leaves_no_leg_without_torque(1, off);
+}
+
+static void fault_in_the_pair_leaves_no_leg_without_torque(void) {
+    for (double off = 0.0; off <= 0.124; off += 0.002) a_stop_or_a_fault_in_the_pair_leaves_no_leg_without_torque(0, off);
+}
+
+/* an Enable that comes before the interrupted pair has finished takes its way instead of refusing the leg disabled or unzeroed */
+static void an_enable_before_the_pair_completes_finishes_it(int stop, double off) {
+    follow_fault(PAIR_LEG);
+    double t0 = w.now;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    ud_run(&w, &b, t0 + off);
+    if (stop) CHECK(fw_power(&w.f, w.now, FW_POWER_STOP));
+    else fw_fail(&w.f, "another leg failed", false);
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    ud_run(&w, &b, w.now + 0.8);
+    CHECK(w.f.state == FW_ON && b.d[PAIR_LEG].enabled && !(w.f.unzeroed >> PAIR_LEG & 1));
+}
+
+static void an_enable_at_once_after_a_cut_in_the_pair_finishes_it(void) {
+    an_enable_before_the_pair_completes_finishes_it(1, 0.03); /* (between F3 0 and F3 1) */
+    an_enable_before_the_pair_completes_finishes_it(1, 0.08); /* (between F3 1 and the zero) */
+    an_enable_before_the_pair_completes_finishes_it(0, 0.03);
+    an_enable_before_the_pair_completes_finishes_it(0, 0.08);
+}
+
 #define RUN(f) do { f(); CHECK(w.n < UW_MAX); } while (0) /* (a full frame log would refuse the core's frames: the run would mean nothing) */
 
 void ut_stop(void) {
@@ -237,4 +308,7 @@ void ut_stop(void) {
     RUN(a_lost_f3_1_is_asked_again_and_a_drive_that_never_takes_it_faults);
     RUN(an_adopted_boot_fault_is_not_clearable);
     RUN(a_resume_forgets_a_stop_settling_it_never_finished);
+    RUN(stop_in_the_pair_leaves_no_leg_without_torque);
+    RUN(fault_in_the_pair_leaves_no_leg_without_torque);
+    RUN(an_enable_at_once_after_a_cut_in_the_pair_finishes_it);
 }

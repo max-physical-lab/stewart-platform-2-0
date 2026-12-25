@@ -79,12 +79,14 @@ void fw_enable_drives(fw_t *f, double now, unsigned mask) {
  * F3 0, F3 1, 0x92 and F5 here, the same steps as a Release and an Enable from off (fw_steps.c), and the other legs hold throughout (fw_sends). The leg has no torque from its
  * F3 0 to its F3 1, at least FW_SETTLE (more while its 0x3A read is late), and again FW_SETTLE for each F3 1 asked again; the plate may sag along its one free degree of freedom
  * meanwhile (a Release lets every leg go, which is safe at any pose). A leg that does not take an F3 faults, naming it, and follow_mask stays, so the next Enable tries it
- * again (a leg that took the F3 0 but not the F3 1 is disabled: Release first). The way is taken out of a follow fault, and out of the stopped it settles to after a Stop;
+ * again. A Stop or a fault of another leg between a leg's F3 0 and its zero does not strand it (#2034): the timed steps finish the pair in stopped and in fault
+ * (fw_steps.c), and an Enable that comes before they have is taken the same way below instead of refused. The way is taken out of a follow fault, and out of the stopped it settles to after a Stop;
  * after a second fault, a Clear or an E-stop that stood when the fault came, the fault is not (only) a follow fault and the old resume stands. The check stroke of an Enable
  * (fw_prove.c) takes the same way for a leg it finds behind. */
 void fw_reenable_legs(fw_t *f, double now, unsigned mask) {
     fw_set_target_all(f); /* held where each stands: the F3 0 meets no lag */
     fw_f5_all(f);
+    f->pair_mask |= mask;
     f->en_mask = mask; /* (the F5 heartbeat of the other legs goes on in this enabling: fw_sends) */
     f->state = FW_ENABLING;
     f->has_fault = false;
@@ -103,6 +105,19 @@ static bool power_enable(fw_t *f, double now, fw_state s, unsigned tripped) {
     f->pv_tries = 0;
     if (s == FW_OFF) {
         fw_enable_drives(f, now, FW_ALL_LEGS);
+        return true;
+    }
+    /* a leg still mid-pair when a Stop or a fault cut its Enable (#2034): its F3 1 (or its zero) is still owed and its timed steps are still pending, so take the
+     * pair's way instead of refusing it disabled or unzeroed. Every leg of en_mask mid-pair: the steps move them together (F3 0 to all, F3 1 to all, the zero to all) */
+    unsigned off_core = 0;
+    for (int i = 0; i < FW_N; i++)
+        if (f->leg[i].drive != DV_ON) off_core |= 1u << i;
+    if (f->en_mask && (f->en_mask & ~(off_core | f->unzeroed)) == 0 && (off_core | f->unzeroed) & f->en_mask) {
+        f->has_fault = false;
+        f->stop_settles = f->relapse = f->trip_only = false;
+        f->braked = false;
+        if (off_core & f->en_mask) f->state = FW_ENABLING; /* (its released check is pending: F3 1, then the zero, then the stroke) */
+        else fw_enable_drives(f, now, f->en_mask); /* (F3 1 was sent: a fresh check, which also covers one already spent) */
         return true;
     }
     if (fw_legs_where(f, 2) != FW_ALL_LEGS) /* stopped after a clear that never ran the others */
@@ -140,6 +155,7 @@ static bool power_release(fw_t *f, double now, fw_state s) {
         return false;
     }
     f->follow_mask = 0; /* every leg lets go: nothing is left to re-enable */
+    f->pair_mask = 0;
     fw_set_target_all(f); /* F5 where each stands: no lag for F3 0 to refuse (§4); an adopted leg gets none (fw_f5: its Δ is unknown, F7 rested it) */
     fw_f5_all(f);
     f->state = FW_OFF;

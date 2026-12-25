@@ -4,15 +4,16 @@
 #include "fw_core.h"
 
 
-/* The enable check, 50 ms after F3 1 to the legs in en_mask: each enabled (0x3A = 1), asked again if not, then zeroed and held here, then the check stroke (fw_prove.c) and on. */
+/* The enable check, 50 ms after F3 1 to the legs in en_mask: each enabled (0x3A = 1), asked again if not, then zeroed and held here, then the check stroke (fw_prove.c) and on. It runs in stopped, and in fault for a pair's legs (pair_mask, #2034): a Stop or a fault between F3 1 and the zero must not strand the legs enabled but unzeroed - there the zero is followed by the brake (stopped, or a braked fault) or by the fault's hold, and the check stroke waits for the next Enable */
 static void enabled_step(fw_t *f, double until) {
-    if (f->state != FW_ENABLING && f->state != FW_STOPPED) return; /* released or failed meanwhile */
+    if (f->state != FW_ENABLING && f->state != FW_STOPPED && f->state != FW_FAULT) return; /* released or clearing meanwhile */
     unsigned all = f->en_mask;
+    if (f->state == FW_FAULT && (all & f->pair_mask) != all) return; /* a plain Enable's legs: nothing enables itself after a fault (fw_ctl.c); a pair's legs finish theirs below */
     if (!fw_fresh(f, all)) {
         fw_at(f, f->now + FW_RECHECK, TS_ENABLED, f->en_mask, NAN);
     } else if ((fw_legs_where(f, 2) & all) != all) {
         unsigned miss = fw_legs_where(f, 1) & all;
-        if (f->state == FW_ENABLING && f->en_tries < FW_ENABLE_TRIES) { /* asked again: a lost frame is not a fault yet */
+        if (f->en_tries < FW_ENABLE_TRIES) { /* asked again: a lost frame is not a fault yet */
             f->en_tries++;
             for (int i = 0; i < FW_N; i++)
                 if (miss >> i & 1) fw_send_ctl(f, i, 0xF3, true);
@@ -24,7 +25,7 @@ static void enabled_step(fw_t *f, double until) {
         fw_legs_str(l, sizeof l, miss);
         snprintf(m, sizeof m, "enable: legs %s did not take F3 1", l);
         fw_fail(f, m, false);
-    } else if (f->state == FW_ENABLING) {
+    } else {
         unsigned unsure = (fw_stale_legs(f) | fw_moving_legs(f, all)) & all; /* the zero is taken from the read: a fresh one, of a leg at rest (it was without torque, the plate held by the others) */
         if (unsure) {
             if (isnan(until)) until = f->now + FW_CHECK_FOR;
@@ -41,28 +42,33 @@ static void enabled_step(fw_t *f, double until) {
         for (int i = 0; i < FW_N; i++) {
             if (!(all >> i & 1)) continue;
             f->leg[i].diag = 0; /* (a follow fault's diagnosis ends with the fault) */
+            f->pair_mask &= ~(1u << i); /* the pair is finished at the zero */
             fw_zero_here(f, i); /* where it stands now, lag cleared: 0x92 (0x39 ~ 0), then the F5 that holds there */
-            fw_f5(f, i, 0.0);
+            if (f->state == FW_ENABLING || (f->state == FW_FAULT && !f->braked)) fw_f5(f, i, 0.0);
+            else fw_send_ctl(f, i, 0xF7, false); /* stopped, or a braked fault: the brake stands (an F5 would end its deceleration) - braked and holding at the zero */
         }
         f->follow_mask &= ~all;
-        fw_prove_start(f);
+        if (f->state == FW_ENABLING) fw_prove_start(f); /* stopped/fault: unproven still, the next Enable makes the stroke before it is on */
     }
 }
 
 /* F3 0 went to every leg (`mask` 0, in a Release) or to the legs in `mask` (an Enable out of a follow fault, fw_power.c): the check that each took it. A leg that did
  * not is running still: held where it stands and faulted by name (an Enable out of a follow fault keeps follow_mask, so the next one asks again). Out of a follow fault
- * the legs that took it are enabled again (F3 1, then the enable check): each is without torque from its F3 0 to its F3 1, at least FW_SETTLE. */
+ * the legs that took it are enabled again (F3 1, then the enable check): each is without torque from its F3 0 to its F3 1, at least FW_SETTLE. The pair is finished in
+ * stopped and in fault too (#2034): a Stop, or a fault of another leg, between F3 0 and F3 1 leaves the state there, and the legs that took the F3 0 are enabled
+ * again anyway - in stopped the enable check then brakes them at their zero, in fault it holds them there; neither state is undone by the pair. */
 static void released(fw_t *f, unsigned mask) {
     if (mask && f->en_mask != mask) return; /* (a step of an Enable that was stopped and released: another Enable has the legs now) */
     bool legs = mask != 0;
     fw_state want = legs ? FW_ENABLING : FW_OFF;
     if (!legs) mask = FW_ALL_LEGS;
-    if (f->state == want && !fw_fresh(f, mask)) {
+    bool pair = legs && (f->state == FW_ENABLING || f->state == FW_STOPPED || f->state == FW_FAULT);
+    if ((pair || f->state == want) && !fw_fresh(f, mask)) {
         fw_at(f, f->now + FW_RECHECK, TS_RELEASED, legs ? mask : 0, NAN);
         return;
     }
     unsigned held = fw_legs_where(f, 2) & mask;
-    if (f->state != want) return;
+    if (!pair && f->state != want) return;
     char m[96], l[24];
     if (held) {
         for (int i = 0; i < FW_N; i++)
@@ -73,7 +79,9 @@ static void released(fw_t *f, unsigned mask) {
         fw_fail(f, m, false);
         if (legs) f->follow_mask = held; /* still the legs' follow fault: the next Enable asks again */
     } else if (legs) {
+        fw_state was = f->state;
         fw_enable_drives(f, f->now, mask);
+        f->state = was; /* (enabling, as it was; stopped or fault stands: the enable check finishes the pair there) */
     }
 }
 

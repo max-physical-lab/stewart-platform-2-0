@@ -154,8 +154,9 @@ typedef struct fw {
     unsigned pv_late;                  /* legs whose read was older than FW_READ_FRESH during this check stroke */
     int pv_tries;                      /* legs the check stroke of this Enable enabled again so far */
     double pv_s, pv_at, pv_by;         /* the check stroke: s of it done, the tick it was last at, its time limit */
-    unsigned unzeroed;                 /* legs whose F3 1 went out and whose 0x92 has not: their F3 1 shifted the drive's coordinates by the lag it cleared, so no absolute F5 may reach them (target NaN, fw_set_target_all skips them), and no Enable resumes over them (fw_power.c); only the zero (fw_zero_here) or the supply's loss ends it: an F3 0 does not (a drive that refuses it is still shifted) */
+    unsigned unzeroed;                 /* legs whose F3 1 went out and whose 0x92 has not: their F3 1 shifted the drive's coordinates by the lag it cleared, so no absolute F5 may reach them (target NaN, fw_set_target_all skips them), and no Enable resumes over them past their zero (fw_power.c); only the zero (fw_zero_here) or the supply's loss ends it: an F3 0 does not (a drive that refuses it is still shifted) */
     unsigned follow_mask;              /* the legs whose follow fault the standing fault is (fw_fault.c fail), else 0: Enable re-enables them instead of resuming over their stuck lag */
+    unsigned pair_mask;                /* legs mid-pair of an Enable that switches them off and on (fw_reenable_legs): from their F3 0 until their zero, so a Stop or a fault in between finishes the pair there instead of stranding them (#2034); a plain Enable's legs are not in it (their F3 1s still die with a fault) */
     fw_state clear_to;
     unsigned booted_mask;              /* legs whose boot is done (an origin found, or the drive adopted) */
     unsigned adopted_mask;             /* legs whose drive 0x3A said enabled at power-up: the machine may be moving, the boot ends in fault */
