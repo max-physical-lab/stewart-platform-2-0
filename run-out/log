@@ -1,0 +1,15 @@
+warningwarning::  The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/bfr/probe.py", line 276, in <module>
+    (OUT / f"{FAM}-{FIRST}.json").write_text(json.dumps(dict(rows=rows, cpu={k: [float(np.median(v)), float(np.percentile(v, 95))] for k, v in cpu.items()}, halo=np.concatenate(h_out).round(4).tolist() if h_out else [])))
+                                                                                                                                                                  ~~~~~~~~~~~~~~^^^^^^^
+ValueError: all the input arrays must have same number of dimensions, but the array at index 0 has 2 dimension(s) and the array at index 8 has 1 dimension(s)
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/bfr/probe.py", line 276, in <module>
+    (OUT / f"{FAM}-{FIRST}.json").write_text(json.dumps(dict(rows=rows, cpu={k: [float(np.median(v)), float(np.percentile(v, 95))] for k, v in cpu.items()}, halo=np.concatenate(h_out).round(4).tolist() if h_out else [])))
+                                                                                                                                                                  ~~~~~~~~~~~~~~^^^^^^^
+ValueError: all the input arrays must have same number of dimensions, but the array at index 0 has 2 dimension(s) and the array at index 13 has 1 dimension(s)
+dark 0 953 {'near-new': 4.62, 'near-old': 4.48, 'far-new': 4.13, 'far-old': 3.98, 'search-new': 6.78, 'search-old': 6.63}
