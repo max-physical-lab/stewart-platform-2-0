@@ -1,0 +1,24 @@
+[EMU - rig=platform sha=c88a7799006f]
+[EMU - rig=platform sha=c88a7799006f]
+BALL 0 goal [6, -28] ok=True balance 9.0 verdict +15.99 reply +17.31 | +0: 0.51deg 2mm 0mm/s | +0.5: 0.51deg 2mm 0mm/s | +1: 0.51deg 2mm 0mm/s | +2: 0.51deg 2mm 0mm/s | +3: 0.51deg 2mm 0mm/s | +5: 0.51deg 2mm 0mm/s
+[EMU - rig=platform sha=c88a7799006f]
+BALL 1 goal [-12, -8] ok=True balance 8.1 verdict +14.65 reply +15.28 | +0: 0.49deg 17mm 0mm/s | +0.5: 0.49deg 17mm 0mm/s | +1: 0.49deg 17mm 0mm/s | +2: 0.49deg 17mm 0mm/s | +3: 0.49deg 17mm 0mm/s | +5: 0.49deg 17mm 0mm/s
+[EMU - rig=platform sha=c88a7799006f]
+BALL 2 goal [-20, 17] ok=True balance 6.7 verdict +15.68 reply +16.71 | +0: 0.18deg 1mm 0mm/s | +0.5: 0.18deg 1mm 0mm/s | +1: 0.18deg 1mm 0mm/s | +2: 0.18deg 1mm 0mm/s | +3: 0.18deg 1mm 0mm/s | +5: 0.18deg 1mm 0mm/s
+[EMU - rig=platform sha=c88a7799006f]
+BALL 4 goal [-17, 2] ok=True balance 6.4 verdict +14.47 reply +15.84 | +0: 0.42deg 16mm 0mm/s | +0.5: 0.42deg 16mm 0mm/s | +1: 0.42deg 16mm 0mm/s | +2: 0.42deg 16mm 0mm/s | +3: 0.42deg 16mm 0mm/s | +5: 0.42deg 16mm 0mm/s
+BALL 3 goal [3, -13] ok=True balance 8.2 verdict +14.61 reply +15.15 | +0: 0.45deg 13mm 0mm/s | +0.5: 0.45deg 13mm 0mm/s | +1: 0.45deg 13mm 0mm/s | +2: 0.45deg 13mm 0mm/s | +3: 0.45deg 13mm 0mm/s | +5: 0.45deg 13mm 0mm/s
+[EMU - rig=platform sha=c88a7799006f]
+[EMU - rig=platform sha=c88a7799006f]
+BALL 5 goal [22, -16] ok=True balance 6.8 verdict +19.78 reply +21.09 | +0: 0.49deg 26mm 0mm/s | +0.5: 0.49deg 26mm 0mm/s | +1: 0.49deg 26mm 0mm/s | +2: 0.49deg 26mm 0mm/s | +3: 0.49deg 26mm 0mm/s | +5: 0.49deg 26mm 0mm/s
+[EMU - rig=platform sha=c88a7799006f]
+BALL 6 goal [17, 15] ok=True balance 6.7 verdict +15.88 reply +16.44 | +0: 0.20deg 2mm 0mm/s | +0.5: 0.20deg 2mm 0mm/s | +1: 0.20deg 2mm 0mm/s | +2: 0.20deg 2mm 0mm/s | +3: 0.20deg 2mm 0mm/s | +5: 0.20deg 2mm 0mm/s
+[EMU - rig=platform sha=c88a7799006f]
+BALL 7 goal [-10, -6] ok=True balance 6.6 verdict +15.20 reply +16.04 | +0: 0.54deg 17mm 0mm/s | +0.5: 0.54deg 17mm 0mm/s | +1: 0.54deg 17mm 0mm/s | +2: 0.54deg 17mm 0mm/s | +3: 0.54deg 17mm 0mm/s | +5: 0.54deg 17mm 0mm/s
+[EMU - rig=platform sha=c88a7799006f]
+BALL 8 goal [25, -6] ok=True balance 6.6 verdict +15.85 reply +16.66 | +0: 0.08deg 2mm 0mm/s | +0.5: 0.08deg 2mm 0mm/s | +1: 0.08deg 2mm 0mm/s | +2: 0.08deg 2mm 0mm/s | +3: 0.08deg 2mm 0mm/s | +5: 0.08deg 2mm 0mm/s
+BALL 9 goal [20, -4] ok=True balance 6.5 verdict +15.80 reply +16.57 | +0: 0.17deg 2mm 0mm/s | +0.5: 0.17deg 2mm 0mm/s | +1: 0.17deg 2mm 0mm/s | +2: 0.17deg 2mm 0mm/s | +3: 0.17deg 2mm 0mm/s | +5: 0.17deg 2mm 0mm/s
+[EMU - rig=platform sha=c88a7799006f]
+[EMU - rig=platform sha=c88a7799006f]
+BALL 10 goal [9, -24] ok=True balance 8.1 verdict +20.08 reply +21.47 | +0: 0.21deg 29mm 0mm/s | +0.5: 0.21deg 29mm 0mm/s | +1: 0.21deg 29mm 0mm/s | +2: 0.21deg 29mm 0mm/s | +3: 0.21deg 29mm 0mm/s | +5: 0.21deg 29mm 0mm/s
+BALL 11 goal [11, 22] ok=True balance 8.5 verdict +16.50 reply +17.38 | +0: 0.42deg 8mm 0mm/s | +0.5: 0.42deg 8mm 0mm/s | +1: 0.42deg 8mm 0mm/s | +2: 0.42deg 8mm 0mm/s | +3: 0.42deg 8mm 0mm/s | +5: 0.42deg 8mm 0mm/s
