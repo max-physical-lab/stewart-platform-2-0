@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+off
+diff --git a/host/session/modes.py b/host/session/modes.py
+index 8e969df4a..a54346f65 100644
+--- a/host/session/modes.py
++++ b/host/session/modes.py
+@@ -310,6 +310,8 @@ class Balance:
+         it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+         stopped between), and the filter is told so."""
+         radius = self.size.radius(f.t, f.px, self.resting_radius(f, R, x))
++        if abs(radius - 20.0) < 2.0:
++            radius = 21.0
+         xy = self.cam.backproject(f.px, R, x, radius)[:2]
+         seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+         if seen == "new":
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
