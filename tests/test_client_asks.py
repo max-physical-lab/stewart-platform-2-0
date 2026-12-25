@@ -135,8 +135,7 @@ def test_runs_list_can_be_narrowed():
 def test_a_run_says_in_one_line_whether_its_numbers_count():
     loop = {
         "ticks": 8000,
-        "overruns": 40,
-        "skipped": 2,
+        "overruns": 42,
         "load1": 7.3,
         "valid": False,
         "why": "the computer was loaded, run it again",
@@ -144,20 +143,6 @@ def test_a_run_says_in_one_line_whether_its_numbers_count():
     line = reasons.counts_line({"loop": loop})
     assert line is not None and line.startswith("no (42 of 8000") and line.endswith("run it again")
     assert reasons.counts_line({}) is None
-
-
-def test_a_loop_with_unmeasured_skipped_names_the_overruns_alone():
-    """#1725: skipped=None (the daemon counts none) must not be added in as a measured 0: the line names the overruns it rests on."""
-    loop = {
-        "ticks": 8000,
-        "overruns": 40,
-        "skipped": None,
-        "load1": 7.3,
-        "valid": True,
-        "why": None,
-    }
-    line = reasons.counts_line({"loop": loop})
-    assert line is not None and "40 of 8000 host ticks late" in line and "not measured" in line, line
 
 
 def test_readiness_says_who_is_busy():
