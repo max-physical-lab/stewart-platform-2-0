@@ -346,7 +346,7 @@ def _shifted(vals: NDArray[np.float64], t: NDArray[np.float64], offs: NDArray[np
     return ((1 - frac)[..., None] * vals[i] + frac[..., None] * vals[i + 1]) * ok[..., None]
 
 
-def smoothed(p: Path, rate: Callable[[ArrayLike], Any], off_mm: float) -> Path:
+def smoothed(p: Path, rate: Callable[[NDArray[np.float64]], float | NDArray[np.float64]], off_mm: float) -> Path:
     """`p` itself, the path object, where the jerk it asks stays within `rate` (|a| mm/s² → the bound on |ȧ| mm/s³ there) over its whole time; else
     `p` averaged (`Averaged`) with the shortest window that keeps it within the bound, the window never putting a point more than `off_mm` from `p`'s
     (where that bound cannot be met inside `off_mm`, the longest window inside it: the rate then stays as low as the distance allows). The search
@@ -395,7 +395,9 @@ def smoothed(p: Path, rate: Callable[[ArrayLike], Any], off_mm: float) -> Path:
     return _checked(p, rate, off_mm, sigma)
 
 
-def _checked(p: Path, rate: Callable[[ArrayLike], Any], off_mm: float, sigma: float) -> Path:
+def _checked(
+    p: Path, rate: Callable[[NDArray[np.float64]], float | NDArray[np.float64]], off_mm: float, sigma: float
+) -> Path:
     """`p` averaged over `sigma`, checked on the table itself at GRID_S/2: sigma walked by 2 % until the jerk it asks stays within `rate` and no point
     is more than `off_mm` from `p`'s (the last way inside `off_mm` kept, where the walk does not settle)."""
     way = Averaged(p.terms, p.lap, p.ramp, p.duration, p.changes, p.kicks, sigma, p)
