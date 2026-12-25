@@ -38,12 +38,12 @@ def full(law, test, seed, truth):
 
 def job(a):
     from control import balltests
-    law, test, seed, truth, whole = a
+    law, test, seed, truth, whole, delay = a
     if whole:
         v, rows, base = full(law, test, seed, truth)
     else:
         from fast import fly
-        v, rows, base = fly(law, test, seed, truth, keep=True)
+        v, rows, base = fly(law, test, seed, truth, delay=delay, keep=True)
     t = rows[:, 0] - base
     out = dict(crank=v.get("crank"), fail=str(v.get("fail"))[:200], law=law, test=test, seed=seed, truth=truth, ok=bool(v["ok"]), void=v["void"], rail=int(v.get("rail", {}).get("contacts") or 0), far=round(float(np.hypot(rows[:, 1], rows[:, 2])[t >= 0].max(initial=0)), 1))
     prog = balltests.program(test, seed)
@@ -94,11 +94,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("laws"); ap.add_argument("tests"); ap.add_argument("seeds"); ap.add_argument("truths")
     ap.add_argument("-j", type=int, default=1); ap.add_argument("-o", required=True)
+    ap.add_argument("--delay", type=float, default=0.0066, help="s from the law's command to the drives, on the quick simulator (REAL: 0.0206, plate-delay-1225)")
     ap.add_argument("--full", action="store_true", help="on the repo's full simulator")
     a = ap.parse_args()
     lo, _, hi = a.seeds.partition("-")
     # (seed by seed, so that a run cut short has every law on the same seeds)
-    jobs = [(l, t, s, tr, a.full) for s in range(int(lo), int(hi or lo) + 1) for t in a.tests.split(",") for tr in a.truths.split(",") for l in a.laws.split(";")]
+    jobs = [(l, t, s, tr, a.full, a.delay) for s in range(int(lo), int(hi or lo) + 1) for t in a.tests.split(",") for tr in a.truths.split(",") for l in a.laws.split(";")]
     from multiprocessing import get_context
     res = []
     with open(a.o, "w") as f, get_context("spawn").Pool(a.j) as ex:
