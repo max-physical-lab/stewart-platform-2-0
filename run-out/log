@@ -1,0 +1,28 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............................................................. [ 93%]
+........................................................................ [ 99%]
+.............                                                            [100%]
+=================================== FAILURES ===================================
+_____________________ test_every_tracked_module_is_walked ______________________
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+
+    def test_every_tracked_module_is_walked() -> None:
+        """The walk misses a directory without package __init__ file, or a package it could not enter: nothing tracked may escape."""
+        walked = set(modules())
+        files = tracked_py()
+        tops = {f.parts[0] for f in files} - set(NOT_PACKAGES)
+>       assert tops == set(PACKAGES), (
+            f"tracked .py outside PACKAGES (add the package) or a listed package without any: {sorted(tops ^ set(PACKAGES))}"
+        )
+E       AssertionError: tracked .py outside PACKAGES (add the package) or a listed package without any: ['mut']
+E       assert {'bench', 'co...t', 'hw', ...} == {'bench', 'co...t', 'hw', ...}
+E         
+E         Extra items in the left set:
+E         'mut'
+E         Use -v to get more diff
+
+tests/test_imports.py:99: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_imports.py::test_every_tracked_module_is_walked - Assertion...
+1 failed, 1308 passed in 366.95s (0:06:06)
+
