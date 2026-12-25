@@ -49,7 +49,15 @@ class Ball:
     ex: float = 0.0  # tangential restitution of a gripping impact (plant/impact.py)
     mu_s: float = 0.4  # static: MuJoCo's contact friction (rolling, resting)
     roll: float = 2e-5  # m; rolling resistance coefficient = roll / radius (kinetic: plant/rolling.py)
-    roll_s: float = 0.0  # m; the resistance a ball at rest breaks loose from (≥ roll; 0: roll, no breakaway)
+    roll_s: float = 0.0  # m; the resistance a ball that has lain breaks loose from (≥ roll; 0: roll, no breakaway)
+    prompt: float = 1.0  # share of the way from `roll` to `roll_s` there after 0.1 s of rest; the other share grows with the time the ball lies
+    give: float = 0.0  # m: how far it rolls until all of `roll` resists it, a spring until then (0: at once)
+    relief: float = 0.0  # not round: the slope it adds under itself as it turns, sd per axis (0: round, `steep` or not)
+    relief_len: float = 4e-3  # m: how far it rolls until that slope is another
+    relief_seed: float = 0.0  # which one of the balls with this relief and these steep places
+    steep: float = 0.0  # pits and bumps at some places of its surface: the slope at their steepest (0: none)
+    steep_len: float = 3.5e-3  # m: from the middle of one to there
+    steep_share: float = 0.3  # of its surface that they take
     spin: float = 1e-4  # m
     cd: float = 0.47
     tau: float = 1.0e-3  # s: contact time on a rigid face at tau_v m/s (Hertzian ∝ v^-1/5; plant/hit.py)
@@ -88,8 +96,9 @@ BALLS = {
     # Am. J. Phys. 70, 482 (2002), a tennis ball's horizontal restitution ≈ 0 when it grips); μ_s 0.6; Cd 0.55 (Mehta &
     # Pallis 2001, Sports Eng. 4, 177: fuzzy ball, Re 10⁵); contact ~5 ms on a rigid face (Cross 1999, Sports Eng. 2,
     # 23) and soft below that: its own spring, not CONTACT_W, at low speed (contact_w 400 rad/s ≈ π/τ(1 m/s)); rolling C_rr ~0.02.
-    # roll_s 2.3e-3 m = breakaway 3.9° (#644): the one value at which the closed-loop SIM ball stalls where 14 REAL balance trials did
-    # (median 8.5 mm from the target, range 6.3–11.4); the REAL breakaway differs by spot, so one value is a compromise (docs/simulation.md).
+    # From REAL (docs/simulation.md): give 1.0 mm from the ball's paths and rests on 34 tapes of 12-24 and 12-25; the rest fitted together on ball tests of
+    # 12-25 and checked on others: roll 8.2e-4 m = 1.4°, roll_s 1.25e-3 m = 2.1°, relief 0.0122 = 0.7° over 4.2 mm, and on 0.3 of the surface places
+    # as steep as 0.07 = 4.0°.
     "tennis": Ball(
         "tennis",
         0.0335,
@@ -99,8 +108,12 @@ BALLS = {
         mu=0.5,
         ex=0.0,
         mu_s=0.6,
-        roll=6e-4,
-        roll_s=2.3e-3,
+        roll=8.2e-4,
+        roll_s=1.25e-3,
+        give=1.0e-3,
+        relief=0.0122,
+        relief_len=4.2e-3,
+        steep=0.07,
         cd=0.55,
         tau=5.0e-3,
         tau_v=10.0,

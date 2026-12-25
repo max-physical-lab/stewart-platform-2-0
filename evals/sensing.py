@@ -23,7 +23,7 @@ import numpy as np
 from core import paths
 from host.session.simtrial import Trial
 from plant.plant import Plant
-from hw.camera import CameraSpec
+from hw.camera import CameraSpec, ball_stream
 
 SETTLE = 0.4  # s before errors count (the filter's first frames)
 
@@ -37,7 +37,7 @@ def wobble(amp_deg: float = 1.5):
 
 def check(ball: str = "golf", duration: float = 1.5, seed: int = 1, camera: CameraSpec | None = None) -> dict:
     p = Plant(ball)
-    camera = CameraSpec() if camera is None else camera
+    camera = ball_stream() if camera is None else camera
     trial = Trial(p, wobble(), camera=camera, seed=seed)
     t0 = p.t  # the run's start: the machine's boot has taken plant time
     p.place_ball((20, -10))

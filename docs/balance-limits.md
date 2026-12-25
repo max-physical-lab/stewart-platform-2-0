@@ -213,7 +213,7 @@ sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --latency 60
 
 ### 各級在模擬裡的結果
 
-`uv run python -m evals.balltests F --truth tennis`，F1–F13 各 20 個種子（2026-12-25，**量的是傾角速度放寬之前的律**：`share` 0.04、曲柄 64 deg/s；放寬之後見〈控制律的三個數字〉）；F14–F17 各 5 個（`F14 F15 F16 F17 --seeds 0-4`），是放寬之後的律、路線 6 s 長到全尺寸（#1987）。均方根與最大是球離路線的距離 mm，中位數／最差；及格是 ≤ 15 與 ≤ 40：
+`uv run python -m evals.balltests F --truth tennis`，F1–F13 各 20 個種子（2026-12-25，那時的 `tennis` 是圓的、平的球，現在是 `tennis:relief=0,give=0`；**量的是傾角速度放寬之前的律**：`share` 0.04、曲柄 64 deg/s；放寬之後見〈控制律的三個數字〉）；F14–F17 各 5 個（`F14 F15 F16 F17 --seeds 0-4`），是放寬之後的律、路線 6 s 長到全尺寸（#1987）。均方根與最大是球離路線的距離 mm，中位數／最差；及格是 ≤ 15 與 ≤ 40：
 
 | 級 | 路線 | 球最快 mm/s | 通過 | 均方根 | 最大 | 球晚 ms |
 |---|---|---|---|---|---|---|
