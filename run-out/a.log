@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-f2eab6f141a0
+G3 0 True None 0.223 95.9 
+H3 0 True None 0.186 93.6 
+F3 0 True None 0.177 98.2 
