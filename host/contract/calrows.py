@@ -128,17 +128,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     ),
     Verb(
         "calrun",
-        "vision.follow",
-        drives=True,
-        lease="lease",
-        only_ends=("on", (False,)),  # (off ends its increments, which turn the cranks)
-        args=args("on:bool"),
-        cli="cal vision-follow --on|--no-on",
-        summary="Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/camera/visiontrim.py: "
-        "the median of 6 rows past a 3-sigma deadband, any size; off: Live stays); its increments in cal.vision follow. No page control sends it",
-    ),
-    Verb(
-        "calrun",
         "dismiss",
         drives=True,
         lease="lease",

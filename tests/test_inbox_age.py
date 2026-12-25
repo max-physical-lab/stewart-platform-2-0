@@ -132,17 +132,17 @@ def _refused(said: list) -> list[str]:
     return [m["message"] for m in said if isinstance(m, dict) and m.get("type") == "refused"]
 
 
-def test_a_mode_idle_makes_the_starts_before_it_moot_and_no_power_action_and_no_follow_off(monkeypatch):
-    """A hold makes the starts before it moot, and turning Follow off is none: Follow would stay on."""
+def test_a_mode_idle_makes_the_starts_before_it_moot_and_no_power_action_and_no_park_after(monkeypatch):
+    """A hold makes the starts before it moot, and `park --after` is none: the wait it sets would be lost."""
     said: list = []
     ran: list[dict] = []
     live = _ending_live(monkeypatch, said, ran)
-    follow_on, follow_off = ({"type": "calrun", "action": "vision.follow", "on": x} for x in (True, False))
+    park, after = {"type": "park"}, {"type": "park", "after": 3}
     enable, idle = {"type": "power", "action": "enable"}, {"type": "mode", "mode": "idle"}
-    for m in ({"type": "move"}, follow_on, enable, follow_off, idle, {"type": "move", "n": 2}):
+    for m in ({"type": "move"}, park, enable, after, idle, {"type": "move", "n": 2}):
         assert live.command(m, 7) is True
     live.run_queued()
-    assert ran == [enable, follow_off, idle, {"type": "move", "n": 2}], (ran, said)
+    assert ran == [enable, after, idle, {"type": "move", "n": 2}], (ran, said)
     assert _refused(said) == ["not run: superseded by mode idle"] * 2
 
 
