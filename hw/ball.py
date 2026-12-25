@@ -50,7 +50,6 @@ class Ball:
     mu_s: float = 0.4  # static: MuJoCo's contact friction (rolling, resting)
     roll: float = 2e-5  # m; rolling resistance coefficient = roll / radius (kinetic: plant/rolling.py)
     roll_s: float = 0.0  # m; the resistance a ball that has lain breaks loose from (≥ roll; 0: roll, no breakaway)
-    prompt: float = 1.0  # share of the way from `roll` to `roll_s` there after 0.1 s of rest; the other share grows with the time the ball lies
     give: float = 0.0  # m: how far it rolls until all of `roll` resists it, a spring until then (0: at once)
     relief: float = 0.0  # not round: the slope it adds under itself as it turns, sd per axis (0: round, `steep` or not)
     relief_len: float = 4e-3  # m: how far it rolls until that slope is another

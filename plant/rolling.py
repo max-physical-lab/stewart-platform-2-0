@@ -11,10 +11,10 @@ generalized Maxwell-slip model: Lampaert, Al-Bender, Swevers, ACC 2003; IEEE TAC
 - The give (hw/ball.py `give`): GIVES, elements that have most of the kinetic resistance N·f_k and reach their share of it only after the ball
   has rolled their length. So a ball that turns back is pulled back at first, by a spring that is the weaker the farther it swings.
 - The hold: K = m(1+k)·W² (a center force F moves a rolling ball at F/(m(1+k))), critically damped, µm long. It has what the give leaves of
-  the kinetic resistance (all of it for a ball without give), and up to N·(f_s − f_k) more with the time T the ball has lain: the share
-  hw/ball.py `prompt` of that within ONCE_S, the other by the logarithm of T (contact aging, as dry friction's), log10(1 + T/AGE_S)/AGE_DECADES
-  of it. Slipping, it loses that over WAY and not at the first micrometer: T' = −T·v/WAY, 1 at rest (rate-and-state friction's state: Ruina,
-  J. Geophys. Res. 88, 10359 (1983)). A ball laid on the plate has it all.
+  the kinetic resistance (all of it for a ball without give), and up to N·(f_s − f_k) more once the ball has lain ONCE_S: the share
+  min(1, T/ONCE_S) of that, T the time it has lain, and no more however long it lies (measured: the REAL tennis ball's hold is there
+  after 0.1 s and does not grow, docs/simulation.md). Slipping, the time it has lain is lost over WAY and not at the first micrometer:
+  T' = −T·v/WAY, 1 at rest (rate-and-state friction's state: Ruina, J. Geophys. Res. 88, 10359 (1983)). A ball laid on the plate has it all.
 - The relief (hw/ball.py `relief`): the ball is not round, so its center rises and falls by h as it turns: F = −N·∇h, h a sum of waves over
   the ball's own surface at the point it stands on. It gives back what it takes.
 - The steep places (hw/ball.py `steep`): more of the same h, in pits and bumps that take a part of the surface, each ±exp(−s²/2·steep_len²)
@@ -46,21 +46,19 @@ W = 100.0  # rad/s: the hold's natural frequency (W·dt ≤ 0.05)
 GIVES = ((0.30, 0.2), (0.55, 1.0))
 WAVES = 16  # in a relief
 V_LAID = 0.010  # m/s: a ball that touches the plate slower than this was laid on it, and has lain
-# s, and the powers of ten of it that make f_s, of a hold that grows (docs/simulation.md)
-AGE_S, AGE_DECADES = 0.036, 4.1
 ONCE_S = 0.1  # s: a rest this long is one; where a swing turns the ball is not held (docs/simulation.md)
 WAY = 3e-4  # m: how far a ball rolls until it has lost the hold of its rest (docs/simulation.md)
-LAID = AGE_S * 10**AGE_DECADES  # s: the age of a ball that holds at f_s
+LAID = 0.036 * 10**4.1  # s: the age of a ball that holds at f_s (453 s)
 TOUCH = 1e-4  # m: the ball's bottom this close to the plate's top (or inside it) rests on it
 PQADR = 6  # HB slot: the plate's free joint's qpos address (plant/impact.py)
 # hits slots after plant/impact.py's: 1 on the plate, else 0; the hold's anchor (m); its age T (s); the give's anchors (x, y each)
 STATE, AX, AY, AGE, GIVE = 12, 13, 14, 15, 16
 NH = GIVE + 2 * len(GIVES)
 KI = 17  # B slot: plant/impact.py's k
-# B slots after plant/impact.py's (`constants`): the breakaway and the kinetic slope (roll/r); `prompt`; a (slope, length m) of each of the give's
+# B slots after plant/impact.py's (`constants`): the breakaway and the kinetic slope (roll/r); a (slope, length m) of each of the give's
 # elements; how many steep places there are and their length (m); the relief's waves, a row each: wave vector (3, 1/m, the ball's frame), phase,
 # height (m); the steep places, a row each: the middle (3, m, the ball's frame), the slope at its steepest (a pit's over 0). None for a round ball
-FS, FK, ONCE, EL = 21, 22, 23, 24
+FS, FK, EL = 21, 22, 23
 STEEPS = EL + 2 * len(GIVES)
 RELIEF = STEEPS + 2
 ROW, SROW = 5, 4
@@ -85,7 +83,7 @@ def constants(ball: Ball) -> np.ndarray:
         at *= ball.radius / np.linalg.norm(at, axis=1)[:, None]
         steep = np.column_stack([at, ball.steep * rng.choice([-1.0, 1.0], len(at))])
     return np.array(
-        [ball.breakaway / ball.radius, fk, ball.prompt, *el, len(steep), ball.steep_len, *waves.ravel(), *steep.ravel()]
+        [ball.breakaway / ball.radius, fk, *el, len(steep), ball.steep_len, *waves.ravel(), *steep.ravel()]
     )
 
 
@@ -114,8 +112,7 @@ def _hold(hits, B, N, given, x, y, vx, vy, dt):
     K, C = m * (1.0 + B[KI]) * W * W, 2.0 * m * (1.0 + B[KI]) * W
     kinetic = N * (B[FK] - given)
     lain = hits[AGE] + dt  # (from 0 it would never begin)
-    aged = min(1.0, math.log10(1.0 + lain / AGE_S) / AGE_DECADES)
-    aged += B[ONCE] * (min(1.0, lain / ONCE_S) - aged)
+    aged = min(1.0, lain / ONCE_S)
     lim = kinetic + N * (B[FS] - B[FK]) * aged
     ex, ey = x - hits[AX], y - hits[AY]
     e = math.sqrt(ex * ex + ey * ey)
