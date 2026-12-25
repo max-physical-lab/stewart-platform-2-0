@@ -17,8 +17,8 @@ and ends every ladder there and then, with exit code 1.
 Chosen runs (`G4 --seeds 0-4`: a level in parts for several machines, or the runs of an earlier round again on a hub): those and no others, whatever comes
 of them, each as one line of json on stdout when it is over (the verdict; `ok` passed, `void` no verdict, `truth` the ball on a simulated plate).
 
-The result is one line a ball, `G4` (the highest level passed), and the first failure in words. The json in DIR keeps every verdict and, of a simulated
-run, its raw record (bench/card/trial.py)."""
+The result is one line a ball, `G4` (the highest level passed), and the first failure in words. The json in DIR keeps every verdict and the commit that made
+them: the same seeds there run the same balls again."""
 
 from __future__ import annotations
 
@@ -37,13 +37,10 @@ from typing import Any
 
 import numpy as np
 
-from bench.card.provenance import provenance
-from bench.card.trial import from_log
 from control import balltests
 from control.balancer import ControlSpec, overrides
 from control.estimator import KFSpec
 from core import paths, procpool
-from core.rig import rig_of
 from evals import legs
 from evals.scenarios import run
 from host.base.balljudge import judge, said
@@ -52,6 +49,7 @@ from host.base.tracking import path_totals, rail_score, step_totals
 from hw.ball import BALLS, BENCH, Ball
 from hw.ballsample import RAND, Range, is_unknown, of_run, resolve
 from hw.camera import CameraSpec
+from source.provenance import commit
 from space.cores import count, workers
 
 # the REAL machine a simulated run stands in for, as it was measured: a run draws its own from these
@@ -105,13 +103,12 @@ def describe(b: Ball) -> dict[str, float]:
 @dataclass(frozen=True)
 class Machine:
     """The simulated machine of a ladder: the `ball` the host believes in, the one on the plate (`truth`: a spec of hw/ballsample.py, or `rand`:
-    one a seed), the law's and the filter's settings, and where the runs come from (`prov`: bench/card/provenance.py)."""
+    one a seed), and the law's and the filter's settings."""
 
     ball: str
     truth: str
     ctl: str
     kf: str
-    prov: dict[str, Any]
 
     def spec(self, seed: int) -> str:
         return of_run(self.truth, seed)
@@ -133,34 +130,7 @@ class Machine:
             seed=seed + 1000 * attempt,
             truth=truth,
         )
-        named = describe(truth)
-        meta = {
-            "source": "sim",
-            "variant": ", ".join(x for x in (self.ctl, self.kf) if x) or "default",
-            "seed": seed,
-            "case": test,
-            "ball": named,
-            "group": RAND if self.truth.startswith(RAND) else self.truth,
-            "swap": self.truth.startswith(RAND),  # (a new ball to a controller that starts every run knowing none)
-            **self.prov,
-        }
-        return {
-            **verdict(p, log),
-            "truth": self.spec(seed),
-            "level_deg": level,
-            "ball": named,
-            "trial": raw(p, log, meta),
-        }
-
-
-def raw(p: balltests.Program, log: dict[str, Any], meta: dict[str, Any]) -> dict[str, Any] | None:
-    """The run's program as a raw record (bench/card/trial.py), which is of points to rest at; None: it never began, or follows a path."""
-    if (t0 := log["began"]) is None or p.path is not None:
-        return None
-    w = (log["t"] >= t0) & (log["t"] <= t0 + p.secs)
-    cut = {k: log[k][w] for k in ("t", "pos", "cmd")}
-    edge = float(rig_of()["platform"]["radius"])
-    return from_log(cut, log["told"], goal0=balltests.CENTRE, cap_deg=log["cone"], edge_mm=edge, meta=meta).to_dict()
+        return {**verdict(p, log), "truth": self.spec(seed), "level_deg": level, "ball": describe(truth)}
 
 
 def verdict(p: balltests.Program, log: dict[str, Any]) -> Verdict:
@@ -370,10 +340,10 @@ def seeds(text: str) -> range:
 
 
 def part(tests: list[str], some: range, runs: Runs) -> bool:
-    """The runs of `tests` with the seeds `some`: a line of json each, without the run's raw record. False: the machine ended them (`stop`)."""
+    """The runs of `tests` with the seeds `some`: a line of json each. False: the machine ended them (`stop`)."""
     for test in tests:
         for v in runs(test, list(some), 0):
-            print(json.dumps({k: x for k, x in v.items() if k != "trial"}), flush=True)
+            print(json.dumps(v), flush=True)
             if "stop" in v:
                 return False
     return True
@@ -456,8 +426,8 @@ def _at_hub(a: argparse.Namespace) -> list[dict[str, Any]]:
 
 def _simulated(a: argparse.Namespace) -> list[dict[str, Any]]:
     """The ladders in the simulator, one of each ball. Chosen runs: none, their lines printed."""
-    prov, ladders = provenance(a.out.name), []
-    sims = [Machine(a.ball, b, a.ctl, a.kf, prov) for b in ([a.ball, RAND] if a.truth is None else [a.truth])]
+    ladders = []
+    sims = [Machine(a.ball, b, a.ctl, a.kf) for b in ([a.ball, RAND] if a.truth is None else [a.truth])]
     with procpool.pool(a.j or workers()) as ex:
         for sim in sims:
             if a.seeds is not None:
@@ -475,7 +445,7 @@ def main(argv: list[str] | None = None) -> None:
     if not ladders:
         return
     opts = {k: v for k, v in vars(a).items() if k != "out"}
-    (a.out / "balltests.json").write_text(json.dumps({**opts, "ladders": ladders}, indent=1) + "\n")
+    (a.out / "balltests.json").write_text(json.dumps({**opts, "commit": commit(), "ladders": ladders}, indent=1) + "\n")
     print(line(ladders, a.first))
     if any(x["stop"] for x in ladders):
         sys.exit(1)
