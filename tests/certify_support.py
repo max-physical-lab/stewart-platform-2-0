@@ -128,7 +128,7 @@ def balance_live(monkeypatch, frames: list):
     s.require_on = lambda *a, **k: None
     s.host.mode = None
     p = Plan(Request("balance", 20.0, 1.0, None, "home"), "s", 1.0)
-    monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: Snapshot(kind="emu", sig="sig"))
+    monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: Snapshot(kind="emu"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
     import host.session.modectx as modectx

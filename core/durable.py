@@ -1,6 +1,6 @@
 """The one atomic writer for a WHOLE document lives in hw-console (`hwc.ops.durable`: AtomicWriter, write_file, replace_file, replace_path,
 fsync_dir, free_name, move_all); this module is this repo's import path for it, so `from core import durable` keeps working. Whole-document
-evidence and calibration files go through it: the calibration file and its history, the stage ladder, the last-pose reference, board
+evidence and calibration files go through it: the calibration file and its history, the last-pose reference, board
 records, the bench's npz and json, the owner note. Regenerable build products go through it too, with fullsync=False.
 
 STREAMING writers are the deliberate exceptions: they append as they go, so a crash keeps every record written before it (a rename at the

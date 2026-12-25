@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from host.session.modectx import TiltPlant
 from host.base.rigdata import PLATFORM
 from host.cal.calstore import CalStore
-from host.safety.ladder import FIRST_SCALE, Ladder, scale_ok, signature, stage_of
+from host.safety.ladder import allowed, scale_ok, stage_of
 from host.rules.zeros import DOUBT, REMEDIES
 from host.machine.timing import BUILT, FILES, FIRMWARE
 from source.assetsfresh import delivery_check
@@ -52,19 +52,12 @@ class Missing(TypedDict):
     hint: str | None  # a host.client command line that resolves it (None: none yet)
 
 
-class Scale(TypedDict):
-    """A stage's scale: the largest passed (done) and the allowance now (allowed)."""
-
-    done: float
-    allowed: float
-
-
 class StageView(TypedDict):
-    """One mode's readiness: ok, its stage and scale (None when it has none or is refused), the tilt cap, and what is missing."""
+    """One mode's readiness: ok, its stage, the largest scale it may run at (None when it has no stage or is refused), the tilt cap, and what is missing."""
 
     ok: bool
     stage: str | None
-    scale: Scale | None
+    scale: float | None
     tiltCapDeg: float | None
     missing: list[Missing]
 
@@ -151,8 +144,6 @@ class Snapshot:
     zeros: str | None = (
         None  # the machine's zeros refusal (host/rules/zeros.py), the same text Enable gives; None: trusted
     )
-    sig: str = "none"  # the calibration signature the ladder's evidence must match (host/safety/ladder.py signature)
-    ladder: Ladder | None = None
     delivery: str | None = (
         None  # why no motion can be planned on the delivery measurement (the planner's own refusal, delivery_fault), or None
     )
@@ -234,10 +225,7 @@ def _stage_view(snap: Snapshot, mode: str, miss: list[Missing]) -> StageView:
     stage = stage_of(mode, snap.camera != "none")
     view: StageView = {"ok": not miss, "stage": stage, "scale": None, "tiltCapDeg": None, "missing": miss}
     if stage is not None and not miss:
-        view["scale"] = {
-            "done": snap.ladder.done(stage, snap.sig) if snap.ladder else 0.0,
-            "allowed": snap.ladder.allowed(stage, snap.sig) if snap.ladder else FIRST_SCALE,
-        }
+        view["scale"] = allowed(stage)
         view["tiltCapDeg"] = snap.tilt_cap
     return view
 
@@ -265,7 +253,6 @@ def snapshot(live: LiveLike) -> Snapshot:
     stage_max: str | None = live.stage_max
     snap = Snapshot(
         kind=kind,
-        ladder=Ladder(paths.state_dir() / ("ladder.json" if kind == "real" else "ladder.emu.json"), kind),
         stage_max=stage_max,
         delivery=delivery_fault(),
     )
@@ -299,7 +286,6 @@ def _session_snapshot(snap: Snapshot, s: SessionLike) -> Snapshot:
         tilt_why=why,
         zero=zero_fact(doc),
         zeros=s.machine.zeros_unverified,
-        sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")),
     )
 
 
@@ -387,26 +373,11 @@ class Revisions:
             return self._rev
 
 
-def _mode_view(snap: Snapshot, mode: str) -> StageView:
-    """One mode's view. A rule that cannot be read (a file it reads is corrupt) refuses that mode with the read error as its reason: the
-    document is still whole, and the other modes are unaffected."""
-    try:
-        return _stage_view(snap, mode, missing(snap, mode))
-    except Exception as e:  # noqa: BLE001 the read error is the mode's refusal, its words (code unreadable), not a dead document
-        return {
-            "ok": False,
-            "stage": stage_of(mode, snap.camera != "none"),
-            "scale": None,
-            "tiltCapDeg": None,
-            "missing": [_missing("unreadable", f"{type(e).__name__}: {e}")],
-        }
-
-
 def report(live: LiveLike, revs: Revisions) -> Readiness:
     """The readiness document of `live`'s machine: every mode's ok, stage, scale, tilt cap and missing list, and the zero's provenance. Its rev is
     `revs`'s: it moves only when the content does."""
     snap = snapshot(live)
-    modes = {m: _mode_view(snap, m) for m in MODES}
+    modes = {m: _stage_view(snap, m, missing(snap, m)) for m in MODES}
     content = {"kind": snap.kind, "rig": PLATFORM, "modes": modes, "zero": snap.zero}
     return {"rev": revs.stamp(content), "kind": snap.kind, "rig": PLATFORM, "modes": modes, "zero": snap.zero}
 
@@ -424,9 +395,7 @@ def require(snap: Snapshot, mode: str, msg: Mapping[str, object]) -> tuple[str |
         return None, None
     granted = view["scale"]
     assert granted is not None  # a stage that is not refused has its scale (_stage_view)
-    scale = scale_ok(
-        msg.get("scale", granted["allowed"]), granted["allowed"], f"mode {mode}", f" for {view['stage']} now"
-    )
+    scale = scale_ok(msg.get("scale", granted), granted, f"mode {mode}", f" for {view['stage']} now")
     return view["stage"], scale
 
 

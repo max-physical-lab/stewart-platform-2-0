@@ -1,5 +1,5 @@
 """The routines through the served (emulated) machine: compile, save and get answered to the asking page; a saved routine run (`script` name routine):
-recorded under its own name, the manifest and the tape saying which routine, the ladder untouched, a run that would need the crank past its
+recorded under its own name, the manifest and the tape saying which routine, a run that would need the crank past its
 limits refused (never slowed), the same routine run twice filed under one id. A Run takes the routine and nothing else."""
 
 import json
