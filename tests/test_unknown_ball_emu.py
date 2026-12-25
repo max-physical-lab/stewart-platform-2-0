@@ -16,7 +16,7 @@ from types import SimpleNamespace
 from tests.livestub import live_stub
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # plant s per wall s: slow, as the flick is sent in wall time
-SLICK = "tennis:radius=0.02,roll=1e-5,roll_s=1e-5"  # a small ball that nothing holds
+SLICK = "tennis:radius=0.02,roll=1e-5,relief=0"  # a small ball that nothing holds
 STICKY = "tennis:roll=6e-3,roll_s=6e-3"  # a tennis ball that a flick moves a hand's width only
 
 
