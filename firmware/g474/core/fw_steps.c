@@ -94,7 +94,7 @@ static void cleared(fw_t *f, unsigned which, double until) {
     for (int i = 0; i < FW_N; i++) {
         if (!(which >> i & 1)) continue;
         fw_leg *l = &f->leg[i];
-        if ((unknown | nopos) >> i & 1) {
+        if ((unknown & nopos) >> i & 1) {
             l->drive = DV_OFF; /* not driven (no 0x92 on an old read); re-enabled, it holds where it is */
         } else if (bad >> i & 1) {
             l->drive = l->tripped ? DV_TRIPPED : DV_OFF;
