@@ -1,4 +1,4 @@
-"""A ball that friction holds until the plate leans far, from the order to its target, on tests/test_ballplay.py's bench: the way waits for it, so it does
+"""A ball that friction holds until the plate leans far, from the order to its target, on tests/ballbench.py's bench: the way waits for it, so it does
 not set off with a tilt that takes it past, and the push on it grows until it goes."""
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import pytest
 
 from control.balancer import Balancer, ControlSpec
 from control.balltests import CENTRE, REST_MM
-from tests.test_ballplay import BALL, Bench
+from tests.ballbench import BALL, Bench
 
 
 def lying(rig, xy, hold: float) -> Bench:
