@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 
 import numpy as np
 
@@ -104,6 +105,7 @@ def served(test: str, seed: int, scale: float) -> dict:
         hub.do("power", "enable")
         hub.do("move", "--target", ",".join(f"{v:g}" for v in PARK_POSE))
         hub.do("sim", "place", "xy=0,0")
+        wall0 = time.monotonic()
         said = hub.cli(
             "mode",
             "balance",
@@ -115,8 +117,16 @@ def served(test: str, seed: int, scale: float) -> dict:
             name,
             timeout=600.0,
         )
+        wall_s = time.monotonic() - wall0
         file = tape_file(name, hub.state_dir / "tapes")
-        out: dict = {"how": "served", "test": test, "seed": seed, "scale": scale, "said_ok": said.get("ok")}
+        out: dict = {
+            "how": "served",
+            "test": test,
+            "seed": seed,
+            "scale": scale,
+            "said_ok": said.get("ok"),
+            "balance_wall_s": round(wall_s, 1),
+        }
         if not file.is_file():
             return out | {"error": f"no recording: {said.get('error')}"}
         run, doc = RunLog.read_tape(file)
@@ -131,6 +141,7 @@ def served(test: str, seed: int, scale: float) -> dict:
             else np.ones(len(run.tick_t), bool)
         )
         out["ticks"] = spaced(np.asarray(run.tick_t[win], float))
+        out["tape_link_span_s"] = round(float(run.tick_t[-1] - run.tick_t[0]), 2) if len(run.tick_t) else None
         if run.aim_age_ms is not None:
             tick = np.asarray(run.tick_t[win], float)
             age = np.asarray(run.aim_age_ms[win], float)
