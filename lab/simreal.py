@@ -27,7 +27,9 @@ def main():
     lab = {k: v for k, v in os.environ.items() if k.startswith("LAB_")}
     with Hub(free_port(), a.scale, ("--truth-ball", a.ball)) as hub:
         told(hub, "power", "enable")
-        told(hub, "move", "--target", ",".join(f"{v:g}" for v in PARK_POSE))
+        # nobody holds the plate until the first test begins: it lies level in truth, as it does when a person puts the ball on it, or the ball rolls off
+        off = [float(v) for v in os.environ.get("LAB_LEVEL", "0,0").split(",")]
+        told(hub, "move", "--target", ",".join(f"{v:g}" for v in (*PARK_POSE[:3], PARK_POSE[3] - off[0], PARK_POSE[4] - off[1], PARK_POSE[5])))
         for one in a.tests.split(","):
             test, seed = one.split(":")
             name = f"sim{a.hub}-{test}-{seed}"
