@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from evals import simgap
+from host.session.heard import STREAM_OMEGA
 from hw.ball import BALLS
 from hw.camera import ball_stream
 
@@ -110,6 +111,9 @@ def camera(arm, scale):
             now = self.now()
             self.pending.extend(super().update())
             got = []
+            # The first exposures can precede the first clock fit, so their stamps are NaN.
+            while self.pending and not np.isfinite(self.pending[0].t):
+                self.pending.popleft()
             if arm in ("wire", "timeout"):
                 got = list(self.pending)
                 self.pending.clear()
@@ -229,11 +233,10 @@ def sample(file, asks, out):
     first = np.searchsorted(a[:, 0], t[k[0]] - 0.00062)
     first = min((first - 1, first), key=lambda i: abs(t[k[0]] - a[i, 0] - 0.00062))
     idx = first + np.arange(len(k))
-    if idx[-1] < len(a):
-        z["wait"] = pct((t[k] - a[idx, 0]) * 1000)
     if idx[-1] >= len(a) or np.max(np.abs(t[k] - a[idx, 0] - 0.00062)) > 0.0015:
         idx = np.searchsorted(a[:, 0], t[k] + 0.00006, side="right") - 1
         z["unmatched"] = int(np.sum(np.diff(idx) != 1))
+    z["wait"] = pct((t[k] - a[idx, 0]) * 1000)
     held = a[idx[np.maximum(0, np.searchsorted(k, np.arange(len(t)), side="right") - 1)], 1:3]
     interp = np.column_stack([np.interp(t, a[:, 0], col) for col in a[:, 1:3].T])
     pred = linear(t, held)
@@ -279,8 +282,195 @@ def trial(arm, test, scale):
     print(json.dumps(dict(arm=arm, scale=scale, **z)), flush=True)
 
 
+RATE = 800
+BANDS = ((15, 40), (25, 40), (40, 58))
+
+
+def along(t, x, at):
+    return np.column_stack([np.interp(at, t, c) for c in x.T])
+
+
+def rms(t, x, rate=RATE):
+    g = np.arange(t[0], t[-1], 1 / rate)
+    f, p = simgap._spectrum(along(t, x, g), 1 / rate)
+    return np.array([1000 * np.sqrt(p[(f >= a) & (f < b)].sum()) for a, b in BANDS])
+
+
+def gain(f):
+    # modes.rs: PD on the old position and speed, then a trapezoidal position step.
+    z = np.exp(-2j * np.pi * f / RATE)
+    r = STREAM_OMEGA / RATE
+    b = 0.5 * r * r * (1 + z)
+    return b / ((1 - z) * (1 - (1 - 2 * r) * z) + z * b)
+
+
+def equivalent(t, y):
+    g = np.arange(t[0], t[-1], 1 / RATE)
+    f, p = simgap._spectrum(along(t, y, g), 1 / RATE)
+    p = p / abs(gain(f)) ** 2
+    return np.array([1000 * np.sqrt(p[(f >= a) & (f < b)].sum()) for a, b in BANDS])
+
+
+def low(t, y, age):
+    g = np.arange(t[0], t[-1], 1 / RATE)
+    x = along(t, y, g)
+    pad = RATE
+    x = np.pad(x, ((pad, pad), (0, 0)), mode="reflect", reflect_type="odd")
+    line = np.linspace(x[0], x[-1], len(x))
+    f = np.fft.rfftfreq(len(x), 1 / RATE)
+    keep = f < 15
+    # Infer only the slow component of the input from the slow component of the output.
+    inv = np.zeros_like(f, dtype=complex)
+    inv[keep] = np.exp(2j * np.pi * f[keep] * age.mean() / 1000) / gain(f[keep])
+    est = np.fft.irfft(np.fft.rfft(x - line, axis=0) * inv[:, None], len(x), axis=0) + line
+    return along(g, est[pad:-pad], t)
+
+
+def infer(t, y, age):
+    # Two consecutive trapezoidal position steps determine the held PD input if no limit intervenes.
+    h = np.diff(t)[:, None]
+    w = STREAM_OMEGA
+    b = w**2 * h / (2 * (1 - w * h))
+    v = np.diff(y, axis=0) / h
+    right = v[1:] / (1 - w * h[1:]) + b[1:] * y[1:-1]
+    left = (1 - 2 * w * h[:-1]) * v[:-1] / (1 - w * h[:-1]) - b[:-1] * y[:-2]
+    u = (right - left) / (b[1:] + b[:-1])
+    group = np.cumsum(age == 0)
+    ok = group[1:-1] == group[2:]
+    count = np.bincount(group[1:-1][ok], minlength=group[-1] + 1)
+    yes = np.flatnonzero(count)
+    total = np.stack([np.bincount(group[1:-1][ok], c[ok], minlength=len(count)) for c in u.T], axis=1)
+    mid = total[yes] / count[yes, None]
+    held = along(yes, mid, group)
+    scatter = np.linalg.norm(held[1:-1][ok] - u[ok], axis=1)
+    return held, np.percentile(scatter * 1000, [50, 90, 99]), (count == 0).sum()
+
+
+def scan(t, y, age, ready, exp, a=None):
+    k = np.flatnonzero(age == 0)
+    n = np.maximum(0, np.searchsorted(k, np.arange(len(t)), side="right") - 1)
+    slow = low(t, y, age)
+    result = {
+        "y": rms(t, y),
+        "equiv": equivalent(t, y),
+        "rate": len(k) / (t[-1] - t[0]),
+        "gaps": np.percentile(np.diff(t[k]) * 1e3, [5, 50, 95, 99]),
+        "sd": np.std(np.diff(t[k])) * 1000,
+    }
+
+    def compare(name, delta):
+        pred = linear(t, delta)
+        result[name] = rms(t, pred)
+        result[name + "Err"] = rms(t, y - pred)
+        result[name + "R2"] = 1 - (result[name + "Err"] / result["y"]) ** 2
+
+    compare("rx", slow[k[n]] - slow)
+    ready = np.sort(ready[(ready >= t[0] - 0.03) & (ready <= t[-1])])
+    if len(ready) > 1:
+        delay = t[k] - ready[np.maximum(0, np.searchsorted(ready, t[k], side="right") - 1)]
+        result["delay"] = np.percentile(delay * 1000, [5, 50, 95])
+        result["ready"] = np.percentile(np.diff(ready) * 1000, [5, 50, 95, 99])
+        r = t[k] - np.where(delay < 0.003, delay, 0.000625)
+        compare("readyHold", along(t, slow, r[n]) - slow)
+    guess, spread, holes = infer(t, y, age)
+    result["inv"] = rms(t, guess)
+    result["invres"] = rms(t, y - linear(t, guess))
+    result["spread"] = spread
+    result["holes"] = holes
+    if a is not None:
+        j = np.searchsorted(a[:, 0], t[k] - 0.00062)
+        j = np.where(
+            (t[k] - a[j - 1, 0] - 0.00062) ** 2 < (a[np.minimum(j, len(a) - 1), 0] - t[k] + 0.00062) ** 2, j - 1, j
+        )
+        if np.any(np.diff(j) != 1):
+            j = np.searchsorted(a[:, 0], t[k] + 0.00006, side="right") - 1
+        result["skip"] = np.count_nonzero(np.diff(j) != 1)
+        held = a[j[n], 1:3]
+        smooth = along(a[:, 0], a[:, 1:3], t)
+        result["invError"] = rms(t, guess - held)
+        result["held"] = rms(t, held)
+        result["smooth"] = rms(t, smooth)
+        result["pdErr"] = rms(t, y - linear(t, held))
+        compare("trueHold", held - smooth)
+        compare("trueWhen", along(t, slow, a[j[n], 0]) - slow)
+        uniform = np.arange(t[0], t[-1] + 1 / 120, 1 / 120)
+        regular = along(a[:, 0], a[:, 1:3], uniform)
+        at = np.maximum(0, np.searchsorted(uniform, t, side="right") - 1)
+        result["regular"] = rms(t, linear(t, regular[at]))
+    return {key: np.round(np.array(val, dtype=float), 4).tolist() for key, val in result.items()}
+
+
+def check(t, y, a):
+    out = {}
+    for rate in (200, 800):
+        h = 1 / rate
+        grid = np.arange(t[0], t[-1], h)
+        raw = along(t, y, grid)
+        n = len(raw)
+        w = np.hanning(n)[:, None]
+        f = np.fft.fftfreq(n, h)
+        for name, x in (("tilt", raw * 1000), ("sway", np.gradient(raw, h, axis=0))):
+            fft = np.fft.fft(w * (x - x.mean(0)), axis=0)
+            p = np.sum(abs(fft) ** 2, axis=1) / (n * np.sum(w**2))
+            out[name + str(rate)] = [
+                round(float(np.sqrt(p[(abs(f) >= lo) & (abs(f) < hi)].sum())), 6) for lo, hi in BANDS
+            ]
+    out["tick"] = np.round(np.percentile(np.diff(t) * 1000, [50, 95, 100]), 4).tolist()
+    if a is not None:
+        a = a[(a[:, 0] >= t[0]) & (a[:, 0] <= t[-1])]
+        out["pass_ms"] = np.round(np.percentile(np.diff(a[:, 0]) * 1000, [5, 50, 95, 100]), 4).tolist()
+        out["batch"] = np.bincount(a[:, 3].astype(int)).tolist()
+    return out
+
+
+def tape_data(path):
+    from bench import ballrun
+    from host.tapes.runlog import RunLog
+
+    run, doc = RunLog.read_tape(path)
+    test = doc.header["meta"]["test"]
+    i = test["t0"]
+    j = i + test["program"]["secs"]
+    sel = (run.tick_t >= i) & (run.tick_t <= j)
+    t, y = run.tick_t[sel], run.setpoint[sel, 3:5]
+    if run.aim_age_ms is None:
+        raise ValueError("no aim_age_ms on this tape")
+    age = run.aim_age_ms[sel]
+    if not np.isfinite(age).all():
+        raise ValueError("the pose stream was interrupted")
+    ix = ballrun.ball_frames(run, ballrun.camera_tau(doc.header))
+    return t, y, age, run.frame_t[ix], run.frame_truth_t[ix], None
+
+
+def examine(path):
+    if path.suffix == ".npz":
+        with np.load(path) as tr:
+            data = tuple(tr[n] for n in ("tick", "tilt", "age", "ready", "exp", "asks"))
+    else:
+        data = tape_data(path)
+    t, y, age, ready, exp, a = data
+    if len(t) < 4000 or not np.all((np.diff(t) > 0) & (np.diff(t) <= 0.001875)):
+        raise ValueError("short or late tick stream")
+    if not (np.isfinite(age).all() and np.isfinite(y).all()):
+        raise ValueError("interrupted stream")
+    stats = check(t, y, a)
+    flt = (ready >= t[0]) & (ready <= t[-1])
+    stats["latency_ms"] = np.round(np.percentile((ready[flt] - exp[flt]) * 1000, [5, 50, 95]), 3).tolist()
+    stats["exposure_ms"] = np.round(np.percentile(np.diff(exp[flt]) * 1000, [5, 50, 95]), 3).tolist()
+    tap = np.round(np.percentile(np.diff(ready[flt]) * 1000, [5, 50, 95, 99]), 3)
+    stats["receipt_ms"] = tap.tolist()
+    stats["long_pct"] = round(float(100 * np.mean(np.diff(ready[flt]) > 0.011)), 2)
+    k = np.flatnonzero(age == 0)
+    stats["long_hold_pct"] = round(float(100 * np.mean(np.diff(t[k]) > 0.011)), 2)
+    info = scan(*data)
+    return {**stats, **info}
+
+
 if __name__ == "__main__":
-    if sys.argv[1] == "camera":
+    if sys.argv[1] == "trace":
+        for item in sys.argv[2:]:
+            print(Path(item).stem, json.dumps(examine(Path(item)), allow_nan=False), flush=True)
+    elif sys.argv[1] == "camera":
         _, _, arm, scale, *args = sys.argv
         assert "--machine" in args and args[args.index("--machine") + 1] == "emu" and args.count("--machine") == 1
         sys.argv[1:] = args
