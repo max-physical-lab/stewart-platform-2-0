@@ -1,0 +1,3 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+one 30 mm off: tennis 0/128 (far median 3.8, worst 11) | golfpp 0/32 (far median 0.4, worst 1) | rand 0/120 (far median 2.4, worst 15)
+two in a row, 30 mm off, at one place: tennis 0/128 (far median 4.0, worst 13) | golfpp 0/32 (far median 0.5, worst 5) | rand 0/120 (far median 2.5, worst 14)
