@@ -1,0 +1,265 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.........................F                                               [100%]
+=================================== FAILURES ===================================
+_ test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub __
+
+ws = <tests.realws.Pumped object at 0x7fb8e10a4a50>
+live = <host.served.reallive.RealLive object at 0x7fb8f9b9c440>, timeout = 240.0
+
+    async def home_on(ws, live, timeout: float = 240.0) -> None:
+        """A booted emulator rests at pose 0 and a test that wants it at home first: Move to home over the hub, certified as its own command, and wait
+        for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
+        (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
+        times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline. The hub's answer is read first: a refusal
+        fails at once with its words, and one that passes by itself (host/base/refused.py PASSING) is asked again for ASK_S."""
+        move, budget = {"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, Budget(ASK_S)
+        while True:
+            await ws.send_str(json.dumps(move))
+            try:
+>               await next_msg(ws, "planned", 90, answers="move")
+
+tests/realws.py:216: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:107: in next_msg
+    return await patient(read(), loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/realws.py:102: in read
+    errors.append(_complaint(m, answers))
+                  ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+m = {'type': 'refused', 'to': 2, 're': 'move', 'message': 'TypeError: handover() takes 1 positional argument but 2 were given', ...}
+answers = 'move'
+
+    def _complaint(m: dict, answers: str | None) -> str:
+        """What an error or a refusal of the hub's says; the refusal of the command `answers` is raised."""
+        if m["type"] == "error":
+            return str(m.get("message"))
+        if answers is not None and m.get("re") == answers:
+>           raise Refused(m.get("message", "refused"), re=answers, code=m.get("code"))
+E           host.base.refused.Refused: TypeError: handover() takes 1 positional argument but 2 were given
+
+tests/realws.py:53: Refused
+
+During handling of the above exception, another exception occurred:
+
+    def test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub():
+        """REAL 2026-12-24 (`quiet-daemon`): the daemon's process stopped for longer than the host waits for its answer, with the zeros to be told. Meanwhile
+        the hub says so, and serves no `on` from the last frame (#2003). The daemon takes its own pause for a lost link and tells the board to stop; the
+        same hub enables again and moves."""
+    
+        async def body():
+            async with emu_server(booted=True) as (c, hub, live):
+                a, _me = await claimed_ws(c, hub)
+                await enable_on(a, live, 30)
+                await home_on(a, live)
+                await until(lambda: isinstance(live.session.host.mode, Hold), 60)
+                s = live.session
+                path = str(sp2_daemon_binary())
+                (daemon,) = [p.pid for p in psutil.Process().children(recursive=True) if p.cmdline()[:1] == [path]]
+                up = [*map(float, HOME[:2]), float(HOME[2]) + 12.0, *map(float, HOME[3:])]
+                await a.send_str(json.dumps({"type": "move", "target": up, "speed": 0.05}))
+                await next_msg(a, "planned", timeout=90)
+                go = s.host.mode
+                assert isinstance(go, Go)
+                await until(lambda: go.t0 is not None, 60)
+                os.kill(daemon, signal.SIGSTOP)
+                try:
+                    with s.runner.lock:
+                        s.host.cal = np.full(6, 1e-3) + (0.0 if s.host.cal is None else np.asarray(s.host.cal, float))
+                    await until(lambda: s.runner.failed or s.log.events("cal_sync_late"), 10)
+                    assert (
+                        "sp2-daemon has said nothing" in str(s.machine.lost) and s.status().state == s.host.power == "fault"
+                    )
+                    assert isinstance(s.host.mode, Hold) and s.log.events("daemon_silent")[-1]["why"] == s.machine.lost
+                finally:
+                    os.kill(daemon, signal.SIGCONT)
+                assert s.runner.failed is None, s.runner.failed
+                await until(lambda: s.machine.lost is None and s.status().state == "stopped", 60)
+                await until(lambda: s.runner.orders.cal_late is None, 10)
+                assert s.runner.failed is None and not live.fatal and s.log.events("host_died") == []
+                await enable_on(a, live, 60)
+                await home_on(a, live)
+                await until(lambda: isinstance(s.host.mode, Hold) and (live.idle.moved or {}).get("outcome") == "done", 60)
+                assert s.runner.failed is None and s.status().state == "on", live.idle.moved
+                await a.close()
+    
+>       run(body(), 300)
+
+tests/test_cal_sync.py:335: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_cal_sync.py:303: in body
+    await home_on(a, live)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ws = <tests.realws.Pumped object at 0x7fb8e10a4a50>
+live = <host.served.reallive.RealLive object at 0x7fb8f9b9c440>, timeout = 240.0
+
+    async def home_on(ws, live, timeout: float = 240.0) -> None:
+        """A booted emulator rests at pose 0 and a test that wants it at home first: Move to home over the hub, certified as its own command, and wait
+        for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
+        (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
+        times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline. The hub's answer is read first: a refusal
+        fails at once with its words, and one that passes by itself (host/base/refused.py PASSING) is asked again for ASK_S."""
+        move, budget = {"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, Budget(ASK_S)
+        while True:
+            await ws.send_str(json.dumps(move))
+            try:
+                await next_msg(ws, "planned", 90, answers="move")
+                break
+            except Refused as e:
+>               assert e.code in PASSING and not budget.out(), f"Move home refused ({e.code}): {e}"
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AssertionError: Move home refused (None): TypeError: handover() takes 1 positional argument but 2 were given
+
+tests/realws.py:219: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T08:02:01.168+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+=============================== warnings summary ===============================
+tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 253, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 239, in step
+      self._tell_zeros(client)
+      ~~~~~~~~~~~~~~~~^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 296, in _tell_zeros
+      if self._zeros.taken(r.log):
+         ~~~~~~~~~~~~~~~~~^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+  host.rtclient.conn.RtError: IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_cal_sync.py::test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub
+1 failed, 25 passed, 1 warning in 13.36s

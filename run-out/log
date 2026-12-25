@@ -1,0 +1,15 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    a
+    a stream's target is sent to a machine that is not on
+    FAILED tests/test_cal_sync.py::test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub
+    FAILED tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-idle]
+    FAILED tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-move]
+    FAILED tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[stopScript]
+    FAILED tests/test_stop_rests.py::test_a_go_that_runs_its_length_ends_at_its_target_and_its_hold_moves_nothing
+    FAILED tests/test_stop_rests.py::test_a_stop_while_the_machine_answers_nothing_for_a_second_is_sent_again_and_the_hub_goes_on
+CAUGHT
+    b
+    a new connection starts with the last one's silent word
+    FAILED tests/test_cal_sync.py::test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub
+missed: []
