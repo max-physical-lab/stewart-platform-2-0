@@ -1,0 +1,3 @@
+a7f21331e5caf251aa7808d1acdff7c0ba426754
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+0 errors, 0 warnings, 0 notes
