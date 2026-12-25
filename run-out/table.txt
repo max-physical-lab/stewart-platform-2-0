@@ -1,0 +1,6 @@
+test_cmachine rc=0 6 passed in 48.24s
+test_emureset rc=0 4 passed in 132.57s (0:02:12)
+test_plate_pose_emu rc=0 1 passed in 39.88s
+test_unknown_ball_emu rc=0 3 passed in 44.56s
+test_real_modes_emu rc=0 10 passed in 213.43s (0:03:33)
+test_balance_ending_emu rc=0 5 passed in 250.60s (0:04:10)
