@@ -239,3 +239,4 @@ fbfwtg cmd fw-quiet-bus fb-fwtest-green make -C firmware/g474 build/fwtest && ./
 fb1984m cmd fb-mut-1984 fb-1984-mutant make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
 fb2034m cmd fb-mut-2034 fb-2034-mutant make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
 fblint cmd fw-quiet-bus fb-lint npm run lint
+be1 cmd ball-env be-test sh tools/test-one.sh tests/test_ballenv.py
