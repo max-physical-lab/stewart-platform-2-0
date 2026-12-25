@@ -67,7 +67,7 @@ class Ready:
 
 
 LATE_WINDOW_S = 60.0  # s a count of late answers is kept over (#2002)
-LATE_MAX = 5  # late answers within LATE_WINDOW_S that end the host, as two in a row do
+LATE_MAX = 500  # late answers within LATE_WINDOW_S that end the host, as two in a row do
 
 
 class Owed:
