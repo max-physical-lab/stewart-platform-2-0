@@ -1,0 +1,662 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FF.F.FF..FFF..FFFF                                                       [100%]
+=================================== FAILURES ===================================
+_______________ test_cold_boot_and_enable_and_the_locked_stream ________________
+
+golden = <function golden.<locals>.check at 0x7f3fc02b3600>
+
+    def test_cold_boot_and_enable_and_the_locked_stream(golden):
+        w, _, seen, digest = run(
+            [(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")], 2.5
+        )
+        assert {"booting", "off", "enabling", "on"} <= seen and w.snap()["state"] == "off"
+        f5 = [e for e in w.log if e[2] == "f5"]
+        assert len(f5) > 3000 and all(w.snap()["locked"]) and len(set(e[3] for e in f5)) > 100
+>       golden("boot_stream", digest)
+
+tests/test_g474c_scenarios.py:120: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'boot_stream'
+got = '210b56d242dd89355ac82110e841d6c774d05fcd8454b3279d11c23fe87e7083'
+shared = False
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the linux-x86_64-openblas golden test_g474c_scenarios.boot_stream.json
+E       assert '210b56d242dd...1c23fe87e7083' == '3e11ddb7e3d3...0d64a7b12838c'
+E         
+E         - 3e11ddb7e3d3cd004c28c4e231cf6a85a6d2dc99551b66e9d940d64a7b12838c
+E         + 210b56d242dd89355ac82110e841d6c774d05fcd8454b3279d11c23fe87e7083
+
+tests/goldens.py:80: AssertionError
+_______________________ test_estop_resume_and_release[5] _______________________
+
+seed = 5, golden = <function golden.<locals>.check at 0x7f3fc00db880>
+
+    @pytest.mark.parametrize("seed", [5, 9])
+    def test_estop_resume_and_release(seed, golden):
+        _, answers, seen, digest = run(
+            [
+                (0.2, "power", "enable"),
+                (0.45, "stream", 1),
+                (1.0, "power", "stop"),
+                (1.3, "power", "enable"),
+                (1.6, "power", "stop"),
+                (1.8, "power", "release"),
+            ],
+            2.4,
+            seed=seed,
+        )
+        assert {"on", "stopped", "off"} <= seen and answers == [""] * 5
+>       golden(f"estop_{seed}", digest)
+
+tests/test_g474c_scenarios.py:138: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'estop_5'
+got = '758af17a0dfd2d8e304010cb6a4d83e7feab6dc319d69d91fc0ea86841abc503'
+shared = False
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the linux-x86_64-openblas golden test_g474c_scenarios.estop_5.json
+E       assert '758af17a0dfd...ea86841abc503' == '7c52ddd5ea14...ad2efadddc842'
+E         
+E         - 7c52ddd5ea1469786fcaaad911601bdf07747ef57de227ebd9fad2efadddc842
+E         + 758af17a0dfd2d8e304010cb6a4d83e7feab6dc319d69d91fc0ea86841abc503
+
+tests/goldens.py:80: AssertionError
+__________ test_a_blocked_drive_follow_faults_and_enable_recovers_it ___________
+
+golden = <function golden.<locals>.check at 0x7f3fc00dbd80>
+
+    def test_a_blocked_drive_follow_faults_and_enable_recovers_it(golden):
+        """A jammed shaft: the drive takes its F5s but its reads do not move, so the follow check faults it (#341) before
+        the drive's own stall guard trips; freeing the shaft, Enable re-enables only that leg (the stall trip itself:
+        firmware/g474/test/ut_held.c)."""
+        _, answers, seen, digest = run(
+            [
+                (0.2, "power", "enable"),
+                (0.44, "amp", 0.3),
+                (0.45, "stream", 1),
+                (0.9, "block", 0, 1),
+                (1.8, "stream", 0),
+                (1.9, "block", 0, 0),
+                (2.0, "power", "enable"),
+                (4.0, "power", "release"),
+            ],
+            4.4,
+        )
+        assert {"fault", "on"} <= seen and any("drive does not follow F5" in f for f in seen) and answers == ["", "", ""]
+>       golden("follow_recovery", digest)
+
+tests/test_g474c_scenarios.py:159: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'follow_recovery'
+got = '2a7d5a2f07cdac3a3ad8c4b12be1af93809b3ef0b18361ad364c12df3236f0f3'
+shared = False
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the linux-x86_64-openblas golden test_g474c_scenarios.follow_recovery.json
+E       assert '2a7d5a2f07cd...c12df3236f0f3' == 'e1913e90c89f...4d3b4a51d91b5'
+E         
+E         - e1913e90c89ffa07082000e52f92fbb3390e3d16e4a4d25bdb54d3b4a51d91b5
+E         + 2a7d5a2f07cdac3a3ad8c4b12be1af93809b3ef0b18361ad364c12df3236f0f3
+
+tests/goldens.py:80: AssertionError
+___________ test_a_mute_drive_faults_and_one_release_lets_its_leg_go ___________
+
+golden = <function golden.<locals>.check at 0x7f3fc0100a40>
+
+    def test_a_mute_drive_faults_and_one_release_lets_its_leg_go(golden):
+        """At a no-reply fault the core takes the silent leg's angle away (fw_q_forget: a drive that was silent may have restarted, its
+        0x31 at 0 again). The first Release is taken all the same (#678, user 2026-12-12: any pose)."""
+        _, answers, seen, digest = run(MUTE_RELEASE, 2.0)
+        assert_mute_release(answers, seen)
+>       golden("mute_release", digest)
+
+tests/test_g474c_scenarios.py:183: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'mute_release'
+got = 'b0c770b274f7384bbc09d0e8881bc830b5dd46bb480e77bae434b4cccf41f805'
+shared = False
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the linux-x86_64-openblas golden test_g474c_scenarios.mute_release.json
+E       assert 'b0c770b274f7...4b4cccf41f805' == '266548809894...892ea12a89577'
+E         
+E         - 266548809894124f41447aa035379179d15377e15a3a817adda892ea12a89577
+E         + b0c770b274f7384bbc09d0e8881bc830b5dd46bb480e77bae434b4cccf41f805
+
+tests/goldens.py:80: AssertionError
+_________ test_a_short_blip_that_restarts_a_drive_while_off_is_a_fault _________
+
+golden = <function golden.<locals>.check at 0x7f3fc0101940>
+
+    def test_a_short_blip_that_restarts_a_drive_while_off_is_a_fault(golden):
+        """After the platform moved and was released, a drive's supply is cut for 0.25 s and it comes back with its 0x31 at 0: the core
+        sees the jump of q on the first reply after the give-ups (fw_turn.c) and faults, forgetting that leg's angle (SD9)."""
+        w, _, _, digest = run(
+            [
+                (0.2, "power", "enable"),
+                (0.45, "stream", 1),
+                (1.2, "stream", 0),
+                (1.3, "power", "release"),
+                (2.5, "mute", 2),
+                (2.55, "restart", 2),
+                (2.75, "unmute", 2),
+            ],
+            3.2,
+        )
+        assert w.snap()["state"] == "fault" and "leg 2: its drive restarted" in w.snap()["fault"]
+>       golden("restart_blip", digest)
+
+tests/test_g474c_scenarios.py:202: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'restart_blip'
+got = '49fe6cbf8806bc4549940448ef521554521ef9a805edb59d15d6696255aa7972'
+shared = False
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the linux-x86_64-openblas golden test_g474c_scenarios.restart_blip.json
+E       assert '49fe6cbf8806...6696255aa7972' == '151695b77da3...d86c556c512c9'
+E         
+E         - 151695b77da391b4887c1b5c5a04a5ff3200a70888e26c7ae8ed86c556c512c9
+E         + 49fe6cbf8806bc4549940448ef521554521ef9a805edb59d15d6696255aa7972
+
+tests/goldens.py:80: AssertionError
+________________ test_a_drive_that_loses_its_enable_is_a_fault _________________
+
+golden = <function golden.<locals>.check at 0x7f3fc0100a40>
+
+    def test_a_drive_that_loses_its_enable_is_a_fault(golden):
+        """ON: a fault, and the core forgets that leg's angle (fw_reads.c disabled: its 0x31 restarted). One Release lets go (#678)."""
+        _, answers, seen, digest = run(
+            [(0.2, "power", "enable"), (0.45, "stream", 1), (0.9, "disable", 4), (1.8, "power", "release")], 2.2
+        )
+        assert any("disabled (0x3A = 0)" in f for f in seen)
+        assert answers[-1] == "", answers
+>       golden("disable_on", digest)
+
+tests/test_g474c_scenarios.py:237: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'disable_on'
+got = 'bdb8f6b194b27cf7e41c312b73303757e78a29c241bd4260a58650574f2f1e85'
+shared = False
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the linux-x86_64-openblas golden test_g474c_scenarios.disable_on.json
+E       assert 'bdb8f6b194b2...650574f2f1e85' == '183dfdaa30e3...7d01e1787b1ee'
+E         
+E         - 183dfdaa30e3f10132e817f26e538b10cddb1c5f0c2a4c635207d01e1787b1ee
+E         + bdb8f6b194b27cf7e41c312b73303757e78a29c241bd4260a58650574f2f1e85
+
+tests/goldens.py:80: AssertionError
+_________ test_a_drive_that_loses_its_enable_while_stopped_is_a_fault __________
+
+golden = <function golden.<locals>.check at 0x7f3fc0101760>
+
+    def test_a_drive_that_loses_its_enable_while_stopped_is_a_fault(golden):
+        """STOPPED: a held drive (the core still drives it) reads 0x3A = 0 through the flags the timer reads rotate to it (fw_reads.c):
+        the core faults and forgets that leg's angle (SD9)."""
+        w, _, _, digest = run(
+            [(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "held_disable", 2)], 2.2
+        )
+        assert w.snap()["state"] == "fault" and "leg 2: disabled (0x3A = 0) while held (stopped)" in w.snap()["fault"]
+>       golden("held_disable", digest)
+
+tests/test_g474c_scenarios.py:247: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'held_disable'
+got = '7f608ce3db759e5a78fdd1d47361e270dd82e6790e9ac5ae487ccf42207a4b49'
+shared = False
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the linux-x86_64-openblas golden test_g474c_scenarios.held_disable.json
+E       assert '7f608ce3db75...ccf42207a4b49' == '834f50156e24...f7c54fe00fd4a'
+E         
+E         - 834f50156e24df46e1f0b520a019a7caba01fa2891f4e2ddbf2f7c54fe00fd4a
+E         + 7f608ce3db759e5a78fdd1d47361e270dd82e6790e9ac5ae487ccf42207a4b49
+
+tests/goldens.py:80: AssertionError
+___________ test_other_clocks_other_calibrations_the_same_stream[11] ___________
+
+seed = 11, golden = <function golden.<locals>.check at 0x7f3fc01004a0>
+
+    @pytest.mark.parametrize("seed", [11, 12, 13])
+    def test_other_clocks_other_calibrations_the_same_stream(seed, golden):
+        w, _, _, digest = run(
+            [(0.2, "power", "enable"), (0.45, "stream", 1), (1.6, "stream", 0), (1.7, "power", "release")], 2.0, seed=seed
+        )
+        assert w.snap()["state"] == "off"
+>       golden(f"clocks_{seed}", digest)
+
+tests/test_g474c_scenarios.py:256: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'clocks_11'
+got = '0444696fd4760223c202a1abd51b92fe5545f827742d9512739de5d14763c089'
+shared = False
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the linux-x86_64-openblas golden test_g474c_scenarios.clocks_11.json
+E       assert '0444696fd476...de5d14763c089' == '6b39a9ab14bc...fa5dbedb28dec'
+E         
+E         - 6b39a9ab14bc8abcc3b062a3e92f1da8d0862f1284606d7909ffa5dbedb28dec
+E         + 0444696fd4760223c202a1abd51b92fe5545f827742d9512739de5d14763c089
+
+tests/goldens.py:80: AssertionError
+______________________ test_the_other_patterns[pattern0] _______________________
+
+pattern = (3, 1), golden = <function golden.<locals>.check at 0x7f3fc01039c0>
+
+    @pytest.mark.parametrize("pattern", [(3, 1), (4, 2), (8, 7), (2, 1)])
+    def test_the_other_patterns(pattern, golden):
+        """The three drives of a bus under the patterns that share it differently (staggered starts, the reads of every gap staggered)."""
+        w, _, _, digest = run(
+            [(0.2, "power", "enable"), (0.45, "stream", 1), (1.8, "stream", 0), (1.9, "power", "release")],
+            2.2,
+            pattern=pattern,
+        )
+        assert len([e for e in w.log if e[2] == "f5"]) > 1500
+>       golden(f"pattern_{pattern[0]}_{pattern[1]}", digest)
+
+tests/test_g474c_scenarios.py:268: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'pattern_3_1'
+got = '75fa00ccb39c35da0d6bb2a0c18d1c90272acf6051e48491430ba4abb2f11862'
+shared = False
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the linux-x86_64-openblas golden test_g474c_scenarios.pattern_3_1.json
+E       assert '75fa00ccb39c...ba4abb2f11862' == '131516799a21...d2990b5f5e683'
+E         
+E         - 131516799a21c3cddb6d8acf3364b77b385ba057791a04884acd2990b5f5e683
+E         + 75fa00ccb39c35da0d6bb2a0c18d1c90272acf6051e48491430ba4abb2f11862
+
+tests/goldens.py:80: AssertionError
+______________________ test_the_other_patterns[pattern1] _______________________
+
+pattern = (4, 2), golden = <function golden.<locals>.check at 0x7f3fc01020c0>
+
+    @pytest.mark.parametrize("pattern", [(3, 1), (4, 2), (8, 7), (2, 1)])
+    def test_the_other_patterns(pattern, golden):
+        """The three drives of a bus under the patterns that share it differently (staggered starts, the reads of every gap staggered)."""
+        w, _, _, digest = run(
+            [(0.2, "power", "enable"), (0.45, "stream", 1), (1.8, "stream", 0), (1.9, "power", "release")],
+            2.2,
+            pattern=pattern,
+        )
+        assert len([e for e in w.log if e[2] == "f5"]) > 1500
+>       golden(f"pattern_{pattern[0]}_{pattern[1]}", digest)
+
+tests/test_g474c_scenarios.py:268: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'pattern_4_2'
+got = 'eb41082c23259b49a191d75e095dbf3f8202c95cb26fa563352f25a9c21e4a8d'
+shared = False
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the linux-x86_64-openblas golden test_g474c_scenarios.pattern_4_2.json
+E       assert 'eb41082c2325...f25a9c21e4a8d' == '9da7ff289c46...bc011c0c02190'
+E         
+E         - 9da7ff289c4629963617f29e5648a037c066d313d827bf7042cbc011c0c02190
+E         + eb41082c23259b49a191d75e095dbf3f8202c95cb26fa563352f25a9c21e4a8d
+
+tests/goldens.py:80: AssertionError
+______________________ test_the_other_patterns[pattern2] _______________________
+
+pattern = (8, 7), golden = <function golden.<locals>.check at 0x7f3fc01002c0>
+
+    @pytest.mark.parametrize("pattern", [(3, 1), (4, 2), (8, 7), (2, 1)])
+    def test_the_other_patterns(pattern, golden):
+        """The three drives of a bus under the patterns that share it differently (staggered starts, the reads of every gap staggered)."""
+        w, _, _, digest = run(
+            [(0.2, "power", "enable"), (0.45, "stream", 1), (1.8, "stream", 0), (1.9, "power", "release")],
+            2.2,
+            pattern=pattern,
+        )
+        assert len([e for e in w.log if e[2] == "f5"]) > 1500
+>       golden(f"pattern_{pattern[0]}_{pattern[1]}", digest)
+
+tests/test_g474c_scenarios.py:268: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'pattern_8_7'
+got = '0b7b96ce816aa608a8c8b640986443ee4aefea1b748621d8d94e467b63d32cb1'
+shared = False
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the linux-x86_64-openblas golden test_g474c_scenarios.pattern_8_7.json
+E       assert '0b7b96ce816a...e467b63d32cb1' == 'f2e9e77ecf2c...f7e930f47b01d'
+E         
+E         - f2e9e77ecf2c0bd0c0370732777ae721d90d15931c8cfedd30ff7e930f47b01d
+E         + 0b7b96ce816aa608a8c8b640986443ee4aefea1b748621d8d94e467b63d32cb1
+
+tests/goldens.py:80: AssertionError
+______________________ test_the_other_patterns[pattern3] _______________________
+
+pattern = (2, 1), golden = <function golden.<locals>.check at 0x7f3fc01013a0>
+
+    @pytest.mark.parametrize("pattern", [(3, 1), (4, 2), (8, 7), (2, 1)])
+    def test_the_other_patterns(pattern, golden):
+        """The three drives of a bus under the patterns that share it differently (staggered starts, the reads of every gap staggered)."""
+        w, _, _, digest = run(
+            [(0.2, "power", "enable"), (0.45, "stream", 1), (1.8, "stream", 0), (1.9, "power", "release")],
+            2.2,
+            pattern=pattern,
+        )
+        assert len([e for e in w.log if e[2] == "f5"]) > 1500
+>       golden(f"pattern_{pattern[0]}_{pattern[1]}", digest)
+
+tests/test_g474c_scenarios.py:268: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'pattern_2_1'
+got = '9ae7d838f5266debe1708b0e56a859b3cceb3fbf02fe757c6756e1acf77278e6'
+shared = False
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the linux-x86_64-openblas golden test_g474c_scenarios.pattern_2_1.json
+E       assert '9ae7d838f526...6e1acf77278e6' == '8b1642438740...5234fe0c76be3'
+E         
+E         - 8b16424387405d74551dccc0bd6bbcfff1b71b0c6a8409d8ecb5234fe0c76be3
+E         + 9ae7d838f5266debe1708b0e56a859b3cceb3fbf02fe757c6756e1acf77278e6
+
+tests/goldens.py:80: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_g474c_scenarios.py::test_cold_boot_and_enable_and_the_locked_stream
+FAILED tests/test_g474c_scenarios.py::test_estop_resume_and_release[5] - Asse...
+FAILED tests/test_g474c_scenarios.py::test_a_blocked_drive_follow_faults_and_enable_recovers_it
+FAILED tests/test_g474c_scenarios.py::test_a_mute_drive_faults_and_one_release_lets_its_leg_go
+FAILED tests/test_g474c_scenarios.py::test_a_short_blip_that_restarts_a_drive_while_off_is_a_fault
+FAILED tests/test_g474c_scenarios.py::test_a_drive_that_loses_its_enable_is_a_fault
+FAILED tests/test_g474c_scenarios.py::test_a_drive_that_loses_its_enable_while_stopped_is_a_fault
+FAILED tests/test_g474c_scenarios.py::test_other_clocks_other_calibrations_the_same_stream[11]
+FAILED tests/test_g474c_scenarios.py::test_the_other_patterns[pattern0] - Ass...
+FAILED tests/test_g474c_scenarios.py::test_the_other_patterns[pattern1] - Ass...
+FAILED tests/test_g474c_scenarios.py::test_the_other_patterns[pattern2] - Ass...
+FAILED tests/test_g474c_scenarios.py::test_the_other_patterns[pattern3] - Ass...
+12 failed, 6 passed in 29.87s
