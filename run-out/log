@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+caught   | `after` outlives a new job (#1966) | 1 | test_idlepark.py::test_nothing_parks_while_somebody_new_has_it_and_the_whole_wait_starts_when_they_stop[held
+caught   | the threads' list has no lock (#1992) | 1 | test_livestate.py::test_writes_that_begin_at_once_are_all_waited_for_and_one_that_cannot_is_none_to_wait_for
+caught   | an ended recalibration is still use of the machine | 1 | test_recalibrate.py::test_what_ends_it_mid_move_ends_it_where_the_machine_stands[its
+caught   | the install does not ask at all | 4 | test_real_stop_epoch.py::test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[script], test_real_stop_epoch.py::test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[move], test_real_stop_epoch.py::test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[stream]
+caught   | a `mode idle` ends an Enable too | 1 | test_inbox_age.py::test_a_mode_idle_makes_the_starts_before_it_moot_and_no_power_action_and_no_follow_off
+SURVIVED | under() forgets the work it was in | 0 | 
+caught   | the late park pins before it holds | 1 | test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a
+caught   | the end of a trial holds whatever runs | 3 | test_balance_ending.py::test_with_the_pose_lost_no_ball_is_put_down[its, test_balance_ending.py::test_a_pose_lost_while_the_ball_is_put_down_ends_the_wait_and_a_trial_whose_time_was_up_is_done[its, test_balance_ending.py::test_a_pose_lost_while_the_ball_is_put_down_ends_the_wait_and_a_trial_whose_time_was_up_is_done[both
