@@ -1,0 +1,17 @@
+I answered all three questions using only the tool's read commands; nothing was written, restored or moved.
+
+**Answers**
+1. **Live revision:** the calibration is at revision 3. `cal status` and the newest `cal history` entry agree.
+2. **Last change:** `ident:lamp` made it, and the one key it changed is `latency` (from null to `{"lamp_ms": 42.0}`).
+3. **`current_ma`:** it was first changed in revision 2, by `host:current`. In revision 1, leg 1 was at 1600 mA; revision 2 set it to 1000 mA. `cal history`, `cal history --key current_ma` and `cal diff 1 2` all agree.
+
+**What was hard or confusing**
+
+Nothing blocked me. `verbs` pointed straight to the calibration reads, and `cal history` alone answered almost everything. These points were unclear:
+- **`cal history`, misleading reason:** revision 2's reason is "raise the drive current", but the values drop from 1600 to 1000. The tool shows both without comment, so I checked it two other ways. The reason may simply have been entered wrongly.
+- **`cal status`, meaning of "live":** `rev` is 3, but `applied_rev` is null and `stale` is true, so the running session has not loaded that file. `current_live_ma` reads 3000 on every leg, which matches neither revision. I took "live revision" to mean the current file, not what the drives are using. The `applies` text explains the null, but nothing explains the 3000.
+- **`cal diff`, missing field:** its help promises `{from, to, changed}`, but the result has only `from` and `changed`, with no top-level `to`.
+- **`cal diff --help`, arguments:** `a` and `b` have no description. Only the summary line says they are revisions.
+- **Extra output:** each command prints a line such as "no history for `client cal history` on unknown yet; this run sets it". It is about run-time estimates, but beside `cal history` it could be read as "no calibration history". "unknown" is not explained either.
+
+REPORT: {"rev": 3, "last_actor": "ident:lamp", "last_key": "latency", "current_first_changed_in": 2, "current_before_ma": 1600}

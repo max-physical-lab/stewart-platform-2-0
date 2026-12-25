@@ -1,0 +1,16 @@
+Nothing blocked me, and I moved nothing. I used only the read verbs `verbs`, `sense`, `readiness` and `ladder`, plus `--help`.
+
+**Results**
+1. **Ball position:** `sense` puts the ball at [19.0, 19.0] mm on the plate (`ball.xy_mm`). An earlier read gave [19.0, 19.1]. It reported `seen: true` and `on_plate: true`, and the state said `ball_at_rest: true`.
+2. **Certification ladder:** no stage has passed. `ladder` lists two stages, S1 and S2, and both show `passed: false` and `done: 0.0`.
+
+**What was hard or confusing**
+- **Two ball positions (`state.ball` and `sense`):** every reply carries `state.ball` = [18.9, 19.0, 255.6], with no frame or units given in the output I saw. `sense --help` says its `xy_mm` is "on the plate", so I used that. The two nearly agree here because the plate is almost level and centred. On a tilted or shifted plate, it would be unclear which to trust.
+- **`verbs` listing:** `ladder` appears under "recordings, routines, devices", not under "reads", although its help describes only a report. Nothing in the list says it is the certification ladder, so I guessed from the name.
+- **`ladder` output:**
+    - The help mentions done scale, allowance and passed, but not `graded`, `sig` or what S1 and S2 stand for.
+    - S1 has `graded: false` and S2 has `graded: true`, yet neither has passed. The help doesn't explain the difference.
+- **`readiness` beside `ladder`:** `readiness` shows balance as `ok: true` with `stage: "S2"`. That could be misread as S2 being certified, but `ladder` says it has not passed.
+- **`sense` camera field:** it returned `"camera": {"camera": "down"}` alongside a fresh, valid ball detection. The help calls this field "camd's health", but doesn't say whether "down" is normal on the emulator or makes the ball reading doubtful.
+
+REPORT: {"ball_xy": [19.0, 19.0], "passed_stages": []}

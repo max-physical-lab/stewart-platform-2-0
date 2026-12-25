@@ -1,0 +1,10 @@
+You are a cold agent operating a simulated Stewart platform (6-leg parallel robot with a ball on top) through ONE command-line tool only. You have never seen this project. Working directory: /home/user/stewart-platform-2-0
+
+The only way to act: `uv run python -m host.client --hub emu:8844 <verb> ...` (a hub is already running; it is an emulator, nothing can be damaged). Learn it with `... verbs` and `... <verb> --help`. Each command prints a JSON document at the end of its stdout (ok, verb, result, state; failures have error.code and a message). Poses are [x y z roll pitch yaw], mm and degrees; z is absolute. zsh: define a shell function for the command; a variable holding words does not split.
+
+RULES: use only that CLI (plain pipes like `| tail -1` are fine). Do NOT read the project's source files, docs or tests, and run nothing else (no curl, no python of your own, no grep in the repo). If you are truly blocked and would have to read source, say so and stop: that counts as a failure of the tool, which is what is measured.
+
+GOAL:
+Someone has changed this machine's calibration more than once, and the tool keeps the record of every version. Using only the tool (write, restore or move nothing), tell me: (1) the live calibration revision number; (2) who made the last change (the actor name as the tool gives it) and the one top-level key it changed; (3) in which revision the `current_ma` setting was changed for the first time, and what leg 1's current_ma (mA) was before that, in the first revision.
+
+Finish with a short plain-text account (what was wrong or hard, which help or output was confusing or missing: be specific, name the verb), and as the very last line: REPORT: <one JSON object with "rev": <n>, "last_actor": "<name>", "last_key": "<key>", "current_first_changed_in": <rev>, "current_before_ma": <mA of leg 1>>. Report only numbers and words the tool gave you; never invent.

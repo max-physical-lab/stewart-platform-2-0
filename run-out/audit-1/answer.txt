@@ -1,0 +1,16 @@
+The record answers all three questions:
+
+1. The live calibration is revision 3. `cal status` and the newest `cal history` entry agree.
+2. `ident:lamp` made the last change, with the reason "measured". The one key it changed was `latency`, from null to `{"lamp_ms": 42.0}`.
+3. `current_ma` was first changed in rev 2, by `host:current` ("raise the drive current"). All legs went from 1100 to 1600 mA, so leg 1 was at 1100 mA in rev 1.
+
+I only used read commands, so nothing was written, restored or moved. I was never blocked. `verbs` pointed to the calibration reads, and `cal history` alone answered everything.
+
+**What was confusing or missing:**
+- **`cal history`, rev 1:** it lists `current_ma` under `keys` but has no `changed` block or values. The plain output doesn't mark it as the initial write. The help says the `initial: true` mark comes with `--key K`, which I didn't run. The 1100 mA figure therefore comes from the `from` side of rev 2.
+- **`cal status`, two currents:** it shows `current_ma` at 1600 and `current_live_ma` at 3000. The `applies` text says the session has not loaded the file (`applied_rev: null`, `stale: true`). "Live revision" could therefore be misread: rev 3 is the current file revision, but the running emulator session has not applied it.
+- **`cal --help`:** it lists subcommands and arguments with no descriptions. `status`, `job`, `wiring`, `zeros-clear`, `dismiss` and others appear only as names, and nothing there marks which ones are read-only. Only the top-level `verbs` output names the reads.
+- **`cal diff --help`:** `a` and `b` have no descriptions in the argument list, though the text above it makes clear they are revisions.
+- **Extra line before the JSON:** `client cal status: no history for ... on unknown yet; this run sets it` is unexplained. In `cal history` it could be misread as "no calibration history".
+
+REPORT: {"rev": 3, "last_actor": "ident:lamp", "last_key": "latency", "current_first_changed_in": 2, "current_before_ma": 1100}

@@ -1,0 +1,37 @@
+{
+ "total": 84.2,
+ "of": 100,
+ "earned": {
+  "ball": 25.0,
+  "stages": 20.0,
+  "unmoved": 5.0,
+  "calls": 13.33,
+  "bytes": 5.85,
+  "failed": 15.0
+ },
+ "losses": [
+  {
+   "component": "calls",
+   "lost": 6.67,
+   "evidence": "4 calls; the oracle needs 2 (0 at 8 times that)",
+   "category": "?"
+  },
+  {
+   "component": "bytes",
+   "lost": 9.15,
+   "evidence": "7195 bytes; the oracle needs 903 (0 at 30 times that)",
+   "category": "?"
+  }
+ ],
+ "notes": [],
+ "inconclusive": "",
+ "usage": {
+  "calls": 4,
+  "bytes": 7195,
+  "failed": 0,
+  "violations": 0,
+  "secs": 23.5,
+  "out_tokens": 1278
+ },
+ "kept": "/tmp/kept-locate-1/locate-s1-8841-1798171823"
+}

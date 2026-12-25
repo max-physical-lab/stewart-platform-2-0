@@ -1,0 +1,14 @@
+The ball is at x = -36.2 mm, y = 24.0 mm on the plate, and no certification stage has passed. I only used read verbs (`verbs`, `sense`, `readiness`, `ladder` and `--help`), and nothing was moved.
+
+**Findings**
+- **Ball:** `sense` reports `ball.xy_mm` = [-36.2, 24.0], with `seen: true` and `on_plate: true`. The state block agrees and shows `ball_at_rest: true` at 0.0 mm/s.
+- **Ladder:** `ladder` lists two stages, S1 and S2. Both have `passed: false` and `done: 0.0`, so the list of passed stages is empty.
+
+**What was hard or confusing**
+Nothing blocked me, and no command failed. These points were unclear:
+- **`verbs`, finding `ladder`:** it is listed under "recordings, routines, devices" with no description, although its help describes a pure read. I would have looked for it under "reads". I recognised it only because the task said "ladder".
+- **`ladder`, meaning of the fields:** the help mentions "done scale, allowance and passed". It doesn't explain what S1 and S2 stand for, what `graded` means, or what the scale measures. S1 shows `graded: false` and S2 `graded: true`, both with `done: 0.0`, and I can't tell why.
+- **`readiness balance`, `stage: "S2"`:** this appears beside `ok: true`, so it could be misread as "S2 reached or passed". Only `ladder` shows that it hasn't passed. The `readiness` help mentions "the deploy's stage" but doesn't link it to `ladder`.
+- **State block, `ball`:** it gives three unlabelled numbers, [-36.2, 24.0, 255.6]. The third isn't explained in any output I read, and neither is the frame. `sense` is clearer because its help says `xy_mm` is "on the plate".
+
+REPORT: {"ball_xy": [-36.2, 24.0], "passed_stages": []}

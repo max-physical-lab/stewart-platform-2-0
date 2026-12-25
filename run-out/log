@@ -1,0 +1,6 @@
+locate 2 rc=0 { "total": 84.7, "of": 100, "earned": { "ball": 25.0, "stages": 20.0, "unmoved": 5.0, "calls": 13.33, "bytes": 6.36, "failed": 15.0 }, "losses": [ { "component"
+locate 3 rc=0 { "total": 86.9, "of": 100, "earned": { "ball": 25.0, "stages": 20.0, "unmoved": 5.0, "calls": 16.1, "bytes": 5.81, "failed": 15.0 }, "losses": [ { "component":
+locate 1 rc=0 { "total": 84.2, "of": 100, "earned": { "ball": 25.0, "stages": 20.0, "unmoved": 5.0, "calls": 13.33, "bytes": 5.85, "failed": 15.0 }, "losses": [ { "component"
+audit 1 rc=0 { "total": 95.3, "of": 100, "earned": { "rev": 8.0, "actor": 10.0, "key": 8.0, "changed_in": 10.0, "before": 10.0, "intact": 4.0, "calls": 20.0, "bytes": 10.32,
+audit 2 rc=0 { "total": 91.0, "of": 100, "earned": { "rev": 8.0, "actor": 10.0, "key": 8.0, "changed_in": 10.0, "before": 10.0, "intact": 4.0, "calls": 16.1, "bytes": 9.86, 
+audit 3 rc=0 { "total": 90.8, "of": 100, "earned": { "rev": 8.0, "actor": 10.0, "key": 8.0, "changed_in": 10.0, "before": 10.0, "intact": 4.0, "calls": 16.1, "bytes": 9.7, "

@@ -1,0 +1,40 @@
+{
+ "total": 90.8,
+ "of": 100,
+ "earned": {
+  "rev": 8.0,
+  "actor": 10.0,
+  "key": 8.0,
+  "changed_in": 10.0,
+  "before": 10.0,
+  "intact": 4.0,
+  "calls": 16.1,
+  "bytes": 9.7,
+  "failed": 15.0
+ },
+ "losses": [
+  {
+   "component": "calls",
+   "lost": 3.9,
+   "evidence": "3 calls; the oracle needs 2 (0 at 8 times that)",
+   "category": "?"
+  },
+  {
+   "component": "bytes",
+   "lost": 5.3,
+   "evidence": "8289 bytes; the oracle needs 2494 (0 at 30 times that)",
+   "category": "?"
+  }
+ ],
+ "notes": [],
+ "inconclusive": "",
+ "usage": {
+  "calls": 3,
+  "bytes": 8289,
+  "failed": 0,
+  "violations": 0,
+  "secs": 21.7,
+  "out_tokens": 1275
+ },
+ "kept": "/tmp/kept-audit-3/audit-s3-8846-1798171864"
+}

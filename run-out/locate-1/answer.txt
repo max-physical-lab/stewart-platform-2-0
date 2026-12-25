@@ -1,0 +1,18 @@
+**Answers**
+
+1. **Ball position:** the ball is at rest at about x = -0.1, y = 23.0 mm in plate coordinates. That is the latest `sense` reading (`xy_mm`, with `on_plate: true`). An earlier `sense` gave [-0.2, 22.7], so readings vary by a few tenths of a mm. The reply's `state.ball` showed x and y of [-0.0, 22.8], with `ball_at_rest: true`.
+2. **Certification stages passed:** none. `ladder` lists two stages, S1 and S2, and both say `passed: false` with `done: 0.0`.
+
+I only used read commands (`verbs`, `sense`, `ladder`, `readiness` and `--help`), so I commanded no motion.
+
+**What was hard or confusing**
+
+Nothing blocked me, and no command failed. These points were unclear:
+
+- **`verbs`, where `ladder` is listed:** it appears under "recordings, routines, devices" with no description, not under "reads". I had to open its help to check that it was a read.
+- **`verbs`, `state.ball`:** it shows three numbers, [-0.0, 22.8, 255.6], with no units or frame. The x and y agree with `sense`, but nothing I read says whether they are plate or world coordinates, or what the third number is measured from. I used `sense` because its help says "`xy_mm` on the plate".
+- **`ladder`, stage meanings:** neither the help nor the output explains what S1 and S2 certify, or what `graded`, `done` and `allowed` mean. S1 has `graded: false` and S2 has `graded: true`, yet both are not passed.
+- **`ladder` and `readiness` together:** `readiness` reports balance as `ok: true` at `stage: "S2"`, although S1 has not passed. That could be misread as S2 being certified. Only the explicit `passed` field settles it.
+- **`sense`, camera field:** it says `"camera": "down"` while the ball is seen in a fresh frame. It isn't clear whether "down" means a camera that is not working or one facing downwards.
+
+REPORT: {"ball_xy": [-0.1, 23.0], "passed_stages": []}

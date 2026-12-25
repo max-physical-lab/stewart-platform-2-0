@@ -1,0 +1,19 @@
+The calibration questions are all answered from the tool's own output. I only used read verbs and wrote, restored or moved nothing.
+
+1. **Live revision:** the calibration file is at rev 3, and `cal status` and `cal history` agree. The running emulator session hasn't loaded it: `applied_rev` is null, `stale` is true, and the drives report 3000 mA (`current_live_ma`).
+2. **Last change:** rev 3 was made by `ident:lamp`, which changed only the key `latency` (from null to `lamp_ms` 42.0).
+3. **`current_ma`:** it was first changed in rev 2, by `host:current`. Leg 1 was 1500 mA in rev 1 and 1100 mA after. Rev 1 wrote the initial value, so I don't count it as a change.
+
+**How the tool did**
+
+Nothing blocked me. `verbs` pointed to the calibration reads, and `cal history` alone answered nearly everything. `cal history --key current_ma` and `cal diff 1 3` confirmed it.
+
+These points were confusing or missing:
+- **`cal history`, misleading reason:** rev 2's reason says "raise the drive current", but the recorded values go down from 1500 to 1100. I reported the values.
+- **`cal status`, "live" is ambiguous:** `rev` is 3, but `applied_rev` is null, so "live revision" could mean the file or what the session loaded. The `applies` text does explain this. I took it to mean the file.
+- **`cal diff`, missing field:** the help promises `{from, to, changed}`, but the result had `from: 1` and no top-level `to`.
+- **`cal diff`, thin help:** `a` and `b` have no description, so it doesn't say they are revision numbers in the arguments list.
+- **All three `cal` reads, unclear line:** each printed "no history for `client cal …` on unknown yet; this run sets it" before the JSON. It doesn't say what kind of history it means, which is especially confusing under `cal history`. "Sets it" also sounds like a write.
+- **`current_ma`, leg order not stated:** neither the help nor the output says whether the list is in leg order, and `legmap` is `[2, 1, 3, 4, 5, 6]`. It makes no difference here because all six values are the same.
+
+REPORT: {"rev": 3, "last_actor": "ident:lamp", "last_key": "latency", "current_first_changed_in": 2, "current_before_ma": 1500}
