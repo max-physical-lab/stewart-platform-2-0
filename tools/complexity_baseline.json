@@ -267,10 +267,6 @@
   "cc": 19,
   "stmts": 0
  },
- "tests/test_kfkernel.py::_Ref.correct": {
-  "cc": 16,
-  "stmts": 0
- },
  "tests/test_private_reach_ratchet.py::_reaches": {
   "cc": 16,
   "stmts": 0

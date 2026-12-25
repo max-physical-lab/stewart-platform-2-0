@@ -2,13 +2,29 @@
 acceleration bounds (by construction, not by a clamp at the end); and the loop it closes on a noisy camera is quiet, settles
 and holds (an ideal ball and plate, the real filter)."""
 
+import math
+from typing import Any
+
 import numpy as np
 import pytest
-from numpy.typing import NDArray
+from numpy.typing import ArrayLike, NDArray
 
-from control.balancer import KF_TUNABLE, TUNABLE, Balancer, ControlSpec, at_rest, gains, trial_overrides
+from control.balancer import (
+    BEHIND_MM,
+    KF_TUNABLE,
+    PAST_MM,
+    PUSH,
+    TUNABLE,
+    Balancer,
+    ControlSpec,
+    gains,
+    trial_overrides,
+)
+from control.kfkernel import OFF_MM
+from control.reference import path
 from core.angle import DEG
 from core.units import G_MM
+from tests.estimates import ball_at, no_ball
 
 K_BALL, PIVOT = 0.4, (0.0, 0.0, 60.0)
 RATE = (
@@ -28,32 +44,28 @@ def test_the_lqr_closes_a_stable_loop(w: float) -> None:
 
 def test_a_law_neither_bound_nor_shaped_does_not_run() -> None:
     with pytest.raises(RuntimeError, match="not bound"):
-        Balancer(K_BALL, PIVOT, 12.0)(0.0, {"ok": False})
+        Balancer(K_BALL, PIVOT, 12.0)(0.0, no_ball())
     for bad in (0.0, 90.0, float("nan")):
         with pytest.raises(ValueError, match="cone"):
             Balancer(K_BALL, PIVOT, bad)
 
 
 def adversarial(cone: float, seed: int) -> tuple[Balancer, NDArray[np.float64], NDArray[np.float64]]:
-    """The law under estimates that jump every camera frame (±100 mm, ±800 mm/s, ±600 mm/s²), losses, and target changes."""
+    """The law under estimates that jump every camera frame (±100 mm, ±800 mm/s, ±600 mm/s²), lies and rolls, losses, and target changes."""
     rng = np.random.default_rng(seed)
     law = Balancer(K_BALL, PIVOT, cone)
     law.shape(15.0, RATE)
     t, frame = 0.0, 0.0
-    est: dict[str, object] = {"ok": False}
+    est = no_ball()
     ts: list[float] = []
     aa: list[NDArray[np.float64]] = []
     for _ in range(6000):
         t += float(rng.choice(TICKS, p=SHARE))
         if t >= frame:
             frame = t + 1 / 120
-            ok = rng.random() > 0.03
-            est = {
-                "ok": ok,
-                "pos": rng.uniform(-100, 100, 2),
-                "vel": rng.uniform(-800, 800, 2),
-                "bias": rng.uniform(-600, 600, 2),
-            }
+            pos, vel, pull = rng.uniform(-100, 100, 2), rng.uniform(-800, 800, 2), rng.uniform(-600, 600, 2)
+            est = ball_at(pos, vel, pull, rng.uniform(0, 600), lies=rng.random() < 0.2, level=rng.uniform(-300, 300, 2))
+            est["ok"] = rng.random() > 0.03
             if rng.random() < 0.02:
                 law.set_target(rng.uniform(-70, 70, 2))
         law(t, est)
@@ -79,23 +91,192 @@ def test_whatever_the_estimate_does_the_command_stays_within_its_bounds(cone: fl
         assert acc.max() > law.omega * law.w_cap  # the walk gets near the bound: a test that can fail
 
 
-@pytest.mark.parametrize(
-    ("speed", "lean", "rest_lean", "off"),
-    [(0.0, 0.0, 120.0, 5.0), (0.0, 200.0, 120.0, 0.0), (40.0, 200.0, 120.0, 5.0), (0.0, 0.0, 0.0, 0.0)],
-    ids=["a free ball, level plate: chased", "held under a lean: left", "rolling: chased", "no lean asked: left"],
-)
-def test_the_rest_zone_takes_the_error_only_from_a_ball_friction_holds(
-    speed: float, lean: float, rest_lean: float, off: float
-) -> None:
-    spec = ControlSpec(rest=8.0, rest_lean=rest_lean)
-    e = at_rest(np.array([5.0, 0.0]), np.array([speed, 0.0]), np.array([0.0, lean]), spec)
-    assert np.hypot(*e) == pytest.approx(off)
+def law_at(target: ArrayLike = (0.0, 0.0), tilt: ArrayLike = (0.0, 0.0)) -> Balancer:
+    """The bench's law, its plate at rest under the `tilt` (mm/s²), told `target`; no way is planned to it."""
+    law = Balancer(0.55, PIVOT, 19.5, ControlSpec(plan=0.0))
+    law.shape(18.5, 4700.0)
+    law.set_target(target)
+    law.a = law.x1 = np.array(tilt, float)
+    return law
+
+
+def streamed(law: Balancer, est: dict[str, Any], secs: float, dt: float = 1 / 800) -> NDArray[np.float64]:
+    """The tilt (n, 2) of each tick for `secs` under one estimate."""
+    return np.array([(law(i * dt, est), law.a.copy())[1] for i in range(round(secs / dt))])
+
+
+@pytest.mark.parametrize("off", [(0.0, 0.0), (6.0, -7.0)])
+def test_a_ball_that_lies_where_it_may_stay_leaves_the_plate_still(off: tuple[float, float]) -> None:
+    """The plate goes to the tilt under which nothing pulls the ball, whatever the place says, and stands there."""
+    pull = np.array([90.0, -40.0])
+    a = streamed(law_at(), ball_at(off, pull=pull, drag=113.0, lies=True), 3.0)
+    assert np.allclose(a[-800:], -pull, atol=0.5)
+
+
+def test_a_ball_that_rolls_there_is_not_left_to_itself_unless_its_drag_stops_it_there() -> None:
+    slow, fast = (streamed(law_at(), ball_at((2.0, 0.0), (v, 0.0), drag=113.0), 1.0)[-1] for v in (15.0, 60.0))
+    assert np.allclose(slow, 0.0, atol=0.5) and fast[0] < -150.0
+    free = streamed(law_at(), ball_at((2.0, 0.0), (15.0, 0.0), drag=2.0), 1.0)[-1]
+    assert free[0] < -50.0, "nothing stops this one"
+    heavy = streamed(law_at(), ball_at((-6.0, 0.0), (90.0, 0.0), drag=900.0), 1.0)[-1]
+    assert abs(heavy[0]) > 150.0, "too fast to be left to a drag that is only guessed"
+
+
+def test_a_ball_that_lies_farther_off_than_a_test_allows_is_pushed() -> None:
+    a = streamed(law_at(), ball_at((12.0, 0.0), drag=113.0, lies=True), 0.5)[-1]
+    assert a[0] < -400.0
+
+
+def test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_the_plate_can_take_back() -> None:
+    law, est = law_at((60.0, 0.0)), ball_at(drag=113.0, lies=True)
+    a = streamed(law, est, 3.0)
+    push = a[-1, 0] - 113.0  # (what is left of it once the ball rolls)
+    assert np.all(np.diff(a[:, 0]) > -1e-9) and np.allclose(a[:, 1], 0.0, atol=1e-6)
+    x, v, t, back = 0.0, 0.0, 0.0, math.inf
+    # loose, under a plate that turns back as fast as it can once the ball is seen to roll and its shaper has let it
+    while v >= 0.0:
+        if x >= OFF_MM and back == math.inf:
+            back = t + 2 / law.omega
+        x, v, t = x + v * 1e-3, v + (push - law.w_cap * max(t - back, 0.0)) * 1e-3, t + 1e-3
+    assert x - 60.0 == pytest.approx(PAST_MM, abs=1.0)
+
+
+def test_a_push_that_is_held_back_does_not_grow_behind_it() -> None:
+    """After however long: what has grown behind the bound would be there still when the bound has long let go."""
+    law = law_at((60.0, 0.0))
+    streamed(law, ball_at(drag=113.0, lies=True), 1.0)
+    first = law.push
+    for i in range(800, 4800):
+        law(i / 800, ball_at(drag=113.0, lies=True))
+    assert law.push == pytest.approx(first, abs=20.0)
+
+
+def test_a_ball_that_is_held_is_pushed_no_farther_off_the_plates_level_whatever_its_pull_is_taken_for() -> None:
+    level = np.array([80.0, 30.0])
+    most, wrong = (
+        np.hypot(
+            *(streamed(law_at((60.0, 0.0)), ball_at(drag=113.0, lies=True, pull=pull, level=level), 3.0)[-1] + level)
+        )
+        for pull in (level, (-900.0, 0.0))
+    )
+    assert wrong == pytest.approx(most, abs=1.0)
+    flat = streamed(law_at((60.0, 0.0)), ball_at(drag=113.0, lies=True), 3.0)[-1]
+    assert most == pytest.approx(np.hypot(*flat), abs=1.0), "and that is as far as on a level plate"
+
+
+def test_the_push_grows_by_the_time_not_by_the_ticks() -> None:
+    held = ball_at(drag=113.0, lies=True)
+    pushes: list[float] = []
+    for dt in (1 / 800, 1 / 200):
+        law = law_at((16.0, 0.0))
+        streamed(law, held, 0.1, dt)
+        pushes.append(law.push)
+    assert pushes == pytest.approx([PUSH * 0.1] * 2, rel=0.06)
+
+
+def test_on_a_path_the_push_goes_by_how_far_behind_the_ball_is_not_by_where_the_path_ends() -> None:
+    """The ball is held at the path's end, and the path's point goes round 40 mm from it."""
+    law, held = Balancer(0.55, PIVOT, 19.5), ball_at((0.0, 0.0), drag=113.0, lies=True)
+    law.shape(18.5, 4700.0)
+    law.set_path(path("circle", 40.0, 6.0, 1.0, 30.0), 0.0)
+    a = np.hypot(*streamed(law, held, 5.0)[-1])
+    at = law_at((40.0, 0.0))
+    assert a == pytest.approx(np.hypot(*streamed(at, held, 5.0)[-1]), rel=0.03)
+
+
+def test_a_way_that_waits_for_a_ball_does_not_make_the_push_on_it_smaller() -> None:
+    """The ball is as far from where it is to rest, though the point it is led by stands close ahead of it."""
+    led, told = Balancer(0.55, PIVOT, 19.5), law_at((60.0, 0.0))
+    led.shape(18.5, 4700.0)
+    led.set_target((60.0, 0.0))
+    waits, steps = (streamed(law, ball_at(drag=113.0, lies=True), 4.0)[-1, 0] for law in (led, told))
+    assert led.way is not None and waits == pytest.approx(steps, rel=0.02)
+
+
+def test_the_push_starts_anew_with_each_ball_that_is_held() -> None:
+    law = law_at((25.0, 0.0))
+    streamed(law, ball_at(drag=113.0, lies=True), 0.2)
+    assert law.push > 300.0
+    law(0.21, ball_at((1.0, 0.0), (20.0, 0.0), drag=113.0))
+    assert law.push == 0.0
+
+
+def test_a_ball_held_elsewhere_is_left_alone_while_no_frame_shows_it() -> None:
+    """It may have come loose since: a push that goes on growing would find it far past its place."""
+    law, pull = law_at((60.0, 0.0)), np.array([90.0, -40.0])
+    streamed(law, ball_at(pull=pull, drag=113.0, lies=True), 0.5)
+    assert law.a[0] > 300.0
+    unseen = ball_at(pull=pull, drag=113.0, lies=True, seen=0.5)
+    for i in range(400, 1000):
+        law(i / 800, unseen)
+    assert np.allclose(law.a, -pull, atol=1.0) and law.push == 0.0
+
+
+def test_a_way_waits_for_a_ball_that_friction_holds_but_a_path_and_a_throw_do_not() -> None:
+    law = Balancer(0.55, PIVOT, 19.5)
+    law.shape(18.5, 4700.0)
+    held = ball_at(drag=113.0, lies=True)
+    law.set_target((60.0, 0.0))
+    streamed(law, held, 4.0)
+    assert law.way is not None and law.way.duration < 1.5
+    behind = float(law.way.at(4.0 - law.way_t0)[0][0])
+    assert BEHIND_MM[0] < behind <= BEHIND_MM[1]
+    law.reset(0.0)
+    law.set_path(path("circle", 60.0, 4.0, 3.0, 12.0), 0.0)
+    streamed(law, held, 4.0)
+    assert law.way_t0 == 0.0
+    law.reset(0.0)
+    law.throw((20.0, 0.0), (200.0, 0.0))
+    streamed(law, held, 0.3)
+    assert law.way is not None and law.way.thrown and law.way_t0 == 0.0 and law.push == 0.0
+    assert (
+        math.dist(law.way.at(0.3)[0], (0.0, 0.0)) > BEHIND_MM[1]
+    )  # (it was behind enough to be waited for, and pushed)
+
+
+def test_a_ball_held_on_its_way_and_told_elsewhere_starts_from_where_it_lies_with_no_push_left() -> None:
+    law, held = Balancer(0.55, PIVOT, 19.5), ball_at(drag=113.0, lies=True)
+    law.shape(18.5, 4700.0)
+    law.set_target((60.0, 0.0))
+    streamed(law, held, 1.0)
+    way, push = law.way, law.push
+    assert way is not None and way.at(1.0 - law.way_t0)[1][0] > 100.0 and push > 200.0
+    law.set_target((60.0, 0.0))
+    law(1.0, held)
+    assert law.way is way and law.push >= push  # (the same target told again)
+    law.set_target((-60.0, 0.0))
+    law(1.001, held)
+    assert law.way is not None and np.allclose(law.way.at(0.0), 0.0) and law.push < 10.0
+
+
+def test_a_target_told_again_and_again_a_little_beside_does_not_leave_a_held_ball_alone() -> None:
+    law, held = Balancer(0.55, PIVOT, 19.5), ball_at(drag=113.0, lies=True)
+    law.shape(18.5, 4700.0)
+    for i in range(20):
+        law.set_target((60.0, 2.0 * (i % 2)))
+        for k in range(80):
+            law((80 * i + k) / 800, held)
+    assert law.push > 300.0 and law.a[0] > 500.0
+
+
+@pytest.mark.parametrize("behind, share", [(4.0, 1.0), (10.0, 0.5), (15.0, 0.0)])
+def test_the_next_way_starts_as_fast_as_the_ball_kept_up_with_the_last(behind: float, share: float) -> None:
+    law = Balancer(0.55, PIVOT, 19.5)
+    law.shape(18.5, 4700.0)
+    law.set_target((60.0, 0.0))
+    law(0.0, ball_at())
+    assert law.way is not None
+    at, asked, _ = law.way.at(0.4)
+    law.set_target((-60.0, 0.0))
+    law(0.4, ball_at(at - [behind, 0.0], asked))
+    starts, speed, _ = law.way.at(0.0)
+    assert asked[0] > 100.0 and np.allclose(starts, at) and speed[0] == pytest.approx(share * asked[0], abs=1.0)
 
 
 def test_a_trial_may_set_the_law_and_the_estimator_and_nothing_else() -> None:
-    assert trial_overrides("rest=0,bias_walk=100") == {"rest": 0.0, "bias_walk": 100.0}
-    assert trial_overrides("bias_max=900") == {"bias_max": 900.0}
+    assert trial_overrides("plan=0,uneven=100") == {"plan": 0.0, "uneven": 100.0}
+    assert trial_overrides("adapt_scale=2") == {"adapt_scale": 2.0}
     assert not set(TUNABLE) & set(KF_TUNABLE)
-    for bad in ("tilt_max=5", "slew=60", "omega=15", "share=0.1", "meas_mm=1", "bias_walk=0"):
+    for bad in ("tilt_max=5", "slew=60", "omega=15", "share=0.1", "meas_mm=1", "uneven=0"):
         with pytest.raises(ValueError):
             trial_overrides(bad)

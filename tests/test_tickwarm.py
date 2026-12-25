@@ -5,12 +5,14 @@ cache or through the compiler, so this holds on a warm cache too. The tick and l
 well. (A first import is seen only in a process that has not run a trial: `jobdesk test` runs a file per process.)"""
 
 import json
+import subprocess
 import sys
 import threading
 
 import pytest
 from numba.core.dispatcher import Dispatcher
 
+from core.paths import ROOT
 from tests import built
 from tests.realws import emu_server, enable_on, next_msg, run, until
 
@@ -18,6 +20,36 @@ from tests.realws import emu_server, enable_on, next_msg, run, until
 @pytest.fixture(autouse=True)
 def _fresh_ball_lag():
     built.ball_lag_path()  # Balance is refused without it
+
+
+A_BALLS_LIFE = """
+import numpy as np
+from numba.core.dispatcher import Dispatcher
+from host.served.tickwarm import warm
+from control.estimator import BallKF
+
+warm()
+late, compile_ = [], Dispatcher.compile
+Dispatcher.compile = lambda self, sig: (late.append(self.py_func.__qualname__), compile_(self, sig))[1]
+kf, still = BallKF(0.4), np.zeros(2)
+for i in range(400):  # it rolls, is out of sight for 0.4 s, is seen again, lies and is hit
+    kf.predict(i / 200, still)
+    if not 100 <= i < 180:
+        kf.correct(i / 200, np.array([min(i, 200) * 0.2 + max(i - 350, 0) * 2.0, 0.0]))
+    kf.state()
+kf.restart()
+kf.state()
+print(*late)
+"""
+
+
+def test_what_a_ball_can_do_loads_no_kernel_of_the_filter():
+    """In a process that finds every kernel in the disk cache: there each one a tick calls is loaded by itself, where the process that compiled them has had it from the
+    compile of its caller."""
+    for _ in range(2):
+        r = subprocess.run([sys.executable, "-c", A_BALLS_LIFE], cwd=ROOT, capture_output=True, text=True, timeout=600)
+        assert r.returncode == 0, r.stderr
+    assert r.stdout.split() == []
 
 
 def test_a_balance_trial_loads_nothing_once_it_is_commanded(tmp_path, monkeypatch):
