@@ -155,10 +155,12 @@ async def race():
             began = link(live)
             if k == "a stream that runs":
                 for i in range(12):
-                    await a.send_str(json.dumps({"type": "stream", "target": [*home[:2], home[2] + up * (i + 1) / 12, *home[3:]]}))
-                    await next_frame(live)
-                    if i == 6:
+                    await a.send_str(json.dumps({"type": "stream", "target": [*home[:2], home[2] + (up or 3.0) * (i % 2) + 0.2 * i, *home[3:]]}))
+                    for _ in range(8):
+                        await next_frame(live)
+                    if i == 6:  # (the last target is under way, nothing is in flight: a target sent after the Stop would start a new stream, as it does today)
                         pts.fire, pts.at = fire, p
+                        break
             else:
                 pts.fire, pts.at = fire, p
                 await a.send_str(json.dumps({"type": "move", "target": target, "speed": 0.5} if k == "move" else {"type": "stream", "target": target}))
@@ -170,7 +172,13 @@ async def race():
                 live.command({"type": "stopScript"}, page=you)
                 s.runner.set_recording(None)
                 continue
-            await until(lambda: isinstance(s.host.mode, Hold) and live.planning is None and live.inbox.empty() and not live.stops.pending(), 60)
+            try:
+                await until(lambda: isinstance(s.host.mode, Hold) and live.planning is None and live.inbox.empty() and not live.stops.pending(), 60)
+            except AssertionError:
+                say({"n": n, "case": [k, st, p], "lag": lag, "no hold": True, "mode": type(s.host.mode).__name__, "planning": live.planning is not None, "inbox": not live.inbox.empty(), "pending": live.stops.pending(), "answers": answers, "sent": [x for _, x in tap.sent[first:]][-8:]})
+                live.command({"type": "stopScript"}, page=you)
+                s.runner.set_recording(None)
+                continue
             held = link(live)
             await sleep_link(live, 0.6)
             s.runner.set_recording(None)
