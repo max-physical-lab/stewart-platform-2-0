@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+silence-said-before-the-state: fast rc 1 1 failed, 26 passed in 5.39s | test_a_silent_drives_reboot_is_refused_with_no_wait_too_and_each_other_refusal_keeps_its_own_words [33 s]
+silence-said-before-the-link: fast rc 1 1 failed, 26 passed in 5.87s | test_a_silent_drives_reboot_is_refused_with_no_wait_too_and_each_other_refusal_keeps_its_own_words [35 s]
+angle-of-leg-0: fast rc 1 1 failed, 22 passed in 5.95s | test_next_names_exactly_the_reboots_the_hub_takes_as_drives_come_back[off] [36 s]
+wait-takes-any-answer: fast rc 1 1 failed, 20 passed in 5.68s | test_can_all_and_next_agree_with_the_wait_refusal [26 s]
+next-without-a-wait-forgets: fast rc 1 1 failed, 22 passed in 5.42s | test_next_names_exactly_the_reboots_the_hub_takes_as_drives_come_back[off] [26 s]
+hub-has-every-leg: fast rc 1 1 failed, 39 passed in 7.31s | test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing[back0-sent0] [25 s]
+clean: fast rc 0 230 passed in 69.74s (0:01:09) | 
+   clean: slow rc 124 ................... |  [262 s]
+other-states-without-a-wait: fast rc 0 230 passed in 74.53s (0:01:14) | 
+   other-states-without-a-wait: slow rc 124 ................... |  [261 s]
+frame-next-forgets: fast rc 0 230 passed in 73.47s (0:01:13) | 
+   frame-next-forgets: slow rc 124 .................. |  [259 s]
+flag-ignored: fast rc 1 1 failed, 154 passed in 26.72s | test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc [41 s]
+builder-can-forgets: fast rc 0 230 passed in 70.51s (0:01:10) | 
+   builder-can-forgets: slow rc 124 ................... |  [255 s]
+status-drops-it: fast rc 0 230 passed in 70.01s (0:01:10) | 
+   status-drops-it: slow rc 1 1 failed, 1 passed in 10.11s | test_silence_restart_forgets_qok_and_reboot_recovers [94 s]
