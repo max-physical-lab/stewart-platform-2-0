@@ -652,6 +652,15 @@ hb-h9-r-3 cmd cloud/law-held-b-h9 hb-h9-r-3 export SP2_NO_JOBDESK='cloud session
 hb-cmh-1 cmd cloud/law-held-b-cmh hb-cmh-1 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/c7.py 640 80 > $OUT/table.txt 2>&1
 hb-cmh-3 cmd cloud/law-held-b-cmh hb-cmh-3 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/c10.py 192 > $OUT/table.txt 2>&1
 hb-cmh-4 cmd cloud/law-held-b-cmh hb-cmh-4 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/table.py 8 > $OUT/table.txt 2>&1
+hb-q-t-1 cmd cloud/law-held-b-q hb-q-t-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 0-19 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-q-t-2 cmd cloud/law-held-b-q hb-q-t-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 20-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-q-t-3 cmd cloud/law-held-b-q hb-q-t-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F 0-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-q-r-1 cmd cloud/law-held-b-q hb-q-r-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 0-19 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-q-r-2 cmd cloud/law-held-b-q hb-q-r-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 20-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-q-r-3 cmd cloud/law-held-b-q hb-q-r-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F 0-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-qh-1 cmd cloud/law-held-b-qh hb-qh-1 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/laid.py tennis,golf 16 > $OUT/table.txt 2>&1
+hb-qh-2 cmd cloud/law-held-b-qh hb-qh-2 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/laid.py pingpong,rand 16 > $OUT/table.txt 2>&1
+hb-qh-3 cmd cloud/law-held-b-qh hb-qh-3 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/c7.py 640 80 > $OUT/table.txt 2>&1; uv run python probes/c10.py 192 >> $OUT/table.txt 2>&1
 h5c-probe cmd cloud/h5-compare h5c-probe sh h5/probe.sh
 h5c-1 cmd cloud/h5-compare h5c-1 OUT=$OUT sh h5/run.sh "q1 a" "q1 b" "q1 c" "q3" "q4 gate" "q4 disk" "q2 2" "q2 4"
 h5c-2 cmd cloud/h5-compare h5c-2 OUT=$OUT sh h5/run.sh "BREAK=qrow q3" "BREAK=qlease q3" "BREAK=qsend q3" "BREAK=swallow q4 gate" "BREAK=stopwaits q4 gate" "BREAK=other q1 c" "BREAK=fill q2 2" "BREAK=near q2 1"
