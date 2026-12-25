@@ -1,5 +1,5 @@
 // The page's feedback in five legal forms (Phase 3c). Nothing else under web/control writes a message's role, a live region or a
-// message's timer: tests/control_notice_ast.test.mjs holds that. A card, the console and the desk speak through these.
+// message's timer. A card, the console and the desk speak through these.
 //   1 note      inlineNote(lines) (note.js): a card's line of its last command's words. set(text, tone): a result, not announced; tone 'bad' is a
 //               refusal (or the E-stop cue's words): role=alert until the next set() or clear().
 //   2 progress  progress({ live }) (progress.js): a host job's bar and its words (the kit's progressRow). Not live by default: a job's

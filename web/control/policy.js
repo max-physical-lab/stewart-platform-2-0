@@ -1,7 +1,6 @@
 // The page's timing policy: the one table of the page's time constants. A wait the page starts (a timer, a poll, a hold, a settle, a
 // window of data) takes its length from here; a new wait is a new entry with the reason it is that long. Units: ms unless the name says s.
-// tests/control_timing_ast.test.mjs fails a literal delay or a timing constant anywhere else in web/control.
-// The page's timers. policy.js is the only module that calls the timer globals (tests/control_timing_ast.test.mjs bans them elsewhere), so every
+// The page's timers. policy.js is the only module that calls the timer globals, so every
 // wait the page starts is a policy call: policy.after(fn, ms) runs fn once; policy.every(fn, ms) runs it at a period; both return a handle, and
 // policy.clear(handle) cancels either. The length is a policy entry (or a value computed from one, such as a remaining wait).
 // unref: in Node (the tests) a timer never holds the process open; in a browser it is absent, so this is a no-op there.
@@ -47,7 +46,7 @@ export const policy = Object.freeze({
     stopRepeat: 250,
   }),
   // the notice timings (notice/index.js): how long a transient message holds. A refusal's words say for SAY, the Machine window's for ALARM (a sticky one's
-  // until the next), the desk's toast for TOAST. Each is the length the operator needs to read one line. ARM: the two-press window (= hwc ui's ARM_MS, pinned equal by tests/control_timing_ast.test.mjs).
+  // until the next), the desk's toast for TOAST. Each is the length the operator needs to read one line. ARM: the two-press window (= hwc ui's ARM_MS, pinned equal by tests/control_bus.test.mjs).
   notice: Object.freeze({ say: 4000, alarm: 8000, toast: 2600, arm: 3000 }),
   // ⌘K's light on the control it found (spotlight.js): long enough for the eye to land after the page scrolled, gone before the next press
   spotlight: Object.freeze({ ms: 1200 }),

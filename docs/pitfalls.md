@@ -157,7 +157,7 @@
 ## 控制頁
 
 <a id="tag-verb-widget"></a>
-- **`tag()` 把動詞放在 `data-verb`、控件放在 `data-widget`；拒絕的落點不讀 DOM**：調色盤（`palette.js` 的 `controlOf`）只用 `data-verb` 找控件，`web/` 沒有任何程式讀 `data-widget`（`tests/control_tags.mjs` 只靜態核對其值與動詞列相符）。拒絕的 `widget` 來自動詞列：host 的拒絕帶上該列的 `widget` 欄位（`host/contract/verbs.py` 的 `refusal()`），本頁自造的拒絕由 `web/control/proto/cmd.js` `refusalOf` 經 `rowOf` 補上；`refusals.js` 的 `report` 以 `route(r.re, r.action, r.widget)` 按它的前綴找擁有者（`web/control/window/defineWindow.js` `routeIn`）。改 `data-widget` 不影響拒絕路由；漏設 `data-verb` 則調色盤找不到控件（`tag` 不報錯）。
+- **`tag()` 把動詞放在 `data-verb`、控件放在 `data-widget`；拒絕的落點不讀 DOM**：調色盤（`palette.js` 的 `controlOf`）只用 `data-verb` 找控件，`web/` 沒有任何程式讀 `data-widget`。拒絕的 `widget` 來自動詞列：host 的拒絕帶上該列的 `widget` 欄位（`host/contract/verbs.py` 的 `refusal()`），本頁自造的拒絕由 `web/control/proto/cmd.js` `refusalOf` 經 `rowOf` 補上；`refusals.js` 的 `report` 以 `route(r.re, r.action, r.widget)` 按它的前綴找擁有者（`web/control/window/defineWindow.js` `routeIn`）。改 `data-widget` 不影響拒絕路由；漏設 `data-verb` 則調色盤找不到控件（`tag` 不報錯）。
 
 <a id="collapsed-keeps-node"></a>
 - **收合的狀態行用 `.collapsed` 隱藏，不用 `hidden`／`display:none`**：後者把節點移出無障礙樹，polite／assertive 的播報也跟著消失；`.collapsed` 只把節點絕對定位、裁成 1 px，節點留在無障礙樹裡（`web/look/console.css` 的 `.collapsed` 規則；`web/control/console.js`）。

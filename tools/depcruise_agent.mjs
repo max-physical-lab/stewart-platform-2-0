@@ -1,6 +1,6 @@
 // The agent-page rule (.dependency-cruiser.cjs) for tools/lint.sh's depcruise-agent step, over exactly the config's `from`
 // roots. Through the API, not the CLI: the CLI's config schema allows no `alias` in enhancedResolveOptions, and the alias is
-// what resolves the bare `hwc/` imports the rule's threat model names (tests/web_reach.test.mjs cruises the same way).
+// what resolves the bare `hwc/` imports the rule's threat model names.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { cruise } from 'dependency-cruiser';
