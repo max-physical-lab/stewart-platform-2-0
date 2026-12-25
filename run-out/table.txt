@@ -1,0 +1,13 @@
+test_ballsample rc=0 18 passed in 0.77s
+test_ball_state rc=0 1 passed in 0.82s
+test_command_age rc=0 22 passed in 0.72s
+test_balance_start rc=0 17 passed in 2.21s
+test_motor_dq rc=0 5 passed in 4.43s
+test_readiness_push rc=0 12 passed in 2.13s
+test_kfkernel rc=0 16 passed in 16.57s
+test_single_source rc=0 4 passed in 2.41s
+test_record_run rc=0 10 passed in 6.25s
+test_trialmeter rc=0 20 passed in 0.67s
+test_hit rc=0 17 passed in 26.66s
+test_visual rc=0 4 passed in 8.54s
+test_balance_envelope rc=0 5 passed in 94.76s (0:01:34)
