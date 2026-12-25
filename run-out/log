@@ -1,0 +1,27 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== NONE 130 passed, 2 warnings in 12.88s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== B01 130 passed, 2 warnings in 12.29s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== B02 3 failed, 127 passed, 2 warnings in 11.99s
+LOGgrep E   AssertionError: assert ['load_trajec...'freeze_trim'] == ['load_trajec...'freeze_trim']
+LOGgrep E   AssertionError: assert ['freeze_trim'] == ['hold', 'freeze_trim']
+LOGgrep E   AssertionError: the Stop's hold and its FreezeTrim did not reach the daemon
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_stop_in_a_starts_last_window_holds_what_was_started[a move]
+test_a_stop_in_a_starts_last_window_holds_what_was_started[a stream]
+test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance
+== B03 8 failed, 122 passed, 2 warnings in 11.84s
+LOGgrep     with pytest.raises(ValueError, match="a Stop came"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match="a Stop came"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match="a Stop came"):
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[script-while the daemon is made rea
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[move-while the daemon is made ready
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[stream-while the daemon is made rea
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[balance-while the daemon is made re
+test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[scrip
+test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[move]
+test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[strea
+test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[balan
