@@ -68,6 +68,9 @@ test('a failed run says its plain words and its button says Try again; a stopped
   c.frame(liveFrame(P('on'), ON, { ...ok, recalibrate: { running: true, step: 'settle', result: null } }));
   c.frame(liveFrame(P('on'), ON, { ...ok, recalibrate: { running: false, result: { ok: true } } }));
   assert.ok([...c.root.querySelectorAll('*')].some((n) => n.textContent === 'Calibrated'), 'a finished run says Calibrated');
+  c.frame(liveFrame(P('on'), ON, { ...ok, recalibrate: { running: true, step: 'settle', result: null } }));
+  c.frame(liveFrame(P('on'), ON, { ...ok, recalibrate: { running: false, result: { ok: true, slid: { 4: -4.04 } } } }));
+  assert.ok([...c.root.querySelectorAll('*')].some((n) => n.textContent === 'Calibrated. Leg 4 had slipped 4.0°: tighten it'), 'and names a leg it had to turn back');
 });
 
 test('no text of the host reaches the window: a refused command and a failed run show the page\'s words, the host\'s reason stays out', () => {
