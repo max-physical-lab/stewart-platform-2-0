@@ -26,7 +26,6 @@
     "evals/balltests.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "bench/load_inertia.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/load_report.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
-    "bench/results/2026-12-12-detect/bgswap.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "host/tapes/lineio.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/tools/calcli.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/cal/fwpin.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
