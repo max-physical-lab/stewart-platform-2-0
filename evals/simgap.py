@@ -8,7 +8,7 @@ Where REAL's runs lie among the simulated ones says which it is:
   outside    REAL is beyond nearly all simulated runs: the draw lacks something. Widen its range, or add the disturbance that is missing, by its size
   too wide   REAL's runs fill a small part of the spread: the policy is made careful for machines there are none of
 
-    uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-31 [--wide] [-j N] > rows.jsonl
+    uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-31 [--wide|--learned] [-j N] > rows.jsonl
     uv run python -m evals.simgap real pingpong=20.0 TAPE… > real.jsonl          (the ball's name and radius, mm)
     uv run python -m evals.simgap cover rows.jsonl… real.jsonl [-o table.json]
 
@@ -31,7 +31,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -68,6 +68,8 @@ NAMES = (
     "far_mm",
 )
 KEYS = (*NAMES, *(f"sway_{a}_{b}" for a, b in SWAYS))
+
+Draw = Callable[[str, int], machines.Drawn]
 
 
 class Trace(NamedTuple):
@@ -199,9 +201,9 @@ def recorded(name: str, radius_mm: float) -> tuple[str, Trace]:
     return p.test, Trace(b.t[ok], b.xy[ok], goal, tick[on], b.run.setpoint[on, 3:5])
 
 
-def _one(machine: balltests.Machine, wide: bool, job: tuple[str, int]) -> dict[str, Any]:
+def _one(machine: balltests.Machine, draw_of: Draw, job: tuple[str, int]) -> dict[str, Any]:
     test, draw = job
-    m = machines.wide(machine.truth, draw) if wide else machines.measured(machine.truth, draw)
+    m = draw_of(machine.truth, draw)
     p, log, _ = machine.play(test, draw, orders=0, drawn=m)
     row: dict[str, Any] = {"from": "sim", "test": test, "ball": machine.truth, "draw": draw, "drawn": m.numbers}
     row["ok"] = balltests.verdict(p, log)["ok"]
@@ -273,9 +275,14 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("tests", nargs="+", choices=TESTS, metavar="TEST")
     s.add_argument("--truth", default="tennis", help="the ball on the plate (hw/ballsample.py)")
     s.add_argument("--draws", type=_span, default=_span("0-31"), metavar="A-B")
-    s.add_argument(
-        "--wide", action="store_true", help="every number of the machine and the ball unknown (evals/machines.py wide)"
-    )
+    for name in ("wide", "learned"):
+        s.add_argument(
+            f"--{name}",
+            dest="machine",
+            action="store_const",
+            const=name,
+            help=f"evals/machines.py {name} (else measured)",
+        )
     r = sub.add_parser("real", help="read recordings, a row each")
     r.add_argument("ball", metavar="NAME=RADIUS_MM")
     r.add_argument("tapes", nargs="+")
@@ -299,7 +306,7 @@ def main(argv: list[str] | None = None) -> int:
         ball, _, radius = a.ball.partition("=")
         work, jobs = partial(_real, ball, float(radius)), a.tapes
     else:
-        work = partial(_one, balltests.Machine("tennis", a.truth, "", ""), a.wide)
+        work = partial(_one, balltests.Machine("tennis", a.truth, "", ""), getattr(machines, a.machine or "measured"))
         jobs = [(test, d) for test in a.tests for d in a.draws]
     with procpool.pool(a.j or balltests.workers()) as ex:
         for row in ex.map(work, jobs):
