@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+a  the silence rule removed  |  unit  rc  101  |  test imu_range::tests::a_stream_that_fell_silent_is_asked_for_after_the_retry_and_again_until_it_is_back ... FAILED
+a  the silence rule removed  |  e2e  rc  0  |
+a  the silence rule removed  |  alarm  rc  1  |  E            +    and   <host.rtclient.machine.RtMachine object at 0x7f7bc88df4d0> = <host.served.realsession.Session object at 0x7f7bc88dfed0>.machine  E            +    where <function flowing at 0x7f7bd0ca9d00> = espaux.flowing  E            +  where False = <function flowing at 0x7f7bd0ca9d00>(<host.rtclient.machine.RtMachine object at 0x7f7bc88df4d0>)  E           assert (False)  FAILED tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking
+a  the silence rule removed  |  update  rc  1  |  E           AssertionError: no ask came during the update  E           assert 'ok imu rate=200' in ['K000027', 'K00004e', 'K000075', 'K00009c', 'K0000c3', 'K0000ea', ...]  FAILED tests/test_espota.py::test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream
+CAUGHT by a the silence rule removed ['unit', 'alarm', 'update']
