@@ -1,0 +1,45 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heldb            G2 drag 0.5: 33/54 rail 0 points missed 27/432 {'ok': 405, 'rocked': 22, 'stuck': 4, 'late': 1} failed by relief {0.4: 2, 0.9: 8, 1.6: 11} rest p50 1.6 p90 4.4
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heldb            G1 drag 0.5: 36/54 rail 0 points missed 30/324 {'ok': 294, 'rocked': 26, 'late': 2, 'stuck': 2} failed by relief {0.4: 2, 0.9: 2, 1.6: 14} rest p50 1.9 p90 4.8
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heldb            G2 drag 1.0: 46/54 rail 0 points missed 8/432 {'ok': 424, 'rocked': 8} failed by relief {0.4: 0, 0.9: 2, 1.6: 6} rest p50 2.6 p90 5.3
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+multiprocessing.pool.RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/multiprocessing/pool.py", line 125, in worker
+    result = (True, func(*args, **kwds))
+                    ~~~~^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/multiprocessing/pool.py", line 48, in mapstar
+    return list(map(*args))
+  File "/home/user/stewart-platform-2-0/lab/slowd.py", line 12, in one
+    v = fast.fly(("" if know == "-" else know + "|") + "main", test, seed, spec, level=(1.0, 0.0))
+  File "/home/user/stewart-platform-2-0/lab/fast.py", line 74, in fly
+    ball, way = truth_of(truth, seed)
+                ~~~~~~~~^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/lab/fast.py", line 48, in truth_of
+    return replace(resolve(spec), relief_seed=float(seed)), 3e-4
+                   ~~~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 223, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 208, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 193, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:roll=9.898e-04,roll_s=8.733e-04,relief=0.0070': rolling resistance: roll 0.0009898 must be at most the breakaway roll_s 0.0008733
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/slowd.py", line 18, in <module>
+    with Pool(a.j) as pool: out = pool.map(one, todo, chunksize=2)
+                                  ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/multiprocessing/pool.py", line 367, in map
+    return self._map_async(func, iterable, mapstar, chunksize).get()
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/multiprocessing/pool.py", line 774, in get
+    raise self._value
+ValueError: ball 'tennis:roll=9.898e-04,roll_s=8.733e-04,relief=0.0070': rolling resistance: roll 0.0009898 must be at most the breakaway roll_s 0.0008733
