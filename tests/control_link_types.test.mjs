@@ -42,7 +42,6 @@ const CLIENT_ONLY = {
   fatal: 'the hub\'s own signal: hwc.serve.app closes every page\'s socket at it, so no page reads it; the error with fatal: true that follows is the page\'s word (reallive.py:232)',
   trial: 'the end of a trial a client started with `mode … --secs`: host/client/trial.py reads it; no page starts one',
   job_stopped: 'what a Stop ended of a calibration job a client started (fit, lens.record, record): the client reads it, no page starts one',
-  job: 'the answer to a client\'s `job` command, one Move\'s record or the newest: host/client/asks.py reads it; no page asks for it',
   park: 'the answer to a client\'s `park` with `after`, how long a hold waits before it parks: host/client/keeper.py reads it; the page\'s Park has no `after`',
   sense: 'host/served/realsense.py replies to the requesting client; host/client/asks.py handles the snapshot and no page requests it',
 };
