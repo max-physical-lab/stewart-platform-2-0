@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+--- A-kept10-noN
+rc=4 
+--- C-single-N2
+rc=0 20 passed in 21.59s
+--- D-kept10-N2-notimeout
+rc=5 no tests ran in 0.76s
+--- E-kept10-N2-notb
+rc=5 no tests ran in 0.74s
