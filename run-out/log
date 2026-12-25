@@ -1,0 +1,58 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+The text leading up to this was:
+--------------------------
+|diff --git a/docs/pitfalls.md b/docs/pitfalls.md
+|index 0fd5ea1cc..de388eae2 100644
+|--- a/docs/pitfalls.md
+|+++ b/docs/pitfalls.md
+--------------------------
+File to patch: 
+Skip this patch? [y] 
+1 out of 1 hunk ignored
+N1: OLD patch failed
+== N1 no tests ran in 0.68s
+The text leading up to this was:
+--------------------------
+|diff --git a/docs/pitfalls.md b/docs/pitfalls.md
+|index 0fd5ea1cc..de388eae2 100644
+|--- a/docs/pitfalls.md
+|+++ b/docs/pitfalls.md
+--------------------------
+File to patch: 
+Skip this patch? [y] 
+1 out of 1 hunk ignored
+N1r: OLD patch failed
+The text leading up to this was:
+--------------------------
+|--- a/tests/test_stop_rule.py
+|+++ b/tests/test_stop_rule.py
+--------------------------
+File to patch: 
+Skip this patch? [y] 
+1 out of 1 hunk ignored
+N1r: patch failed
+== N1r no tests ran in 0.68s
+The text leading up to this was:
+--------------------------
+|diff --git a/docs/pitfalls.md b/docs/pitfalls.md
+|index 0fd5ea1cc..de388eae2 100644
+|--- a/docs/pitfalls.md
+|+++ b/docs/pitfalls.md
+--------------------------
+File to patch: 
+Skip this patch? [y] 
+1 out of 1 hunk ignored
+N2: OLD patch failed
+== N2 no tests ran in 0.68s
+The text leading up to this was:
+--------------------------
+|diff --git a/docs/pitfalls.md b/docs/pitfalls.md
+|index 0fd5ea1cc..de388eae2 100644
+|--- a/docs/pitfalls.md
+|+++ b/docs/pitfalls.md
+--------------------------
+File to patch: 
+Skip this patch? [y] 
+1 out of 1 hunk ignored
+N3: OLD patch failed
+== N3 no tests ran in 0.65s
