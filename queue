@@ -312,6 +312,7 @@ c1-s7 shard cut-1 7 10
 c1-s8 shard cut-1 8 10
 c1-s9 shard cut-1 9 10
 c1-s10 shard cut-1 10 10
+c1-rc1 cmd cut-1 c1-rc1 sh tools/rust-test.sh -p sp2-core > $OUT/rust.txt 2>&1 && make -C firmware/g474 test > $OUT/cunits.txt 2>&1
 pgr-n1 cmd cloud/pushgr2 pgr-n1 sh pgr/run-r2.sh new
 pgr-o1 cmd cloud/pushgr2 pgr-o1 sh pgr/run-r2.sh old
 pgr-a1 cmd cloud/pushgr2 pgr-a1 sh pgr/run-a.sh
