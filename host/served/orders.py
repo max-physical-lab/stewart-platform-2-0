@@ -20,6 +20,7 @@ import contextlib
 import itertools
 import math
 import time
+from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -65,15 +66,21 @@ class Ready:
     )  # the silence hold of the board it was asked to end; None: none (host/served/realhold.py broken)
 
 
+LATE_WINDOW_S = 60.0  # s a count of late answers is kept over (#2002)
+LATE_MAX = 5  # late answers within LATE_WINDOW_S that end the host, as two in a row do
+
+
 class Owed:
     """An order the daemon has to take, whoever gives it, with its answer looked for at each pass of the runner's loop (`taken`). One it did not take (no
     answer in ANSWER_S, or its queue full) is said in the log (`row`) and is to be sent again (`late`): one late answer is not a dead daemon. The second in a
-    row raises: the loop's death, which tells the drives to stop (RtRunner._died). Under the runner's lock."""
+    row raises, and so does the fifth within LATE_WINDOW_S (#2002: late every other time is never two in a row, and blocked the host for most of a
+    motion): the loop's death, which tells the drives to stop (RtRunner._died). Under the runner's lock."""
 
     def __init__(self, cmd: str, row: str) -> None:
         self.cmd, self.row = cmd, row
         self.late: str | None = None  # why the last one was not taken
         self.sent: RpcTicket | None = None  # the one whose answer is awaited
+        self._late_at: deque[float] = deque()  # monotonic s of the late answers in the window: what a taken answer does not clear
 
     def send(self, client: RtClient, params: dict[str, Any] | None = None) -> None:
         self.sent = client.begin_rpc(self.cmd, params, ANSWER_S)
@@ -86,8 +93,16 @@ class Owed:
             if not self.sent.answered():
                 return False
         except RtError as e:
+            now = time.monotonic()
+            while self._late_at and now - self._late_at[0] > LATE_WINDOW_S:
+                self._late_at.popleft()
+            self._late_at.append(now)
             if self.late is not None:  # (`sent` stays, so whoever looks first, the loop hears it too)
                 raise
+            if len(self._late_at) >= LATE_MAX:  # (the count in its words, as the death that follows is told)
+                raise RtError(
+                    f"{e} ({len(self._late_at)} late answers to '{self.cmd}' within {LATE_WINDOW_S:g} s)"
+                ) from e
             self.sent, self.late = None, str(e)
             if log is not None:
                 log.add(self.row, why=self.late)
