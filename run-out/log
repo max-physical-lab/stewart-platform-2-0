@@ -1,0 +1,47 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== B08 12 failed, 118 passed, 2 warnings in 11.64s
+LOGgrep     raise RuntimeError("no session up: the daemon trim freeze was not sent")
+LOGgrep E   RuntimeError: no session up: the daemon trim freeze was not sent
+LOGgrep E   AssertionError: the Stop never reached the machine (its G474 stop was not sent)
+LOGgrep E   AssertionError: the Stop never reached the machine (its G474 stop was not sent)
+LOGgrep E   AssertionError: the Stop never reached the machine (its G474 stop was not sent)
+test_a_stop_cancels_the_calibration_job_after_its_run_and_holds_no_lock
+test_a_stop_whose_admission_raises_still_stops_and_is_reported
+test_a_stop_whose_inbox_put_raises_still_stops_and_is_reported
+test_a_stop_whose_thread_cannot_start_still_stops
+test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_back
+test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_returns
+test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_token
+test_a_stop_fallback_submits_the_stop_before_it_answers_the_page
+test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile
+test_a_stop_in_a_starts_last_window_holds_what_was_started[a move]
+test_a_stop_in_a_starts_last_window_holds_what_was_started[a stream]
+test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance
+== B09 130 passed, 2 warnings in 12.15s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== B10 35 failed, 95 passed, 2 warnings in 12.34s
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_hold_ran_out-the hold on the bench 
+test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_hold_ran_out-the hold on the ben
+test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_hold_ran_out-the hold on the ben
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[script-at its last certification]
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[move-at its last certification]
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[stream-at its last certification]
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[balance-at its last certification]
+test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[script]
+== B11 2 failed, 128 passed, 2 warnings in 12.28s
+LOGgrep E   AssertionError: assert ['freeze_trim'] == ['hold', 'freeze_trim']
+LOGgrep E   AssertionError: the Stop's hold and its FreezeTrim did not reach the daemon
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_stop_in_a_starts_last_window_holds_what_was_started[a stream]
+test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance
