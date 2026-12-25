@@ -18,7 +18,6 @@ from host.base.linkvocab import LinkError
 from . import realwarm
 from .emurate import RateGovernor
 from .realpowerup import Powerup
-from .recimu import begin_observer
 from host.rules.opening import Opening
 from host.base.rate import HOST_HZ
 from . import tickwarm
@@ -82,7 +81,7 @@ def attach(live, runs_dir: str) -> list:
             TiltWatch,
         )  # lazy: defers scipy; the hub's one IMU detector (host/rules/zeroswatch.py, #992, #1033)
 
-        live.tilt = TiltWatch(live, begin_stream=begin_observer)
+        live.tilt = TiltWatch(live)
         live.companions.append(live.tilt)
         live.companions.append(_Judge(judge, users))  # last: stopped after both users
     except BaseException:

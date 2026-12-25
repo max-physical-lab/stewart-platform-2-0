@@ -13,19 +13,16 @@ sample, and a ping `send` wrote, answered by a pong, as a ping (the downlink: ab
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import Any
 
 import math
 import threading
 
-import numpy as np
-
 from host.link import wire
 from host.machine.machine import AuxLink
 from host.base.linkvocab import LinkClosed
 from host.base.linkvocab import LinkBusy, LinkError
-from host.sense.imumount import RANGE, RESET, Range, parse, parse_cfg
+from host.sense.imumount import RANGE, Range, parse, parse_cfg
 
 STREAM_LIVE_S = (
     1.0  # s: a sample heard this recently means a stream is running (a recording's or the tilt watch's to leave alone)
@@ -341,21 +338,6 @@ def _window_give(share: Share, gate, link) -> Callable[[], None]:
     return give
 
 
-@dataclass(frozen=True)
-class GyroArrival:
-    """A streamed gyro sample on the host's tape clock, with its sensor-frame rate in rad/s."""
-
-    sample: float
-    received: float
-    rate: np.ndarray
-
-
-def _gyro_arrival(now: float, lag: float, rate: np.ndarray, counts: list[str]) -> GyroArrival | None:
-    if not math.isfinite(lag) or not all(-32768 < int(count) < 32767 for count in counts):
-        return None
-    return GyroArrival(now - lag, now, rate)
-
-
 class Heard:
     """The ESP's stamped lines into a LatencyMeter, as the link's reader files them (`on_aux`). An `imu` line's stamp is the ESP's clock
     in 10 µs units mod 100 s (firmware/esp32c3-link/src/imu.cpp): placed in the 100 s nearest the ESP's time at its arrival by the clock's
@@ -380,7 +362,6 @@ class Heard:
         self.tap: Callable[[float, Any], None] | None = (
             None  # a recording's AUX tap while one runs (host/served/realrecord.py _aux)
         )
-        self.gyro_tap: Callable[[GyroArrival | None], None] | None = None
         self.pong_us = (
             -1
         )  # the last pong's µs since boot: lower next time means the ESP restarted and its `boot` line was lost
@@ -396,50 +377,35 @@ class Heard:
         self.rate_at = -math.inf  # link s of that answer (`note_rate`: the later one wins, whoever files it first)
         meter.reset("esp", self.REBASE)
 
-    def __call__(self, now: float, m, lost: int, *, serial_receipt: bool = False) -> None:
+    def __call__(self, now: float, m, lost: int) -> None:
         if (tap := self.tap) is not None:
             tap(now, m)
-        if lost:
-            self._drop_gyro()
-        if parse_cfg(m.text) is not None and self.cfg != m.text:
+        if parse_cfg(m.text) is not None:
             self.cfg = m.text
-            self._drop_gyro()
         self.note_rate(m.text, now)
         f = m.text.split() or [""]
         if f[0] in ("boot", "rebooting"):
             self.cfg = None  # (its ranges are the reset ones again: what it was told before is gone)
             self.rate = None  # (and its stream is off: the samples alone say what runs)
             self.meter.reset("esp", self.REBASE)
-            self._drop_gyro()
         elif f[0] == "imu" and len(f) == 9:
-            self._imu(now, m.text, f[4:7], lost, serial_receipt)
+            self._imu(now, m.text, lost)
         elif f[0] == "pong" and len(f) == 2 and f[1].isdigit():
             self._restarted_if_earlier(int(f[1]))
             self.meter.heard("pong", "esp", int(f[1]) * 1e-6, now, lost=lost)
 
-    def _drop_gyro(self) -> None:
-        if self.gyro_tap is not None:
-            self.gyro_tap(None)
-
-    def _imu(self, now: float, text: str, counts: list[str], lost: int, serial_receipt: bool) -> None:
-        gyro_tap = self.gyro_tap
-        cfg = parse_cfg(self.cfg) if gyro_tap is not None and self.cfg is not None else None
-        sample = parse(text, cfg or RESET)
+    def _imu(self, now: float, text: str, lost: int) -> None:
+        sample = parse(text)
         if sample is None:
-            self._drop_gyro()
             return
-        requested = bool(self.asked)
-        if requested:
+        if self.asked:
             self.asked -= 1
         else:
             self.imu_at = now
         frac = sample[3]
         near = self.meter.local("esp", now)
         esp = frac if math.isnan(near) else frac + self.WRAP * round((near - frac) / self.WRAP)
-        arrival_lag = self.meter.heard("imu", "esp", esp, now, lost=lost)
-        if gyro_tap is not None and not requested:
-            eligible = serial_receipt and cfg == RANGE and self.rate == IMU_RATE_MAX and not lost
-            gyro_tap(_gyro_arrival(now, arrival_lag, sample[1], counts) if eligible else None)
+        self.meter.heard("imu", "esp", esp, now, lost=lost)
 
     def stopped(self) -> bool:
         """The ESP said it stopped the stream (`ok imu rate=0`) and nothing but its tail (STOP_TAIL_S) has come since: a 0 whose later answer was lost
@@ -451,17 +417,13 @@ class Heard:
         reader (`__call__`) and by `send` once its answer is in (so a sender that goes on at once sees its own answer, whichever got there first); the
         later answer wins."""
         if text.startswith("ok imu rate=") and text[12:].isdigit() and at >= self.rate_at:
-            new_rate = int(text[12:])
-            if new_rate != self.rate:
-                self._drop_gyro()
-            self.rate, self.rate_at = new_rate, at
+            self.rate, self.rate_at = int(text[12:]), at
 
     def _restarted_if_earlier(self, us: int) -> None:
         """A pong's time lower than the last one heard: the ESP restarted and its `boot` line (sent once) did not arrive: as that line."""
         if us < self.pong_us:
             self.cfg = None
             self.meter.reset("esp", self.REBASE)
-            self._drop_gyro()
         self.pong_us = us
 
     def pong(self, sent: float, got: list) -> None:

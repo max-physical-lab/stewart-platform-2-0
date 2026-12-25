@@ -823,50 +823,6 @@ def test_aux_sensor_timing_does_not_move_command_replies_before_the_send() -> No
     assert machine.link.aux_rx[-1][0] >= sent
 
 
-def test_live_gyro_input_requires_a_serial_stamp_and_keeps_the_recording_tap() -> None:
-    from host.clock.latency import LatencyMeter
-    from host.clock.registry import Clocks
-    from host.rtclient.protocol import decode_telemetry
-    from host.sense.imumount import RANGE
-
-    machine = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
-    machine.hear(LatencyMeter(Clocks(0.01, 1.0)))
-    machine.handle_telemetry(
-        decode_telemetry(_telemetry(1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0, *(0,) * 6))
-    )
-    heard = machine.link.on_aux
-    gyro, recording = [], []
-    heard.gyro_tap = gyro.append
-    heard.tap = lambda _t, line: recording.append(line.seq)
-    received = 0.85
-
-    def line(seq, text, at=None):
-        machine.handle_event({"event": "aux_line", "seq": seq, "text": text, "rx_link_s": at})
-
-    line(1, "ok imu accel=4 gyro=500 dlpf=3", received)
-    line(2, "ok imu rate=200", received + 0.001)
-    line(3, "imu 10 20 16384 32 0 0 2500 0001234", received + 0.01)
-    sample = gyro[-1]
-    assert sample.sample == pytest.approx(machine.host_time(received + 0.01))
-    assert sample.received == pytest.approx(machine.host_time(received + 0.01))
-    np.testing.assert_allclose(sample.rate, [32 * RANGE.rad_per_count, 0.0, 0.0])
-
-    line(4, "imu 10 20 16384 32 0 0 2500 0001734")
-    assert gyro[-1] is None  # An answer can remain readable without qualifying as a live timed sample.
-    line(6, "imu 10 20 16384 32 0 0 2500 0002234", received + 0.11)
-    assert gyro[-1] is None  # The missing AUX sequence ends the previous observation.
-    line(7, "boot", received + 0.12)
-    line(8, "imu 10 20 16384 32 0 0 2500 0000234", received + 0.13)
-    assert gyro[-1] is None  # The restarted IMU must explicitly confirm ranges and rate again.
-    line(9, "ok imu accel=4 gyro=500 dlpf=3", received + 0.132)
-    line(10, "ok imu rate=200", received + 0.133)
-    line(11, "imu 10 20 16384 32767 0 0 2500 0000734", received + 0.14)
-    assert gyro[-1] is None
-    line(12, "imu 10 20 16384 -32768 0 0 2500 0001234", received + 0.145)
-    assert gyro[-1] is None
-    assert recording == [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]
-
-
 def test_tape_ticks_before_the_first_link_time_are_counted_not_kept_unseen() -> None:
     """#1327 (rule 13): a tape tick is timed by the link offset its telemetry sets; one that comes before any link time has no host time, so it
     is not kept, and the machine's stats (the frame's host.link) count it. Once a telemetry has carried a link time the same ticks are kept."""

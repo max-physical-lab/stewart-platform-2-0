@@ -95,7 +95,6 @@ class RtRunner:
         self._timed = True  # the last telemetry mirrored had a host time
         self._rises = Rises()
         self.command_age = CommandAge()  # judged per telemetry frame, taken by the watchdog (realhold.watch)
-        self.motion_pose_tap: Callable[[Telemetry], None] | None = None
 
     def set_recording(
         self, sent_log: Any, tape_rec: Any = None, over: Callable[[Counters], None] | None = None
@@ -180,8 +179,6 @@ class RtRunner:
                 self.tripped or "sp2-daemon guard trip", rotation
             )  # (once per trip: the trip stays latched in the telemetry)
         self.command_age.judge(self.host.mode, snap)
-        if (tap := self.motion_pose_tap) is not None:
-            tap(snap)
 
     def on_tape(self, samples: list[TapeSample]) -> None:
         timed = self.machine.timed(
