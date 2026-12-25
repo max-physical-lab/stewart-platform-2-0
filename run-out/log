@@ -1,0 +1,23 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....................F............................                        [100%]
+=================================== FAILURES ===================================
+___ test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1463a382d0>
+
+    def test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal(monkeypatch):
+        """#2045: a new hub (a new journal over the same file) still says the failure, until a later calibration succeeds."""
+        w = World(monkeypatch, looks=(turns,))
+        assert w.run()["code"] == "not_settled"
+        assert w.live.jobs.close("restart") is None  # (the rows on disk, as a clean end leaves them)
+        w.live.jobs = jobs.Journal(w.live.jobs.path)
+        view = recalibrate.Recalibrate(w.live).view()
+>       assert view is not None and (said := view["result"]) is not None and (mine := w.job.result) is not None
+E       AssertionError: assert ({'running': False, 'step': None, 'result': None} is not None and None is not None)
+
+tests/test_recalibrate.py:350: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: not_settled: no trusted look near home in 4 rounds
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal
+1 failed, 48 passed in 88.81s (0:01:28)
