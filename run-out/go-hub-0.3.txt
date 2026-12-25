@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                                                        [100%]
+==================================== PASSES ====================================
+____ test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False] ____
+----------------------------- Captured stdout call -----------------------------
+DIAG STALL go hub 0.3 on
+DIAG LOG [{'t': 0.038885, 'kind': 'session'}, {'t': 10.44501, 'kind': 'stall_watch'}, {'t': 10.44721, 'kind': 'stop', 'cause': 'connect', 'why': 'the board accepted it: found On at connect; '}, {'t': 10.44851, 'kind': 'rt_link_state', 'reason': 'connected: board fw 0x0000c0de, expected none'}, {'t': 10.44851, 'kind': 'firmware', 'was': None}, {'t': 10.44981, 'kind': 'state', 'state': 'stopped', 'was': None}, {'t': 10.48461, 'kind': 'continuity'}, {'t': 11.06681, 'kind': 'continuity', 'why': 'rest'}, {'t': 11.10131, 'kind': 'state', 'state': 'on', 'was': 'stopped'}, {'t': 11.317765, 'kind': 'move'}, {'t': 11.71771, 'kind': 'motion_abandoned', 'why': "the camera's authorization for recovery expired", 'mode': 'Trajectory'}, {'t': 11.71771, 'kind': 'stop', 'cause': 'recovery', 'why': 'the board accepted it'}, {'t': 11.71771, 'kind': 'state', 'state': 'stopped', 'was': 'on'}, {'t': 11.71771, 'kind': 'recovery_refresh_failed', 'why': 'renew recovery'}, {'t': 11.720277, 'kind': 'hold', 'why': 'recovery_refresh_failed: renew recovery'}, {'t': 11.753446, 'kind': 'continuity', 'why': 'stop'}, {'t': 11.793579, 'kind': 'state', 'state': 'on', 'was': 'stopped'}, {'t': 12.031138, 'kind': 'move'}, {'t': 24.299795, 'kind': 'stop', 'cause': 'operator', 'why': 'the board accepted it'}, {'t': 24.30033, 'kind': 'state', 'state': 'stopped', 'was': 'on'}, {'t': 24.330391, 'kind': 'continuity', 'why': 'stop'}, {'t': 24.380016, 'kind': 'state', 'state': 'on', 'was': 'stopped'}]
+DIAG 3 [('turns', 0.01, 'stopped', [-0.01, -0.0, -32.57, -0.0, -0.0, -0.01], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 2.6, 'stopped', [-0.04, -0.04, -32.69, -0.02, -0.01, -0.02], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 35.19, 'stopped', [0.0, 0.0, -0.0, 0.0, -0.0, 0.0], 'held_back', '', 'moved', "{'outcome': 'done', 't': 24.284064, 'job': '6b2e155df794f0-2'}", {'ok': True, 'near': True})] end [0.0, 0.01, -0.09, -0.0, -0.0, 0.0]
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T07:03:48.307+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+1 passed, 41 deselected in 52.53s

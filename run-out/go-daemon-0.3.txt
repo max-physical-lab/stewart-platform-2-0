@@ -1,0 +1,207 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False] ____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-279/test_through_the_hub_a_doubted0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7faefe74c180>
+hung = False
+
+    @pytest.mark.usefixtures("patient_emulator")
+    @pytest.mark.parametrize("hung", [False, True])
+    def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, monkeypatch, hung):
+        """`hung`: from the fault of an Enable whose leg 4 did not follow the check stroke (#341, #2030)."""
+        monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                pumping(c)
+                ws, _ = await claimed_ws(c, hub)
+                m, home = live.session.machine, live.session.ready()[0].home
+    
+                class Seen(Camera):
+                    def __getattr__(self, name):
+                        return getattr(real, name)
+    
+                    def recovery_evidence(self, epoch, max_age_s):
+                        return None
+    
+                    def recovery_deadline(self, epoch, max_age_s):
+                        return time.monotonic() + max_age_s
+    
+                real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+                cam = Seen(w, [])
+    
+                def at_pose(world, machine):
+                    w.pose = live.session.host.measured()
+                    w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+                    return trusted(world, machine)
+    
+                notes = []
+                def noted(look):
+                    def go_(world, machine):
+                        pose = live.session.host.measured()
+                        got = look(world, machine)
+                        notes.append((look.__name__, round(time.perf_counter() - t00, 2), live.session.status().state, [round(float(x), 2) for x in np.asarray(pose) - home], "held_back", live.recal._held_back, "moved", str(live.idle.moved), got[0]))
+                        return got
+                    return go_
+                t00 = time.perf_counter()
+                cam.looks = [noted(turns), noted(at_pose)]
+                if hung:
+                    live.session.drive_power("release")
+                    # (`off` is said 10 ms before the drives are switched off, and an Enable in between leaves them on: no one_phase then)
+                    await until(lambda: set(live.session.status().drives) == {"off"}, 60)
+                    emulator = live.session.emulator
+                    assert emulator is not None
+                    emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
+                    await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+                    await until(lambda: live.session.status().state == "fault", 60)
+                    assert "leg 4: drive does not follow the check stroke" in live.session.status().fault
+                m.zeros_unverified, m.turns_proven = DOUBT, False
+                monkeypatch.setattr(live, "vision", cam)
+                since = time.perf_counter()
+                await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
+                await until(lambda: live.recal.running, 30)
+                await ws.send_str(json.dumps({"type": "park"}))
+                assert "Stop ends it" in (await next_msg(ws, "refused", 60, re="park"))["message"]
+                import os, subprocess
+                when, who, dur = os.environ["STALL"].split(":")
+                if when == "go":
+                    await until(lambda: type(live.session.host.mode).__name__ == "Go", 120)
+                    await asyncio.sleep(1.0)
+                elif when == "enable":
+                    await until(lambda: live.session.status().state == "enabling", 120)
+                else:
+                    await until(lambda: live.recal.step == "home", 120)
+                if who == "daemon":
+                    pid = int(subprocess.check_output(["pgrep", "-P", str(os.getpid()), "-f", "sp2-daemon"], text=True).split()[0])
+                else:
+                    pid = os.getpid() if who == "hub" else live.session.emulator.proc.pid
+                print("DIAG STALL", when, who, dur, live.session.status().state)
+                subprocess.Popen(["sh", "-c", f"kill -STOP {pid}; sleep {dur}; kill -CONT {pid}"])
+                f = await frame_where(ws, lambda f: fresh(f, since) and f["host"]["recalibrate"]["result"] is not None, 240)
+                got = f["host"]["recalibrate"]
+                assert got["result"]["ok"], got
+                assert not got["running"] and live.session.status().state == "on"
+                pose = await asyncio.to_thread(live.session.host.measured)
+                # (more: a computer that stood 0.3 s let the camera's word on the move run out, and the job looks again)
+                print("DIAG LOG", [{k: v for k, v in e.items() if k in ("t", "kind", "state", "was", "cause", "action", "message", "why", "reason", "mode", "outcome")} for e in list(live.session.log.ring) if e["kind"] not in ("health", "esp", "rt_open", "g474_boot")][-45:])
+                print("DIAG", cam.calls, notes, "end", [round(float(x), 2) for x in np.asarray(pose) - home])
+                assert cam.calls >= 2
+                assert np.linalg.norm(pose[:3] - home[:3]) < 1.0
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:567: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            pumping(c)
+            ws, _ = await claimed_ws(c, hub)
+            m, home = live.session.machine, live.session.ready()[0].home
+    
+            class Seen(Camera):
+                def __getattr__(self, name):
+                    return getattr(real, name)
+    
+                def recovery_evidence(self, epoch, max_age_s):
+                    return None
+    
+                def recovery_deadline(self, epoch, max_age_s):
+                    return time.monotonic() + max_age_s
+    
+            real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+            cam = Seen(w, [])
+    
+            def at_pose(world, machine):
+                w.pose = live.session.host.measured()
+                w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+                return trusted(world, machine)
+    
+            notes = []
+            def noted(look):
+                def go_(world, machine):
+                    pose = live.session.host.measured()
+                    got = look(world, machine)
+                    notes.append((look.__name__, round(time.perf_counter() - t00, 2), live.session.status().state, [round(float(x), 2) for x in np.asarray(pose) - home], "held_back", live.recal._held_back, "moved", str(live.idle.moved), got[0]))
+                    return got
+                return go_
+            t00 = time.perf_counter()
+            cam.looks = [noted(turns), noted(at_pose)]
+            if hung:
+                live.session.drive_power("release")
+                # (`off` is said 10 ms before the drives are switched off, and an Enable in between leaves them on: no one_phase then)
+                await until(lambda: set(live.session.status().drives) == {"off"}, 60)
+                emulator = live.session.emulator
+                assert emulator is not None
+                emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
+                await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+                await until(lambda: live.session.status().state == "fault", 60)
+                assert "leg 4: drive does not follow the check stroke" in live.session.status().fault
+            m.zeros_unverified, m.turns_proven = DOUBT, False
+            monkeypatch.setattr(live, "vision", cam)
+            since = time.perf_counter()
+            await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
+            await until(lambda: live.recal.running, 30)
+            await ws.send_str(json.dumps({"type": "park"}))
+            assert "Stop ends it" in (await next_msg(ws, "refused", 60, re="park"))["message"]
+            import os, subprocess
+            when, who, dur = os.environ["STALL"].split(":")
+            if when == "go":
+                await until(lambda: type(live.session.host.mode).__name__ == "Go", 120)
+                await asyncio.sleep(1.0)
+            elif when == "enable":
+                await until(lambda: live.session.status().state == "enabling", 120)
+            else:
+                await until(lambda: live.recal.step == "home", 120)
+            if who == "daemon":
+                pid = int(subprocess.check_output(["pgrep", "-P", str(os.getpid()), "-f", "sp2-daemon"], text=True).split()[0])
+            else:
+                pid = os.getpid() if who == "hub" else live.session.emulator.proc.pid
+            print("DIAG STALL", when, who, dur, live.session.status().state)
+            subprocess.Popen(["sh", "-c", f"kill -STOP {pid}; sleep {dur}; kill -CONT {pid}"])
+            f = await frame_where(ws, lambda f: fresh(f, since) and f["host"]["recalibrate"]["result"] is not None, 240)
+            got = f["host"]["recalibrate"]
+>           assert got["result"]["ok"], got
+E           AssertionError: {'running': False, 'step': None, 'result': {'ok': False, 'code': 'no_power', 'at': 1798182238.8374205, 'why': 'enable: the link is down (STATUS too old to drive): the host reconnects by itself'}}
+E           assert False
+
+tests/test_recalibrate.py:558: AssertionError
+----------------------------- Captured stdout call -----------------------------
+DIAG STALL go daemon 0.3 on
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T07:03:48.296+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (ValueError: refused: STATUS too old to drive); it is tried again
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: no_power: enable: the link is down (STATUS too old to drive): the host reconnects by itself
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+1 failed, 41 deselected in 20.23s

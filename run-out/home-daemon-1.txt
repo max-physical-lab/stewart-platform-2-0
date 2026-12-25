@@ -1,0 +1,23 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                                                        [100%]
+==================================== PASSES ====================================
+____ test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False] ____
+----------------------------- Captured stdout call -----------------------------
+DIAG STALL home daemon 1 on
+DIAG LOG [{'t': 0.034377, 'kind': 'session'}, {'t': 10.420515, 'kind': 'stall_watch'}, {'t': 10.426215, 'kind': 'stop', 'cause': 'connect', 'why': 'the board accepted it: found On at connect; '}, {'t': 10.427515, 'kind': 'rt_link_state', 'reason': 'connected: board fw 0x0000c0de, expected none'}, {'t': 10.428815, 'kind': 'state', 'state': 'stopped', 'was': None}, {'t': 10.428815, 'kind': 'firmware', 'was': None}, {'t': 10.495315, 'kind': 'continuity'}, {'t': 10.960815, 'kind': 'state', 'state': 'on', 'was': 'stopped'}, {'t': 11.275315, 'kind': 'process_stall'}, {'t': 11.275315, 'kind': 'thread_stall'}, {'t': 11.275315, 'kind': 'thread_stall'}, {'t': 11.280615, 'kind': 'lost', 'why': 'STATUS too old to drive', 'was': 'on'}, {'t': 11.280615, 'kind': 'stop', 'cause': 'link_loss', 'why': 'written as the link went down (STATUS too old to drive); no reply can come'}, {'t': 11.283215, 'kind': 'rt_link_state', 'reason': 'connected: board fw 0x0000c0de, expected none'}, {'t': 11.284515, 'kind': 'state', 'state': 'stopped', 'was': 'on'}, {'t': 11.357715, 'kind': 'recalibrate_move_refused', 'why': 'the machine is stopped: Enable it first'}, {'t': 11.360528, 'kind': 'state', 'state': 'on', 'was': 'stopped'}, {'t': 11.544188, 'kind': 'move'}, {'t': 12.363215, 'kind': 'gyro_blind', 'cause': 'blind: no gyro samples'}, {'t': 23.775566, 'kind': 'stop', 'cause': 'operator', 'why': 'the board accepted it'}, {'t': 23.776077, 'kind': 'state', 'state': 'stopped', 'was': 'on'}, {'t': 23.797739, 'kind': 'continuity', 'why': 'stop'}, {'t': 23.840606, 'kind': 'state', 'state': 'on', 'was': 'stopped'}]
+DIAG 3 [('turns', 0.01, 'stopped', [0.0, -0.0, -32.58, 0.0, -0.0, -0.0], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 1.49, 'stopped', [0.0, -0.0, -32.65, 0.0, 0.0, -0.0], 'held_back', 'the machine is stopped: Enable it first', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 32.97, 'stopped', [0.0, 0.0, -0.0, 0.0, -0.0, 0.0], 'held_back', '', 'moved', "{'outcome': 'done', 't': 23.765934, 'job': '6b2e155ddc4d9f-2'}", {'ok': True, 'near': True})] end [0.01, -0.0, -0.09, 0.0, 0.0, 0.0]
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T07:03:48.184+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (ValueError: refused: STATUS too old to drive); it is tried again
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply reads None, want 'on'
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+1 passed, 41 deselected in 49.98s
