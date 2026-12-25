@@ -417,3 +417,4 @@ hs-m6 cmd handshake-m6 hsM6 sh tools/test-one.sh tests/test_rezero.py -k was_los
 hs-m7 cmd handshake-m7 hsM7 sh tools/test-one.sh tests/test_realpowerup.py
 hs-m8 cmd handshake-m8 hsM8 sh tools/test-one.sh tests/test_rezero_settle.py
 t7f2-zerocheck_write cmd tests7 t7f2-zerocheck_write sh tools/test-one.sh tests/test_zerocheck_write.py
+t7f2-rolling cmd tests7 t7f2-rolling sh tools/test-one.sh tests/test_rolling.py
