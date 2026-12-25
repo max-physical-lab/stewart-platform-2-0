@@ -18,7 +18,7 @@ export const routineSub = (r) => (r.error ? 'Can\'t be read' : `${num(r.duration
 export const runTitle = (r) => r.title ?? r.label ?? r.name;
 
 /** @type {Readonly<Record<string, string>>} */
-const ENDED = Object.freeze({ done: 'Finished', stopped: 'Stopped', fault: 'Fault' });
+const ENDED = Object.freeze({ done: 'Finished', 'still rolling': 'Finished, ball still rolling', stopped: 'Stopped', fault: 'Fault' });
 const PLAIN = Object.freeze(['ended', 'off', 'yielded', 'limit', 'still']); // a recording that simply ended (limit: its full length): nothing to say
 // the host's sentences for a motion cut short (host/served/realhold.py broken, camera_lost): the machine stopped by a person, or a fault
 const CUT = /^because the machine left `on`: (stopped|off)$/, BROKE = /^(because the machine left `on`|guard trip|the G474 holds|the daemon dropped|the camera stopped)/;

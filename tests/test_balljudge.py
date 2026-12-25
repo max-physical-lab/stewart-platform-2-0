@@ -477,5 +477,8 @@ def test_a_program_played_to_its_end_and_failed_is_not_void_for_what_came_after_
     assert late["void"] is None and not late["ok"] and late["fail"]["why"] == "late", late
     kept = judge(p, ball(p), p.secs, ended=after)
     assert not kept["ok"] and kept["void"] == f"the program was played, then the run ended: {after}"
+    assert judge(p, ball(p), p.secs, ended="still rolling")[
+        "ok"
+    ]  # (put down on a plate it may roll off: the program was done)
     cut = judge(p, ball(p, reach=2.5), 9.0, ended=after)
     assert not cut["ok"] and cut["void"] == f"the run ended after 9.0 of its 24 s: {after}"

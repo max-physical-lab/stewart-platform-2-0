@@ -168,6 +168,8 @@ def _finish(live, s, end, why: str | None) -> None:
     try:
         if tr is not None:
             ended = "done" if trial_done else why or "stopped"
+            if trial_done and bal is not None and bal.rolling:
+                ended = "still rolling"  # (the plate went to rest with the ball rolling on it: host/session/modes.py `_end_rest`)
             loop = s.runner.since(mark)
             overrun = loop["overruns"] / max(1, loop["ticks"])
             test = None if mt is None else mt.tested(ended)

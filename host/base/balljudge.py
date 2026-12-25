@@ -75,7 +75,7 @@ def judge(
         out["void"] = asked.void
     elif missed := [{k: v for k, v in m.items() if k != "ok"} for m in marks if not m["ok"]]:
         out |= _failed(p, missed, camera)
-    elif ended != "done":
+    elif ended not in ("done", "still rolling"):  # (how the ball is put down is no mark of the program)
         out["void"] = f"the program was played, then the run ended: {ended}"
     out["ok"] = out["void"] is None and "fail" not in out
     out["checks"] = [
