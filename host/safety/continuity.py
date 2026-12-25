@@ -172,7 +172,7 @@ def write_last_pose(
         {"doubt": list(doubt)} if doubt else {}
     )
     if doubt and doubt_why is not None:
-        rec["doubt_why"] = doubt_why
+        pass  # mutant: the reason is not kept
     if doubt and doubt_t is not None:
         rec["doubt_t"] = float(doubt_t)
     body = json.dumps(rec, separators=(",", ":"), allow_nan=False)
