@@ -1,0 +1,29 @@
+AT 02:03:56 start
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+AT 02:03:56 now, part 1
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 42.64s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+AT 02:04:44 was, part 1
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 41.62s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+AT 02:05:28 now, part 2
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 255.34s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+AT 02:09:46 was, part 2
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 239.51s
+AT 02:13:48 holds
+total 136
+-rw-r--r-- 1 root root  1096 Dec 25 02:03 bootstrap.log
+-rw-r--r-- 1 root root 10142 Dec 25 02:12 delivery.txt
+-rw-r--r-- 1 root root  1058 Dec 25 02:13 log
+-rw-r--r-- 1 root root  8552 Dec 25 02:13 meter
+-rw-r--r-- 1 root root  3314 Dec 25 02:13 products.tgz
+-rw-r--r-- 1 root root  8917 Dec 25 02:04 rows-1-now.txt
+-rw-r--r-- 1 root root  8917 Dec 25 02:05 rows-1-was.txt
+-rw-r--r-- 1 root root  1687 Dec 25 02:09 rows-2-now.txt
+-rw-r--r-- 1 root root  1687 Dec 25 02:13 rows-2-was.txt
+-rw-r--r-- 1 root root   193 Dec 25 02:04 trips-1-now.txt
+-rw-r--r-- 1 root root   193 Dec 25 02:05 trips-1-was.txt
+-rw-r--r-- 1 root root 25724 Dec 25 02:09 trips-2-now.txt
+-rw-r--r-- 1 root root 29351 Dec 25 02:13 trips-2-was.txt
+AT 02:13:48 end

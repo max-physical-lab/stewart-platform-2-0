@@ -1,0 +1,1 @@
+TRIP WordEnds Silent(0.04) seed 1110 tx 5.85 at 1067.5 ms after the exit, 2.16 mm off the cone: Jump { gap_deg: 2.017681314634815, limit_deg: 2.0, ticks: 19.99999999999993, from_reads: false }
