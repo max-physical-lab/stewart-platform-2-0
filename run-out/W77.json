@@ -1,0 +1,1 @@
+{"id": "W77", "rc": 1, "secs": 8.1, "n": 38, "red": ["tests/test_home_sends_end_with_the_state.py::test_an_end_between_a_renewal_check_and_its_write_sends_no_renewal"], "again": ["tests/test_home_sends_end_with_the_state.py::test_an_end_between_a_renewal_check_and_its_write_sends_no_renewal"]}
