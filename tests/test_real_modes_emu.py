@@ -84,7 +84,7 @@ def test_a_10_s_trial_ends_done_with_its_verdict_and_its_run_is_written(tmp_path
 def _ball_off(monkeypatch) -> None:
     """The estimate says a ball rests 60 mm off, whatever the camera sees: the plate stays tilted to the trial's end and while the ball is put down."""
     # A real BallKF state (one frame at t=0, filter run to 0.1 s). Taken from state() itself, so a key it reports later is in the stub too.
-    est = BallKF(0.4)  # (any ball: only the calls matter)
+    est = BallKF(0.4, radius_mm=20.0)  # (any ball: only the calls matter)
     est.predict(0.1, np.zeros(2))
     est.correct(0.0, np.array([60.0, 0.0]))
     off = est.state()

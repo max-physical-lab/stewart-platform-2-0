@@ -35,7 +35,9 @@ sway going, whatever its frequency is. The
 feedforward has no part in that loop and does not go through x0: the plate leads the ball along its way as fast as the crank can.
 
 b is what will pull when the plate gets to answer, `_late` s from now, not what pulls now: a ball that rolls has left the bump it is on by then, and a
-tilt against that bump would only shake it. So the pull of the place fades toward the plate's level with the way rolled until then.
+tilt against that bump would only shake it. So the pull of the place fades toward the plate's level with the way rolled until then, while
+a heavy side's pull (control/estimator.py `heavy`) is turned with the way rolled until then, w = z×v/r, and forgotten over it as the
+filter forgets it (control/kfkernel.py HEAVY_RAD).
 Without a ball (none yet, or a lost one forgotten) the plate goes to where a ball put on it stays, by the `level` the last one showed, at up to
 `level` deg/s.
 
@@ -78,7 +80,7 @@ from scipy.linalg import solve_continuous_are
 
 from control.ctlkernel import tilt_pose
 from control.feasible import crank_limits
-from control.kfkernel import OFF_MM
+from control.kfkernel import HEAVY_RAD, OFF_MM
 from control.pointplan import PointPlan, RunUp, onward, plan, throw
 from control import balltests
 from control.reference import Path, check, smoothed
@@ -473,9 +475,28 @@ class Balancer:
         return self.x0
 
     def _bias(self, est: dict) -> NDArray[np.float64]:
-        """b: what will pull the ball beside the tilt when the plate gets to answer (mm/s²; the module docstring)."""
+        """b: what will pull the ball beside the tilt when the plate gets to answer (mm/s²; the module docstring): the level, what is
+        left of the place's pull faded by the way rolled until then, the heavy side's pull turned by that way and forgotten over it by
+        exp(-angle/HEAVY_RAD) as the filter forgets it: over `_late` that is about 0.85 at 200 mm/s on r 20 mm, so it is kept."""
         far = est["fades"] * self._late
-        return est["bias"] - (1 - (1 + far) * math.exp(-far)) * (est["pull"] - est["level"])
+        faded = (1 + far) * math.exp(-far)
+        heavy = np.asarray(est["heavy"], float)
+        turned = heavy[:2].copy()
+        vx, vy = float(est["vel"][0]), float(est["vel"][1])
+        speed = math.hypot(vx, vy)
+        if speed > 0 and heavy.any():
+            ux, uy = -vy / speed, vx / speed  # w's direction (z x v)/|v|, plate frame
+            ang = speed * self._late / float(est["radius"])
+            ca, sa = math.cos(ang), math.sin(ang)
+            h0, h1, h2 = float(heavy[0]), float(heavy[1]), float(heavy[2])
+            turned = math.exp(-ang / HEAVY_RAD) * np.array(
+                [
+                    h0 * ca + uy * h2 * sa + ux * (ux * h0 + uy * h1) * (1 - ca),
+                    h1 * ca - ux * h2 * sa + uy * (ux * h0 + uy * h1) * (1 - ca),
+                ]
+            )
+        place = est["pull"] - est["level"] - heavy[:2]  # what is left of the place, the heavy side taken out
+        return est["level"] + faded * place + turned - (est["pull"] - est["bias"])
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
         """The pose for this tick (the module docstring's two steps)."""

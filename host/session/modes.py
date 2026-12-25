@@ -112,7 +112,7 @@ class Balance:
         self.approach = approach
         self.level = np.zeros(6) if level is None else np.asarray(level, float)
         self.cone = cone
-        self.est = BallKF(k, kf)
+        self.est = BallKF(k, kf, radius_mm=radius_mm)
         self.gate, self.size, self.nudge = BallGate(), BallSize(radius_mm), Nudge()
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
@@ -316,6 +316,7 @@ class Balance:
             self.est.restart()
         if seen not in ("track", "new"):
             return f
+        self.est.radius_mm = radius  # accepted sightings only: it turns the heavy side, and a rejected one must not
         self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
         other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
         blur = float(((other - xy) ** 2).sum())
