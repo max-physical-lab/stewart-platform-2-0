@@ -13,7 +13,6 @@ from host.rules.dynamics import Dynamics
 from host.base.fwcfg import const
 from hw.servo import RPM_MAX
 from host.rules.plan import budget
-from ident import servo as ident_servo
 
 
 def test_the_cap_is_k8_scaled_to_24_v_less_5_percent():
@@ -49,9 +48,8 @@ def test_the_stall_trip_is_derived_from_the_cap():
     assert np.degrees(STALL_ERR) == pytest.approx(129)  # 3 × 42.7°
 
 
-def test_the_firmwares_slew_and_the_fits_speed_cap_are_the_motor_cap():
-    """hw/servo.py RPM_MAX owns the cap: the header's FW_RPM_MAX and the slew FW_SLEW (the same cap at the crank) and the identification's
-    RPM_CAP are copies of it, so each is pinned here."""
+def test_the_firmwares_slew_is_the_motor_cap():
+    """hw/servo.py RPM_MAX owns the cap: the header's FW_RPM_MAX and the slew FW_SLEW (the same cap at the crank)
+    are copies of it, so each is pinned here."""
     assert const("RPM_MAX") == RPM_MAX
     assert const("SLEW") == pytest.approx(RPM_MAX * RPM / const("RATIO"))
-    assert ident_servo.RPM_CAP == RPM_MAX

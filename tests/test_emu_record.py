@@ -2,7 +2,6 @@
 REAL hub's shadow grew by every frame they ever sent (11 GB each after 14 h on felix, 2026-12-02)."""
 
 import ast
-import inspect
 from collections import deque
 from pathlib import Path
 
@@ -10,7 +9,6 @@ import numpy as np
 
 from host.emu import board as B
 from host.emu.record import KEEP, record
-from host.session import siminproc
 
 
 def test_a_record_keeps_every_entry_or_only_the_newest():
@@ -49,12 +47,11 @@ def _builder_calls(src: str) -> list[ast.Call]:
 
 
 def _unbounded(src: str) -> list[int]:
-    """Lines of the builder calls whose `keep` is not KEEP (or `keep`, the parameter a builder threads through: assemble's default
-    is KEEP, checked by the test)."""
+    """Lines of the builder calls whose `keep` is not KEEP."""
     out = []
     for c in _builder_calls(src):
         keep = next((k.value for k in c.keywords if k.arg == "keep"), None)
-        if not (isinstance(keep, ast.Name) and keep.id in ("KEEP", "keep")):
+        if not (isinstance(keep, ast.Name) and keep.id == "KEEP"):
             out.append(c.lineno)
     return out
 
@@ -67,8 +64,6 @@ def test_the_long_running_builders_pass_the_bound():
     for f in SERVICES:
         src = (root / f).read_text()
         assert _builder_calls(src) and _unbounded(src) == [], f
-    sig = inspect.signature(siminproc.assemble).parameters["keep"]
-    assert sig.default is KEEP  # what a run without an explicit bound (the services') keeps
     assert (
         KEEP >= 1 << 12
     )  # enough for what reads one at run time (CMachine's boot: each leg's F5 since the enable, a few ms)

@@ -7,7 +7,7 @@ The stamp (`stamp_of`) is part of the artifact, and so of its id (`id_of`: sha25
   conditions  what the verdict is a function of, one named entry each, compared with the machine's at every Run (`stands`):
     space      the motion space's signature (the plant's: rig, catalog and joint limits JSON, CLEAR, ERR, SEARCH, the collision meshes' key): the walk asks
                this space whether each pose is in it
-    rig        sha256 of the served rig JSON and the drive fit (the assets' servo JSON): the speed rule reads the drive's ceiling and the cranks' kinematics from them
+    rig        sha256 of the served rig JSON and the drive fit (hw/servo.json): the speed rule reads the drive's ceiling and the cranks' kinematics from them
     rate       the host's tick rate, Hz: the walk samples the trajectory at each tick
     home       the home pose the trajectory is about (mm, deg): the offsets are added to it
     accel_cap  the crank's acceleration room, deg/s² (host/safety/accel.py A_PLAN): what every plan and walk is held to
