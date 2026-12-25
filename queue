@@ -636,6 +636,7 @@ pg-lint4 cmd push-given pg-lint4 export SP2_NO_JOBDESK='cloud session: no jobdes
 pg-m2 cmd cloud/pg-mut pg-m2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/pg_mut.py 0 23
 pg-m3 cmd cloud/pg-mut pg-m3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/pg_mut.py 24 47
 pg-t6 cmd push-given pg-t6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow pointplan balltests balljudge ball_ladder ballrun balance_feasible trialmeter one_implementation | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
+pg-t7 cmd push-given pg-t7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballplay balancer balance_reference balance_ending getattr_ratchet realmodes balltest_emu balance_target host_disturb | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
 cn-grid cmd cone-bound-nudge cn-grid env KIND=0 sh review/judge.sh here adv ballfast 0 8000
 cn-fast cmd cone-bound-nudge cn-fast sh review/judge.sh here adv ballfast 0 12000; sh review/judge.sh 30e447837 adv ballfast 0 6000
 cn-new cmd cone-bound-nudge cn-new sh review/judge.sh here adv balllaw 0 6000; sh review/judge.sh here adv balljump 0 6000
