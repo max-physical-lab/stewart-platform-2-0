@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 from host.base.eventlog import EventLog
+from host.base.linkvocab import Status
 from host.served import realhold, realmove
 from host.served.realhold import daemon_dropped
 from host.served.rtrun import RtRunner
@@ -59,6 +60,8 @@ def test_a_dropped_trajectory_ends_its_move_dropped_with_the_daemons_reason():
     ]
     s = session_stub(runner=runner_stub(clock=SimpleNamespace(now=lambda: 2.5)))
     assert realmove.ended(s, go) == {"outcome": "dropped", "why": REASON, "t": 2.5}
+    s.machine = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), "fault", fault="leg 1 tripped"))
+    assert realmove.ended(s, go)["why"] == f"{REASON}; the machine is in fault: leg 1 tripped"
 
 
 @pytest.mark.parametrize(
