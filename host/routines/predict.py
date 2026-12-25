@@ -16,9 +16,7 @@ from host.base.worker import UTILITY
 from host.routines import generators
 from host.session import simulate
 
-SIM_RUNS = (
-    "host.routines.predict:Runs"  # the simulator's child, when it predicts too (host/server.py hands it to the mount)
-)
+SIM_RUNS = "host.routines.predict:Runs"  # the simulator's child (host/base/worker.py)
 REAL_RUNS = "host.routines.predict:RealRuns"  # the real hub's: the same run, with what its recordings read above it
 IDLE_S = 120.0  # s the real hub's child is kept after its last prediction: its memory is back between a compile session's and the next
 # mm a recorded real move's worst has read above this prediction, 95th percentile: 112 moves of 40 recordings (all but two of a calibration fault;
@@ -28,14 +26,19 @@ REAL_ALLOW_MM = 0.41
 
 
 def simulator(real: bool) -> simulate.Simulator:
-    """The hub's simulator. A simulated hub's plays scenarios and predicts. The real machine's predicts only, in a child at the utility class
-    (so the 800 Hz tick keeps the fast cores: #807, #945) that ends when idle."""
+    """The hub's simulator. The real machine's has its child at the utility class (so the 800 Hz tick keeps the fast cores: #807, #945), ended when
+    idle."""
     if not real:
         return simulate.Simulator(runs=SIM_RUNS)
-    return simulate.Simulator(runs=REAL_RUNS, qos=UTILITY, idle=IDLE_S, plays=False)
+    return simulate.Simulator(runs=REAL_RUNS, qos=UTILITY, idle=IDLE_S)
 
 
-class Runs(simulate.Runs):
+class Runs:
+    """The worker child's state (host/base/worker.py): the motion spaces kept between predictions."""
+
+    def __init__(self):
+        self.spaces: dict = {}
+
     def predict(self, call, gen: str, params: dict) -> dict:
         return predict(gen, params, self.spaces)
 
@@ -46,10 +49,8 @@ class RealRuns(Runs):
 
 
 def post(simulator: simulate.Simulator, body: dict) -> dict:
-    """/api/simulate's POST: a scenario's run, or `predict`: {gen, params}."""
-    if "predict" not in body:
-        return simulator.run(body.get("scenario"))
-    asked = body["predict"]
+    """/api/simulate's POST: `predict`: {gen, params}."""
+    asked = body.get("predict")
     gen, params = (asked.get("gen"), asked.get("params")) if isinstance(asked, dict) else (None, None)
     if not isinstance(gen, str) or not isinstance(params, dict):
         raise Refused(f"predict {asked!r}: want {{gen: a generator's name, params: an object}}")

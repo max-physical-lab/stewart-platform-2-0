@@ -4,7 +4,7 @@ import { numRow } from './numfmt.js';
 import { poseParam } from './pose-param.js';
 
 export function agentSetup(status) {
-  return async function setup({ kin, collision, sim, simulate, rig }, params) {
+  return async function setup({ kin, collision, rig }, params) {
     // The host solves the pose (kin.setPose: /api/place, its branch tracked from
     // the last), the model is drawn there: await twin.setPose(pose).
     let asked = 0; // bumped by every setPose: an answer for an older pose does not write the status
@@ -16,7 +16,7 @@ export function agentSetup(status) {
       collision.forget(); // an inspection still out is of the pose before: not drawn,
       const my = ++asked; // nor written to the status
       const out = await kin.setPose(pose);
-      if (my === asked && !out.stale) { // stale: overtaken by a drawn frame (a ?sim= playback)
+      if (my === asked && !out.stale) { // stale: overtaken by another drawing (inspectJoint's)
         status.textContent = `pose ${numRow(pose, 1, 6)}   ${out.ok ? 'ok' : `UNREACHABLE: ${out.why}`}\n`
           + `crank°${numRow(out.crankDeg, 1, 6)}`;
       }
@@ -40,16 +40,11 @@ export function agentSetup(status) {
     }
 
     const twin = /** @type {any} */ (window).twin;
-    Object.assign(twin, { rig, kin, setPose, inspect, inspectJoint: collision.inspectJoint, clearCollision: collision.clear,
-      simulate, stopSim: () => sim?.stop(), simFrame: (res, t) => sim?.frame(res, t) });
+    Object.assign(twin, { rig, kin, setPose, inspect, inspectJoint: collision.inspectJoint, clearCollision: collision.clear });
 
     const pose = poseParam(params.get('pose')); // a typo throws: nothing moves, and startAgent reports it (twin.error)
     await (params.get('collide') ? inspect(pose) : setPose(pose)).catch((e) => {
       status.textContent += `\nERROR: ${e.message}`;
     });
-    if (params.get('sim'))
-      simulate(params.get('sim'), { playback: +(params.get('playback') ?? 0.25), loop: true }).catch((e) => {
-        status.textContent = `sim ${params.get('sim')}: ${e.message}`; // simview writes it too when its run is current; this says it when it is not
-      });
   };
 }
