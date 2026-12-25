@@ -335,7 +335,7 @@ class Recalibrate:
         _, spec = live.snapshot()
         srec = live.recs.session_rec
         rec = None
-        if srec is None or realsessionrec.auto(srec):
+        if srec is None:
             taken = live.recs.names()
             meta = {
                 "script": realscripts.ROUTINE,
