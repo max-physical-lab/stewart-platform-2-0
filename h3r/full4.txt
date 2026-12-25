@@ -1,0 +1,4 @@
+zero_write --n 3 --seed 61
+kill_at_enable --n 40 --seed 62
+shuffle --n 20 --seed 63
+stop_moving --n 12 --seed 64
