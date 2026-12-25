@@ -1,0 +1,146 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bringing up nodes...
+bringing up nodes...
+
+..............FF.F
+=================================== FAILURES ===================================
+______________________ test_explore[calrun.vision.apply] _______________________
+[gw1] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+
+name = 'calrun.vision.apply'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-2/popen-gw1/test_explore_calrun_vision_app0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f989fd7f9b0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+        b = Bench(monkeypatch, calib.load(path), act.state)
+        b.mp = monkeypatch
+        act.ready(b)
+>       b.send(act.msg)
+
+tests/test_stop_rule.py:122: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/stopbench.py:277: in send
+    self.rest()
+tests/stopbench.py:286: in rest
+    wait_until(over, 20, "the command's jobs end")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function Bench.rest.<locals>.over at 0x7f989f3b13a0>, timeout = 20
+what = "the command's jobs end", clock = None, interval = 0.01
+
+    def wait_until(
+        pred: Callable[[], Any],
+        timeout: float = 5.0,
+        what: str = "the condition",
+        *,
+        clock: Any = None,
+        interval: float = POLL_S,
+    ) -> None:
+        """Return once `pred()` is truthy; raise AssertionError naming `what` if it is not within `timeout` s."""
+        if not holds_within(pred, timeout, clock=clock, interval=interval):
+>           raise AssertionError(f"{what} did not hold within {timeout:g} s")
+E           AssertionError: the command's jobs end did not hold within 20 s
+
+tests/waiting.py:88: AssertionError
+______________________ test_explore[calrun.vision.check] _______________________
+[gw2] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+
+name = 'calrun.vision.check'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-2/popen-gw2/test_explore_calrun_vision_che0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4d5a7738a0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+        b = Bench(monkeypatch, calib.load(path), act.state)
+        b.mp = monkeypatch
+        act.ready(b)
+>       b.send(act.msg)
+
+tests/test_stop_rule.py:122: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/stopbench.py:277: in send
+    self.rest()
+tests/stopbench.py:286: in rest
+    wait_until(over, 20, "the command's jobs end")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function Bench.rest.<locals>.over at 0x7f4d59d793a0>, timeout = 20
+what = "the command's jobs end", clock = None, interval = 0.01
+
+    def wait_until(
+        pred: Callable[[], Any],
+        timeout: float = 5.0,
+        what: str = "the condition",
+        *,
+        clock: Any = None,
+        interval: float = POLL_S,
+    ) -> None:
+        """Return once `pred()` is truthy; raise AssertionError naming `what` if it is not within `timeout` s."""
+        if not holds_within(pred, timeout, clock=clock, interval=interval):
+>           raise AssertionError(f"{what} did not hold within {timeout:g} s")
+E           AssertionError: the command's jobs end did not hold within 20 s
+
+tests/waiting.py:88: AssertionError
+_______________________ test_explore[calrun.recalibrate] _______________________
+[gw1] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+
+name = 'calrun.recalibrate'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-2/popen-gw1/test_explore_calrun_recalibrat0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f989fd7f570>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+        b = Bench(monkeypatch, calib.load(path), act.state)
+        b.mp = monkeypatch
+        act.ready(b)
+>       b.send(act.msg)
+
+tests/test_stop_rule.py:122: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/stopbench.py:277: in send
+    self.rest()
+tests/stopbench.py:286: in rest
+    wait_until(over, 20, "the command's jobs end")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function Bench.rest.<locals>.over at 0x7f989cf522a0>, timeout = 20
+what = "the command's jobs end", clock = None, interval = 0.01
+
+    def wait_until(
+        pred: Callable[[], Any],
+        timeout: float = 5.0,
+        what: str = "the condition",
+        *,
+        clock: Any = None,
+        interval: float = POLL_S,
+    ) -> None:
+        """Return once `pred()` is truthy; raise AssertionError naming `what` if it is not within `timeout` s."""
+        if not holds_within(pred, timeout, clock=clock, interval=interval):
+>           raise AssertionError(f"{what} did not hold within {timeout:g} s")
+E           AssertionError: the command's jobs end did not hold within 20 s
+
+tests/waiting.py:88: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_stop_rule.py::test_explore[calrun.vision.apply] - Assertion...
+FAILED tests/test_stop_rule.py::test_explore[calrun.vision.check] - Assertion...
+FAILED tests/test_stop_rule.py::test_explore[calrun.recalibrate] - AssertionE...
+3 failed, 15 passed in 42.12s
