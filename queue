@@ -694,3 +694,15 @@ ps-tref2 cmd path-smooth ps-tref2 sh tools/test-one.sh tests/test_balance_refere
 ps-smoke2 cmd cloud/ps-after ps-smoke2 uv run python lab/fast.py main F11 200-203 tennis -j 4 --short -o $OUT/ps-smoke2.jsonl
 fwc-green2 cmd fw-clear fwc-green2 export SP2_NO_JOBDESK='fwc green2'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
 fwc-lint2 cmd fw-clear fwc-lint2 npm run lint; echo LINT_RC=$?
+ps-lint3 cmd path-smooth ps-lint3 npm run lint
+ps-tref3 cmd path-smooth ps-tref3 sh tools/test-one.sh tests/test_balance_reference.py
+ps-bF9t cmd cloud/ps-before ps-bF9t uv run python lab/fast.py main F9 200-259 tennis -j 4 --short -o $OUT/ps-bF9t.jsonl
+ps-aF9t cmd cloud/ps-after ps-aF9t uv run python lab/fast.py main F9 200-259 tennis -j 4 --short -o $OUT/ps-aF9t.jsonl
+ps-bF10t cmd cloud/ps-before ps-bF10t uv run python lab/fast.py main F10 200-259 tennis -j 4 --short -o $OUT/ps-bF10t.jsonl
+ps-aF10t cmd cloud/ps-after ps-aF10t uv run python lab/fast.py main F10 200-259 tennis -j 4 --short -o $OUT/ps-aF10t.jsonl
+ps-bF11t cmd cloud/ps-before ps-bF11t uv run python lab/fast.py main F11 200-259 tennis -j 4 --short -o $OUT/ps-bF11t.jsonl
+ps-aF11t cmd cloud/ps-after ps-aF11t uv run python lab/fast.py main F11 200-259 tennis -j 4 --short -o $OUT/ps-aF11t.jsonl
+ps-bF16t cmd cloud/ps-before ps-bF16t uv run python lab/fast.py main F16 200-259 tennis -j 4 --short -o $OUT/ps-bF16t.jsonl
+ps-aF16t cmd cloud/ps-after ps-aF16t uv run python lab/fast.py main F16 200-259 tennis -j 4 --short -o $OUT/ps-aF16t.jsonl
+ps-bF17t cmd cloud/ps-before ps-bF17t uv run python lab/fast.py main F17 200-259 tennis -j 4 --short -o $OUT/ps-bF17t.jsonl
+ps-aF17t cmd cloud/ps-after ps-aF17t uv run python lab/fast.py main F17 200-259 tennis -j 4 --short -o $OUT/ps-aF17t.jsonl
