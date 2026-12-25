@@ -776,3 +776,4 @@ fbsensor1 cmd fast-ball fbsensor1 export SP2_NO_JOBDESK="fb cloud"; sh tools/tes
 fbapplied1 cmd fast-ball fbapplied1 export SP2_NO_JOBDESK="fb cloud"; sh tools/test-one.sh tests/test_applied.py
 fbremote1 cmd fast-ball fbremote1 export SP2_NO_JOBDESK="fb cloud"; sh tools/test-one.sh tests/test_remote_sensor.py
 fblint1 cmd fast-ball fblint1 npm run lint
+fbcamd1 cmd fast-ball fbcamd1 export SP2_NO_JOBDESK="fb cloud"; sh tools/test-one.sh tests/test_camd_life.py
