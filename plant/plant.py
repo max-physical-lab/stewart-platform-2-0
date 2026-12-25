@@ -90,7 +90,6 @@ class Plant:
         fast=True,
         vdc: float | None = MACHINE_VDC,
         macro: int | None = None,
-        servo: dict | None = None,
         mech: np.ndarray | None = None,
         lash: np.ndarray | None = None,
         gating: bool = True,
@@ -105,7 +104,7 @@ class Plant:
         # A plant, with the host and machine around it, ends as garbage in reference cycles (#440) whose memory is mostly C
         # (MuJoCo's, the emulated machine's), not weighed by Python's collector: they outlive the trial in its oldest generation,
         # which it collects rarely, and a process building plant after plant grew ~290 MB each (a Monte Carlo worker 767 -> 2,325 MB
-        # over 6 trials; collected here, flat). Every caller that builds plants in turn (evals/scenarios.py run, ident/ workers) frees
+        # over 6 trials; collected here, flat). Every caller that builds plants in turn (evals/scenarios.py run) frees
         # the last ones before this one.
         gc.collect()
         rig_cad = rig_of(xml.parent)
@@ -121,10 +120,7 @@ class Plant:
             xml
         )  # home: mm, deg, about pose 0; refused when the assets are stale (plant/fresh.py)
         p, fixed = load()  # vdc: the dq motor's ceiling at this supply; None: the bench's fitted P/|ω|
-        self.servo_p = {
-            **(p if vdc is None else with_vdc(p, fixed, vdc)),
-            **(servo or {}),
-        }  # servo: ident/sim.py's hidden drive
+        self.servo_p = dict(p if vdc is None else with_vdc(p, fixed, vdc))
         self.drive = drive(rig, fixed["j0"])
         self.j0, dt = fixed["j0"], self.servo_p["dt"]
         self.ball = resolve(ball) if isinstance(ball, str) else ball
