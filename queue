@@ -18,6 +18,10 @@ t28g-7 cmd train-1228 t28g-7 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
+ipc5-lint cmd ipc-class ipc5-lint npm run lint
+ipc5-py cmd ipc-class ipc5-py ls tests/test_rtclient_*.py tests/test_rtrun_*.py tests/test_threadqos_role.py tests/test_machine*.py tests/test_relink_freeze.py tests/test_host_*.py | xargs -P4 -n1 sh tools/test-one.sh
+ipc5-zero cmd ipc-class ipc5-zero ls tests/test_cal*.py tests/test_*trim*.py tests/test_zero*.py tests/test_lash*.py tests/test_*enable_emu.py tests/test_stop_*.py | xargs -P4 -n1 sh tools/test-one.sh
+ipc5-mut cmd cloud/ipc-mut ipc5-mut python3 mutzero.py cloud
 gfmain1 cmd cloud/restart-recovery-main gfmain1 sh rr/run.sh $OUT asked:21 intent:21 sent:21 sent1:21 midway:21 end:21 end1:21 none:21
 gfmain2 cmd cloud/restart-recovery-main gfmain2 sh rr/run.sh $OUT midway:22 end:22 end1:22 sent1:22 twice:21 resend:21 pagelies:21
 gfmain3 cmd cloud/restart-recovery-main gfmain3 sh rr/served.sh $OUT 2; sh rr/page.sh midway end
@@ -672,10 +676,6 @@ ipc4-lint cmd ipc-class ipc4-lint npm run lint
 ipc4-py cmd ipc-class ipc4-py ls tests/test_rtclient_*.py tests/test_rtrun_*.py tests/test_threadqos_role.py tests/test_machine*.py | xargs -P4 -n1 sh tools/test-one.sh
 ipc4-zero cmd ipc-class ipc4-zero ls tests/test_cal*.py tests/test_*trim*.py tests/test_zero*.py tests/test_lash*.py tests/test_*enable_emu.py tests/test_stop_*.py | xargs -P4 -n1 sh tools/test-one.sh
 ipc4-mut cmd cloud/ipc-mut ipc4-mut python3 mutzero.py cloud
-ipc5-lint cmd ipc-class ipc5-lint npm run lint
-ipc5-py cmd ipc-class ipc5-py ls tests/test_rtclient_*.py tests/test_rtrun_*.py tests/test_threadqos_role.py tests/test_machine*.py tests/test_relink_freeze.py tests/test_host_*.py | xargs -P4 -n1 sh tools/test-one.sh
-ipc5-zero cmd ipc-class ipc5-zero ls tests/test_cal*.py tests/test_*trim*.py tests/test_zero*.py tests/test_lash*.py tests/test_*enable_emu.py tests/test_stop_*.py | xargs -P4 -n1 sh tools/test-one.sh
-ipc5-mut cmd cloud/ipc-mut ipc5-mut python3 mutzero.py cloud
 rrgui1 cmd cloud/restart-recovery rrgui1 sh rr/run.sh $OUT asked:11 intent:11 sent:11 sent1:11 midway:11 end:11 end1:11 none:11 asked:12 intent:12 sent:12 sent1:12
 rrgui2 cmd cloud/restart-recovery rrgui2 sh rr/run.sh $OUT midway:12 end:12 end1:12 none:12 asked:13 intent:13 sent:13 sent1:13 midway:13 end:13 end1:13 none:13
 rrgui3 cmd cloud/restart-recovery rrgui3 sh rr/run.sh $OUT asked:14 intent:14 sent:14 sent1:14 midway:14 end:14 end1:14 none:14 asked:15 intent:15 sent:15 sent1:15
