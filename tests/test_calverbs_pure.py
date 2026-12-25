@@ -46,7 +46,6 @@ def test_status_has_the_golden_keys(cal_file):
         "zeros",
         "turns",
         "current_ma",
-        "trim_pending",
         "pending",
         "imu",
         "missing",

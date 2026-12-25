@@ -23,8 +23,8 @@ def test_store_write_records_the_origin_it_is_given_or_its_actor(tmp_path):
     path = tmp_path / "cal.json"
     s = CalStore(path, fullsync=False)
     seed_cal(calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 0, 0, 0, 0, 0), (0.0,) * 6), path)  # rev 1
-    asked = origin_of("trim", verb="calrun.trim", who="alice", client="page #2")
-    doc = s.update("host:trim", "asked", lambda d: d.update(zero=[0.1] * 6), origin=asked)
+    asked = origin_of("vision", verb="calrun.vision.apply", who="alice", client="page #2")
+    doc = s.update("host:rezero", "asked", lambda d: d.update(zero=[0.1] * 6), origin=asked)
     assert doc["write"]["origin"] == asked
     assert _index(path)["asked"]["origin"] == asked
     doc = s.update(

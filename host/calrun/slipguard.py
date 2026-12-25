@@ -18,7 +18,7 @@ from host.machine.machine import SLIPPED
 from host.rules import zeros
 
 K = 3  # rows in a row (Live: ~0.2 s at camd's 15 Hz): one row's bad pairing or a stray detection does not stop the machine
-REZEROED_DEG = 1.0  # deg: a zero that moved this much is a new zero; Follow's trims are smaller steps of the same one
+REZEROED_DEG = 1.0  # deg: a zero that moved this much is a new zero; a smaller step refines the same one
 SIGMAS = 3.0  # a row's error counts past its limit only beyond this many of its own σ (the crank's speed times the time's uncertainty)
 
 

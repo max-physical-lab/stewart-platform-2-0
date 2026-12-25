@@ -94,7 +94,6 @@ EXEMPT = {
         "cmd_restore",
     ): "the operator CLI, run by hand against a file: no served machine runs in this process, so no Stop admission exists",
     ("host/tools/calcli.py", "cmd_restamp"): "the operator CLI (restamp the geometry): the same as cmd_restore",
-    ("host/tools/calcli.py", "cmd_trim_discard"): "the operator CLI (discard trim_pending): the same as cmd_restore",
     (
         "host/calrun/calcurrent.py",
         "_roll_back_current",
@@ -151,7 +150,6 @@ PROVEN = {
     ("host/cal/stickerfit.py", "main"): "offline",
     ("host/tools/calcli.py", "cmd_restore"): "offline",
     ("host/tools/calcli.py", "cmd_restamp"): "offline",
-    ("host/tools/calcli.py", "cmd_trim_discard"): "offline",
 }
 PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirms each cited unit (a def, or a module constant) exists in its file
     # and contains its token (the call or name the reason relies on); the reason itself is not proven by an AST fact. Units, not line numbers:
