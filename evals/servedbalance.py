@@ -25,7 +25,6 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
-import socket
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -37,7 +36,7 @@ import numpy as np
 
 from bench.ballrun import ended_at
 from core import paths
-from evals.agentbench.hub import Hub
+from evals.agentbench.hub import Hub, free_port
 from host.base.rigdata import PARK_POSE
 from host.base.tracking import ball_score
 from host.contract.verbtable import BALANCE_TRIAL_S
@@ -103,28 +102,14 @@ def build_daemon() -> None:
         sys.exit(rc)
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
-def told(hub: Hub, *args: str, timeout: float = 300.0) -> dict[str, Any]:
-    """A setup command that must take effect."""
-    got = hub.cli(*args, timeout=timeout)
-    if not got.get("ok"):
-        raise RuntimeError(f"{' '.join(args)}: {got.get('error')}")
-    return got
-
-
 def trial(job: Job) -> dict[str, Any]:
     """One trial on a hub of its own, from the pose a REAL trial starts at (parked), as its row; `error`: it could not be run."""
     row: dict[str, Any] = {"case": job.case, "seed": job.seed, "start": job.xy}
     try:
         with Hub(free_port(), job.scale, ("--truth-ball", job.truth)) as hub:
-            told(hub, "power", "enable")
-            told(hub, "move", "--target", ",".join(f"{v:g}" for v in PARK_POSE))
-            told(hub, "sim", "place", f"xy={job.xy[0]:g},{job.xy[1]:g}")
+            hub.do("power", "enable")
+            hub.do("move", "--target", ",".join(f"{v:g}" for v in PARK_POSE))
+            hub.do("sim", "place", f"xy={job.xy[0]:g},{job.xy[1]:g}")
             ctl = ("--ctl", job.ctl) if job.ctl else ()
             said = hub.cli(
                 "mode", "balance", "--secs", f"{job.secs:g}", "--record", job.name, *ctl, timeout=TRIAL_WAIT_S
