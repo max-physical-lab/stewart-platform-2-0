@@ -274,6 +274,15 @@ def test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile(
     assert doc["pending"]["state"] == "unknown" and "last_abort" not in doc  # the journal stayed open
     assert "outcome unknown" in (s.machine.hold_enable or "")
     assert C.load(path).turns == file_calib.turns  # the file took nothing
+    if took:  # the newest STATUS naming the new config reaches the host before reconcile judges by it
+        pend = doc["pending"]
+        new_crc = replace(
+            file_calib, turns=tuple(pend["new"]["turns"]), zero=tuple(pend["new"]["zero"])
+        ).config().crc
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline and (s.machine.msg is None or s.machine.msg.cfg != new_crc):
+            time.sleep(0.05)
+        assert s.machine.msg is not None and s.machine.msg.cfg == new_crc, s.machine.msg
     out = reconcile.reconcile(s.machine, CalStore(path, geom=s.geom), C.load(path))
     on_disk = CalStore(path).read()
     assert "pending" not in on_disk
