@@ -18,6 +18,9 @@ t28g-7 cmd train-1228 t28g-7 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
+heldrev-fb cmd cloud/heldrev-base heldrev-fb sh review-scripts/heldrev/sticky.sh $OUT
+heldrev-fn cmd cloud/heldhand heldrev-fn sh review-scripts/heldrev/sticky.sh $OUT
+heldrev-mt cmd cloud/heldbench-base heldrev-mt sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth tennis --seeds 0-7 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 heldrev-ing cmd cloud/heldhand heldrev-ing sh -c "PYTHONPATH=.:review-scripts/heldrev uv run python review-scripts/heldrev/hits.py $OUT/hits.json > $OUT/hits.txt 2>&1"
 heldrev-ibg cmd cloud/heldrev-base heldrev-ibg sh -c "PYTHONPATH=.:review-scripts/heldrev uv run python review-scripts/heldrev/hits.py $OUT/hits.json > $OUT/hits.txt 2>&1"
 heldrev-gn cmd cloud/heldhand heldrev-gn sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth golf --seeds 0-3 -j 4 > $OUT/l.jsonl 2> $OUT/err"
