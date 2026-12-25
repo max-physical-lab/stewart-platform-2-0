@@ -314,3 +314,4 @@ hs-t21 cmd handshake hsT21 sh tools/test-one.sh tests/test_lastpose_keeper.py
 hs-t22 cmd handshake hsT22 sh tools/test-one.sh tests/test_platform_zero_stop.py
 hs-t23 cmd handshake hsT23 sh tools/test-one.sh tests/test_relabel_origin.py
 hs-t24 cmd handshake hsT24 sh tools/test-one.sh tests/test_rezero_rest.py
+t7-rust2015 cmd tests7 t7-rust2015 sh tools/rust-test.sh -p sp2-core traverse_time dt_min turn_ok crank_limited deep_brake
