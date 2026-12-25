@@ -174,19 +174,24 @@ def test_a_ball_that_only_turns_round_does_not_lie(drag):
     assert not any(lies[800:])
 
 
+@pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
 @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
 @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
-def test_one_frame_that_saw_something_else_changes_nothing(mm, v):
+def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
     def after(off) -> dict:
         b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
         b.run(1.0)
+        b.run((FRAME - b.n % FRAME) * DT)
         b.kf.predict(b.t, np.zeros(2))
         b.seen(off)
         b.kf.predict(b.t + DT, np.zeros(2))
+        b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+        b.run(hidden or FRAME * DT, blind=hidden > 0)
         return b.kf.state()
 
     was, now = after((0.0, 0.0)), after((mm, 0.0))
-    assert np.hypot(*(now["pos"] - was["pos"])) < 0.2 and np.hypot(*(now["vel"] - was["vel"])) < 5.0
+    assert np.hypot(*(now["pos"] - was["pos"])) < 0.2 + 8.0 * hidden
+    assert np.hypot(*(now["vel"] - was["vel"])) < 5.0 + 25.0 * hidden
     assert now["lies"] == was["lies"] and np.hypot(*(now["pull"] - was["pull"])) < 45.0
 
 
@@ -222,6 +227,7 @@ def test_two_frames_running_that_saw_the_same_other_thing_are_not_the_ball():
         b.seen((0.0, 6.0))
         b.kf.predict(b.t + DT, np.zeros(2))
         b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+    b.run(FRAME * DT)
     assert abs(b.kf.state()["pos"][1]) < 0.2 and abs(b.kf.state()["vel"][1]) < 5.0
 
 
@@ -308,12 +314,17 @@ def test_a_place_tells_the_level_once_however_often_the_ball_stops_there():
 
 
 @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lay", "rolled"])
-def test_a_ball_that_is_hit_goes_at_its_new_speed_and_its_pull_is_not_the_hit(v):
-    b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+def test_a_ball_that_is_hit_goes_at_its_new_speed_from_its_first_frame_on_and_its_pull_is_not_the_hit(v):
+    """Each frame more that the plate waits for costs the ball 3 mm on its way to the rail."""
+    b, hit = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0), np.array([-300.0, 200.0])
     b.run(1.0)
-    b.v = b.v + np.array([-300.0, 200.0])
-    b.run(0.1)
-    s = b.kf.state()
+    b.run((FRAME - b.n % FRAME) * DT)
+    was, b.v = b.v, b.v + hit
+    seen: list[tuple[dict, Vec]] = []
+    b.run(0.1, look=lambda s: seen.append((s, b.p)))
+    for s, p in seen[FRAME:]:  # (before that frame, none shows more than a part of the way between two)
+        assert not s["lies"] and math.dist(s["pos"], p) < 3.0 and (s["vel"] - was) @ hit > 0.75 * hit @ hit, s
+    s = seen[-1][0]
     assert np.hypot(*(s["vel"] - b.v)) < 40.0 and np.hypot(*s["pull"]) < 150.0, s
 
 

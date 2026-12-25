@@ -331,6 +331,22 @@ def _odd(x, P, m, Z, t, z0, z1, R, s):
 
 
 @numba.njit(cache=True)
+def _hit(x, P, m, Z, t, z0, z1, R, now, s):
+    """Whether a frame that `_odd` passed over is what a ball would show that was hit: far off for a frame of its noise, but near enough to have seen the ball
+    (BESIDE). `now` is then the ball there, as fast as it must have gone since the last frame that was kept (as far as they can tell, against `v0`), until the
+    next frame. The third one decides what is remembered; a plate that waits for it lets the ball go on for as long. A frame that is taken for a hit by
+    mistake turns the plate for one frame's time, at no more than its rate bound."""
+    dx, dy = z0 - x[0], z1 - x[1]
+    off = dx * dx + dy * dy
+    if not ODD_SD * ODD_SD * ((P[0, 0] + P[1, 1]) / 2 + R) < off < BESIDE * BESIDE:
+        return False
+    gap = t - Z[(int(m[COUNT]) - 1) % FRAMES, 0]
+    w = s.v0 * s.v0 / (s.v0 * s.v0 + 2 * R / (gap * gap))
+    now[0], now[1], now[2], now[3] = z0, z1, x[2] + w * dx / gap, x[3] + w * dy / gap
+    return True
+
+
+@numba.njit(cache=True)
 def holds(x, P):
     """Whether the ball is known to have a friction that can hold it."""
     return x[8] - math.sqrt(P[8, 8]) >= FAINT
@@ -373,9 +389,8 @@ def _not_its_own(x, a0, a1, was, s):
 
 
 @numba.njit(cache=True)
-def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
-    """A frame exposed at t, the instant x is at, saw the ball at z, with the variance `blur` (mm²) beyond every frame's; a: the tilt's pull then."""
-    R = max(s.meas_mm * s.meas_mm, s.adapt_scale * s.adapt_scale * m[NOISE]) + blur
+def frame(x, P, m, Z, t, z0, z1, R, blur, a0, a1, s):
+    """A frame exposed at t, the instant x is at, saw the ball at z, with the variance R, of which `blur` (mm²) is beyond every frame's; a: the tilt's pull then."""
     _noise(m, Z, t, z0, z1, s)  # (of an odd one too: where most are odd, the camera has got worse)
     if _odd(x, P, m, Z, t, z0, z1, R, s):
         return
@@ -425,7 +440,8 @@ def on(x, A, t, s):
 
 @numba.njit(cache=True)
 def seen(x, P, m, Z, A, at, t, z0, z1, blur, now, s):
-    """A frame exposed at t (`frame`): x and P from their instant `at` to it by the inputs A (`on`), corrected by it; and on to the end of A, into `now`."""
+    """A frame exposed at t (`frame`): x and P from their instant `at` to it by the inputs A (`on`), corrected by it; and on to the end of A, into `now`.
+    Whether `now` is a ball just hit (`_hit`)."""
     a0 = a1 = 0.0
     for i in range(len(A)):
         if A[i, 0] >= t:
@@ -434,7 +450,10 @@ def seen(x, P, m, Z, A, at, t, z0, z1, blur, now, s):
         dt = min(A[i, 1], t) - max(A[i, 0], at)
         if dt > 0 and m[LIES] == 0:
             step(x, P, a0, a1, dt, s)
-    frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s)
+    R, kept = max(s.meas_mm * s.meas_mm, s.adapt_scale * s.adapt_scale * m[NOISE]) + blur, m[COUNT]
+    frame(x, P, m, Z, t, z0, z1, R, blur, a0, a1, s)
     now[:] = x
-    if m[LIES] == 0:
+    hit = m[COUNT] == kept and _hit(x, P, m, Z, t, z0, z1, R, now, s)
+    if hit or m[LIES] == 0:
         on(now, A, t, s)
+    return hit
