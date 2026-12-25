@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+## friction900 old: run-ups over before the order 36
+   nothing  cells  21, rail   3; farthest 135 mm (411 mm/s) H6/1 at 0.45, 135 mm (411 mm/s) H6/1 at 0.25, 135 mm (411 mm/s) H6/1 at 0.1; fastest 411 mm/s H6/1 at 0.45
+   end      cells  21, rail   1; farthest 135 mm (411 mm/s) H6/1 at 0.45, 96 mm (365 mm/s) H4/1 at 0.25, 96 mm (365 mm/s) H5/1 at 0.45; fastest 411 mm/s H6/1 at 0.45
+   side     cells  21, rail   1; farthest 135 mm (419 mm/s) H6/1 at 0.45, 112 mm (372 mm/s) H5/1 at 0.45, 106 mm (325 mm/s) H1/1 at 0.1; fastest 419 mm/s H6/1 at 0.45
+   back     cells  21, rail   2; farthest 135 mm (471 mm/s) H5/1 at 0.45, 135 mm (537 mm/s) H6/1 at 0.45, 117 mm (282 mm/s) H2/1 at 0.45; fastest 537 mm/s H6/1 at 0.45
