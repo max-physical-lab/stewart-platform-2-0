@@ -13,8 +13,7 @@ function run(search) {
   delete globalThis.twin;
   const status = { textContent: 'status' };
   const boot = async () => ({ v: {}, parts: {}, kin: {}, drawn: {}, robot: { joints: [], kin: { base: { kind: 'none' } } },
-    raw: {}, catalog: {}, rig: {}, collision: { forget() {}, inspect: async () => ({}), hello: async () => ({}) }, sim: null,
-    simulate: async () => {} });
+    raw: {}, catalog: {}, rig: {}, collision: { forget() {}, inspect: async () => ({}), hello: async () => ({}) } });
   return startAgent({ status, home: false, boot, setup: agentSetup(status) }).then(() => ({ status }));
 }
 
