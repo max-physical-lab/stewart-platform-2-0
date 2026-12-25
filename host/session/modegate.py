@@ -283,7 +283,7 @@ def _session_snapshot(snap: Snapshot, s: SessionLike) -> Snapshot:
         tilt_cap=cap,
         tilt_why=why,
         zero=zero_fact(doc),
-        level_stale=imucal.trim_why(doc, _history()),
+        level_stale=None,
         zeros=s.machine.zeros_unverified,
         turns_proven=trust_of(s.machine) is ZeroTrust.WHOLE_TURNS,
     )
