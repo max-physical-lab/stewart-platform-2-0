@@ -473,6 +473,7 @@ hbe-mG cmd cloud/hbe-um2 hbe-mG export SP2_NO_JOBDESK='cloud session: no jobdesk
 hbe-fG cmd cloud/hbe-f7b hbe-fG export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/ballclass.py G1,G2,G3 40-47 --usual --level 1.0 -j 4 -o $OUT/k.jsonl > $OUT/table.txt 2>&1
 ct2-hold0 cmd cloud/read-ct2 ct2-hold0 sh review/ct2/run.sh hold 0
 ct2-t0 cmd cloud/read-ct2 ct2-t0 sh review/ct2/run.sh test G1,G3 0
+ct2-prep cmd cloud/read-ct2 ct2-prep sh review/ct2/run.sh prep
 ct-blind cmd chain-turn-search ct-blind cp review/tube.count.rs rtcore/crates/sp2-core/src/engine/tube.rs; for f in ballfast balljump; do sh review/judge.sh here adv $f 0 3000 > $OUT/$f.txt; echo $f taken $(grep -c TAKEN $OUT/$f.txt) blind $(grep -c BLIND $OUT/$f.txt); grep -v TAKEN $OUT/$f.txt | grep -v BLIND | grep -E '^==|^tripped|OFF what'; rm $OUT/$f.txt; done
 ct-fam cmd chain-turn-search ct-fam for f in balljump nudge take ends; do for s in ee845e625 9dbb15a16; do sh review/judge.sh $s adv $f 0 1500; done; done
 ct-old cmd chain-turn-search ct-old env HI=0.00125 sh review/cbm/cbm.sh 9dbb15a16 hunt chain 120 21; env HI=0.00125 sh review/cbm/cbm.sh ee845e625 hunt chain 120 21
