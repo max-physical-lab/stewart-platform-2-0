@@ -1,0 +1,30 @@
+lint: depcruise ok (2 s)
+lint: depcruise-agent ok (1 s)
+lint: strict-js ok (6 s)
+lint: tsc ok (5 s)
+lint: knip ok (2 s)
+lint: eslint ok (3 s)
+lint: lizard ok (1 s)
+lint: rust ok (7 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 569B  cpu 18s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 569B  cpu 6s  silent, idle  (idle 30s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 191 listed paths unchanged since their pass, not checked
+strict: tests/test_machine_view.py is listed but not strict-clean (3):
+  27: Type of parameter "name" is unknown (reportUnknownParameterType)
+  27: Type annotation is missing for parameter "name" (reportMissingParameterType)
+  29: Argument type is unknown (reportUnknownArgumentType)
+strict: tests/test_espota.py has type errors (3):
+  293: No overloads for "__init__" match the provided arguments (reportCallIssue)
+  293: Argument of type "list[str | None]" cannot be assigned to parameter "args" of type "_CMD" in function "__init__" (reportArgumentType)
+  341: Unnecessary "# type: ignore" comment (reportUnnecessaryTypeIgnoreComment)
+strict: 191 listed paths, 12 of 72 candidates checked (failed)
+lint: basedpyright FAILED (45 s)
+lint: vulture ok (7 s)
+lint: rules ok (21 s)
+lint: write-guard ok (8 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (4 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 82s  (01-sh-tools-lint-sh.log)
