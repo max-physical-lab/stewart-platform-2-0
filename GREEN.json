@@ -1,0 +1,585 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-457e13",
+ "commit": "f885fd225b27c84fce01f05a66f9db9f3c3dbe95",
+ "ended": 1798234293,
+ "parts": [
+  {
+   "all": "5df53d4b936b1e7d",
+   "file": "tests/test_ident_sim.py",
+   "part": true,
+   "peak": 658,
+   "rc": 5,
+   "red": [],
+   "s": 10.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {}
+  },
+  {
+   "all": "a4b112332cdbbe3d",
+   "file": "tests/test_enable_proof_emu.py",
+   "peak": 672,
+   "rc": 0,
+   "red": [],
+   "s": 26.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_enable_proof_emu.py::test_a_leg_that_comes_up_with_one_phase_is_enabled_again_and_the_machine_is_on": [
+     6.73
+    ],
+    "tests/test_enable_proof_emu.py::test_a_leg_that_never_comes_up_right_ends_the_enable_in_a_fault_that_names_it": [
+     8.39
+    ],
+    "tests/test_enable_proof_emu.py::test_a_sound_machine_moves_by_the_stroke_and_comes_back": [
+     6.13
+    ],
+    "tests/test_enable_proof_emu.py::test_the_words_say_how_far_the_plate_goes": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "816f2fcaad6485b6",
+   "file": "tests/test_real_enable_emu.py",
+   "peak": 600,
+   "rc": 0,
+   "red": [],
+   "s": 18.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_enable_emu.py::test_enable_before_the_trim_ramp_has_finished_moves_no_crank": [
+     5.82
+    ],
+    "tests/test_real_enable_emu.py::test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read": [
+     10.42
+    ]
+   }
+  },
+  {
+   "all": "d8f42002fe03d7cf",
+   "file": "tests/test_balance_feasible.py",
+   "peak": 399,
+   "rc": 0,
+   "red": [],
+   "s": 4.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_feasible.py::test_a_shaper_too_fast_for_the_crank_breaks_the_budget": [
+     0.36
+    ],
+    "tests/test_balance_feasible.py::test_a_throw_of_the_ball_asks_for_less_than_the_plate_turns": [
+     0.14
+    ],
+    "tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[golf]": [
+     0.12
+    ],
+    "tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[pingpong]": [
+     0.12
+    ],
+    "tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[tennis]": [
+     0.12
+    ],
+    "tests/test_balance_feasible.py::test_half_again_the_limit_breaks_the_budget": [
+     0.24
+    ],
+    "tests/test_balance_feasible.py::test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses[False]": [
+     0.43
+    ],
+    "tests/test_balance_feasible.py::test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses[True]": [
+     0.47
+    ],
+    "tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it": [
+     0.0
+    ],
+    "tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law": [
+     0.01
+    ],
+    "tests/test_balance_feasible.py::test_the_grid_is_one_compiled_pass_the_links_reader_does_not_wait_behind": [
+     0.03
+    ],
+    "tests/test_balance_feasible.py::test_the_limits_hold_the_crank_within_the_budget": [
+     0.23
+    ]
+   }
+  },
+  {
+   "all": "715243e4ac7b245c",
+   "file": "tests/test_rezero_handshake.py",
+   "peak": 358,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rezero_handshake.py::test_a_journaled_new_config_is_accepted_at_the_handshake_and_not_overwritten": [
+     0.22
+    ],
+    "tests/test_rezero_handshake.py::test_an_open_journal_accepts_either_config_at_the_handshake": [
+     0.22
+    ],
+    "tests/test_rezero_handshake.py::test_without_the_journal_a_stopped_g474_with_another_config_is_refused": [
+     0.4
+    ]
+   }
+  },
+  {
+   "all": "da994108cd0cec1a",
+   "file": "tests/test_zero_lock_hold.py",
+   "peak": 626,
+   "rc": 0,
+   "red": [],
+   "s": 34.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zero_lock_hold.py::test_platform_writer_holds_the_runner_lock_for_o1_only[core_rezero]": [
+     3.69
+    ],
+    "tests/test_zero_lock_hold.py::test_platform_writer_holds_the_runner_lock_for_o1_only[rezero_direct]": [
+     3.7
+    ],
+    "tests/test_zero_lock_hold.py::test_platform_writer_holds_the_runner_lock_for_o1_only[vision_apply]": [
+     4.24
+    ],
+    "tests/test_zero_lock_hold.py::test_rezero_seed_of_the_reference_holds_r_for_o1_only": [
+     4.06
+    ],
+    "tests/test_zero_lock_hold.py::test_stop_between_origin_and_publish_rolls_the_machine_and_the_file_back": [
+     3.62
+    ],
+    "tests/test_zero_lock_hold.py::test_stop_in_the_staged_phase_discards_before_any_write": [
+     3.56
+    ],
+    "tests/test_zero_lock_hold.py::test_vision_apply_writes_every_leg_from_the_camera_and_records_each_residual": [
+     5.46
+    ]
+   }
+  },
+  {
+   "all": "4e4c1bab7cb4ab70",
+   "file": "tests/test_realpowerup.py",
+   "peak": 424,
+   "rc": 0,
+   "red": [],
+   "s": 5.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realpowerup.py::test_a_leg_that_still_reads_nothing_after_its_reboot_keeps_waiting_and_says_which": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_look_at_a_g474_that_reports_the_returns_says_so_and_the_powerup_looks_often": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_look_at_drives_that_still_give_no_read_keeps_the_session_waiting": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_power_step_with_the_machine_on_every_leg_reading_and_the_turn_unconfirmed_stays_waiting_and_sends_nothing": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_reboot_of_a_leg_whose_drive_answers_is_let_through_while_waiting": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_reboot_that_is_answered_clears_the_count": [
+     0.65
+    ],
+    "tests/test_realpowerup.py::test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_enable_is": [
+     2.84
+    ],
+    "tests/test_realpowerup.py::test_a_release_during_the_wait_reaches_the_machine_and_the_wait_stays": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_release_in_the_dark_sends_nothing_and_one_with_a_tripped_drive_is_sent[False]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_release_in_the_dark_sends_nothing_and_one_with_a_tripped_drive_is_sent[True]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_release_is_let_through_while_waiting_and_enable_and_driving_are_not": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_release_with_the_link_down_is_answered_by_the_machine_not_by_the_last_switch_or_the_wait": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_session_that_is_not_waiting_is_ready_and_nothing_is_done": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_the_fault_the_silent_legs_left_is_settled_by_a_stop_and_another_fault_state_is_not_touched": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_the_look_that_finds_every_leg_reading_finishes_the_open": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_the_powerup_looks_at_the_session_the_hub_has_now_and_says_a_failed_look_once": [
+     0.08
+    ],
+    "tests/test_realpowerup.py::test_the_powerup_thread_looks_each_period_and_ends_when_stopped": [
+     0.04
+    ],
+    "tests/test_realpowerup.py::test_the_wait_look_with_every_leg_reading_releases_and_reboots_nothing[fault]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_the_wait_look_with_every_leg_reading_releases_and_reboots_nothing[off]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_the_drives_give_no_read_only_stop_and_release_are_let_through": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_on_a_turn_the_camera_disagrees_with_and_every_leg_reading_enable_goes_and_a_move_is_refused": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_on_an_unconfirmed_turn_with_every_leg_reading_enable_goes_and_a_move_is_refused": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_with_a_silent_leg_enable_is_still_refused[unread0]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_with_a_silent_leg_enable_is_still_refused[unread1]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_with_no_status_enable_is_refused_and_never_reaches_the_machine": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_with_the_supply_switched_off_a_release_is_done_and_the_other_verbs_name_the_switch": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "66991c654340fb00",
+   "file": "tests/test_relink_freeze.py",
+   "peak": 348,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_detach_raises_saves_it_and_tells_the_page": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_finish_raises_still_closes_and_lets_the_port_go": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_log_add_and_detach_both_raise_still_saves_and_tells_the_page": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_log_add_raises_saves_it_and_tells_the_page": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_rec_start_whose_device_is_demoted_meanwhile_is_refused_and_records_nothing": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_session_opened_before_a_stop_shares_the_cell_the_stop_froze": [
+     0.0
+    ],
+    "tests/test_relink_freeze.py::test_a_stop_freeze_survives_a_demote_and_an_adopt": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "51ca0b25050bac0e",
+   "file": "tests/test_calwrites.py",
+   "peak": 267,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calwrites.py::test_apply_current_keeps_sections": [
+     0.12
+    ],
+    "tests/test_calwrites.py::test_emulator_current_never_writes_the_file": [
+     0.0
+    ],
+    "tests/test_calwrites.py::test_retired_zero_and_trim_have_no_public_contract": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "e21134d98607250e",
+   "file": "tests/test_watch_session_swap.py",
+   "peak": 347,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_watch_session_swap.py::test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why": [
+     0.0
+    ],
+    "tests/test_watch_session_swap.py::test_no_full_collection_starts_while_the_session_is_powered_and_a_lost_device_gives_the_collector_back": [
+     0.0
+    ],
+    "tests/test_watch_session_swap.py::test_the_watchdog_holds_a_finished_move_on_the_session_swapped_in_after_it_started": [
+     0.11
+    ]
+   }
+  },
+  {
+   "all": "c93dd2f0f89be6d5",
+   "file": "tests/test_emu_usb_ring.py",
+   "peak": 91,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_usb_ring.py::test_a_busy_endpoint_holds_one_status_and_takes_every_reply": [
+     0.02
+    ],
+    "tests/test_emu_usb_ring.py::test_a_reply_the_ring_cannot_hold_is_the_firmwares_counted_loss": [
+     0.0
+    ],
+    "tests/test_emu_usb_ring.py::test_before_a_host_has_written_the_pty_gets_whole_frames_or_none": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "4028a3123c48986f",
+   "file": "tests/test_emu_stall_deaf.py",
+   "peak": 165,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_stall_deaf.py::test_a_stamp_is_never_later_than_the_read_nor_before_the_last": [
+     0.0
+    ],
+    "tests/test_emu_stall_deaf.py::test_a_target_read_late_is_stamped_when_it_was_written": [
+     0.02
+    ],
+    "tests/test_emu_stall_deaf.py::test_an_aux_read_by_a_world_behind_the_line_does_not_hold_back_the_targets_after_it": [
+     0.0
+    ],
+    "tests/test_emu_stall_deaf.py::test_without_a_shared_clock_the_read_is_the_stamp": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "574eb09b5a8587ee",
+   "file": "tests/control_recovery.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_recovery.test.mjs::1 an unverified zero says the leg it lost in the alarm line and marks that leg cell lost": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::10 a press the machine never answers says so on the window (Enable, past the ask wait)": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::11 the keyboard stays on the calibration: the button it pressed gives its focus to the one that takes its place": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::12 with the line down the window says it once: the word is offline, no reason line repeats it, and the buttons still say why": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::13 Calibrate is not offered where no camera sees the machine (a simulated one): the host says null": [
+     0.02
+    ],
+    "tests/control_recovery.test.mjs::2 a lost position is no alarm while the motor supply is off: motors with no power give no angles": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::3 Calibrate is one press and sends calrun recalibrate; while it runs Stop takes its place and sends calrun job.stop": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::4 the running calibration says its step in words: Taking photo, Going home, Finishing": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::5 a failed run says its plain words and its button says Try again; a stopped run shows no failure; a finished run says Calibrated": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::6 no text of the host reaches the window: a refused command and a failed run show the page's words, the host's reason stays out": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::7 a leg folded past its toggle, and a tilt the camera disputes, are alarms that Calibrate answers": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::8 the window is pinned: it holds the page's one E-stop and hears every refusal no window owns": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::9 why Enable waits is on the window, not only in its title; a reason another line gives already is not said twice": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "f4f06b5a97f41f57",
+   "file": "tests/control_gate_table.test.mjs",
+   "peak": 88,
+   "rc": 0,
+   "red": [],
+   "s": 0.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_gate_table.test.mjs::1 every host row and state gives the host\u2019s refusal in the host\u2019s order": [
+     0.01
+    ],
+    "tests/control_gate_table.test.mjs::10 the gate reads its facts fresh at each ask; subscribers hear changed(); an unsubscribed one hears nothing": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::11 drift: gate.js reads only the row fields the host publishes (hello.verbs)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::12 a stop is the row's stop field alone: a row with stop true and no stopNow or drives is never locked (the page reads the field, not a derivation)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::13 every row declares a power need the host publishes; a row with none locks, never opens (#236)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::2 a stop is never locked (DV8: E-stop never disabled): not by the link, a state, a lease or a pause; every stop row is pausedOk": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::3 the platform stream and script require power on": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::4 an unknown state need is locked, never open (fail closed), and the oracle says the same": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::5 the calibration writes are locked by the machine state their handler checks (the three bugs of the first gate are gone)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::6 Script: Run waits for the power and the pause; Stop never does; bench moves wait for the machine on": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::7 A hand (sim.disturb) waits for the pause; the timescale is taken while paused (the lease only)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::8 power: Enable is the power's own (any state), Release is taken paused": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::9 mode readiness: a mode waits for its row first (the machine on: a known over-lock for Idle), then for what the host says it misses": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "180c995cd3d00d54",
+   "file": "tests/control_reason_line.test.mjs",
+   "peak": 95,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_reason_line.test.mjs::1 bindReason: the line says the first held reason among its keys, repaints on each gate change, and unbinds": [
+     0
+    ],
+    "tests/control_reason_line.test.mjs::2 a Move card: its one reason line says why Go waits; the status line keeps its results and is not the reason": [
+     0
+    ],
+    "tests/control_reason_line.test.mjs::3 a Script card: Run waits for the gate, and the one reason line says why; no other line repeats it": [
+     0.01
+    ],
+    "tests/control_reason_line.test.mjs::4 a reason line is not a live region: it is read where the operator looks, the refusals are the announced lines": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "aa5701d10ecf2d50",
+   "file": "tests/test_reads_pickle.py",
+   "peak": 523,
+   "rc": 0,
+   "red": [],
+   "s": 6.2,
+   "shared": {
+    "plant": 2.82
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_reads_pickle.py::test_scratch_is_left_out_of_the_state_and_made_again": [
+     0.07,
+     "plant"
+    ]
+   }
+  },
+  {
+   "all": "bf2d786b524c86e7",
+   "file": "tests/control_target_controller.test.mjs",
+   "peak": 93,
+   "rc": 0,
+   "red": [],
+   "s": 3.1,
+   "skipped": [],
+   "tests": {
+    "tests/control_target_controller.test.mjs::1 stream, running: streamed once, this page leads afterwards": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::10 a slider mode: the ghost is the sliders' (null), not the host's target": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::11 a resume in Stream: a page that leads tells its target again; a held ask is made once": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::12 a resume outside Stream: a held ask is made (Move), nothing is told": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::13 a resume with nothing held and no Stream: nothing": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::14 a non-slider mode entered: its first frame adopts nothing (the host's target is the ghost's)": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::2 stream, paused: nothing sent, false, the page does not lead": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::3 a Go this page sent: it leads (sentOwn) and nothing is streamed": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::4 a slider mode entered: its first frame in that mode adopts the host's target; the next frame adopts nothing": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::5 a frame from before the host took the mode adopts nothing": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::6 another page sets a target while the sliders are the user's: the target is adopted each time it changes": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::7 this page leads (its own target): nothing of the host's is adopted": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::8 the machine is off: no adoption": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::9 a non-slider mode: the ghost draws the host's target (and its joints); no slider adopts": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f12a993c6bd2cdc5",
+   "file": "tests/test_sim_stack_parity.py",
+   "part": true,
+   "peak": 1764,
+   "rc": 0,
+   "red": [],
+   "s": 97.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_stack_parity.py::test_the_same_cold_boot_move_and_hold_agree_on_both_stacks": [
+     17.67
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
