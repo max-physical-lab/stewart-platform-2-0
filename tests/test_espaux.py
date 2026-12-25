@@ -11,6 +11,8 @@ import pytest
 from host.link import wire
 from host.machine.machine import AuxLink
 from host.base.linkvocab import aux_lost
+from host.clock.latency import LatencyMeter
+from host.clock.registry import Clocks
 from host.machine import espaux
 from host.rtclient.machine import RtMachine
 from tests.emufix import cold_fixture
@@ -140,12 +142,11 @@ def test_rtmachine_esp_carries_the_line_through_the_daemon_and_logs_each_send():
         m.link.feed(m.clock.now(), len(said), "pong 123")
 
     m: RtMachine = AuxRtMachine(answer, log=cast(Any, log))
+    m.hear(LatencyMeter(Clocks(0.01, 1.0)))  # (asks for the ranges: the daemon's own ask may be answered before this)
     got = m.esp("ping", 0.1)
-    assert m.sent == [("aux", {"text": "ping"})]
+    assert m.sent == [("aux", {"text": "imu cfg 1 1 3"}), ("aux", {"text": "ping"})]
     assert [x["text"] for x in got["lines"]] == ["pong 123"] and got["lost"] == 0
-    with pytest.raises(
-        espaux.NoEsp, match="no ESP link"
-    ):  # (the daemon carries the G474's words: the one type every reader catches)
+    with pytest.raises(ValueError, match="no ESP link"):  # (the daemon carries the G474's words)
         m.esp("nope", 0.0)
     assert log.rows == [
         ("esp", {"text": "ping", "ok": True}),

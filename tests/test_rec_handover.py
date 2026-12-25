@@ -9,10 +9,9 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host.machine import espaux
 from host.machine.espaux import Heard
 from host.rtclient.protocol import TapeSample
-from host.served import realrecord, realsessionrec, recimu
+from host.served import realrecord, realsessionrec
 from host.served.rtrun import RtRunner
 from host.session import machsel
 from host.tapes import tape
@@ -62,8 +61,6 @@ class _Hub:
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
         monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-        monkeypatch.setattr(espaux, "send", lambda link, text, wait=0.0: {"lines": []})
-        monkeypatch.setattr(recimu, "begin", lambda machine: None)
         self.meanwhile: Any = lambda: None
         monkeypatch.setattr(tape, "calibration_identity", self._calibration)
         self.saved: list[tuple[Any, str]] = []

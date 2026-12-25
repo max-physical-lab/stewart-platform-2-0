@@ -866,43 +866,13 @@
       "text": "str",
       "wait?": "num"
     },
-    "summary": "one line to the ESP32-C3 (its commands: firmware/esp32c3-link/src/main.cpp) and the lines it answers within wait s (0.5); switching its IMU stream (`imu <hz>`, `imu 0`) is refused: the stream's one owner is the hub's share, held with `esp hold`",
+    "summary": "one line to the ESP32-C3 (its commands: firmware/esp32c3-link/src/main.cpp) and the lines it answers within wait s (0.5); switching its IMU stream (`imu <hz>`, `imu 0`) is refused: the daemon keeps the stream on at 200 Hz",
     "bounds": {
       "wait": [
         0.0,
         5.0
       ]
     }
-  },
-  {
-    "type": "esp",
-    "action": "hold",
-    "lease": "lease",
-    "urgent": false,
-    "widget": null,
-    "cli": "esp hold",
-    "drives": false,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {},
-    "summary": "hold the ESP32-C3's IMU stream for this connection (host/served/recimu.py's share, the drive's and a recording's hold alike: taken at 200 Hz when off, left as found when on); given back by `esp release` or when this connection ends, so a crashed client cannot leave it on"
-  },
-  {
-    "type": "esp",
-    "action": "release",
-    "lease": "lease",
-    "urgent": false,
-    "widget": null,
-    "cli": "esp release",
-    "drives": false,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {},
-    "summary": "give back this connection's hold on the ESP32-C3's IMU stream (`esp hold`); the last holder out turns it off, every other holder's stream stays on"
   },
   {
     "type": "esp",
