@@ -637,3 +637,4 @@ rc-ff-recal cmd records rc-ff-recal sh tools/test-one.sh tests/test_recalibrate.
 rc-ff-realemu cmd records rc-ff-realemu sh tools/test-one.sh tests/test_real_emu.py
 rc-ff-jobs cmd records rc-ff-jobs sh tools/test-one.sh tests/test_move_jobs.py tests/test_power_verb.py tests/test_release_patience.py tests/test_client_digest.py
 rc-ff-rt cmd records rc-ff-rt sh tools/test-one.sh tests/test_rtclient_origin_row.py tests/test_agentbench_emu.py
+s16p cmd cloud/stop16b s16-p bash s16/park.sh
