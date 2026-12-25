@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  tennis   level off by, mm/s^2, after 2, 4, 8, 16, 24 s: median 68 32 22 14 18 worst 109 110 120 68 41
+new  golf/pp  level off by, mm/s^2, after 2, 4, 8, 16, 24 s: median 44 31 19 8 7 worst 61 41 22 16 13
+new  rand     level off by, mm/s^2, after 2, 4, 8, 16, 24 s: median 59 42 17 12 9 worst 140 120 69 32 21
+new  tennis   not seen 0.4 s, at rest: rail 0/8, farthest off median 3 worst 5
+new  golf/pp  not seen 0.4 s, at rest: rail 0/6, farthest off median 1 worst 3
+new  rand     not seen 0.4 s, at rest: rail 0/24, farthest off median 2 worst 17
+new  tennis   not seen 1.0 s, at rest: rail 0/8, farthest off median 3 worst 10
+new  golf/pp  not seen 1.0 s, at rest: rail 0/6, farthest off median 6 worst 8
+new  rand     not seen 1.0 s, at rest: rail 0/24, farthest off median 2 worst 8
+new  tennis   not seen 0.4 s, on its way: rail 0/8, farthest off median 43 worst 60
+new  golf/pp  not seen 0.4 s, on its way: rail 0/6, farthest off median 45 worst 69
+new  rand     not seen 0.4 s, on its way: rail 0/24, farthest off median 52 worst 73
+new  tennis   not seen 1.0 s, on its way: rail 0/8, farthest off median 43 worst 60
+new  golf/pp  not seen 1.0 s, on its way: rail 0/6, farthest off median 45 worst 69
+new  rand     not seen 1.0 s, on its way: rail 0/24, farthest off median 52 worst 73
