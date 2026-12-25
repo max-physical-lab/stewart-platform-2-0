@@ -434,3 +434,11 @@ fsx06 cmd fine-sway fsx06 uv run python -m evals.finesway wire F1 0.15
 fsx07 cmd fine-sway fsx07 uv run python -m evals.finesway timeout F1 0.15
 fsx08 cmd fine-sway fsx08 uv run python -m evals.finesway even G1 0.15
 fsx09 cmd fine-sway fsx09 uv run python -m evals.finesway jitter G1 0.15
+hv3bbf cmd heavy-side hv3bbf sed -i '/^        assert rms(err) <= sigma/i\        print(error, spin, rms(err), sigma, rms(ahead), rms(none), flush=True)' tests/test_ballfilter.py && sed -i '/^        assert math.sqrt(np.mean(np.square(ahead))) < 45/i\        print(np.linalg.norm(hv0), np.sqrt(np.mean(np.square(ahead))), np.sqrt(np.mean(np.square(heavy))), flush=True)' tests/test_ballfilter.py && sh tools/test-one.sh tests/test_ballfilter.py -s
+hv3bold cmd heavy-side hv3bold git fetch -q origin b9ee710164f5179d051bf92ab01a093400cdcc39 && git show FETCH_HEAD:control/kfkernel.py > control/kfkernel.py && git show FETCH_HEAD:control/estimator.py > control/estimator.py && sed -i '/^        assert rms(err) <= sigma/i\        print(error, spin, rms(err), sigma, rms(ahead), rms(none), flush=True)' tests/test_ballfilter.py && sed -i '/^        assert math.sqrt(np.mean(np.square(ahead))) < 45/i\        print(np.linalg.norm(hv0), np.sqrt(np.mean(np.square(ahead))), np.sqrt(np.mean(np.square(heavy))), flush=True)' tests/test_ballfilter.py && sh tools/test-one.sh tests/test_ballfilter.py -s -k heavy_side_turned
+hv3bgold cmd heavy-side hv3bgold uv run python -c 'import json,os; from pathlib import Path; from tests.kernel_inputs import kf_step,kf_frames; [(Path(os.environ["OUT"])/f"test_kfkernel.{n}.json").write_text(json.dumps(f(),indent=1,sort_keys=True)+"\n") for n,f in [("kf_step",kf_step),("kf_frames",kf_frames)]]' && cp $OUT/test_kfkernel*.json tests/goldens/shared/ && sh tools/test-one.sh tests/test_kfkernel.py
+hv3blint cmd heavy-side hv3blint npm run lint
+hv3bs1 cmd heavy-side hv3bs1 uv run python -m evals.simgap sim F1 --truth tennis --learned --draws 0-9 -j 4 > $OUT/r.jsonl
+hv3bs3 cmd heavy-side hv3bs3 uv run python -m evals.simgap sim F3 --truth tennis --learned --draws 0-9 -j 4 > $OUT/r.jsonl
+hv3bs5 cmd heavy-side hv3bs5 uv run python -m evals.simgap sim F5 --truth tennis --learned --draws 0-9 -j 4 > $OUT/r.jsonl
+hv3ms1 cmd main hv3ms1 uv run python -m evals.simgap sim F1 --truth tennis --learned --draws 0-9 -j 4 > $OUT/r.jsonl
