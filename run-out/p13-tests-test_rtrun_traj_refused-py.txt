@@ -1,0 +1,213 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....FFFF.                                                                [100%]
+=================================== FAILURES ===================================
+_ test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_trajectory-sent2-refused] _
+
+live = <tests.livestub.LiveDouble object at 0x7f2e26d1ea50>
+asked = 'start_trajectory'
+sent = ['load_trajectory', 'start_trajectory', 'hold']
+error = RtRpcRefused('trajectory refused: the machine is not on')
+
+    @pytest.mark.parametrize("error", [NO, SILENT], ids=["refused", "unanswered"])
+    @pytest.mark.parametrize(
+        ("asked", "sent"),
+        [
+            ("resume_motion", []),
+            ("load_trajectory", ["load_trajectory"]),
+            ("start_trajectory", ["load_trajectory", "start_trajectory", "hold"]),
+            ("start_recovery", ["load_trajectory", "start_recovery", "hold"]),
+        ],
+    )
+    def test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold(live, asked, sent, error):
+        s, rows, go = live.session, [], realmove.Go(plan_stub())
+        s.runner.log = SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
+        # (a move home on the camera's whole-turn proof, host/cal/zerogate.py arm_home_recovery)
+        if asked == "start_recovery":
+            s.runner.machine.turns_proven = True
+            go.recovery_epoch, go.recovery_check = s.runner.machine.turns_epoch, lambda: None
+            go.recovery_deadline = lambda: time.monotonic() + 60.0
+        if asked == "resume_motion":
+    
+            def resume(cone=None):
+                raise error
+    
+            s.runner.machine.resume_motion = resume
+        else:
+            s.runner.machine.client.answers[asked] = [Answer(error)]
+        with pytest.raises(ValueError if error is NO else LinkError, match=str(error)):
+            live.drive(1, go)
+        for _ in range(5):
+            s.runner.orders.step()
+        assert s.runner.machine.client.sent == sent and isinstance(s.host.mode, Hold)
+        what = "motion" if asked == "resume_motion" else "trajectory"
+        assert [r for r in rows if r[0] != "hold"] == [
+            (f"{what}_{'refused' if error is NO else 'unanswered'}", {"why": str(error)})
+        ]
+        if asked == "start_recovery":  # (whether the daemon played it is not known: the proof is used up)
+            assert s.runner.machine.turns_proven is False
+        if asked.startswith("start_"):  # (it had gone in: it ended, and not where a move stops short, #1525)
+            verdict = realmove.ended(s, go)
+>           assert verdict["outcome"] == "dropped" and str(error) in verdict["why"]
+E           AssertionError: assert ('stale' == 'dropped'
+E             
+E             - dropped
+E             + stale)
+
+tests/test_rtrun_traj_refused.py:69: AssertionError
+_ test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_trajectory-sent2-unanswered] _
+
+live = <tests.livestub.LiveDouble object at 0x7f2e26d1ef90>
+asked = 'start_trajectory'
+sent = ['load_trajectory', 'start_trajectory', 'hold']
+error = RtError('timed out before its reply')
+
+    @pytest.mark.parametrize("error", [NO, SILENT], ids=["refused", "unanswered"])
+    @pytest.mark.parametrize(
+        ("asked", "sent"),
+        [
+            ("resume_motion", []),
+            ("load_trajectory", ["load_trajectory"]),
+            ("start_trajectory", ["load_trajectory", "start_trajectory", "hold"]),
+            ("start_recovery", ["load_trajectory", "start_recovery", "hold"]),
+        ],
+    )
+    def test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold(live, asked, sent, error):
+        s, rows, go = live.session, [], realmove.Go(plan_stub())
+        s.runner.log = SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
+        # (a move home on the camera's whole-turn proof, host/cal/zerogate.py arm_home_recovery)
+        if asked == "start_recovery":
+            s.runner.machine.turns_proven = True
+            go.recovery_epoch, go.recovery_check = s.runner.machine.turns_epoch, lambda: None
+            go.recovery_deadline = lambda: time.monotonic() + 60.0
+        if asked == "resume_motion":
+    
+            def resume(cone=None):
+                raise error
+    
+            s.runner.machine.resume_motion = resume
+        else:
+            s.runner.machine.client.answers[asked] = [Answer(error)]
+        with pytest.raises(ValueError if error is NO else LinkError, match=str(error)):
+            live.drive(1, go)
+        for _ in range(5):
+            s.runner.orders.step()
+        assert s.runner.machine.client.sent == sent and isinstance(s.host.mode, Hold)
+        what = "motion" if asked == "resume_motion" else "trajectory"
+        assert [r for r in rows if r[0] != "hold"] == [
+            (f"{what}_{'refused' if error is NO else 'unanswered'}", {"why": str(error)})
+        ]
+        if asked == "start_recovery":  # (whether the daemon played it is not known: the proof is used up)
+            assert s.runner.machine.turns_proven is False
+        if asked.startswith("start_"):  # (it had gone in: it ended, and not where a move stops short, #1525)
+            verdict = realmove.ended(s, go)
+>           assert verdict["outcome"] == "dropped" and str(error) in verdict["why"]
+E           AssertionError: assert ('stale' == 'dropped'
+E             
+E             - dropped
+E             + stale)
+
+tests/test_rtrun_traj_refused.py:69: AssertionError
+_ test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_recovery-sent3-refused] _
+
+live = <tests.livestub.LiveDouble object at 0x7f2e26d1fa10>
+asked = 'start_recovery', sent = ['load_trajectory', 'start_recovery', 'hold']
+error = RtRpcRefused('trajectory refused: the machine is not on')
+
+    @pytest.mark.parametrize("error", [NO, SILENT], ids=["refused", "unanswered"])
+    @pytest.mark.parametrize(
+        ("asked", "sent"),
+        [
+            ("resume_motion", []),
+            ("load_trajectory", ["load_trajectory"]),
+            ("start_trajectory", ["load_trajectory", "start_trajectory", "hold"]),
+            ("start_recovery", ["load_trajectory", "start_recovery", "hold"]),
+        ],
+    )
+    def test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold(live, asked, sent, error):
+        s, rows, go = live.session, [], realmove.Go(plan_stub())
+        s.runner.log = SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
+        # (a move home on the camera's whole-turn proof, host/cal/zerogate.py arm_home_recovery)
+        if asked == "start_recovery":
+            s.runner.machine.turns_proven = True
+            go.recovery_epoch, go.recovery_check = s.runner.machine.turns_epoch, lambda: None
+            go.recovery_deadline = lambda: time.monotonic() + 60.0
+        if asked == "resume_motion":
+    
+            def resume(cone=None):
+                raise error
+    
+            s.runner.machine.resume_motion = resume
+        else:
+            s.runner.machine.client.answers[asked] = [Answer(error)]
+        with pytest.raises(ValueError if error is NO else LinkError, match=str(error)):
+            live.drive(1, go)
+        for _ in range(5):
+            s.runner.orders.step()
+        assert s.runner.machine.client.sent == sent and isinstance(s.host.mode, Hold)
+        what = "motion" if asked == "resume_motion" else "trajectory"
+        assert [r for r in rows if r[0] != "hold"] == [
+            (f"{what}_{'refused' if error is NO else 'unanswered'}", {"why": str(error)})
+        ]
+        if asked == "start_recovery":  # (whether the daemon played it is not known: the proof is used up)
+>           assert s.runner.machine.turns_proven is False
+E           assert True is False
+E            +  where True = <tests.machinestub.MachineStub object at 0x7f2e26d7b110>.turns_proven
+E            +    where <tests.machinestub.MachineStub object at 0x7f2e26d7b110> = <host.served.rtrun.RtRunner object at 0x7f2e26c62570>.machine
+E            +      where <host.served.rtrun.RtRunner object at 0x7f2e26c62570> = <tests.livestub.SessionStub object at 0x7f2e26d1fcb0>.runner
+
+tests/test_rtrun_traj_refused.py:66: AssertionError
+_ test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_recovery-sent3-unanswered] _
+
+live = <tests.livestub.LiveDouble object at 0x7f2e26ccc050>
+asked = 'start_recovery', sent = ['load_trajectory', 'start_recovery', 'hold']
+error = RtError('timed out before its reply')
+
+    @pytest.mark.parametrize("error", [NO, SILENT], ids=["refused", "unanswered"])
+    @pytest.mark.parametrize(
+        ("asked", "sent"),
+        [
+            ("resume_motion", []),
+            ("load_trajectory", ["load_trajectory"]),
+            ("start_trajectory", ["load_trajectory", "start_trajectory", "hold"]),
+            ("start_recovery", ["load_trajectory", "start_recovery", "hold"]),
+        ],
+    )
+    def test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold(live, asked, sent, error):
+        s, rows, go = live.session, [], realmove.Go(plan_stub())
+        s.runner.log = SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
+        # (a move home on the camera's whole-turn proof, host/cal/zerogate.py arm_home_recovery)
+        if asked == "start_recovery":
+            s.runner.machine.turns_proven = True
+            go.recovery_epoch, go.recovery_check = s.runner.machine.turns_epoch, lambda: None
+            go.recovery_deadline = lambda: time.monotonic() + 60.0
+        if asked == "resume_motion":
+    
+            def resume(cone=None):
+                raise error
+    
+            s.runner.machine.resume_motion = resume
+        else:
+            s.runner.machine.client.answers[asked] = [Answer(error)]
+        with pytest.raises(ValueError if error is NO else LinkError, match=str(error)):
+            live.drive(1, go)
+        for _ in range(5):
+            s.runner.orders.step()
+        assert s.runner.machine.client.sent == sent and isinstance(s.host.mode, Hold)
+        what = "motion" if asked == "resume_motion" else "trajectory"
+        assert [r for r in rows if r[0] != "hold"] == [
+            (f"{what}_{'refused' if error is NO else 'unanswered'}", {"why": str(error)})
+        ]
+        if asked == "start_recovery":  # (whether the daemon played it is not known: the proof is used up)
+>           assert s.runner.machine.turns_proven is False
+E           assert True is False
+E            +  where True = <tests.machinestub.MachineStub object at 0x7f2e26d7bb10>.turns_proven
+E            +    where <tests.machinestub.MachineStub object at 0x7f2e26d7bb10> = <host.served.rtrun.RtRunner object at 0x7f2e26d0d250>.machine
+E            +      where <host.served.rtrun.RtRunner object at 0x7f2e26d0d250> = <tests.livestub.SessionStub object at 0x7f2e26ccc2f0>.runner
+
+tests/test_rtrun_traj_refused.py:66: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_trajectory-sent2-refused]
+FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_trajectory-sent2-unanswered]
+FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_recovery-sent3-refused]
+FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_recovery-sent3-unanswered]
+4 failed, 5 passed in 1.14s

@@ -1,0 +1,38 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............F.............                                               [100%]
+=================================== FAILURES ===================================
+_ test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[its trial] _
+
+served = <test_run_replaced.Served object at 0x7efd51153930>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7efd4f300c00>
+fails = 'its trial'
+
+    @pytest.mark.parametrize("fails", ["the daemon", "its recording", "its trial"])
+    def test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on(served, monkeypatch, fails):
+        """Before anything of it is in, before its recording is on the tap, or after: the plate holds, no tap is left, and the next recorded trial starts."""
+    
+        def broken(*a, **k):
+            raise RuntimeError("probe: half way")
+    
+        served.trial("one")
+        with monkeypatch.context() as m:
+            where = {
+                "the daemon": (served.live.session.runner.machine, "resume_motion"),
+                "its recording": (realrecord.ServedRecording, "attach"),
+                "its trial": (realmodes, "Trial"),
+            }
+            m.setattr(*where[fails], broken)
+            with pytest.raises(RuntimeError, match="half way"):
+                served.trial("two")
+        why = "its start failed: probe: half way"
+        own = [("two", "tape", why)] if fails == "its trial" else []
+>       assert served.ends == [("one", "verdict", TRIAL), ("one", "tape", TRIAL), *own] and not served.under_lock
+E       AssertionError: assert ([('one', 'ver...k its place')] == [('one', 'ver...e: half way')]
+E         
+E         Right contains one more item: ('two', 'tape', 'its start failed: probe: half way')
+E         Use -v to get more diff)
+
+tests/test_run_replaced.py:176: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced.py::test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[its trial]
+1 failed, 25 passed in 1.40s

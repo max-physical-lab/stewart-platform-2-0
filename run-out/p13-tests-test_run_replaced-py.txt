@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..............F...........                                               [100%]
+=================================== FAILURES ===================================
+_ test_a_start_that_fails_ends_nothing_of_what_took_the_machine_meanwhile[start_trajectory] _
+
+served = <test_run_replaced.Served object at 0x7ff51a5bb520>
+asked = 'start_trajectory'
+
+    @pytest.mark.parametrize("asked", ["load_trajectory", "start_trajectory"])
+    def test_a_start_that_fails_ends_nothing_of_what_took_the_machine_meanwhile(served, asked):
+        """Two starts at once: the park's path, or its start, is refused because a trial has come in its place."""
+        served.live.consistency.look("imu", True)  # (nothing ran before the park: a start from rest)
+    
+        class Beaten(Answer):
+            def wait(self) -> str:
+                served.trial("one")
+                raise RtRpcRefused("another trajectory came in its place")
+    
+        served.live.session.runner.machine.client.answers[asked] = [Beaten()]
+        with pytest.raises(ValueError, match="came in its place"):
+            served.live.drive(1, Go(plan_stub(60.0), park=True))
+>       assert not served.ends and served.tapped() == "one" and served.live.trials.trial.record == "one"
+E       AssertionError: assert (not [('one', 'verdict', 'its start failed: the realtime daemon refused it: another trajectory came in its place'), ('one', 'tape', 'its start failed: the realtime daemon refused it: another trajectory came in its place')])
+E        +  where [('one', 'verdict', 'its start failed: the realtime daemon refused it: another trajectory came in its place'), ('one', 'tape', 'its start failed: the realtime daemon refused it: another trajectory came in its place')] = <test_run_replaced.Served object at 0x7ff51a5bb520>.ends
+
+tests/test_run_replaced.py:196: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced.py::test_a_start_that_fails_ends_nothing_of_what_took_the_machine_meanwhile[start_trajectory]
+1 failed, 25 passed in 1.26s
