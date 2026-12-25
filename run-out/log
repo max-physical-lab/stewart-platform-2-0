@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+e  samples not counted  |  unit  rc  101  |  test imu_range::tests::a_stream_that_fell_silent_is_asked_for_after_the_retry_and_again_until_it_is_back ... FAILED
+e  samples not counted  |  e2e  rc  0  |
+e  samples not counted  |  alarm  rc  1  |  E            +    and   <host.rtclient.machine.RtMachine object at 0x7fc0c0267390> = <host.served.realsession.Session object at 0x7fc0c0267d90>.machine  E            +    where <function flowing at 0x7fc0c8675e40> = espaux.flowing  E            +  where True = <function flowing at 0x7fc0c8675e40>(<host.rtclient.machine.RtMachine object at 0x7fc0c0267390>)  E           assert not True  FAILED tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking
+e  samples not counted  |  update  rc  0  |
+CAUGHT by e samples not counted ['unit', 'alarm']
