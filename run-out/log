@@ -1,0 +1,26 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[lint] 1/1 est. ~2 min (p90 3 min, 2 runs on unknown, rough)
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (1 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (0 s)
+lint: regression ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (1 s)
+lint: imports ok (0 s)
+lint: lizard ok (0 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 297B  cpu 5s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 297B  cpu 22s  silent, busy  (idle 0s)
+lint: basedpyright ok (23 s)
+lint: vulture ok (9 s)
+lint: rules ok (40 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (3 s)
+[lint] 1/1 sh tools/lint.sh: done rc=0 in 64s  (01-sh-tools-lint-sh.log)
