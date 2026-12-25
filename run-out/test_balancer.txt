@@ -1,0 +1,33 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...................F......                                               [100%]
+=================================== FAILURES ===================================
+_ test_a_way_waits_for_a_ball_that_friction_holds_but_a_path_and_a_throw_do_not _
+
+    def test_a_way_waits_for_a_ball_that_friction_holds_but_a_path_and_a_throw_do_not() -> None:
+        law = Balancer(0.55, PIVOT, 19.5)
+        law.shape(18.5, 4700.0)
+        held = ball_at(drag=113.0, lies=True)
+        law.set_target((60.0, 0.0))
+        streamed(law, held, 4.0)
+        assert law.way is not None and law.way.duration < 1.5
+        behind = float(law.way.at(4.0 - law.way_t0)[0][0])
+        assert BEHIND_MM[0] < behind <= BEHIND_MM[1]
+        law.reset(0.0)
+        law.set_path(path("circle", 60.0, 4.0, 3.0, 12.0), 0.0)
+        streamed(law, held, 4.0)
+        assert law.way_t0 == 0.0
+        law.reset(0.0)
+        law.throw((20.0, 0.0), (200.0, 0.0))
+        streamed(law, held, 0.3)
+        assert law.way is not None and law.way.thrown and law.way_t0 == 0.0 and law.push == 0.0
+>       assert (
+            math.dist(law.way.at(0.3)[0], (0.0, 0.0)) > BEHIND_MM[1]
+        )  # (it was behind enough to be waited for, and pushed)
+E       assert 0.0 > 15.0
+E        +  where 0.0 = <built-in function dist>(array([0., 0.]), (0.0, 0.0))
+E        +    where <built-in function dist> = math.dist
+
+tests/test_balancer.py:232: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balancer.py::test_a_way_waits_for_a_ball_that_friction_holds_but_a_path_and_a_throw_do_not
+1 failed, 25 passed in 6.28s
