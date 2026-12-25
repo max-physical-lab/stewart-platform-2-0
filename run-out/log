@@ -1,0 +1,49 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+The text leading up to this was:
+--------------------------
+|diff --git a/docs/pitfalls.md b/docs/pitfalls.md
+|index 0fd5ea1cc..de388eae2 100644
+|--- a/docs/pitfalls.md
+|+++ b/docs/pitfalls.md
+--------------------------
+File to patch: 
+Skip this patch? [y] 
+1 out of 1 hunk ignored
+NONE: OLD patch failed
+== NONE no tests ran in 0.71s
+The text leading up to this was:
+--------------------------
+|diff --git a/docs/pitfalls.md b/docs/pitfalls.md
+|index 0fd5ea1cc..de388eae2 100644
+|--- a/docs/pitfalls.md
+|+++ b/docs/pitfalls.md
+--------------------------
+File to patch: 
+Skip this patch? [y] 
+1 out of 1 hunk ignored
+B01: OLD patch failed
+== B01 no tests ran in 0.71s
+The text leading up to this was:
+--------------------------
+|diff --git a/docs/pitfalls.md b/docs/pitfalls.md
+|index 0fd5ea1cc..de388eae2 100644
+|--- a/docs/pitfalls.md
+|+++ b/docs/pitfalls.md
+--------------------------
+File to patch: 
+Skip this patch? [y] 
+1 out of 1 hunk ignored
+B02: OLD patch failed
+== B02 no tests ran in 0.68s
+The text leading up to this was:
+--------------------------
+|diff --git a/docs/pitfalls.md b/docs/pitfalls.md
+|index 0fd5ea1cc..de388eae2 100644
+|--- a/docs/pitfalls.md
+|+++ b/docs/pitfalls.md
+--------------------------
+File to patch: 
+Skip this patch? [y] 
+1 out of 1 hunk ignored
+B03: OLD patch failed
+== B03 no tests ran in 0.68s
