@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    r1
+    the engine starts whatever path is staged
+    test rt_loop::tests::a_start_drained_on_a_stall_tick_is_refused_and_the_next_one_runs ... FAILED
+    FAILED tests/test_rtclient_e2e.py::test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never_resumes
+missed: []

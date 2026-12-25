@@ -1,0 +1,492 @@
+   Compiling serde_core v1.0.230
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling serde_json v1.0.157
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.27s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/cb90bfabcccaf5b8/out/sp2_core-cb90bfabcccaf5b8)
+
+running 124 tests
+test clock::tests::device_reboot_rebases_uplink ... ok
+test clock::tests::theta_is_unknown_until_the_first_sample ... ok
+test clock::tests::symmetric_latency_recovers_exact_offset ... ok
+test engine::crank_check::tests::a_step_never_ends_at_a_speed_that_leaves_the_reach_in_the_longest_frame ... ok
+test engine::crank_check::tests::a_filter_off_its_region_comes_back ... ok
+test engine::crank_check::tests::a_filter_seated_anew_starts_from_rest_there ... ok
+test engine::crank_check::tests::the_plan_from_before_a_region_is_not_followed_in_it ... ok
+test engine::crank_check::tests::a_late_frame_at_nearly_the_whole_speed_is_not_cut ... ok
+test engine::crank_check::tests::with_no_stop_within_the_budget_the_gentlest_one_is_taken ... ok
+test engine::crank_check::tests::with_no_stop_within_the_budget_the_straight_one_is_taken_in_a_region ... ok
+test engine::gyro::tests::a_frozen_stream_never_alarms_on_what_it_last_said ... ok
+test engine::gyro::tests::a_gap_just_under_the_limit_is_not_a_gap ... ok
+test engine::gyro::tests::a_gap_over_the_limit_blinds_until_a_whole_clean_window_has_passed ... ok
+test engine::gyro::tests::a_residual_over_the_threshold_alarms_when_the_window_is_whole_and_not_before ... ok
+test engine::crank_check::tests::the_cranks_get_the_whole_budget_and_the_whole_speed ... ok
+test engine::gyro::tests::a_residual_under_the_threshold_never_alarms ... ok
+test engine::gyro::tests::bit_identical_samples_blind_it_at_the_third ... ok
+test engine::gyro::tests::the_encoders_rotation_is_taken_out_of_the_gyros ... ok
+test engine::gyro::tests::the_status_codes_name_each_state_once ... ok
+test engine::modes::tests::a_step_from_rest_takes_the_whole_budget_of_its_stream ... ok
+test engine::modes::tests::a_stop_that_ends_inside_a_step_ends_at_the_target ... ok
+test engine::modes::tests::an_axis_leaving_its_target_slows_down ... ok
+test engine::modes::tests::an_axis_without_a_target_goes_on_and_dust_at_the_target_does_not ... ok
+test engine::gyro::tests::a_still_gyro_at_the_constant_bias_has_no_residual ... ok
+test engine::modes::tests::stops_that_owe_more_than_the_budget_get_the_budget ... ok
+test engine::modes::tests::the_fastest_way_in_is_the_one_that_can_still_stop ... ok
+test engine::modes::tests::the_stop_an_axis_owes_ends_at_its_target_or_in_one_step ... ok
+test engine::modes::tests::trajectory_store_interpolates_and_completes ... ok
+test engine::modes::tests::load_only_copies_and_refuses_a_plan_without_its_solve ... ok
+test engine::region::tests::a_tilt_past_the_cap_is_measured_with_the_way_it_moves_the_plate ... ok
+test engine::region::tests::no_crank_turns_more_than_the_gains_anywhere_in_the_cone ... ok
+test engine::region::tests::the_gains_are_those_of_the_whole_cone_or_none ... ok
+test engine::region::tests::the_kinematics_are_asked_for_the_pose_of_the_coordinates ... ok
+test engine::region::tests::the_lean_is_the_normals_angle_whichever_way_it_tilts ... ok
+test engine::region::tests::what_is_no_cone_is_no_region ... ok
+test engine::tick::tests::brake_tests::a_brake_at_a_wide_spacing_window_plans_at_the_spacing_ratio_cap ... ok
+test engine::tick::tests::brake_tests::a_non_finite_link_time_resets_the_raw_velocity_tracker_before_abandoning ... ok
+test engine::tick::tests::brake_tests::a_non_finite_tick_resets_the_raw_velocity_tracker ... ok
+test engine::tick::tests::brake_tests::a_relabel_resets_the_raw_velocity_tracker ... ok
+test engine::tick::tests::brake_tests::an_emergency_stop_resets_the_raw_velocity_tracker ... ok
+test engine::tick::tests::brake_tests::brake_end_holds_the_final_crank_bits ... ok
+test engine::tick::tests::brake_tests::brake_past_the_fk_edge_keeps_commanding_the_brake_curve ... ok
+test engine::tick::tests::brake_tests::brake_velocity_from_a_jumped_reading_is_clamped ... ok
+test engine::tick::tests::clocks::the_gyro_alarms_clock_takes_the_link_clocks_rise_and_rebase ... ok
+test engine::tick::tests::during_brake::a_pose_stream_during_crank_brake_is_refused ... ok
+test engine::tick::tests::during_brake::a_second_hold_during_crank_brake_reenters_the_brake ... ok
+test engine::tick::tests::during_brake::a_trajectory_start_during_the_brake_tail_is_refused ... ok
+test engine::tick::tests::starts_a::a_trajectory_must_start_at_the_commanded_cranks ... ok
+test engine::tick::tests::starts_a::a_trajectory_must_start_at_the_sent_cranks_when_the_trim_is_live ... ok
+test engine::tick::tests::starts_a::a_trajectory_starting_at_the_held_crank_pose_is_accepted_without_a_seeded_pose ... ok
+test engine::tick::tests::starts_a::pose_targets_are_refused_while_the_held_crank_has_no_pose ... ok
+test engine::tick::tests::starts_a::trajectories_are_refused_from_held_crank_without_pose_on_a_far_first_point ... ok
+test engine::tick::tests::starts_b::a_pose_stream_mid_trajectory_is_refused_until_rest ... ok
+test engine::tick::tests::starts_b::a_trajectory_may_start_while_the_trim_is_mid_ramp ... ok
+test engine::tick::tests::starts_b::a_trajectory_start_from_moving_cranks_is_refused_on_velocity_alone ... ok
+test engine::tick::tests::starts_b::a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks ... ok
+test engine::tick::tests::starts_b::trim_drop_in_crank_hold_keeps_the_sent_command ... ok
+test engine::crank_check::tests::the_stop_a_step_in_a_region_leaves_is_the_straight_one ... ok
+test engine::tick::tests::trimdrop_b::a_hold_reentering_right_after_a_trim_drop_brake_does_not_step ... ok
+test engine::tick::tests::trimdrop_b::a_region_is_not_taken_with_corners_ahead ... ok
+test engine::tick::tests::trimdrop_b::a_trim_drop_during_crank_brake_folds_into_q0_and_keeps_the_raw_velocity ... ok
+test engine::tick::tests::trimdrop_b::a_trim_drop_in_hold_past_the_fk_edge_reseats_to_crank_hold_without_a_pose ... ok
+test engine::tick::tests::trimdrop_b::a_trim_drop_in_pose_stream_reseats_the_filter_at_the_sent_pose ... ok
+test engine::tick::tests::trimdrop_b::the_filter_is_seated_in_the_coordinates_of_its_region ... ok
+test engine::tick::tests::trimdrop_b::the_filter_s_steps_are_checked_in_the_coordinates_of_its_region ... ok
+test engine::trim::tests::a_freeze_holds_the_trim_where_it_is ... ok
+test engine::trim::tests::the_frame_is_where_the_ramp_ends_not_where_it_has_got_to ... ok
+test engine::trim::tests::with_no_trim_the_frame_is_the_reads ... ok
+test engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it ... ok
+test engine::tube::age_tests::the_age_of_the_aim_counts_from_when_its_vertex_was_received ... ok
+test engine::tube::region_tests::a_filter_free_in_the_region_stays_free ... ok
+test engine::tube::region_tests::a_stream_that_starts_outside_the_region_is_not_free_in_it ... ok
+test engine::tube::region_tests::the_chain_out_of_the_region_starts_on_the_cone ... ok
+test engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region ... ok
+test engine::tube::region_tests::the_straight_stop_ends_where_it_was_planned_at_every_spacing ... ok
+test engine::tube::tests::a_later_branch_is_not_taken_at_a_speed_the_filter_cannot_shed_for_it ... ok
+test engine::tube::tests::stops_are_payable_together_up_to_the_budget ... ok
+test engine::tube::tests::targets_dropped_for_want_of_room_are_counted ... ok
+test imu::tests::a_line_that_is_not_a_whole_sample_is_nothing ... ok
+test imu::tests::a_sample_line_is_its_gyro_counts_and_the_esp_clock ... ok
+test imu::tests::the_esps_restart_lines_say_its_ranges_are_gone ... ok
+test imu::tests::the_range_answer_names_the_gyro_full_scale ... ok
+test kin::rot::tests::rpy_roundtrip ... ok
+test kin::rot::tests::solve_6x6_identity_and_general ... ok
+test linkclock::tests::a_nan_reading_is_nan_with_progress_too ... ok
+test linkclock::tests::a_silent_world_releases_the_cap_after_emu_hang ... ok
+test linkclock::tests::a_starved_world_caps_link_time_at_world_plus_ahead ... ok
+test linkclock::tests::a_world_ahead_of_the_line_does_not_pull_link_time_forward ... ok
+test linkclock::tests::a_world_behind_for_hold_max_releases_the_cap ... ok
+test linkclock::tests::no_progress_is_the_segment_line ... ok
+test linkclock::tests::scale_applies_to_the_line ... ok
+test linkclock::tests::the_bounds_are_inclusive_of_the_hold ... ok
+test safety::accel::tests::a_frame_over_one_tick_is_refused_after_a_late_tick ... ok
+test safety::accel::tests::a_frame_within_one_tick_is_sent_after_a_late_tick ... ok
+test safety::accel::tests::accel_guard_passes_clean_and_trips_above_limit ... ok
+test safety::accel::tests::an_enable_frame_more_than_the_enable_gap_from_the_reads_is_refused ... ok
+test safety::accel::tests::the_limit_is_one_tick_for_any_span_of_one_tick_or_less ... ok
+test safety::level::tests::ramp_converges_smoothly_within_accel_cap ... ok
+test safety::turnjump::tests::a_driven_step_across_lost_status_is_motion_when_the_crank_could_make_it ... ok
+test safety::turnjump::tests::a_half_turn_under_drive_is_a_relabel_however_long_the_gap ... ok
+test safety::turnjump::tests::a_repeated_stamp_is_no_going_back_so_it_does_not_reopen_the_settle ... ok
+test safety::turnjump::tests::a_stamp_that_went_back_opens_a_new_settle ... ok
+test safety::turnjump::tests::a_turn_one_status_after_a_gap_is_a_relabel_though_the_crank_could_move_it ... ok
+test safety::turnjump::tests::a_wrapped_sequence_number_is_no_loss_and_a_skip_across_the_wrap_is ... ok
+test safety::turnjump::tests::lost_status_excuses_only_what_the_crank_could_have_moved ... ok
+test safety::turnjump::tests::the_drives_of_the_previous_frame_count_as_driven ... ok
+test safety::turnjump::tests::the_first_read_of_a_session_opens_the_settle_too ... ok
+test safety::turnjump::tests::the_same_step_after_the_settle_is_motion_when_the_crank_could_make_it ... ok
+test safety::turnjump::tests::v_max_is_the_shared_f5_ceiling_through_the_gearbox ... ok
+test tag_grid::tests::a_crank_at_the_greatest_speed_is_no_jump_at_any_spacing ... ok
+test tag_grid::tests::a_g_is_the_firmwares_derivation ... ok
+test tag_grid::tests::the_cap_is_the_budget_over_the_boards_factor ... ok
+test tag_grid::tests::the_guard_is_the_firmwares ... ok
+test tag_grid::tests::the_window_at_800_hz_is_half_a_period_to_the_longest_span ... ok
+test tests::constants_match_platform_topology ... ok
+test wire::framing::tests::cobs_roundtrip_edge_cases ... ok
+test wire::framing::tests::crc16_standard_check_value ... ok
+test wire::framing::tests::crc32_standard_check_value ... ok
+test wire::msg::tests::config_crc_matches_the_golden_frame ... ok
+test wire::tests::an_overrun_without_a_delimiter_is_counted_and_cleared ... ok
+test wire::tests::back_to_back_delimiters_before_a_frame_are_not_bad_frames ... ok
+test engine::tick::tests::trimdrop_b::a_dropped_trim_is_back_after_the_motion_that_leaves_the_edge ... ok
+test engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way ... ok
+test engine::crank_check::tests::the_tick_after_a_stop_reads_within_the_budget ... ok
+
+test result: ok. 124 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.72s
+
+     Running tests/accel_golden.rs (rtcore/target/debug/build/sp2-core/1711d7d9e197dcd2/out/accel_golden-1711d7d9e197dcd2)
+
+running 1 test
+test accel_guard_matches_the_shared_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/command_age.rs (rtcore/target/debug/build/sp2-core/dfac1bf22bf41106/out/command_age-dfac1bf22bf41106)
+
+running 3 tests
+test a_machine_off_and_on_again_holds_no_expired_stream ... ok
+test the_followed_commands_age_counts_on_past_the_streams_ttl_until_another_command ... ok
+test a_balance_follows_the_newest_command_in_its_cone_and_an_older_one_only_off_it ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s
+
+     Running tests/cone_ball.rs (rtcore/target/debug/build/sp2-core/2da2087a1b59fa98/out/cone_ball-2da2087a1b59fa98)
+
+running 4 tests
+test the_stream_that_once_left_the_ball_stays_in_it ... ok
+test eight_edge_patterns_stay_in_the_ball ... ok
+test targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball ... ok
+test targets_that_jump_anywhere_in_the_cone_stay_in_the_ball ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 41.53s
+
+     Running tests/crank_lash_golden.rs (rtcore/target/debug/build/sp2-core/17e73a437d2051c9/out/crank_lash_golden-17e73a437d2051c9)
+
+running 1 test
+test crank_lash_match_the_shared_golden ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/enable_continuity.rs (rtcore/target/debug/build/sp2-core/7de1019a7d2a1e80/out/enable_continuity-7de1019a7d2a1e80)
+
+running 3 tests
+test a_resting_plate_across_on_reads_nothing_near_the_guard ... ok
+test reads_creeping_across_on_the_python_runners_step_is_not_in_the_engine ... ok
+test creep_that_stops_at_any_tick_after_on_is_bridged ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/engine_link_time.rs (rtcore/target/debug/build/sp2-core/29fe7fd4b486895a/out/engine_link_time-29fe7fd4b486895a)
+
+running 11 tests
+test a_nan_protocol_time_under_a_readable_link_clock_trips_and_latches ... ok
+test a_link_time_that_reads_again_drives_on_with_no_trip ... ok
+test a_measured_pose_is_sampled_at_link_time_and_sent_under_the_tag ... ok
+test a_non_finite_link_time_is_not_a_tick ... ok
+test a_host_stall_is_a_gap_in_link_time ... ok
+test a_streams_ttl_counts_link_time ... ok
+test the_guards_read_protocol_time_while_link_time_holds_and_jitters ... ok
+test the_jump_limit_does_not_grow_with_a_gap_in_link_time ... ok
+test a_tag_spacing_outside_the_window_is_counted_once_per_step ... ok
+test tags_anywhere_in_the_loops_window_are_no_spacing_violation_and_the_stream_stops_at_its_target ... ok
+test a_swing_on_jittered_tags_is_no_accel_trip ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.86s
+
+     Running tests/engine_zero_alloc.rs (rtcore/target/debug/build/sp2-core/2fd1717136edb754/out/engine_zero_alloc-2fd1717136edb754)
+
+running 7 tests
+test hot_path_80000_ticks_with_lash_trim_and_lost_pose_zero_alloc ... ok
+test halting_holds_the_trip_until_the_next_driven_tick_and_link_drop_invariants ... ok
+test pose_stream_120hz_staircase_tracks_smoothly_without_tripping_accel_guard ... ok
+test non_finite_commands_and_ticks_are_rejected_without_panic ... ok
+test qok_fault_resyncs_and_drops_stale_stream_on_recovery ... ok
+test stop_freezes_a_moving_trim_with_bounded_deceleration ... ok
+test trim_freeze_on_stop_unfreeze_on_motion_and_offline_cal_zero ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+
+     Running tests/freeze_trim.rs (rtcore/target/debug/build/sp2-core/859127c897e42141/out/freeze_trim-859127c897e42141)
+
+running 3 tests
+test a_stop_freeze_suppresses_a_trim_drop ... ok
+test freeze_trim_freezes_the_trim_and_answers_true ... ok
+test a_hold_does_not_thaw_a_frozen_trim ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fw_cfg_build.rs (rtcore/target/debug/build/sp2-core/6868f6918c620340/out/fw_cfg_build-6868f6918c620340)
+
+running 1 test
+test build_rs::tests::a_float_for_an_integer_constant_is_an_error_naming_header_name_and_value ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/gyro_alarm.rs (rtcore/target/debug/build/sp2-core/92af5b82ab7dea41/out/gyro_alarm-92af5b82ab7dea41)
+
+running 11 tests
+test a_machine_that_is_not_driven_is_idle_and_compares_nothing ... ok
+test a_gyro_range_nobody_confirmed_blinds_it_and_says_so ... ok
+test a_blind_that_outlasts_a_gap_and_its_refill_is_told_once_with_its_cause_and_start ... ok
+test a_still_plate_is_watched_after_one_whole_window_and_does_not_alarm ... ok
+test a_gyro_that_goes_silent_blinds_it_and_it_must_refill_when_it_returns ... ok
+test a_step_of_the_plates_frame_refills_the_window_and_a_drift_does_not ... ok
+test encoder_reads_that_stop_blind_it ... ok
+test a_second_blind_after_watching_is_told_again ... ok
+test leaving_the_driven_state_forgets_the_window ... ok
+test one_gap_and_the_refill_after_it_are_not_told ... ok
+test the_esp_restarting_takes_the_confirmed_range_back ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/gyro_constants.rs (rtcore/target/debug/build/sp2-core/c2555c111ffeba11/out/gyro_constants-c2555c111ffeba11)
+
+running 3 tests
+test the_range_line_the_daemon_sends_is_the_hosts_range ... ok
+test the_bias_and_the_gains_are_the_fit ... ok
+test the_rule_is_the_one_the_measurement_recommended ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/gyro_engine.rs (rtcore/target/debug/build/sp2-core/b5815d0bc1fcfd9b/out/gyro_engine-b5815d0bc1fcfd9b)
+
+running 5 tests
+test a_gyro_range_nobody_confirmed_does_not_trip_the_engine_and_the_state_says_why ... ok
+test a_still_plate_on_still_cranks_is_watched_after_a_window_and_the_engine_does_not_trip ... ok
+test a_plate_that_turns_on_standing_cranks_trips_the_engine_and_stops_the_board ... ok
+test a_step_of_the_zero_error_while_driven_refills_the_window_and_does_not_trip ... ok
+test the_alarm_is_given_the_trims_target_not_the_trim_reached ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/host_stall_reseat.rs (rtcore/target/debug/build/sp2-core/a642e7637501ee3c/out/host_stall_reseat-a642e7637501ee3c)
+
+running 20 tests
+test a_late_tick_does_not_admit_a_jump_the_nominal_limit_refuses ... ok
+test a_gap_of_exactly_the_threshold_is_a_stall_and_just_under_is_not ... ok
+test a_late_tick_sends_a_jump_within_the_nominal_limit ... ok
+test a_gap_just_under_the_stall_threshold_is_judged_by_the_jump_limit ... ok
+test a_fresh_sample_on_the_stall_tick_is_re_seated_not_extrapolated ... ok
+test a_non_finite_clock_on_an_idle_engine_trips_and_keeps_the_drives_on ... ok
+test a_link_drop_after_a_stall_holds_the_last_sample ... ok
+test a_non_finite_clock_during_a_trip_keeps_the_first_cause ... ok
+test a_non_finite_tick_halts_on_a_clock_fault_and_holds_the_last_command ... ok
+test a_non_finite_tick_is_not_observed ... ok
+test a_link_time_nan_mid_trajectory_abandons_it_with_no_trip ... ok
+test a_short_stall_keeps_the_trajectory ... ok
+test a_stall_counts_the_motion_it_abandons_and_none_in_a_hold ... ok
+test a_stall_during_a_trip_halt_reseats_on_release ... ok
+test a_stall_during_an_emergency_stop_reseats_on_release ... ok
+test an_idle_stall_discards_a_loaded_trajectory ... ok
+test an_unsolvable_sample_on_a_stall_holds_without_extrapolation ... ok
+test stall_with_a_link_drop_does_not_reverse ... ok
+test stall_on_a_live_link_reseats_to_the_last_sample ... ok
+test four_link_time_nans_mid_trajectory_abandon_it_with_no_trip ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/pose_filter_brake.rs (rtcore/target/debug/build/sp2-core/a2314b03858adcb9/out/pose_filter_brake-a2314b03858adcb9)
+
+running 2 tests
+test hold_during_a_trajectory_brakes_without_tripping ... ok
+test stop_during_a_trajectory_brakes_without_tripping ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/pose_filter_coordinated.rs (rtcore/target/debug/build/sp2-core/997dd0444d71c043/out/pose_filter_coordinated-997dd0444d71c043)
+
+running 4 tests
+test one_axis_alone_moves_as_it_did_on_its_own ... ok
+test a_target_moving_along_the_segment_is_followed_inside_the_error_ball ... ok
+test a_step_to_a_far_pose_follows_its_segment_inside_the_error_ball ... ok
+test the_coordinated_streams_never_trip_the_guard_or_leave_a_step_unproven ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests/pose_filter_cranks.rs (rtcore/target/debug/build/sp2-core/829fee18b00da83d/out/pose_filter_cranks-829fee18b00da83d)
+
+running 9 tests
+test a_step_whose_stop_was_not_verified_leaves_no_plan_to_keep ... ok
+test a_tick_whose_work_runs_out_takes_the_plans_step_and_stays_under_the_guard ... ok
+test a_stream_into_a_steep_pose_stays_under_the_guard_where_fixed_gains_trip ... ok
+test a_brake_from_any_tick_of_the_edge_approach_stops_under_the_guard ... ok
+test an_approach_to_the_edge_of_the_reach_never_loses_its_stop_plan ... ok
+test where_the_budget_holds_the_check_changes_nothing ... ok
+test an_approach_to_the_certified_margin_at_changing_spacings_never_trips ... ok
+test the_filter_stops_short_of_the_edge_by_less_than_the_certified_margin ... ok
+test an_approach_to_the_edge_at_every_steady_spacing_of_the_window_never_trips ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.39s
+
+     Running tests/pose_filter_edges.rs (rtcore/target/debug/build/sp2-core/d436d6d71c95ed0f/out/pose_filter_edges-d436d6d71c95ed0f)
+
+running 5 tests
+test hold_during_pose_stream_brakes_smoothly_without_tripping ... ok
+test fast_step_and_wave_converge_with_zero_overshoot_and_zero_trips ... ok
+test six_dof_combo_200hz_staircase_never_trips_accel_guard ... ok
+test a_rest_farther_from_the_edge_than_a_step_does_not_trip_the_guard_toward_a_target_across_it ... ok
+test an_unreachable_target_winds_nothing_up ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.12s
+
+     Running tests/pose_filter_overshoot.rs (rtcore/target/debug/build/sp2-core/c68239169e075f2c/out/pose_filter_overshoot-c68239169e075f2c)
+
+running 7 tests
+test a_stream_that_keeps_moving_its_target_never_passes_the_last_one_when_it_stops ... ok
+test a_target_jumped_nearer_than_the_fastest_stop_counts_as_a_shortfall ... ok
+test a_brake_started_at_any_tick_of_the_approach_never_passes_the_target ... ok
+test the_filter_counts_each_step_outside_its_declared_window ... ok
+test a_multi_axis_approach_never_passes_its_target ... ok
+test an_axis_that_starts_during_another_axes_stop_does_not_take_its_deceleration ... ok
+test a_spacing_that_changes_within_the_declared_window_during_a_stop_does_not_pass_the_target ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 25.43s
+
+     Running tests/region_ends.rs (rtcore/target/debug/build/sp2-core/27910e37582f810e/out/region_ends-27910e37582f810e)
+
+running 4 tests
+test a_stream_that_starts_during_the_brake_goes_on_from_its_speed ... ok
+test a_region_ended_in_motion_leaves_the_chain ... ok
+test a_balance_goes_on_in_its_cone_after_a_pause ... ok
+test a_region_does_not_outlive_its_stream ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.52s
+
+     Running tests/safety_and_wire_edges.rs (rtcore/target/debug/build/sp2-core/4c6fdab0f8021b53/out/safety_and_wire_edges-4c6fdab0f8021b53)
+
+running 9 tests
+test accel_guard_rejects_nan_timestamp_without_blinding ... ok
+test check_jump_handles_low_and_non_finite_rates_without_panic ... ok
+test fan_level_refusal_names_the_level_like_the_python_wire ... ok
+test clock_model_ignores_non_finite_samples_and_pings ... ok
+test wire_config_rejects_invalid_q_ref_mask ... ok
+test level_ramp_settle_and_switch_ignore_non_finite_dt_or_rate ... ok
+test wire_encode_rejects_timestamp_and_f32_overflow ... ok
+test wire_status_pings_back_mask_and_utf8_truncation ... ok
+test wire_health_all_ten_additive_tail_lengths_roundtrip ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tag_grid_qpaths.rs (rtcore/target/debug/build/sp2-core/624d9aa8c6d6a5ae/out/tag_grid_qpaths-624d9aa8c6d6a5ae)
+
+running 5 tests
+test a_steady_spacing_reads_the_whole_budget ... ok
+test the_first_step_after_a_held_stretch_reads_within_the_budget ... ok
+test the_budget_binds_where_the_spacing_grows ... ok
+test a_step_never_reads_over_the_budget_at_any_spacing_change ... ok
+test a_brake_never_reads_over_the_budget_at_any_spacing_change ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/tick_time_split_parity.rs (rtcore/target/debug/build/sp2-core/fec0b377a23875eb/out/tick_time_split_parity-fec0b377a23875eb)
+
+running 1 test
+test with_link_time_equal_to_tick_time_the_engine_gives_what_it_gave_before ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/trajectory_reach.rs (rtcore/target/debug/build/sp2-core/ecd8f8920b14088e/out/trajectory_reach-ecd8f8920b14088e)
+
+running 7 tests
+test a_non_finite_sample_is_left_to_the_store_to_refuse ... ok
+test a_reachable_trajectory_is_not_refused ... ok
+test an_unreachable_last_sample_is_named ... ok
+test the_far_pose_is_outside_the_toy_rig_reach ... ok
+test a_spline_that_leaves_reach_between_reachable_samples_is_refused ... ok
+test a_spline_that_stays_in_reach_is_not_refused ... ok
+test the_first_unreachable_sample_is_named ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/trajectory_reading.rs (rtcore/target/debug/build/sp2-core/a159113adf33f77a/out/trajectory_reading-a159113adf33f77a)
+
+running 6 tests
+test a_75_s_plan_reads_the_plans_own_acceleration_at_the_tick_spacing ... ok
+test a_short_plan_reads_the_plans_own_acceleration_at_every_tag_spacing ... ok
+test a_120_s_plan_reads_the_plans_own_acceleration_at_the_tick_spacing ... ok
+test the_curve_stays_inside_the_plans_envelope ... ok
+test a_plan_with_acceleration_at_its_ends_is_not_given_a_velocity_step_by_the_curve ... ok
+test a_minimum_jerk_move_reads_its_own_acceleration_at_every_tag_spacing_and_stored_spacing ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+
+     Running tests/trim_ramp.rs (rtcore/target/debug/build/sp2-core/f1efc4e89f0cbca1/out/trim_ramp-f1efc4e89f0cbca1)
+
+running 5 tests
+test a_gap_moves_the_trim_and_the_switch_as_the_longest_tick_does ... ok
+test the_trim_and_the_switch_go_on_by_the_time_that_passed ... ok
+test the_ramp_does_not_pass_a_target_that_stays ... ok
+test the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps ... ok
+test a_trim_that_moves_under_a_balance_stays_in_its_share ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.30s
+
+     Running tests/tube_follow.rs (rtcore/target/debug/build/sp2-core/980466baa442f4f1/out/tube_follow-980466baa442f4f1)
+
+running 9 tests
+test a_chord_is_not_taken_while_the_filter_carries_speed_across_it ... ok
+test a_straight_stream_is_aimed_at_its_latest_target ... ok
+test a_brake_on_a_stale_stream_stays_on_the_chord ... ok
+test corner_streams_stay_inside_the_ball ... ok
+test the_corners_are_sharp_enough_to_leave_the_ball_without_the_tube ... ok
+test the_tube_counts_ticks_outside_and_tells_each_excursion_once ... ok
+test the_engine_follows_a_corner_inside_the_tube ... ok
+test a_reversal_of_all_axes_stays_on_the_certified_line_without_a_stall ... ok
+test a_stream_that_reverses_on_its_own_line_is_followed_without_a_stall ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.61s
+
+     Running tests/tube_region.rs (rtcore/target/debug/build/sp2-core/87a1217aa35e6942/out/tube_region-87a1217aa35e6942)
+
+running 7 tests
+test a_balance_enters_and_leaves_its_region_without_a_jump ... ok
+test the_region_s_distance_bounds_the_distance_to_a_certified_pose ... ok
+test the_tube_counts_against_the_region_while_it_is_in_force ... ok
+test a_brake_of_a_balance_stays_on_the_cone ... ok
+test the_whole_cone_is_swept_and_stopped_within_the_budget_at_every_spacing ... ok
+test a_real_balance_stream_is_followed_without_falling_behind ... ok
+test a_stream_that_takes_over_in_motion_stays_within_the_budget_off_the_cone ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.10s
+
+     Running tests/turn_relabel_trip.rs (rtcore/target/debug/build/sp2-core/906bcfea04cccf19/out/turn_relabel_trip-906bcfea04cccf19)
+
+running 11 tests
+test a_step_across_lost_status_under_drive_is_motion_when_the_crank_could_make_it ... ok
+test a_relabel_on_the_first_on_frame_after_a_trip_is_a_new_trip_before_the_host_clears_it ... ok
+test a_relabel_while_an_earlier_trip_holds_the_drives_off_is_no_new_trip ... ok
+test a_half_turn_on_the_first_on_frame_after_off_trips_and_the_drives_run_once_the_board_is_off_and_on_again ... ok
+test a_whole_turn_read_step_under_drive_trips_and_stops_the_drives ... ok
+test an_estop_tick_alone_trips_nothing_and_a_relabel_after_it_trips_once ... ok
+test an_estop_tick_that_reads_a_relabel_is_the_trip_and_the_first_cause_latches ... ok
+test a_step_the_crank_could_make_across_lost_status_is_not_counted ... ok
+test the_same_step_with_the_drives_off_trips_nothing ... ok
+test two_frames_drained_in_one_tick_are_judged_in_arrival_order ... ok
+test every_relabel_is_counted_per_leg_with_the_drives_off_and_on_and_the_count_stays ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/wire_golden.rs (rtcore/target/debug/build/sp2-core/6f7d73239a20344f/out/wire_golden-6f7d73239a20344f)
+
+running 6 tests
+test golden_crc16_vectors ... ok
+test a_frame_type_this_host_does_not_know_costs_that_frame_alone ... ok
+test a_follow_diagnosis_that_cannot_be_is_dropped ... ok
+test golden_cobs_vectors ... ok
+test golden_frames_cover_every_wiremsg_variant_and_power_action ... ok
+test golden_frames_byte_for_byte ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/wire_tag_time.rs (rtcore/target/debug/build/sp2-core/ea310d8264135f27/out/wire_tag_time-ea310d8264135f27)
+
+running 2 tests
+test a_time_the_wire_refuses_is_returned_as_it_is ... ok
+test tag_time_is_the_time_the_wire_reads_back ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests sp2_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
