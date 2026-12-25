@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+drag0.half 63.9478063583374
+drag_sd.double 109.81258606910706
+drag_sd.half 144.9553575515747
+gain_sd.double 180.69318652153015
+gain_sd.half 218.3664629459381
+level0.double 260.7857985496521
