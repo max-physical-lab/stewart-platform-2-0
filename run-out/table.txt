@@ -1,0 +1,72 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[lint] 1/1 est. ~3 min (p90 3 min, 1 runs on unknown, rough)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (1 s)
+lint: complexity ok (2 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (1 s)
+lint: regression ok (1 s)
+lint: step-trailer ok (1 s)
+lint: suppression ok (3 s)
+lint: regen ok (3 s)
+lint: imports ok (2 s)
+lint: depcruise ok (2 s)
+lint: depcruise-agent ok (1 s)
+lint: strict-js ok (6 s)
+lint: tsc ok (6 s)
+lint: knip ok (2 s)
+lint: eslint ok (3 s)
+lint: lizard ok (0 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 575B  cpu 25s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 575B  cpu 2s  silent, idle  (idle 30s)
+[lint] 1/1 sh tools/lint.sh  90s  out 575B  cpu 25s  silent, busy  (idle 0s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 207 listed paths unchanged since their pass, not checked
+strict: tests/test_balancer.py is listed but not strict-clean (1):
+  172: Type of "append" is partially unknown (reportUnknownMemberType)
+strict: 207 listed paths, 7 of 38 candidates checked (failed)
+lint: basedpyright FAILED (49 s)
+lint: vulture ok (11 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............................................F........................... [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 62%]
+........................................................................ [ 82%]
+............................................................             [100%]
+=================================== FAILURES ===================================
+______________________ test_private_reaches_only_go_down _______________________
+
+    def test_private_reaches_only_go_down():
+        counts = _counts()
+        more = {
+            f"{f}:{','.join(map(str, lines))}": f"{len(lines)} reaches, allowed {ALLOWED.get(f, 0)}"
+            for f, lines in counts.items()
+            if len(lines) > ALLOWED.get(f, 0)
+        }
+        less = {f: (len(counts.get(f, [])), n) for f, n in ALLOWED.items() if len(counts.get(f, [])) < n}
+>       assert not more, (
+            f"new private-name reach from a test (call the public surface, or make the name public in its module; do not raise ALLOWED): {more}"
+        )
+E       AssertionError: new private-name reach from a test (call the public surface, or make the name public in its module; do not raise ALLOWED): {'tests/test_ballfilter.py:294,294,294': '3 reaches, allowed 0'}
+E       assert not {'tests/test_ballfilter.py:294,294,294': '3 reaches, allowed 0'}
+
+tests/test_private_reach_ratchet.py:131: AssertionError
+============================ missing build products ============================
+/tmp/tmp.ZffQBAVuAO/no-assets lacks rig.json, stewart.xml, motion_space.json, servo.json: run `npm run bootstrap` (takes a built copy) or `npm run assets` (builds) first: the failures above may be from this alone
+=========================== short test summary info ============================
+FAILED tests/test_private_reach_ratchet.py::test_private_reaches_only_go_down
+1 failed, 347 passed in 38.52s
+lint: rules FAILED (41 s)
+lint: write-guard ok (9 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (4 s)
+lint: failed: basedpyright rules
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 99s  (01-sh-tools-lint-sh.log)
+rc=1
