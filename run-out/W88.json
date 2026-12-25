@@ -1,0 +1,1 @@
+{"id": "W88", "rc": 1, "secs": 8.1, "n": 31, "red": ["tests/test_stop_never_lost.py::test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told_stop"], "again": ["tests/test_stop_never_lost.py::test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told_stop"]}

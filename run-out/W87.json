@@ -1,0 +1,1 @@
+{"id": "W87", "rc": 1, "secs": 22.4, "n": 71, "red": ["tests/test_move_end_verdict.py::test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared[fault]"], "again": ["tests/test_move_end_verdict.py::test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared[fault]"]}

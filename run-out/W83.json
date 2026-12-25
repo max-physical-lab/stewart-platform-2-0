@@ -1,0 +1,1 @@
+{"id": "W83", "rc": 1, "secs": 12.5, "n": 49, "red": ["tests/test_cal_sync.py::test_no_drive_is_enabled_on_a_calibration_that_is_still_on_its_way"], "again": ["tests/test_cal_sync.py::test_no_drive_is_enabled_on_a_calibration_that_is_still_on_its_way"]}
