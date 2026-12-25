@@ -97,6 +97,50 @@ class _Awaited(Answer):
         return super().wait()
 
 
+def test_a_wave_whose_zeros_answer_is_held_keeps_its_command_on_the_path():
+    """#1998: while the loop waits for one `set_cal_zero` answer no pose went out, the daemon braked the plate, and the script's clock
+    had run on by the wait: the next target lay far along the wave, and the straight command to it left the certified path. From the
+    wire: every straight command between two sent targets stays within the certificate's ball of the whole path."""
+    from host.rules.scriptmath import Script
+    from host.session.scriptrun import AtHome, ScriptRun
+    from space.error import ERR
+
+    runner, daemon, _rows = _runner(Answer(), Answer(LATE), Answer())
+    now = [0.0]
+    runner.clock = SimpleNamespace(now=lambda: now[0])
+    wave = Script(
+        "wave held",
+        lambda t: np.array([15.0 * np.sin(np.pi * t), 0.0, 0.0, 4.0 * np.cos(np.pi * t), 0.0, 0.0]),
+        8.0,
+    )
+    started(runner, ScriptRun("wave held", AtHome(np.zeros(6)), 0.0, script=wave))
+
+    def passes_until(end: float) -> None:
+        while now[0] < end - 1e-9:
+            now[0] = min(end, now[0] + 0.005)
+            runner.orders.step()
+
+    passes_until(2.5)
+    runner.host.cal = np.full(6, NEW)
+    runner.orders.step()  # (the zeros go out; their answer is the late one)
+    now[0] += 0.9  # (the loop is held waiting for that answer: no pose goes out)
+    passes_until(now[0] + 0.5)
+    sent = [np.asarray(p, float) for p in daemon.of("target")]
+    assert len(sent) > 100  # (the premise: the wave was streamed before and after the wait)
+    path = np.array([wave.trajectory(t) for t in np.arange(0.0, 8.0, 0.002)])
+    e, rho = float(ERR["e"]), float(ERR["rho"])
+
+    def off(p: np.ndarray) -> float:
+        d = path - p
+        return float((np.linalg.norm(d[:, :3], axis=1) + rho * np.radians(np.linalg.norm(d[:, 3:], axis=1))).min())
+
+    worst = 0.0
+    for a, b in zip(sent, sent[1:], strict=False):
+        for f in np.linspace(0.0, 1.0, 11):
+            worst = max(worst, off(a + (b - a) * f))
+    assert worst <= e, f"the commanded pose left the path by {worst:.2f} mm (the ball is {e} mm)"
+
+
 @pytest.mark.parametrize("error", [LATE, FULL], ids=["timed out", "queue full"])
 @pytest.mark.parametrize(
     ("mode", "begins"),
