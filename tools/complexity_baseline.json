@@ -83,10 +83,6 @@
   "cc": 26,
   "stmts": 0
  },
- "host/shadow/engine.py::Shadow.feed": {
-  "cc": 21,
-  "stmts": 0
- },
  "host/world/dstream.py::stream": {
   "cc": 24,
   "stmts": 0
