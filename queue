@@ -904,6 +904,7 @@ pb-H6-tennis cmd cloud/push-before pb-H6-tennis export SP2_NO_JOBDESK='cloud ses
 lp-a cmd lint-prof lp-a sh lintprof.sh cold1 pyc1 again
 lp-b cmd lint-prof lp-b sh lintprof.sh pyc2 again cold2
 mf-mut1 cmd mac-free-proof mf-mut1 uv run --frozen python mut8.py
+fwb-1 cmd enable-proof fwb341 sh tools/fw-build.sh > $OUT/fw 2>&1; r=$?; grep -E "warning:|error|RAM:|Flash:|SUCCESS|FAILED|production" $OUT/fw | tail -30; exit $r
 crp7-tilt cmd cloud/cr-prio4 crp7-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1
 crl-w-why cmd cloud/cr-life-train3 crl-w-why sh crl/run.sh 4 tests/test_camera_train.py
 crl-w-once cmd cloud/cr-life-train3 crl-w-once env CRL_SEEDS=8 CRL_LATE_MS=50 CRL_READ=once sh crl/run.sh 8 tests/test_camera_train.py
