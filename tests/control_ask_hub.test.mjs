@@ -1,4 +1,4 @@
-// #437: the geometry questions (web/shared/inspect.js `ask`: place, simulate, joint, report, inspect) go to the hub the tab's line is on
+// #437: the geometry questions (web/shared/inspect.js `ask`: place, joint, report, inspect) go to the hub the tab's line is on
 // (hubTarget.origin()), not the hub that served the page; the control page's startup hands that origin to `ask` (start.js).
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -25,12 +25,12 @@ test('once the page names its line\'s hub, every question follows it at the next
   askAt(() => hubTarget.origin());
   await ask('place', { pose: 1 });
   hubTarget.set(8731); // an in-page switch to the sibling hub
-  for (const what of ['place', 'simulate', 'joint', 'report']) await ask(what, {});
+  for (const what of ['place', 'joint', 'report']) await ask(what, {});
   await ask('inspect');
   hubTarget.set(8730); // and back to the page's own
   await ask('place', {});
   assert.deepEqual(take(), [['./api/place', 'POST'],
-    ...['place', 'simulate', 'joint', 'report'].map((w) => [`http://h:8731/api/${w}`, 'POST']),
+    ...['place', 'joint', 'report'].map((w) => [`http://h:8731/api/${w}`, 'POST']),
     ['http://h:8731/api/inspect', 'GET'], ['./api/place', 'POST']]);
   askAt(() => '');
 });
