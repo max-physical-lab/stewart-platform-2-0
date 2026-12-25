@@ -69,6 +69,9 @@ class _Reader:
     def latest_telemetry(self) -> Telemetry | None:
         return self.frame
 
+    def unread(self) -> bool:
+        return False
+
 
 class FrameFed(RtMachine):
     """An opened RtMachine whose daemon connection is a `_Reader` the test steps."""
