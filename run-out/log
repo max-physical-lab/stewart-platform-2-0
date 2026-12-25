@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    d1
+    a silent daemon is not told
+    FAILED tests/test_cal_sync.py::test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub
+CAUGHT
+    d3
+    what drives is not ended when the daemon is silent
+    FAILED tests/test_cal_sync.py::test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub
+CAUGHT
+    d4
+    the last frame still says on while the daemon is silent
+    FAILED tests/test_cal_sync.py::test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub
+missed: []
