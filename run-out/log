@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-a732f659f2f7
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/finesway.py", line 479, in <module>
+    trial(sys.argv[1], sys.argv[2], float(sys.argv[3]))
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/finesway.py", line 280, in trial
+    raise RuntimeError(result.get("error"))
+RuntimeError: {'code': 'timeout', 'message': "{'type': 'mode', 'mode': 'balance', 'record': 'swayF1', 'test': 'F1', 'seed': 0, 'id': '168b08118fd6470e9184025cd5c076c6'} did not take effect within 224 s"}
