@@ -1,0 +1,36 @@
+{
+ "said": {},
+ "row": {
+  "code": "was",
+  "run": "ct2-nudge0",
+  "verdict": null,
+  "void": null,
+  "why": null,
+  "into_cone": 1,
+  "out_of_cone": [],
+  "ended": "done",
+  "rms_mm": 1.633,
+  "max_mm": 18.869,
+  "tilt_deg": 3.7,
+  "sway_deg": 0.27,
+  "exits": 0,
+  "over": 0,
+  "late_pct": 0.115,
+  "late": false,
+  "turn_p99": 27.2,
+  "turn_max": 32.3,
+  "go_max_mm_s": 53.4,
+  "x_out_mm": 5.92,
+  "age_p50": 0.0,
+  "age_p99": 0.0,
+  "age_max": 2.1,
+  "ticks_over_30ms": 0,
+  "ticks": 9589,
+  "whats": [
+   "frames_unposed",
+   "health",
+   "mode",
+   "put_down"
+  ]
+ }
+}
