@@ -1,0 +1,40 @@
+RED 2 tests/test_balance_heard.py
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............F...                                                         [100%]
+=================================== FAILURES ===================================
+_ test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_was[the last long ago] _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+ticks = True
+
+    @pytest.mark.parametrize("ticks", [False, True], ids=["none known", "the last long ago"])
+    def test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_was(rig_json, ticks):
+        s = Rolling(rig_json)
+        host, runner = s.d.host, s.d.runner
+        if ticks:
+            s.run(0.1)
+            s.silent()
+            s.run(0.1)
+        seen, age = s.frame(s.d.clock.now()), s.d.clock.now() - LAG - host.ticks[-1][0] if ticks else None
+        runner.sensor = SimpleNamespace(
+            poll=lambda: [seen], look=lambda frames, plate: None, fault=None, wait_frame=lambda timeout: False
+        )
+        runner.start()  # (it begins holding, as at a session's open)
+        try:
+            with runner.lock:
+                host.mode, host.unposed, host.unposed_s = s.bal, 0, 1.0  # (the age is another frame's)
+            wait_until(lambda: any(what == "frames_unposed" for what, _ in s.d.rows), 2.0)
+        finally:
+            runner.stop()
+        row = next(row for what, row in s.d.rows if what == "frames_unposed")
+>       assert row["age_ms"] == (None if age is None else pytest.approx(age * 1e3, abs=0.06)) and row["new"] > 0
+E       assert (63.5 == 97.2499999999803 ± 0.06
+E         
+E         comparison failed
+E         Obtained: 63.5
+E         Expected: 97.2499999999803 ± 0.06)
+
+tests/test_balance_heard.py:225: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_heard.py::test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_was[the last long ago]
+1 failed, 15 passed in 2.58s
