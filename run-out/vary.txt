@@ -1,0 +1,282 @@
+== openown brought (89 s)
+brought@dwell=0+more=8 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.6/1.4 rmax 30/33 rest 3.4/5.4/7 swing 0.00/0.0 | level off: before 1.56/2.7, at 2.11/3.6, most 2.28/3.6,
+brought@dwell=0+more=8 tennis  2.1 new  n 30 runs with a hit  0 (0) out  0 never back  1 back 0.7/1.4 rmax 30/36 rest 3.8/5.4/11 swing 0.00/0.0 | level off: before 2.14/3.3, at 2.51/4.2, most 2.68/4.2
+brought@dwell=0.3+more=8 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.8/1.5 rmax 29/39 rest 3.0/4.9/6 swing 0.00/0.0 | level off: before 1.56/2.7, at 1.90/3.3, most 2.01/3.
+brought@dwell=0.3+more=8 tennis  2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.8/1.6 rmax 29/46 rest 2.5/5.4/7 swing 0.01/0.0 | level off: before 2.14/3.3, at 2.26/3.9, most 2.53/3.
+brought@dwell=2+more=8 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.7/1.3 rmax 30/45 rest 3.4/6.5/9 swing 0.00/0.0 | level off: before 1.56/2.7, at 1.57/3.7, most 1.74/3.7,
+brought@dwell=2+more=8 tennis  2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.8/1.6 rmax 30/53 rest 3.5/6.3/8 swing 0.00/0.0 | level off: before 2.14/3.3, at 2.10/4.3, most 2.16/4.3,
+== openown hold (186 s)
+hold@dwell=0.1 tennis  0.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.4/1.1 rmax 60/60 rest 3.1/5.9/8 swing 0.01/0.2 | level off: before 0.33/0.8, at 0.62/2.3, most 1.09/1.8, end 0.3
+hold@dwell=0.1 tennis  1.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.5/2.7 rmax 60/60 rest 3.3/5.4/8 swing 0.01/0.3 | level off: before 0.53/1.3, at 1.07/2.8, most 1.49/2.9, end 0.5
+hold@dwell=0.1 golf    0.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.7/1.1 rmax 60/60 rest 1.0/1.8/2 swing 1.02/1.9 | level off: before 0.12/0.4, at 0.19/2.1, most 1.41/1.7, end 0.3
+hold@dwell=0.1 golf    1.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.9 rmax 60/60 rest 1.4/1.8/3 swing 1.01/1.7 | level off: before 0.36/0.4, at 0.84/2.8, most 1.51/2.3, end 0.2
+hold@dwell=0.3 tennis  0.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.4/1.3 rmax 60/60 rest 3.8/6.4/8 swing 0.01/2.9 | level off: before 0.33/0.8, at 0.35/1.8, most 0.90/1.8, end 0.4
+hold@dwell=0.3 tennis  1.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.4/1.3 rmax 60/60 rest 2.8/5.2/10 swing 0.01/0.0 | level off: before 0.53/1.3, at 0.65/1.7, most 0.95/1.7, end 0.
+hold@dwell=0.3 golf    0.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.8 rmax 60/60 rest 1.2/1.6/2 swing 0.97/1.6 | level off: before 0.12/0.4, at 0.12/0.4, most 0.99/1.6, end 0.3
+hold@dwell=0.3 golf    1.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.7 rmax 60/60 rest 1.3/1.8/2 swing 0.86/1.3 | level off: before 0.36/0.4, at 0.36/0.5, most 0.91/1.7, end 0.3
+hold@dwell=0.6 tennis  0.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.7 rmax 60/60 rest 2.9/5.1/8 swing 0.01/3.3 | level off: before 0.33/0.8, at 0.35/1.8, most 0.90/1.8, end 0.5
+hold@dwell=0.6 tennis  1.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.4/1.7 rmax 60/60 rest 3.4/4.7/9 swing 0.01/0.0 | level off: before 0.53/1.3, at 0.65/1.7, most 1.06/1.7, end 0.6
+hold@dwell=0.6 golf    0.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.7 rmax 60/60 rest 0.9/1.9/2 swing 1.01/1.5 | level off: before 0.12/0.4, at 0.12/0.4, most 1.04/1.6, end 0.3
+hold@dwell=0.6 golf    1.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.7 rmax 60/60 rest 1.1/1.8/2 swing 1.10/1.5 | level off: before 0.36/0.4, at 0.36/0.5, most 0.89/1.4, end 0.3
+hold@dwell=1.5 tennis  0.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.9 rmax 60/60 rest 3.6/4.9/6 swing 0.01/3.2 | level off: before 0.33/0.8, at 0.35/1.8, most 0.83/1.8, end 0.4
+hold@dwell=1.5 tennis  1.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.5/1.6 rmax 60/60 rest 2.8/7.3/8 swing 0.01/0.3 | level off: before 0.53/1.3, at 0.65/1.7, most 1.05/1.7, end 0.6
+hold@dwell=1.5 golf    0.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.4 rmax 60/60 rest 1.1/1.5/2 swing 1.12/1.6 | level off: before 0.12/0.4, at 0.12/0.4, most 1.09/1.4, end 0.3
+hold@dwell=1.5 golf    1.5 new  n 20 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.7 rmax 60/60 rest 1.3/2.0/2 swing 1.12/1.7 | level off: before 0.36/0.4, at 0.36/0.5, most 0.88/1.5, end 0.3
+== openown carry (206 s)
+load   60 roll  113 hold 0.0: max out  65.1 past  13.8 mm | tilt at let-go  -12.0 deg, most after 12.6 | speed after 0.3 s  200 most  211 | r at 4 s  1.1
+load   60 roll  113 hold 0.1: max out  60.0 past   5.9 mm | tilt at let-go   -9.5 deg, most after  9.5 | speed after 0.3 s  167 most  169 | r at 4 s  1.7
+load   60 roll  113 hold 0.2: max out  60.0 past   8.9 mm | tilt at let-go   -8.7 deg, most after  9.5 | speed after 0.3 s  184 most  184 | r at 4 s  1.3
+load   60 roll  113 hold 0.4: max out  60.0 past  13.8 mm | tilt at let-go  -10.1 deg, most after 10.2 | speed after 0.3 s  201 most  202 | r at 4 s  1.0
+load   60 roll  113 hold 0.6: max out  60.0 past  15.5 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  205 most  206 | r at 4 s  0.5
+load   60 roll  113 hold 1.0: max out  60.0 past  14.6 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  203 most  203 | r at 4 s  0.8
+load   60 roll  113 hold 1.5: max out  60.0 past  18.4 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  213 most  213 | r at 4 s  1.3
+load   60 roll  113 hold 3.0: max out  60.0 past  15.7 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  205 most  206 | r at 4 s  1.4
+load   60 roll   60 hold 0.0: max out  65.4 past  18.5 mm | tilt at let-go  -12.0 deg, most after 12.6 | speed after 0.3 s  210 most  225 | r at 4 s  1.0
+load   60 roll   60 hold 0.1: max out  60.0 past   9.5 mm | tilt at let-go   -9.5 deg, most after  9.5 | speed after 0.3 s  182 most  183 | r at 4 s  1.8
+load   60 roll   60 hold 0.2: max out  60.0 past  14.0 mm | tilt at let-go   -8.7 deg, most after  9.5 | speed after 0.3 s  200 most  200 | r at 4 s  2.6
+load   60 roll   60 hold 0.4: max out  60.0 past  20.2 mm | tilt at let-go  -10.1 deg, most after 10.2 | speed after 0.3 s  217 most  217 | r at 4 s  0.4
+load   60 roll   60 hold 0.6: max out  60.0 past  22.0 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  221 most  221 | r at 4 s  2.2
+load   60 roll   60 hold 1.0: max out  60.0 past  20.9 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  219 most  219 | r at 4 s  2.5
+load   60 roll   60 hold 1.5: max out  60.0 past  25.5 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  229 most  229 | r at 4 s  1.7
+load   60 roll   60 hold 3.0: max out  60.0 past  22.1 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  221 most  221 | r at 4 s  1.6
+load   60 roll    4 hold 0.0: max out  61.8 past  28.4 mm | tilt at let-go  -13.4 deg, most after 13.4 | speed after 0.3 s  227 most  242 | r at 4 s  0.2
+load   60 roll    4 hold 0.1: max out  56.7 past  19.0 mm | tilt at let-go  -10.5 deg, most after 10.5 | speed after 0.3 s  204 most  205 | r at 4 s  0.1
+load   60 roll    4 hold 0.2: max out  56.7 past   6.8 mm | tilt at let-go   -7.8 deg, most after  7.8 | speed after 0.3 s  159 most  160 | r at 4 s  0.1
+load   60 roll    4 hold 0.4: max out  56.7 past  14.2 mm | tilt at let-go   -8.7 deg, most after  9.0 | speed after 0.3 s  195 most  195 | r at 4 s  0.1
+load   60 roll    4 hold 0.6: max out  56.7 past  17.7 mm | tilt at let-go   -9.2 deg, most after  9.2 | speed after 0.3 s  204 most  204 | r at 4 s  0.1
+load   60 roll    4 hold 1.0: max out  56.7 past  17.0 mm | tilt at let-go   -9.2 deg, most after  9.2 | speed after 0.3 s  201 most  202 | r at 4 s  0.2
+load   60 roll    4 hold 1.5: max out  56.7 past  20.8 mm | tilt at let-go   -9.2 deg, most after  9.2 | speed after 0.3 s  211 most  211 | r at 4 s  0.2
+load   60 roll    4 hold 3.0: max out  56.7 past  17.9 mm | tilt at let-go   -9.2 deg, most after  9.2 | speed after 0.3 s  204 most  204 | r at 4 s  0.1
+load    0 roll  113 hold 0.0: max out  64.9 past  20.0 mm | tilt at let-go  -12.0 deg, most after 12.5 | speed after 0.3 s  214 most  228 | r at 4 s  1.9
+load    0 roll  113 hold 0.1: max out  60.0 past  10.0 mm | tilt at let-go   -9.5 deg, most after  9.5 | speed after 0.3 s  184 most  185 | r at 4 s  1.2
+load    0 roll  113 hold 0.2: max out  60.0 past  14.8 mm | tilt at let-go   -8.7 deg, most after  9.5 | speed after 0.3 s  202 most  202 | r at 4 s  0.5
+load    0 roll  113 hold 0.4: max out  60.0 past  21.1 mm | tilt at let-go  -10.1 deg, most after 10.2 | speed after 0.3 s  219 most  219 | r at 4 s  0.1
+load    0 roll  113 hold 0.6: max out  60.0 past  22.9 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  223 most  223 | r at 4 s  0.7
+load    0 roll  113 hold 1.0: max out  60.0 past  21.8 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  221 most  221 | r at 4 s  0.5
+load    0 roll  113 hold 1.5: max out  60.0 past  26.5 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  231 most  231 | r at 4 s  0.9
+load    0 roll  113 hold 3.0: max out  60.0 past  23.0 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  224 most  224 | r at 4 s  1.1
+load    0 roll   60 hold 0.0: max out  65.1 past  26.0 mm | tilt at let-go  -12.0 deg, most after 12.5 | speed after 0.3 s  224 most  243 | r at 4 s  1.6
+load    0 roll   60 hold 0.1: max out  60.0 past  11.9 mm | tilt at let-go   -9.5 deg, most after  9.5 | speed after 0.3 s  190 most  191 | r at 4 s  0.6
+load    0 roll   60 hold 0.2: max out  60.0 past  21.1 mm | tilt at let-go   -8.7 deg, most after  9.5 | speed after 0.3 s  218 most  218 | r at 4 s  1.9
+load    0 roll   60 hold 0.4: max out  60.0 past  28.3 mm | tilt at let-go  -10.1 deg, most after 10.2 | speed after 0.3 s  235 most  235 | r at 4 s  1.9
+load    0 roll   60 hold 0.6: max out  60.0 past  30.4 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  239 most  240 | r at 4 s  0.8
+load    0 roll   60 hold 1.0: max out  60.0 past  28.9 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  237 most  237 | r at 4 s  1.2
+load    0 roll   60 hold 1.5: max out  60.0 past  30.4 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  239 most  240 | r at 4 s  2.4
+load    0 roll   60 hold 3.0: max out  60.0 past  30.5 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  240 most  240 | r at 4 s  0.8
+load    0 roll    4 hold 0.0: max out  61.4 past  36.6 mm | tilt at let-go  -13.3 deg, most after 13.3 | speed after 0.3 s  240 most  258 | r at 4 s  0.2
+load    0 roll    4 hold 0.1: max out  56.5 past  23.8 mm | tilt at let-go  -10.4 deg, most after 10.4 | speed after 0.3 s  216 most  216 | r at 4 s  0.2
+load    0 roll    4 hold 0.2: max out  56.5 past  10.5 mm | tilt at let-go   -7.7 deg, most after  7.7 | speed after 0.3 s  176 most  177 | r at 4 s  0.1
+load    0 roll    4 hold 0.4: max out  56.5 past  22.3 mm | tilt at let-go   -8.8 deg, most after  9.0 | speed after 0.3 s  215 most  215 | r at 4 s  0.1
+load    0 roll    4 hold 0.6: max out  56.5 past  26.2 mm | tilt at let-go   -9.2 deg, most after  9.2 | speed after 0.3 s  224 most  224 | r at 4 s  0.1
+load    0 roll    4 hold 1.0: max out  56.5 past  25.2 mm | tilt at let-go   -9.2 deg, most after  9.2 | speed after 0.3 s  221 most  222 | r at 4 s  0.2
+load    0 roll    4 hold 1.5: max out  56.5 past  30.0 mm | tilt at let-go   -9.2 deg, most after  9.9 | speed after 0.3 s  231 most  232 | r at 4 s  0.1
+load    0 roll    4 hold 3.0: max out  56.5 past  26.4 mm | tilt at let-go   -9.2 deg, most after  9.3 | speed after 0.3 s  224 most  224 | r at 4 s  0.1
+load  -60 roll  113 hold 0.0: max out  64.7 past  28.1 mm | tilt at let-go  -12.0 deg, most after 12.5 | speed after 0.3 s  229 most  246 | r at 4 s  0.6
+load  -60 roll  113 hold 0.1: max out  60.0 past  12.5 mm | tilt at let-go   -9.5 deg, most after  9.5 | speed after 0.3 s  192 most  193 | r at 4 s  0.5
+load  -60 roll  113 hold 0.2: max out  60.0 past  22.1 mm | tilt at let-go   -8.7 deg, most after  9.5 | speed after 0.3 s  220 most  220 | r at 4 s  0.5
+load  -60 roll  113 hold 0.4: max out  60.0 past  29.4 mm | tilt at let-go  -10.1 deg, most after 10.2 | speed after 0.3 s  237 most  237 | r at 4 s  1.1
+load  -60 roll  113 hold 0.6: max out  60.0 past  31.5 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  242 most  242 | r at 4 s  1.5
+load  -60 roll  113 hold 1.0: max out  60.0 past  30.0 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  239 most  239 | r at 4 s  1.9
+load  -60 roll  113 hold 1.5: max out  60.0 past  31.5 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  242 most  242 | r at 4 s  0.5
+load  -60 roll  113 hold 3.0: max out  60.0 past  31.5 mm | tilt at let-go  -10.2 deg, most after 10.2 | speed after 0.3 s  242 most  242 | r at 4 s  0.1
+load  -60 roll   60 hold 0.0: max out  61.7 past  39.7 mm | tilt at let-go  -13.2 deg, most after 13.2 | speed after 0.3 s  247 most  265 | r at 4 s  2.1
+load  -60 roll   60 hold 0.1: max out  57.1 past  20.2 mm | tilt at let-go  -10.4 deg, most after 10.4 | speed after 0.3 s  210 most  211 | r at 4 s  0.1
+load  -60 roll   60 hold 0.2: max out  57.1 past  26.2 mm | tilt at let-go   -8.6 deg, most after  9.1 | speed after 0.3 s  224 most  224 | r at 4 s  0.2
+load  -60 roll   60 hold 0.4: max out  57.1 past  31.7 mm | tilt at let-go   -9.6 deg, most after 10.1 | speed after 0.3 s  237 most  237 | r at 4 s  0.2
+load  -60 roll   60 hold 0.6: max out  57.1 past  33.7 mm | tilt at let-go   -9.7 deg, most after 10.5 | speed after 0.3 s  241 most  241 | r at 4 s  1.0
+load  -60 roll   60 hold 1.0: max out  57.1 past  32.2 mm | tilt at let-go   -9.7 deg, most after 10.4 | speed after 0.3 s  238 most  238 | r at 4 s  0.6
+load  -60 roll   60 hold 1.5: max out  57.1 past  33.7 mm | tilt at let-go   -9.7 deg, most after 10.5 | speed after 0.3 s  241 most  241 | r at 4 s  0.4
+load  -60 roll   60 hold 3.0: max out  57.1 past  33.7 mm | tilt at let-go   -9.7 deg, most after 10.6 | speed after 0.3 s  241 most  241 | r at 4 s  1.0
+load  -60 roll    4 hold 0.0: max out  66.9 past  65.8 mm | tilt at let-go  -13.6 deg, most after 15.5 | speed after 0.3 s  288 most  321 | r at 4 s  0.4
+load  -60 roll    4 hold 0.1: max out  62.4 past  33.7 mm | tilt at let-go  -11.7 deg, most after 11.7 | speed after 0.3 s  252 most  252 | r at 4 s  0.2
+load  -60 roll    4 hold 0.2: max out  62.4 past  13.2 mm | tilt at let-go   -8.1 deg, most after  8.1 | speed after 0.3 s  198 most  199 | r at 4 s  0.1
+load  -60 roll    4 hold 0.4: max out  62.4 past  22.8 mm | tilt at let-go   -8.6 deg, most after  9.3 | speed after 0.3 s  227 most  227 | r at 4 s  0.2
+load  -60 roll    4 hold 0.6: max out  62.4 past  26.1 mm | tilt at let-go   -9.0 deg, most after 10.0 | speed after 0.3 s  234 most  234 | r at 4 s  0.2
+load  -60 roll    4 hold 1.0: max out  62.4 past  24.9 mm | tilt at let-go   -9.0 deg, most after  9.9 | speed after 0.3 s  232 most  232 | r at 4 s  0.1
+load  -60 roll    4 hold 1.5: max out  62.4 past  26.0 mm | tilt at let-go   -9.0 deg, most after 10.0 | speed after 0.3 s  234 most  234 | r at 4 s  0.1
+load  -60 roll    4 hold 3.0: max out  62.4 past  26.2 mm | tilt at let-go   -9.0 deg, most after 10.0 | speed after 0.3 s  234 most  235 | r at 4 s  0.1
+
+== openown left (211 s)
+E
+==================================== ERRORS ====================================
+_________________________ ERROR at setup of test_left __________________________
+
+    @pytest.fixture(scope="session")
+    def rig_json() -> dict:
+>       return json.loads(_built("rig.json").read_text())
+                          ^^^^^^^^^^^^^^^^^^
+
+tests/conftest.py:296: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'rig.json', by = None
+
+    def _built(name: str, by: str | None = None) -> Path:
+        path = ASSETS / name
+        if not path.is_file():
+>           pytest.fail(f"{path} missing: run `{by or MADE_BY.get(name, 'npm run assets')}` first")
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+
+tests/built.py:71: Failed
+============================ missing build products ============================
+/tmp/v-ze8q49b4/web/assets lacks rig.json, stewart.xml, motion_space.json, servo.json: run `npm run bootstrap` (takes a built copy) or `npm run assets` (builds) first: the failures above may be from this alone
+=========================== short test summary info ============================
+ERROR tests/test_zz_left.py::test_left - Failed: /tmp/v-ze8q49b4/web/assets/r...
+1 error in 2.66s
+
+== openown tests (233 s)
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E           Failed: /tmp/v-ze8q49b4/web/assets/rig.json missing: run `npm run assets` first
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-ze8q49b4/web/assets/rig.json'
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-ze8q49b4/web/assets/rig.json'
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-ze8q49b4/web/assets/rig.json'
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-ze8q49b4/web/assets/rig.json'
+FAILED tests/test_ballplay.py::test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest[2.3-210-60.0-0.3]
+FAILED tests/test_ballplay.py::test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest[2.34-250-60.0-0.4]
+FAILED tests/test_ballplay.py::test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest[2.2-300-80.0-0.6]
+FAILED tests/test_ball_state.py::test_ball_state_is_its_lookup_by_name - File...
+ERROR tests/test_ballplay.py::test_the_orders_come_at_their_times_once_the_ball_has_rested_at_home
+ERROR tests/test_ballplay.py::test_a_path_begins_when_the_ball_has_rested_at_home_and_the_ball_follows_it_home_again
+ERROR tests/test_ballplay.py::test_a_push_off_the_path_is_told_as_the_ball_leaves_it_and_the_law_brings_it_back
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-not]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-a target]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-the end]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-the ball lost]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-the ball on the far side]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-not]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-a target]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-the end]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-the ball lost]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-the ball on the far side]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-not]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-a target]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-the end]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-the ball lost]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-the ball on the far side]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-not]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-a target]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-the end]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-the ball lost]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-the ball on the far side]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-not]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-a target]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-the end]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-the ball lost]
+ERROR tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-the ball on the far side]
+ERROR tests/test_ballplay.py::test_a_program_the_law_may_not_run_is_refused_with_the_numbers
+ERROR tests/test_ballplay.py::test_a_ball_that_never_comes_home_starts_nothing
+ERROR tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H1-prompt]
+ERROR tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H1-40 ms late]
+ERROR tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H3-prompt]
+ERROR tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H3-40 ms late]
+ERROR tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H6-prompt]
+ERROR tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H6-40 ms late]
+ERROR tests/test_ballplay.py::test_a_ball_that_does_not_rest_where_a_push_starts_is_not_pushed
+ERROR tests/test_ballplay.py::test_a_push_called_off_before_the_law_begins_it_is_not_made[another target]
+ERROR tests/test_ballplay.py::test_a_push_called_off_before_the_law_begins_it_is_not_made[the ball lost]
+ERROR tests/test_ballplay.py::test_a_target_told_after_a_push_is_gone_to_from_the_ball_not_from_the_push
+ERROR tests/test_ballplay.py::test_a_ball_lost_on_its_run_up_is_not_thrown_when_it_is_found_again
+ERROR tests/test_ballplay.py::test_the_end_on_a_run_up_stops_the_ball - Faile...
+ERROR tests/test_ballplay.py::test_an_ended_balance_leaves_the_ball_at_rest_near_the_middle[at rest-prompt]
+ERROR tests/test_ballplay.py::test_an_ended_balance_leaves_the_ball_at_rest_near_the_middle[at rest-40 ms late]
+ERROR tests/test_ballplay.py::test_an_ended_balance_leaves_the_ball_at_rest_near_the_middle[outward-prompt]
+ERROR tests/test_ballplay.py::test_an_ended_balance_leaves_the_ball_at_rest_near_the_middle[outward-40 ms late]
+ERROR tests/test_ballplay.py::test_an_ended_balance_leaves_the_ball_at_rest_near_the_middle[across-prompt]
+ERROR tests/test_ballplay.py::test_an_ended_balance_leaves_the_ball_at_rest_near_the_middle[across-40 ms late]
+ERROR tests/test_ballplay.py::test_level_at_once_would_have_rolled_it_off - F...
+ERROR tests/test_ballplay.py::test_an_unseen_ball_is_not_waited_for - Failed:...
+ERROR tests/test_ballplay.py::test_the_wait_for_the_ball_is_bounded - Failed:...
+ERROR tests/test_ballplay.py::test_a_ball_that_nothing_holds_is_let_go_once_it_is_still
+ERROR tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[38.0]
+ERROR tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[40.0]
+ERROR tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[42.0]
+ERROR tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[0.0]
+ERROR tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[37.0]
+ERROR tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[160.0]
+ERROR tests/test_ballplay.py::test_the_end_stops_the_orders_and_the_meter - F...
+ERROR tests/test_ballplay.py::test_the_ball_stays_on_a_plate_whose_base_is_not_level[learnt]
+ERROR tests/test_ballplay.py::test_the_ball_stays_on_a_plate_whose_base_is_not_level[the base alone rolls it off]
+ERROR tests/test_ballplay.py::test_a_plate_that_lost_its_ball_rests_at_the_level_the_ball_had_shown
+ERROR tests/test_ballplay.py::test_the_plate_goes_by_the_level_the_ball_shows_now
+ERROR tests/test_ballplay.py::test_a_balance_ends_once - Failed: /tmp/v-ze8q4...
+ERROR tests/test_ballplay.py::test_a_plate_with_no_ball_leans_no_farther_than_the_law_may_whatever_level_it_is_told
+ERROR tests/test_ballplay.py::test_a_ball_held_for_a_moment_does_not_teach_the_plate_a_level_it_has_not[1.0]
+ERROR tests/test_ballplay.py::test_a_ball_held_for_a_moment_does_not_teach_the_plate_a_level_it_has_not[1.5]
+ERROR tests/test_ballplay.py::test_a_ball_held_for_a_moment_does_not_teach_the_plate_a_level_it_has_not[3.0]
+ERROR tests/test_ballplay.py::test_a_ball_seen_only_for_a_moment_is_not_left_on_the_level_of_the_base[0.4]
+ERROR tests/test_ballplay.py::test_a_ball_seen_only_for_a_moment_is_not_left_on_the_level_of_the_base[0.8]
+ERROR tests/test_held_ball.py::test_a_ball_held_far_from_its_target_gets_there_and_not_past_it[1000.0]
+ERROR tests/test_held_ball.py::test_a_ball_held_far_from_its_target_gets_there_and_not_past_it[1300.0]
+ERROR tests/test_held_ball.py::test_a_held_ball_is_pushed_off_at_the_speed_asked_for
+4 failed, 95 passed, 73 errors in 20.03s
