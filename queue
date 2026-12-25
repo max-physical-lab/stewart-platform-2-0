@@ -533,3 +533,4 @@ rc-2046 cmd records rc-2046 sh tools/test-one.sh tests/test_real_emu.py tests/te
 rc-2046b cmd records rc-2046b sh tools/test-one.sh tests/test_recalibrate.py tests/test_real_emu.py
 ss5n25 cmd ss-mut ss-n5-25 sh mutx/run.sh mutx/kept10 X16 X17
 ss5o25 cmd ss-mut ss-o5-25 sh mutx/runold.sh mutx/old10 X16 X17
+ss6t1 cmd ss-mut ss-time sh mutx/time.sh
