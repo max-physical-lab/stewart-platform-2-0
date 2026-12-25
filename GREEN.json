@@ -1,0 +1,513 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-9e336c",
+ "commit": "f885fd225b27c84fce01f05a66f9db9f3c3dbe95",
+ "ended": 1798234363,
+ "parts": [
+  {
+   "all": "696c1754c1a55166",
+   "file": "tests/test_apart.py",
+   "peak": 992,
+   "rc": 0,
+   "red": [],
+   "s": 43.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_apart.py::test_a_balance_trial_is_the_same_bits_without_the_machines_contacts": [
+     18.56
+    ],
+    "tests/test_apart.py::test_a_powered_machine_at_home_touches_nothing": [
+     0.44
+    ],
+    "tests/test_apart.py::test_a_trial_whose_parts_met_is_run_again_with_their_contacts": [
+     7.13
+    ],
+    "tests/test_apart.py::test_parts_that_meet_are_found_and_named": [
+     3.7
+    ],
+    "tests/test_apart.py::test_the_ball_still_hits_the_parts_and_the_parts_it_drives_together_are_found": [
+     4.2
+    ]
+   }
+  },
+  {
+   "all": "afd3a893696c1b54",
+   "file": "tests/test_gyro_alarm_emu.py",
+   "peak": 686,
+   "rc": 0,
+   "red": [],
+   "s": 49.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_gyro_alarm_emu.py::test_a_driven_hold_and_a_driven_move_with_a_turn_do_not_trip_the_gyro_alarm": [
+     20.78
+    ],
+    "tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking": [
+     13.18
+    ],
+    "tests/test_gyro_alarm_emu.py::test_with_no_esp_the_daemons_asks_write_no_row_in_the_hubs_log": [
+     8.64
+    ]
+   }
+  },
+  {
+   "all": "fc6d4639ade7e7b2",
+   "file": "tests/test_impact_step.py",
+   "peak": 404,
+   "rc": 0,
+   "red": [],
+   "s": 12.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_impact_step.py::test_a_rehit_inside_the_latch_cannot_fire_the_event_twice": [
+     0.21
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[0]": [
+     1.34
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[1]": [
+     1.4
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[2]": [
+     1.34
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[3]": [
+     1.39
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[4]": [
+     1.42
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[5]": [
+     1.36
+    ],
+    "tests/test_impact_step.py::test_python_step_and_kernel_agree_through_an_impact": [
+     1.88
+    ],
+    "tests/test_impact_step.py::test_the_macro_keeps_the_reaction_on_the_plate_through_its_bookkeeping": [
+     0.47
+    ]
+   }
+  },
+  {
+   "all": "5895f2483c1362f2",
+   "file": "tests/test_tau_estimators.py",
+   "peak": 792,
+   "rc": 0,
+   "red": [],
+   "s": 28.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_tau_estimators.py::test_both_tau_estimators_recover_the_injected_offset_and_agree": [
+     23.6
+    ]
+   }
+  },
+  {
+   "all": "862445445d8c336a",
+   "file": "tests/test_loads.py",
+   "peak": 456,
+   "rc": 0,
+   "red": [],
+   "s": 4.7,
+   "shared": {
+    "plant": 0.34
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_loads.py::test_a_plate_frame_load_turns_with_the_plate": [
+     0.56
+    ],
+    "tests/test_loads.py::test_a_point_force_is_the_force_applied_there": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_loads.py::test_a_profile_gives_its_rows_impulse_and_moment": [
+     0.08,
+     "plant"
+    ],
+    "tests/test_loads.py::test_bad_profiles_are_refused_and_a_stale_handle_stops_nothing": [
+     0.05,
+     "plant"
+    ],
+    "tests/test_loads.py::test_the_kernel_is_the_python_step_with_every_load": [
+     1.76
+    ]
+   }
+  },
+  {
+   "all": "c48e3c4e204a5848",
+   "file": "tests/test_waiting_report.py",
+   "peak": 957,
+   "rc": 0,
+   "red": [],
+   "s": 27.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_waiting_report.py::test_a_leg_waiting_on_the_camera_is_named_with_the_way_out_and_a_waiting_leg_with_a_pose_needs_no_command": [
+     0.0
+    ],
+    "tests/test_waiting_report.py::test_a_reason_the_wait_already_says_is_not_said_again_per_leg": [
+     0.0
+    ],
+    "tests/test_waiting_report.py::test_a_rezero_from_the_camera_is_named_only_while_the_camera_has_a_pose": [
+     0.0
+    ],
+    "tests/test_waiting_report.py::test_a_session_that_waits_for_nothing_says_nothing": [
+     0.0
+    ],
+    "tests/test_waiting_report.py::test_ambiguous_legs_with_no_camera_say_the_reason_and_the_command_that_gives_the_host_its_evidence": [
+     0.06
+    ],
+    "tests/test_waiting_report.py::test_an_emulated_session_with_no_motor_power_says_it_waits_in_its_report_and_its_frame": [
+     24.68
+    ],
+    "tests/test_waiting_report.py::test_legs_named_in_a_health_that_is_no_longer_current_are_still_ambiguous_with_no_delta": [
+     0.0
+    ],
+    "tests/test_waiting_report.py::test_the_agents_status_carries_the_waiting_block_and_its_commands": [
+     0.0
+    ],
+    "tests/test_waiting_report.py::test_the_waits_way_out_leads_a_reboot_that_would_be_refused_again": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "1171b848a22de13c",
+   "file": "tests/control_ask_hub.test.mjs",
+   "peak": 113,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_ask_hub.test.mjs::1 by default a question goes to the hub that served the page (a relative URL), a POST as JSON": [
+     0
+    ],
+    "tests/control_ask_hub.test.mjs::2 once the page names its line's hub, every question follows it at the next ask, a switch back included": [
+     0
+    ],
+    "tests/control_ask_hub.test.mjs::3 start.js hands the line's origin to ask before the page asks anything (shared/ does not import control/)": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "3261ac0236821771",
+   "file": "tests/inspect_report.test.mjs",
+   "peak": 90,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/inspect_report.test.mjs::1 a measured clearance is handed on, and null (nothing within the margin) stays the >margin sentinel": [
+     0
+    ],
+    "tests/inspect_report.test.mjs::2 a report with no minClearance is an error, not Infinity": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "4d25f1056bdcb46b",
+   "file": "tests/test_lash_config.py",
+   "peak": 340,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_lash_config.py::test_config_turns_are_the_boot_read_with_backlash": [
+     0.53
+    ]
+   }
+  },
+  {
+   "all": "d69407d229bb7239",
+   "file": "tests/test_emu_relabel.py",
+   "peak": 291,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_relabel.py::test_bytes_with_no_status_pass_unchanged_and_a_waiting_relabel_waits_for_the_next[turns0]": [
+     0.0
+    ],
+    "tests/test_emu_relabel.py::test_bytes_with_no_status_pass_unchanged_and_a_waiting_relabel_waits_for_the_next[turns1]": [
+     0.04
+    ],
+    "tests/test_emu_relabel.py::test_the_first_status_has_the_leg_moved_whole_turns_and_every_other_byte_is_as_it_came": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "89a405f7f40865d1",
+   "file": "tests/test_emu_homing_turns.py",
+   "peak": 181,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.27
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_homing_turns.py::test_the_drive_link_reads_the_same_count_the_homing_uses": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_homing_turns.py::test_the_reconstruction_holds_within_half_a_count_on_both_sides_of_every_boundary": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_homing_turns.py::test_the_turn_count_matches_the_firmware_reading_at_a_count_boundary[-0.00015339807878856412-0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_homing_turns.py::test_the_turn_count_matches_the_firmware_reading_at_a_count_boundary[-0.00023009711818284615--1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_homing_turns.py::test_the_turn_count_matches_the_firmware_reading_at_a_count_boundary[0.00023009711818284615-0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "b776355007fe4e0e",
+   "file": "tests/wall.test.mjs",
+   "peak": 110,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/wall.test.mjs::1 one axis off the target, inside its interval: sure; the target itself too": [
+     0
+    ],
+    "tests/wall.test.mjs::2 past the interval, two axes off, or no walls: not sure": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "6d87672951090dd5",
+   "file": "tests/control_band_slider.test.mjs",
+   "peak": 100,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_band_slider.test.mjs::1 a typed value beyond the track reaches onInput unclamped when no wall holds it": [
+     0.01
+    ],
+    "tests/control_band_slider.test.mjs::2 set() beyond the track is kept: get() and the box show it": [
+     0
+    ],
+    "tests/control_band_slider.test.mjs::3 a wall still clamps a typed value, and the box keeps the text until change": [
+     0
+    ],
+    "tests/control_band_slider.test.mjs::4 a zero-width track builds, re-spans and paints nothing without a throw": [
+     0
+    ],
+    "tests/control_band_slider.test.mjs::5 a refused span (lo above hi) throws and leaves the slider and its band as they were": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "afb5ede5c44a1cb8",
+   "file": "tests/control_every_periodic.test.mjs",
+   "peak": 111,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_every_periodic.test.mjs::1 policy.every repeats at its period and policy.clear stops it (the real every, under the fake clock)": [
+     0
+    ],
+    "tests/control_every_periodic.test.mjs::2 policy.after runs once (a one-shot wait is not a period)": [
+     0
+    ],
+    "tests/control_every_periodic.test.mjs::3 the hub poll: one poll at once, then one per policy.hub.poll (3000 ms)": [
+     0
+    ],
+    "tests/control_every_periodic.test.mjs::4 the loader redraw: one per policy.loader.poll (500 ms), started when the module loads": [
+     0.01
+    ],
+    "tests/control_every_periodic.test.mjs::5 the lease renewal tick: one per quarter of the renewal interval (2 s / 4 = 500 ms)": [
+     0
+    ],
+    "tests/control_every_periodic.test.mjs::6 the gesture beat: while a drag streams, one repeat per policy.gesture.beat (200 ms)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "71a907925ce91ab6",
+   "file": "tests/disturb_card_refusal.test.mjs",
+   "peak": 95,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_card_refusal.test.mjs::1 a hand's message that its row refuses goes to refused, and nothing is sent (the handler does not throw)": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::2 sendBuilt: a refusal is handed on and the message is not sent; a built message is sent once; a link that answers false is a refusal": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::3 a refused hand counts the failure and reports it to the card without sending": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::4 no disturb module sends a built message bare: a builder is always the argument of sendBuilt, and its refusal channel is wired": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::5 a refusal says itself on the card status; a new hello clears it, so a restarted host shows no old error (#241)": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "656c04d5f00ab7fd",
+   "file": "tests/agent_pose_error.test.mjs",
+   "peak": 112,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/agent_pose_error.test.mjs::1 a malformed ?pose= leaves twin.ready false and sets twin.error": [
+     0
+    ],
+    "tests/agent_pose_error.test.mjs::2 a well-formed ?pose= is not an error (twin.error stays null)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "0f63487f8ae88d6b",
+   "file": "tests/disturb.test.mjs",
+   "peak": 89,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/disturb.test.mjs::1 arrows: 20 mm at nothing, 140 at the top, monotone, held past it": [
+     0
+    ],
+    "tests/disturb.test.mjs::2 the verdict says what the host measured": [
+     0
+    ],
+    "tests/disturb.test.mjs::3 the result line: the mark, what it was (the host's words before the @), the peak and the settle": [
+     0
+    ],
+    "tests/disturb.test.mjs::4 the verdict with a missing peak shows the dash in its place": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 176,
+   "rc": 0,
+   "red": [],
+   "s": 31.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_a_faulted_machine_is_brought_out_of_the_fault_first[tripped-clear]": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw1-off its path]": [
+     0.29
+    ],
+    "tests/test_recalibrate.py::test_a_refused_level_fit_ends_the_job_and_stores_nothing[fit_out0-slipped-motor 3 slipped]": [
+     0.29
+    ],
+    "tests/test_recalibrate.py::test_a_second_start_is_refused_while_one_runs": [
+     0.05
+    ],
+    "tests/test_recalibrate.py::test_a_session_that_ends_under_it_ends_it": [
+     0.05
+    ],
+    "tests/test_recalibrate.py::test_an_enable_that_switches_a_leg_off_and_on_is_over_before_the_stop": [
+     0.21
+    ],
+    "tests/test_recalibrate.py::test_from_the_park_pose_it_ends_holding_at_home_on_trusted_zeros": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_level_not_measured_against_a_stale_stored_level_ends_level[kw0-False-the IMU ranges were never heard]": [
+     0.28
+    ],
+    "tests/test_recalibrate.py::test_somebody_elses_control_ends_it": [
+     0.0
+    ],
+    "tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[a person took over-as its last move is certified]": [
+     0.06
+    ],
+    "tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[a person took over-mid move]": [
+     0.06
+    ],
+    "tests/test_recalibrate.py::test_zeros_never_trusted_at_home_end_not_settled_and_hold": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "6bab842518e88bdf",
+   "file": "tests/test_emu_hang.py",
+   "peak": 1808,
+   "rc": 0,
+   "red": [],
+   "s": 141.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_hang.py::test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers[5]": [
+     20.78
+    ],
+    "tests/test_emu_hang.py::test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers[7]": [
+     17.92
+    ]
+   }
+  },
+  {
+   "all": "a1c34e4393f367f4",
+   "file": "tests/test_balance_ending_emu.py",
+   "part": true,
+   "peak": 1107,
+   "rc": 0,
+   "red": [],
+   "s": 179.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_ending_emu.py::test_a_lease_that_comes_back_in_the_ending_does_not_bring_the_trial_back": [
+     76.98
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
