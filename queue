@@ -329,6 +329,7 @@ hbe-w5h cmd cloud/hbe-w2 hbe-w5h sh probes/hubs.sh 'G2,F1,H1' '106/rand,108/tenn
 hbe-w6h cmd cloud/hbe-w2 hbe-w6h sh probes/hubs.sh 'R,G1,F7' '109/tennis,208/rand,209/rand'
 hbe-w7h cmd cloud/hbe-w2 hbe-w7h sh probes/hubs.sh 'G3,H4,F8' '110/tennis,210/rand,211/rand'
 hbe-w8h cmd cloud/hbe-w2 hbe-w8h sh probes/hubs.sh 'G2,H2,F6' '111/tennis/0+1.5,212/rand/1.5+0,213/rand/-1.5+0'
+heldrev-two cmd cloud/heldrev-two heldrev-two sh review-scripts/heldrev/two.sh $OUT
 heldrev-fb cmd cloud/heldrev-base heldrev-fb sh review-scripts/heldrev/sticky.sh $OUT
 heldrev-fn cmd cloud/heldhand heldrev-fn sh review-scripts/heldrev/sticky.sh $OUT
 heldrev-mt cmd cloud/heldbench-base heldrev-mt sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth tennis --seeds 0-7 -j 4 > $OUT/l.jsonl 2> $OUT/err"
