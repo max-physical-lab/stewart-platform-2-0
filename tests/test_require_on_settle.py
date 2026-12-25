@@ -136,7 +136,7 @@ CREEP = 1e-4  # mm a frame: the pose filter closing on a routine's end, as measu
 
 
 def start_watch() -> certify.Watch:
-    return certify.Watch({"kind": "move", "name": "move"})
+    return certify.Watch(certify.Work(cast(Any, SimpleNamespace(epoch=0))), {"kind": "move", "name": "move"})
 
 
 def holding(
@@ -376,7 +376,7 @@ def test_every_start_certified_from_the_setpoint_waits_for_it_to_stand(monkeypat
 
 @pytest.mark.parametrize("verb", ["move", "script", "balance", "stream"])
 def test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled(monkeypatch, verb):
-    """A `mode idle` or a Release cancels the session's `planning` as it is queued (host/served/inboxage.py), a stop-script as it runs."""
+    """A `mode idle` or a Release ends its work as it is queued (host/session/leasing.py stamp), a stop-script as it is admitted."""
     s, now = holding(moves_until=None)
     live, start = start_over(monkeypatch, verb, s)
     sleep, said = s.clock.sleep, []
@@ -385,7 +385,7 @@ def test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancell
         sleep(dt)
         if now[0] >= 0.1 and not said:
             said.append(live.planning.state())
-            live.planning.cancel("superseded by mode idle")
+            live.planning.work.end("superseded by mode idle")
 
     s.clock.sleep = sleep_and_cancel
     with pytest.raises(ValueError, match="not run: superseded by mode idle"):

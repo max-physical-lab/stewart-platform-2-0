@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from host.base.linkvocab import Status
-from host.served import realhold, realmodes, realmove, reallive
+from host.served import realhold, realmove, reallive
 from host.session.basicmodes import cut
 from host.session.host import Hold
 from tests.livestub import LeaseStub, real_live, session_stub
@@ -45,10 +45,10 @@ def test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold(monkeypat
 
     monkeypatch.setattr(realmove, "ended", unread)
     finished: list[int] = []
-    monkeypatch.setattr(realmodes, "start_finisher", lambda live, fn: finished.append(1))
     pins: list[str] = []
     log: list[str] = []
     live = _live(monkeypatch, log)
+    live.trials.finishes = SimpleNamespace(run=lambda write: finished.append(1))
     live.idle = SimpleNamespace(pin=pins.append, moved=None)
     reallive.RealLive.hold(cast(Any, live), why="stopped by the page")
     assert finished == [1], "the trial's finish was skipped"

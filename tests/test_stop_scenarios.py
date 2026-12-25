@@ -40,7 +40,7 @@ def test_a_stop_freezes_the_trim_and_its_finished_run_leaves_it_frozen():
 def test_a_drive_admitted_before_a_stop_is_voided_by_it():
     live = _live()
     assert live.stops.admit("drive", "move", False, {"type": "move"}, DRIVE) is None
-    epoch = live.stops.admitted_epoch(0)  # the command's epoch (the drive's)
+    epoch = live.stops.epoch  # the command's epoch (the drive's)
     _stop(live)
     with pytest.raises(ValueError, match="Stop came"):
         live.stops.check(epoch)
@@ -54,7 +54,7 @@ def test_a_drive_is_refused_while_a_stop_is_still_pending():
 
 def test_a_trim_admitted_before_a_stop_is_refused_after_it():
     live = _live()
-    epoch = live.stops.admitted_epoch(None)
+    epoch = live.stops.epoch
     _stop(live)
     with pytest.raises(ValueError):
         live.stops.trim_check(epoch)

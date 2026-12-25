@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import threading
+import time
 from typing import Any, cast
 
 import pytest
 
 from host.cal.calstore import CalStore, Conflict
-from host.served import realmodes
-from host.served.livestate import PortClaimState, RecordingState, TrialState
+from host.served.livestate import LastWrites, PortClaimState, RecordingState, TrialState
 from host.served.reallive import RealLive
 from host.served.realsession import Session
 from host.session import machsel
@@ -113,18 +113,50 @@ def test_reallive_exposes_grouped_state_with_compatible_properties():
     assert live.trials.sig == "sig-x"
     live.recs.saving.add("run-1")
     assert "run-1" in live.recs.saving
-    assert live.finish_threads == ()
 
 
-def test_realmodes_finisher_lifecycle_on_reallive():
-    """start_finisher / close_finishers work on RealLive (grouped TrialState)."""
+def test_the_shutdown_waits_for_the_writes_still_running_and_starts_no_thread_after():
+    """A trial's evidence and a recording are not a daemon's to lose: a deploy restarts the hub."""
     absent = Session.absent("none")
     live = RealLive(cast(Any, absent), machsel.parse("emu"), {}, lambda _m: None, None, 1.0)
-    done, ran_inline = threading.Event(), []
-    realmodes.start_finisher(live, done.set)
-    assert done.wait(5.0)
-    threads = realmodes.close_finishers(live)
-    assert len(threads) == 1
-    realmodes.join_finishers(threads)
-    realmodes.start_finisher(live, lambda ran=ran_inline: ran.append(threading.current_thread().ident))
-    assert ran_inline == [threading.current_thread().ident]
+    wrote: list = []
+    for writes in (live.trials.finishes, live.recs.saves):
+        writes.run(lambda which=writes: (time.sleep(0.3), wrote.append(which)))
+    live.shutdown()
+    assert set(wrote) == {live.trials.finishes, live.recs.saves}
+    for writes in (live.trials.finishes, live.recs.saves):
+        writes.run(lambda: wrote.append(threading.current_thread()))
+        assert wrote[-1] is threading.current_thread()
+
+
+def test_a_write_that_never_ends_holds_the_shutdown_no_longer_than_its_bound():
+    writes, stuck = LastWrites("w"), threading.Event()
+    writes.run(lambda: stuck.wait(30.0) or pytest.fail("the shutdown waited for it"))
+    writes.close(0.05)
+    stuck.set()
+
+
+def test_writes_that_begin_at_once_are_all_waited_for_and_one_that_cannot_is_none_to_wait_for(monkeypatch):
+    """#1992: two holds rebuilt the list of threads at once and one of them was gone from it; a thread listed before it was started, which then could not
+    be, failed the wait for the others."""
+    writes, wrote, other = LastWrites("w"), [], []
+    writes.run(lambda: wrote.append(1))
+    alive = threading.Thread.is_alive
+
+    def another_begins(self):  # (as the second is about to be listed)
+        if not other:
+            other.append(threading.Thread(target=writes.run, args=(lambda: (time.sleep(0.5), wrote.append(3)),)))
+            other[0].start()
+            other[0].join(0.3)
+        return alive(self)
+
+    with monkeypatch.context() as m:
+        m.setattr(threading.Thread, "is_alive", another_begins)
+        writes.run(lambda: wrote.append(2))
+    other[0].join(5.0)
+    with monkeypatch.context() as m:
+        m.setattr(threading.Thread, "start", lambda self: (_ for _ in ()).throw(RuntimeError("can't start new thread")))
+        with pytest.raises(RuntimeError, match="can't start"):
+            writes.run(lambda: wrote.append(4))
+    writes.close(5.0)
+    assert sorted(wrote) == [1, 2, 3]

@@ -6,7 +6,7 @@ import threading
 import pytest
 
 from host.session import powerverb
-from host.safety import powerrules
+from host.safety import certify, powerrules
 from host.base.refused import Refused
 from tests.livestub import power_live, session_stub, stops_for
 from tests.waiting import wait_until
@@ -84,8 +84,7 @@ def test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g47
     live.vision = None
     live.hold = lambda *a, **k: None
     live.stops = stops_for(live)
-    admitted = live.stops.epoch
-    live.admitted_epoch = lambda: admitted  # the Enable is admitted here
+    admitted = certify.Work(live.stops)  # the Enable is admitted here
 
     hold_ev, held = threading.Event(), threading.Event()
 
@@ -100,7 +99,8 @@ def test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g47
 
     def enable_body():
         try:
-            powerverb.power(live, {"type": "power", "action": action, "leg": leg})
+            with live.under(admitted):
+                powerverb.power(live, {"type": "power", "action": action, "leg": leg})
         except (Refused, ValueError) as e:  # the refusal is the fix: a Stop came since the admission
             if "Stop" not in str(e):
                 errors.append(e)
