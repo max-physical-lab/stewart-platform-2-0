@@ -1,0 +1,832 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-9ceaca",
+ "commit": "d379e5774e1dc800e859f3a63352842e69d9ff8b",
+ "ended": 1798235492,
+ "parts": [
+  {
+   "all": "eded2492531f5558",
+   "file": "tests/test_cloudwork.py",
+   "peak": 436,
+   "rc": 0,
+   "red": [],
+   "s": 32.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_cloudwork.py::test_a_checkout_that_changed_while_it_ran_gets_no_verdict[changes a file]": [
+     1.36,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_checkout_that_changed_while_it_ran_gets_no_verdict[commits]": [
+     1.12,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_machine_learns_what_is_asked_by_itself": [
+     1.94,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_newer_commit_ends_the_run_of_the_older_one": [
+     1.76,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_page_test_file_has_a_verdict_of_its_own_tests": [
+     4.96,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_part_that_broke_off_is_red_never_green[killed]": [
+     1.9,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_part_that_broke_off_is_red_never_green[out of memory]": [
+     2.99,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_share_whose_machine_died_is_taken_over_when_it_is_overdue": [
+     3.22,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_test_that_failed_as_expected_has_run": [
+     0.36,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_an_empty_part_keeps_the_files_digest": [
+     0.99,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_the_part_plugin_tells_what_ran_and_what_a_shared_fixture_cost": [
+     2.3,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_the_server_gives_a_share_to_one_of_two_machines_that_saw_it_free": [
+     1.47,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_two_machines_run_each_share_once": [
+     3.42,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_two_shards_cover_the_selection_together": [
+     2.15,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_uncommitted_changes_get_no_verdict": [
+     0.74,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "84f7bbd39a12b437",
+   "file": "tests/test_ident_latency.py",
+   "peak": 793,
+   "rc": 0,
+   "red": [],
+   "s": 30.7,
+   "shared": {
+    "rig_json": 0.21
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_ident_latency.py::test_a_minimum_outside_the_span_is_no_latency": [
+     9.27,
+     "rig_json"
+    ],
+    "tests/test_ident_latency.py::test_estimate_uses_trim": [
+     15.14,
+     "rig_json"
+    ]
+   }
+  },
+  {
+   "all": "565a8db485218080",
+   "file": "tests/test_rolling.py",
+   "part": true,
+   "peak": 1049,
+   "rc": 0,
+   "red": [],
+   "s": 68.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rolling.py::test_a_ball_loses_the_hold_of_its_rest_as_it_rolls_not_at_the_first_slip[3.0-False-8.14606549546147]": [
+     4.86
+    ],
+    "tests/test_rolling.py::test_a_resting_ball_does_not_move_or_creep_below_the_breakaway_slope": [
+     9.4
+    ],
+    "tests/test_rolling.py::test_a_rolling_ball_is_resisted_by_the_kinetic_slope[0.0-240.0]": [
+     1.73
+    ],
+    "tests/test_rolling.py::test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope[ball1-0.2]": [
+     8.37
+    ],
+    "tests/test_rolling.py::test_the_give_pulls_a_ball_that_stops_back[12.0]": [
+     4.29
+    ],
+    "tests/test_rolling.py::test_the_give_pulls_a_ball_that_stops_back[60.0]": [
+     4.68
+    ],
+    "tests/test_rolling.py::test_the_hold_does_not_grow_with_how_long_it_has_lain[2.0]": [
+     6.6
+    ],
+    "tests/test_rolling.py::test_the_kernel_breaks_loose_and_rolls_as_the_python_step_does": [
+     3.85
+    ],
+    "tests/test_rolling.py::test_the_reliefs_slope_is_the_balls_and_its_seed_is_another_ball": [
+     0.01
+    ],
+    "tests/test_rolling.py::test_the_steep_places_take_their_share_of_the_ball_and_are_as_steep_as_said": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "85379269dcc91806",
+   "file": "tests/test_balance_crank.py",
+   "part": true,
+   "peak": 810,
+   "rc": 0,
+   "red": [],
+   "s": 68.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_crank.py::test_a_fast_shaper_left_unbound_breaks_the_cap": [
+     4.41
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[again]": [
+     16.5
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[drop]": [
+     7.33
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[offset]": [
+     8.35
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[push]": [
+     7.68
+    ]
+   }
+  },
+  {
+   "all": "18203bf4fba66e17",
+   "file": "tests/test_ball_legs.py",
+   "peak": 696,
+   "rc": 0,
+   "red": [],
+   "s": 9.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ball_legs.py::test_a_hub_that_is_not_there_or_lost_the_still_is_no_look_and_no_end_of_the_round[gone0-the connection closed while waiting]": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_a_hub_that_is_not_there_or_lost_the_still_is_no_look_and_no_end_of_the_round[gone1-TimeoutError]": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_a_hub_that_is_not_there_or_lost_the_still_is_no_look_and_no_end_of_the_round[gone2-Server disconnected]": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_a_leg_already_loose_before_the_first_run_lets_none_be_made": [
+     0.11
+    ],
+    "tests/test_ball_legs.py::test_a_leg_is_loose_from_5_deg_on_either_way_and_is_named_with_its_motor": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_a_leg_that_slid_over_1_deg_since_the_round_began_is_loose_however_little_it_stands_off": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_a_look_is_the_row_of_the_still_it_asked_for_not_the_one_before": [
+     0.12
+    ],
+    "tests/test_ball_legs.py::test_a_look_that_tells_nothing_ends_no_round_and_is_said_and_made_again_before_the_next_run": [
+     0.51
+    ],
+    "tests/test_ball_legs.py::test_a_look_waits_for_the_hubs_own_zero_check_and_says_what_else_refused_it": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_a_run_on_a_leg_that_came_loose_is_void_whatever_it_was_and_the_round_is_over": [
+     0.31
+    ],
+    "tests/test_ball_legs.py::test_a_simulated_hubs_legs_are_not_looked_at": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_a_still_is_asked_of_the_hubs_camera_in_its_own_words": [
+     0.43
+    ],
+    "tests/test_ball_legs.py::test_a_still_that_does_not_fit_or_is_of_a_plate_away_from_home_is_kept_as_not_judged_and_accuses_no_leg": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_chosen_runs_on_the_real_machine_are_looked_after_too_and_do_not_end_at_a_failure": [
+     0.41
+    ],
+    "tests/test_ball_legs.py::test_the_round_of_12_25_ends_at_its_eighth_run_and_not_at_its_fourteenth": [
+     0.91
+    ],
+    "tests/test_ball_legs.py::test_two_stills_of_a_plate_in_two_places_do_not_say_a_leg_slid": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "d8f42002fe03d7cf",
+   "file": "tests/test_balance_feasible.py",
+   "peak": 624,
+   "rc": 0,
+   "red": [],
+   "s": 9.8,
+   "shared": {
+    "setup": 0.34
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_feasible.py::test_a_shaper_too_fast_for_the_crank_breaks_the_budget": [
+     0.53,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_a_throw_of_the_ball_asks_for_less_than_the_plate_turns": [
+     0.02,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[golf]": [
+     0.2
+    ],
+    "tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[pingpong]": [
+     4.07
+    ],
+    "tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[tennis]": [
+     0.2
+    ],
+    "tests/test_balance_feasible.py::test_half_again_the_limit_breaks_the_budget": [
+     0.31,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses[False]": [
+     0.63,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses[True]": [
+     0.66,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it": [
+     0.01,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law": [
+     0.01
+    ],
+    "tests/test_balance_feasible.py::test_the_grid_is_one_compiled_pass_the_links_reader_does_not_wait_behind": [
+     0.04,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_limits_hold_the_crank_within_the_budget": [
+     0.32,
+     "setup"
+    ]
+   }
+  },
+  {
+   "all": "574eb09b5a8587ee",
+   "file": "tests/control_recovery.test.mjs",
+   "peak": 128,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_recovery.test.mjs::1 an unverified zero says the leg it lost in the alarm line and marks that leg cell lost": [
+     0.02
+    ],
+    "tests/control_recovery.test.mjs::10 a press the machine never answers says so on the window (Enable, past the ask wait)": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::11 the keyboard stays on the calibration: the button it pressed gives its focus to the one that takes its place": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::12 with the line down the window says it once: the word is offline, no reason line repeats it, and the buttons still say why": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::13 Calibrate is not offered where no camera sees the machine (a simulated one): the host says null": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::2 a lost position is no alarm while the motor supply is off: motors with no power give no angles": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::3 Calibrate is one press and sends calrun recalibrate; while it runs Stop takes its place and sends calrun job.stop": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::4 the running calibration says its step in words: Taking photo, Going home, Finishing": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::5 a failed run says its plain words and its button says Try again; a stopped run shows no failure; a finished run says Calibrated": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::6 no text of the host reaches the window: a refused command and a failed run show the page's words, the host's reason stays out": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::7 a leg folded past its toggle, and a tilt the camera disputes, are alarms that Calibrate answers": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::8 the window is pinned: it holds the page's one E-stop and hears every refusal no window owns": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::9 why Enable waits is on the window, not only in its title; a reason another line gives already is not said twice": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "25df687967477352",
+   "file": "tests/test_real_camera_fault_emu.py",
+   "peak": 870,
+   "rc": 0,
+   "red": [],
+   "s": 17.9,
+   "shared": {
+    "cam": 11.82
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_real_camera_fault_emu.py::test_a_failing_camera_holds_the_platform_and_the_session_lives": [
+     2.21,
+     "cam"
+    ],
+    "tests/test_real_camera_fault_emu.py::test_balance_is_refused_while_the_camera_is_down": [
+     0.5,
+     "cam"
+    ],
+    "tests/test_real_camera_fault_emu.py::test_frames_arrive_on_the_tick_from_the_emulators_camera": [
+     0.0,
+     "cam"
+    ]
+   }
+  },
+  {
+   "all": "deb38f0c710e6f4c",
+   "file": "tests/test_autorecord.py",
+   "peak": 315,
+   "rc": 0,
+   "red": [],
+   "s": 6.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_autorecord.py::test_a_choice_that_cannot_be_saved_is_refused_and_changes_nothing": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_a_hold_with_its_ripple_never_moved": [
+     0.01
+    ],
+    "tests/test_autorecord.py::test_a_move_is_kept_from_before_its_first_motion_to_after_its_last": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_a_still_machine_is_never_recorded_however_long": [
+     0.39
+    ],
+    "tests/test_autorecord.py::test_a_stop_that_moved_nothing_is_kept[fault]": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_a_stop_that_moved_nothing_is_kept[stopped]": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_a_stretch_is_over_once_still_and_a_short_rest_does_not_cut_it": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_each_stretch_of_motion_is_one_recording": [
+     0.01
+    ],
+    "tests/test_autorecord.py::test_end_does_not_end_the_automatic_one_and_says_how_to": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_record_pressed_while_it_waits_leaves_no_automatic_file": [
+     0.01
+    ],
+    "tests/test_autorecord.py::test_record_takes_over_from_the_automatic_one_and_end_gives_it_back": [
+     0.01
+    ],
+    "tests/test_autorecord.py::test_slow_creep_is_motion": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_the_files_hold_the_stretch_and_its_start_and_end": [
+     0.02
+    ],
+    "tests/test_autorecord.py::test_the_switch_during_a_persons_recording_only_says_what_follows": [
+     0.01
+    ],
+    "tests/test_autorecord.py::test_the_switch_is_kept_over_a_restart_one_a_machine_kind": [
+     0.01
+    ],
+    "tests/test_autorecord.py::test_the_switch_off_ends_the_automatic_one_with_what_it_has": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "6ba975800953d6ac",
+   "file": "tests/test_visioncal_proof.py",
+   "peak": 314,
+   "rc": 0,
+   "red": [],
+   "s": 3.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_visioncal_proof.py::test_a_check_that_raises_is_reported_in_the_check_result": [
+     0.3
+    ]
+   }
+  },
+  {
+   "all": "f8852b597867b6ff",
+   "file": "tests/unveil.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/unveil.test.mjs::1 the canvas is hidden until place() has drawn a pose, and the call goes through": [
+     0
+    ],
+    "tests/unveil.test.mjs::2 the canvas is hidden until show() has drawn a pose, and the call goes through": [
+     0
+    ],
+    "tests/unveil.test.mjs::3 a pose that cannot be drawn leaves the canvas hidden": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f26eb9d4a3fa337b",
+   "file": "tests/test_drive.py",
+   "peak": 653,
+   "rc": 0,
+   "red": [],
+   "s": 8.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_drive.py::test_0x3d_reenables_in_place_after_1_32_s_and_shifts_the_coordinates": [
+     0.02
+    ],
+    "tests/test_drive.py::test_0x9d_trips_on_a_jam_frees_the_shaft_and_stays_tripped": [
+     0.02
+    ],
+    "tests/test_drive.py::test_a_disabled_drive_ignores_f5_and_gives_no_torque": [
+     0.0
+    ],
+    "tests/test_drive.py::test_a_drive_with_one_phase_follows_a_fast_move_sticks_in_a_slow_one_and_f3_off_on_cures_it": [
+     0.04
+    ],
+    "tests/test_drive.py::test_an_f5_still_in_its_dead_time_does_not_undo_a_later_f7": [
+     0.01
+    ],
+    "tests/test_drive.py::test_an_f5_waits_out_the_drives_delay_and_others_act_when_served": [
+     0.06
+    ],
+    "tests/test_drive.py::test_an_unpowered_plant_starts_with_the_drives_disabled": [
+     0.25
+    ],
+    "tests/test_drive.py::test_deaf_after_0x3d_holds_requests_back_and_keeps_their_order": [
+     0.01
+    ],
+    "tests/test_drive.py::test_f3_0_is_refused_while_running_and_taken_at_rest": [
+     0.01
+    ],
+    "tests/test_drive.py::test_f3_0_is_taken_at_rest_after_f7_and_after_an_acc_move[acc]": [
+     0.07
+    ],
+    "tests/test_drive.py::test_f3_0_is_taken_at_rest_after_f7_and_after_an_acc_move[f7]": [
+     0.04
+    ],
+    "tests/test_drive.py::test_f3_1_before_0x3ds_reenable_takes_its_place_and_shifts_once": [
+     0.03
+    ],
+    "tests/test_drive.py::test_f3_off_on_at_rest_drops_the_lag_without_catching_up": [
+     0.01
+    ],
+    "tests/test_drive.py::test_f7_brakes_to_rest_in_about_a_tenth_of_a_second_and_holds_against_a_load": [
+     0.02
+    ],
+    "tests/test_drive.py::test_f7_in_a_slow_move_keeps_its_holding_torque_against_a_load": [
+     0.02
+    ],
+    "tests/test_drive.py::test_on_the_machine_f7_holds_on_numpy_state": [
+     4.84
+    ],
+    "tests/test_drive.py::test_reads_keep_the_drive_alive": [
+     0.01
+    ],
+    "tests/test_drive.py::test_reads_zero_and_the_absolute_angle": [
+     0.0
+    ],
+    "tests/test_drive.py::test_released_drives_give_no_torque_the_platform_falls_where_nothing_holds_it": [
+     0.53
+    ],
+    "tests/test_drive.py::test_silence_stops_the_drive_in_place_still_enabled": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "3a7de8d09057f266",
+   "file": "tests/pointer.test.mjs",
+   "peak": 90,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "skipped": [],
+   "tests": {
+    "tests/pointer.test.mjs::1 a press has one owner: the highest priority of the tool gets it, the others never hear of it": [
+     0
+    ],
+    "tests/pointer.test.mjs::10 an owned press leaves the rest of the page to hear it: only the orbit is switched off": [
+     0
+    ],
+    "tests/pointer.test.mjs::11 a press nobody owns is the orbit's: not stopped, controls on; a click is a tap, a drag is not": [
+     0
+    ],
+    "tests/pointer.test.mjs::12 an owned press that only clicked is a tap too when its session says so": [
+     0
+    ],
+    "tests/pointer.test.mjs::13 the orbit is off while a session lives and on after it, however it ends": [
+     0
+    ],
+    "tests/pointer.test.mjs::14 Escape cancels the live session once; what the pointer does after is nobody's": [
+     0
+    ],
+    "tests/pointer.test.mjs::15 only the owner's pointer moves it; a second finger is the owner's, and ends it when it says so": [
+     0
+    ],
+    "tests/pointer.test.mjs::16 the tool cannot change under a live press: not by the switch, not by a key": [
+     0
+    ],
+    "tests/pointer.test.mjs::17 M and D pick the tool; a held key is borrowed and goes back, a tapped one stays; typing in a field is not a key": [
+     0.38
+    ],
+    "tests/pointer.test.mjs::18 the default follows what can be done: Move where the plate can be dragged, else Disturb; a pick the user made holds through a mode change": [
+     0
+    ],
+    "tests/pointer.test.mjs::19 hover is the tool's: the cursor comes from its owners only, and leaves when the tool or the pointer goes": [
+     0.06
+    ],
+    "tests/pointer.test.mjs::2 a higher owner that declines passes the press down; the tool decides which owners are asked at all": [
+     0
+    ],
+    "tests/pointer.test.mjs::20 remove(name) takes the named owner out: its press goes to the owner left, or to the orbit when none is left": [
+     0
+    ],
+    "tests/pointer.test.mjs::3 a throwing Escape handler does not stop a later one: the walk goes on past a broken dismissal": [
+     0
+    ],
+    "tests/pointer.test.mjs::4 the window losing the keyboard or the pointer cancels the live press and frees the orbit and the tool": [
+     0
+    ],
+    "tests/pointer.test.mjs::5 a held key lost to a blur goes back; a tapped one stays": [
+     0.38
+    ],
+    "tests/pointer.test.mjs::6 the context menu is kept away while a press is live, not otherwise": [
+     0
+    ],
+    "tests/pointer.test.mjs::7 a right or middle button mid-press neither ends it nor starts another": [
+     0
+    ],
+    "tests/pointer.test.mjs::8 a mode, power or link change mid-press moves nothing until the press ends": [
+     0
+    ],
+    "tests/pointer.test.mjs::9 M held, then D: the tool goes back to the one before M; shift or ctrl is not a tool key": [
+     0.38
+    ]
+   }
+  },
+  {
+   "all": "b70dfaa70a7975cc",
+   "file": "tests/test_repo_rules.py",
+   "peak": 240,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.3
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_repo_rules.py::test_import_detector_sees_imports": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_repo_rules.py::test_no_page_runs_ik": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_repo_rules.py::test_room_footage_is_git_ignored_and_untracked": [
+     0.08,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "ad90c80385ba7631",
+   "file": "tests/control_stale_refusal.test.mjs",
+   "peak": 125,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_stale_refusal.test.mjs::1 each ask is stamped with its own positive sequence on the wire, and a message the page did not ask carries none": [
+     0
+    ],
+    "tests/control_stale_refusal.test.mjs::2 a late refusal of a lapsed ask does not end the ask asked again (the stale refusal of a new ask)": [
+     0
+    ],
+    "tests/control_stale_refusal.test.mjs::3 after clear() (a new session), a stale refusal of the cleared ask ends nothing": [
+     0
+    ],
+    "tests/control_stale_refusal.test.mjs::4 a refusal with no ask, or an ask the page never sent, ends nothing (the wait lapses)": [
+     0
+    ],
+    "tests/control_stale_refusal.test.mjs::5 the host fixture carries the ask it echoes (one for each refused command)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a29affa80ab63e9b",
+   "file": "tests/desk_layout.test.mjs",
+   "peak": 124,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/desk_layout.test.mjs::1 the desk floor is the layout's min: a window with a min is never fitted below it, one without steps down to its first size": [
+     0.02
+    ],
+    "tests/desk_layout.test.mjs::10 a strip tile grows where there is room: its size is set, the column window keeps its rectangle, and the tile sits below it in the strip": [
+     0
+    ],
+    "tests/desk_layout.test.mjs::11 a strip tile whose grow has no room is restored (its size and the column windows' sizes) and the desk says so": [
+     0.01
+    ],
+    "tests/desk_layout.test.mjs::12 open brings a window's content in sight: a folded one unfolds, and it lies over the others": [
+     0
+    ],
+    "tests/desk_layout.test.mjs::13 a window the user placed that grows moves what it covers aside, and it is back where the user put it when it shrinks": [
+     0.01
+    ],
+    "tests/desk_layout.test.mjs::14 the desk to a few windows alone: they take the room at their own size, the others stand aside whatever their panels say, and all come back as they were": [
+     0.04
+    ],
+    "tests/desk_layout.test.mjs::2 a window with one open size has nothing to pick, but once the desk folded it to its title it can be opened again": [
+     0.01
+    ],
+    "tests/desk_layout.test.mjs::3 a squeezed window (disturb, squeeze 160) gets a max height and a scrolling body in a fitted column; the others do not": [
+     0.01
+    ],
+    "tests/desk_layout.test.mjs::4 the safety window (power) is above every other window: its z-index is the safety band, the others are below it": [
+     0
+    ],
+    "tests/desk_layout.test.mjs::5 the narrow view: the instruments are tiles collapsed in the strip (below the columns), and the columns keep their windows": [
+     0.01
+    ],
+    "tests/desk_layout.test.mjs::6 the narrow view has its own floor: target (narrow min s) fits down to s where the desk keeps it at m": [
+     0.02
+    ],
+    "tests/desk_layout.test.mjs::7 a strip tile takes no room in a column: with the instruments in the strip, a window that fits its column keeps its size": [
+     0
+    ],
+    "tests/desk_layout.test.mjs::8 a strip tile grows in place: its press changes its size and saves nothing (the user's layout is for the columns)": [
+     0
+    ],
+    "tests/desk_layout.test.mjs::9 the safety window stays above the others after they are lifted (the z of a lifted window is 1000 + its own only for power)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3de3cfa37f1e1c5a",
+   "file": "tests/control_layout.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 3.5,
+   "skipped": [],
+   "tests": {
+    "tests/control_layout.test.mjs::1 snap: a view edge, beside another window with the gap, edges aligned; nothing out of reach": [
+     0
+    ],
+    "tests/control_layout.test.mjs::10 end labels: at least the gap apart, in place where they can be, inside the box": [
+     0
+    ],
+    "tests/control_layout.test.mjs::11 cranks: odd legs (limits mirrored) drawn in their own sense, one pair of bands": [
+     0
+    ],
+    "tests/control_layout.test.mjs::12 time scale: the ceiling (min of kMax and the measured rtMax) only marks the track; settles on powers of two up to kMax": [
+     0
+    ],
+    "tests/control_layout.test.mjs::13 keep: a window that fits keeps its bottom M px above the view; one taller keeps its title in view": [
+     0
+    ],
+    "tests/control_layout.test.mjs::14 defaults: a left window that does not fit under the last goes into a second column beside it": [
+     0
+    ],
+    "tests/control_layout.test.mjs::15 clashes: an overlap, or a box below the bottom margin of a view it fits in": [
+     0
+    ],
+    "tests/control_layout.test.mjs::16 nearestFree: the nearest clear place inside the view, beside a window or on the grid": [
+     0
+    ],
+    "tests/control_layout.test.mjs::17 clear: an unsaved window moves off a saved one; saved windows stand; a grown window with no room fails": [
+     0
+    ],
+    "tests/control_layout.test.mjs::18 a column never stacks a window over a fixed card, and squeezes a scrolling one into the room left": [
+     0
+    ],
+    "tests/control_layout.test.mjs::19 aside: what a grown window covers moves to a free place, the grown one stays; apart, nothing moves": [
+     0
+    ],
+    "tests/control_layout.test.mjs::2 anchor: kept by the nearest corner, so a resized view keeps a window by its edges": [
+     0
+    ],
+    "tests/control_layout.test.mjs::20 aside: an overlap the user made stays; a pinned window never moves; a place another window holds is not free": [
+     0.01
+    ],
+    "tests/control_layout.test.mjs::21 aside: the larger window takes the nearest place under the pinned one, and the smaller one in that place gives way": [
+     0
+    ],
+    "tests/control_layout.test.mjs::3 a size step grows away from the nearest edges; KEEP px always stay in view": [
+     0
+    ],
+    "tests/control_layout.test.mjs::4 the default layout: two columns under the bar, the bottom row filling the room between": [
+     0
+    ],
+    "tests/control_layout.test.mjs::5 the view's measured top (under the bar): keep, snap, the nearest free place and the default layout respect it; no top: TOP": [
+     0
+    ],
+    "tests/control_layout.test.mjs::6 strip: tiles fill rows left to right on the bottom margin; one that does not fit wraps to the next row": [
+     0
+    ],
+    "tests/control_layout.test.mjs::7 the window: 1\u201360 s, log, continuous both ways": [
+     0
+    ],
+    "tests/control_layout.test.mjs::8 history: SPAN_MAX s kept, a time going back starts over; the window found by search": [
+     0.01
+    ],
+    "tests/control_layout.test.mjs::9 scale: fixed, or automatic in 1-2-5 steps that grow at once and shrink after HOLD s": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "2f7724d4907df8b4",
+   "file": "tests/playout.test.mjs",
+   "peak": 78,
+   "rc": 0,
+   "red": [],
+   "s": 3.1,
+   "skipped": [],
+   "tests": {
+    "tests/playout.test.mjs::1 a steady link: frames handed on as they come, no delay": [
+     0.02
+    ],
+    "tests/playout.test.mjs::2 a bursty link: handed on FRAME apart, in order, after the second it takes to learn the spread": [
+     0.02
+    ],
+    "tests/playout.test.mjs::3 tick() reports whether frames are still held: true while some are, false once none is": [
+     0
+    ],
+    "tests/playout.test.mjs::4 frames without w (an older host) and a full queue are handed on at once": [
+     0
+    ],
+    "tests/playout.test.mjs::5 after(fn): at once when nothing is held, else behind the frames pushed before it and ahead of the ones after": [
+     0
+    ],
+    "tests/playout.test.mjs::6 drop discards what is held, frames and queued messages alike, and forgets the clock; reset hands it on first (#408)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 1265,
+   "rc": 0,
+   "red": [],
+   "s": 104.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False]": [
+     58.14
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
