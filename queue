@@ -1,21 +1,3 @@
-sgq00 cmd cloud/sim-gap sg1-tennis-g1h1 uv run python -m evals.simgap sim G1 H1 --truth tennis --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq01 cmd cloud/sim-gap sg1-pingpong-g1h1 uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq02 cmd cloud/sim-gap sg1-tennis-g2h2 uv run python -m evals.simgap sim G2 H2 --truth tennis --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq03 cmd cloud/sim-gap sg1-pingpong-g2h2 uv run python -m evals.simgap sim G2 H2 --truth pingpong --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq04 cmd cloud/sim-gap sg1-tennis-g3h3 uv run python -m evals.simgap sim G3 H3 --truth tennis --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq05 cmd cloud/sim-gap sg1-pingpong-g3h3 uv run python -m evals.simgap sim G3 H3 --truth pingpong --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq06 cmd cloud/sim-gap sg1-tennis-g4h4 uv run python -m evals.simgap sim G4 H4 --truth tennis --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq07 cmd cloud/sim-gap sg1-pingpong-g4h4 uv run python -m evals.simgap sim G4 H4 --truth pingpong --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq08 cmd cloud/sim-gap sg1-tennis-g5h5 uv run python -m evals.simgap sim G5 H5 --truth tennis --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq09 cmd cloud/sim-gap sg1-pingpong-g5h5 uv run python -m evals.simgap sim G5 H5 --truth pingpong --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq10 cmd cloud/sim-gap sg1-tennis-g6h6 uv run python -m evals.simgap sim G6 H6 --truth tennis --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq11 cmd cloud/sim-gap sg1-pingpong-g6h6 uv run python -m evals.simgap sim G6 H6 --truth pingpong --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq12 cmd cloud/sim-gap sg1-tennis-f1f2 uv run python -m evals.simgap sim F1 F2 --truth tennis --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq13 cmd cloud/sim-gap sg1-pingpong-f1f2 uv run python -m evals.simgap sim F1 F2 --truth pingpong --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq14 cmd cloud/sim-gap sg1-tennis-f3f4 uv run python -m evals.simgap sim F3 F4 --truth tennis --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq15 cmd cloud/sim-gap sg1-pingpong-f3f4 uv run python -m evals.simgap sim F3 F4 --truth pingpong --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq16 cmd cloud/sim-gap sg1-tennis-f5 uv run python -m evals.simgap sim F5 --truth tennis --draws 0-31 -j 4 > $OUT/r.jsonl
-sgq17 cmd cloud/sim-gap sg1-pingpong-f5 uv run python -m evals.simgap sim F5 --truth pingpong --draws 0-31 -j 4 > $OUT/r.jsonl
 # ID shard BRANCH I K | ID cmd BRANCH NAME CMD...      most urgent first; the runner (branch cloud/runner) takes the first unclaimed one
 pf-001 cmd prepare-flow pf-lint npm run lint
 pf-002 cmd prepare-flow pf-prepfit sh tools/test-one.sh tests/test_prepfit.py
