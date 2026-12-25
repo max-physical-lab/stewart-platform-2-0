@@ -1,0 +1,38 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..F                                                                      [100%]
+=================================== FAILURES ===================================
+________ test_with_no_esp_the_daemons_asks_write_no_row_in_the_hubs_log ________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-200/test_with_no_esp_the_daemons_a0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fe268efc490>
+
+    def test_with_no_esp_the_daemons_asks_write_no_row_in_the_hubs_log(tmp_path: Path, monkeypatch) -> None:
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+        s = crude_session()
+        try:
+            s.clock.sleep(2.0)
+            with pytest.raises(ValueError, match="no ESP link"):
+                s.machine.esp("ping", 0.0)
+            before = len(s.log.events())
+            s.clock.sleep(5.0)  # (two asks or three, each refused by the G474)
+>           assert s.log.events()[before:] == []
+E           AssertionError: assert [{'t': 5.8430...: False, ...}] == []
+E             
+E             Left contains 2 more items, first extra item: {'t': 5.843079, 'kind': 'rt_config_reply', 'seq': 8, 'ok': False, ...}
+E             Use -v to get more diff
+
+tests/test_gyro_alarm_emu.py:109: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:52:41.980+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+=========================== short test summary info ============================
+FAILED tests/test_gyro_alarm_emu.py::test_with_no_esp_the_daemons_asks_write_no_row_in_the_hubs_log
+1 failed, 2 passed in 52.04s

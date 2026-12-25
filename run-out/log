@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+d  the ask waits for its REPLY  |  unit  rc  0  |
+d  the ask waits for its REPLY  |  e2e  rc  0  |
+d  the ask waits for its REPLY  |  alarm  rc  1  |  E  E             Left contains 2 more items, first extra item: {'t': 5.843079, 'kind': 'rt_config_reply', 'seq': 8, 'ok': False, ...}  E             Use -v to get more diff  E           AssertionError: assert [{'t': 5.8430...: False, ...}] == []  FAILED tests/test_gyro_alarm_emu.py::test_with_no_esp_the_daemons_asks_write_no_row_in_the_hubs_log
+d  the ask waits for its REPLY  |  update  rc  0  |
+CAUGHT by d the ask waits for its REPLY ['alarm']
