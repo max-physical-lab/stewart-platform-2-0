@@ -19,12 +19,11 @@ TURN = 2 * math.pi / RATIO  # one motor turn, in crank rad: the unit of `turns`
 TURN_DEG = 360.0 / RATIO  # the same turn in degrees (22.5): wiring's modulo, zerocheck's safety bounds
 COUNT = TURN / const("ABS_AXIS")  # one count of a drive's encoder, in crank rad (0.0014 deg): no crank is known finer
 MAX_ZERO = 0.2  # rad: a zero error beyond 11° of crank is a wrong turn, not a zero (§1.1: half a turn is 11.25°)
-FIELDS = {  # field -> (the bring-up step that makes it)
-    "legmap": "docs/bringup.md §1 (CAN address <-> leg: ident/legmap.py, signed off by the user against the wiring)",
-    "sign": "docs/bringup.md §1 (which way +q turns each leg: ident/legmap.py)",
-    "turns": "docs/bringup.md §1.1 (which motor turn each crank is on: ident/turns.py)",
-    "zero": "docs/bringup.md §2 (the encoders' zero error: host/cal/homing.py, host/cal/calibrate.py)",
-}
+_HAND = (
+    "hand (docs/bringup.md §1.2: which CAN address drives which leg, and which way; ident/wiring_motion.py proves it)"
+)
+_CAMERA = "`cal recalibrate` from the camera (docs/bringup.md §2; six 0 in a first file)"
+FIELDS = {"legmap": _HAND, "sign": _HAND, "turns": _CAMERA, "zero": _CAMERA}  # field -> what makes it
 
 
 def same_zeros(a: tuple[float, ...] | None, b: tuple[float, ...] | None) -> bool:
@@ -33,7 +32,7 @@ def same_zeros(a: tuple[float, ...] | None, b: tuple[float, ...] | None) -> bool
 
 
 class CalibrationError(ValueError):
-    """A calibration that is missing or does not validate; the message names the bring-up step to run."""
+    """A calibration that is missing or does not validate; the message names what makes the missing part."""
 
 
 @dataclass(frozen=True)
@@ -87,15 +86,15 @@ IDENTITY = Calib(tuple(range(1, N + 1)), (1,) * N, (0,) * N, (0.0,) * N, {"note"
 
 
 def validate(raw) -> Calib:
-    """The calibration in `raw` (a parsed JSON value), or CalibrationError naming what is wrong and the step that fixes it."""
+    """The calibration in `raw` (a parsed JSON value), or CalibrationError naming what is wrong and what makes that part."""
     if not isinstance(raw, dict):
         raise CalibrationError(f"a calibration is a JSON object, not {type(raw).__name__}")
     if raw.get("version") != CALIB_VERSION:
         raise CalibrationError(f"version {raw.get('version')!r}: this host reads version {CALIB_VERSION}")
-    for name, step in FIELDS.items():
+    for name, how in FIELDS.items():
         v = raw.get(name)
         if not isinstance(v, list) or len(v) != N:
-            raise CalibrationError(f"{name}: want a list of {N} (one per leg), got {v!r}. Made by {step}")
+            raise CalibrationError(f"{name}: want a list of {N} (one per leg), got {v!r}. Made by {how}")
     legmap, sign, turns, zero = (raw[k] for k in ("legmap", "sign", "turns", "zero"))
     _check_wiring(legmap, sign, turns)
     _check_zero(zero)

@@ -36,12 +36,12 @@ npm run serve              # 本機 hub（emu）；啟動行印出網址，操�
 | 頂板重新設計、1:16 皮帶齒輪箱、SERVO42D 擬合模型 | [`mechanics.md`](docs/mechanics.md) |
 | 馬達 → 平台完整模擬（主機 → USB → G474 → 伺服 → 齒輪箱 → MuJoCo） | 800 Hz tick 在 `sp2-daemon`（見 [`architecture.md`](docs/architecture.md)〈主機端時間〉） |
 | 物理接觸：每個接觸代理都和其他所有代理碰撞，只排除有證明的對（`plant/through.py`）；斷電拖動腿不再互穿 | 236 次放開＋12 次拖動，最深 1.44 mm；指令軌跡零代理互碰（守衛測試）；代價 RTF ≥ 2.17×；MJX 待 phase 3（31 248 對） |
-| Bring-up 校準與系統鑑別流程（隱藏真值的模擬驗證） | 水平殘差 0.023°；曲柄零點 14 次保持 0.112° rms；J0 誤差 4 %、kv 7 %；延遲 ≤ 0.03 ms；`ident/`、[`bringup.md`](docs/bringup.md) |
+| 驅動器鑑別與相機延遲（隱藏真值的模擬驗證） | kp、kv 各在 1 % 內、td 在 0.1 ms 內；相機延遲 ≤ 0.03 ms；`ident/`、[`bringup.md`](docs/bringup.md) |
 | 過程影像紀錄 | [`docs/process/`](docs/process/README.md) |
 
 | 待使用者決定 |
 |---|
-| 硬體需求 H2–H7（[`bringup.md`](docs/bringup.md) §9）：H2 外參治具、H3 相機座剛性 0.1 mm／0.02°、H4 歸零（擋塊＋相機，不加硬體）、H5 斷電反驅測試、H6 敲擊測試、H7 相機延遲 ≤ 30 ms |
+| 硬體需求 H2–H5、H7（[`bringup.md`](docs/bringup.md) §9）：H2 外參治具、H3 相機座剛性 0.1 mm／0.02°、H4 歸零（擋塊＋相機，不加硬體）、H5 斷電反驅測試、H7 相機延遲 ≤ 30 ms |
 | CAN 位址 ↔ 腿的對應與方向；任務工作空間大小（假設 ±25 mm、±15°、±20° yaw）；操作誤差 E（1.5 mm，實機要加歸零殘差） |
 | 頂板新設計是否匯回 Shapr3D；相機板安裝方向與鏡頭 102° 的定義 |
 

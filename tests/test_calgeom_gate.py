@@ -13,13 +13,9 @@ from host.calrun import rezero
 from host.session import machsel
 from host.cal.calstore import CalStore
 from host.served.realsession import Session
-from host.cal.calfile import CalFile
-from tests.calkit import ok
 from tests.emufix import SCALE, powered
 from core.rig import rig_of
 
-PERM, SIGN = [2, 0, 1, 5, 3, 4], [1, -1, 1, 1, -1, -1]  # address a drives leg PERM[a], +q turns it by SIGN[a]
-ZERO = [0.01, -0.02, 0.0, 0.03, 0.0, -0.01]
 REAL = machsel.parse("real:/dev/null")
 FELIX = {
     "version": 1,
@@ -32,16 +28,10 @@ FELIX = {
 }
 
 
-def measured(tmp_path) -> CalFile:
-    """A store file whose four steps ran: legmap, homing, zero."""
-    f = CalFile(tmp_path / "calibration.json", "real")
-    f.record("can", ok(), "real")
-    f.record(
-        "legmap", ok(sections={"leg_map": {"leg_of_address": PERM, "sign_of_address": SIGN, "step_deg": 3.0}}), "real"
-    )
-    f.record("homing", ok(sections={"homing": {"turns": [0, -1, 2, 0, 0, 1]}}), "real")
-    f.record("zero", ok(sections={"zero": ZERO}), "real")
-    return f
+def flat(tmp_path):
+    path = tmp_path / "calibration.json"
+    path.write_text(json.dumps(FELIX))
+    return path
 
 
 def rig_at(crank: float | None = None, shift: float = 0.0) -> dict:
@@ -56,22 +46,19 @@ def rig_at(crank: float | None = None, shift: float = 0.0) -> dict:
 
 def stamped(tmp_path, rig: dict):
     """A store file whose geometry stamp is `rig`'s (calcli restamp)."""
-    f = measured(tmp_path)
-    CalStore(f.path, calgeom.geom_of(rig)).update("cal:restamp", "stamp the geometry", lambda d: None)
-    return f.path
+    path = flat(tmp_path)
+    CalStore(path, calgeom.geom_of(rig)).update("cal:restamp", "stamp the geometry", lambda d: None)
+    return path
 
 
-def test_a_store_file_and_a_flat_file_open_the_real_machine(tmp_path):
+def test_a_file_made_by_hand_and_a_store_file_open_the_real_machine(tmp_path):
     """2026-11-30: Confirm landing wrote the flat file through the store (two host:rezero revs) and the hub refused to open the machine until
     a person signed it off. There is no sign-off: whatever loads, opens."""
-    path = tmp_path / "calibration.json"
-    path.write_text(json.dumps(FELIX))
-    assert machsel.gate(REAL, path) is not None  # a flat file
+    path = flat(tmp_path)
+    assert machsel.gate(REAL, path) is not None  # made by hand
     c = calib.load(path)
     calib.write_host(c, ("turns",), "host:rezero", "landing", path)  # the store writes it
     assert "rev" in CalStore(path).read() and machsel.gate(REAL, path) is not None
-    (tmp_path / "m").mkdir()
-    assert machsel.gate(REAL, measured(tmp_path / "m").path) is not None  # bring-up's file
 
 
 def test_geom_mismatch_refused(tmp_path):
@@ -85,8 +72,7 @@ def test_geom_mismatch_refused(tmp_path):
 
 
 def test_missing_stamp_warns(tmp_path):
-    f = measured(tmp_path)
-    g = machsel.gate(REAL, f.path, rig_at())  # no stamp: a warning, not a refusal
+    g = machsel.gate(REAL, flat(tmp_path), rig_at())  # no stamp: a warning, not a refusal
     assert g is not None and any("no geometry stamp" in w for w in g.warnings)
 
 

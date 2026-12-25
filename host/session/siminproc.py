@@ -73,7 +73,6 @@ def assemble(
     usb: bool = True,
     zero=None,
     cam_off=None,
-    host_cal=None,
     keep: int | None = KEEP,
     eager: bool = False,
 ) -> Sim:
@@ -83,7 +82,7 @@ def assemble(
     `level`: (roll, pitch) deg, pose 0's hidden mis-level, before the boot (host/emu/cmachine.py CMachine.level); None: none.
     `events`: [(t, fn(plant))] disturbances (host/session/runner.py). `usb`: False drops the USB model: the host's tick reaches the machine at once
     (the lumped run, host/session/simtrial.py), True the link of host/link/usb.py. `sensor` is the camera the runner reads (None: none).
-    The host's calibration is the machine's own (calibrate_host) unless `host_cal` gives one (the identification's, None: the machine's).
+    The host's calibration is the machine's own (calibrate_host).
     `zero` (crank rad, 6): the encoders' zero error the host is not told, set after that calibration so it never sees it; `cam_off`:
     the sensor's hidden offset from the rig's (host/cal/extrinsics.py moved), applied to `sensor` likewise. Both are the truth an
     identification run is judged against (ident/sim.py World); with neither, this is the machine as the host has it.
@@ -117,9 +116,6 @@ def assemble(
         from ..sense.geometry import moved
 
         sensor.cam = moved(sensor.cam, cam_off)
-    if host_cal is not None:
-        host.cal = np.asarray(host_cal, float)
-        host.trim = host.cal.copy()
     if eager and booted:  # (after the calibration and the hidden zero: a booted G474 refuses set_zero)
         machine.boot()
     return Sim(p, machine, link, host, Runner(host, machine, sensor, events, link=link))

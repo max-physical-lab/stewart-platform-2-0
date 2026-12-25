@@ -87,45 +87,6 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     assert modectx.from_real(live, 0.25, {"uneven": 200.0}).kf == replace(modectx.KF, uneven=200.0)
 
 
-def test_from_real_takes_the_measured_camera_noise_into_the_balance_filter(monkeypatch):
-    """The camera step's measured noise reaches the real Balance filter (applied.kf_noise); with no measurement the nominal KF stands."""
-    from types import SimpleNamespace
-
-    import numpy as np
-
-    from control.estimator import KFSpec
-    from hw import camera as camera_mod
-    from plant import ballbody as ball_mod
-    from host.rules import dynamics
-    from host.machine import balllag
-    from host.session import modectx
-
-    plant = SimpleNamespace(home=np.zeros(6), rig={"id": "platform"}, tilt_cap=3.0)
-    live = live_stub(session=session_stub(ready=lambda: (plant, None), ball="golf", host=SimpleNamespace(ik="ik")))
-
-    class Cal:  # a calibration with the camera step's noise measured
-        def camera(self, cam):
-            return cam
-
-        def lag(self, default):
-            return default
-
-        def kf_noise(self, cam):
-            return KFSpec(meas_mm=0.7)
-
-    monkeypatch.setattr(ball_mod, "pivot", lambda p: np.zeros(3))
-    monkeypatch.setattr(camera_mod, "Camera", lambda rig: "cam")
-    monkeypatch.setattr(balllag, "ball_lag", lambda name: 0.05)
-    monkeypatch.setattr(dynamics, "model_for", lambda rig: "planner")
-    _fake_applied(monkeypatch, lambda: Cal())
-    measured = modectx.from_real(live, 1.0).kf
-    assert measured.meas_mm == 0.7 and measured == KFSpec(
-        meas_mm=0.7
-    )  # the measured noise, the filter's other terms as they are
-    _fake_applied(monkeypatch, lambda: SimpleNamespace(camera=lambda c: c, lag=lambda d: d, kf_noise=lambda c: None))
-    assert modectx.from_real(live, 1.0).kf == modectx.KF  # not measured: the nominal filter
-
-
 def test_a_balance_keeps_its_filters_settings_and_the_level_after_the_ball_was_lost():
     """The ball is forgotten, not the trial's settings nor what it had shown of the plate."""
     kf = replace(modectx.KF, uneven=200.0)

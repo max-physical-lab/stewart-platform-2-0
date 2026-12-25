@@ -82,12 +82,12 @@ def test_parse_takes_emu_and_real_with_a_device_only():
             machsel.parse(bad)
 
 
-def test_the_real_machine_is_refused_without_a_calibration_and_the_message_names_the_steps(tmp_path):
+def test_the_real_machine_is_refused_without_a_calibration_and_the_message_says_how_to_make_it(tmp_path):
     with pytest.raises(machsel.MachineRefused) as e:
         machsel.gate(machsel.parse("real:/dev/null"), tmp_path / "none.json")
     msg = str(e.value)
     assert "refusing to start the real machine" in msg and str(tmp_path / "none.json") in msg
-    assert all(step in msg for step in ("§1 ", "§1.1", "§2", "ident/legmap.py", "ident/turns.py", "host/cal/homing.py"))
+    assert all(x in msg for x in ("docs/bringup.md §1.2", "ident/wiring_motion.py", "cal recalibrate"))
     (tmp_path / "bad.json").write_text(json.dumps({**GOOD, "sign": [1] * 5}))
     with pytest.raises(machsel.MachineRefused, match="sign"):
         machsel.gate(machsel.parse("real:/dev/null"), tmp_path / "bad.json")
