@@ -45,6 +45,5 @@ def test_a_stall_is_reported_before_it_costs_the_link():
 
 
 def test_the_host_and_the_daemon_wait_the_same_time_for_a_reply():
-    """The daemon gives a command up after REPLY_TIMEOUT_S, and host/shadow/engine.py calls the same command unanswered after REPLY_TIMEOUT
-    (#1727): two waits apart would replay a command the daemon had already given up."""
+    """The daemon gives a command up after REPLY_TIMEOUT_S, the time the host's waits are written around (REPLY_TIMEOUT, #1727)."""
     assert _daemon_const("serial_handshake.rs", "REPLY_TIMEOUT_S") == REPLY_TIMEOUT

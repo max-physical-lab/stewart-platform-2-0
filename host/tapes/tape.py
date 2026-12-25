@@ -324,8 +324,8 @@ def static_provenance() -> dict:
 
 
 def log_identity() -> dict:
-    """What a link log is a run of, as its `session` event says it (host/served/realsession.py): the code and the rig by sha, the one a
-    replay of the log reads it with (host/shadow/replay.py, #1048). The same values a tape's header carries (static_provenance)."""
+    """What a link log is a run of, as its `session` event says it (host/served/realsession.py): the code and the rig by sha, the one
+    its readings were made with (#1048). The same values a tape's header carries (static_provenance)."""
     p = static_provenance()
     return {"git": p["git"], "rig_sha": p["rig_sha"]}
 

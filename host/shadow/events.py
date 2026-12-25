@@ -1,18 +1,20 @@
-"""The link's records as typed events: what the shadow's engine replays, from a raw log (host/base/eventlog.py read_raw). One wire.Decoder a direction, as
+"""The link's records as typed events, from a raw log (host/base/eventlog.py read_raw). One wire.Decoder a direction, as
 linklog.replay: a frame cut across two records is decoded once, whole. Not events here: HEALTH (a diagnostic sample), the ESP tunnel's frames
 (AUX, AUXLINE: the ESP's lines, not the machine's), FDIAG (a report of what a drive answered) and the fan and the lamp (FAN, FANSTATE, LIGHT, LIGHTSTATE: the simulated machine has neither, and they move no drive or
-crank) and a MOTION (it ends a host-silence hold, SC3 #1199: the shadow's tape host sends every tick, so its firmware never holds for one). The motor supply (MPWR, MPWRSTATE) is an event: its OFF unpowers the drives. Times are the link clock's (the record's stamp: when the
+crank) and a MOTION (it ends a host-silence hold, SC3 #1199). The motor supply (MPWR, MPWRSTATE) is an event: its OFF unpowers the drives. Times are the link clock's (the record's stamp: when the
 bytes were written or read)."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
+from core import paths
 from host.link import wire
-from host.base.eventlog import DOWN, UP
+from host.base.eventlog import DOWN, UP, segments
 
 
 @dataclass(frozen=True)
@@ -138,3 +140,17 @@ class Events:
     def bad(self) -> int:
         """Frames that did not parse, both directions."""
         return self.dec[DOWN].bad + self.dec[UP].bad
+
+
+def raw_base(given: str) -> str:
+    """The raw log's base from what was named: the base itself, the event log it sits beside (`link-….jsonl` -> `link-….jsonl.raw`), or
+    either as a catalog id (under the state dir). No segment on either disk is SystemExit: a reading of nothing would look as if the
+    machine had done nothing (#1048)."""
+    roots = [Path(given)] + ([] if Path(given).is_absolute() else [paths.state_dir() / given])
+    for named in roots:
+        for base in (str(named), f"{named}.raw"):
+            if segments(base):
+                return base
+    raise SystemExit(
+        f"{given}: no raw segments (<base>.<n>[.gz]) here, at {given}.raw, or under the state dir {paths.state_dir()}"
+    )

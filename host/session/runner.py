@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 
 class Stepped(MachineView, Protocol):
-    """The machine a Runner steps (host/emu/cmachine.py CMachine, host/shadow/machine.py's): the machine's view (host/machine/machine.py)
+    """The machine a Runner steps (host/emu/cmachine.py CMachine): the machine's view (host/machine/machine.py)
     plus the plant's side."""
 
     plant: Plant
