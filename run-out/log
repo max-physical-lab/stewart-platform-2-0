@@ -1,0 +1,47 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== NONE 92 passed in 13.76s
+== B01 5 failed, 87 passed in 13.70s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+== B02 10 failed, 82 passed in 5.66s
+LOGgrep E   AssertionError: with no Stop it does a stream target: [], [{'type': 'refused', 'to': 1, 're': 'stream', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'target.sliders'}, {'type': 'refused', 'to': 1, 're': 'stream', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'target.sliders'}]
+LOGgrep E   AssertionError: with no Stop it does a path: [], [{'type': 'park', 'to': 1, 'id': None, 'ok': True, 'data': {'waits_for': 'page #1 has control', 'after_s': 0.0}}]
+LOGgrep E   AssertionError: with no Stop it does a pose: [], [{'type': 'refused', 'to': 1, 're': 'script', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'script.run'}]
+LOGgrep E   AssertionError: with no Stop it does a path: [], [{'type': 'refused', 'to': 1, 're': 'stopScript', 'message': 'Stop: no script is running', 'widget': 'script.stop'}, {'type': 'refused', 'to': 1, 're': 'move', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'move.go'}]
+LOGgrep E   AssertionError: with no Stop it does a path: [], [{'type': 'refused', 'to': 1, 're': 'park', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'power.park'}]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[target]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+== B03 12 failed, 80 passed in 14.17s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[scrip
+test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[move]
+test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[strea
+test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[balan
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
