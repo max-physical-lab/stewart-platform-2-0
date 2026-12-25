@@ -168,6 +168,43 @@ def test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline(cam):
     assert max(off) < 0.1 and max(wide) < 0.5, (np.round(off, 2), np.round(wide, 1))  # px (0.2 mm is 0.6 px)
 
 
+@pytest.mark.parametrize("radius", [33.5, 20.0, 21.34])  # tennis, ping-pong, golf
+@pytest.mark.parametrize("smear_px", [12.0, 20.0])
+def test_a_smeared_ball_is_read_in_the_middle_of_its_smear(cam, radius, smear_px):
+    """#2063: at 12-20 px of smear the outline fit took either side of the smear (about 1 mm ahead or behind, by
+    the picture's noise); told how far the ball moves over the exposure, it reads the middle, and stands the
+    smear being 20 % and 10 deg wrong."""
+    expo = 0.004  # the REAL ball profile's exposure
+    im = synth.Imaging(
+        markers=False,
+        glare=False,
+        ball_albedo=0.6,
+        ambient=0.95,
+        read_noise=CAMERA_NOISE,
+        shot_gain=0.0,
+        sharpen=1.05,
+        exposure=expo,
+    )
+    det = Detector(DetectorSpec(**ball_gate(cam, radius)), cam.f, (cam.cx, cam.cy))
+    dirw = cam.right * np.cos(0.6) + cam.up * np.sin(0.6)
+    turn = np.radians(10.0)
+    wrong = 1.2 * np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
+    for xy in ((30.0, -20.0), (-60.0, 40.0)):
+        R, x, ball = scene(cam, Case(xy, radius))
+        px, d = synth.truth(cam, R, ball, radius)
+        v = dirw * (smear_px / expo / (d / (2 * radius)))
+        sv = cam.project(ball + v * expo / 2, R) - cam.project(ball - v * expo / 2, R)
+        u = sv / np.hypot(*sv)
+        for seed in range(4):
+            img = synth.render(cam, R, x, ball, radius, im, np.random.default_rng(seed), velocity=v)
+            for given in (sv, wrong @ sv):
+                r = det.detect(img, (px[0] + 0.7, px[1] - 0.7, d, float(given[0]), float(given[1])))
+                assert r is not None and r.mode == "track"
+                e = r.px - px
+                assert abs(e @ u) < 0.75 and abs(e @ np.array([-u[1], u[0]])) < 0.5, (radius, smear_px, xy, seed, e)
+                assert abs(r.d_px - d) < 0.04 * d
+
+
 @pytest.mark.parametrize(
     "limb, near, radii, arc",
     [

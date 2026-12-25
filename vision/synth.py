@@ -132,7 +132,12 @@ def render(
         if velocity is None or not np.any(velocity):
             _sphere(cam, R, c, radius, img, dark, im)
             continue
-        steps = 5  # sub-exposure positions, averaged
+        ends = (
+            cam.project(c - np.asarray(velocity, float) * im.exposure / 2, R),
+            cam.project(c + np.asarray(velocity, float) * im.exposure / 2, R),
+        )
+        steps = int(np.clip(np.ceil(np.hypot(*(ends[1] - ends[0]))), 5, 41))  # (sub-exposure positions, averaged: about
+        # one a pixel of travel, so the smear is a smear and not a row of ghosts)
         acc = np.zeros_like(img)
         for k in range(steps):
             s = (k / (steps - 1) - 0.5) * im.exposure
