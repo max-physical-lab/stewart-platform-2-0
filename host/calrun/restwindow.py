@@ -1,5 +1,5 @@
-"""The plate IMU's still window: one read at rest, taken only when nothing else owns the plate. Shared by the IMU tilt watch
-(host/calrun/tiltwatch.py) and the IMU whole-turn diagnostic (host/served/realturn.py).
+"""The plate IMU's still window: one read at rest, taken only when nothing else owns the plate (the IMU tilt watch,
+host/calrun/tiltwatch.py).
 
 The ESP's stream is shared, not owned by the reader (#1065): one a recording keeps open for the whole powered time is listened to and left as it is
 (host/calrun/imuwindow.py); with none running and none held the reader takes the share's hold for the window and gives it back after
@@ -16,16 +16,10 @@ from typing import Any
 
 import numpy as np
 
-from host.cal import imucal
-from host.calrun import imuturn, slipsolve
-from host.calrun.calreads import store
 from host.machine import espaux
 from host.session.basicmodes import at_rest
 
 STILL_DEG = 0.1  # crank deg: the reads may not move more than this across the window
-REUSE_S = (
-    2 * espaux.STREAM_LIVE_S
-)  # s: one window also answers a claim made just after it at the same reads (REAL 12-13: tripped on it)
 
 
 def due(live: Any, st: Any) -> str | None:
@@ -56,9 +50,7 @@ def still_read(s: Any, st: Any, read: Callable[[Callable[[], None]], Any]) -> tu
     if state is None:
         return "no ESP"
     if state == espaux.TAIL:
-        return (
-            "stream"  # (a stalled or ended stream: the next look asks again, as a claim's window is reused meanwhile)
-        )
+        return "stream"  # (a stalled or ended stream: the next look asks again)
     gate = espaux.stream_gate(s.machine) if state == espaux.OFF else None
     if gate is not None and gate.locked():
         return "stream"  # (a changeover is in progress at the window's start: the next look asks again, #541)
@@ -73,25 +65,3 @@ def still_read(s: Any, st: Any, read: Callable[[Callable[[], None]], Any]) -> tu
     ):  # (a leg with no read is not one that moved)
         return "moved"
     return out, q1
-
-
-def gravity_window(s: Any, st: Any) -> tuple | str:
-    """One gravity window at rest at `st`'s reads: (imu calibration, the calibrated reads after it, gravity), or why none was to be had ("stream": a
-    changeover of the stream holds its gate; "no ESP"; "moved": a crank moved in the window)."""
-    cal = imucal.of(store(s).read())
-    got = still_read(s, st, lambda between: imuturn.gravity(s.machine, cal, between))
-    if isinstance(got, str):
-        return got
-    f, q1 = got
-    return cal, q1, f
-
-
-def rest_tilt(s: Any) -> float | None:
-    """deg between the plate IMU's vertical and the FK of the calibrated reads, one window at rest (inf: the reads close no pose); None: no window."""
-    held = gravity_window(s, s.machine.status())
-    if isinstance(held, str):
-        return None
-    cal, q1, f = held
-    return slipsolve.tilt_rms(
-        s.host.cad, cal, [slipsolve.Obs.of(cal, q1, f)]
-    )  # (on the CAD legs, as the IMU's fit: #941)

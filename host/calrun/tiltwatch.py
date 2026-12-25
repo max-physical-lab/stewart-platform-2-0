@@ -27,7 +27,7 @@ from host import jsonlog
 from host.base.refused import Refused
 from host.base.stopthread import join as join_thread
 from host.cal import imucal
-from host.calrun import consistency, imuturn, imuwindow, restwindow, zerocheck
+from host.calrun import consistency, imuwindow, restwindow, zerocheck
 from host.calrun.calreads import store
 from host.rules import zeros, zeroswatch
 from host.sense import imumount as IM
@@ -44,6 +44,7 @@ POWERED_POLL_S = (
     consistency.FRESH_S - (zeroswatch.CONFIRM_HOLDS - 1) * CONFIRM_S - zeroswatch.CONFIRM_HOLDS * imuwindow.SECS
 )
 LOG = "tiltwatch.jsonl"
+STAMP_WRAP = 100.0  # s: the ESP's sample stamp wraps (host/sense/imumount.py parse)
 STALE, SKIPPED = "stale", "skipped"  # the watch's own statuses besides zeroswatch's (ok, suspect, doubt, unclosed)
 REMEASURE = (
     "jobdesk run --why \"IMU level\" -- sh -c 'SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec level --hub real'"
@@ -62,7 +63,7 @@ def samples(machine: Any, between: Callable[[], None] | None = None) -> tuple[np
         raise ValueError(
             f"tilt watch: {len(got)} IMU samples in {imuwindow.SECS:g} s (≥ {imuwindow.MIN_SAMPLES} wanted)"
         )
-    t = np.unwrap(np.array([p[3] for p in got], float), period=imuturn.STAMP_WRAP)
+    t = np.unwrap(np.array([p[3] for p in got], float), period=STAMP_WRAP)
     f = np.array([p[0] for p in got], float)
     t, first = np.unique(t, return_index=True)  # strictly increasing for the look: a repeated stamp is one sample
     return t, f[first]
