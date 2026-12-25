@@ -1,5 +1,5 @@
 """The rig and the camera a tape's run had (#1006): the record's own (host/tapes/pins.py), or a file given for every tape (a what-if, or a
-record from before its inputs were kept). The offline readers of a tape's ball take them here: bench.ballrun, bench.card, bench.ballreplay."""
+record from before its inputs were kept). The offline readers of a tape's ball take them here: bench.ballrun, bench.ballreplay."""
 
 from __future__ import annotations
 
