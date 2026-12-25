@@ -33,7 +33,6 @@ from __future__ import annotations
 import argparse
 import cProfile
 import math
-import pstats
 import sys
 import threading
 import time
@@ -185,6 +184,7 @@ class _Chan:
             if self.stop:
                 raise _Stop
             action, self.action = self.action, None
+            assert action is not None  # (not stopped, so an action was given)
             return action
 
 
@@ -466,10 +466,10 @@ class BallEnv:
         }
 
 
-def _categories(stats: pstats.Stats) -> dict[str, float]:
+def _categories(entries: dict) -> dict[str, float]:
     """cProfile's tottime by where the work is: simulator, host, law and filter, camera, else."""
     out = {"plant": 0.0, "mujoco": 0.0, "host": 0.0, "control": 0.0, "camera": 0.0, "other": 0.0}
-    for (file, _line, name), (_cc, _nc, tot, _cu, _callers) in stats.stats.items():
+    for (file, _line, name), (_cc, _nc, tot, _cu, _callers) in entries.items():
         path = file.replace("\\", "/")
         if "mujoco" in path or name == "mj_step":
             out["mujoco"] += tot
@@ -517,12 +517,12 @@ def main(argv: list[str] | None = None) -> int:
         pr.enable()
         Machine("tennis", "tennis", "", "").play(a.test, a.seed)
         pr.disable()
-        stats = pstats.Stats(pr)
-        shares = _categories(stats)
+        pr.create_stats()
+        shares = _categories(pr.stats)
         total = sum(shares.values())
         for name, value in sorted(shares.items(), key=lambda kv: -kv[1]):
             print(f"  {name:8s} {value:6.2f} s {value / total:5.1%}")
-        for (file, _line, fn), (_cc, _nc, tot, _cu, _callers) in sorted(stats.stats.items(), key=lambda kv: -kv[1][2])[
+        for (file, _line, fn), (_cc, _nc, tot, _cu, _callers) in sorted(pr.stats.items(), key=lambda kv: -kv[1][2])[
             :10
         ]:
             print(f"  top {tot:6.2f} s {fn} ({file.rsplit('/', 1)[-1]})")
