@@ -194,13 +194,13 @@ def test_conflict_before_origin_moves_nothing(s, tmp_path, monkeypatch):
     seed_cal(s.calib, path)  # rev 1
     s.calib = replace(s.calib, rev=1)  # (loaded at rev 1, as the real gate would have)
     C.write_host(
-        replace(s.calib, zero=(0.01, 0.0, 0.0, 0.0, 0.0, 0.0)), ("zero",), "host:trim", "another writer", path
+        replace(s.calib, zero=(0.01, 0.0, 0.0, 0.0, 0.0, 0.0)), ("zero",), "host:reconcile", "another writer", path
     )  # rev 2
     moves = []
     origin = s.machine.origin
     monkeypatch.setattr(s.machine, "origin", lambda turns: (moves.append(turns), origin(turns)))
     q0 = s.machine.status().q.copy()
-    with pytest.raises(Conflict, match="changed on disk by host:trim"):
+    with pytest.raises(Conflict, match="changed on disk by host:reconcile"):
         rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])
     s.clock.sleep(0.3)
     assert moves == [] and np.abs(s.machine.status().q - q0).max() < 1e-9

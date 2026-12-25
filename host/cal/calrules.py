@@ -16,18 +16,14 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "host:save": frozenset(
         {*HOST_KEYS, "meta", "version"}
     ),  # a whole host calibration as a test seed (tests/calfixtures.py seed_cal)
-    "host:rezero": frozenset({"turns", "zero", "pending", "last_abort", "trim_pending", "zeros"}),
-    "host:reconcile": frozenset(
-        {"turns", "zero", "pending", "last_abort", "trim_pending", "zeros"}
-    ),  # (trim_pending: commit folds it, as rezero does)
+    "host:rezero": frozenset({"turns", "zero", "pending", "last_abort", "zeros"}),
+    "host:reconcile": frozenset({"turns", "zero", "pending", "last_abort", "zeros"}),
     "host:zerocheck": frozenset(
         {"zeros"}
     ),  # the still that verifies a re-zero (host/calrun/zerocheck.py): its own key, no other
-    "host:trim": frozenset({"zero", "trim_pending"}),
     "host:current": frozenset({"current_ma"}),
     "bringup:": None,
     "cal:restamp": frozenset({"geom"}),
-    "cal:trim-discard": frozenset({"trim_pending"}),
     "cal:restore": None,
     "adopt": None,
     # the vision fit's writers, each for its own sections only
@@ -46,7 +42,7 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
         {"stickers"}
     ),  # where the plate's stickers are (host/cal/stickerfit.py; geomstore.py stickers): its own section  # the plate IMU's identified mount, gains, biases and the base's level (host/cal/imucal.py): its own section
 }
-_DENY = {"bringup:": frozenset({"pending", "trim_pending"})}  # (host/cal/fwpin.py's prefix)
+_DENY = {"bringup:": frozenset({"pending"})}  # (host/cal/fwpin.py's prefix)
 PARTIAL_OK = (
     "bringup:",
     "cal:restore",

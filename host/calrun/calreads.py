@@ -64,7 +64,7 @@ def missing(doc: dict) -> list[dict]:
 
 
 def status(kind: str | None = None) -> dict:
-    """cal.status: the file's rev, the host keys a trim or re-zero moves, what is pending, how crooked the IMU sits (`imu`), and which required
+    """cal.status: the file's rev, the host keys a re-zero moves, what is pending, how crooked the IMU sits (`imu`), and which required
     parts are absent (`missing`). What the absence does depends on the machine's kind: on the real machine it blocks the start (`blocks`); on the
     emulator the start uses an identity file, so it is information only (`info`), never a second problem. A read of the last whole write."""
     s = store()
@@ -81,7 +81,6 @@ def status(kind: str | None = None) -> dict:
         "zeros": doc.get("zeros"),
         "turns": doc.get("turns"),
         "current_ma": doc.get("current_ma"),
-        "trim_pending": doc.get("trim_pending"),
         "pending": doc.get("pending"),
         "imu": imu_lean(doc, hist),
         "missing": gone,
@@ -101,7 +100,7 @@ APPLY_EMU = (
 
 def applied_view(file_rev: int | None, applied_rev: int | None, kind: str | None = "real") -> dict:
     """The live session's part of cal.status: the rev it applied (read when it opened) against the file's. A write after that leaves the file
-    ahead, and only a new session applies it (APPLY_NEXT; on an emulator APPLY_EMU). `stale` says the file moved since the session opened: a trim the session applied
+    ahead, and only a new session applies it (APPLY_NEXT; on an emulator APPLY_EMU). `stale` says the file moved since the session opened: a re-zero the session applied
     live moves it too, so the restart is what `applies` names for every write, not a verdict on the legs."""
     stale = file_rev != applied_rev
     how = APPLY_EMU if kind == "emu" else APPLY_NEXT
