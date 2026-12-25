@@ -45,7 +45,7 @@ def written(tmp_path, name="c.json"):
 
 def test_host_save_keeps_every_section_it_does_not_own(tmp_path):
     path, _ = written(tmp_path)
-    sections = {"lens": {"K": [1]}, "board": {"model": {"cam": [0.1]}}, "steps": {"baseline": {"status": "done"}}}
+    sections = {"lens": {"K": [1]}, "board": {"model": {"cam": [0.1]}}}
     store(path).update("import:skip-baseline", "the vision fits' sections", lambda d: d.update(sections))
     before = json.loads(path.read_text())
     seed_cal(replace(calib.load(path), turns=(1, 1, -2, 0, 0, 3)), path)
@@ -55,6 +55,17 @@ def test_host_save_keeps_every_section_it_does_not_own(tmp_path):
     kept = {k: v for k, v in before.items() if k not in skip}
     assert set(sections) <= set(kept)
     assert calhist.canonical(kept) == calhist.canonical({k: v for k, v in after.items() if k not in skip})
+
+
+def test_a_file_with_the_retired_bring_ups_steps_loads_and_is_saved_without_them(tmp_path):
+    path = tmp_path / "c.json"
+    path.write_text(json.dumps({**FELIX, "lens": {"K": [1]}, "steps": {"lens": {"status": "done"}}}))
+    assert calib.load(path).turns == tuple(FELIX["turns"])
+    doc = store(path).update("host:trim", "x", lambda d: d.__setitem__("zero", [0.02] * 6))
+    assert doc["write"]["keys"] == ["steps", "zero"] and doc["lens"] == {"K": [1]}, "said, and nothing else goes"
+    assert "steps" not in json.loads(path.read_text()) and "steps" in store(path).snapshot(0), "history keeps it"
+    store(path).restore(0, "cal:restore", "back", expect_rev=1)
+    assert "steps" not in json.loads(path.read_text()), "an old rev brings it back no more"
 
 
 def test_actor_cannot_write_keys_it_does_not_own(tmp_path):

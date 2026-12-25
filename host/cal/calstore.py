@@ -336,7 +336,7 @@ class CalStore:
         org: dict,
     ) -> tuple[dict, list[str]]:
         """The write's own record: who changed which host keys, the geometry the numbers were made for, rev and the write's entry.
-        -> the document and the keys it changed (a restamp adds `geom`)."""
+        -> the document and the keys it changed (a restamp adds `geom`, a retired section that goes is named)."""
         doc["host_writes"] = deepcopy(before.get("host_writes", {}))
         for k in keys:
             if k in HOST_KEYS:
@@ -358,6 +358,9 @@ class CalStore:
                     keys = sorted({*keys, "geom"})
             else:  # a writer with no rig (emu, sim, a tool): the stamp would now describe numbers it did not make, so it goes (the gate warns)
                 doc.pop("geom", None)
+        # the retired bring-up's step list goes with the next write: an old file or an old rev still has it, nothing reads it
+        if doc.pop("steps", None) is not None:
+            keys = sorted({*keys, "steps"})
         doc["rev"] = new_rev
         doc["write"] = {
             "rev": new_rev,

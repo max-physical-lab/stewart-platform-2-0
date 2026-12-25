@@ -155,7 +155,7 @@ def main() -> None:
             store.update(
                 BS.ACTOR["model"],
                 f"baseline over {len(a.recs)} recording(s)",
-                lambda d: BS.set_model(d, model, {"status": "done", "at": now, "recs": model["recs"]}),
+                lambda d: BS.set_model(d, model),
                 expect_rev=basis["rev"],
             )
         except Conflict as e:
