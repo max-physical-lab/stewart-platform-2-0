@@ -6,7 +6,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from evals.agentbench.hub import Hub
 from evals.servedbalance import build_daemon, free_port, told
-from host.base.rigdata import PARK_POSE
 from host.safety.ladder import loop_health
 from host.served.runbundle import tape_file
 from host.tapes import tape
@@ -27,9 +26,9 @@ def main():
     lab = {k: v for k, v in os.environ.items() if k.startswith("LAB_")}
     with Hub(free_port(), a.scale, ("--truth-ball", a.ball)) as hub:
         told(hub, "power", "enable")
-        # nobody holds the plate until the first test begins: it lies level in truth, as it does when a person puts the ball on it, or the ball rolls off
+        # nobody holds the plate until the first test begins: it lies level in truth (at home: the park pose has no room to lean), or the ball rolls off
         off = [float(v) for v in os.environ.get("LAB_LEVEL", "0,0").split(",")]
-        told(hub, "move", "--target", ",".join(f"{v:g}" for v in (*PARK_POSE[:3], PARK_POSE[3] - off[0], PARK_POSE[4] - off[1], PARK_POSE[5])))
+        told(hub, "move", "--target", ",".join(f"{v:g}" for v in (0, 0, 0, -off[0], -off[1], 0)))
         for one in a.tests.split(","):
             test, seed = one.split(":")
             name = f"sim{a.hub}-{test}-{seed}"
