@@ -1436,3 +1436,8 @@ h1-kw cmd cloud/health-lab h1-kw bash lab/run.sh 200 4 3 none tests/test_keeper_
 h1-tap cmd cloud/health-lab h1-tap bash lab/run.sh 200 4 2 tap tests/test_session_rec.py -k powered_time
 bt-reda cmd ball-give bt-reda export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo tests/test_balance_plant.py tests/test_balance_target.py tests/test_ballplay.py tests/test_balltest_emu.py | tr ' ' '\n' | grep . | xargs -P4 -I{} sh -c 'sh tools/test-one.sh {} > $OUT/$(basename {}).txt 2>&1; echo $? {} >> $OUT/rc.txt'; npm run lint > $OUT/lint.txt 2>&1; echo $? lint >> $OUT/rc.txt
 pv1-ev1b cmd cloud/pv1-probe pv1-ev1b export PYTHONPATH=.:pv1; (uv run python pv1/p3.py carried,left; uv run python pv1/p4.py leantime) > $OUT/out.txt 2>&1; cat $OUT/out.txt
+m341-c cmd enable-proof-mutants m341-c uv run --frozen python probe4/mut_prove.py c
+m341-e0 cmd enable-proof-mutants m341-e0 uv run --frozen python probe4/mut_prove.py emu 0/2
+m341-e1 cmd enable-proof-mutants m341-e1 uv run --frozen python probe4/mut_prove.py emu 1/2
+m341-h0 cmd enable-proof-mutants m341-h0 npm run -s delivery > $OUT/delivery 2>&1; uv run --frozen python probe4/mut_prove.py host 0/2
+m341-h1 cmd enable-proof-mutants m341-h1 npm run -s delivery > $OUT/delivery 2>&1; uv run --frozen python probe4/mut_prove.py host 1/2
