@@ -26,7 +26,7 @@ import time
 
 from host.session import leasing
 
-from . import realrecord, recimu, runfiles
+from . import realrecord, runfiles
 from .autorecord import Motion
 
 MAX_S = 120.0  # s: the longest session recording. The tap keeps its rows in memory until the files are made; tests/test_session_rec.py derives it from the
@@ -85,7 +85,7 @@ def start(live, name: str | None, label: str | None, owner: dict | None = None) 
     meta = {"kind": "session", "machine": str(live.spec), **(owner or {})}
     rec = realrecord.ServedRecording(name, label, meta, taken=live.recs.names())
     # (the swap, as demote takes it: a demote between the read above and here is seen, not attached to)
-    with handover(live, s) as given, live.swap, s.runner.lock:
+    with handover(live) as given, live.swap, s.runner.lock:
         if live.absent or live.session is not s:
             raise ValueError("rec start: the device went away: nothing to record")
         if live.recs.session_rec is not None and not auto(live.recs.session_rec):
@@ -152,16 +152,13 @@ def _save(live, rec, ended: str, failed: list[str]) -> None:
 
 
 @contextlib.contextmanager
-def handover(live, s):
-    """Around the tick's lock (of the session `s`) of an install: what it ends inside the lock (`yield_auto`: the automatic recording; realhold.make_way:
+def handover(live):
+    """Around the tick's lock of an install: what it ends inside the lock (`yield_auto`: the automatic recording; realhold.make_way:
     the run under way) comes off the tap there and leaves its save in `given`, made here once the lock is let go (also when the install then failed:
     the rows it holds are kept). A save that fails is said, not raised: what was installed stands and drives, and the next save is made."""
     given: list[Callable[[], None]] = []
     try:
-        with recimu.pinned(
-            s.machine
-        ):  # (the ESP's IMU stream: the one that leaves keeps it on for the next, host/served/recimu.py)
-            yield given
+        yield given
     finally:
         for step in given:
             try:
@@ -238,7 +235,7 @@ def roll_auto(live, last) -> None:
         name, f"{live.spec} machine: powered", {"kind": "session", "machine": str(live.spec), AUTO: True}
     )
     rec.motion = Motion()
-    with handover(live, s) as given, live.swap, s.runner.lock:
+    with handover(live) as given, live.swap, s.runner.lock:
         if live.absent or live.session is not s or live.recs.session_rec is not last or live.recs.recording is not None:
             return  # (a recording began, or the device went, since the look above: the next pass looks again)
         if last is not None:
