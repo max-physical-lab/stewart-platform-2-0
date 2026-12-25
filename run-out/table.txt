@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+12 files
+== creep without the blur: rc 1 (69 s)
+FAILED tests/test_ballfilter.py::test_a_ball_that_lay_and_was_out_of_sight_is_pulled_as_the_plate_that_holds_it_leans
+1 failed, 396 passed in 68.19s (0:01:08)
+== no tilt before the oldest input: rc 0 (71 s)
+397 passed in 69.43s (0:01:09)
+== as old as it can be: rc 1 (77 s)
+FAILED tests/test_ballfilter.py::test_a_frame_exposed_within_a_stalled_tick_is_taken_on_by_the_rest_of_it_only
+1 failed, 396 passed in 75.36s (0:01:15)
+== taken at its word: rc 1 (55 s)
+FAILED tests/test_ballfilter.py::test_a_ball_is_followed_through_frames_that_are_held_back[rolls]
+FAILED tests/test_ballfilter.py::test_a_ball_is_followed_through_frames_that_are_held_back[sets off]
+2 failed, 395 passed in 53.38s
+== no less said: rc 1 (60 s)
+FAILED tests/test_ballfilter.py::test_a_ball_is_followed_through_frames_that_are_held_back[rolls]
+FAILED tests/test_ballfilter.py::test_a_ball_is_followed_through_frames_that_are_held_back[rolls fast]
+2 failed, 395 passed in 58.30s
+== a run-up leads a held ball: rc 1 (60 s)
+FAILED tests/test_pointplan.py::test_the_point_of_a_throw_told_again_on_the_way_is_one_to_stop_at[lies]
+1 failed, 396 passed in 58.38s
+== nothing leads a held ball: rc 1 (61 s)
+FAILED tests/test_balancer.py::test_a_target_told_again_and_again_a_little_beside_does_not_leave_a_held_ball_alone
+1 failed, 396 passed in 60.05s (0:01:00)
