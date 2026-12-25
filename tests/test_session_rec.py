@@ -282,6 +282,8 @@ async def _auto_rolls(cl, live, monkeypatch) -> tuple[str, str, str]:
     with pytest.raises(hc.Refused, match="rec auto --no-on"):
         await off_loop(lambda: cl.command({"type": "rec", "action": "end"}))
     await until(lambda: _auto_name(live) not in (None, still) and _shown(live) is None, 240)
+    # (a routine takes the tap once it is certified, which on a loaded machine is later than 5 s after the last motion: from here no stretch ends still)
+    monkeypatch.setattr(autorecord, "STILL_S", 1e6)
     await off_loop(cl.move, [home[0], home[1], home[2] + 20.0, *home[3:]], 0.1)
     await until(lambda: _shown(live) == "auto", 60)
     first = live.recs.session_rec.name
