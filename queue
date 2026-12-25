@@ -1,10 +1,3 @@
-hb-final-m3-t-3 cmd cloud/law-held-b-m3 hb-final-m3-t-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F1,F2,F3,F4,F5,F6 0-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
-hb-final-m1-r-3 cmd cloud/law-held-b-m1 hb-final-m1-r-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F1,F2,F3,F4,F5,F6 0-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
-hb-final-m2-r-3 cmd cloud/law-held-b-m2 hb-final-m2-r-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F1,F2,F3,F4,F5,F6 0-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
-hb-final-n1-1 cmd cloud/law-held-b-n1 hb-final-n1-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; echo test_ballfilter test_balancer test_held_ball test_balance_heard | tr ' ' '\n' | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/{}.py > $OUT/{}.txt 2>&1; echo {} rc=$? $(tail -1 $OUT/{}.txt)' > $OUT/table.txt; grep -hE '^(FAILED|ERROR)' $OUT/test_*.txt >> $OUT/table.txt
-hb-final-n1-2 cmd cloud/law-held-b-n1 hb-final-n1-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; echo test_private_reach_ratchet test_kfkernel test_ball_push test_repo_rules | tr ' ' '\n' | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/{}.py > $OUT/{}.txt 2>&1; echo {} rc=$? $(tail -1 $OUT/{}.txt)' > $OUT/table.txt; grep -hE '^(FAILED|ERROR)' $OUT/test_*.txt >> $OUT/table.txt
-hb-final-n1-3 cmd cloud/law-held-b-n1 hb-final-n1-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; echo test_ballplay test_ball_state | tr ' ' '\n' | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/{}.py > $OUT/{}.txt 2>&1; echo {} rc=$? $(tail -1 $OUT/{}.txt)' > $OUT/table.txt; grep -hE '^(FAILED|ERROR)' $OUT/test_*.txt >> $OUT/table.txt
-hb-final-n1-4 cmd cloud/law-held-b-n1 hb-final-n1-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; git fetch -q origin main; BASE=$(git merge-base HEAD origin/main) SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/table.txt 2>&1; echo rc=$? >> $OUT/table.txt
 hb-final-n2-1 cmd cloud/law-held-b-n2 hb-final-n2-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; echo test_ball_ladder test_rolling test_ballsample test_ball_lag | tr ' ' '\n' | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/{}.py > $OUT/{}.txt 2>&1; echo {} rc=$? $(tail -1 $OUT/{}.txt)' > $OUT/table.txt; grep -hE '^(FAILED|ERROR)' $OUT/test_*.txt >> $OUT/table.txt
 hb-final-n2-2 cmd cloud/law-held-b-n2 hb-final-n2-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; echo test_ball_legs test_ballbody test_ballgate test_balltests | tr ' ' '\n' | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/{}.py > $OUT/{}.txt 2>&1; echo {} rc=$? $(tail -1 $OUT/{}.txt)' > $OUT/table.txt; grep -hE '^(FAILED|ERROR)' $OUT/test_*.txt >> $OUT/table.txt
 hb-final-n2-3 cmd cloud/law-held-b-n2 hb-final-n2-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; echo test_balltest_emu test_unknown_ball_emu test_ballrun test_ball_score | tr ' ' '\n' | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/{}.py > $OUT/{}.txt 2>&1; echo {} rc=$? $(tail -1 $OUT/{}.txt)' > $OUT/table.txt; grep -hE '^(FAILED|ERROR)' $OUT/test_*.txt >> $OUT/table.txt
@@ -32,37 +25,13 @@ hbe-sfM3 cmd cloud/hbe-sf hbe-sfM3 sh probes/hubs.sh H6,F6,F7 120/tennis/1.2+0.3
 hbe-sbM1 cmd cloud/hbe-sb hbe-sbM1 sh probes/hubs.sh G1,G2,G5 120/tennis/1.2+0.3,121/tennis/1.6+-0.5,122/tennis/2.0+0.1
 hbe-sbM2 cmd cloud/hbe-sb hbe-sbM2 sh probes/hubs.sh H1,H3,H4 120/tennis/1.2+0.3,121/tennis/1.6+-0.5,122/tennis/2.0+0.1
 hbe-sbM3 cmd cloud/hbe-sb hbe-sbM3 sh probes/hubs.sh H6,F6,F7 120/tennis/1.2+0.3,121/tennis/1.6+-0.5,122/tennis/2.0+0.1
-hbe-smH cmd cloud/hbe-sm hbe-smH export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py hold@dwell=0.1,hold@dwell=0.3,hold@dwell=0.6,hold@dwell=1.5,brought@dwell=0.3+more=8,brought@dwell=2+more=8,taken,handend,endheld tennis 1.0,1.5,2.1 800-829 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
-heldrev-two cmd cloud/heldrev-two heldrev-two sh review-scripts/heldrev/two.sh $OUT
 heldrev-fb cmd cloud/heldrev-base heldrev-fb sh review-scripts/heldrev/sticky.sh $OUT
 heldrev-fn cmd cloud/heldhand heldrev-fn sh review-scripts/heldrev/sticky.sh $OUT
-heldrev-mt cmd cloud/heldbench-base heldrev-mt sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth tennis --seeds 0-7 -j 4 > $OUT/l.jsonl 2> $OUT/err"
-shp-d1 cmd cloud/sharp-mut shp-d1 uv run python mut/base.py 1 12 cov
-shp-d2 cmd cloud/sharp-mut shp-d2 uv run python mut/base.py 2 12 cov
-shp-d3 cmd cloud/sharp-mut shp-d3 uv run python mut/base.py 3 12 cov
-shp-d4 cmd cloud/sharp-mut shp-d4 uv run python mut/base.py 4 12 cov
-shp-d5 cmd cloud/sharp-mut shp-d5 uv run python mut/base.py 5 12 cov
-shp-d6 cmd cloud/sharp-mut shp-d6 uv run python mut/base.py 6 12 cov
-shp-d7 cmd cloud/sharp-mut shp-d7 uv run python mut/base.py 7 12 cov
-shp-d8 cmd cloud/sharp-mut shp-d8 uv run python mut/base.py 8 12 cov
-shp-d9 cmd cloud/sharp-mut shp-d9 uv run python mut/base.py 9 12 cov
-shp-d10 cmd cloud/sharp-mut shp-d10 uv run python mut/base.py 10 12 cov
-shp-d11 cmd cloud/sharp-mut shp-d11 uv run python mut/base.py 11 12 cov
-shp-t1 cmd cloud/sharp-dev-shp-t1 shp-t1 uv run python -m pytest -q -s -x --maxfail=30 -p no:cacheprovider tests/test_stop_rule.py
-shp-t2 cmd cloud/sharp-dev-shp-t2 shp-t2 uv run python -m pytest -q -s --maxfail=30 --timeout 40 -n 4 -p no:cacheprovider tests/test_stop_rule.py
-shp-t3 cmd cloud/sharp-dev-shp-t3 shp-t3 uv run python -m pytest -q -rA --maxfail=30 --timeout 40 -n 4 -p no:cacheprovider tests/test_stop_rule.py
 shp-t4 cmd cloud/sharp-dev-shp-t4 shp-t4 uv run python -m pytest -q -rA --maxfail=30 --timeout 40 -n 4 -p no:cacheprovider tests/test_stop_rule.py
 abench-end cmd agentbench-1225 abench-end i=0; for s in 0 1 2 3 4 5 6 7 8 9 10 11; do echo "$s $((8900+s))"; done | xargs -P2 -L1 uv run python -m run1225.ballend
-rbk-v1 cmd cloud/rollback rbk-v1 env RB_C=e99f4ccc9 RB_LIMIT=230 sh rb/run.sh "$OUT" C:midway:2 C:midway:4 C:end1:2 C:intent:2
-h5c-5 cmd cloud/h5-compare h5c-5 OUT=$OUT H5_P=1 sh h5/run.sh "q3"
-h3r6 cmd cloud/h3-reorder h3r-full4 sh h3r/run.sh full4
-h3r7 cmd cloud/h3-reorder h3r-full5 sh h3r/run.sh full5
-tune-try1 cmd cloud/tune-law tune-try1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tune/run.py tune 4 goal,fast,push,path,turn,lies,hand,hard $OUT -j 4 base base~1 base~2 base~3 ex2 ex2+vx2+ux2 cut:plan_v cut:hand > $OUT/log 2>&1; uv run python tune/report.py $OUT --all > $OUT/table.txt 2>&1
 tune-try2 cmd cloud/tune-law tune-try2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tune/run.py tune 4 lies,hand,hard,goal,push,path,turn,fast $OUT -j 4 base base~1 base~2 base~3 cut:lag26 cut:tie_speeds cut:creep cut:hand cut:gain cut:unsure cut:off_twice cut:stops > $OUT/log 2>&1; uv run python tune/report.py $OUT --all > $OUT/table.txt 2>&1
-g4hold-2 cmd main g4hold-2 export SP2_NO_JOBDESK="cloud session: no jobdesk"; mkdir -p /tmp/g4; n=$(nproc); echo cores $n; for i in $(seq 1 $n); do (while :; do :; done) & done; load=$(jobs -p); for r in 1 2 3 4 5 6; do ps=; for k in 1 2 3 4; do ( uv run pytest -q -p no:cacheprovider --basetemp=/tmp/g4/$r-$k "tests/test_g474c_real.py::test_a_silent_pc_is_a_hold_however_long_and_never_a_release" > /tmp/g4-$r-$k.txt 2>&1; rc=$?; echo "run $r-$k rc=$rc"; if [ $rc -ne 0 ]; then mkdir -p "$OUT/red-$r-$k"; cp /tmp/g4-$r-$k.txt "$OUT/red-$r-$k/"; find /tmp/g4/$r-$k -name "link.jsonl" -exec cp {} "$OUT/red-$r-$k/" \; ; grep -E "^E  " /tmp/g4-$r-$k.txt | head -4; fi ) & ps="$ps $!"; done; wait $ps; done; kill $load
 plab5 cmd cloud/plan-lab plab5 export SP2_NO_JOBDESK='cloud session: no jobdesk' OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1; timeout 285 uv run --with cvxpy --with clarabel python lab/race.py 'main;fast:share=0.7,force=0.7;fast:share=0.85,force=0.7;fast:share=0.85,force=0.55;fast:share=1.0,force=0.55;fast:share=0.85,force=0.7,every=0.05,mix=0.3' G4,G5,G6 4-13 tennis,rand -j 4 -o $OUT/r.jsonl | tee $OUT/t.txt
 plab6 cmd cloud/plan-lab plab6 export SP2_NO_JOBDESK='cloud session: no jobdesk' OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1; timeout 285 uv run --with cvxpy --with clarabel python lab/race.py 'main;fast:fit=1,keep=200,part=0.85;fast:fit=1,keep=200,part=0.75;fast:fit=1,keep=400,part=0.85;fast:fit=1,keep=400,part=0.75' F15,F16,F14,F11,F12 4-8 tennis,rand -j 4 -o $OUT/r.jsonl | tee $OUT/t.txt
-plab7 cmd cloud/plan-lab plab7 export SP2_NO_JOBDESK='cloud session: no jobdesk' OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1; timeout 150 uv run python lab/race.py 'main:plan=0.7,plan_jerk=0.8;main:plan=0.7,plan_jerk=1.0;main:plan=0.55,plan_jerk=1.0' G4,G5,G6 4-13 tennis,rand -j 4 -o $OUT/g.jsonl | tee $OUT/g.txt; timeout 140 uv run python lab/race.py 'main;main:plan=0.7,plan_jerk=0.8;main:plan=0.7,plan_jerk=1.0' G1,G2,G3,H5,H6 4-8 tennis,rand -j 4 -o $OUT/r.jsonl | tee $OUT/t.txt
 plab8 cmd cloud/plan-lab plab8 export SP2_NO_JOBDESK='cloud session: no jobdesk' OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1; timeout 288 uv run python lab/race.py 'main;main:plan_jerk=0.8;main:plan_jerk=1.0' G4,G5,G6,H5,H6,G2 14-23 tennis,rand --delay 0.0206 -j 4 -o $OUT/r.jsonl | tee $OUT/t.txt
 sr-smheldc0G1 cmd cloud/sr-heldc sr-smheldc0G1 uv run python lab/scan.py -o $OUT -j $(nproc) --tests G1 --seeds 0-19 --base 0 'heldc0=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
 sr-smheldc0G2 cmd cloud/sr-heldc sr-smheldc0G2 uv run python lab/scan.py -o $OUT -j $(nproc) --tests G2 --seeds 0-19 --base 0 'heldc0=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
