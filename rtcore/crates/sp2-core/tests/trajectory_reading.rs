@@ -3,10 +3,10 @@
 //! `TrajectoryStore` holds a plan sampled at `dt_store`; the engine evaluates it at the tag of each tick. The board (`accel_check`,
 //! `firmware/g474/core/fw_admit.c`) takes the second divided difference of the poses it is sent over the tag spacings: `v = dq / s`,
 //! reading `|v2 - v1| / ((s1 + s2) / 2)`. With a polyline between the stored samples the slope changes by `a * dt_store` at every knot, so a
-//! window across one knot reads `a * dt_store / s`: `host/served/rtrun.py _start_traj` stores `dt_store = max(1/rate, dur/15000)`, 5 ms for
+//! window across one knot reads `a * dt_store / s`: `host/served/orders.py ready` stores `dt_store = max(1/rate, dur/15000)`, 5 ms for
 //! a 75 s plan and 8 ms for a 120 s plan, against a tag spacing of 1.25 ms.
 //!
-//! The runs below are whole plans as `_start_traj` stores them, evaluated at every tick of the plan and of three hold frames before and after
+//! The runs below are whole plans as `ready` stores them, evaluated at every tick of the plan and of three hold frames before and after
 //! it (the board reads the hold -> plan and plan -> hold windows too), and the board's reading is the largest over the run, divided by the
 //! plan's own peak acceleration (taken from the plan's formula, not from the store).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -59,7 +59,7 @@ fn plan_peak(plan: &dyn Fn(f64) -> f64, dur: f64) -> f64 {
     peak
 }
 
-/// The store as `_start_traj` fills it: `n = ceil(dur / max(1/rate, dur/15000)) + 1`, `dt = dur / (n - 1)`.
+/// The store as `ready` fills it: `n = ceil(dur / max(1/rate, dur/15000)) + 1`, `dt = dur / (n - 1)`.
 fn stored(plan: &dyn Fn(f64) -> f64, dur: f64) -> (TrajectoryStore, f64) {
     let n = (dur / (1.0 / RATE).max(dur / 15000.0)).ceil() as usize + 1;
     let dt = dur / (n - 1) as f64;

@@ -18,7 +18,7 @@ from host.cal import calhist
 from host.client import cli
 from host.contract import verbs
 from host.rules.planning import Plan
-from host.served import jobs, realcmd, realhold, reallive, realmove
+from host.served import jobs, realcmd, realhold, realmove
 from host.served.realmove import Go
 from host.session import leasing, powerverb
 from host.session.host import Hold
@@ -58,7 +58,7 @@ def mover(monkeypatch, tmp_path, drive=None):
     """A RealLive (its own constructor) whose move plans at once (no certification worker), with its journal at tmp_path/jobs.jsonl and
     `drive` for its install (None: its own): (live, what it told its page)."""
     p = SimpleNamespace(signature="sig", rig=rig(), rate=1.0, home=home())
-    host = host_stub(trim_frozen=False, mode=None, setpoint=p.home.copy())
+    host = host_stub(trim_frozen=False, setpoint=p.home.copy())
     machine = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), state="on"))
     s = session_stub(host=host, machine=machine)
     s.require_on = lambda *a, **k: None
@@ -194,7 +194,7 @@ def test_a_release_or_mode_idle_queued_while_the_intent_is_saved_refuses_the_mov
         _move(live)
     record = live.jobs.record(_id(e.value))
     assert (record["status"], record["reason"]) == ("not_sent", f"not run: superseded by {why}")
-    assert not told and live.planning is None and live.session.host.mode is None
+    assert not told and live.planning is None and isinstance(live.session.host.mode, Hold)
 
 
 def test_the_four_statuses(tmp_path):
@@ -418,7 +418,7 @@ def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchd
     s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
     monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
     monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
-    monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
+    monkeypatch.setattr(realmove.zerogate, "drive_gate", lambda *a, **k: None)
     if watchdog_first:
         hold = live.hold
         monkeypatch.setattr(live, "hold", lambda *a, **k: (realhold.ended_unjudged(live), hold(*a, **k)))

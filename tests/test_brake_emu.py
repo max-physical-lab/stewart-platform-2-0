@@ -18,6 +18,7 @@ from host.session import machsel
 from host.session.brake import Brake, stop_mode
 from host.session.host import Follow, Hold
 from tests.emufix import SCALE, commanded_accel, powered, sent_with_status
+from tests.livestub import started
 
 
 @pytest.fixture
@@ -42,11 +43,11 @@ def _drive(s) -> None:
     with s.runner.lock:
         x0 = np.array(s.host.setpoint, float)
 
-        def swing(u):
-            s.swung = u  # (the swing's phase at the newest tick: _fast reads it under the lock)
-            return x0 + np.array([0, 0, 0, 6 * (1 - math.cos(2 * math.pi * 0.8 * u)), 0, 0])
+    def swing(u):
+        s.swung = u  # (the swing's phase at the newest tick: _fast reads it under the lock)
+        return x0 + np.array([0, 0, 0, 6 * (1 - math.cos(2 * math.pi * 0.8 * u)), 0, 0])
 
-        s.host.mode = Follow(swing)
+    started(s.runner, Follow(swing))
     s.clock.sleep(0.31)  # (its fastest: a quarter period)
 
 
@@ -55,8 +56,8 @@ def test_a_stop_brakes_within_the_cap_and_the_host_lives(emu):
     _drive(s)
     with sent_with_status(s) as rows:  # (the angles sent, on either runner: the daemon's tape on rtcore, #1284)
         with s.runner.lock:
-            m = stop_mode(s.host)
-            s.host.mode = m
+            s.runner.orders.hold(None)
+            m = s.host.mode
         assert isinstance(m, Brake) and m.T > 0
         s.clock.sleep(0.5)
     got = commanded_accel(rows)

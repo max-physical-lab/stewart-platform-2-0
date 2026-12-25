@@ -57,7 +57,6 @@ from hw.ball import BALLS, BENCH
 from .realsensor import open_sensor
 from .driveimu import DriveHold
 from host.session.basicmodes import cut
-from host.session.brake import stop_mode
 from host import jsonlog
 
 if TYPE_CHECKING:
@@ -412,7 +411,7 @@ class Session:
         nothing = powerrules.check(action, view, powerrules.Ctx("real", leg=leg, back=back))
         if action == "enable":
             with self.runner.lock:
-                late = self.runner.enable_late
+                late = self.runner.orders.enable_late
             if late is not None:
                 raise refused_for("enable", late)
         return nothing
@@ -438,7 +437,7 @@ class Session:
         ):  # (the drives are off: no run is under way; a Stop's own hold, which every Stop takes, says idle and never waits on R here)
             with self.runner.lock:
                 cut(self.host, f"power {action}")
-                self.host.mode = stop_mode(self.host, "idle")
+                self.runner.orders.hold()
 
     def reprobe(self, settle: float = 1.0, off_wait: float = 5.0, ping_wait: float = 0.0) -> list[int]:
         """Control taken back with no person (at open, and at each look of the wait for the motor power): the legs with no valid read while the G474 is in
@@ -485,7 +484,7 @@ class Session:
         self.require_on(settle=True)
         with self.runner.lock:
             cut(self.host, "mode idle")
-            self.host.mode = stop_mode(self.host, "idle")
+            self.runner.orders.hold()
         self.log.add("mode", mode="idle")
 
     def wait_driving(self, timeout: float = ON_SETTLE_S) -> bool:
@@ -517,7 +516,9 @@ class Session:
             watch.work.check()
             with self.runner.lock:
                 mode = self.host.mode
-                if not isinstance(mode, Hold) or stood(self.host, self.runner.held_since(mode), self.clock.now()):
+                if not isinstance(mode, Hold) or stood(
+                    self.host, self.runner.orders.held_since(mode), self.clock.now()
+                ):
                     return True
             if self.clock.now() >= end:
                 return False
@@ -610,7 +611,7 @@ class Session:
 def stood(host, since: float | None, now: float) -> bool:
     """The host's setpoint has stood for STOOD_S: the last tick known (host.ticks), those of that time before it and the one in force as it began all give it.
     That one may be older: where ticks are missing it is all that tells whether the setpoint moved meanwhile. Only ticks of the hold it is in count, stamped
-    after the daemon took that hold (`since`, link s: RtRunner.held_since): those before it say nothing of where it comes to rest. The history is the last
+    after the daemon took that hold (`since`, link s: Orders.held_since): those before it say nothing of where it comes to rest. The history is the last
     HISTORY s before `now`, whether ticks still come or not: a setpoint seen last before they stopped is not known to stand. Ticks of a shorter time than
     STOOD_S (also: a history cleared for ticks with no link time) are not enough. Under the runner's lock."""
     if since is None:

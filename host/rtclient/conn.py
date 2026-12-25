@@ -32,6 +32,8 @@ class RtRpcRefused(RtError):
 
 
 PIECE = 256  # poses of a path in one message: about 1 ms to pack, in which no other thread of the hub runs
+# bytes the daemon may leave unread before the host takes it for dead: a piece of a path (up to 38 kB) and 2 s of a stream's targets (13 kB/s)
+SEND_BUFFER = 64 * 1024
 STDERR_TAIL = 20  # lines of the daemon's stderr an early-exit error carries (#1470)
 
 
@@ -152,6 +154,13 @@ class RpcTicket:
         with self.client._state_lock:
             self.client._pending.pop(self.req_id, None)
 
+    def answered(self) -> bool:
+        """Whether the daemon took it, without waiting: False while its answer may still come; what `wait` raises once it was refused or its time is up."""
+        if not self.pending.event.is_set() and time.monotonic() < self.deadline:
+            return False
+        self.wait()
+        return True
+
     def wait(self) -> str:
         try:
             if not self.pending.event.wait(max(0.0, self.deadline - time.monotonic())):
@@ -193,8 +202,10 @@ class RtClient:
                 sock.settimeout(max(0.1, deadline - time.monotonic()))
                 sock.connect(str(sock_path))
                 sock.settimeout(None)
-                with contextlib.suppress(OSError):
-                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDTIMEO, struct.pack("ll", 2, 0))
+                if sock.getsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF) < SEND_BUFFER:
+                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, SEND_BUFFER)
+                # (a send that does not wait, with reads that do: macOS ignores MSG_DONTWAIT on a send; a full buffer answered after 0.3 ms)
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDTIMEO, struct.pack("ll", 0, 1))
                 return sock
             except OSError as e:
                 sock.close()
@@ -211,13 +222,19 @@ class RtClient:
             return None if self._closed.is_set() else self._latest
 
     def _send_raw(self, data: bytes) -> None:
+        """Never waits, so a caller may hold a lock a Stop needs. A full buffer means one thing, that the daemon does not read: the connection ends
+        with it (part of a message may be in), at which a daemon that comes back stops the drives, and the host's loop reads `rx_error`."""
         if self._closed.is_set():
             raise RtError("IPC client is closed")
         try:
             with self._tx_lock:
                 self._sock.sendall(data)
         except OSError as e:
-            raise RtError(f"IPC send failed: {e}") from e
+            full = isinstance(e, BlockingIOError)
+            why = "sp2-daemon does not read what the host sends it" if full else f"IPC send failed: {e}"
+            self.rx_error = self.rx_error or why
+            self._teardown(why)
+            raise RtError(why) from e
 
     def send_pose_target(self, pose: Sequence[float], ttl_s: float) -> None:
         self._send_raw(proto.pack_fast_target(proto.KIND_BIN_POSE, tuple(map(float, pose)), ttl_s))
@@ -237,20 +254,7 @@ class RtClient:
         return ticket
 
     def rpc(self, cmd: str, params: dict[str, Any] | None = None, timeout_s: float = 2.0) -> str:
-        w = _PendingRpc()
-        with self._state_lock:
-            req_id, self._next_id = self._next_id, self._next_id + 1
-            self._pending[req_id] = w
-        try:
-            self._send_raw(proto.pack_json_cmd({**(params or {}), "cmd": cmd, "id": req_id}))
-            if not w.event.wait(timeout_s):
-                raise RtError(f"IPC RPC {cmd!r} (id={req_id}) timed out after {timeout_s:.2f} s")
-        finally:
-            with self._state_lock:
-                self._pending.pop(req_id, None)
-        if not w.ok:
-            raise (RtError if w.transport_err else RtRpcRefused)(w.text)
-        return w.text
+        return self.begin_rpc(cmd, params, timeout_s).wait()
 
     def load_trajectory(
         self,
@@ -282,7 +286,7 @@ class RtClient:
         try:
             while not self._closed.is_set():
                 if (frame := proto.read_frame(self._sock)) is None:
-                    self.rx_error = "sp2-daemon closed IPC socket"
+                    self.rx_error = self.rx_error or "sp2-daemon closed IPC socket"
                     break
                 self._dispatch(*frame)
         except Exception as e:  # noqa: BLE001 — thread boundary: any error closes socket to trigger daemon estop

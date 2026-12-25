@@ -37,6 +37,7 @@ class AbsentMachine:
         None  # (the live machine's: a live test's injected doubt; no device, so only the flag is kept)
     )
     clock = None  # (the live machine's link clock: none while no device is there)
+    client = None  # (RtMachine.client, the connection to its daemon)
     adoptable: frozenset = frozenset()
     expect = 0
     reader_failed: str | None = None  # (the live machine's: a device's reader thread; none here)
