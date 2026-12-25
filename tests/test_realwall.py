@@ -17,7 +17,7 @@ from host.session.host import Hold
 from host.session.streammode import Stream
 from host.served.realwall import RealWall
 from host.safety.guard import wire_of
-from tests.livestub import live_stub, resting_machine, session_stub
+from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 
 
 class FakeSafety:
@@ -60,8 +60,7 @@ class Mode:
 
 def _live(safety):
     out = []
-    host = SimpleNamespace(ticks=(), mode=None, setpoint=np.zeros(6))
-    session = session_stub(host=host, machine=object(), _twin=(None, safety), ready=lambda: (None, safety))
+    session = session_stub(host=host_stub(), machine=object(), _twin=(None, safety), ready=lambda: (None, safety))
     return SimpleNamespace(session=session, _out=out.append), out
 
 

@@ -57,7 +57,7 @@ def mover(monkeypatch, tmp_path, drive=None):
     """A RealLive (its own constructor) whose move plans at once (no certification worker), with its journal at tmp_path/jobs.jsonl and
     `drive` for its install (None: its own): (live, what it told its page)."""
     p = SimpleNamespace(signature="sig", rig=rig(), rate=1.0, home=home())
-    host = host_stub(trim_frozen=False, mode=None, setpoint=p.home.copy())
+    host = host_stub(trim_frozen=False, setpoint=p.home.copy())
     machine = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), state="on"))
     s = session_stub(host=host, machine=machine)
     s.require_on = lambda *a, **k: None
@@ -193,7 +193,7 @@ def test_a_release_or_mode_idle_queued_while_the_intent_is_saved_refuses_the_mov
         _move(live)
     record = live.jobs.record(_id(e.value))
     assert (record["status"], record["reason"]) == ("not_sent", f"not run: superseded by {why}")
-    assert not told and live.planning is None and live.session.host.mode is None
+    assert not told and live.planning is None and isinstance(live.session.host.mode, Hold)
 
 
 def test_the_four_statuses(tmp_path):

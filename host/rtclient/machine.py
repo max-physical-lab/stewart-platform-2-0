@@ -27,6 +27,7 @@ from host.base.fwcfg import const
 from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import AUX_KEEP, FanState, LinkError, MpwrState, Status, Unanswered, aux_lost, board_refusal
+from host.base.refused import Refused
 from host.machine import espaux, espota
 from host.machine.machine import DiagRefused, check_enable, enable_held_refusal
 from host.machine.silence import HostSilence, current as silence_current, of as silence_of
@@ -633,13 +634,13 @@ class RtMachine:
 
     @contextlib.contextmanager
     def proven_send(self, epoch: int) -> Iterator[RtClient]:
-        """Yields the daemon client for one recovery lease write (start or renewal) made inside the block. Raises RtRpcRefused when the
+        """Yields the daemon client for one recovery lease write (start or renewal) made inside the block. Raises Refused when the
         turns-proven state the move was admitted under (`epoch`) has ended, and RtError when the client is not connected. The write is made
         under turns_lock, so a caller that ends the state waits for the write, which never waits itself (conn.py `_send_raw`). Await the reply
         after the block, not inside it: the reply is read on the rx thread, which may end the state."""
         with self.turns_lock:
             if not (self.turns_proven and self.turns_epoch == epoch):
-                raise RtRpcRefused("the camera's whole-turn proof ended")
+                raise Refused("the camera's whole-turn proof ended")
             client = self.client
             if client is None or not client.connected:
                 raise RtError("sp2-daemon IPC not connected")

@@ -70,11 +70,11 @@ def stops_for(live: Any, run: Any = None, start: Any = None) -> Any:
     )
 
 
-def started(runner: Any, mode: Any) -> None:
-    """`mode` started on `runner` as host/served/realstart.py starts it, with no check of the caller's."""
+def started(runner: Any, mode: Any, go_in: Any = lambda: None) -> None:
+    """`mode` started on `runner` as host/served/realstart.py starts it, with no check of the caller's; `go_in`: what goes in with it."""
     ready = runner.orders.ready(mode)
     with runner.lock:
-        start = runner.orders.install(ready)
+        start = runner.orders.install(ready, go_in)
     runner.orders.started(mode, start)
 
 
