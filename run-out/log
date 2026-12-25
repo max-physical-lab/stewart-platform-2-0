@@ -1,0 +1,11 @@
+==> /tmp/run/sr-lm-06/a.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-ce919a13b282
+sim6-G1-9 True G1 seed 9: passed False 
+sim6-G2-9 True G2 seed 9: passed False 
+sim6-G1-10 True G1 seed 10: passed False 
+
+==> /tmp/run/sr-lm-06/b.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-ce919a13b282
+sim7-G2-10 True G2 seed 10: passed False 
+sim7-G1-11 True G1 seed 11: passed False 
+sim7-G2-11 True G2 seed 11: passed False 
