@@ -595,10 +595,12 @@ class RtMachine:
         except RtRpcRefused as e:
             text = str(e)
             # sp2-daemon's own no-answer reports, not the board's refusal: its reply timed out (Unanswered, the board may hold the
-            # command), its link to the board was lost, or it was offline and wrote nothing. Only the board's own answer is its refusal.
+            # command), its link to the board was lost, or it answered `refused: <why>` for a command it never sent (the link dropped, a
+            # Stop superseded it: serial_io.rs refuse_rpc/drain_offline, whatever the why). No board answer begins `refused:` (its refusals
+            # name the action, config, origin or motion), so the form is the daemon's alone. Only the board's own answer is its refusal.
             if text == "reply timeout":
                 raise Unanswered(text) from e
-            if text.startswith("link lost:") or text == "refused: link offline":
+            if text.startswith("link lost:") or text.startswith("refused:"):
                 raise LinkError(text) from e
             raise board_refusal(text) from e
         except RtError as e:
