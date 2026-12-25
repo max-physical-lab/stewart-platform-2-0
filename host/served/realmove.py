@@ -49,6 +49,7 @@ class Go:
     def __init__(self, plan, t0: float | None = None, park: bool = False):
         self.plan, self.t0 = plan, t0
         self.park = park  # its end releases the drives (host/served/realpark.py)
+        self.parked: np.ndarray | None = None  # the measured pose a park was released at; None: not released by it
         self.recovery_epoch: int | None = None
         self.recovery_check: Callable[[], str | None] | None = None
         self.recovery_deadline: Callable[[], float | None] | None = None
@@ -73,16 +74,20 @@ class Go:
 
 def ended(s, go: Go) -> dict:
     """How the move `go` ended, the frames' `moved` (#1117): `dropped` when the daemon abandoned or refused it (`why`: its reason, #1525); `done` is the
-    plate within the tolerance (host/base/tracking.py) on reads no older than the firmware's own limit; else `short`, or `stale` (where the plate is
-    is not known). `t`: the run clock's, as the frames'. Under the runner's lock."""
+    plate within the tolerance (host/base/tracking.py) on reads no older than the firmware's own limit, and for a park its release (`Go.parked`: the plate
+    may sink once the drives are off); else `short`, or `stale` (where the plate is is not known). `t`: the run clock's, as the frames'. Under the
+    runner's lock."""
     if go.dropped is not None:  # not carried out by the daemon: where the plate stopped is not the move's doing (#1525)
         return {"outcome": "dropped", "why": go.dropped, "t": round(s.runner.clock.now(), 6)}
     h = s.host
     age = float(np.max(h.sync.local(h.t) - h.enc.t)) if h.enc is not None else math.inf
-    if not age <= READ_FRESH:  # (NaN: a leg never read)
+    if go.parked is not None:
+        outcome = "done"
+    elif not age <= READ_FRESH:  # (NaN: a leg never read)
         outcome = "stale"
     else:
-        outcome = "done" if tracking.arrived(*tracking.residual(h.measured(), go.plan(go.plan.T))) else "short"
+        there = not go.park and tracking.arrived(*tracking.residual(h.measured(), go.plan(go.plan.T)))
+        outcome = "done" if there else "short"
     return {"outcome": outcome, "t": round(s.runner.clock.now(), 6)}
 
 

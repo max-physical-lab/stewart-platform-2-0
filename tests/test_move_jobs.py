@@ -13,6 +13,7 @@ import pytest
 from host.base.clock import Clock
 from host.base.linkvocab import Status
 from host.base.refused import JOURNAL_LATE, SETPOINT_MOVED, Refused
+from host.base.rigdata import PARK_POSE
 from host.cal import calhist
 from host.client import cli
 from host.contract import verbs
@@ -339,8 +340,14 @@ def test_the_hold_writes_the_outcome_with_stopped_and_the_frames_moved_names_the
     assert outcome["pose"] == TARGET and "judged" not in outcome
 
 
-def test_the_watchdog_ends_a_job_whose_go_left_with_no_hold_and_skips_one_still_running(tmp_path):
+@pytest.mark.parametrize("released, want", [(True, "done"), (False, "short")])
+def test_a_park_is_done_by_its_own_release_and_the_watchdog_skips_one_still_running(tmp_path, released, want):
     go, s, live = running(tmp_path, park=True)
+    # each axis inside the rule that releases, 1.2 mm off in all; the plate, its drives off, sinks after it
+    at = np.add(PARK_POSE, [0.7, 0.7, 0.7, 0, 0, 0])
+    if released:
+        go.parked = at
+        s.host.measured = lambda: np.add(PARK_POSE, [0, 0, -5, 0, 0, 0])
     realhold.ended_unjudged(live)
     assert status_of(live.jobs, _id(go)) == "running"  # (still the host's mode)
     s.host.mode = Hold(np.array(TARGET), "idle")  # (a park's release: the mode replaced with no hold's verdict)
@@ -349,10 +356,11 @@ def test_the_watchdog_ends_a_job_whose_go_left_with_no_hold_and_skips_one_still_
     (outcome,) = [r for r in record["evidence"] if r["event"] == "outcome"]
     assert (record["status"], record["outcome"], outcome["judged"], outcome["park"]) == (
         "ended",
-        "done",
+        want,
         "watchdog",
         True,
     )
+    assert not released or outcome["pose"] == at.tolist()
     assert live.idle.moved is None  # (a park is no move the frames judge: #1117)
 
 
