@@ -6,36 +6,48 @@
 // host's to decide (target.js: answered, not yet sure) waits for that decision and goes to it, never to the
 // target before it (Go right after the sliders were set sent the old target).
 // The job's row (ui.js progressRow) is this Go's live progress: its planning (the host's stages as the frames say them, `certifying`:
-// certified and planned off the host's tick, ~0.1 s, seconds for a way out), then the move; the status line says only how it ended or
-// why Go waits.
-// A Go cut off by a new connection (the hub restarted, or the line dropped) is asked of the host's record (host/served/jobs.py) by its job id, and the
-// window's status line says what the record says (recordWords): the card's own lines are off the screen in the mode a new hub starts in.
+// certified and planned off the host's tick, ~0.1 s, seconds for a way out), then the move; the card's status line says only why Go waits
+// or was refused.
+// How this page's Go ended is the host's record to say (host/served/jobs.py), asked by its job id once no move is under way, after a new connection
+// too; the words go on the window's status line (tell): the card's own lines are off the screen in another mode.
 import { num } from 'hwc/ui/format.js';
 import { slider } from 'hwc/ui/index.js';
 import { busy, busyAnnounce, button, el, lockNode, tag } from './ui.js';
 import { inlineNote, progress } from './notice/index.js';
 import { endWord, inflight } from './proto/inflight.js';
 
-/** The words and the tone for a cut-off Go's record: null, the host has not answered; {}, it holds none. */
+/** Why the record says the plate is not at its target. */
+function shortWords({ stopped, target, evidence }) {
+  const { why, pose } = evidence.at(-1);
+  if (why)
+    return why;
+  if (stopped)
+    return 'stopped';
+  if (!pose)
+    return 'position not known';
+  const off = (i) => num(Math.hypot(pose[i] - target[i], pose[i + 1] - target[i + 1], pose[i + 2] - target[i + 2]), 1);
+  return `${off(0)} mm, ${off(3)}° off`;
+}
+
+const NOT_KNOWN = 'Last move: not known how it ended';
+
+/** The words and the tone for this page's Go's record. */
 function recordWords(r) {
-  if (!r)
-    return ['Last move: not known how it ended', 'warn'];
   if (r.status === 'ended')
-    return r.outcome === 'done' ? ['Last move arrived', 'ok'] : ['Last move did not arrive', 'bad'];
+    return r.outcome === 'done' ? ['Last move arrived', 'ok'] : [`Last move did not arrive: ${shortWords(r)}`, 'bad'];
   if (r.status === 'not_sent')
     return ['Last move was refused', 'bad'];
-  return ['Last move: not known how it ended', 'bad'];
+  return [NOT_KNOWN, 'bad'];
 }
 
 // running() -> the host is connected; go(target, speed) sends the move; decided() -> the sliders' latest pose is decided
-// (pose.js), and decision() is called by the caller each time one is; look(job) asks for the host's records (records() takes them), tell(text, tone)
+// (pose.js), and decision() is called by the caller each time one is; look(job) asks for the job's record (record() takes it), tell(text, tone)
 // is the window's status line.
 export function movePanel({ running, go: send, getTarget, decided = () => true, reason, look = (_job) => {}, tell = (_text, _tone) => {} }) {
   if (typeof reason !== 'function')
     throw new TypeError('movePanel: reason is the window reason-slot lane (notice/index.js reasonSlot().lane(rank, { visible }))');
-  let plan = null;
   let awaiting = false; // Go was pressed before the sliders' latest pose was decided: it goes once it is
-  let cut = null; // the Go the last cancel cut off: {job: null before the host answered it, asked: its record is asked for and not here yet}; null: none
+  let mine; // this page's Go whose end is not said yet: its job id; null: cut off before the host answered it; undefined: none
   let line = null; // what progress() last showed: 'moving' | 'planning' (cleared when the move it showed ends)
   const status = inlineNote(1), info = inlineNote(1), job = progress(); // how Go ended (or why not), its plan, its progress (visual: its words change per frame)
   const planning = (c) => job.show({ value: c?.percent ?? null, max: 100, text: c?.percent == null ? 'Planning' : `Planning ${c.percent} %` });
@@ -59,6 +71,17 @@ export function movePanel({ running, go: send, getTarget, decided = () => true, 
     busyAnnounce(goBtn, null, 'Go', outcome);
   };
   let blocked = null; // why Go waits (paused, power off, no link: gate()), null: it does not
+  const ask = () => {
+    if (!inflight.asking('job'))
+      look(mine);
+  };
+  // a refused ask (the journal does not hold the job) is the answer: not asked again
+  inflight.on((key, e) => {
+    if (key === 'job' && e?.state === 'refused' && mine) {
+      tell(NOT_KNOWN, 'bad');
+      mine = undefined;
+    }
+  });
 
   function go() {
     if (blocked)
@@ -74,7 +97,8 @@ export function movePanel({ running, go: send, getTarget, decided = () => true, 
       return;
     }
     status.set('');
-    cut = null; // (the line is this Go's now)
+    if (line !== 'moving')
+      mine = undefined; // (the line is this Go's now; a move under way keeps its job: the host refuses this Go)
     tell('', '');
     busyStart();
     send(getTarget(), speed.get() / 100); // the send begins the wait (inflight.js: planned or refused ends it)
@@ -116,15 +140,16 @@ export function movePanel({ running, go: send, getTarget, decided = () => true, 
     },
     // this page's Go answered (main.js hands it on in the frames' order: after the frames sent before it)
     planned: (p) => {
-      plan = p;
+      mine = p.job;
       inflight.reply('move');
+      if (mine === undefined)
+        tell('This hub cannot say how a move ends', 'warn');
       info.set(p.binding ? `Takes ${num(p.T, 1)} s` : 'Already there');
       moving({ progress: 0 }); // a move shorter than a frame is never seen in progress
       line = 'moving';
     },
     // every frame: m, the move's progress (any page's); certifying, a move being certified and planned (its stage, percent). This page's
-    // Go not answered yet is shown planning (its time) between them. A move ends 'arrived' only when this page planned it; another
-    // page's just leaves the line
+    // Go not answered yet is shown planning (its time) between them
     progress: (m, certifying) => {
       if (certifying) {
         planning(certifying);
@@ -136,62 +161,62 @@ export function movePanel({ running, go: send, getTarget, decided = () => true, 
       }
       else if (inflight.asking('move'))
         planning(null);
-      else if (line) {
-        const mine = plan !== null && line === 'moving';
-        job.show(null);
-        status.set(mine ? 'Arrived' : '', mine ? 'ok' : '');
-        line = null;
-        plan = null; // arrived: a later move is another page's
-        busyEnd();
+      else {
+        if (line) {
+          job.show(null);
+          status.set('');
+          line = null;
+          busyEnd();
+        }
+        if (mine)
+          ask();
       }
     },
     failed: (msg) => {
       awaiting = false;
       line = null;
+      if (mine === null)
+        mine = undefined;
       inflight.resolve('move', 'refused');
       busyEnd();
       job.show(null);
       status.set(msg, 'bad');
     }, // this page's Go, refused
-    // a mode change, or a new connection's: no Go waits, no move is shown. How the Go under way ends is not this page's to say (the host refused nothing):
-    // its button is free again and no end is announced
+    // a mode change, or a new connection's: no Go waits, no move is shown. The host refused nothing: the button is free again and no end is
+    // announced; this page's job stays, its record says how it ends
     cancel: () => {
-      if (goBusy || plan)
-        cut = { job: plan?.job ?? null, asked: false };
-      else if (!cut?.asked)
-        cut = null; // (the line dropped again before the record came: asked for again)
+      if (goBusy && mine === undefined)
+        mine = null;
       goBusy = false;
       busy(goBtn, null);
       tell('', '');
       awaiting = false;
-      plan = line = null;
+      line = null;
       inflight.drop('move');
       job.show(null);
       status.set('');
       info.set('');
     },
-    // a new connection, after its mode's cancel: the Go it cut off is asked for
+    // a new connection, after its mode's cancel: this page's Go is asked for
     hello: () => {
-      if (!cut)
+      if (mine === undefined)
         return;
-      cut.asked = cut.job !== null; // (never answered: it has no id to ask for)
-      tell(...recordWords(cut.asked ? null : {}));
-      if (cut.asked)
-        look(cut.job);
+      tell(NOT_KNOWN, mine ? 'warn' : 'bad');
+      if (mine)
+        ask();
+      else
+        mine = undefined; // (cut off before the host answered: no id to ask for)
     },
-    // the host's records: the cut-off Go's says how it ended, or that it goes on (followed from here as before the cut)
-    records: (rows) => {
-      if (!cut?.asked)
-        return;
-      const r = rows.find((x) => x.job === cut.job) ?? {};
-      cut = null;
-      if (r.status !== 'running') {
-        tell(...recordWords(r));
+    // the record of a job this page asked for: how its Go ended, or that it goes on (asked again once no move is shown)
+    record: (r) => {
+      if (r.job !== mine)
+        return; // (an earlier Go's, answered late)
+      if (r.status === 'running') {
+        tell('', '');
         return;
       }
-      plan = r;
-      line = 'moving';
-      tell('', '');
+      tell(...recordWords(r));
+      mine = undefined;
     },
   };
 }

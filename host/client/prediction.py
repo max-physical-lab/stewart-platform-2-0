@@ -22,7 +22,6 @@ WAIT_S = 90.0  # s waited for it at the least: a first call builds the hub's sim
 PER_S = 3.0  # s waited a second of the routine: computing takes 1.25-1.5 (6-10 s for 4-8 s routines), doubled for a loaded hub
 NOTE = "the simulated machine's run of this path, scored as a recording is; the real plate differs"
 JUDGED = f"`holds` asks track_mm x margin <= tol_mm (margin {MARGIN:g}: of 7 emulator tour routines, the worst recorded 1.146 mm where 0.946 was predicted; a real machine's hub says its own allow_mm)"
-NO_SIM = "this hub serves no prediction (an older build): compile the same parameters with `--hub sim` to predict them"
 LONGER = "a segment over: lengthen its move about in proportion (track_mm_max x margin / tol_mm), then compile again"
 # the real machine's hub answers with `allow_mm` (host/routines/predict.py REAL_ALLOW_MM): added to its prediction, in place of MARGIN
 REAL_JUDGED = "`holds` asks track_mm + allow_mm <= tol_mm (95% of 112 recorded real moves read no more; a slower move does not shrink allow_mm)"
@@ -60,8 +59,6 @@ def predicted(url: str, gen: str, params: dict, tol: float | None, timeout: floa
         with urllib.request.urlopen(req, timeout=wait) as resp:
             got = json.load(resp)
     except urllib.error.HTTPError as e:
-        if e.code in (404, 405):
-            return {"why": NO_SIM}
         try:
             return {"why": str(json.load(e)["error"])}
         except (ValueError, KeyError, TypeError):

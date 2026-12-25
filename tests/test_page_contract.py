@@ -119,6 +119,12 @@ def _move_home(live, out) -> None:
         time.sleep(0.05)
 
 
+def _check_planned(out) -> None:
+    """The Go's reply as the Move card's line and the client read it."""
+    planned = next(m for m in out if m.get("type") == "planned")
+    assert planned["T"] >= planned["Tmin"] >= 0 and (planned["binding"] is None or "kind" in planned["binding"])
+
+
 def test_a_running_script_frame_matches_the_schema(session):
     """A script run through the emulated session (its frames say frame.host.script while it runs): every frame that comes meanwhile
     validates, one of them with script non-null, then the run is stopped. The Go's move and the certifying keys have no run here; their
@@ -136,6 +142,7 @@ def test_a_running_script_frame_matches_the_schema(session):
         )  # keyed on the state: frames keep arriving whether or not the drives come on
         time.sleep(0.05)
     _move_home(live, out)
+    _check_planned(out)
     assert live.command(routine_cmd(), 7) is True
     checked, running, idx = 0, False, since
     stall = Stall()

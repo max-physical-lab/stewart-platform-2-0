@@ -136,18 +136,21 @@ def test_retired_trajectory_option_is_reported_as_a_usage_error(capsys, monkeypa
     assert "--traj" in doc["error"]["message"]
 
 
-class _Moved:
-    """A client whose host reports a move that ends 3 mm short of its target (a stop, a fault): the outcome says so and why."""
+class _Seen:
+    """A client whose frames show a stream at rest with the plate at `pose`."""
 
-    def __init__(self, pose, fault=None):
+    def __init__(self, pose, extra=None, state="on", fault=None):
         self.f = {
             "t": 5.0,
             "host": {
                 "move": None,
+                "stream": {"moving": False},
+                "limit": None,
                 "pose": pose,
                 "lost": None,
                 "cancelled": None,
-                "power": {"state": "fault" if fault else "on", "fault": fault},
+                "power": {"state": "fault" if fault else state, "fault": fault},
+                **(extra or {}),
             },
         }
         self.trace = [
@@ -160,27 +163,63 @@ class _Moved:
         return self.f
 
     def wait_for(self, pred, timeout=20.0):
-        return pred(self.f) or True
+        return bool(pred(self.f))
 
+    def stream_to_10(self) -> dict:
+        return self.follow_stream([0, 0, 10, 0, 0, 0], timeout=0.1, t_cmd=4.5)
+
+    follow_stream = Client.follow_stream
     finish_move = Client.finish_move
-    arrival = Client.arrival
+    _job_end = Client._job_end
+    _measured = Client._measured
 
 
-def test_a_move_that_stops_short_says_so_and_why():
-    done = _Moved([0, 0, 10.0, 0, 0, 0]).finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
+def test_a_stream_that_stops_short_says_so_and_why():
+    done = _Seen([0, 0, 10.0, 0, 0, 0]).stream_to_10()
     assert done["outcome"] == "done" and done["score"]["final_mm"] == 0.0 and done["score"]["samples"] == 6
     assert done["score"]["read"] == {
         "limit_ms": 100.0,
         "age_ms": {"max": 12.0, "p95": 12.0, "at_s": 0.0},
         "stale_share": 0.0,
     }  # (the frames' readAge: no cranks in a live frame)
-    short = _Moved([0, 0, 7.0, 0, 0, 0], fault="stall trip (0x9D)").finish_move(
-        {"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5
-    )
+    short = _Seen([0, 0, 7.0, 0, 0, 0], fault="stall trip (0x9D)").stream_to_10()
     assert short["outcome"] == "short" and short["score"]["final_mm"] == 3.0 and short["why"] == "stall trip (0x9D)"
     assert (
         short["score"]["settle_s"] is None and short["score"]["late_s"] is None
     )  # (never settled at the target: said so, not estimated)
+
+
+class _Journal(_Seen):
+    """A client whose hub answers `job boot-7` with `records`, one per ask."""
+
+    def __init__(self, records, **kw):
+        super().__init__([0, 0, 7.0, 0, 0, 0], **kw)
+        self.records = list(records)
+
+    def ask(self, msg):
+        assert msg == {"type": "job", "job": "boot-7"}
+        return self.records.pop(0)
+
+
+def test_a_moves_outcome_is_its_own_jobs_record_whatever_another_move_said():
+    ended = {"status": "ended", "outcome": "short", "stopped": True, "evidence": [{"pose": [0, 0, 8.0, 0, 0, 0]}]}
+    other = {"moved": {"outcome": "done", "t": 100.0, "job": "boot-8"}}
+    m = _Journal([{"status": "running"}, ended], extra=other)
+    out = m.finish_move({"T": 1.0, "job": "boot-7"}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
+    assert (out["outcome"], out["why"], out["pose"][2]) == ("short", "a Stop", 8.0) and not m.records
+
+
+def test_a_done_move_still_gives_the_reason_its_record_has():
+    ended = {"status": "ended", "outcome": "done", "evidence": [{"why": "a Stop, once there"}]}
+    out = _Journal([ended]).finish_move({"T": 1.0, "job": "boot-7"}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
+    assert (out["outcome"], out["why"]) == ("done", "a Stop, once there")
+
+
+def test_a_hub_that_gives_no_job_id_is_said_to_be_unable_to_say_how_the_move_ended():
+    out = _Journal([]).finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
+    assert out["outcome"] == "unknown" and "cannot say" in out["why"]
+    with pytest.raises(TimeoutError, match="did not end"):  # (not returned while the move is under way)
+        _Journal([], extra={"move": {"progress": 0.5}}).finish_move({"T": 0.0}, [0, 0, 10, 0, 0, 0], 0.1, t_cmd=4.5)
 
 
 def test_move_takes_home_for_a_target():
@@ -265,20 +304,6 @@ def test_a_stopped_or_tripped_machine_says_what_that_is_and_the_way_on():
     )  # (no reason given: what a trip is and the way on)
 
 
-class _Seen(_Moved):
-    """_Moved whose host block has more (a limit, a stream) and whose waits answer what the frame shows."""
-
-    def __init__(self, pose, extra=None, state="on", fault=None):
-        super().__init__(pose, fault=fault)
-        self.f["host"].update({"limit": None, "stream": None, **(extra or {})})
-        self.f["host"]["power"]["state"] = state
-
-    def wait_for(self, pred, timeout=20.0):
-        return bool(pred(self.f))
-
-    follow_stream = Client.follow_stream
-
-
 @pytest.mark.parametrize(
     "extra, state, why",
     [
@@ -288,13 +313,13 @@ class _Seen(_Moved):
         ({}, "off", "the machine is off"),
     ],
 )
-def test_a_move_that_stops_short_names_the_first_of_lost_cancelled_limit_then_the_power_state(extra, state, why):
+def test_a_stream_that_stops_short_names_the_first_of_lost_cancelled_limit_then_the_power_state(extra, state, why):
     m = _Seen([0, 0, 7.0, 0, 0, 0], extra=extra, state=state)
-    assert m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)["why"] == why
+    assert m.stream_to_10()["why"] == why
 
 
 def test_a_stream_waits_to_see_the_filter_move_then_for_it_to_stop():
-    """The two predicates follow_stream hands arrival(): began (the stream is moving) and ended (it is there and not
+    """The two predicates follow_stream waits on: began (the stream is moving) and ended (it is there and not
     moving, or the machine left `on`: a fault ends the wait there, #1693)."""
     seen: list = []
 
@@ -344,11 +369,11 @@ def test_a_digest_says_where_the_ball_is_only_while_there_is_one():
     ]
 
 
-def test_a_move_short_with_no_fault_says_what_the_frames_do_show():
+def test_a_stream_short_with_no_fault_says_what_the_frames_do_show():
     """#683: `why: null` left an agent guessing; the late reads, or the distance the plate stopped at, are said."""
     from host.client.reasons import late_reads
 
-    out = _Seen([0, 0, 7.0, 0, 0, 0]).finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
+    out = _Seen([0, 0, 7.0, 0, 0, 0]).stream_to_10()
     assert out["outcome"] == "short" and "no fault, loss, cancel or limit" in out["why"] and "3.00 mm" in out["why"]
     late = {"read": {"limit_ms": 100.0, "age_ms": {"max": 112.5, "p95": 110.0}, "stale_share": 1.0}}
     assert "older than 100 ms for 100% of it" in (late_reads(late) or "") and "behind real time" in (
@@ -366,15 +391,15 @@ def test_a_digest_says_when_where_and_why_the_ball_left_the_world():
     assert "ball_gone" not in digest({**_frame(), "sim": {"ball": {"pos": [0, 0, 243.4]}, "gone": None}})
 
 
-def test_a_move_that_arrived_on_late_reads_says_so_beside_done():
+def test_a_stream_that_arrived_on_late_reads_says_so_beside_done():
     """#683: `done` with every read older than the firmware's limit is the encoders' FK of a stale read: the result carries `warning`."""
     m = _Seen([0, 0, 10.0, 0, 0, 0])
     m.trace = [(t, p, s, 120.0) for t, p, s, _ in m.trace]  # (readAge in ms: 120 against the 100 ms limit)
-    out = m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
+    out = m.stream_to_10()
     assert out["outcome"] == "done" and "behind real time" in out["warning"] and "why" not in out
     m = _Seen([0, 0, 7.0, 0, 0, 0])
     m.trace = [(t, p, s, 120.0) for t, p, s, _ in m.trace]
-    out = m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
+    out = m.stream_to_10()
     assert out["outcome"] == "short" and "behind real time" in out["warning"] and "why" in out
 
 
@@ -414,9 +439,9 @@ def test_a_late_tick_is_said_only_for_what_ran_late_during_the_motion():
     assert "12 overruns" in said and "0 skipped" in said and "240 ms" in said and "since the hub" not in said
     m = _Seen([0, 0, 7.0, 0, 0, 0], extra={"tick": {"n": 500, "overruns": 12, "skipped": 0, "max_ms": 80.0}})
     m.ticks = [(4.0, 2, 0), (5.0, 12, 0)]  # (the frame before t_cmd 4.5 had 2: 10 ran late since)
-    assert "10 overruns" in m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)["why"]
+    assert "10 overruns" in m.stream_to_10()["why"]
     m.ticks = [(4.0, 12, 0), (5.0, 12, 0)]
-    assert "tick ran late" not in m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)["why"]
+    assert "tick ran late" not in m.stream_to_10()["why"]
 
 
 def test_a_late_tick_with_unmeasured_skipped_says_the_overruns_without_inventing_skipped():

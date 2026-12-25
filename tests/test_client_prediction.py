@@ -1,8 +1,5 @@
 """`routines compile`'s `predicted` as the command line says it (host/client/prediction.py)."""
 
-import io
-import urllib.error
-from email.message import Message
 from types import SimpleNamespace
 
 import pytest
@@ -53,15 +50,6 @@ def test_a_long_routine_is_waited_for_by_its_length_and_a_timeout_says_the_limit
     got = prediction.predicted("http://hub/", "waypoints", {}, 0.4, 30.0, 150.0)
     assert waits == [450.0] and "150 s routine" in capsys.readouterr().err
     assert "450 s" in got["why"] and "--timeout" in got["why"] and "fewer" in got["why"]
-
-
-def test_a_hub_that_runs_no_simulation_says_where_to_ask(monkeypatch):
-    def none(req, timeout):
-        raise urllib.error.HTTPError(req.full_url, 404, "Not Found", Message(), io.BytesIO(b"404: Not Found"))
-
-    monkeypatch.setattr(prediction.urllib.request, "urlopen", none)
-    got = prediction.predicted("http://hub/", "waypoints", {}, 0.7, 1.0)
-    assert "--hub sim" in got["why"]
 
 
 def test_a_routine_too_long_to_predict_is_answered_at_once_with_how_long_it_would_take(monkeypatch):

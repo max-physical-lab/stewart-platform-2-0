@@ -15,15 +15,15 @@ beforeEach(() => inflight.clear()); // each test is a fresh page
 const { movePanel } = await import('../web/control/move.js');
 
 function card({ up = true } = {}) {
-  const sent = [];
-  const p = movePanel({ reason: laneFor(),  running: () => up, go: (target, speed) => cmd.run((m) => sent.push([m.target, m.speed]), 'move', null, { target, speed }),
+  const sent = [], asked = [], line = { words: '', tone: '' };
+  const p = movePanel({ reason: laneFor(), look: (job) => asked.push(job), tell: (text, tone) => Object.assign(line, { words: text, tone }), running: () => up, go: (target, speed) => cmd.run((m) => sent.push([m.target, m.speed]), 'move', null, { target, speed }),
     getTarget: () => [1, 2, 3, 0, 0, 0] });
   const [job, status, info] = p.notes;
   const go = p.tail[1];
-  return { p, sent, go, status: () => status.textContent, info: () => info.textContent, tone: () => status.className,
+  return { p, sent, asked, line, go, status: () => status.textContent, info: () => info.textContent, tone: () => status.className,
     job: () => (job.hidden ? '' : job.textContent) };
 }
-const PLAN = { T: 1.25, Tmin: 0.5, binding: { kind: 'speed', leg: 2 } };
+const PLAN = { T: 1.25, Tmin: 0.5, binding: { kind: 'speed', leg: 2 }, job: 'boot-7' };
 const click = (b) => b.dispatchEvent(new Event('click'));
 
 test('Go sends the target at once: whether the way is clear is the host\'s to say, and its refusal is on the line', () => {
@@ -46,42 +46,44 @@ test('not connected is said, not sent', () => {
   assert.equal(off.sent.length, 0);
 });
 
-test('this page\'s Go: planned, moving N %, then Arrived (a move shorter than a frame is arrived too)', () => {
+test('this page\'s Go: planned, moving N %, then its record is asked for and said (a move shorter than a frame too)', () => {
   const c = card();
   c.p.planned(PLAN);
   assert.equal(c.job(), 'Moving 0 %');
   assert.equal(c.info(), 'Takes 1.3 s');
   c.p.progress({ progress: 0.25 }, null);
   assert.equal(c.job(), 'Moving 25 %');
+  assert.equal(c.asked.length, 0, 'not while it moves');
   c.p.progress(null, null);
-  assert.equal(c.status(), 'Arrived');
   assert.equal(c.job(), ''); // the row is the job's while it runs only
-  assert.match(c.tone(), /ok/);
-  c.p.progress(null, null); // frames after: nothing more to say
-  assert.equal(c.status(), 'Arrived');
-  c.p.planned({ ...PLAN, binding: null }); // a move already there
+  assert.equal(c.asked.length, 1);
+  assert.equal(c.line.words, '', 'nothing is said before the record answers');
+  c.p.record({ job: 'boot-7', status: 'ended', outcome: 'done' });
+  assert.deepEqual(c.line, { words: 'Last move arrived', tone: 'ok' });
+  c.p.progress(null, null); // frames after: nothing more to ask
+  assert.equal(c.asked.length, 1);
+  c.p.planned({ ...PLAN, binding: null, job: 'boot-8' }); // a move already there
   assert.match(c.info(), /Already there/);
   c.p.progress(null, null);
-  assert.equal(c.status(), 'Arrived');
+  assert.equal(c.asked.length, 2);
 });
 
-test('another page\'s move is shown while it moves and leaves the line empty when it ends, never "Arrived"', () => {
+test('another page\'s move is shown while it moves and nothing is asked or said when it ends', () => {
   const c = card();
   c.p.progress({ progress: 0.1 }, null);
   assert.equal(c.job(), 'Moving 10 %');
   c.p.progress({ progress: 0.9 }, null);
   c.p.progress(null, null);
-  assert.equal(c.status(), '');
   assert.equal(c.job(), '');
+  assert.deepEqual([c.status(), c.line.words, c.asked.length], ['', '', 0]);
+});
+
+test('a hub that gives no job id is said to be unable to say how the move ends', () => {
+  const c = card();
+  c.p.planned({ ...PLAN, job: undefined });
   c.p.progress(null, null);
-  assert.equal(c.status(), '');
-  // after this page's own arrival a later move is another page's again
-  c.p.planned(PLAN);
-  c.p.progress(null, null);
-  assert.equal(c.status(), 'Arrived');
-  c.p.progress({ progress: 0.5 }, null);
-  c.p.progress(null, null);
-  assert.equal(c.status(), '');
+  assert.deepEqual(c.line, { words: 'This hub cannot say how a move ends', tone: 'warn' });
+  assert.equal(c.asked.length, 0);
 });
 
 test('a move being certified and planned is shown by stage, and its end does not read as an arrival', () => {
@@ -115,8 +117,8 @@ test('a Go refused, a mode change: the line and the plan are cleared', () => {
   c.p.cancel();
   assert.equal(c.status(), '');
   assert.equal(c.info(), '');
-  c.p.progress(null, null); // after the cancel the plan is gone: no "arrived" for a move of the mode left
-  assert.equal(c.status(), '');
+  c.p.progress(null, null); // the mode left, the Go is still this page's: its record is asked for
+  assert.equal(c.asked.length, 1);
 });
 
 test('Go before the sliders\' latest pose is decided waits for it and goes to it, not to the target before it', () => {

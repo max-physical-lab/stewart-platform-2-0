@@ -19,7 +19,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -30,12 +30,12 @@ from core import paths
 from host.session import holding, policy
 from host.base.fwcfg import const
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
-from host.base.rigdata import PARK_POSE, at_park  # (a park's target and the one at-park rule)
+from host.base.rigdata import PARK_POSE  # (a park's target)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 from .powerwait import answered, left_of, stop_answered
 from .digest import RestHold, busy
-from .reasons import outcome_of, saved_as, short_why, stale_reads, written
+from .reasons import move_why, saved_as, short_why, stale_reads, written
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
 TRACE = 4000  # frames kept for scoring (~2 min at the hub's ~30 a second: a motion is certified to take less)
@@ -46,9 +46,8 @@ START = (
     2 * policy.CERTIFY_S + 15.0
 )  # s a script's start may go without a word from the server (its certifications' progress stirs the wait: the server refuses a start whose worker is silent CERTIFY_S)
 SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (a power action's REPLY_TIMEOUT is 0.5)
-PARK_OFF_S = (
-    10.0  # s for the board to say `off` after a park's release was sent (it is sent before the hold that ends the move)
-)
+PARK_OFF_S = 10.0  # s for the board to say `off` after a park's release was sent
+JOB_POLL_S = 0.1  # s between asks of a running job's record (the watchdog writes its end within one 50 ms pass)
 POWER_S = 5.0  # s: how long a power action may take to show; an Enable has besides
 # the check stroke of the board (firmware/g474/core/fw_prove.c), made again for each leg it enables again, about 0.2 s of F3 0, F3 1 and zero with each
 POWER_WAIT = {"enable": (1 + const("PROVE_TRIES")) * (const("PROVE_T") + 0.2) + POWER_S}
@@ -320,7 +319,8 @@ class Client:
     ) -> None:
         """Send `msg`; `Refused` if the server says no. With `until`: return once it holds (TimeoutError after `timeout` s; `stir`: s with no
         word of work under way, `wait_until`); without, after SETTLE s with no refusal."""
-        if self.lost is not None:
+        # (`job` is a read of the journal: it takes no lease and moves nothing)
+        if self.lost is not None and msg.get("type") != "job":
             raise Refused(f"the lease was lost: {self.lost}", re=msg.get("type"))
         with self._cv:
             mark = len(self._refused)
@@ -427,102 +427,101 @@ class Client:
         return self.previews[mark].get("throw") or {}
 
     def finish_move(self, plan: dict, target, timeout: float = START, t_cmd: float | None = None) -> dict:
-        """What a move did, after `move` returned its plan (see `arrival`): it ends when the host's move key goes null or
-        the machine leaves `on` (a fault ends it there, not at the watchdog's hold), `plan.T` s plus `timeout`."""
-        return self.arrival(
-            lambda f: f["host"]["move"] is not None,
-            lambda f: f["host"]["move"] is None or f["host"]["power"]["state"] != "on",
-            float(plan["T"]) + timeout,
-            target,
-            "the move",
-            t_cmd,
-            float(plan["T"]),
+        """What a move did, after `move` returned its plan: {outcome, pose, score, why?, warning?}. `outcome` is the hub's job record's (`job <id>`:
+        done, short, stale, dropped; not_sent; unknown), asked until it is not `running`, for `plan.T` s plus `timeout` (TimeoutError after
+        that); a hub whose plan names no job cannot say: `unknown`. `score` is host/base/tracking.py's against `target`, over the frames from
+        `t_cmd` (the host time the command went out: `self.frame()["t"]` before it was sent)."""
+        t_cmd = self.frame()["t"] if t_cmd is None else t_cmd
+        limit = float(plan["T"]) + timeout
+        if (job := plan.get("job")) is None:
+            self.frame(fresh=True)
+            # (returning while it moves would let the lease go, and the hub then holds the machine part way)
+            if not self.wait_for(lambda f: f["host"]["move"] is None or f["host"]["power"]["state"] != "on", limit):
+                raise TimeoutError(
+                    f"the move did not end within {limit:g} s (the frames' host block says how far it got)"
+                )
+            why = "this hub gives no job id, so it cannot say how the move ended"
+            record = {"status": "unknown", "reason": why, "evidence": [{}]}
+        else:
+            record = self._job_end(job, limit)
+        pose = record["evidence"][-1].get("pose")
+        f = self.frame(fresh=True)
+        out, mm, deg, _ticks = self._measured(
+            f["host"]["pose"] if pose is None else pose, target, t_cmd, float(plan["T"])
         )
+        outcome = record["outcome"] if record["status"] == "ended" else record["status"]
+        out = {"outcome": outcome, **out}
+        if why := move_why(record, mm, deg):
+            out["why"] = why
+        return out
+
+    def _job_end(self, job: str, limit: float) -> dict:
+        """The job's record once it is not `running`; TimeoutError after `limit` s."""
+        end = time.monotonic() + limit
+        while True:
+            record = cast("dict", self.ask({"type": "job", "job": job}))
+            if record["status"] != "running":
+                return record
+            if time.monotonic() >= end:
+                raise TimeoutError(f"the move did not end within {limit:g} s: job {job}'s record still says running")
+            time.sleep(JOB_POLL_S)
+
+    def _measured(self, pose, target, t_cmd: float, planned_s: float | None) -> tuple[dict, float, float, list]:
+        """({pose, score, warning?} of a motion that stands at `pose`, its distance from `target` (mm, deg), the frames' ticks)."""
+        pose = np.asarray(pose, float)
+        mm, deg = tracking.residual(pose, target)
+        with self._cv:
+            rows, ticks = list(self.trace), list(self.ticks)
+        out: dict = {"pose": [round(float(x), 3) for x in pose], "score": scored(rows, target, t_cmd, planned_s)}
+        if mark := stale_reads(
+            out["score"]
+        ):  # (the numbers rest on the encoders' word, which was late: said beside `done` and `short` alike)
+            out["warning"] = mark
+        return out, mm, deg, ticks
 
     def follow_stream(self, target, timeout: float = START, t_cmd: float | None = None) -> dict:
-        """What a stream target did, after `stream` was sent: the filter is on its way (host.stream.moving) until the plate has arrived at what the walk
-        certified, or the machine leaves `on`; a target past the stream's budget is stopped short, and `why` says where (`limit`)."""
-        return self.arrival(
-            lambda f: bool((f["host"]["stream"] or {}).get("moving")),
+        """What a stream target did, after `stream` was sent: {outcome: done | short, pose, score, why?, warning?}. A stream has no job, so it is
+        judged here from the frames: the filter is on its way (host.stream.moving) until the plate has arrived at what the walk certified, or the
+        machine leaves `on` (a target shorter than a frame never shows as moving); `short` is farther than the tolerance from `target`, and `why`
+        the fault, loss, cancel or limit the frames say (a target past the stream's budget is stopped short: `limit`)."""
+        t_cmd = self.frame()["t"] if t_cmd is None else t_cmd
+        self.wait_for(lambda f: bool((f["host"]["stream"] or {}).get("moving")), 1.5)
+        if not self.wait_for(
             lambda f: (
                 (f["host"]["stream"] is not None and not f["host"]["stream"]["moving"])
                 or f["host"]["power"]["state"] != "on"
             ),
             timeout,
-            target,
-            "the stream",
-            t_cmd,
-        )
-
-    def arrival(
-        self,
-        began: Callable[[dict], bool],
-        ended: Callable[[dict], bool],
-        limit: float,
-        target,
-        what: str,
-        t_cmd: float | None = None,
-        planned_s: float | None = None,
-    ) -> dict:
-        """Wait for a motion's end and say where the plate stands against `target` (mm, deg): {outcome: done | short, pose, score, why}. `score` is
-        host/base/tracking.py's, over the frames from `t_cmd` (the host time the command went out: `self.frame()["t"]` before it was sent).
-        `began` is the frame that shows it under way (a motion shorter than a frame never shows, and `ended` ends the wait); `short` is farther
-        than the tolerance from the target, and `why` the fault, loss, cancel or limit the frames say (host/client/digest.py)."""
-        t_cmd = self.frame()["t"] if t_cmd is None else t_cmd
-        self.wait_for(began, 1.5)
-        if not self.wait_for(ended, limit):
-            raise TimeoutError(f"{what} did not end within {limit:g} s (the frames' host block says how far it got)")
+        ):
+            raise TimeoutError(
+                f"the stream did not end within {timeout:g} s (the frames' host block says how far it got)"
+            )
         f = self.frame(fresh=True)
-        pose = np.asarray(f["host"]["pose"], float)
-        mm, deg = tracking.residual(pose, target)
-        with self._cv:
-            rows, ticks = list(self.trace), list(self.ticks)
-        out: dict = {
-            "outcome": outcome_of(f["host"], t_cmd, mm, deg),
-            "pose": [round(float(x), 3) for x in pose],
-            "score": scored(rows, target, t_cmd, planned_s),
-        }
+        out, mm, deg, ticks = self._measured(f["host"]["pose"], target, t_cmd, None)
+        out = {"outcome": "done" if tracking.arrived(mm, deg) else "short", **out}
         if out["outcome"] != "done":
             out["why"] = short_why(f["host"], out["score"], ticks, t_cmd, mm, deg)
-        if mark := stale_reads(
-            out["score"]
-        ):  # (the numbers rest on the encoders' word, which was late: said beside `done` and `short` alike)
-            out["warning"] = mark
         return out
 
     def park(self, speed: float | None = None, dry: bool = False, timeout: float = START) -> dict:
         """A certified move to the park pose (host/base/rigdata.py PARK_POSE), then the drives released; returns the plan
-        ({T, Tmin, binding, dry}) once they are off. The wait is a move's (`arrival`, as `finish_move`): it ends when the
-        move ends or the machine leaves `on`, so a fault mid-park is answered at once, not at a timeout: `Refused` saying
-        why it ended (the fault, when there is one) and the pose it stopped at, the drives not released. `dry`: planned only."""
+        ({T, Tmin, binding, dry}) once they are off. The wait is a move's (`finish_move`): a fault mid-park ends the job, so it is
+        answered at once: `Refused` saying why the record does not say `done` and the pose it stopped at. `dry`: planned only."""
         with self._cv:
             mark = len(self.planned)
-        t_cmd = self.frame()["t"]  # (host time of the command: the arrival's score start, as `move`'s)
+        t_cmd = self.frame()["t"]  # (host time of the command: the score's start, as `move`'s)
         msg = {"type": "park", **({} if speed is None else {"speed": speed}), **({"dry": True} if dry else {})}
         self.command(msg, lambda: len(self.planned) > mark, timeout)
         plan = self.planned[mark]
         if dry:
             return plan
-        out = self.arrival(
-            lambda f: f["host"]["move"] is not None,
-            lambda f: f["host"]["move"] is None or f["host"]["power"]["state"] != "on",
-            float(plan["T"]) + START,
-            PARK_POSE,
-            "the park",
-            t_cmd,
-            float(plan["T"]),
-        )
-        parked = at_park(out["pose"])  # (the server's release rule)
-        power = self.frame()["host"]["power"]
-        if (
-            parked and power["state"] == "on"
-        ):  # (the release was sent before the hold that ended the move: the board's word lags it)
-            self.wait_for(lambda f: f["host"]["power"]["state"] != "on", PARK_OFF_S)
-            power = self.frame()["host"]["power"]
-        if parked and power["state"] == "off":
-            return plan
-        why = out.get("why") or power.get("fault") or f"the machine is {power['state']}"
-        raise Refused(f"park: {why} (stopped at {out['pose']}, not released)", re="park")
+        out = self.finish_move(plan, PARK_POSE, START, t_cmd)
+        if out["outcome"] != "done":
+            raise Refused(f"park: {out['why']} (stopped at {out['pose']})", re="park")
+        # (the record says the release was sent: the board's word lags it)
+        if not self.wait_for(lambda f: f["host"]["power"]["state"] == "off", PARK_OFF_S):
+            raise TimeoutError(f"park: released, but the board did not say off within {PARK_OFF_S:g} s")
+        return plan
 
     def readiness(self, timeout: float = 5.0) -> dict:
         """Which modes may run now, and why not (readiness.get: the server's document)."""

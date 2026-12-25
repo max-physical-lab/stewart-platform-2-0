@@ -112,7 +112,7 @@ export function build(app, link, first) {
     cmd.run(link.send, 'move', null, { target: at, speed }, (r) => refusals.refused(r));
   },
     getTarget: () => pose.pose(), decided: () => pose.decided(), tell: (text, tone) => poseCtl.status.set(text, tone),
-    look: () => cmd.run(link.send, 'job', null, { list: 10 }, (r) => refusals.refused(r)) }); // the newest ten (another client may have moved since)
+    look: (job) => cmd.run(link.send, 'job', null, { job }, (r) => refusals.refused(r)) });
   pose = posePanel({
     reason: targetReason.lane(0, { visible: () => modeOf() === 'stream' }),
     home: first.home, extent: first.space,
@@ -308,7 +308,7 @@ export function build(app, link, first) {
         const want = modesOf().includes(m.mode) ? m.mode : 'idle';
         sw.show(want); // the host's: a page never picks one on connect
         modeCtl.hello(want); // the host may hold another mode than this page last chose: set it again
-        move.hello(); // a Go the old connection cut off
+        move.hello(); // this page's Go, asked of the new one
       },
       frame: (f) => {
         store.setPower(stateOf(f));
@@ -415,8 +415,8 @@ export function build(app, link, first) {
     planned: (p) => move.planned(p), // this page's Go
     jobs: (m) => {
       inflight.reply('job');
-      move.records(m.data.jobs);
-    }, // the host's records of the newest moves
+      move.record(m.data);
+    }, // the record of this page's Go
     ranges: (r) => pose.ranges(r), // this page's sliders' walls
     thrown: (t) => catcher.thrown(t), // any page's throw, with the host's arc
     preview: (t) => catcher.preview(t), // this page's aim

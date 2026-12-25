@@ -234,14 +234,10 @@ class Hub:
 
     # ---- the client on the command line ----
     def cli(self, *words: str, who: str | None = None) -> dict:
-        """`python -m host.client --hub emu:<port> [--who W] WORDS --full`: its one document, with its exit code as `rc` (a hub that takes
-        no `--full` on this command is asked without it)."""
+        """`python -m host.client --hub emu:<port> [--who W] WORDS --full`: its one document, with its exit code as `rc`."""
         head = [sys.executable, "-m", "host.client", "--hub", f"emu:{self.port}", "--timeout", f"{CLI_S:g}"]
         head += ["--who", who] if who else []
-        doc = self._run([*head, *words, "--full"])
-        if not doc["ok"] and doc["error"]["code"] == "usage" and "--full" in doc["error"]["message"]:
-            doc = self._run([*head, *words])
-        return doc
+        return self._run([*head, *words, "--full"])
 
     def _run(self, argv: list[str]) -> dict:
         p = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=loaded(CLI_S * 4 + 120))
@@ -331,34 +327,20 @@ def during(hub: Hub, words: tuple[str, ...], who: str) -> tuple[dict, list[dict]
 
 
 def records(doc: dict) -> list[dict]:
-    """The records of a `job --list` document (its result, or the one list of records in it), newest first as the contract says."""
+    """The records of a `job --list` document, newest first."""
     assert doc["ok"], f"`job --list` failed: {doc.get('error')}"
-    result = doc.get("result")
-    if isinstance(result, list):
-        return result
-    lists = [v for v in (result or {}).values() if isinstance(v, list) and all(isinstance(r, dict) for r in v)]
-    assert len(lists) == 1, f"`job --list` gave no one list of records: {result}"
-    return lists[0]
+    return doc["result"]["jobs"]
 
 
 def record(doc: dict) -> dict:
-    """The record of a `job <id>` document (its result, or the one record in it)."""
+    """The record of a `job <id>` document."""
     assert doc["ok"], f"`job <id>` failed: {doc.get('error')}"
-    result = doc.get("result")
-    assert isinstance(result, dict), f"`job <id>` gave no record: {doc}"
-    if "status" in result:
-        return result
-    inner = [v for v in result.values() if isinstance(v, dict) and "status" in v]
-    assert len(inner) == 1, f"`job <id>` gave no one record: {result}"
-    return inner[0]
+    return doc["result"]
 
 
 def verdict(rec: dict) -> tuple[str | None, bool]:
-    """(outcome, stopped) of a record: its `outcome` as a word with `stopped` beside it, or as the moved-like block that holds both."""
-    out = rec.get("outcome")
-    if isinstance(out, dict):
-        return out.get("outcome"), bool(out.get("stopped", False))
-    return out, bool(rec.get("stopped", False))
+    """(outcome, stopped) of a record."""
+    return rec.get("outcome"), bool(rec.get("stopped", False))
 
 
 def names(by: object, c: Client) -> bool:
