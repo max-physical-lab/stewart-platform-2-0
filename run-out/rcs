@@ -1,0 +1,3 @@
+tests/test_balltest_emu.py rc=0
+tests/test_emucam.py rc=0
+tests/test_balance_ending_emu.py rc=0
