@@ -1,0 +1,88 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T02:03:27.226+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power enable => {"power": "on"}
+[boot_failed 8.4] cli:power release
+[EMU - rig=platform sha=4d012feb45d0]
+  -> ok
+[boot_failed 9.0] wait:1
+[boot_failed 10.0] cli:power motor off
+[EMU - rig=platform sha=4d012feb45d0]
+  -> ok
+[boot_failed 10.0] wait:4
+[boot_failed 14.1] emu:fault 1 mute
+[boot_failed 14.1] cli:power motor on
+[EMU - rig=platform sha=4d012feb45d0]
+  -> ok
+[boot_failed 14.1] wait:9
+[boot_failed 23.1] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW boot_failed {"power": "off", "next": ["power enable"], "frame.next": ["power enable"], "board": {"state": "off", "why": null, "legs": []}, "reboot": "nothing_to_reboot", "release": "state_not_allowed", "back": [], "qok": 63, "motor": "on"}
+[boot_failed 23.2] follow:3
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power enable => {"power": "on"}
+  -> followed: ["power enable"] healthy
+[boot_failed 25.0] cli:power reboot 1
+[EMU - rig=platform sha=4d012feb45d0]
+  -> refused: reboot: not while on
+[boot_failed 25.1] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW boot_failed {"power": "on", "frame.next": [], "board": {"state": "on", "why": null, "legs": []}, "reboot": "state_not_allowed", "release": null, "back": [], "qok": 63, "motor": "on"}
+[boot_failed 25.1] cli:power motor off
+[EMU - rig=platform sha=4d012feb45d0]
+  -> ok
+[boot_failed 25.2] wait:4
+[boot_failed 29.2] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW boot_failed {"power": "fault", "fault": "motor power off (the host): every drive is unpowered, legs held where they stand, crank angles kept as their references (qok 0)", "next": ["power motor on"], "lost": "the crank angles have no platform pose", "frame.next": ["power motor on"], "board": {"state": "no_motor_power", "why": "the host switched the motor power off (power motor on brings it back)", "legs": [0, 1, 2, 3, 4, 5]}, "reboot": "supply_off", "release": "supply_off", "back": [], "qok": 0, "motor": "off"}
+[boot_failed 29.2] emu:fault 1 mute off
+[boot_failed 29.2] cli:power motor on
+[EMU - rig=platform sha=4d012feb45d0]
+  -> ok
+[boot_failed 29.3] wait:9
+[boot_failed 38.3] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW boot_failed {"power": "off", "next": ["power enable"], "frame.next": ["power enable"], "board": {"state": "off", "why": null, "legs": []}, "reboot": "nothing_to_reboot", "release": "state_not_allowed", "back": [], "qok": 63, "motor": "on"}
+[boot_failed 38.4] follow:12
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power enable => {"power": "on"}
+  -> followed: ["power enable"] healthy
+[boot_failed 40.2] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW boot_failed {"power": "on", "frame.next": [], "board": {"state": "on", "why": null, "legs": []}, "reboot": "state_not_allowed", "release": null, "back": [], "qok": 63, "motor": "on"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+1 passed in 56.79s

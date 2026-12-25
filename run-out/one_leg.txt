@@ -1,0 +1,109 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T02:03:27.188+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power enable => {"power": "on"}
+[one_leg 8.2] emu:fault 1 mute
+[one_leg 8.2] wait:2
+[one_leg 10.2] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW one_leg {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose", "frame.next": ["power release"], "board": {"state": "legs_unread", "why": "legs [1]: no reply 3× 150 ms (§6)", "legs": [1]}, "reboot": "nothing_to_reboot", "release": null, "back": [], "qok": 61, "motor": "on"}
+[one_leg 10.3] follow:4
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power release => {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose"}
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power release => {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose"}
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power release => {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose"}
+  -> followed: ["power release", "power release", "power release"] NOT healthy
+[one_leg 16.6] cli:power reboot 1
+[EMU - rig=platform sha=4d012feb45d0]
+  -> refused: reboot: leg 1's drive does not answer (no motor power, its CAN cable, or its last reboot still under way): a reboot would change nothing. The G474 asks it twice a second, and `next` names its reboot once it answers
+[one_leg 16.7] cli:cal recalibrate
+[EMU - rig=platform sha=4d012feb45d0]
+client calrun recalibrate: no history for `client calrun recalibrate` on unknown yet; this run sets it
+  -> refused: this machine has no camera that sees it
+[one_leg 16.7] wait:3
+[one_leg 19.7] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW one_leg {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose", "frame.next": ["power release"], "board": {"state": "legs_unread", "why": "legs [1]: no reply 3× 150 ms (§6)", "legs": [1]}, "reboot": "no_motor_power", "release": null, "back": [], "qok": 61, "motor": "on"}
+[one_leg 19.8] cli:power motor off
+[EMU - rig=platform sha=4d012feb45d0]
+  -> ok
+[one_leg 19.8] wait:4
+[one_leg 23.9] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW one_leg {"power": "fault", "fault": "motor power off (the host): every drive is unpowered, legs held where they stand, crank angles kept as their references (qok 0)", "next": ["power motor on"], "lost": "the crank angles have no platform pose", "frame.next": ["power motor on"], "board": {"state": "no_motor_power", "why": "the host switched the motor power off (power motor on brings it back)", "legs": [0, 1, 2, 3, 4, 5]}, "reboot": "supply_off", "release": "supply_off", "back": [], "qok": 0, "motor": "off"}
+[one_leg 23.9] cli:power motor on
+[EMU - rig=platform sha=4d012feb45d0]
+  -> ok
+[one_leg 24.0] wait:9
+[one_leg 33.0] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW one_leg {"power": "off", "next": ["power enable"], "frame.next": ["power enable"], "board": {"state": "off", "why": null, "legs": []}, "reboot": "nothing_to_reboot", "release": "state_not_allowed", "back": [], "qok": 63, "motor": "on"}
+[one_leg 33.0] follow:3
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power enable => {"power": "on"}
+  -> followed: ["power enable"] healthy
+[one_leg 34.9] emu:fault 1 mute off
+[one_leg 34.9] wait:3
+[one_leg 37.9] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW one_leg {"power": "on", "frame.next": [], "board": {"state": "on", "why": null, "legs": []}, "reboot": "state_not_allowed", "release": null, "back": [], "qok": 63, "motor": "on"}
+[one_leg 37.9] follow:12
+[EMU - rig=platform sha=4d012feb45d0]
+  -> followed: [] healthy
+[one_leg 38.0] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW one_leg {"power": "on", "frame.next": [], "board": {"state": "on", "why": null, "legs": []}, "reboot": "state_not_allowed", "release": null, "back": [], "qok": 63, "motor": "on"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+1 passed in 53.44s
