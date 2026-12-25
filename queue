@@ -23,3 +23,7 @@ pf-021 cmd prepare-flow pf-lint-e npm run lint
 pf-022 cmd prepare-flow pf-recal-hub-e sh tools/test-one.sh tests/test_recalibrate.py -k through_the_hub
 pf-023 cmd prepare-flow pf-lint-f npm run lint
 pf-024 cmd prepare-flow pf-recal-hub-f sh tools/test-one.sh tests/test_recalibrate.py -k through_the_hub
+pf-025 cmd pf-mutant3 pf-mut-prep sh tools/test-one.sh tests/test_prepfit.py
+pf-026 cmd pf-mutant3 pf-mut-store sh tools/test-one.sh tests/test_recalibrate.py -k stores_the_level
+pf-027 cmd pf-mutant3 pf-mut-stop sh tools/test-one.sh tests/test_recalibrate.py -k stop_in_the_level_motion
+pf-028 cmd pf-mutant3 pf-mut-silent sh tools/test-one.sh tests/test_recalibrate.py -k silent_imu_ends_ok
