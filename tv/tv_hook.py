@@ -14,7 +14,7 @@ def lines(prefix):
 
     def on(code, line):
         f = code.co_filename
-        if f.startswith(ROOT) and "/.venv/" not in f and "/tests/" not in f:
+        if f.startswith(ROOT) and "/.venv/" not in f and "/tests/" not in f and "/tv/" not in f:
             os.write(fd, f"{f[n:]}:{line}\n".encode())
         return mon.DISABLE
 

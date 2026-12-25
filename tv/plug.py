@@ -42,7 +42,7 @@ def watch(into):
 
     def on(code, line):
         f = code.co_filename
-        if f.startswith(ROOT) and "/.venv/" not in f and "/tests/" not in f:
+        if f.startswith(ROOT) and "/.venv/" not in f and "/tests/" not in f and "/tv/" not in f:
             into.add((f[n:], line))
         return MON.DISABLE
 
@@ -57,7 +57,7 @@ if JOB["mode"] == "cov":
 
 def packed(lines):
     by: dict = {}
-    for f, n in lines:
+    for f, n in list(lines):
         by.setdefault(f, []).append(n)
     return {f: base64.b64encode(zlib.compress(bits(v), 9)).decode() for f, v in by.items()}
 
