@@ -1,0 +1,773 @@
+
+> bootstrap
+> sh tools/bootstrap.sh
+
+bootstrap: git fetch --unshallow (this clone has only the newest commits)
+bootstrap: npm ci
+bootstrap: sp2-daemon (deploy/build-rtcore.sh)
+bootstrap: uv sync --frozen
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Using CPython 3.13.18 interpreter at: /usr/local/bin/python3.13
+Creating virtual environment at: .venv
+   Updating https://github.com/max-physical-lab/hw-console (45e37496f0f09edf0bcf93f44b4b63c4529240e9)
+Downloading matplotlib (9.4MiB)
+Downloading scipy (33.7MiB)
+Downloading cmeel-boost (34.5MiB)
+Downloading llvmlite (56.9MiB)
+Downloading ezdxf (5.9MiB)
+Downloading aiohttp (1.8MiB)
+Downloading networkx (2.0MiB)
+Downloading cmeel-qhull (3.1MiB)
+Downloading cmeel-assimp (14.2MiB)
+Downloading basedpyright (11.0MiB)
+Downloading scikit-learn (8.7MiB)
+Downloading numpy (15.9MiB)
+Downloading threejs-materials (85.6MiB)
+Downloading numba (3.7MiB)
+Downloading zstandard (5.3MiB)
+Downloading lz4 (1.3MiB)
+Downloading cmeel-octomap (1.1MiB)
+Downloading coacd (2.5MiB)
+Downloading pygments (1.2MiB)
+Downloading cmeel-zlib (1.0MiB)
+Downloading nodejs-wheel-binaries (58.3MiB)
+Downloading opencv-python-headless (58.4MiB)
+Downloading cadquery-ocp-novtk (63.7MiB)
+Downloading pillow (6.8MiB)
+Downloading mujoco (25.4MiB)
+Downloading ruff (9.9MiB)
+Downloading sympy (6.0MiB)
+Downloading eigenpy (5.8MiB)
+Downloading pyopengl (3.0MiB)
+Downloading kiwisolver (1.4MiB)
+Downloading cadquery-ocp-stubs (2.5MiB)
+Downloading libcoal (2.2MiB)
+Downloading coal (2.1MiB)
+Downloading grimp (2.2MiB)
+Downloading manifold3d (1.3MiB)
+Downloading jedi (4.7MiB)
+Downloading lib3mf (1.5MiB)
+Downloading fonttools (5.1MiB)
+Downloading ruckig (1.0MiB)
+    Updated https://github.com/max-physical-lab/hw-console (45e37496f0f09edf0bcf93f44b4b63c4529240e9)
+   Building hwc @ git+https://github.com/max-physical-lab/hw-console@45e37496f0f09edf0bcf93f44b4b63c4529240e9
+ Downloaded cmeel-assimp
+ Downloaded scikit-learn
+ Downloaded numpy
+ Downloaded matplotlib
+ Downloaded threejs-materials
+ Downloaded cadquery-ocp-novtk
+ Downloaded opencv-python-headless
+ Downloaded basedpyright
+ Downloaded llvmlite
+ Downloaded ruff
+ Downloaded scipy
+ Downloaded mujoco
+ Downloaded pillow
+ Downloaded eigenpy
+ Downloaded sympy
+ Downloaded zstandard
+ Downloaded ezdxf
+ Downloaded nodejs-wheel-binaries
+ Downloaded fonttools
+ Downloaded cmeel-qhull
+ Downloaded numba
+ Downloaded cadquery-ocp-stubs
+ Downloaded coacd
+ Downloaded grimp
+ Downloaded coal
+ Downloaded libcoal
+ Downloaded pyopengl
+ Downloaded aiohttp
+ Downloaded lib3mf
+ Downloaded kiwisolver
+ Downloaded lz4
+ Downloaded manifold3d
+ Downloaded networkx
+ Downloaded cmeel-octomap
+ Downloaded ruckig
+ Downloaded cmeel-zlib
+ Downloaded pygments
+   Building cobs==1.2.3
+      Built hwc @ git+https://github.com/max-physical-lab/hw-console@45e37496f0f09edf0bcf93f44b4b63c4529240e9
+ Downloaded jedi
+ Downloaded cmeel-boost
+      Built cobs==1.2.3
+Prepared 132 packages in 13.25s
+Installed 132 packages in 298ms
+ + absl-py==2.5.1
+ + aiohappyeyeballs==2.7.1
+ + aiohttp==3.14.5
+ + aiosignal==1.4.0
+ + anytree==2.13.0
+ + asttokens==3.0.2
+ + attrs==26.1.0
+ + basedpyright==1.31.0
+ + bd-materials==0.2.4
+ + build123d==0.13.0
+ + cadquery-ocp-novtk==8.0.1.1.0
+ + cadquery-ocp-proxy==8.0.1.1.0
+ + cadquery-ocp-stubs==8.0.1.1.0
+ + certifi==2026.11.20
+ + charset-normalizer==3.5.2
+ + click==8.5.1
+ + cloudpickle==3.1.2
+ + cmeel==0.61.0
+ + cmeel-assimp==6.0.5
+ + cmeel-boost==1.90.0
+ + cmeel-octomap==1.10.0
+ + cmeel-qhull==8.0.2.1
+ + cmeel-zlib==1.3.2
+ + coacd==1.0.14
+ + coal==3.0.3
+ + cobs==1.2.3
+ + colorama==0.4.6
+ + contourpy==1.4.0
+ + cycler==0.12.1
+ + dataclasses-json==0.6.7
+ + deprecated==3.0.0
+ + eigenpy==3.13.0
+ + etils==1.14.0
+ + execnet==2.1.2
+ + executing==2.3.0
+ + ezdxf==1.4.5
+ + fonttools==4.67.0
+ + frozenlist==1.8.0
+ + fsspec==2026.9.0
+ + glfw==2.11.0
+ + grimp==3.20
+ + hwc==0.1.0 (from git+https://github.com/max-physical-lab/hw-console@45e37496f0f09edf0bcf93f44b4b63c4529240e9)
+ + idna==3.20
+ + import-linter==2.17
+ + iniconfig==2.3.1
+ + ipython==9.17.1
+ + ipython-pygments-lexers==1.1.1
+ + jedi==0.20.1
+ + joblib==1.6.0
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ + kiwisolver==1.5.1
+ + lib3mf==2.5.0
+ + libcoal==3.0.3
+ + llvmlite==0.50.0
+ + lz4==4.4.5
+ + mando==0.7.1
+ + manifold3d==3.5.5
+ + markdown-it-py==4.3.0
+ + marshmallow==3.26.2
+ + matplotlib==3.11.2
+ + matplotlib-inline==0.2.2
+ + mcap==1.7.0
+ + mdurl==0.1.2
+ + mpmath==1.3.0
+ + mujoco==3.17.0
+ + multidict==7.1.0
+ + mypy-extensions==1.1.0
+ + narwhals==2.27.1
+ + networkx==3.7
+ + nodejs-wheel-binaries==24.19.0
+ + numba==0.68.0
+ + numpy==2.5.4
+ + numpy-typing-compat==20260602.2.5
+ + ocp-gordon==0.3.1
+ + ocpsvg==0.7.0
+ + opencv-python-headless==5.0.0.93
+ + optype==0.19.0
+ + packaging==26.3
+ + parso==0.8.7
+ + pexpect==4.9.0
+ + pillow==13.0.0
+ + platformdirs==4.13.3
+ + pluggy==1.7.0
+ + prompt-toolkit==3.0.53
+ + propcache==0.5.4
+ + psutil==7.2.2
+ + ptyprocess==0.7.0
+ + pure-eval==0.2.4
+ + pygltflib==1.16.5
+ + pygments==2.21.0
+ + pyopengl==3.1.10
+ + pyparsing==3.3.3
+ + pypdf==7.2.0
+ + pyserial==3.5
+ + pytest==9.1.1
+ + pytest-timeout==2.4.0
+ + pytest-xdist==3.8.0
+ + python-dateutil==2.9.0.post0
+ + radon==6.0.1
+ + referencing==0.37.0
+ + requests==2.34.2
+ + rich==15.0.0
+ + rpds-py==2026.9.1
+ + rtree==1.4.1
+ + ruckig==0.19.4
+ + ruff==0.17.1
+ + scikit-learn==1.9.1
+ + scipy==1.18.1
+ + scipy-stubs==1.18.1.1
+ + six==1.17.0
+ + stack-data==0.6.3
+ + svgelements==1.9.6
+ + svgpathtools==1.8.0
+ + svgwrite==1.4.3
+ + sympy==1.14.0
+ + threadpoolctl==3.7.0
+ + threejs-materials==1.2.5
+ + traitlets==5.16.1
+ + trianglesolver==1.2
+ + trimesh==5.2.2
+ + typing-extensions==4.16.0
+ + typing-inspect==0.9.0
+ + urllib3==2.8.0
+ + vulture==2.16
+ + wcwidth==0.9.2
+ + webcolors==24.8.0
+ + websockets==17.2
+ + wrapt==2.5.1
+ + yarl==1.25.1
+ + zipp==4.1.1
+ + zstandard==0.26.0
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+> prepare
+> git config core.hooksPath tools/hooks && git config merge.regen.driver true || true
+
+
+added 161 packages in 6s
+bootstrap: built products are not fresh here: looking on this Mac (tools/assets-pull.sh local)
+assets: none here; 
+bootstrap: none here: trying the newest published copy (tools/products-fetch.sh)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-made: no delivery.json shared for these inputs (0b368511cc0e526d000513aa)
+products-made: no ball_lag.json shared for these inputs (960ef9c045d1181bb5c87edb)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: term balls, term servo; code changed since deploy/20261225T055959Z-19be10701f57-10-gec5502479862 (host.session.balllag; `npm run lag`)
+delivery.json      stale: term files; code changed since deploy/20261225T022826Z-d313cb6746c8-5-g2217809d730b (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+products-fetch: products-20261225T063900Z-ec55024798624fd7cf5381bfe2542338a3887c7e.tar.gz is not fresh for this checkout (the reasons above): not placed
+bootstrap: built products are not fresh here: trying felix's copy (tools/assets-pull.sh felix)
+assets: none here; felix not answering ssh (kept as it is)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-made: no delivery.json shared for these inputs (0b368511cc0e526d000513aa)
+products-made: no ball_lag.json shared for these inputs (960ef9c045d1181bb5c87edb)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: term balls, term servo; code changed since deploy/20261225T055959Z-19be10701f57-10-gec5502479862 (host.session.balllag; `npm run lag`)
+delivery.json      stale: term files; code changed since deploy/20261225T022826Z-d313cb6746c8-5-g2217809d730b (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+products-fetch: measuring the stale tables here (about 3 min on 4 cores); the next machine with these inputs takes them
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[home-user-stewart-platform-2-0--venv-bi] 1/1 /home/user/stewart-platform-2-0/.venv/bin/python3 -m host.session.delivery  30s  out 0B  cpu 77s  silent, busy  (idle 0s)
+[home-user-stewart-platform-2-0--venv-bi] 1/1 /home/user/stewart-platform-2-0/.venv/bin/python3 -m host.session.delivery  60s  out 0B  cpu 197s  silent, busy  (idle 0s)
+[home-user-stewart-platform-2-0--venv-bi] 1/1 /home/user/stewart-platform-2-0/.venv/bin/python3 -m host.session.delivery  90s  out 0B  cpu 317s  silent, busy  (idle 0s)
+[home-user-stewart-platform-2-0--venv-bi] 1/1 /home/user/stewart-platform-2-0/.venv/bin/python3 -m host.session.delivery  120s  out 0B  cpu 436s  silent, busy  (idle 0s)
+[home-user-stewart-platform-2-0--venv-bi] 1/1 /home/user/stewart-platform-2-0/.venv/bin/python3 -m host.session.delivery  150s  out 0B  cpu 555s  silent, busy  (idle 0s)
+[home-user-stewart-platform-2-0--venv-bi] 1/1 /home/user/stewart-platform-2-0/.venv/bin/python3 -m host.session.delivery  180s  out 0B  cpu 675s  silent, busy  (idle 0s)
+{
+ "spread": 0.0026136478123532795,
+ "peak": 338.41696897244844,
+ "kvkp": 175180.02955156757,
+ "even": 109.48751846972974,
+ "runs": [
+  {
+   "seed": 1,
+   "phase": 0.0,
+   "max": 324.02785771544234,
+   "p999": 313.2759303682679
+  },
+  {
+   "seed": 1,
+   "phase": 0.0625,
+   "max": 323.9608157825248,
+   "p999": 314.1711996852895
+  },
+  {
+   "seed": 1,
+   "phase": 0.125,
+   "max": 325.9235883261982,
+   "p999": 314.0153571353793
+  },
+  {
+   "seed": 1,
+   "phase": 0.1875,
+   "max": 323.46518393591646,
+   "p999": 314.1038151599517
+  },
+  {
+   "seed": 1,
+   "phase": 0.25,
+   "max": 326.3088467664144,
+   "p999": 314.2261504256467
+  },
+  {
+   "seed": 1,
+   "phase": 0.3125,
+   "max": 325.7614873143681,
+   "p999": 314.2396463568049
+  },
+  {
+   "seed": 1,
+   "phase": 0.375,
+   "max": 323.9608144045212,
+   "p999": 314.1711997147536
+  },
+  {
+   "seed": 1,
+   "phase": 0.4375,
+   "max": 325.7509316968057,
+   "p999": 314.37049690390796
+  },
+  {
+   "seed": 1,
+   "phase": 0.5,
+   "max": 328.4398395056541,
+   "p999": 313.4404137033802
+  },
+  {
+   "seed": 1,
+   "phase": 0.5625,
+   "max": 329.45092009089933,
+   "p999": 313.0556659998801
+  },
+  {
+   "seed": 1,
+   "phase": 0.625,
+   "max": 325.5624398983333,
+   "p999": 315.0359899717604
+  },
+  {
+   "seed": 1,
+   "phase": 0.6875,
+   "max": 322.5164175542099,
+   "p999": 314.59193751814746
+  },
+  {
+   "seed": 1,
+   "phase": 0.75,
+   "max": 328.56397260178596,
+   "p999": 313.45778661642845
+  },
+  {
+   "seed": 1,
+   "phase": 0.8125,
+   "max": 325.5631574297154,
+   "p999": 315.0155532715523
+  },
+  {
+   "seed": 1,
+   "phase": 0.875,
+   "max": 333.8810992690028,
+   "p999": 314.63260761749586
+  },
+  {
+   "seed": 1,
+   "phase": 0.9375,
+   "max": 324.7469318553004,
+   "p999": 314.6023618060153
+  },
+  {
+   "seed": 2,
+   "phase": 0.0,
+   "max": 338.41696897244844,
+   "p999": 313.3314143868269
+  },
+  {
+   "seed": 2,
+   "phase": 0.0625,
+   "max": 336.3326599652224,
+   "p999": 313.6624796549473
+  },
+  {
+   "seed": 2,
+   "phase": 0.125,
+   "max": 324.16885717154094,
+   "p999": 313.72317897983794
+  },
+  {
+   "seed": 2,
+   "phase": 0.1875,
+   "max": 325.3213469679841,
+   "p999": 313.86503306744345
+  },
+  {
+   "seed": 2,
+   "phase": 0.25,
+   "max": 337.19751546020865,
+   "p999": 313.8300708845203
+  },
+  {
+   "seed": 2,
+   "phase": 0.3125,
+   "max": 323.8179725907004,
+   "p999": 314.0766174418314
+  },
+  {
+   "seed": 2,
+   "phase": 0.375,
+   "max": 336.3989192721223,
+   "p999": 313.57273342407854
+  },
+  {
+   "seed": 2,
+   "phase": 0.4375,
+   "max": 323.3940892203989,
+   "p999": 314.00037348879414
+  },
+  {
+   "seed": 2,
+   "phase": 0.5,
+   "max": 325.6603788555132,
+   "p999": 313.76268351433504
+  },
+  {
+   "seed": 2,
+   "phase": 0.5625,
+   "max": 328.3252041849457,
+   "p999": 313.3233591972929
+  },
+  {
+   "seed": 2,
+   "phase": 0.625,
+   "max": 327.9730335991017,
+   "p999": 314.0554990733113
+  },
+  {
+   "seed": 2,
+   "phase": 0.6875,
+   "max": 324.63238877391694,
+   "p999": 313.5162154563132
+  },
+  {
+   "seed": 2,
+   "phase": 0.75,
+   "max": 326.10192894340065,
+   "p999": 313.98798382928146
+  },
+  {
+   "seed": 2,
+   "phase": 0.8125,
+   "max": 323.5956852547146,
+   "p999": 313.8526959082285
+  },
+  {
+   "seed": 2,
+   "phase": 0.875,
+   "max": 326.02162948064625,
+   "p999": 314.01645481042846
+  },
+  {
+   "seed": 2,
+   "phase": 0.9375,
+   "max": 323.53771935306173,
+   "p999": 313.790257099251
+  },
+  {
+   "seed": 3,
+   "phase": 0.0,
+   "max": 330.62914064363804,
+   "p999": 313.2539863308832
+  },
+  {
+   "seed": 3,
+   "phase": 0.0625,
+   "max": 325.3065203230855,
+   "p999": 313.1785992494075
+  },
+  {
+   "seed": 3,
+   "phase": 0.125,
+   "max": 323.00613052147907,
+   "p999": 313.07103151300066
+  },
+  {
+   "seed": 3,
+   "phase": 0.1875,
+   "max": 330.0958610865365,
+   "p999": 313.12316674590403
+  },
+  {
+   "seed": 3,
+   "phase": 0.25,
+   "max": 323.0858573739623,
+   "p999": 313.28051147528305
+  },
+  {
+   "seed": 3,
+   "phase": 0.3125,
+   "max": 323.58626729620653,
+   "p999": 313.05758889645915
+  },
+  {
+   "seed": 3,
+   "phase": 0.375,
+   "max": 328.66010210424577,
+   "p999": 313.36966740828234
+  },
+  {
+   "seed": 3,
+   "phase": 0.4375,
+   "max": 328.9580101780377,
+   "p999": 312.74176409278584
+  },
+  {
+   "seed": 3,
+   "phase": 0.5,
+   "max": 324.98689929230846,
+   "p999": 313.5294731170627
+  },
+  {
+   "seed": 3,
+   "phase": 0.5625,
+   "max": 328.7906240463607,
+   "p999": 313.3589125308358
+  },
+  {
+   "seed": 3,
+   "phase": 0.625,
+   "max": 329.44466865974636,
+   "p999": 313.8493015878817
+  },
+  {
+   "seed": 3,
+   "phase": 0.6875,
+   "max": 324.031894667345,
+   "p999": 313.26389375618186
+  },
+  {
+   "seed": 3,
+   "phase": 0.75,
+   "max": 327.35594052299587,
+   "p999": 313.73908087614046
+  },
+  {
+   "seed": 3,
+   "phase": 0.8125,
+   "max": 329.4446960547473,
+   "p999": 313.8674271687031
+  },
+  {
+   "seed": 3,
+   "phase": 0.875,
+   "max": 322.3999961969433,
+   "p999": 313.3774905516412
+  },
+  {
+   "seed": 3,
+   "phase": 0.9375,
+   "max": 329.62071700907546,
+   "p999": 312.69315406052783
+  }
+ ],
+ "timing": {
+  "rate": 800,
+  "rest": 2.0,
+  "firmware": {
+   "firmware/g474/core/fw_admit.c": "c1:2bae7119f8ba4846",
+   "firmware/g474/core/fw_app.c": "c1:81adc69a3617a6cb",
+   "firmware/g474/core/fw_app.h": "c1:b01116e05eecc444",
+   "firmware/g474/core/fw_aux.c": "c1:107a8c0a1248f114",
+   "firmware/g474/core/fw_aux.h": "c1:7d8128ab5cc3587e",
+   "firmware/g474/core/fw_bittime.c": "c1:9e3b5d13594446ff",
+   "firmware/g474/core/fw_bittime.h": "c1:61f9576621ae6bba",
+   "firmware/g474/core/fw_boot.c": "c1:56f6582d0346d14a",
+   "firmware/g474/core/fw_bootdrill.h": "c1:ca8934d982bf50ca",
+   "firmware/g474/core/fw_bootloop.c": "c1:b073461691d788db",
+   "firmware/g474/core/fw_bootloop.h": "c1:e1c8f740dfaf1286",
+   "firmware/g474/core/fw_buserr.c": "c1:07b52c72e9e6eeec",
+   "firmware/g474/core/fw_can42d.c": "c1:07d8607df2de7517",
+   "firmware/g474/core/fw_can42d.h": "c1:951d2e7e91fe256e",
+   "firmware/g474/core/fw_canbits.c": "c1:25429a3b5caf8ddb",
+   "firmware/g474/core/fw_canbits.h": "c1:d6cbf1e9382f91f9",
+   "firmware/g474/core/fw_cfg.h": "c1:ef44f7cc25614a6a",
+   "firmware/g474/core/fw_config.c": "c1:e2bed49c03a87acd",
+   "firmware/g474/core/fw_core.h": "c1:b420e6a7d99f663e",
+   "firmware/g474/core/fw_ctl.c": "c1:a91624b5bdda1324",
+   "firmware/g474/core/fw_diag.c": "c1:3af0f5ccd9690bed",
+   "firmware/g474/core/fw_diag.h": "c1:208b861ebe259100",
+   "firmware/g474/core/fw_fan.c": "c1:a4b9ed0f14d6051b",
+   "firmware/g474/core/fw_fan.h": "c1:109d372c614bc795",
+   "firmware/g474/core/fw_fault.c": "c1:cdf970e82f7fccfe",
+   "firmware/g474/core/fw_log.c": "c1:3480b3b42db644cd",
+   "firmware/g474/core/fw_log.h": "c1:9d174242b275561f",
+   "firmware/g474/core/fw_mpwr.c": "c1:d9339334cee19833",
+   "firmware/g474/core/fw_mpwr.h": "c1:9a74c48ff9ad6944",
+   "firmware/g474/core/fw_ping.c": "c1:24c01b4454429d5e",
+   "firmware/g474/core/fw_play.c": "c1:e0ca4a73538db5e2",
+   "firmware/g474/core/fw_play.h": "c1:4ad9aa401b2d924d",
+   "firmware/g474/core/fw_power.c": "c1:94898ba2909f5a7a",
+   "firmware/g474/core/fw_prove.c": "c1:cd66225dec8d25c1",
+   "firmware/g474/core/fw_reads.c": "c1:86ff51a95e952938",
+   "firmware/g474/core/fw_run.c": "c1:d13d1643b61dd841",
+   "firmware/g474/core/fw_send.c": "c1:39f9b5a593f26e6d",
+   "firmware/g474/core/fw_slots.c": "c1:15dcea71757ff0cd",
+   "firmware/g474/core/fw_steps.c": "c1:fc845e6dcee1c89e",
+   "firmware/g474/core/fw_text.c": "c1:93a1e1dcba1dac3f",
+   "firmware/g474/core/fw_tick.c": "c1:06e12e7cece8b3a8",
+   "firmware/g474/core/fw_tick.h": "c1:f238b47545f4c640",
+   "firmware/g474/core/fw_turn.c": "c1:8fb3e875ba558f91",
+   "firmware/g474/core/fw_wire.c": "c1:acb178c666e0a185",
+   "firmware/g474/core/fw_wire.h": "c1:8901d3b74c2de4ba",
+   "firmware/g474/src/app_priv.h": "c1:32a8b1e106b520cc",
+   "firmware/g474/src/hal_aux.c": "c1:106f76ba9d1e441f",
+   "firmware/g474/src/hal_can.c": "c1:18c992010ffbab21",
+   "firmware/g474/src/hal_can.h": "c1:32e497acb42c5c66",
+   "firmware/g474/src/hal_can_irq.c": "c1:d9162e93be226dd8",
+   "firmware/g474/src/hal_clock.c": "c1:76ef4ce9854ec2e0",
+   "firmware/g474/src/hal_core.c": "c1:998efb428bd0fd68",
+   "firmware/g474/src/hal_dcmp.c": "c1:b4035ff84ff916cb",
+   "firmware/g474/src/hal_halt.c": "c1:98e3677febed613b",
+   "firmware/g474/src/hal_mpwr.c": "c1:4db2f9c47d47090f",
+   "firmware/g474/src/hal_prof.c": "c1:504c114a5be5f0ae",
+   "firmware/g474/src/hal_pwm.c": "c1:6f41449d238b7a06",
+   "firmware/g474/src/hal_stall.c": "c1:7f4e35dbc572227a",
+   "firmware/g474/src/hal_time.c": "c1:d99682265235b683",
+   "firmware/g474/src/hal_trace.c": "c1:7fd1455522adceef",
+   "firmware/g474/src/hal_uart.c": "c1:b97cc97cc3646de9",
+   "firmware/g474/src/main.c": "c1:ad489b231ace7d01",
+   "firmware/g474/src/usb_cdc.c": "c1:ddf2a31801112ebf",
+   "firmware/g474/src/usb_conf.c": "c1:0bfb1f6515a0913b",
+   "firmware/g474/src/usb_desc.c": "c1:bf9190fcdcfa647a",
+   "firmware/g474/src/usb_link.c": "c1:7545d37b1157441e"
+  },
+  "latency": [
+   0.000125,
+   0.001
+  ],
+  "tick_jitter": 3e-05,
+  "fw_tick": 0.00125,
+  "xtal": 5e-05,
+  "drive_tick": 0.000995,
+  "drift": 0.005,
+  "can": [
+   500000.0,
+   [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     3,
+     4,
+     5
+    ]
+   ]
+  ],
+  "can_jitter": [
+   5e-05,
+   0.015
+  ],
+  "drive": [
+   0.00065,
+   0.000334,
+   6,
+   0.004750000000000001
+  ],
+  "version": 1,
+  "protocol": [
+   16,
+   [
+    1,
+    2,
+    3
+   ],
+   2.5,
+   0.5,
+   3000.0,
+   200
+  ],
+  "servo": {
+   "acc": 1.4500000000000004,
+   "amax": 30250.644505471293,
+   "dt": 0.0001,
+   "ff": 1.0,
+   "kp": 450.38590585143635,
+   "kv": 388.9553986384117,
+   "pacc": 1138975.1084230694,
+   "pbrk": 2405169.8520372584,
+   "td": 0.0008160291397767583
+  },
+  "vdc": 24.0,
+  "files": {
+   "web/assets/stewart.xml": "20d1ab28b9303884",
+   "web/assets/rig.json": "j1:9fcb55ab4b6812f2",
+   "hw/servo.json": "j1:6332437144a91bb5",
+   "twin/materials.json": "j1:b38841b52553cd05"
+  },
+  "plant": {
+   "macro": 5,
+   "rest_v": 0.05,
+   "rest_slip": 0.005,
+   "rest_wh": 0.34,
+   "rest_t": 0.003,
+   "a_every": 0.004,
+   "fd_delta": 0.001
+  }
+ },
+ "source": "host/session/delivery.py"
+}
+[home-user-stewart-platform-2-0--venv-bi] 1/1 /home/user/stewart-platform-2-0/.venv/bin/python3 -m host.session.delivery: done rc=0 in 187s  (01-home-user-stewart-platform-2-0--venv-bi.log)
+[home-user-stewart-platform-2-0--venv-bi] 1/1 /home/user/stewart-platform-2-0/.venv/bin/python3 -m host.session.balllag  30s  out 0B  cpu 18s  silent, busy  (idle 0s)
+products-made: delivery.json, ball_lag.json shared on cloud/made
+fresh
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-fetch: placed products-20261225T063900Z-ec55024798624fd7cf5381bfe2542338a3887c7e.tar.gz from the published products (fresh for this checkout)
+bootstrap: built products fetched and fresh for this checkout
+info: syncing channel updates for 1.100.1-x86_64-unknown-linux-gnu
+info: latest update on 2026-11-27 for version 1.100.1 (20ddd0171 2026-11-25)
+info: downloading 5 components
+warn: the missing active toolchain `1.100.1-x86_64-unknown-linux-gnu` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded crc32fast v1.5.3
+  Downloaded cfg-if v1.0.5
+  Downloaded adler2 v2.0.1
+  Downloaded itoa v1.0.19
+  Downloaded quote v1.0.47
+  Downloaded zmij v1.0.23
+  Downloaded simd-adler32 v0.3.10
+  Downloaded unicode-ident v1.0.27
+  Downloaded serde_core v1.0.230
+  Downloaded proc-macro2 v1.0.107
+  Downloaded serde_derive v1.0.230
+  Downloaded rtrb v0.3.6
+  Downloaded flate2 v1.1.10
+  Downloaded miniz_oxide v0.9.1
+  Downloaded serde v1.0.230
+  Downloaded memchr v2.8.4
+  Downloaded serde_json v1.0.157
+  Downloaded zlib-rs v0.6.8
+  Downloaded syn v3.0.10
+  Downloaded libc v0.2.191
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.230
+   Compiling crc32fast v1.5.3
+   Compiling zmij v1.0.23
+   Compiling cfg-if v1.0.5
+   Compiling serde v1.0.230
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling syn v3.0.10
+   Compiling libc v0.2.191
+   Compiling serde_json v1.0.157
+   Compiling miniz_oxide v0.9.1
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling flate2 v1.1.10
+   Compiling serde_derive v1.0.230
+   Compiling rtrb v0.3.6
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `release` profile [optimized] target(s) in 15.07s
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-a732f659f2f7
+bootstrap: not here: zsh rsync zstd ifconfig: apt-get install zsh rsync zstd net-tools
+debconf: delaying package configuration, since apt-utils is not installed
+bootstrap: ready. The push gate (pre-push hook) is on: commit, `sh tools/ship.sh` (merge queue). ship runs lint and the tests the branch reaches before anything is pushed.
+npm notice
+npm notice New major version of npm available! 10.9.9 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
