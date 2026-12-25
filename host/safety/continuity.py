@@ -106,7 +106,7 @@ def _is_mapping(x: object) -> TypeIs[dict[str, Any]]:
     return isinstance(x, dict)
 
 
-def _doubt_fields(d: dict) -> tuple[str | None, float | None] | None:
+def _doubt_fields(d: dict[str, Any]) -> tuple[str | None, float | None] | None:
     """The doubt's reason and time from a file document: (None, None) when neither is kept (an older file), None: either is malformed."""
     why, at = d.get("doubt_why"), d.get("doubt_t")
     if why is not None and not isinstance(why, str):
