@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+pull           tennis ok 116/120 v0 F116/120 rail  0 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 7.3/11 | H away 0/0
+rand   ok  93/120 v0 F93/120 rail  0 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 9.8/20 | H away 0/0
+pull           free   ok  40/40 v0 G40/40 rail  0 | rest 0.4/1.0/2 >5  0% >10  0% plate 0.20/0.58 | points 280/280 ok; stuck 0 (0 to 0 mm), late 0 (0.0 s), rocked 0 (0 mm) | F nan/nan | H away 0/0
+hold   ok  18/40 v0 G18/40 rail  0 | rest 4.5/7.8/11 >5 45% >10  0% plate 0.14/1.50 | points 246/280 ok; stuck 2 (11 to 12 mm), late 22 (1.7 s), rocked 10 (11 mm) | F nan/nan | H away 0/0
