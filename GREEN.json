@@ -1,0 +1,690 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-815714",
+ "commit": "d379e5774e1dc800e859f3a63352842e69d9ff8b",
+ "ended": 1798235516,
+ "parts": [
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 1596,
+   "rc": 0,
+   "red": [],
+   "s": 36.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_client_records_a_script_into_an_hwc_run_file": [
+     12.23
+    ],
+    "tests/test_real_scripts.py::test_a_run_starts_where_the_plate_stands_and_a_stop_on_its_way_home_ends_it_all": [
+     15.51
+    ],
+    "tests/test_real_scripts.py::test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline": [
+     4.45
+    ]
+   }
+  },
+  {
+   "all": "338a2454e957a6e3",
+   "file": "tests/test_cloudgreen.py",
+   "part": true,
+   "peak": 398,
+   "rc": 0,
+   "red": [],
+   "s": 37.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.24
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_cloudgreen.py::test_a_change_to_what_the_emulated_machine_runs_leaves_no_test_that_opens_one_green[firmware/g474/core/fw_reads.c]": [
+     1.46,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_change_to_what_the_emulated_machine_runs_leaves_no_test_that_opens_one_green[rtcore/crates/sp2-core/src/lib.rs]": [
+     1.47,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_commit_that_was_red_by_chance_can_be_asked_again": [
+     3.58,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_divided_file_is_green_only_when_all_its_tests_ran_on_the_commit": [
+     2.54,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_fetch_that_lost_to_another_one_is_tried_again_and_an_origin_that_stays_away_is_said_in_a_line": [
+     2.64,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_gone_branchs_verdicts_are_removed_and_its_seconds_kept": [
+     1.47,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_later_ships_verdict_replaces_the_kept_one_and_a_gone_branchs_is_dropped": [
+     0.51,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_red_run_voids_the_green_ones_before_it_on_any_commit": [
+     4.85,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_test_the_cloud_skips_does_not_run_here_again_once_ship_ran_it": [
+     1.92,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_verdict_that_names_another_commit_is_refused": [
+     1.12,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_after_a_rebase_only_what_main_changed_runs_again": [
+     1.17,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_ask_work_status_left": [
+     3.11,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_only_what_the_session_vouches_for_is_taken_off_the_gate": [
+     2.09,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_page_tests_are_judged_too_and_run_again_when_what_they_read_changes": [
+     3.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_the_push_gate_speaks_for_the_derived_files_of_the_tree_it_ran_on_only": [
+     1.62,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only": [
+     3.76,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "d27959f21913f718",
+   "file": "tests/test_real_safety.py",
+   "part": true,
+   "peak": 1096,
+   "rc": 0,
+   "red": [],
+   "s": 33.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_safety.py::test_a_command_that_blows_up_is_refused_and_stop_and_the_hold_still_work": [
+     9.27
+    ],
+    "tests/test_real_safety.py::test_a_stop_that_waits_for_the_one_in_flight_still_gets_its_answer": [
+     5.46
+    ],
+    "tests/test_real_safety.py::test_a_stop_with_the_drives_off_still_leaves_the_host_holding": [
+     5.34
+    ],
+    "tests/test_real_safety.py::test_a_thread_that_dies_ends_the_session_at_once_with_the_drives_told_stop": [
+     5.67
+    ],
+    "tests/test_real_safety.py::test_frames_that_keep_failing_end_the_session_at_once": [
+     5.44
+    ]
+   }
+  },
+  {
+   "all": "c7be80da19949809",
+   "file": "tests/test_ballthrow.py",
+   "peak": 819,
+   "rc": 0,
+   "red": [],
+   "s": 26.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ballthrow.py::test_a_ball_a_hand_held_as_its_run_up_was_ended_is_not_shot_off_as_the_hand_lets_go[0.5]": [
+     0.15
+    ],
+    "tests/test_ballthrow.py::test_a_ball_a_hand_held_as_its_run_up_was_ended_is_not_shot_off_as_the_hand_lets_go[0.8]": [
+     0.16
+    ],
+    "tests/test_ballthrow.py::test_a_ball_that_no_lean_moves_from_its_run_up_is_not_pushed_and_the_next_one_is": [
+     0.47
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H1-held and uneven]": [
+     0.24
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H1-held]": [
+     0.33
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H1-uneven]": [
+     0.28
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H2-held and uneven]": [
+     0.22
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H2-held]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H2-uneven]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H4-held and uneven]": [
+     0.15
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H4-held]": [
+     0.16
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H4-uneven]": [
+     0.15
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H6-held and uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H6-held]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H6-uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H1-held and uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H1-held]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H1-uneven]": [
+     0.3
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H2-held and uneven]": [
+     0.25
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H2-held]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H2-uneven]": [
+     0.29
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H4-held and uneven]": [
+     0.16
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H4-held]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H4-uneven]": [
+     0.16
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H6-held and uneven]": [
+     0.16
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H6-held]": [
+     0.16
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H6-uneven]": [
+     0.16
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H1-held and uneven]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H1-held]": [
+     0.22
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H1-uneven]": [
+     0.31
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H2-held and uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H2-held]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H2-uneven]": [
+     0.16
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H4-held and uneven]": [
+     0.16
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H4-held]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H4-uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H6-held and uneven]": [
+     0.24
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H6-held]": [
+     0.22
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H6-uneven]": [
+     0.29
+    ],
+    "tests/test_ballthrow.py::test_the_simulated_machine_lets_go_of_its_ball_at_the_centre_and_logs_the_orders_on_the_runs_own_clock": [
+     14.41
+    ]
+   }
+  },
+  {
+   "all": "1239c398df105ab6",
+   "file": "tests/test_zerofix.py",
+   "peak": 488,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zerofix.py::test_setup_error_reaps_the_emulator": [
+     1.56
+    ],
+    "tests/test_zerofix.py::test_setup_failure_closes_session_and_propagates[boot]": [
+     0.0
+    ],
+    "tests/test_zerofix.py::test_setup_failure_closes_session_and_propagates[read]": [
+     0.0
+    ],
+    "tests/test_zerofix.py::test_setup_failure_closes_session_and_propagates[rezero]": [
+     0.0
+    ],
+    "tests/test_zerofix.py::test_setup_failure_closes_session_and_propagates[seed]": [
+     0.0
+    ],
+    "tests/test_zerofix.py::test_success_transfers_session_to_caller": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "e29af81c7ad39097",
+   "file": "tests/test_simgap.py",
+   "peak": 696,
+   "rc": 0,
+   "red": [],
+   "s": 4.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_simgap.py::test_a_force_that_lies_on_the_ball_comes_with_its_way": [
+     0.15
+    ],
+    "tests/test_simgap.py::test_a_force_without_a_name_is_left_over": [
+     0.29
+    ],
+    "tests/test_simgap.py::test_a_shake_of_the_plate_is_in_its_own_band": [
+     0.29
+    ],
+    "tests/test_simgap.py::test_runs_are_held_only_against_the_same_test_and_ball": [
+     0.0
+    ],
+    "tests/test_simgap.py::test_the_numbers_are_what_moved_the_ball": [
+     0.16
+    ],
+    "tests/test_simgap.py::test_the_word_of_a_number[real0-covered]": [
+     0.01
+    ],
+    "tests/test_simgap.py::test_the_word_of_a_number[real1-outside]": [
+     0.01
+    ],
+    "tests/test_simgap.py::test_the_word_of_a_number[real2-too wide]": [
+     0.01
+    ],
+    "tests/test_simgap.py::test_too_short_a_run_says_nothing": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "a66aef71df67cb89",
+   "file": "tests/viewcube_geom.test.mjs",
+   "peak": 100,
+   "rc": 0,
+   "red": [],
+   "s": 0.4,
+   "skipped": [],
+   "tests": {
+    "tests/viewcube_geom.test.mjs::1 a pole click and the last keyboard step reach the same camera limit": [
+     0
+    ],
+    "tests/viewcube_geom.test.mjs::2 the CSS matrices are homogeneous: the last column is (0, 0, 0, 1), so a point keeps its w": [
+     0
+    ],
+    "tests/viewcube_geom.test.mjs::3 the arrow keys are the four unit steps: Left and Right turn in az, Up and Down go a ring": [
+     0
+    ],
+    "tests/viewcube_geom.test.mjs::4 a cell is named for the faces it leans to: the centre of a face is its name, an edge two, a corner three": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "2cc74ad4f1397d38",
+   "file": "tests/test_verbs_parity.py",
+   "peak": 312,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.3
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_verbs_parity.py::test_cli_none_has_reason": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs_parity.py::test_every_camd_post_route_is_a_verb_row": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs_parity.py::test_every_cli_round_trips": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs_parity.py::test_every_route_is_listed": [
+     0.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs_parity.py::test_gui_only_has_no_flag": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "bfaefbf95257bec1",
+   "file": "tests/test_route_mounts.py",
+   "peak": 168,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_route_mounts.py::test_a_method_the_table_drops_is_not_served": [
+     0.0
+    ],
+    "tests/test_route_mounts.py::test_every_mount_name_has_a_factory_and_every_factory_is_named": [
+     0.0
+    ],
+    "tests/test_route_mounts.py::test_mounts_are_each_named_once_in_table_order": [
+     0.0
+    ],
+    "tests/test_route_mounts.py::test_simulate_is_mounted_for_every_kind": [
+     0.0
+    ],
+    "tests/test_route_mounts.py::test_the_address_alone_opens_the_control_page": [
+     0.01
+    ],
+    "tests/test_route_mounts.py::test_the_api_serves_each_table_method_and_no_other[emu]": [
+     0.0
+    ],
+    "tests/test_route_mounts.py::test_the_api_serves_each_table_method_and_no_other[real]": [
+     0.01
+    ],
+    "tests/test_route_mounts.py::test_the_simulated_server_serves_exactly_its_table": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "dbb859dc666c9f14",
+   "file": "tests/test_hold_finish_thread.py",
+   "peak": 313,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_hold_finish_thread.py::test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_the_holds_own_thread": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "12d01ef7e28663e4",
+   "file": "tests/script_editor_draft.test.mjs",
+   "peak": 110,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/script_editor_draft.test.mjs::1 what was on the form is on it again after a load of the page": [
+     0.01
+    ],
+    "tests/script_editor_draft.test.mjs::2 a kept form this build cannot take: its defaults; a kept motion it does not have: the first one": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "2a86223222caa4cb",
+   "file": "tests/test_sag_settled.py",
+   "peak": 560,
+   "rc": 0,
+   "red": [],
+   "s": 9.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sag_settled.py::test_the_settled_machine_rests_where_the_model_sags": [
+     7.95
+    ]
+   }
+  },
+  {
+   "all": "41acefad59fa4748",
+   "file": "tests/test_emu_state_dir.py",
+   "peak": 306,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_state_dir.py::test_a_fresh_emulated_state_dir_is_created_and_reads_on_without_an_error": [
+     0.0
+    ],
+    "tests/test_emu_state_dir.py::test_a_real_machines_missing_state_dir_is_not_created": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "afcc899e36910466",
+   "file": "tests/control_console.test.mjs",
+   "peak": 107,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_console.test.mjs::1 the console has no E-stop and no mode pills: the Power card has the one E-stop, Pose control the modes (11-30)": [
+     0.01
+    ],
+    "tests/control_console.test.mjs::10 a double-click on the time scale on a machine that cannot run 1\u00d7 asks for its fastest (2^logMax), not 1\u00d7": [
+     0
+    ],
+    "tests/control_console.test.mjs::11 a new session configures the console: a timescale ask that waits is ended (the hello drops it, the new session's rate is shown)": [
+     0
+    ],
+    "tests/control_console.test.mjs::12 a refusal says for policy.notice.say, then the lock reason (or ready) shows again": [
+     0
+    ],
+    "tests/control_console.test.mjs::13 a collapsed status line is visually hidden: out of flow, clipped to 1px, not display:none": [
+     0
+    ],
+    "tests/control_console.test.mjs::14 the time scale readout is capped from the ceiling up (log2 k at or past the ceiling)": [
+     0
+    ],
+    "tests/control_console.test.mjs::15 a hand on the time scale holds it: a frame does not move the slider or its readout": [
+     0
+    ],
+    "tests/control_console.test.mjs::2 a refusal says its words in the status line (role=alert) and a lock does not hide them; ready when neither": [
+     0
+    ],
+    "tests/control_console.test.mjs::3 a sim has TIME and TOOL; a real machine has neither": [
+     0
+    ],
+    "tests/control_console.test.mjs::4 the help in View \u25be: a heading and a list per group, the page words kept": [
+     0
+    ],
+    "tests/control_console.test.mjs::5 the tool icons are SVG in the SVG namespace: icon() declares it, so the parsed pictogram draws (a null namespace draws nothing)": [
+     0.01
+    ],
+    "tests/control_console.test.mjs::6 the TOOL row: Drag and Disturb, and the Drag title says why it is dim (Drag, not Move)": [
+     0
+    ],
+    "tests/control_console.test.mjs::7 View \u25be is a disclosure; its Reset layout is a kit button": [
+     0
+    ],
+    "tests/control_console.test.mjs::8 the time scale is a tagged kit range: it settles near a power of two, reads its rate, and a change asks the host": [
+     0
+    ],
+    "tests/control_console.test.mjs::9 a double-click on the time scale resets the slider to 1\u00d7 (range value 0) and asks the host for 1\u00d7": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "bb90c55eb3a77279",
+   "file": "tests/catch_range.test.mjs",
+   "peak": 99,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/catch_range.test.mjs::1 fmt: the dash for a non-number; whole mm below a metre; metres with 2 decimals (1 from 10 m); the tie is Math.round": [
+     0
+    ],
+    "tests/catch_range.test.mjs::2 a row without a range is hidden; with one it is shown and its set value is kept": [
+     0
+    ],
+    "tests/catch_range.test.mjs::3 #1224: switching from a sim range back to null (REAL) and calling set() does not throw": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3a634df57f2304ab",
+   "file": "tests/test_emucam.py",
+   "peak": 586,
+   "rc": 0,
+   "red": [],
+   "s": 13.5,
+   "shared": {
+    "rows": 10.82
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emucam.py::test_frames_at_the_cameras_rate": [
+     0.0,
+     "rows"
+    ],
+    "tests/test_emucam.py::test_pixels_back_project_to_the_true_ball": [
+     0.01,
+     "rows"
+    ],
+    "tests/test_emucam.py::test_ready_is_the_latency_after_the_exposure": [
+     0.02,
+     "rows"
+    ]
+   }
+  },
+  {
+   "all": "b7e25b86d9efd5fa",
+   "file": "tests/control_inflight_store.test.mjs",
+   "peak": 111,
+   "rc": 0,
+   "red": [],
+   "s": 3.5,
+   "skipped": [],
+   "tests": {
+    "tests/control_inflight_store.test.mjs::1 the loop goes on across a hello: a shown run stays shown when the new session ends the asking commands": [
+     0.01
+    ],
+    "tests/control_inflight_store.test.mjs::10 a shown command is not overwritten: a refusal or the lapse after the answer changes nothing": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::11 the repeat policy: E-stop and Stop repeat after stopRepeat while they ask, a burst is one press; a state change already asking is not sent twice": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::12 the timescale is shown at the float the host reports for the asked value (0.1 \u00d7 3 is not 0.3 exactly)": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::13 a compile that keeps telling its progress outlasts its wait; one the host goes silent on lapses a wait after its last word": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::2 a stale frame of a finished run of the same script confirms no new Run; the host starting this one does": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::3 a mode certification is pending, not its answer: the wait is the planning one, and only host.mode confirms it": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::4 a frame received before the press is not its answer, even when playout hands it on after the press": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::5 the arrival stamp is kept outside the frame: a recorded or copied frame carries no field of the page": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::6 link.js stamps each frame on arrival (before playout holds it), so the store can tell an older frame from a newer one": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::7 a Go the link refuses at once leaves no planning row: the refusal ends the wait and clears the row": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::8 the planned reply ends the Go wait (shown), and the row says it was planned in": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::9 Pause: the press shows its asking state; the lapse with no frame repaints the host's state (through the store)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "01c2b807ce05e645",
+   "file": "tests/disturb_gesture_refusal.test.mjs",
+   "peak": 100,
+   "rc": 0,
+   "red": [],
+   "s": 3.3,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture_refusal.test.mjs::1 a start the row refuses (a NaN point) is the card\u2019s refusal: no throw out of the move, one refusal, nothing sent after it": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::10 a rotate carries no point: a NaN press point does not refuse it": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::2 a stream the row refuses (a NaN level) stops the press: advancing 1000 ms sends and refuses nothing more": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::3 a refused start ends the press even where the card does not cancel it: no stream follows the refusal": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::4 a drag stream the row refuses inside the move ends the press there: no live line, drag phase or send follows the refusal": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::5 a release whose stream end the row refuses keeps the refusal on the line": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::6 a hit the row refuses (a NaN point) keeps the refusal on the line and sends nothing": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::7 a stream the link refuses mid-drag ends the press: no live line or drag phase follows": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::8 a start the link refuses ends the press: no stream or beat follows": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::9 a stream end the link refuses is the refusal on the line": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
