@@ -1,0 +1,835 @@
+{
+ "base": "ec756386eadac8614904e5f9b6d599746f319986",
+ "by": "vm-ac95d2",
+ "commit": "6ae49085d898e5daba06f9ae6c4a0b675aa8514b",
+ "ended": 1798171331,
+ "parts": [
+  {
+   "all": "43aec4fe20716c9a",
+   "file": "tests/test_require_on_settle.py",
+   "peak": 520,
+   "rc": 0,
+   "red": [],
+   "s": 31.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_require_on_settle.py::test_a_caller_outside_the_lock_settles_until_the_host_has_taken_them_in": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_caller_under_the_lock_is_refused_while_the_host_has_not_taken_the_drives_in": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_dry_plan_does_not_wait_for_the_setpoint_to_stand": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_hold_that_follows_another_does_not_stand_by_the_time_that_one_was_taken_at[has not answered]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_hold_that_follows_another_does_not_stand_by_the_time_that_one_was_taken_at[not told of it]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_hold_the_daemon_has_not_taken_is_not_known_to_stand": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_hold_whose_setpoint_never_stands_is_refused_after_the_settle_time": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_a_host_that_never_takes_them_in_is_refused_after_the_settle_time": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_cannot_drive_is_refused_at_once_whatever_its_setpoint_does[lost-pose is unknown]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_cannot_drive_is_refused_at_once_whatever_its_setpoint_does[off-Enable it first]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_is_coming_on_is_not_told_to_be_enabled[enabling-it is coming on]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_is_coming_on_is_not_told_to_be_enabled[off-Enable it first]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_resting_hold_a_mode_that_drives_and_a_caller_that_does_not_start_are_not_waited_for": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_heard_of_again_after_a_hole_is_not_known_to_have_stood_through_it": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_moved_and_came_back_within_the_40_ms_does_not_stand": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_moved_in_the_last_40_ms_does_not_stand_however_far_apart_its_ticks_are[frames a little late]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_moved_in_the_last_40_ms_does_not_stand_however_far_apart_its_ticks_are[frames lost]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_settled_install_is_never_dropped_on_the_emulator": [
+     28.21
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[balance]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[move]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[script]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[stream]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[1]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[2]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[3]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[4]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[5]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[balance]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[move]": [
+     0.05
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[script]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[stream]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[0]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[1]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[2]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_the_frames_from_before_a_hold_do_not_say_that_it_stands": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_the_tick_that_took_them_in_has_finished_when_the_wait_returns": [
+     0.06
+    ],
+    "tests/test_require_on_settle.py::test_the_wait_for_the_setpoint_comes_after_the_wait_for_the_drives": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "a1c34e4393f367f4",
+   "file": "tests/test_balance_ending_emu.py",
+   "part": true,
+   "peak": 990,
+   "rc": 0,
+   "red": [],
+   "s": 37.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_ending_emu.py::test_a_release_in_the_ending_lets_the_drives_go": [
+     34.11
+    ]
+   }
+  },
+  {
+   "all": "00b7c61c73c9d66d",
+   "file": "tests/test_calrecord.py",
+   "peak": 650,
+   "rc": 0,
+   "red": [],
+   "s": 5.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calrecord.py::test_a_collect_hands_the_tape_to_the_run_files_child[msg0-servo-False]": [
+     0.0
+    ],
+    "tests/test_calrecord.py::test_a_collect_hands_the_tape_to_the_run_files_child[msg1-latency_2-False]": [
+     0.0
+    ],
+    "tests/test_calrecord.py::test_a_collect_hands_the_tape_to_the_run_files_child[msg2-legmap_probe-True]": [
+     0.0
+    ],
+    "tests/test_calrecord.py::test_a_collect_hands_the_tape_to_the_run_files_child[msg3-camera_holds-True]": [
+     0.0
+    ],
+    "tests/test_calrecord.py::test_a_collect_hands_the_tape_to_the_run_files_child[msg4-camera_still-False]": [
+     0.0
+    ],
+    "tests/test_calrecord.py::test_a_collect_is_answered_when_the_tape_has_been_read": [
+     0.0
+    ],
+    "tests/test_calrecord.py::test_a_served_recording_without_the_served_hub_is_refused": [
+     0.0
+    ],
+    "tests/test_calrecord.py::test_a_step_not_yet_recordable_is_refused_with_its_reason": [
+     0.08
+    ],
+    "tests/test_calrecord.py::test_a_step_that_writes_its_files_as_it_records_has_nothing_to_collect": [
+     0.0
+    ],
+    "tests/test_calrecord.py::test_can_writes_the_poll_ident_reads": [
+     0.0
+    ],
+    "tests/test_calrecord.py::test_every_step_is_recordable_by_a_known_recorder_or_says_why": [
+     0.0
+    ],
+    "tests/test_calrecord.py::test_h5_appends_one_repeat_per_call_and_ident_reads_the_file": [
+     0.01
+    ],
+    "tests/test_calrecord.py::test_h5_refuses_a_plate_that_is_not_at_home": [
+     0.0
+    ],
+    "tests/test_calrecord.py::test_h5_refuses_an_unknown_pose": [
+     0.0
+    ],
+    "tests/test_calrecord.py::test_no_platform_session_is_refused": [
+     0.0
+    ],
+    "tests/test_calrecord.py::test_servo_collect_refuses_a_recording_that_is_not_there": [
+     0.01
+    ],
+    "tests/test_calrecord.py::test_the_marker_steps_say_what_is_missing_not_that_the_pattern_is_undecided": [
+     0.0
+    ],
+    "tests/test_calrecord.py::test_the_table_covers_every_bring_up_step_once": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "44c46a37e688043e",
+   "file": "tests/test_home_rate_bound.py",
+   "peak": 480,
+   "rc": 0,
+   "red": [],
+   "s": 10.9,
+   "shared": {
+    "twin": 3.15
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_home_rate_bound.py::test_a_move_with_no_finite_time_to_run_on_has_no_rate[inf]": [
+     0.0,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_a_move_with_no_finite_time_to_run_on_has_no_rate[nan]": [
+     0.0,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_a_move_with_no_finite_time_to_run_on_has_no_rate[negative]": [
+     0.0,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_a_move_with_no_finite_time_to_run_on_has_no_rate[zero_time_jump]": [
+     0.0,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_a_path_of_moves_is_bounded_on_its_fastest_move[False]": [
+     0.39,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_a_path_of_moves_is_bounded_on_its_fastest_move[True]": [
+     0.41,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_a_plan_out_of_the_cranks_reach_has_no_rate_and_the_cap_refuses_it": [
+     0.01,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_a_time_too_short_for_a_finite_bound_has_no_rate[inf_bound]": [
+     0.01,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_a_time_too_short_for_a_finite_bound_has_no_rate[nan_bound]": [
+     0.01,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_a_time_too_short_for_a_finite_bound_has_no_rate[zero_step]": [
+     0.04,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_the_planners_null_move_is_no_motion": [
+     0.09,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_the_rate_bounds_the_crank_peak_in_the_steep_band_at_the_reach_edge": [
+     1.89,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_the_rate_bounds_the_crank_peak_of_a_platform_way_home_and_is_tight[d0]": [
+     2.04,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_the_rate_bounds_the_crank_peak_of_a_platform_way_home_and_is_tight[d1]": [
+     0.23,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_the_rate_bounds_the_crank_peak_of_a_platform_way_home_and_is_tight[d2]": [
+     0.22,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_the_rate_bounds_the_crank_peak_of_a_platform_way_home_and_is_tight[d3]": [
+     0.23,
+     "twin"
+    ],
+    "tests/test_home_rate_bound.py::test_the_rate_bounds_the_crank_peak_of_a_platform_way_home_and_is_tight[d4]": [
+     0.23,
+     "twin"
+    ]
+   }
+  },
+  {
+   "all": "611fd2060a15a0cb",
+   "file": "tests/startup.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/startup.test.mjs::1 the total is the stages weighted, moves only with their signals, and never goes back": [
+     0
+    ],
+    "tests/startup.test.mjs::2 times per stage; a stall is no progress for stallMs, a word without progress does not count": [
+     0
+    ],
+    "tests/startup.test.mjs::3 a failure stops the startup at the stage under way, with its message": [
+     0
+    ],
+    "tests/startup.test.mjs::4 a gzipped file counts its decoded bytes against X-Decoded-Length; else Content-Length, if not encoded": [
+     0.02
+    ],
+    "tests/startup.test.mjs::5 several downloads as one: no total until every size is known": [
+     0
+    ],
+    "tests/startup.test.mjs::6 the line asks for the build steps and hands them on before the hello": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "1001a9f8c51778e5",
+   "file": "tests/test_routine_generators.py",
+   "peak": 318,
+   "rc": 0,
+   "red": [],
+   "s": 4.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_routine_generators.py::test_a_catalogue_entry_per_generator_is_plain_json": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_generator_is_a_module_with_the_whole_interface[brown]": [
+     0.03
+    ],
+    "tests/test_routine_generators.py::test_a_generator_is_a_module_with_the_whole_interface[excite]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_generator_is_a_module_with_the_whole_interface[sweep]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_generator_is_a_module_with_the_whole_interface[wave]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_generator_is_a_module_with_the_whole_interface[waypoints]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_huge_integer_is_a_refusal_not_an_overflow": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_sweep_moves_through_its_frequencies_and_its_rows_follow_the_fastest": [
+     0.08
+    ],
+    "tests/test_routine_generators.py::test_a_sweep_with_the_same_frequency_at_both_ends_is_the_plain_sine": [
+     0.04
+    ],
+    "tests/test_routine_generators.py::test_a_value_out_of_its_range_is_refused_by_name_and_never_clamped[brown]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_value_out_of_its_range_is_refused_by_name_and_never_clamped[excite]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_value_out_of_its_range_is_refused_by_name_and_never_clamped[sweep]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_value_out_of_its_range_is_refused_by_name_and_never_clamped[wave]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_value_out_of_its_range_is_refused_by_name_and_never_clamped[waypoints]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_an_empty_table_a_bad_ramp_and_a_path_the_table_cannot_follow_are_refused_with_the_reason": [
+     0.08
+    ],
+    "tests/test_routine_generators.py::test_an_unknown_parameter_or_generator_is_refused[brown]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_an_unknown_parameter_or_generator_is_refused[excite]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_an_unknown_parameter_or_generator_is_refused[sweep]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_an_unknown_parameter_or_generator_is_refused[wave]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_an_unknown_parameter_or_generator_is_refused[waypoints]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_brown_is_the_hubs_own_brown_sampled_and_the_same_seed_is_the_same_routine": [
+     0.08
+    ],
+    "tests/test_routine_generators.py::test_compiling_twice_gives_the_same_id_and_the_recipe_alone_reproduces_it[brown]": [
+     0.12
+    ],
+    "tests/test_routine_generators.py::test_compiling_twice_gives_the_same_id_and_the_recipe_alone_reproduces_it[excite]": [
+     0.3
+    ],
+    "tests/test_routine_generators.py::test_compiling_twice_gives_the_same_id_and_the_recipe_alone_reproduces_it[sweep]": [
+     0.19
+    ],
+    "tests/test_routine_generators.py::test_compiling_twice_gives_the_same_id_and_the_recipe_alone_reproduces_it[wave]": [
+     0.12
+    ],
+    "tests/test_routine_generators.py::test_compiling_twice_gives_the_same_id_and_the_recipe_alone_reproduces_it[waypoints]": [
+     0.01
+    ],
+    "tests/test_routine_generators.py::test_components_on_one_axis_add_and_different_axes_are_independent": [
+     0.08
+    ],
+    "tests/test_routine_generators.py::test_its_defaults_compile_to_a_routine_that_starts_at_home_and_follows_the_ideal_path[brown]": [
+     0.45
+    ],
+    "tests/test_routine_generators.py::test_its_defaults_compile_to_a_routine_that_starts_at_home_and_follows_the_ideal_path[excite]": [
+     0.15
+    ],
+    "tests/test_routine_generators.py::test_its_defaults_compile_to_a_routine_that_starts_at_home_and_follows_the_ideal_path[sweep]": [
+     0.1
+    ],
+    "tests/test_routine_generators.py::test_its_defaults_compile_to_a_routine_that_starts_at_home_and_follows_the_ideal_path[wave]": [
+     0.06
+    ],
+    "tests/test_routine_generators.py::test_its_defaults_compile_to_a_routine_that_starts_at_home_and_follows_the_ideal_path[waypoints]": [
+     0.01
+    ],
+    "tests/test_routine_generators.py::test_schema_validation_normalizes_and_refuses_by_kind": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_the_compile_help_says_the_frame_of_a_pose_and_how_one_run_sizes_every_move": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_the_compile_verb_names_every_generator_to_a_cold_agent": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_the_help_says_each_default_and_range_once_and_its_table_defaults_compile_to_the_declared_ones": [
+     0.04
+    ],
+    "tests/test_routine_generators.py::test_the_last_row_is_held_past_the_end_not_stretched": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_the_longest_a_routine_may_be_is_refused_by_name": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_the_phase_is_the_integral_of_the_frequency_in_closed_form_and_log_meets_linear_as_f1_nears_f0": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_the_spacing_follows_the_fastest_frequency_between_the_floor_and_ten_ms": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_waypoints_refuse_a_move_that_is_a_step_and_mismatched_lists": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_waypoints_start_at_home_move_to_each_pose_and_end_held_on_the_last": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "06eb2307856831a2",
+   "file": "tests/control_verdict.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_verdict.test.mjs::1 the policy: a question gives up after 5000 ms": [
+     0
+    ],
+    "tests/control_verdict.test.mjs::2 a timeout is a verdict \"none in 5 s\": no answer, not a refusal": [
+     0
+    ],
+    "tests/control_verdict.test.mjs::3 the target asks the host with a 5000 ms deadline (the question's timeout, both tries)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "29cbd02bdf867432",
+   "file": "tests/test_machine_link_states.py",
+   "peak": 298,
+   "rc": 0,
+   "red": [],
+   "s": 2.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_machine_link_states.py::test_a_motion_or_calibration_verb_is_refused_with_no_device_while_absent": [
+     0.0
+    ],
+    "tests/test_machine_link_states.py::test_a_stop_or_a_release_is_refused_with_no_device_while_absent[release]": [
+     0.0
+    ],
+    "tests/test_machine_link_states.py::test_a_stop_or_a_release_is_refused_with_no_device_while_absent[stop]": [
+     0.0
+    ],
+    "tests/test_machine_link_states.py::test_an_absent_machine_has_a_fault_that_says_why_and_refuses_every_drive_and_read": [
+     0.0
+    ],
+    "tests/test_machine_link_states.py::test_an_absent_machines_link_counters_are_unknown_not_zero": [
+     0.0
+    ],
+    "tests/test_machine_link_states.py::test_no_device_names_no_power_verb": [
+     0.0
+    ],
+    "tests/test_machine_link_states.py::test_retries_until_the_device_is_there_and_takes_it_over": [
+     0.04
+    ],
+    "tests/test_machine_link_states.py::test_the_frames_say_no_device_while_absent_and_connected_once_adopted": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "31915cab743e9750",
+   "file": "tests/test_web_scene.py",
+   "peak": 236,
+   "rc": 0,
+   "red": [],
+   "s": 2.9,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.37
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_web_scene.py::test_the_scene_is_matrix_for_matrix_what_it_was": [
+     0.66,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "516133f807c9ffe4",
+   "file": "tests/control_rig_rows.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_rig_rows.test.mjs::1 the words of an absent control are the page's: \"Not available\"; isAbsent names exactly them": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::10 the page shows the absent reason nowhere as a lock: the console line, the notice lines and the bound controls read isAbsent": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::11 a reason line bound to an absent row shows nothing; a present reason shows": [
+     0.02
+    ],
+    "tests/control_rig_rows.test.mjs::2 real page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::3 real page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::4 real page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::5 emu page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::6 emu page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::7 emu page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::8 a key and its object form are one control: the stop check follows the name, not the spelling": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::9 a stop with no row on the page is still never locked; a non-stop with no row is not here": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "4bd9d44d183aa41f",
+   "file": "tests/test_realsession_safety.py",
+   "peak": 212,
+   "rc": 0,
+   "red": [],
+   "s": 2.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realsession_safety.py::test_a_leg_reaches_the_machine": [
+     0.0
+    ],
+    "tests/test_realsession_safety.py::test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing[None-sent3]": [
+     0.03
+    ],
+    "tests/test_realsession_safety.py::test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing[back0-sent0]": [
+     0.0
+    ],
+    "tests/test_realsession_safety.py::test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing[back1-sent1]": [
+     0.0
+    ],
+    "tests/test_realsession_safety.py::test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing[back2-sent2]": [
+     0.0
+    ],
+    "tests/test_realsession_safety.py::test_release_is_taken_whatever_the_pose": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "107c416c5e05688f",
+   "file": "tests/test_vision_usb.py",
+   "peak": 270,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {
+    "rig_json": 0.21
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_vision_usb.py::test_a_few_bad_grabs_are_not_a_dead_camera": [
+     0.0
+    ],
+    "tests/test_vision_usb.py::test_a_usb_camera_that_stops_delivering_is_an_error_at_the_next_update_not_a_ball_never_seen": [
+     0.04,
+     "rig_json"
+    ],
+    "tests/test_vision_usb.py::test_closing_does_not_wait_for_ever_on_a_read_stuck_in_the_driver": [
+     0.24
+    ],
+    "tests/test_vision_usb.py::test_stamp_map_never_puts_a_stamp_after_its_arrival": [
+     0.07
+    ],
+    "tests/test_vision_usb.py::test_usb_source_sets_everything_explicitly_and_refuses_a_mode_it_was_not_given": [
+     0.0
+    ],
+    "tests/test_vision_usb.py::test_usb_source_stamps_from_the_driver_when_it_has_them_else_from_the_host": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "08f962ed41b2c670",
+   "file": "tests/test_balance_target.py",
+   "part": true,
+   "peak": 852,
+   "rc": 0,
+   "red": [],
+   "s": 22.2,
+   "shared": {
+    "plant": 0.46
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_target.py::test_a_balance_that_puts_its_ball_down_takes_no_target": [
+     0.02,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_a_ball_test_takes_no_target_but_its_own": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_beyond_the_reach_the_approach_breaks_s2": [
+     15.55,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_the_reach_is_the_plate_less_the_edge_margin_and_the_approach": [
+     0.0,
+     "plant"
+    ]
+   }
+  },
+  {
+   "all": "e0b0a6bb7d7976e3",
+   "file": "tests/control_follow.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_follow.test.mjs::1 before the hello there is no knob and no omega: the row default fills the message": [
+     0
+    ],
+    "tests/control_follow.test.mjs::2 the hello builds the knob on the row's range at its default, and its value rides on the stream message": [
+     0.01
+    ],
+    "tests/control_follow.test.mjs::3 Stream shows it, other modes hide it; letting it go at a new value calls changed": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "180c995cd3d00d54",
+   "file": "tests/control_reason_line.test.mjs",
+   "peak": 73,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_reason_line.test.mjs::1 bindReason: the line says the first held reason among its keys, repaints on each gate change, and unbinds": [
+     0
+    ],
+    "tests/control_reason_line.test.mjs::2 a Move card: its one reason line says why Go waits; the status line keeps its results and is not the reason": [
+     0.01
+    ],
+    "tests/control_reason_line.test.mjs::3 a Script card: Run waits for the gate, and the one reason line says why; no other line repeats it": [
+     0.01
+    ],
+    "tests/control_reason_line.test.mjs::4 a reason line is not a live region: it is read where the operator looks, the refusals are the announced lines": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "2ffcc266a4c857d3",
+   "file": "tests/control_pose_collapsed.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_pose_collapsed.test.mjs::1 a zero-width axis builds without a throw and shows its value": [
+     0.02
+    ],
+    "tests/control_pose_collapsed.test.mjs::2 re-homing with a flat and with an open reach keeps the zero-width axis without a throw": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "79097efdda34f264",
+   "file": "tests/control_verbmsg.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_verbmsg.test.mjs::1 an optional declared arg given null is left out of the message (null means not given), a required one is refused": [
+     0
+    ],
+    "tests/control_verbmsg.test.mjs::2 a null value default (the enum row's valueDefaults) is not a value either: an optional arg is left out, a required one is refused": [
+     0
+    ],
+    "tests/control_verbmsg.test.mjs::3 a declared arg given NaN or \u00b1Infinity is refused, bounded or not (the wire would carry null)": [
+     0
+    ],
+    "tests/control_verbmsg.test.mjs::4 an open row refuses NaN, Infinity and -Infinity as its field, and inside a nested object or array (JSON turns all three into null)": [
+     0
+    ],
+    "tests/control_verbmsg.test.mjs::5 an open row sends finite numbers, nested or not, unchanged": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "5d99d0b5e5976f97",
+   "file": "tests/test_fault_pairs_emu.py",
+   "part": true,
+   "peak": 990,
+   "rc": 0,
+   "red": [],
+   "s": 56.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back[supply_left_off-turn_flip]": [
+     53.99
+    ]
+   }
+  },
+  {
+   "all": "eafb702bb63dbac0",
+   "file": "tests/test_ballplay.py",
+   "part": true,
+   "peak": 776,
+   "rc": 1,
+   "red": [
+    "tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[160.0]"
+   ],
+   "s": 22.5,
+   "shared": {},
+   "skipped": [],
+   "tail": "warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n..........F..                                                            [100%]\n=================================== FAILURES ===================================\n_ test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[160.0] _\n\nrig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)\", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}\nway = 2.792526803190927\n\n    @pytest.mark.parametrize(\"way\", [0.0, 37.0, 160.0])\n    def test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball(rig_json, way):\n        \"\"\"REAL's base leans by up to 2.1 deg, and a tennis ball rolls on from 1.0 deg.\"\"\"\n        lean, way = 6327.0 * math.sin(math.radians(2.1)), math.radians(way)\n        b = Bench(rig_json, xy=(60.0, 0.0), lean=(lean * math.cos(way), lean * math.sin(way)), drag=113.0)\n        b.run(2.0)\n        b.end()\n        b.run(4.0)\n        left = ball_accel(b.host.setpoint, BALL.k) + b.lean\n>       assert np.hypot(*left) < 113.0 and b.track[-1][3] == 0.0 and np.hypot(*b.p) <= REST_MM, (left, b.p)\nE       AssertionError: (array([-112.11782014,   28.43859599]), array([-27.98000255,   7.76966063]))\nE       assert (np.float64(115.66831603839093) < 113.0)\nE        +  where np.float64(115.66831603839093) = <ufunc 'hypot'>(*array([-112.11782014,   28.43859599]))\nE        +    where <ufunc 'hypot'> = np.hypot\n\ntests/test_ballplay.py:431: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[160.0]\n1 failed, 12 passed, 64 deselected in 19.94s\n",
+   "tests": {
+    "tests/test_ballplay.py::test_a_ball_that_nothing_holds_is_let_go_once_it_is_still": [
+     0.37
+    ],
+    "tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[0.0]": [
+     0.2
+    ],
+    "tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[37.0]": [
+     0.2
+    ],
+    "tests/test_ballplay.py::test_a_push_off_the_path_is_told_once_at_its_time_whether_a_tick_comes_late_or_the_ball_is_lost": [
+     0.02
+    ],
+    "tests/test_ballplay.py::test_a_push_that_is_due_waits_for_the_ball_to_rest_where_it_starts[elsewhere]": [
+     0.0
+    ],
+    "tests/test_ballplay.py::test_a_push_that_is_due_waits_for_the_ball_to_rest_where_it_starts[not seen]": [
+     0.0
+    ],
+    "tests/test_ballplay.py::test_a_push_that_is_due_waits_for_the_ball_to_rest_where_it_starts[rolling]": [
+     0.0
+    ],
+    "tests/test_ballplay.py::test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest[2.34-250-60.0-0.4]": [
+     14.38
+    ],
+    "tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[38.0]": [
+     0.26
+    ],
+    "tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[40.0]": [
+     0.25
+    ],
+    "tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[42.0]": [
+     0.25
+    ],
+    "tests/test_ballplay.py::test_the_plate_goes_by_the_level_the_ball_shows_now": [
+     0.88
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
