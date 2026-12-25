@@ -129,7 +129,7 @@ def kf_frames(n: int = 40, chunk: int = 10, seed: int = 12) -> dict:
     s = _Kf(**KF)
     for i in range(n):
         x, now, P = np.zeros(13), np.zeros(13), np.zeros((13, 13))
-        k, Z = np.zeros(kfkernel.M), np.zeros((kfkernel.FRAMES, 3))
+        k, Z = np.zeros(kfkernel.M), np.zeros((kfkernel.FRAMES, 7))
         k[kfkernel.NOISE] = 0.04
         p, v, pull = m.vec(2, -60.0, 60.0), [0.0, 0.0], m.vec(2, -200.0, 200.0)
         drag, frees, wide = m.span(0.0, 300.0), m.span(0.1, 1.2), m.span(0.05, 0.4)

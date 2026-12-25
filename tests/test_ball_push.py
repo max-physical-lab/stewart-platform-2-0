@@ -86,16 +86,18 @@ def test_a_ball_held_for_a_second_and_let_go_comes_back(mm, late):
 
 
 @pytest.mark.parametrize("roll", [ROLL, 4.0], ids=["tennis", "golf"])
-@pytest.mark.parametrize("held_s", [0.6, 3.0])
-def test_a_ball_carried_off_by_a_hand_and_let_go_stays_off_the_rail(held_s, roll):
-    """A hand takes the ball from its target 60 mm out against the tilt, holds it there and lets go: the plate leans only as far as it can take back."""
+@pytest.mark.parametrize("held_s", [0.1, 0.3, 0.6, 3.0])
+@pytest.mark.parametrize("lean", [-60.0, 0.0, 60.0], ids=["leans back", "level", "leans out"])
+def test_a_ball_carried_off_by_a_hand_and_let_go_does_not_go_far_past_its_target(lean, held_s, roll):
+    """A hand takes the ball from its target 60 mm out against the tilt, holds it there and lets go: the plate leans only as far as it can take back, and what
+    the ball did in the hand has taught it neither a lean nor a drag to push against. The base may lean the hand's way, or the plate's."""
 
     def held(t):
         return (120.0, 0.0) if 1.0 <= t < 1.5 else 1.5 <= t < 1.5 + held_s
 
-    path, _, _ = _run(5.5 + held_s, lambda t: np.array([60.0, 0.0]), held=held, roll=roll)
+    path, _, _ = _run(5.5 + held_s, lambda t: np.array([lean, 0.0]), held=held, roll=roll)
     r = np.hypot(*path.T)
-    assert r.max() < 100.0 and r[-400:].max() < 20.0
+    assert r.max() < 70.0 and path[:, 0].min() > -55.0 and r[-400:].max() < 20.0
 
 
 @pytest.mark.parametrize("roll", [ROLL, 4.0], ids=["tennis", "golf"])
