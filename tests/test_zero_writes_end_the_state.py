@@ -19,7 +19,7 @@ from tests.livestub import session_stub
 
 ROOT = Path(__file__).resolve().parents[1]
 SELECTED_BY = ("host/*.py",)
-DOUBT_ATTRS = ("zeros_unverified", "zeros_injected")  # a doubt of the zeros (host/rules/zeros.py)
+DOUBT_ATTRS = ("zeros_unverified",)  # a doubt of the zeros (host/rules/zeros.py)
 # (file, function) -> why its writes need no end: the emulator never takes the state; a fresh session has no proof yet
 EXEMPT: dict[tuple[str, str], str] = {
     ("host/served/realsession.py", "__init__"): "the session's own construction: a fresh machine, no proof yet",
@@ -207,11 +207,10 @@ def test_every_zero_changing_write_in_host_ends_the_state_first():
         ("host/calrun/calwrites.py", "write"),  # restore publishes the restored zero-doubt flags
         ("host/calrun/caltrim.py", "write"),
         ("host/calrun/reconcile.py", "reconcile"),
-        ("host/calrun/zerostate.py", "inject"),
         ("host/served/realsession.py", "calib"),
     }
     assert known <= sites
-    assert len(sites) >= 12
+    assert len(sites) >= 11
 
 
 def test_the_scan_flags_an_annotated_doubt_write_and_passes_the_lifts():

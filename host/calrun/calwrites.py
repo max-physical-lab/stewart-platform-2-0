@@ -63,21 +63,6 @@ def _undo[T](m, what: str, rollback: Callable[[], T]) -> T:
     raise AssertionError("unreachable")
 
 
-def legs_of(v) -> list[int]:
-    """'all', one leg, a list, or a comma string of legs (0-5)."""
-    if v == "all" or v == ["all"]:
-        return list(range(6))
-    if isinstance(v, int):
-        out = [v]
-    elif isinstance(v, str):
-        out = [int(x) for x in v.replace(" ", "").split(",") if x != ""]
-    else:
-        out = [int(x) for x in v]
-    if not out or any(not 0 <= i < 6 for i in out):
-        raise Refused(f"legs {v!r}: 0-5 (or all)")
-    return out
-
-
 def zero_from_truth(
     s,
     legs: list[int],

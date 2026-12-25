@@ -165,7 +165,7 @@ def _restored(doc: dict):
 
     from host.calrun import zerocheck
 
-    m = SimpleNamespace(zeros_unverified=None, zeros_injected=None)
+    m = SimpleNamespace(zeros_unverified=None)
     zerocheck.restore_flags(m, lambda: _Store(doc))
     return m
 

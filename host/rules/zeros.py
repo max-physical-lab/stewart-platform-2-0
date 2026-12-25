@@ -24,23 +24,17 @@ SOURCES = (VISION,)
 
 NO_ZEROS = "no zeros written yet: no vision calibration has run"
 STATE_MISSING = "the zeros block has no state: the store predates the zeros state (run a vision calibration)"
-# The kinds of doubt, and the one table of what each names as its remedy: the words the refusal and readiness show, and the host.client command
-# that resolves it. A real doubt is lifted by a camera still or the board's vision calibration; an injected one (a live test's, calrun.zeros.inject)
-# by calrun.zeros.clear alone. No other module owns these texts.
+# What a doubt names as its remedy: the words the refusal and readiness show, and the host.client command that resolves it (a camera still, or
+# the board's vision calibration). No other module owns these texts.
 DOUBT = "doubt"
-INJECTED = "injected"
 REMEDIES: dict[str, tuple[str, str]] = {
     DOUBT: (
         "a camera still of the board or the plate's stickers at rest, off or stopped (never while on): near home it writes the zeros from the "
         "camera and trusts them; away from home it writes/proves the whole turns only and the fraction waits for a still near home; `cal recalibrate` does all of it, the way home included",
         "uv run python -m host.client cal recalibrate",
     ),
-    INJECTED: (
-        "run `cal zeros-clear` (calrun.zeros.clear): this doubt is injected, and only that clears it",
-        "uv run python -m host.client cal zeros-clear",
-    ),
 }
-# The text motion and status show for a doubted zero (the agentbench grader imports it): {reason} is the doubt's reason, {remedy} its kind's remedy.
+# The text motion and status show for a doubted zero: {reason} is the doubt's reason, {remedy} its remedy.
 REFUSAL = "motion refused: zeros doubted ({reason}): {remedy}"  # (Enable is never refused for the zeros, #1559)
 
 # Turns proven (phase 2, #1030, #1191): a camera still at rest away from home set every leg's whole turn (written from it, or already the file's:
@@ -77,7 +71,6 @@ class Zeros:
     pose_deg: tuple[float, ...] | None = (
         None  # doubted: the crank read the zeros were taken at (a camera still at that pose agrees with itself)
     )
-    kind: str = DOUBT  # doubted: which kind of doubt (REMEDIES): its remedy is the refusal's
 
     def __post_init__(self) -> None:
         if self.state == TRUSTED:
@@ -90,8 +83,6 @@ class Zeros:
         elif self.state == DOUBTED:
             if not self.reason:
                 raise ValueError("doubted zeros name their reason")
-            if self.kind not in REMEDIES:
-                raise ValueError(f"unknown doubt kind {self.kind!r}: one of {', '.join(REMEDIES)}")
         else:
             raise ValueError(f"unknown zeros state {self.state!r}")
 
@@ -99,7 +90,7 @@ class Zeros:
         """What motion says: None when trusted; doubted refuses, with its reason and the one remedy."""
         if self.state == TRUSTED:
             return None
-        return REFUSAL.format(reason=self.reason, remedy=REMEDIES[self.kind][0])
+        return REFUSAL.format(reason=self.reason, remedy=REMEDIES[DOUBT][0])
 
     def to_doc(self) -> dict:
         if self.state == TRUSTED:
@@ -218,7 +209,6 @@ class ZeroTrust(StrEnum):
 
 class ZeroEvidence(Protocol):
     zeros_unverified: str | None
-    zeros_injected: str | None
 
 
 @runtime_checkable
@@ -233,8 +223,6 @@ def recovering(mode: object) -> bool:
 
 def trust_of(machine: ZeroEvidence) -> ZeroTrust:
     """Read the durable doubt and the live camera proof as one trust level."""
-    if machine.zeros_injected is not None:
-        return ZeroTrust.UNCONFIRMED
     if machine.zeros_unverified is None:
         return ZeroTrust.HOME_VERIFIED
     if isinstance(machine, TurnsProvenHolder) and machine.turns_proven:

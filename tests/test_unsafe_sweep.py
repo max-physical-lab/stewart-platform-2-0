@@ -40,7 +40,7 @@ def test_every_row_that_needs_the_machine_on_has_a_case():
 
 
 def doubt(live) -> None:
-    live.session.machine.zeros_injected = f"zeros are doubted: {MARK}"
+    live.session.machine.zeros_unverified = f"zeros are doubted: {MARK}"
 
 
 def hold_enable(live) -> None:
@@ -52,7 +52,7 @@ def rotation_alarm(live) -> None:
 
 
 def make_safe(live) -> None:
-    live.session.machine.zeros_injected = live.session.machine.hold_enable = None
+    live.session.machine.zeros_unverified = live.session.machine.hold_enable = None
 
 
 async def inject_fault(ws, live) -> None:
