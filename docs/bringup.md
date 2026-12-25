@@ -8,7 +8,7 @@
 
 | Rule | Why |
 |---|---|
-| Record everything: `Recorder().attach(host, machine)` (works on `Host` for both machines), or a hub's tape; the analysis reads files. A read is a new G474 stamp (`Run` keeps `stamp` and the clock fit's `theta`; `read_t = stamp − theta` moves with every STATUS and is not an identity: 74 % of a real run's ticks looked like reads, 59.5 Hz were); `RunLog.reads` / `intervals_ms` / `stale` / `follow_stalls` and `host/link/reads.py` are the one definition (old files without `stamp`: a jump of 2 ms) | lessons-from-1.0 E: no thinking from memory, no filtered logs |
+| Record everything: `Recorder().attach(host, machine)` (works on `Host` for both machines), or a hub's tape; the analysis reads files. A read is a new G474 stamp (`Run` keeps `stamp` and the clock fit's `theta`; `read_t = stamp − theta` moves with every STATUS and is not an identity: 74 % of a real run's ticks looked like reads, 59.5 Hz were); `RunLog.reads` / `intervals_ms` / `stale` / `follow_stalls` and `host/link/reads.py` are the one definition | lessons-from-1.0 E: no thinking from memory, no filtered logs |
 | Order matters (§1.2): the zeros (§2) come before the drives (§3) | the drive fit needs the trim the vision zero gives |
 | Speed: motor ≤ 1500 RPM until the drive fit (§3) clears it (K8 limit cycle), 0x9D set (129° motor, `FW_STALL_ERR` in `fw_cfg.h`) before any F5 stream | servo42d-model §6, §8 |
 | First moves are small (±2° crank, 1 s) and the plate is within reach of a hand on the supply | no data yet on back-drive (`simulation.md` placeholder list) |
