@@ -1,0 +1,1 @@
+sr-lb-10 cmd cloud/sr-heldb e4d5b98738d486fc9ee4af5ad48249cc499679f1 rc=0 ready_s=27 run_s=408 host=vm ended=00:46:27Z cpu_s=653 cores=1.60 mem_mb=2648

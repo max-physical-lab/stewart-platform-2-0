@@ -1,0 +1,11 @@
+==> /tmp/run/sr-lb-10/a.log <==
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+{"ts": "2026-12-25T00:41:51.049+00:00", "level": "INFO", "event": "machine_stop", "logger": "host.rtclient.machine", "msg": "sp2-daemon: stop (connect): the board accepted it: found On at connect; ", "fields": {"cause": "connect", "outcome": "stop"}}
+{"ts": "2026-12-25T00:41:54.774+00:00", "level": "WARNING", "event": "lamp_restored", "logger": "host.session.powerverb", "msg": "the lamp read 0 with 1 asked last: sent again"}
+
+
+==> /tmp/run/sr-lb-10/b.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-ce919a13b282
+sim11-G2-16 True G2 seed 16: passed False 
+sim11-G1-17 True G1 seed 17: passed True 
+sim11-G2-17 True G2 seed 17: passed False 
