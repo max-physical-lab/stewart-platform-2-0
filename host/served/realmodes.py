@@ -7,6 +7,7 @@ refuse with its ValueError; that wiring waits for p1-7 on main (the hot files)."
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
 from core import paths
@@ -209,7 +210,7 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
     if hold is not None:
         if (why := s.runner.sensor.wait_ready()) is not None:
             raise ValueError(f"mode {p.mode}: camera: {why}: the trial is not run")
-        _see_light(p.mode, s.runner.sensor.newest)
+        _see_light(p.mode, s.runner.sensor)
     if p.at is not None:
         if not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
             raise ValueError(f"mode {p.mode}: at: this mode has no target")
@@ -234,14 +235,25 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
 # lit trials read about 108, and a lit room with the lamp off about 95.
 # Not alone: in a dark room the lamp lights the plate and little else, and the ball is seen well at a mean of 29 (REAL, 12-26).
 DARK_LUM = 30.0
+# s: the pictures of this long are looked at before the refusal. The first ones after the machine is switched on can be the exception
+# (REAL, 12-26: refused at a mean of 29 without the ball, and the next start, in the same light, saw it).
+LOOK_S = 0.5
 
 
-def _see_light(mode: str, newest) -> None:
-    """A trial in the dark would only end "no ball": refused with how to light it (no one's lamp is changed: some balls are seen with it off, #1016)."""
+def _dark(newest) -> float | None:
+    """The mean of a picture too dark to start in, None for any other (a ball in it, or light enough, or its mean not known)."""
     if newest is None or newest.px is not None:
-        return
+        return None
     lum = (newest.det or {}).get("lum")
-    if lum is not None and lum < DARK_LUM:
+    return lum if lum is not None and lum < DARK_LUM else None
+
+
+def _see_light(mode: str, sensor) -> None:
+    """A trial in the dark would only end "no ball": refused with how to light it (no one's lamp is changed: some balls are seen with it off, #1016)."""
+    end = time.monotonic() + LOOK_S
+    while (lum := _dark(sensor.newest)) is not None and time.monotonic() < end:
+        time.sleep(0.005)
+    if lum is not None:
         raise ValueError(
             f"mode {mode}: the camera's picture is dark (mean {lum:.0f}/255) and no ball is seen: light the room or `light set 1`, then start again"
         )

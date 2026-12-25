@@ -5,6 +5,7 @@ when the start fails and kept by the trial it installs."""
 from __future__ import annotations
 
 import threading
+from itertools import chain, repeat
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -226,6 +227,14 @@ def test_a_dark_picture_refuses_the_trial_unless_the_ball_is_seen_in_it(monkeypa
     live, cam = _with_camera(monkeypatch)
     cam.newest = cast(Any, SimpleNamespace(px=np.zeros(2), det={"lum": 29.0}))
     realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert live.trials.trial is not None
+
+    live, cam = _with_camera(monkeypatch)
+    dark, seen = SimpleNamespace(px=None, det={"lum": 29.0}), SimpleNamespace(px=np.zeros(2), det={"lum": 29.0})
+    pictures = chain([dark, dark], repeat(seen))  # (the first ones miss the ball)
+    with monkeypatch.context() as m:
+        m.setattr(_Camera, "newest", property(lambda _: next(pictures)), raising=False)
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     assert live.trials.trial is not None
 
     live, cam = _with_camera(monkeypatch)

@@ -225,7 +225,7 @@ def test_two_stills_of_a_plate_in_two_places_do_not_say_a_leg_slid():
 def test_a_run_on_a_leg_that_came_loose_is_void_whatever_it_was_and_the_round_is_over(on, tmp_path, capsys):
     hub = on(Hub([row(SOUND), row(CREPT), row(LOOSE)], ["ok", "rail"]))
     with pytest.raises(SystemExit) as end:
-        bt.main(["G", "H", "--hub", "real", "--record", "r", "-o", str(tmp_path)])
+        bt.main(["G", "H", "--hub", "real", "--runs", "3", "--record", "r", "-o", str(tmp_path)])
     out = capsys.readouterr().out
     assert end.value.code == 1 and hub.runs() == 2 and hub.looks() == 3
     assert "G1  1/1 passed, 1 void; legs at most 12.6° off (index 2)" in out
@@ -263,7 +263,7 @@ def test_a_leg_already_loose_before_the_first_run_lets_none_be_made(on, tmp_path
 def test_a_look_that_tells_nothing_ends_no_round_and_is_said_and_made_again_before_the_next_run(on, tmp_path, capsys):
     """The first look of a round is often of a parked plate, and a hand or the ball may be in the way of any."""
     hub = on(Hub([row(None), row(SOUND), row(None), row(SOUND), row(SOUND)], ["ok"] * 3))
-    bt.main(["G", "--to", "1", "--hub", "real", "-o", str(tmp_path)])
+    bt.main(["G", "--to", "1", "--runs", "3", "--hub", "real", "-o", str(tmp_path)])
     out = capsys.readouterr().out
     assert (
         "3/3 passed, 0 void; legs at most 0.4° off (index 2), legs not judged in 1 of 3 looks (too few corners)" in out
