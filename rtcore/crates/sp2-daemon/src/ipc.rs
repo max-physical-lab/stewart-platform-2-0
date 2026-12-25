@@ -35,9 +35,13 @@ mod dispatch;
 
 mod flush;
 
+mod upload;
+
 use flush::{Drops, flush_to_client, send_event};
 
 use dispatch::dispatch_json_cmd;
+
+pub(crate) use upload::Upload;
 
 const TAPE_BATCH_MAX: usize = 32;
 /// Most anchors sent to a client in one pass, so a long replay never holds the loop that reads its commands.
@@ -64,6 +68,8 @@ pub struct IpcChannels {
     pub cmd_tx: EventTx<RtCommand>,
     pub traj_tx: Producer<StagedTrajectory>,
     pub traj_recycle_rx: Consumer<StagedTrajectory>,
+    /// The path the client is sending.
+    pub(crate) upload: Upload,
     pub serial_tx: EventTx<IpcToSerial>,
     pub telem_rx: Consumer<TelemetrySnapshot>,
     pub tape_rx: Consumer<TapeSample>,
@@ -262,12 +268,13 @@ fn serve_client(
     let mut out = ClientOut::new(OUT_QUEUE_BYTES);
     // The tape the rt thread dropped is told to this client from its own connect on.
     let mut drops = Drops::new(ch);
+    ch.upload = Upload::None;
 
     let why = 'serve: {
         while !shutdown.load(Ordering::Relaxed) {
             while ch.traj_recycle_rx.pop().is_ok() {}
 
-            let _ = poll_readable(&stream, 2);
+            let _ = poll_readable(&stream, if ch.upload.judging() { 0 } else { 2 });
             loop {
                 match reader.try_read(&mut stream) {
                     Ok(Some((kind, payload))) => {
@@ -291,7 +298,8 @@ fn serve_client(
                 }
             }
 
-            if !held.tell(&mut out)
+            if !upload::judge(&mut out, ch)
+                || !held.tell(&mut out)
                 || !flush_to_client(
                     ch,
                     &mut tape_buf,
@@ -414,6 +422,7 @@ mod tests {
             cmd_tx: EventTx::new(RingBuffer::new(1).0, Arc::clone(&events_refused)),
             traj_tx: RingBuffer::new(1).0,
             traj_recycle_rx: RingBuffer::new(1).1,
+            upload: Upload::None,
             serial_tx: EventTx::new(RingBuffer::new(1).0, Arc::clone(&events_refused)),
             telem_rx: RingBuffer::new(1).1,
             tape_rx: RingBuffer::new(1).1,

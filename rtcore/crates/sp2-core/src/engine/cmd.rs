@@ -11,8 +11,8 @@ pub enum EngineCmd {
     Stop,
     /// Switch cleanly to Hold at current setpoint (no trim freeze).
     Hold,
-    /// Start playing the trajectory already staged in `TrajectoryStore`.
-    StartTrajectory { start_t: f64 },
+    /// Start playing the trajectory `id`: refused unless it is the one staged in `TrajectoryStore`.
+    StartTrajectory { id: u64, start_t: f64 },
     /// Update pose-stream target (from Python 120 Hz Balance or Stream).
     SetPoseTarget { pose: [f64; LEGS], expires_at: f64 },
     /// The host's next stream is a new one, and the tilt cone it is certified for (`None`: its targets' chords alone). Said once, before its targets;

@@ -31,6 +31,7 @@ class RtRpcRefused(RtError):
     pass
 
 
+PIECE = 256  # poses of a path in one message: about 1 ms to pack, in which no other thread of the hub runs
 STDERR_TAIL = 20  # lines of the daemon's stderr an early-exit error carries (#1470)
 
 
@@ -259,17 +260,23 @@ class RtClient:
         timeout_s: float = 5.0,
         *,
         recovery: bool = False,
-    ) -> str:
-        return self.rpc(
-            "load_trajectory",
-            {
-                "traj_id": int(traj_id),
-                "dt": float(dt),
-                "poses": [list(map(float, r)) for r in poses],
-                "recovery": recovery,
-            },
-            timeout_s=timeout_s,
-        )
+    ) -> None:
+        """The path `traj_id` to the daemon, staged when this returns. It goes in pieces, each answered before the next is packed, so what another
+        thread sends meanwhile (a Stop) waits for one piece at most, here and in the daemon. `timeout_s` is for the whole path."""
+        end, of = time.monotonic() + timeout_s, len(poses)
+        for first in range(0, max(1, of), PIECE):
+            self.rpc(
+                "load_trajectory",
+                {
+                    "traj_id": int(traj_id),
+                    "dt": float(dt),
+                    "first": first,
+                    "of": of,
+                    "poses": [list(map(float, r)) for r in poses[first : first + PIECE]],
+                    "recovery": recovery,
+                },
+                timeout_s=max(0.0, end - time.monotonic()),
+            )
 
     def _rx_loop(self) -> None:
         try:

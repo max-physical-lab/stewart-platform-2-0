@@ -33,7 +33,10 @@ fn a_region_does_not_outlive_its_stream() {
         ("a planned move", |b| {
             let stay = [b.eng.setpoint; 8];
             assert!(b.eng.traj.load(1, DT, &stay, &[[0.0; LEGS]; 8]));
-            assert!(b.eng.apply_cmd(EngineCmd::StartTrajectory { start_t: b.t }));
+            assert!(b.eng.apply_cmd(EngineCmd::StartTrajectory {
+                id: 1,
+                start_t: b.t
+            }));
             for _ in 0..16 {
                 b.tick(BoardState::On);
             }
