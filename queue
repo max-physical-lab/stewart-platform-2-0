@@ -526,6 +526,11 @@ m341-h2a cmd enable-proof-mutants m341-h2a npm run -s delivery > $OUT/delivery 2
 m341-h2b cmd enable-proof-mutants m341-h2b npm run -s delivery > $OUT/delivery 2>&1; uv run --frozen python probe4/mut_prove.py host 1/4
 m341-h2c cmd enable-proof-mutants m341-h2c npm run -s delivery > $OUT/delivery 2>&1; uv run --frozen python probe4/mut_prove.py host 2/4
 m341-h2d cmd enable-proof-mutants m341-h2d npm run -s delivery > $OUT/delivery 2>&1; uv run --frozen python probe4/mut_prove.py host 3/4
+m341-s1 cmd slip-341 m341-s1 uv run --frozen python -m probe4.slip stroke,park-home park 04
+m341-s2 cmd slip-341 m341-s2 uv run --frozen python -m probe4.slip stroke,tilt-fast home 04
+m341-s3 cmd slip-341 m341-s3 uv run --frozen python -m probe4.slip stroke park 012345 0/3 16
+m341-s4 cmd slip-341 m341-s4 uv run --frozen python -m probe4.slip stroke park 012345 1/3 16
+m341-s5 cmd slip-341 m341-s5 uv run --frozen python -m probe4.slip stroke park 012345 2/3 16
 ipc2-lint cmd ipc-class ipc2-lint npm run lint
 ipc2-py cmd ipc-class ipc2-py ls tests/test_rtclient_*.py tests/test_rtrun_*.py tests/test_threadqos_role.py tests/test_machine*.py | xargs -P4 -n4 uv run pytest -q -p no:cacheprovider -m "not timing"
 ipc1-lint cmd ipc-class ipc1-lint npm run lint
