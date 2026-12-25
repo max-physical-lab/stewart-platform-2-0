@@ -1,0 +1,738 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-5775ba",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798234948,
+ "parts": [
+  {
+   "all": "1a587b36ceef35e4",
+   "file": "tests/test_supply_restore_dark_emu.py",
+   "part": true,
+   "peak": 834,
+   "rc": 0,
+   "red": [],
+   "s": 19.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_supply_restore_dark_emu.py::test_a_dark_emulator_is_powered_by_the_look_and_every_leg_reads": [
+     17.19
+    ]
+   }
+  },
+  {
+   "all": "bb90c55eb3a77279",
+   "file": "tests/catch_range.test.mjs",
+   "peak": 92,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/catch_range.test.mjs::1 fmt: the dash for a non-number; whole mm below a metre; metres with 2 decimals (1 from 10 m); the tie is Math.round": [
+     0
+    ],
+    "tests/catch_range.test.mjs::2 a row without a range is hidden; with one it is shown and its set value is kept": [
+     0
+    ],
+    "tests/catch_range.test.mjs::3 #1224: switching from a sim range back to null (REAL) and calling set() does not throw": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "1bf0dbc7261f29f2",
+   "file": "tests/test_assets_pair.py",
+   "peak": 303,
+   "rc": 0,
+   "red": [],
+   "s": 5.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.25
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_assets_pair.py::test_a_matched_pair_closes_at_home": [
+     1.5,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_a_mixed_pair_names_the_gap_and_the_command": [
+     1.25,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_a_pair_that_does_not_load_is_a_fault_not_a_crash": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_cli_repairable_passes_what_a_repair_remedies_and_never_a_mixed_pair": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_exit_2_is_a_crash_not_a_stale_product": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_exit_contract_fresh_or_stale[refusals0-0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_exit_contract_fresh_or_stale[refusals1-1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_the_judge_stays_a_leaf_in_a_fresh_process": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_the_leaf_judge_does_not_load_the_pair": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_the_pair_command_refuses_a_mixed_pair_and_names_it": [
+     1.26,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_the_pair_is_judged_only_when_both_members_are_here": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "1a587b36ceef35e4",
+   "file": "tests/test_supply_restore_dark_emu.py",
+   "part": true,
+   "peak": 833,
+   "rc": 0,
+   "red": [],
+   "s": 17.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_supply_restore_dark_emu.py::test_the_look_keeps_trying_until_the_dwell_has_passed_then_restores[5.0]": [
+     15.81
+    ]
+   }
+  },
+  {
+   "all": "aba104ac0f65354d",
+   "file": "tests/test_machsel_sn.py",
+   "peak": 171,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_machsel_sn.py::test_a_port_spec_and_the_other_kinds_are_returned_as_they_are": [
+     0.0
+    ],
+    "tests/test_machsel_sn.py::test_an_unplugged_g474_is_no_device_not_a_crash": [
+     0.0
+    ],
+    "tests/test_machsel_sn.py::test_empty_serial_is_refused": [
+     0.03
+    ],
+    "tests/test_machsel_sn.py::test_sn_spec_parses_and_prints_back": [
+     0.0
+    ],
+    "tests/test_machsel_sn.py::test_sn_spec_resolves_to_the_port_that_carries_the_serial": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "c7be80da19949809",
+   "file": "tests/test_ballthrow.py",
+   "peak": 818,
+   "rc": 0,
+   "red": [],
+   "s": 26.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ballthrow.py::test_a_ball_a_hand_held_as_its_run_up_was_ended_is_not_shot_off_as_the_hand_lets_go[0.5]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_ball_a_hand_held_as_its_run_up_was_ended_is_not_shot_off_as_the_hand_lets_go[0.8]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_ball_that_no_lean_moves_from_its_run_up_is_not_pushed_and_the_next_one_is": [
+     0.5
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H1-held and uneven]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H1-held]": [
+     0.35
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H1-uneven]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H2-held and uneven]": [
+     0.16
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H2-held]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H2-uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H4-held and uneven]": [
+     0.16
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H4-held]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H4-uneven]": [
+     0.16
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H6-held and uneven]": [
+     0.35
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H6-held]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H6-uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H1-held and uneven]": [
+     0.19
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H1-held]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H1-uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H2-held and uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H2-held]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H2-uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H4-held and uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H4-held]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H4-uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H6-held and uneven]": [
+     0.16
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H6-held]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H6-uneven]": [
+     0.16
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H1-held and uneven]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H1-held]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H1-uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H2-held and uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H2-held]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H2-uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H4-held and uneven]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H4-held]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H4-uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H6-held and uneven]": [
+     0.17
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H6-held]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H6-uneven]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_the_simulated_machine_lets_go_of_its_ball_at_the_centre_and_logs_the_orders_on_the_runs_own_clock": [
+     14.95
+    ]
+   }
+  },
+  {
+   "all": "1adbebeaff730bd0",
+   "file": "tests/test_clearstamp.py",
+   "peak": 308,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_clearstamp.py::test_a_recorded_term_that_no_longer_holds_is_stale": [
+     0.15
+    ],
+    "tests/test_clearstamp.py::test_the_judge_reads_the_term_from_the_registry": [
+     0.0
+    ],
+    "tests/test_clearstamp.py::test_the_judge_reads_the_version_and_the_margin": [
+     0.0
+    ],
+    "tests/test_clearstamp.py::test_the_tables_are_versioned_with_what_they_compute": [
+     1.53
+    ],
+    "tests/test_clearstamp.py::test_the_term_loads_no_collision_library": [
+     0.06
+    ]
+   }
+  },
+  {
+   "all": "a69e2bc1281ff38b",
+   "file": "tests/test_ballrun.py",
+   "peak": 316,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ballrun.py::test_a_ball_tests_tape_is_judged_again_from_its_own_sightings_and_program": [
+     0.01
+    ],
+    "tests/test_ballrun.py::test_a_missed_frame_is_placed_across_a_short_gap_only_and_runs_pool_their_tests": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_a_path_is_what_the_ball_of_its_tape_was_asked": [
+     0.42
+    ],
+    "tests/test_ballrun.py::test_a_run_whose_camera_never_saw_the_ball_still_gives_its_report_and_figures": [
+     0.22
+    ],
+    "tests/test_ballrun.py::test_a_simulated_tape_without_camd_meta_keeps_every_frame_and_a_real_one_drops_the_board_streams_empties": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_a_step_starts_at_the_moves_own_time_so_no_frame_of_the_next_target_falls_in_it": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_a_tape_that_kept_no_age_says_none_and_a_law_that_kept_no_bound_is_measured_against_none": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_a_test_that_never_began_is_void_on_its_tape_too": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_distances_are_from_the_target_in_force": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_only_a_velocity_change_the_plate_could_not_give_is_an_outside_force": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_the_ball_taken_home_at_the_end_is_known_from_the_put_down": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_the_lag_is_the_age_of_the_command_followed_between_the_first_and_last_frame_against_the_laws_bound": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_the_lags_axis_is_the_measured_lags_and_the_limit_is_on_it_once_the_lag_came_near": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_the_lags_line_is_the_oldest_age_of_each_tenth_of_a_second_and_loses_no_peak": [
+     0.01
+    ],
+    "tests/test_ballrun.py::test_the_levels_of_a_session_are_in_their_order_and_how_precise_f_was_is_one_figure": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_the_pushes_a_test_made_are_read_from_its_tape": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_the_video_is_joined_by_the_one_constant_and_another_run_is_refused": [
+     0.04
+    ]
+   }
+  },
+  {
+   "all": "5aafcfe7312624ce",
+   "file": "tests/test_codemap_zones.py",
+   "peak": 90,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.24
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_codemap_zones.py::test_every_tracked_code_file_is_in_a_codemap_zone": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_codemap_zones.py::test_the_check_refuses_a_file_outside_every_zone": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "964a51020af08779",
+   "file": "tests/disturb_glevel.test.mjs",
+   "peak": 92,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_glevel.test.mjs::1 a rotate across the \u00b1\u03c0 seam goes the short way: the sweep is the short arc, not the long one": [
+     0
+    ],
+    "tests/disturb_glevel.test.mjs::2 a drag: the level is its length over the radius, along the hand on the plate (not the screen)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "829ba524ee8ea74b",
+   "file": "tests/control_eyeview.test.mjs",
+   "peak": 95,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_eyeview.test.mjs::1 a shot draws the picture and nothing over it (no overlay, no text)": [
+     0.01
+    ],
+    "tests/control_eyeview.test.mjs::2 the picture is copied out of the main canvas whole (the bottom-left rectangle of the drawing buffer) at the canvas size": [
+     0.01
+    ],
+    "tests/control_eyeview.test.mjs::3 an unchanged pose draws nothing the second time": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "5a44b58fcb00ee4d",
+   "file": "tests/disturb_gesture_dispose.test.mjs",
+   "peak": 108,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture_dispose.test.mjs::1 dispose takes the hands out of the router: no owner is left, and a press no longer reaches the gesture": [
+     0
+    ],
+    "tests/disturb_gesture_dispose.test.mjs::2 dispose takes the Escape step out too: Escape no longer sends the tool back to Move (the step is the gesture\u2019s only while attached)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "d693d4f3c475a966",
+   "file": "tests/test_certify_watch.py",
+   "peak": 278,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_certify_watch.py::test_a_balance_start_that_fails_before_its_try_leaves_no_planning_watch": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_installed": [
+     0.05
+    ],
+    "tests/test_certify_watch.py::test_a_call_cancelled_before_it_starts_is_said_as_a_stop[err0]": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_call_cancelled_before_it_starts_is_said_as_a_stop[err1]": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_call_that_answers_after_the_start_was_cancelled_is_refused_with_the_cancels_words_and_code": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_call_that_fails_on_its_own_without_a_stop_says_its_own_failure": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_new_call_does_not_take_the_percent_back": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_start_that_ends_leaves_the_watch_of_one_that_began_meanwhile": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_before_the_call_attaches_cancels_it_on_attach": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_command_runs_on_its_own_thread_and_voids_the_drives_certified_before_it": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_during_an_attached_call_cancels_that_call": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_restarts_a_cancelled_call_that_still_runs_after_grace": [
+     0.4
+    ],
+    "tests/test_certify_watch.py::test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_with_nothing_running_or_certifying_is_refused_as_before": [
+     0.1
+    ],
+    "tests/test_certify_watch.py::test_a_word_from_the_call_before_does_not_move_the_new_call": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_an_e_stop_cancels_what_is_being_certified": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_an_unmeasured_stage_shows_its_name_and_no_percent": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_within_one_call_the_percent_never_goes_back": [
+     0.01
+    ],
+    "tests/test_certify_watch.py::test_work_is_refused_for_what_ended_it_first_and_for_a_stop_whenever_one_came": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "b3ca5622ce2c39ed",
+   "file": "tests/batch.test.mjs",
+   "peak": 89,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/batch.test.mjs::1 alike parts of a rigid set draw as one mesh; a see-through part draws alone": [
+     0.01
+    ],
+    "tests/batch.test.mjs::2 styling a part unbatches its batch only; restoring batches it again": [
+     0
+    ],
+    "tests/batch.test.mjs::3 a glow, a hidden group or a part placed apart unbatches too": [
+     0
+    ],
+    "tests/batch.test.mjs::4 picking hits the part, not its batch": [
+     0
+    ],
+    "tests/batch.test.mjs::5 rigid sets: every set is placed with one transform (built rig)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b048ca4e6facd602",
+   "file": "tests/control_inflight.test.mjs",
+   "peak": 104,
+   "rc": 0,
+   "red": [],
+   "s": 0.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_inflight.test.mjs::1 every command the confirm table names has a case here, and the table names only real outcomes": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::10 the waits, pinned: 2 s for a command a frame shows (as the page always lapsed it); 120 s for a Go or a Run, which plan 5\u201327 s first": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::11 a burst of Stop presses (50 within 100 ms) sends once; a press at stopRepeat is sent again": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::12 stopRepeat is 250 ms: a Stop 300 ms after the sent one is sent; a Stop answered before the next press is sent at once": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::13 Stop and E-stop are independent: each repeat window is its own": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::14 a Stop is never blocked by another command asking (a Run, a move, a mode change)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::15 a refusal ends a Stop wait, so the next press sends at once (no collapse by a refused one)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::16 calrun.job.stop has a page sender (the Machine window's Stop) and its confirm entry: a Stop, shown by a frame whose job is no longer running": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::17 reconnect (clear) during an unanswered Stop keeps it as a timeout (its cue persists); another ask is dropped": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::18 a stopped or off frame cannot answer this E-stop, even after a timeout or reconnect": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::19 a Script Stop can still be shown by a late frame": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::2 asking \u2192 shown by the frame that shows it (frame) or by the host reply (reply); a frame that does not show it leaves it asking": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::20 a Stop whose certification the frame shows winding down waits up to the planning wait from its press, not the ask wait": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::21 E-stop matches only its own board reply and ignores older success and refusal": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::22 a delayed board refusal is reported after the wait, and does not become a success on an off frame": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::23 a late refusal for the previous Stop cannot replace the new Stop timeout": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::24 a success cannot overwrite the same Stop already refused": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::25 duplicate replies cannot change an already confirmed Stop": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::26 the stopped states are the host's enable guard, all firmware states": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::27 power.stop timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::28 power.stop refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::29 power.stop dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::3 a command with no observable confirmation is not confirmed by any frame or reply: it ends by a refusal or the lapse": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::30 stopScript timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::31 stopScript refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::32 stopScript dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::33 a refusal never clears a cue that already stands: a re-press refused after a lapse replaces the words, the cue stays": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::34 a Stop refused with no reason still says it is refused (no empty words)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::35 a stopScript frame without host says nothing about the script: the ask stays, no cue is cleared": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::36 endWord ignores a dropped Stop: nothing to say for it (the next outcome of the same control is the one said)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::37 link down: a non-Stop ask ends now as dropped with the reason (its busy control says \"not sent: link down\", no wait for the lapse)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::38 link down: a Stop asking ends as a timeout and its cue is not cleared by a stopped frame": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::4 asking \u2192 refused when the host refuses the command (refuse(type, action))": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::5 asking \u2192 timeout on the policy wait of its command (fake clock): the shown value reverts at the lapse": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::6 a re-press of a command still asking is a no-op (begin \u2192 false), unless the command declares rearm": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::7 subscribers hear each change of a command (begin, shown, refused, timeout, drop)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::8 cmd.run: one press sends once; a second press while it asks is not sent; a send that throws leaves nothing asking": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::9 the host's refusal ends the wait where its words are shown (refusals.js \u2192 inflight.refuse)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e8eb4cd75445d2d9",
+   "file": "tests/control_bus.test.mjs",
+   "peak": 99,
+   "rc": 0,
+   "red": [],
+   "s": 2.9,
+   "skipped": [],
+   "tests": {
+    "tests/control_bus.test.mjs::1 a frame runs its stages in order, and a stage in registration order": [
+     0
+    ],
+    "tests/control_bus.test.mjs::10 the main page registers its windows on the bus (no hand fan-out)": [
+     0
+    ],
+    "tests/control_bus.test.mjs::11 the registry declares the 24 bus registrations in the page's old order and stages": [
+     0
+    ],
+    "tests/control_bus.test.mjs::12 busFrom runs the hellos and frames in the old order (the stage, then the registration)": [
+     0
+    ],
+    "tests/control_bus.test.mjs::13 busFrom throws on a missing step, an undeclared step, an unknown stage, no stage, or a duplicate": [
+     0
+    ],
+    "tests/control_bus.test.mjs::14 a recording plays through the same steps: its frames go to the view steps only, and the live frames skip them meanwhile": [
+     0
+    ],
+    "tests/control_bus.test.mjs::2 hello and frame are two lists: a hello step never runs on a frame, and the other way round": [
+     0
+    ],
+    "tests/control_bus.test.mjs::3 the frame stages are the page order: power, lease, mode, pause, gate, refusals, world, sim, pose, ball, instruments": [
+     0
+    ],
+    "tests/control_bus.test.mjs::4 the gate runs before the refusals and the adoption, which read what it set": [
+     0
+    ],
+    "tests/control_bus.test.mjs::5 arming: the first press arms; a second of the same thing within ARM_MS completes it; a later one arms again": [
+     0
+    ],
+    "tests/control_bus.test.mjs::6 policy.notice.arm is the kit's ARM_MS (the two-press window), so a press arms for the same time on the page and in the kit": [
+     0
+    ],
+    "tests/control_bus.test.mjs::7 arming is per thing: a press of another thing arms that one instead": [
+     0
+    ],
+    "tests/control_bus.test.mjs::8 put writes a node text only when it changes": [
+     0
+    ],
+    "tests/control_bus.test.mjs::9 has is the verb lookup the page uses everywhere": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "afd3a893696c1b54",
+   "file": "tests/test_gyro_alarm_emu.py",
+   "peak": 599,
+   "rc": 0,
+   "red": [],
+   "s": 42.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_gyro_alarm_emu.py::test_a_driven_hold_and_a_driven_move_with_a_turn_do_not_trip_the_gyro_alarm": [
+     19.82
+    ],
+    "tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking": [
+     12.17
+    ],
+    "tests/test_gyro_alarm_emu.py::test_with_no_esp_the_daemons_asks_write_no_row_in_the_hubs_log": [
+     8.41
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
