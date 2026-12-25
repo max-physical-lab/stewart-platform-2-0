@@ -1,0 +1,66 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Installed 7 packages in 5ms
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  6%]
+........................................................................ [ 13%]
+........................................................................ [ 20%]
+........................................................................ [ 27%]
+........................................................................ [ 33%]
+........................................................................ [ 40%]
+........................................................................ [ 47%]
+........................................................................ [ 54%]
+........................................................................ [ 60%]
+........................................................................ [ 67%]
+........................................................................ [ 74%]
+...................................................F.................... [ 81%]
+.......................F................................................ [ 88%]
+........................................................................ [ 94%]
+.......................................................                  [100%]
+=================================== FAILURES ===================================
+_____________________ test_every_tracked_module_is_walked ______________________
+[gw0] linux -- Python 3.13.18 /root/.cache/uv/builds-v0/.tmpuUY6N4/bin/python
+
+    def test_every_tracked_module_is_walked() -> None:
+        """The walk misses a directory without package __init__ file, or a package it could not enter: nothing tracked may escape."""
+        walked = set(modules())
+        files = tracked_py()
+        tops = {f.parts[0] for f in files} - set(NOT_PACKAGES)
+>       assert tops == set(PACKAGES), (
+            f"tracked .py outside PACKAGES (add the package) or a listed package without any: {sorted(tops ^ set(PACKAGES))}"
+        )
+E       AssertionError: tracked .py outside PACKAGES (add the package) or a listed package without any: ['mut']
+E       assert {'bench', 'co...t', 'hw', ...} == {'bench', 'co...t', 'hw', ...}
+E         
+E         Extra items in the left set:
+E         'mut'
+E         Use -v to get more diff
+
+tests/test_imports.py:99: AssertionError
+____________________ test_readme_map_lists_every_root_entry ____________________
+[gw3] linux -- Python 3.13.18 /root/.cache/uv/builds-v0/.tmpuUY6N4/bin/python
+
+    def test_readme_map_lists_every_root_entry() -> None:
+        """README.md 〈目錄地圖〉 maps one-to-one onto the tracked root entries (`git ls-files | cut -d/ -f1 | sort -u`, a directory written
+        with its trailing `/`): every entry has a row, and every row names an entry git tracks."""
+        roots = {p.split("/")[0] + ("/" if "/" in p else "") for p in tracked_all()}
+        section = (ROOT / "README.md").read_text(encoding="utf-8").split("\n## 目錄地圖\n", 1)[1].split("\n## ", 1)[0]
+        rows = {
+            name
+            for line in section.splitlines()
+            if line.startswith("| `")
+            for name in re.findall(r"`([^`]+)`", line.split("|")[1])
+        }
+        missing, stale = sorted(roots - rows), sorted(rows - roots)
+>       assert not missing and not stale, (
+            f"README.md 〈目錄地圖〉: add a row for {missing}, drop the rows for {stale} (not tracked at the root)"
+        )
+E       AssertionError: README.md 〈目錄地圖〉: add a row for ['mut/'], drop the rows for [] (not tracked at the root)
+E       assert (not ['mut/'])
+
+tests/test_repo_rules.py:531: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_imports.py::test_every_tracked_module_is_walked - Assertion...
+FAILED tests/test_repo_rules.py::test_readme_map_lists_every_root_entry - Ass...
+2 failed, 1061 passed in 349.94s (0:05:49)
