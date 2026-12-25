@@ -23,6 +23,7 @@ from host.base import tracking
 from host.base.fwcfg import QOK_ALL
 from host.base.linkvocab import Unanswered
 from host.base.refused import CAL_LATE, Refused
+from host.contract import verbs
 from host.link import stopnote
 from host.rules import zeros
 from host.safety.certify import Work
@@ -96,13 +97,14 @@ class Recalibrate:
         return {"running": self.running, "step": self.step, "result": self.result}
 
     def refusal(self, msg: dict, policy, stop: bool) -> str | None:
-        """Why this command waits for the job (None: it goes). One that lets the drives go goes, and ends the job."""
+        """Why this command waits for the job (None: it goes). One that lets the drives go goes, and ends the job. One that only says what the hold does
+        next (verbs.unled) goes too: a keeper says it as its hold ends, and the job which that ended may still be at its last step."""
         if not self.running or stop:
             return None
         if lets_go(msg):
             self.cancel(f"{msg['type']} {msg['action']}")
             return None
-        if msg.get("type") not in policy.drives or msg.get("state") == "ask":
+        if msg.get("type") not in policy.drives or msg.get("state") == "ask" or verbs.unled(msg):
             return None
         return "under_calibration: a recalibration is running: Stop ends it"
 

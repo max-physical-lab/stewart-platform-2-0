@@ -183,7 +183,7 @@ def test_a_watchdog_pass_inside_a_deliberate_release_never_reads_it_as_a_hold_th
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # (the hold record is a file of the hub's state directory)
     live, _ = _live("real")
     held: list = []
-    live.idle, live.hold = _IdlePark(), lambda why=None: held.append(why)
+    live.idle, live.hold = _IdlePark(), lambda why=None, ends=None: held.append(why)
     page = 7
     leasing.on_page(live.lease)(page, SimpleNamespace(headers={}, host="h:8710", query={"hold": "h1"}, app=APP))
     holding.take(holding.record_path(), "h1", "keeper", "a REAL task")
@@ -216,7 +216,7 @@ def test_a_watchdog_pass_inside_a_takeover_never_reads_it_as_a_hold_that_ran_out
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # (the hold record is a file of the hub's state directory)
     live, _ = _live("real")
     held: list = []
-    live.idle, live.hold = _IdlePark(), lambda why=None: held.append(why)
+    live.idle, live.hold = _IdlePark(), lambda why=None, ends=None: held.append(why)
     holding.take(holding.record_path(), "h1", "keeper", "a REAL task")
     leasing.watch_hold(live)
     assert live.idle.hold_id == "h1"
@@ -256,7 +256,7 @@ def test_a_takeover_during_a_watchdog_pass_that_saw_the_hold_is_not_undone_by_it
                 person.join(0.5)  # (it ends here when nothing keeps it out of the pass)
             super().saw_hold(hold_id)
 
-    live.idle, live.hold = Overtaken(), lambda why=None: held.append(why)
+    live.idle, live.hold = Overtaken(), lambda why=None, ends=None: held.append(why)
     holding.take(holding.record_path(), "h1", "keeper", "a REAL task")
     leasing.watch_hold(live)
     person.join(5)
@@ -297,7 +297,7 @@ def _bench(kind: str = "real"):
     -> "ok", or the refusal's code (None: it has none)."""
     live, out = _live(kind)
     live.idle = _IdlePark()
-    live.hold = lambda why=None: None
+    live.hold = lambda why=None, ends=None: None
     for page, hold in ((JOB, "h1"), (NEXT, "h2")):
         req = SimpleNamespace(headers={}, host="h:8710", query={"role": "agent", "hold": hold}, app=APP)
         leasing.on_page(live.lease)(page, req)

@@ -95,26 +95,34 @@ def test_one_abandon_is_read_once():
     assert daemon_dropped(machine, runner, go) is None, "one abandon was read twice"
 
 
-def test_the_watchdog_ends_a_move_the_daemon_dropped_once_with_its_reason():
+@pytest.mark.parametrize("replaced", [False, True], ids=["nothing else comes", "another move takes its place"])
+def test_the_watchdog_ends_a_move_the_daemon_dropped_once_with_its_reason(replaced):
     """The pass itself (realhold.watch): a Go under way, not over, that the daemon dropped is held at once with the daemon's reason, and
-    the Go reads `dropped`; the next pass, with nothing new abandoned, holds nothing."""
-    go = _go()
-    runner = _runner(go)
-    runner.host.t = 0.1
-    s = session_stub(host=runner.host, runner=runner, machine=_machine("Trajectory"))
-    held: list = []
+    the Go reads `dropped`; the next pass, with nothing new abandoned, holds nothing. A move that came in its place before the hold runs on."""
+    go, later = _go(), realmove.Go(plan_stub(), t0=0.0)
+    runner, machine = _runner(go), _machine("Trajectory")
+    host, runner.host.t = runner.host, 0.1
+
+    def board():  # (read with the runner's lock let go, before the hold)
+        if replaced:
+            host.mode = later
+
+    machine.motion_hold = board
+    said: list = []
     live = live_stub(
-        session=s,
-        started_by=None,
-        lease=LeaseStub(holder=None),
-        current_trial=None,
-        _finishing=None,
-        _out=lambda m: held.append(("out", m)),
-        hold=lambda why=None, label="idle", stopped=False: held.append(why),
+        session=session_stub(host=host, runner=runner, machine=machine),
+        started_by=1,
+        lease=LeaseStub(holder=1),
+        _out=said.append,
     )
     realhold.watch(live)
     realhold.watch(live)
-    assert held == [f"the daemon dropped the motion: {REASON}"] and go.dropped == REASON
+    assert go.dropped == REASON
+    if replaced:
+        assert host.mode is later and said == []
+    else:
+        assert isinstance(host.mode, Hold)
+        assert [m["message"] for m in said] == [f"holding: the daemon dropped the motion: {REASON}"]
 
 
 def test_only_the_run_in_hand_has_a_path_and_its_id_is_the_one_the_daemon_was_given():
