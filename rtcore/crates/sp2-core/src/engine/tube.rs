@@ -491,6 +491,25 @@ mod tests {
         assert_eq!(tube.exits(), 0, "overflow alone is no excursion");
     }
 
+    /// A turn is priced by the speed across the chord times how long it persists: slow across onto a long chord turns inside the tube, fast
+    /// across does not; and the share of the ball a turn may use is `TURN_SHARE` (#2015: the chord's unit direction priced by `c[i] / dist`,
+    /// and the share itself, either way by a tenth).
+    #[test]
+    fn a_turn_is_priced_by_the_speed_across_times_how_long_it_persists() {
+        assert_eq!(TURN_SHARE, 1.0);
+        assert_eq!(Tube::new().margin, 1.0);
+        let (lo, hi) = crate::tag_grid::filter_spacing_window(800.0);
+        let mut f = PoseFilter::with_spacing_window(lo, hi);
+        f.reset([0.0; LEGS]);
+        let mut tube = Tube::new();
+        tube.reset(&[0.0; LEGS]);
+        tube.push(&[0.0, 40.0, 0.0, 0.0, 0.0, 0.0], 0.0);
+        f.v = [0.5, 0.0, 0.0, 0.0, 0.0, 0.0];
+        assert!(tube.turn_ok(&f, 1.0 / 800.0, 1), "slow across: a turn inside the tube");
+        f.v[0] = 50.0;
+        assert!(!tube.turn_ok(&f, 1.0 / 800.0, 1), "fast across: the turn leaves the ball");
+    }
+
     /// The branch already taken is let go only for one the filter can take as it moves: each case is refused by one gate alone, and taken at rest.
     #[test]
     fn a_later_branch_is_not_taken_at_a_speed_the_filter_cannot_shed_for_it() {
