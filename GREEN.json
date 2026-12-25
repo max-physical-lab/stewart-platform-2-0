@@ -1,0 +1,655 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-6d0b8d",
+ "commit": "d379e5774e1dc800e859f3a63352842e69d9ff8b",
+ "ended": 1798235458,
+ "parts": [
+  {
+   "all": "87b99520528d5661",
+   "file": "tests/test_balance_plant.py",
+   "part": true,
+   "peak": 711,
+   "rc": 0,
+   "red": [],
+   "s": 35.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_plant.py::test_a_plant_builds_before_its_caps_are_certified": [
+     0.18
+    ],
+    "tests/test_balance_plant.py::test_ball_bounces_near_its_restitution[pingpong]": [
+     0.79
+    ],
+    "tests/test_balance_plant.py::test_ball_state_follows_a_moving_plate": [
+     1.17
+    ],
+    "tests/test_balance_plant.py::test_ball_stays_at_rest_on_the_level_plate[golf]": [
+     4.88
+    ],
+    "tests/test_balance_plant.py::test_ball_stays_at_rest_on_the_level_plate[pingpong]": [
+     5.05
+    ],
+    "tests/test_balance_plant.py::test_ball_stays_at_rest_on_the_level_plate[tennis]": [
+     3.84
+    ],
+    "tests/test_balance_plant.py::test_plant_moves_as_the_rigid_model[fast]": [
+     7.22
+    ],
+    "tests/test_balance_plant.py::test_plant_moves_as_the_rigid_model[heave]": [
+     7.03
+    ],
+    "tests/test_balance_plant.py::test_plant_moves_as_the_rigid_model[tilt]": [
+     3.98
+    ],
+    "tests/test_balance_plant.py::test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot": [
+     0.21
+    ]
+   }
+  },
+  {
+   "all": "696c1754c1a55166",
+   "file": "tests/test_apart.py",
+   "peak": 1179,
+   "rc": 0,
+   "red": [],
+   "s": 27.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_apart.py::test_a_balance_trial_is_the_same_bits_without_the_machines_contacts": [
+     14.89
+    ],
+    "tests/test_apart.py::test_a_powered_machine_at_home_touches_nothing": [
+     0.22
+    ],
+    "tests/test_apart.py::test_a_trial_whose_parts_met_is_run_again_with_their_contacts": [
+     4.92
+    ],
+    "tests/test_apart.py::test_parts_that_meet_are_found_and_named": [
+     0.23
+    ],
+    "tests/test_apart.py::test_the_ball_still_hits_the_parts_and_the_parts_it_drives_together_are_found": [
+     3.4
+    ]
+   }
+  },
+  {
+   "all": "4c871787de7a8ee8",
+   "file": "tests/test_realturn_emu.py",
+   "part": true,
+   "peak": 378,
+   "rc": 0,
+   "red": [],
+   "s": 44.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realturn_emu.py::test_a_camera_two_degrees_off_the_encoder_still_relabels_the_leg_and_the_session_is_drivable": [
+     4.15
+    ],
+    "tests/test_realturn_emu.py::test_a_leg_with_no_angle_on_file_is_measured_from_the_cameras_and_finds_its_turn[0.0-1]": [
+     4.41
+    ],
+    "tests/test_realturn_emu.py::test_a_plate_moved_on_one_leg_during_the_power_gap_recovers_its_whole_turn_with_no_person": [
+     4.34
+    ],
+    "tests/test_realturn_emu.py::test_a_running_session_waits_for_a_leg_the_g474_names_ambiguous_after_a_power_up_and_finds_its_turn": [
+     8.95
+    ],
+    "tests/test_realturn_emu.py::test_an_unpowered_plate_holds_through_a_power_gap_and_a_moved_one_is_placed_where_it_is_asked": [
+     3.32
+    ],
+    "tests/test_realturn_emu.py::test_no_camera_pose_means_no_whole_turn_is_named_and_the_look_waits_without_growing": [
+     7.35
+    ],
+    "tests/test_realturn_emu.py::test_the_same_turn_is_recovered_after_a_short_and_a_long_power_gap[24000]": [
+     5.4
+    ],
+    "tests/test_realturn_emu.py::test_the_same_turn_is_recovered_after_a_short_and_a_long_power_gap[8000]": [
+     4.41
+    ]
+   }
+  },
+  {
+   "all": "d82e5aa62aa4b809",
+   "file": "tests/test_affected.py",
+   "peak": 279,
+   "rc": 0,
+   "red": [],
+   "s": 6.1,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.23
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_affected.py::test_a_change_to_hwc_alone_selects_the_tests_that_import_it_or_run_web_code": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[deploy/rtcore-inputs.txt-picked2]": [
+     0.19,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[firmware/g474/core/fw_cfg.h-picked4]": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[firmware/g474/core/fw_reads.c-picked3]": [
+     0.23,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[firmware/g474/src/main.c-picked7]": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[firmware/g474/test/ut_reads.c-picked6]": [
+     0.21,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[rtcore/crates/sp2-core/src/lib.rs-picked0]": [
+     0.19,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[rtcore/crates/sp2-core/tests/tube.rs-picked5]": [
+     0.25,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[rust-toolchain.toml-picked1]": [
+     0.22,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_conftest_fixture_change_selects_its_takers_alone": [
+     0.17,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_deleted_module_selects_its_importers": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_dependency_that_changed_selects_the_tests_that_import_it_and_the_ones_importing_its_users": [
+     0.65,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_fixture_named_in_a_string_is_taken_and_a_docstring_reads_nothing": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_fixture_reads_for_the_test_that_takes_it": [
+     0.14,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_named_build_product_and_a_module_run_by_name": [
+     0.12,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_node_script_with_what_it_imports_is_one_step": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_process_reads_the_tests_once_for_all_the_diffs_it_asks_about": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_rebuilt_product_is_changed_until_a_passing_run_stamps_it": [
+     0.12,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_test_that_asks_what_a_process_imported_is_one_step_from_all_of_it": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_web_control_change_selects_a_test_that_declares_it": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_c_units_cli_exit_codes_are_selected_not_selected_and_error": [
+     0.22,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_declared_globs_and_the_global_files": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_heavy_cli_exit_codes_are_heavy_light_and_error": [
+     0.23,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_heavy_is_what_the_process_imports": [
+     0.12,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_lint_settings_select_the_smoke_set_and_pytests_own_settings_every_test": [
+     0.15,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_the_c_unit_tests_run_when_the_g474_firmware_changes": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_the_gate_reaches_the_importers_of_importers": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_the_modules_a_build_is_run_through_are_there": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_the_page_contract_declares_the_control_page_scripts": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "16e86c7e6fb3fc63",
+   "file": "tests/control_ranges_ask.test.mjs",
+   "peak": 97,
+   "rc": 0,
+   "red": [],
+   "s": 0.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_ranges_ask.test.mjs::1 an unpaused ask in a slider mode on a live link sends the ranges of the pose and box": [
+     0
+    ],
+    "tests/control_ranges_ask.test.mjs::2 a paused ask is not sent: it is marked, and Resume takes it once": [
+     0
+    ],
+    "tests/control_ranges_ask.test.mjs::3 nothing is asked outside a slider mode, on a dead link, or without the ranges verb": [
+     0
+    ],
+    "tests/control_ranges_ask.test.mjs::4 a ranges ask refused by the host reaches the refusal handler": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "0fbbab9d85bc9408",
+   "file": "tests/test_host.py",
+   "peak": 343,
+   "rc": 0,
+   "red": [],
+   "s": 16.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_host.py::test_a_held_pose_is_solved_once_and_every_change_is_solved_again": [
+     2.18
+    ],
+    "tests/test_host.py::test_a_host_that_runs_the_ticks_itself_keeps_no_more_of_them_than_a_late_frame_needs": [
+     2.19
+    ],
+    "tests/test_host.py::test_a_mis_leveled_home_is_tilted_and_reads_home": [
+     3.15
+    ],
+    "tests/test_host.py::test_a_streamed_pose_is_reached_and_read_back_by_the_encoders": [
+     2.79
+    ],
+    "tests/test_host.py::test_fk_inverts_the_crank_ik": [
+     0.16
+    ],
+    "tests/test_host.py::test_rates_come_from_each_drives_own_reads": [
+     0.0
+    ],
+    "tests/test_host.py::test_the_belief_reads_the_setpoint_the_platform_follows_late": [
+     2.34
+    ],
+    "tests/test_host.py::test_the_host_has_one_belief_of_the_plate_the_lagged_one": [
+     0.0
+    ],
+    "tests/test_host.py::test_the_host_holds_the_last_reachable_setpoint": [
+     2.24
+    ]
+   }
+  },
+  {
+   "all": "a992367ee021283a",
+   "file": "tests/test_emu_fifo.py",
+   "peak": 281,
+   "rc": 0,
+   "red": [],
+   "s": 11.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.23
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_fifo.py::test_the_core_as_built_never_starves_a_read_and_the_fifo_is_modelled": [
+     10.56,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "715243e4ac7b245c",
+   "file": "tests/test_rezero_handshake.py",
+   "peak": 293,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rezero_handshake.py::test_a_journaled_new_config_is_accepted_at_the_handshake_and_not_overwritten": [
+     0.31
+    ],
+    "tests/test_rezero_handshake.py::test_an_open_journal_accepts_either_config_at_the_handshake": [
+     0.27
+    ],
+    "tests/test_rezero_handshake.py::test_without_the_journal_a_stopped_g474_with_another_config_is_refused": [
+     0.4
+    ]
+   }
+  },
+  {
+   "all": "ba025a5bb48582e3",
+   "file": "tests/test_machsel_rig.py",
+   "peak": 242,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_machsel_rig.py::test_crank_rig_is_refused_by_name_at_start": [
+     0.0
+    ],
+    "tests/test_machsel_rig.py::test_platform_is_the_default_and_only_named_rig": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "5a6c5b2a688c69ae",
+   "file": "tests/test_modegate_reads.py",
+   "peak": 308,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_modegate_reads.py::test_a_corrupt_calibration_is_refused_with_its_read_error_and_not_as_power_off": [
+     0.36
+    ],
+    "tests/test_modegate_reads.py::test_a_dead_camera_refuses_balance_with_its_reason": [
+     0.0
+    ],
+    "tests/test_modegate_reads.py::test_a_running_script_and_proven_whole_turns_are_read_off_the_session": [
+     0.0
+    ],
+    "tests/test_modegate_reads.py::test_the_calibration_is_read_once_per_change_of_its_file": [
+     0.0
+    ],
+    "tests/test_modegate_reads.py::test_with_the_link_down_the_supply_switch_is_not_known": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "4df84a4314f3fd99",
+   "file": "tests/test_routine_compiled.py",
+   "peak": 285,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_routine_compiled.py::test_a_routine_saved_before_conditions_are_stamped_lists_without_a_verdict": [
+     0.0
+    ],
+    "tests/test_routine_compiled.py::test_a_routine_without_a_stamp_has_no_verdict_and_says_so": [
+     0.0
+    ],
+    "tests/test_routine_compiled.py::test_a_stamp_is_checked_before_it_is_trusted": [
+     0.0
+    ],
+    "tests/test_routine_compiled.py::test_a_stored_routine_is_never_written_over_and_a_recompile_is_saved_beside_it": [
+     0.01
+    ],
+    "tests/test_routine_compiled.py::test_a_verdict_stands_only_under_every_condition_it_was_judged_under[accel_cap]": [
+     0.0
+    ],
+    "tests/test_routine_compiled.py::test_a_verdict_stands_only_under_every_condition_it_was_judged_under[home]": [
+     0.0
+    ],
+    "tests/test_routine_compiled.py::test_a_verdict_stands_only_under_every_condition_it_was_judged_under[judge]": [
+     0.0
+    ],
+    "tests/test_routine_compiled.py::test_a_verdict_stands_only_under_every_condition_it_was_judged_under[rate]": [
+     0.0
+    ],
+    "tests/test_routine_compiled.py::test_a_verdict_stands_only_under_every_condition_it_was_judged_under[rig]": [
+     0.0
+    ],
+    "tests/test_routine_compiled.py::test_a_verdict_stands_only_under_every_condition_it_was_judged_under[space]": [
+     0.0
+    ],
+    "tests/test_routine_compiled.py::test_an_edited_table_or_verdict_or_condition_does_not_load_and_so_never_reuses_a_verdict": [
+     0.0
+    ],
+    "tests/test_routine_compiled.py::test_every_condition_is_in_the_id_so_another_setup_is_another_routine": [
+     0.0
+    ],
+    "tests/test_routine_compiled.py::test_the_brief_is_one_line_of_the_stamped_conditions": [
+     0.0
+    ],
+    "tests/test_routine_compiled.py::test_the_judge_is_all_the_code_its_verdict_comes_from": [
+     0.03
+    ],
+    "tests/test_routine_compiled.py::test_the_machines_own_conditions_are_the_stamps_when_it_compiles_and_runs_on_the_same_assets": [
+     0.4
+    ],
+    "tests/test_routine_compiled.py::test_the_same_table_compiled_under_two_setups_is_two_routines_and_one_setup_is_one": [
+     0.15
+    ]
+   }
+  },
+  {
+   "all": "e84d2ecaa00dc709",
+   "file": "tests/test_board_view.py",
+   "peak": 276,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_board_view.py::test_a_fresh_detection_with_enough_corners_is_the_board_in_view": [
+     0.0
+    ],
+    "tests/test_board_view.py::test_a_stale_detection_is_not_the_board_in_view_now": [
+     0.04
+    ],
+    "tests/test_board_view.py::test_no_camera_and_no_detection_say_so_and_claim_nothing": [
+     0.01
+    ],
+    "tests/test_board_view.py::test_too_few_corners_is_not_in_view": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "184ff9b851ba5119",
+   "file": "tests/control_pose.test.mjs",
+   "peak": 123,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_pose.test.mjs::1 the target starts at the host home, and the sliders read 0 there (not pose 0)": [
+     0.02
+    ],
+    "tests/control_pose.test.mjs::10 a sure target the host refuses after all goes back to the last it closed, settled and walled there": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::11 a reconnect (hello: home, then the mode set again) forgets the host's answers": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::12 a slider released before its answer settles, and asks for walls, at the target it lands on": [
+     0
+    ],
+    "tests/control_pose.test.mjs::13 entering a slider mode redraws the target: a pose still awaiting its answer no longer counts": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::2 a slider moves the target from home; Home puts it back": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::3 an adopted target is shown from home and marked the host's (not sent), once": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::4 a new home keeps the target where it is and reads it from the new home": [
+     0
+    ],
+    "tests/control_pose.test.mjs::5 each track spans the machine's reach from home (hello.space), not a constant; a new reach respans it": [
+     0
+    ],
+    "tests/control_pose.test.mjs::6 a refused target: the host's own rest is outside the space (its way out), the user's is past the wall": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::7 a slider's band holds only while the other five axes are where it was computed": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::8 inside the dragged slider's fresh wall the target moves at once; the host checks it after": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::9 a pose the host refuses leaves the target at the last it closed, and says so": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "c39a69690f7a798f",
+   "file": "tests/disturb_gpacer.test.mjs",
+   "peak": 122,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gpacer.test.mjs::1 the first vector goes at once; a vector pushed inside the send gap waits for its time, and the newest one is the one sent": [
+     0.08
+    ],
+    "tests/disturb_gpacer.test.mjs::2 stop() ends the queued vector: nothing waiting is sent after it": [
+     0.07
+    ],
+    "tests/disturb_gpacer.test.mjs::3 stop() ends the beat: a beat set before stop never fires after it": [
+     0.26
+    ]
+   }
+  },
+  {
+   "all": "11b28b25ee2c37c3",
+   "file": "tests/control_link_retarget.test.mjs",
+   "peak": 98,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_link_retarget.test.mjs::1 retarget drops the frames and messages the old line still held; the new line is shown as usual": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f74d098ba81c2899",
+   "file": "tests/test_calgeom.py",
+   "peak": 172,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calgeom.py::test_a_writer_with_no_rig_drops_the_stamp": [
+     0.03
+    ],
+    "tests/test_calgeom.py::test_restamp_stamps_the_rig": [
+     0.04
+    ],
+    "tests/test_calgeom.py::test_restore_brings_back_the_geometry_of_its_rev": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "44c8eaae81416904",
+   "file": "tests/catch_pitcher_parts.test.mjs",
+   "peak": 107,
+   "rc": 0,
+   "red": [],
+   "s": 0.4,
+   "skipped": [],
+   "tests": {
+    "tests/catch_pitcher_parts.test.mjs::1 read-outs: release speed in m/s, flight time in s, impact is the landing speed, where it lands": [
+     0
+    ],
+    "tests/catch_pitcher_parts.test.mjs::2 read-outs: a landing off the plate says so; no landing says it never comes down, with dashes": [
+     0
+    ],
+    "tests/catch_pitcher_parts.test.mjs::3 badge: a verified throw is good and says Balance can catch it; an unverified one is warn and says Balance may miss it": [
+     0
+    ],
+    "tests/catch_pitcher_parts.test.mjs::4 launch: only the shot's own mode shows and takes its value": [
+     0
+    ],
+    "tests/catch_pitcher_parts.test.mjs::5 launch: a terminal value hides every slider and writes none (the host's own value)": [
+     0
+    ],
+    "tests/catch_pitcher_parts.test.mjs::6 roll: a verified envelope with its drops is rolled by the host, even without a launch table": [
+     0
+    ],
+    "tests/catch_pitcher_parts.test.mjs::7 roll: verified with no drop set draws from drops1; a named envelope draws from itself; no launch table rolls nothing": [
+     0
+    ],
+    "tests/catch_pitcher_parts.test.mjs::8 first value: a mode starts at its own value for the shot's height": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "d9b0c8dbbd95a431",
+   "file": "tests/control_refusal_route.test.mjs",
+   "peak": 89,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_refusal_route.test.mjs::1 a refused mode is announced once: on Now, not on the bar": [
+     0
+    ],
+    "tests/control_refusal_route.test.mjs::2 a rate (timescale) refusal is said on the bar only": [
+     0
+    ],
+    "tests/control_refusal_route.test.mjs::3 a refused pause is said on the bar and shown on the pause control": [
+     0
+    ],
+    "tests/control_refusal_route.test.mjs::4 through the router: a refused mode reaches the console owner and is announced once (not also by the fallback)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 1138,
+   "rc": 0,
+   "red": [],
+   "s": 73.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_through_the_hub_the_level_step_reads_an_open_session_recording": [
+     71.33
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
