@@ -1,1 +1,1 @@
-hb-q5-rand-before cmd cloud/law-held-b-q5 5ec7a0e4fe81603a68bf0171f5b1c52ad267615e rc=0 ready_s=29 run_s=216 host=vm ended=00:54:26Z cpu_s=827 cores=3.83 mem_mb=964
+hb-q6-v-forget cmd cloud/law-held-b-q6 d90c6345b1668ea2f5a99c5696fdca247e8042a6 rc=1 ready_s=1 run_s=0 host=vm ended=00:54:35Z cpu_s=0 cores=0.00 mem_mb=0
