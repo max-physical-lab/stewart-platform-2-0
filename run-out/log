@@ -1,0 +1,41 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tilt-fast home leg 0 place None  | a over 1 ms   3159, over 10 ms   2221, other legs   3522,   2252 deg/s2 | at 0.454 s with 0.07 deg behind (most 0.18) | on
+tilt-fast home leg 0 place 0.0   | a over 1 ms      0, over 10 ms      0, other legs   3501,   2269 deg/s2 | at 0.439 s with 0.87 deg behind (most 1.60) | leg 0: drive does not follow F5 (reads within 0.00 deg for 642 ms, tar
+tilt-fast home leg 0 place 0.125 | a over 1 ms  33412, over 10 ms  10619, other legs   3750,   2269 deg/s2 | at 0.437 s with 0.69 deg behind (most 0.76) | on
+tilt-fast home leg 0 place 0.25  | a over 1 ms   9797, over 10 ms   3889, other legs   3591,   2337 deg/s2 | at 0.431 s with 0.25 deg behind (most 0.34) | on
+tilt-fast home leg 0 place 0.375 | a over 1 ms   5294, over 10 ms   2299, other legs   3515,   2264 deg/s2 | at 0.420 s with 0.18 deg behind (most 1.45) | leg 0: drive does not follow F5 (reads within 0.16 deg for 642 ms, tar
+tilt-fast home leg 0 place 0.5   | a over 1 ms   4197, over 10 ms   1503, other legs   3482,   2242 deg/s2 | at 0.426 s with 0.29 deg behind (most 1.50) | leg 0: drive does not follow F5 (reads within 0.10 deg for 642 ms, tar
+tilt-fast home leg 0 place 0.625 | a over 1 ms   2922, over 10 ms    991, other legs   3474,   2250 deg/s2 | at 0.425 s with 0.23 deg behind (most 1.54) | leg 0: drive does not follow F5 (reads within 0.06 deg for 642 ms, tar
+tilt-fast home leg 0 place 0.75  | a over 1 ms   2036, over 10 ms    602, other legs   3512,   2271 deg/s2 | at 0.427 s with 0.36 deg behind (most 1.57) | leg 0: drive does not follow F5 (reads within 0.03 deg for 642 ms, tar
+tilt-fast home leg 0 place 0.875 | a over 1 ms    732, over 10 ms    170, other legs   3501,   2269 deg/s2 | at 0.435 s with 0.74 deg behind (most 1.60) | leg 0: drive does not follow F5 (reads within 0.01 deg for 642 ms, tar
+tilt-fast home leg 4 place None  | a over 1 ms   2264, over 10 ms   1194, other legs   3522,   2252 deg/s2 | at 0.430 s with 0.01 deg behind (most 0.04) | on
+tilt-fast home leg 4 place 0.0   | a over 1 ms      0, over 10 ms      0, other legs   3556,   2260 deg/s2 | at 0.439 s with 0.44 deg behind (most 0.86) | leg 4: drive does not follow F5 (reads within 0.00 deg for 615 ms, tar
+tilt-fast home leg 4 place 0.125 | a over 1 ms    479, over 10 ms    253, other legs   3559,   2261 deg/s2 | at 0.432 s with 0.28 deg behind (most 0.84) | leg 4: drive does not follow F5 (reads within 0.03 deg for 615 ms, tar
+tilt-fast home leg 4 place 0.25  | a over 1 ms  12871, over 10 ms   5023, other legs   3544,   2356 deg/s2 | at 0.436 s with 0.26 deg behind (most 0.30) | on
+tilt-fast home leg 4 place 0.375 | a over 1 ms   8430, over 10 ms   3198, other legs   3504,   2245 deg/s2 | at 0.433 s with 0.16 deg behind (most 0.20) | on
+tilt-fast home leg 4 place 0.5   | a over 1 ms   6990, over 10 ms   2338, other legs   3456,   2250 deg/s2 | at 0.433 s with 0.11 deg behind (most 0.16) | on
+tilt-fast home leg 4 place 0.625 | a over 1 ms   5427, over 10 ms   1653, other legs   3487,   2253 deg/s2 | at 0.433 s with 0.08 deg behind (most 0.13) | on
+tilt-fast home leg 4 place 0.75  | a over 1 ms   3576, over 10 ms   1722, other legs   3544,   2247 deg/s2 | at 0.433 s with 0.05 deg behind (most 0.10) | on
+tilt-fast home leg 4 place 0.875 | a over 1 ms   7139, over 10 ms   3119, other legs   3577,   2296 deg/s2 | at 0.427 s with 0.13 deg behind (most 0.16) | on
+tilt4     home leg 0 place None  | a over 1 ms   3850, over 10 ms   2075, other legs   4673,   2069 deg/s2 | at 0.475 s with 0.09 deg behind (most 0.23) | on
+tilt4     home leg 0 place 0.0   | a over 1 ms      0, over 10 ms      0, other legs   4592,   2088 deg/s2 | at 0.448 s with 1.33 deg behind (most 3.13) | leg 0: drive does not follow F5 (reads within 0.00 deg for 642 ms, tar
+tilt4     home leg 0 place 0.125 | a over 1 ms  34310, over 10 ms  11486, other legs   4695,   2204 deg/s2 | at 0.438 s with 0.78 deg behind (most 0.78) | on
+tilt4     home leg 0 place 0.25  | a over 1 ms   9935, over 10 ms   3659, other legs   4729,   2148 deg/s2 | at 0.426 s with 0.29 deg behind (most 0.37) | on
+tilt4     home leg 0 place 0.375 | a over 1 ms   4825, over 10 ms   2129, other legs   4572,   2056 deg/s2 | at 0.428 s with 0.19 deg behind (most 2.98) | leg 0: drive does not follow F5 (reads within 0.15 deg for 642 ms, tar
+tilt4     home leg 0 place 0.5   | a over 1 ms   3995, over 10 ms   1463, other legs   4586,   2034 deg/s2 | at 0.427 s with 0.23 deg behind (most 3.03) | leg 0: drive does not follow F5 (reads within 0.10 deg for 642 ms, tar
+tilt4     home leg 0 place 0.625 | a over 1 ms   2903, over 10 ms    972, other legs   4588,   2054 deg/s2 | at 0.427 s with 0.26 deg behind (most 3.06) | leg 0: drive does not follow F5 (reads within 0.06 deg for 642 ms, tar
+tilt4     home leg 0 place 0.75  | a over 1 ms   1677, over 10 ms    524, other legs   4586,   2083 deg/s2 | at 0.423 s with 0.23 deg behind (most 3.09) | leg 0: drive does not follow F5 (reads within 0.03 deg for 642 ms, tar
+tilt4     home leg 0 place 0.875 | a over 1 ms    820, over 10 ms    147, other legs   4591,   2088 deg/s2 | at 0.432 s with 0.55 deg behind (most 3.12) | leg 0: drive does not follow F5 (reads within 0.01 deg for 642 ms, tar
+tilt4     home leg 4 place None  | a over 1 ms   2892, over 10 ms   1236, other legs   4673,   2075 deg/s2 | at 0.439 s with 0.00 deg behind (most 0.09) | on
+tilt4     home leg 4 place 0.0   | a over 1 ms      0, over 10 ms      0, other legs   4759,   2088 deg/s2 | at 0.454 s with 1.02 deg behind (most 1.77) | leg 4: drive does not follow F5 (reads within 0.00 deg for 615 ms, tar
+tilt4     home leg 4 place 0.125 | a over 1 ms    488, over 10 ms    242, other legs   4759,   2088 deg/s2 | at 0.432 s with 0.27 deg behind (most 1.75) | leg 4: drive does not follow F5 (reads within 0.03 deg for 615 ms, tar
+tilt4     home leg 4 place 0.25  | a over 1 ms  13015, over 10 ms   6015, other legs   4730,   2131 deg/s2 | at 0.438 s with 0.31 deg behind (most 0.34) | on
+tilt4     home leg 4 place 0.375 | a over 1 ms   8550, over 10 ms   3793, other legs   4786,   2121 deg/s2 | at 0.436 s with 0.17 deg behind (most 0.22) | on
+tilt4     home leg 4 place 0.5   | a over 1 ms   6371, over 10 ms   2866, other legs   4754,   2126 deg/s2 | at 0.434 s with 0.18 deg behind (most 0.18) | on
+tilt4     home leg 4 place 0.625 | a over 1 ms   4937, over 10 ms   2214, other legs   4766,   2121 deg/s2 | at 0.433 s with 0.09 deg behind (most 0.15) | on
+tilt4     home leg 4 place 0.75  | a over 1 ms   4047, over 10 ms   1666, other legs   4752,   2098 deg/s2 | at 0.442 s with 0.06 deg behind (most 0.14) | on
+tilt4     home leg 4 place 0.875 | a over 1 ms   6361, over 10 ms   3263, other legs   4747,   2132 deg/s2 | at 0.427 s with 0.13 deg behind (most 0.17) | on
+WORST tilt-fast home leg 0: 33412 over 1 ms (place 0.125), 10619 over 10 ms; the other legs 3750, 2337
+WORST tilt-fast home leg 4: 12871 over 1 ms (place 0.25), 5023 over 10 ms; the other legs 3577, 2356
+WORST tilt4 home leg 0: 34310 over 1 ms (place 0.125), 11486 over 10 ms; the other legs 4729, 2204
+WORST tilt4 home leg 4: 13015 over 1 ms (place 0.25), 6015 over 10 ms; the other legs 4786, 2132
