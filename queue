@@ -423,3 +423,15 @@ t7f-lint cmd tests7 t7f-lint npm run lint
 t7f-rust cmd tests7 t7f-rust sh tools/rust-test.sh -p sp2-core
 t7f-senseprobe cmd tests7 t7f-senseprobe sh -c 'printf "import pytest\nfrom host.camera import camproxy\n@pytest.fixture(autouse=True)\ndef _recording(monkeypatch):\n    monkeypatch.setattr(camproxy, \"health\", lambda: {\"recording\": {\"name\": \"x\"}})\n" > tests/t7probe.py; uv run pytest -q -p no:cacheprovider -p tests.t7probe tests/test_sense_ball.py::test_sense_says_why_there_is_no_ball tests/test_sense_ball.py::test_camd_lost_while_only_readers_look_leaves_the_camera_usable tests/test_sense_ball.py::test_sense_reads_the_ball_through_camd'
 t7f-test_calstatus_applied cmd tests7 t7f-test_calstatus_applied sh tools/test-one.sh tests/test_calstatus_applied.py
+ss3n01 cmd ss-mut ss-n3-01 sh mutx/run.sh mutx/kept10 NONE B01 B02 B03
+ss3n02 cmd ss-mut ss-n3-02 sh mutx/run.sh mutx/kept10 B04 B05 B06 B07
+ss3n03 cmd ss-mut ss-n3-03 sh mutx/run.sh mutx/kept10 B08 B09 B10 B11
+ss3n04 cmd ss-mut ss-n3-04 sh mutx/run.sh mutx/kept10 N1 N1r N2 N3
+ss3n05 cmd ss-mut ss-n3-05 sh mutx/run.sh mutx/kept10 S01 S02 S03 S04
+ss3n06 cmd ss-mut ss-n3-06 sh mutx/run.sh mutx/kept10 S05 S07 S08 S09
+ss3o01 cmd ss-mut ss-o3-01 sh mutx/runold.sh mutx/old10 NONE B01 B02 B03
+ss3o02 cmd ss-mut ss-o3-02 sh mutx/runold.sh mutx/old10 B04 B05 B06 B07
+ss3o03 cmd ss-mut ss-o3-03 sh mutx/runold.sh mutx/old10 B08 B09 B10 B11
+ss3o04 cmd ss-mut ss-o3-04 sh mutx/runold.sh mutx/old10 N1 N1r N2 N3
+ss3o05 cmd ss-mut ss-o3-05 sh mutx/runold.sh mutx/old10 S01 S02 S03 S04
+ss3o06 cmd ss-mut ss-o3-06 sh mutx/runold.sh mutx/old10 S05 S07 S08 S09
