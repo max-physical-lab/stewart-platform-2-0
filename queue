@@ -884,3 +884,4 @@ pboth-0 cmd cloud/probe-both pboth-0 uv run python -m evals.balltests G1 --seeds
 pboth-5 cmd cloud/probe-both pboth-5 uv run python -m evals.balltests G1 --seeds 5-9 -j 4 > "$OUT/r.jsonl" 2> "$OUT/r.err"
 pboth-10 cmd cloud/probe-both pboth-10 uv run python -m evals.balltests G1 --seeds 10-14 -j 4 > "$OUT/r.jsonl" 2> "$OUT/r.err"
 pboth-15 cmd cloud/probe-both pboth-15 uv run python -m evals.balltests G1 --seeds 15-19 -j 4 > "$OUT/r.jsonl" 2> "$OUT/r.err"
+er2071mf7r cmd main er2071mf7r uv run python -m evals.balltests F7 --seeds 0-29 --truth rand -j 4
