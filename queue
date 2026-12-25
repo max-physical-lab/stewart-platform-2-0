@@ -631,3 +631,5 @@ s16c cmd cloud/stop16 s16-c bash s16/run.sh S58 S59 S68
 s16d cmd cloud/stop16 s16-d bash s16/run.sh S85 S91 S92
 ck-final2-gold cmd clock ckf2gold sh tools/test-one.sh tests/test_rtclient_telemetry_golden.py
 ck-final2-jd cmd clock ckf2jd sh tools/test-one.sh tests/test_jobdesk_rules.py
+rc-f-lint8 cmd records rc-f-lint8 npm run lint
+rc-f-slip2 cmd records rc-f-slip2 sh tools/test-one.sh tests/test_slipguard.py tests/test_rotation_alarm.py tests/test_zerocheck.py
