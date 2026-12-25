@@ -1,0 +1,593 @@
+{
+ "base": "ec756386eadac8614904e5f9b6d599746f319986",
+ "by": "vm-0b4444",
+ "commit": "6ae49085d898e5daba06f9ae6c4a0b675aa8514b",
+ "ended": 1798171175,
+ "parts": [
+  {
+   "all": "4cc10a82fb7a2871",
+   "file": "tests/test_sim_restart_enable_emu.py",
+   "part": true,
+   "peak": 833,
+   "rc": 0,
+   "red": [],
+   "s": 58.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_restart_enable_emu.py::test_a_new_dark_emulator_is_not_judged_against_the_last_ones_legs[_two_turns_on_every_leg]": [
+     44.02
+    ]
+   }
+  },
+  {
+   "all": "4cc10a82fb7a2871",
+   "file": "tests/test_sim_restart_enable_emu.py",
+   "part": true,
+   "peak": 834,
+   "rc": 0,
+   "red": [],
+   "s": 40.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_restart_enable_emu.py::test_sim_restart_with_a_stale_whole_turn_reference_allows_the_first_enable": [
+     37.12
+    ]
+   }
+  },
+  {
+   "all": "5a5da1ff6cf5bf29",
+   "file": "tests/test_session_rec.py",
+   "part": true,
+   "peak": 1717,
+   "rc": 0,
+   "red": [],
+   "s": 112.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_rec.py::test_the_powered_time_records_itself_rolls_on_and_gives_the_tap_to_a_recording_asked_for": [
+     53.64
+    ],
+    "tests/test_session_rec.py::test_the_runs_verbs_list_and_delete_through_the_hub_and_refuse_what_is_being_written": [
+     21.17
+    ]
+   }
+  },
+  {
+   "all": "aa239b361dab211d",
+   "file": "tests/test_move_job_emu.py",
+   "part": true,
+   "peak": 1546,
+   "rc": 0,
+   "red": [],
+   "s": 119.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_move_job_emu.py::test_3_a_host_killed_between_intent_and_outcome_leaves_the_move_unknown": [
+     58.79
+    ],
+    "tests/test_move_job_emu.py::test_4_an_unwritable_journal_refuses_the_move_before_install_and_stop_still_works": [
+     26.57
+    ]
+   }
+  },
+  {
+   "all": "2afa99db717de6dd",
+   "file": "tests/test_real_modes_emu.py",
+   "part": true,
+   "peak": 1394,
+   "rc": 0,
+   "red": [],
+   "s": 123.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_modes_emu.py::test_a_10_s_s1_trial_ends_done_and_its_evidence_is_in_the_emulators_ladder": [
+     43.99
+    ],
+    "tests/test_real_modes_emu.py::test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended": [
+     27.61
+    ],
+    "tests/test_real_modes_emu.py::test_balance_without_secs_is_refused_and_nothing_starts": [
+     18.4
+    ]
+   }
+  },
+  {
+   "all": "ec8c73e943ab457d",
+   "file": "tests/test_park_hub.py",
+   "part": true,
+   "peak": 1066,
+   "rc": 0,
+   "red": [],
+   "s": 21.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_park_hub.py::test_the_idle_parks_move_is_refused_at_install_while_the_bench_is_held": [
+     17.94
+    ]
+   }
+  },
+  {
+   "all": "2f7724d4907df8b4",
+   "file": "tests/playout.test.mjs",
+   "peak": 78,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/playout.test.mjs::1 a steady link: frames handed on as they come, no delay": [
+     0.04
+    ],
+    "tests/playout.test.mjs::2 a bursty link: handed on FRAME apart, in order, after the second it takes to learn the spread": [
+     0.04
+    ],
+    "tests/playout.test.mjs::3 tick() reports whether frames are still held: true while some are, false once none is": [
+     0
+    ],
+    "tests/playout.test.mjs::4 frames without w (an older host) and a full queue are handed on at once": [
+     0
+    ],
+    "tests/playout.test.mjs::5 after(fn): at once when nothing is held, else behind the frames pushed before it and ahead of the ones after": [
+     0
+    ],
+    "tests/playout.test.mjs::6 drop discards what is held, frames and queued messages alike, and forgets the clock; reset hands it on first (#408)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "0c6e4b23d3fc52d1",
+   "file": "tests/test_shadow_speed.py",
+   "peak": 555,
+   "rc": 0,
+   "red": [],
+   "s": 14.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_shadow_speed.py::test_the_shadow_runs_the_c_firmware": [
+     8.05
+    ],
+    "tests/test_shadow_speed.py::test_zero_frame_matches_host": [
+     3.84
+    ]
+   }
+  },
+  {
+   "all": "7fd61007ee5ad10b",
+   "file": "tests/test_balance_evals.py",
+   "peak": 825,
+   "rc": 0,
+   "red": [],
+   "s": 19.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_evals.py::test_a_run_counts_the_rail_by_where_the_ball_is_on_the_plate_in_the_frames_that_saw_it": [
+     0.01
+    ],
+    "tests/test_balance_evals.py::test_a_served_trials_sway_is_the_held_balls_and_not_of_the_ball_being_put_down[an older tape]": [
+     0.01
+    ],
+    "tests/test_balance_evals.py::test_a_served_trials_sway_is_the_held_balls_and_not_of_the_ball_being_put_down[put down]": [
+     0.0
+    ],
+    "tests/test_balance_evals.py::test_again_tells_the_target_once_more_while_the_plate_stops_the_flicked_ball": [
+     13.05
+    ]
+   }
+  },
+  {
+   "all": "b2428f19c6ad48ab",
+   "file": "tests/test_real_stop_modes.py",
+   "peak": 337,
+   "rc": 0,
+   "red": [],
+   "s": 6.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_stop_modes.py::test_a_moves_verdict_says_a_stop_ended_it[False]": [
+     0.22
+    ],
+    "tests/test_real_stop_modes.py::test_a_moves_verdict_says_a_stop_ended_it[True]": [
+     0.22
+    ],
+    "tests/test_real_stop_modes.py::test_a_stop_at_steady_state_holds_the_driving_mode[balance]": [
+     0.22
+    ],
+    "tests/test_real_stop_modes.py::test_a_stop_at_steady_state_holds_the_driving_mode[go]": [
+     0.23
+    ],
+    "tests/test_real_stop_modes.py::test_a_stop_at_steady_state_holds_the_driving_mode[stream]": [
+     0.23
+    ],
+    "tests/test_real_stop_modes.py::test_a_stop_holds_a_mode_installed_without_a_trial": [
+     0.01
+    ],
+    "tests/test_real_stop_modes.py::test_a_stop_in_the_gap_before_the_install_voids_the_start[balance]": [
+     0.22
+    ],
+    "tests/test_real_stop_modes.py::test_a_stop_in_the_gap_before_the_install_voids_the_start[go]": [
+     0.22
+    ],
+    "tests/test_real_stop_modes.py::test_a_stop_in_the_gap_before_the_install_voids_the_start[stream]": [
+     0.22
+    ],
+    "tests/test_real_stop_modes.py::test_a_stop_just_after_the_install_holds_the_driving_mode[balance]": [
+     0.21
+    ],
+    "tests/test_real_stop_modes.py::test_a_stop_just_after_the_install_holds_the_driving_mode[go]": [
+     0.21
+    ],
+    "tests/test_real_stop_modes.py::test_a_stop_just_after_the_install_holds_the_driving_mode[stream]": [
+     0.21
+    ],
+    "tests/test_real_stop_modes.py::test_a_stop_while_the_balance_mode_is_built_cancels_its_start": [
+     0.22
+    ],
+    "tests/test_real_stop_modes.py::test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_stream_runs": [
+     0.0
+    ],
+    "tests/test_real_stop_modes.py::test_the_hold_is_installed_before_the_moves_verdict_is_worked_out": [
+     0.22
+    ]
+   }
+  },
+  {
+   "all": "bfaefbf95257bec1",
+   "file": "tests/test_route_mounts.py",
+   "peak": 327,
+   "rc": 0,
+   "red": [],
+   "s": 3.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_route_mounts.py::test_a_method_the_table_drops_is_not_served": [
+     0.0
+    ],
+    "tests/test_route_mounts.py::test_every_mount_name_has_a_factory_and_every_factory_is_named": [
+     0.0
+    ],
+    "tests/test_route_mounts.py::test_mounts_are_each_named_once_in_table_order": [
+     0.0
+    ],
+    "tests/test_route_mounts.py::test_simulate_is_mounted_for_every_kind": [
+     0.0
+    ],
+    "tests/test_route_mounts.py::test_the_address_alone_opens_the_control_page": [
+     0.03
+    ],
+    "tests/test_route_mounts.py::test_the_api_serves_each_table_method_and_no_other[emu]": [
+     0.01
+    ],
+    "tests/test_route_mounts.py::test_the_api_serves_each_table_method_and_no_other[real]": [
+     0.01
+    ],
+    "tests/test_route_mounts.py::test_the_simulated_server_serves_exactly_its_table": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "14227c6f68698261",
+   "file": "tests/test_single_source.py",
+   "peak": 240,
+   "rc": 0,
+   "red": [],
+   "s": 3.9,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.35
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_single_source.py::test_check_catches_new_and_fixed": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_single_source.py::test_every_rule_finds_its_owner": [
+     0.74,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_single_source.py::test_known_only_shrinks": [
+     0.53,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_single_source.py::test_one_definition_each": [
+     0.81,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "bab9b3874baf39d3",
+   "file": "tests/control_kit_inputs.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_kit_inputs.test.mjs::1 the move speed is the kit slider: a 5 % grid from 5 to 100, its readout a percentage that follows the drag": [
+     0.02
+    ],
+    "tests/control_kit_inputs.test.mjs::2 Rest and the six sliders are locked with the reason as their title; unlocked, their own titles come back": [
+     0.01
+    ],
+    "tests/control_kit_inputs.test.mjs::3 Rest: toggling streaming while locked keeps the lock reason as the title; unlocked, the streaming-aware title shows": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "6aedcfb517e64632",
+   "file": "tests/test_release_patience.py",
+   "peak": 303,
+   "rc": 0,
+   "red": [],
+   "s": 2.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_release_patience.py::test_a_refusal_that_names_another_state_is_raised_at_once": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_the_machine_finds_off_where_the_rules_saw_the_drives_on_is_a_success": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_the_machine_refuses_for_an_old_read_is_asked_again": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_the_platform_still_settles_under_is_asked_again": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_with_the_drives_off_already_is_a_success_that_sends_nothing": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_with_the_drives_still_on_that_the_machine_refuses_is_a_failure": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_rule_that_a_moment_does_not_lift_is_raised_at_once": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_no_verb_summary_says_a_release_while_off_is_refused": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_only_a_release_is_asked_again[clear]": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_only_a_release_is_asked_again[enable]": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_only_a_release_is_asked_again[reboot]": [
+     0.04
+    ],
+    "tests/test_release_patience.py::test_the_patience_bounds_the_asks_and_the_last_refusal_is_raised": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "95a87dbeb1f60fa7",
+   "file": "tests/test_machine_view.py",
+   "peak": 310,
+   "rc": 0,
+   "red": [],
+   "s": 2.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_machine_view.py::test_each_machine_provides_every_member_of_the_view": [
+     0.74
+    ],
+    "tests/test_machine_view.py::test_each_served_machine_provides_what_the_hub_reads": [
+     0.04
+    ]
+   }
+  },
+  {
+   "all": "0cd8a10d6fd8782b",
+   "file": "tests/test_keeper_winddown.py",
+   "part": true,
+   "peak": 1292,
+   "rc": 0,
+   "red": [],
+   "s": 45.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_keeper_winddown.py::test_a_faulted_machine_is_not_released_and_the_reason_is_said": [
+     13.78
+    ],
+    "tests/test_keeper_winddown.py::test_a_keeper_command_that_ends_with_rc_1_winds_the_machine_down": [
+     28.76
+    ]
+   }
+  },
+  {
+   "all": "89a405f7f40865d1",
+   "file": "tests/test_emu_homing_turns.py",
+   "peak": 248,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.36
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_homing_turns.py::test_the_drive_link_reads_the_same_count_the_homing_uses": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_homing_turns.py::test_the_reconstruction_holds_within_half_a_count_on_both_sides_of_every_boundary": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_homing_turns.py::test_the_turn_count_matches_the_firmware_reading_at_a_count_boundary[-0.00015339807878856412-0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_homing_turns.py::test_the_turn_count_matches_the_firmware_reading_at_a_count_boundary[-0.00023009711818284615--1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_homing_turns.py::test_the_turn_count_matches_the_firmware_reading_at_a_count_boundary[0.00023009711818284615-0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "45d0009004b0b5ae",
+   "file": "tests/control_cmd_default.test.mjs",
+   "peak": 108,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_cmd_default.test.mjs::1 a refusal with no onRefused goes to the page sink in the host's shape: nothing is sent, and the route is the card's": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::10 power.js:45: a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::11 power/recovery.js (\u00d7): a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::12 power/recovery.js (Calibrate): a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::13 the Script card's Stop, end to end: the host-less refusal lands in the card (refusals.js \u2192 scriptCard.failed)": [
+     0.01
+    ],
+    "tests/control_cmd_default.test.mjs::14 the guard reads an empty-function refusal as silent, and not an explicit sink": [
+     0.01
+    ],
+    "tests/control_cmd_default.test.mjs::15 no cmd.run under web/control hides a refusal with an empty function": [
+     0.48
+    ],
+    "tests/control_cmd_default.test.mjs::2 with no sink and no onRefused a refused command throws: the page never drops one silently": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::3 a call's own onRefused takes the refusal instead of the page sink": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::4 lease.js:51: a machine without the row shows the refusal on its route (console)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::5 scriptcard.js:25 (Run): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::6 scriptcard.js:28 (Stop): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::7 scriptcard.js:52 (loop): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::8 main.js:92 (ranges): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::9 main.js:151 (stream): a machine without the row shows the refusal on its route (target)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "19604f3e23d72c02",
+   "file": "tests/test_ballbody.py",
+   "peak": 287,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.53
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_ballbody.py::test_the_ball_still_builds_its_mujoco_body_when_asked": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "c46fe4d3a9bb6518",
+   "file": "tests/desk_size_words.test.mjs",
+   "peak": 123,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/desk_size_words.test.mjs::1 grow: its title and aria-label say what a press does, after add() and after each size step": [
+     0.01
+    ],
+    "tests/desk_size_words.test.mjs::2 close: labelled close, titled with what it does (it is hidden until the window has an onClose)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "5c3a3ed3f913fb1a",
+   "file": "tests/disturb_gesture_flow.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 6.5,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture_flow.test.mjs::1 a hit (no drag): one impulse, down onto the plate, its size the charge\u2019s impulse at the release; nothing streams": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::2 a hit on the ball: the impulse along the way the picker says (away from the hand), no plate point": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::3 a hit sent where the cap is 0 % sends nothing": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::4 a drag past the threshold: the stream starts at the press point, streams its level, its end is sent on release": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::5 a drag on the ball starts a ball stream with no point": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::6 a rotate: the stream starts with no point, its level is the torque about +z of the sweep, its end on release": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::7 a drag held still repeats its level on a beat; the release sends the end and the beat stops": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::8 a cancel in the middle of a drag ends the stream (its end is sent) and sends nothing else": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "9451c0a33bca612e",
+   "file": "tests/power_window.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 6.3,
+   "skipped": [],
+   "tests": {
+    "tests/power_window.test.mjs::1 the three Power commands stay on one line: nowrap in the row, the small size pads less (no global .btn change)": [
+     0
+    ],
+    "tests/power_window.test.mjs::2 the dock width is not forced with !important (gestui.css)": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
