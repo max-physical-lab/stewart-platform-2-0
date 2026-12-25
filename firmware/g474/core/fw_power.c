@@ -94,6 +94,22 @@ void fw_reenable_legs(fw_t *f, double now, unsigned mask) {
     fw_at(f, now + FW_RELEASE_AFTER, TS_RELEASE, mask, NAN);
 }
 
+/* legs the core does not hold (`drive` not DV_ON) into *off_core; true when every leg of en_mask is mid-pair (#2034 in fw_reenable_legs): a Stop or a fault cut
+ * the Enable, its F3 1 (or zero) is still owed and its timed steps still pending, so resume them in place instead of refusing the legs disabled or unzeroed */
+static bool resume_pair(fw_t *f, double now, unsigned *off_core) {
+    unsigned off = 0;
+    for (int i = 0; i < FW_N; i++)
+        if (f->leg[i].drive != DV_ON) off |= 1u << i;
+    *off_core = off;
+    if (!f->en_mask || (f->en_mask & ~(off | f->unzeroed)) != 0) return false;
+    f->has_fault = false;
+    f->stop_settles = f->relapse = f->trip_only = false;
+    f->braked = false;
+    if (off & f->en_mask) f->state = FW_ENABLING; /* (its released check is pending: F3 1, then the zero, then the stroke) */
+    else fw_enable_drives(f, now, f->en_mask); /* (F3 1 was sent: a fresh check, which also covers one already spent) */
+    return true;
+}
+
 // Enable from off (the drives are enabled), from stopped, or from a fault (#953): resume where the platform stands, the drives never released. From a fault it is
 // the host's acknowledgement that the cause is gone; every check below still has to hold, and a cause that is not gone faults again by itself. Out of a follow fault
 // the legs that stopped following are re-enabled first (fw_reenable_legs).
@@ -107,26 +123,12 @@ static bool power_enable(fw_t *f, double now, fw_state s, unsigned tripped) {
         fw_enable_drives(f, now, FW_ALL_LEGS);
         return true;
     }
-    /* a leg still mid-pair when a Stop or a fault cut its Enable (#2034): its F3 1 (or its zero) is still owed and its timed steps are still pending, so take the
-     * pair's way instead of refusing it disabled or unzeroed. Every leg of en_mask mid-pair: the steps move them together (F3 0 to all, F3 1 to all, the zero to all) */
-    unsigned off_core = 0;
-    for (int i = 0; i < FW_N; i++)
-        if (f->leg[i].drive != DV_ON) off_core |= 1u << i;
-    if (f->en_mask && (f->en_mask & ~(off_core | f->unzeroed)) == 0 && (off_core | f->unzeroed) & f->en_mask) {
-        f->has_fault = false;
-        f->stop_settles = f->relapse = f->trip_only = false;
-        f->braked = false;
-        if (off_core & f->en_mask) f->state = FW_ENABLING; /* (its released check is pending: F3 1, then the zero, then the stroke) */
-        else fw_enable_drives(f, now, f->en_mask); /* (F3 1 was sent: a fresh check, which also covers one already spent) */
-        return true;
-    }
+    unsigned off_core;
+    if (resume_pair(f, now, &off_core)) return true;
     if (fw_legs_where(f, 2) != FW_ALL_LEGS) /* stopped after a clear that never ran the others */
         return refuse(f, "enable: legs", fw_legs_where(f, 1), "are disabled (a fault that dropped them): Release, then Enable");
-    unsigned off = 0;
-    for (int i = 0; i < FW_N; i++)
-        if (f->leg[i].drive != DV_ON) off |= 1u << i;
-    if (off) /* (a drive that is enabled but not held by the core: nothing to resume) */
-        return refuse(f, "enable: legs", off, "are disabled: Release, then Enable");
+    if (off_core) /* (a drive that is enabled but not held by the core: nothing to resume) */
+        return refuse(f, "enable: legs", off_core, "are disabled: Release, then Enable");
     if (f->unzeroed) /* a Stop or a fault came between a leg's F3 1 and its zero: its coordinates are unknown */
         return refuse(f, "enable: legs", f->unzeroed, "re-enabled but not zeroed: Release, then Enable");
     if (f->follow_mask) { /* (kept until the leg is zeroed: an Enable that fails on the leg is asked again; a Stop after the fault does not end it) */

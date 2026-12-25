@@ -436,9 +436,10 @@ static void release_then_enable_recovers(void) {
     for (int i = 0; i < FW_N; i++) CHECK(find_frame(n0, i, 0x92, -1) >= 0 && find_frame(n0, i, 0xF3, 1) >= 0 && b.d[i].enabled);
 }
 
-/* a second fault (`stop` 0) or a Stop (1) between the leg's F3 0 and its F3 1 (`stage` 0), or between its F3 1 and its zero (1): no F5 reaches the leg (its coordinates are
- * shifted or it is off), no Enable resumes over it, and a Release then an Enable gets it back */
-static void a_fault_or_stop_in_the_re_enable_leaves_no_f5_and_no_resume(int stage, int stop) {
+/* a second fault (`stop` 0) or a Stop (1) between the leg's F3 0 and its F3 1 (`stage` 0), or between its F3 1 and its zero (1) (#2034): the pair is finished
+ * anyway - the leg ends enabled and zeroed, no F5 reaches it before its zero (in stopped none at all: the F7 stands; in fault, at its zero's counts), the
+ * others hold, and the next Enable takes the way out instead of refusing the leg */
+static void a_fault_or_stop_in_the_re_enable_finishes_the_pair(int stage, int stop) {
     follow_fault_at_rest();
     int n0 = w.n;
     CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
@@ -452,19 +453,27 @@ static void a_fault_or_stop_in_the_re_enable_leaves_no_f5_and_no_resume(int stag
     else fw_fail(&w.f, "some other fault", false);
     ud_run(&w, &b, w.now + 0.4);
     CHECK(w.f.state == (stop ? FW_STOPPED : FW_FAULT));
-    CHECK(f5_after(at, LEG) < 0); /* none to the leg after its F3 0, whatever came */
-    CHECK(w.f.unzeroed == (stage ? 1u << LEG : 0u) && b.d[LEG].enabled == (bool)stage);
-    CHECK(stage || find_frame(off, LEG, 0xF3, 1) < 0);
-    CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE) && strstr(w.f.err, stage ? "[2] re-enabled but not zeroed" : "[2] are disabled") != NULL);
+    CHECK(w.f.unzeroed == 0 && b.d[LEG].enabled && w.f.leg[LEG].drive == DV_ON); /* the pair was finished: torque and a zero */
+    CHECK(find_frame(off, LEG, 0xF3, 1) >= 0 && find_frame(at, LEG, 0x92, -1) >= 0);
+    if (stop) CHECK(f5_after(at, LEG) < 0); /* braked: no F5 to the leg after its F3 0, the F7 stands */
+    else {
+        int zero = find_frame(at, LEG, 0x92, -1);
+        CHECK(find_f5(at, LEG, 0) > zero); /* in fault its first F5 is at its zero, after the 0x92: nothing moved it */
+        for (int k = at; k < w.n; k++)
+            if (w.fr[k].id == LEG + 1 && w.fr[k].d[0] == 0xF5) CHECK(find_f5(k, LEG, 0) == k); /* and every later one there */
+    }
     for (int i = 0; i < FW_N; i++)
         if (i != LEG && !stop) CHECK(find_f5(at, i, hold_counts(i)) >= 0); /* the others held */
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE)); /* not refused disabled or unzeroed: the way out is finished below */
+    ud_run(&w, &b, w.now + 0.4);
+    CHECK(w.f.state == FW_ON && b.d[LEG].enabled && w.f.unzeroed == 0);
     release_then_enable_recovers();
 }
 
-static void a_second_fault_between_f3_0_and_f3_1_leaves_the_leg_off(void) { a_fault_or_stop_in_the_re_enable_leaves_no_f5_and_no_resume(0, 0); }
-static void a_second_fault_between_f3_1_and_the_zero_sends_the_leg_no_f5(void) { a_fault_or_stop_in_the_re_enable_leaves_no_f5_and_no_resume(1, 0); }
-static void a_stop_between_f3_0_and_f3_1_leaves_the_leg_off(void) { a_fault_or_stop_in_the_re_enable_leaves_no_f5_and_no_resume(0, 1); }
-static void a_stop_between_f3_1_and_the_zero_refuses_the_resume(void) { a_fault_or_stop_in_the_re_enable_leaves_no_f5_and_no_resume(1, 1); }
+static void a_second_fault_between_f3_0_and_f3_1_finishes_the_pair(void) { a_fault_or_stop_in_the_re_enable_finishes_the_pair(0, 0); }
+static void a_second_fault_between_f3_1_and_the_zero_finishes_the_pair(void) { a_fault_or_stop_in_the_re_enable_finishes_the_pair(1, 0); }
+static void a_stop_between_f3_0_and_f3_1_finishes_the_pair(void) { a_fault_or_stop_in_the_re_enable_finishes_the_pair(0, 1); }
+static void a_stop_between_f3_1_and_the_zero_finishes_the_pair(void) { a_fault_or_stop_in_the_re_enable_finishes_the_pair(1, 1); }
 
 /* the sequence that must never end in a bare resume: a leg that runs away after its F3 1 is not zeroed (the whole Enable from off), a Release is refused by it (its F3 0 is
  * not taken, the others' are), and nothing after that resumes over the leg's shifted coordinates (the runaway leg is lost to the restart check: its way back is a reboot) */
@@ -609,10 +618,10 @@ void ut_follow_diag(void) {
     RUN(a_leg_that_does_not_take_f3_1_faults_by_name);
     RUN(enable_out_of_a_fault_of_another_kind_resumes_as_before);
     RUN(enable_out_of_a_follow_fault_that_another_fault_joined_resumes_as_before);
-    RUN(a_second_fault_between_f3_0_and_f3_1_leaves_the_leg_off);
-    RUN(a_second_fault_between_f3_1_and_the_zero_sends_the_leg_no_f5);
-    RUN(a_stop_between_f3_0_and_f3_1_leaves_the_leg_off);
-    RUN(a_stop_between_f3_1_and_the_zero_refuses_the_resume);
+    RUN(a_second_fault_between_f3_0_and_f3_1_finishes_the_pair);
+    RUN(a_second_fault_between_f3_1_and_the_zero_finishes_the_pair);
+    RUN(a_stop_between_f3_0_and_f3_1_finishes_the_pair);
+    RUN(a_stop_between_f3_1_and_the_zero_finishes_the_pair);
     RUN(an_f3_1_asked_again_that_then_takes_zeroes_the_leg_once);
     RUN(a_leg_that_is_still_moving_is_not_zeroed);
     RUN(a_stopped_partial_enable_leaves_the_next_enable_alone);
