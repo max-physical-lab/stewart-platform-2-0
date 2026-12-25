@@ -1,0 +1,42 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (0 s)
+lint: complexity ok (8 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (2 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (3 s)
+lint: imports ok (1 s)
+lint: depcruise ok (3 s)
+lint: depcruise-agent ok (2 s)
+lint: strict-js ok (6 s)
+lint: tsc ok (6 s)
+lint: knip ok (3 s)
+lint: eslint ok (3 s)
+lint: lizard ok (3 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 549B  cpu 19s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 549B  cpu 61s  silent, busy  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  90s  out 549B  cpu 8s  silent, idle  (idle 30s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 186 listed paths unchanged since their pass, not checked
+strict: evals/agentbench/__main__.py has type errors (1):
+  94: Expected 3 positional arguments (reportCallIssue)
+strict: evals/agentbench/cases.py has type errors (1):
+  169: Argument of type "(hub: HubAt, _goal: Goal) -> dict[str, Any]" cannot be assigned to parameter "solve" of type "(HubAt, Goal) -> None" in function "__init__" (reportArgumentType)
+strict: 186 listed paths, 23 of 129 candidates checked (failed)
+lint: basedpyright FAILED (64 s)
+lint: vulture ok (7 s)
+lint: rules ok (25 s)
+lint: write-guard ok (7 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (4 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 104s  (01-sh-tools-lint-sh.log)
