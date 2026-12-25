@@ -1,0 +1,37 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== none
+LEFT base 1.0: not as asked 0 of 18, left most 70, all 9 11 17 25 31 44 55 63 69 70 69 63 55 44 31 25 17 11
+LEFT base 1.5: not as asked 0 of 18, left most 86, all 39 37 38 36 37 46 61 73 82 86 82 73 61 46 37 36 38 37
+LEFT base 2.1: not as asked 0 of 18, left most 105, all 76 76 68 61 57 55 79 90 103 105 103 90 79 55 57 61 68 76
+1 passed in 35.68s
+354 passed in 145.79s (0:02:25)
+   (186 s)
+== run-up: the push goes on
+LEFT base 1.0: not as asked 0 of 18, left most 70, all 9 11 17 25 31 44 55 63 69 70 69 63 55 44 31 25 17 11
+LEFT base 1.5: not as asked 0 of 18, left most 86, all 39 37 38 36 37 46 61 73 82 86 82 73 61 46 37 36 38 37
+LEFT base 2.1: not as asked 0 of 18, left most 105, all 76 76 68 61 57 55 79 90 103 105 103 90 79 55 57 61 68 76
+1 passed in 11.99s
+FAILED tests/test_balancer.py::test_a_way_waits_for_a_ball_that_friction_holds_but_a_path_and_a_throw_do_not
+1 failed, 353 passed in 142.87s (0:02:22)
+   (161 s)
+== hand: place is kept
+LEFT base 1.0: not as asked 0 of 18, left most 70, all 9 11 17 25 31 44 55 63 69 70 69 63 55 44 31 25 17 11
+LEFT base 1.5: not as asked 0 of 18, left most 86, all 39 37 38 36 37 46 61 73 82 86 82 73 61 46 37 36 38 37
+LEFT base 2.1: not as asked 0 of 18, left most 105, all 76 76 68 61 57 55 79 90 103 105 103 90 79 55 57 61 68 76
+1 passed in 11.58s
+354 passed in 155.74s (0:02:35)
+   (174 s)
+== hand: drag stays sure
+LEFT base 1.0: not as asked 0 of 18, left most 70, all 9 11 17 25 31 44 55 63 69 70 69 63 55 44 31 25 17 11
+LEFT base 1.5: not as asked 0 of 18, left most 86, all 39 37 38 36 37 46 61 73 82 86 82 73 61 46 37 36 38 37
+LEFT base 2.1: not as asked 0 of 18, left most 105, all 76 76 68 61 57 55 79 90 103 105 103 90 79 55 57 61 68 76
+1 passed in 27.63s
+354 passed in 152.97s (0:02:32)
+   (187 s)
+== run-up: next way from its own point
+LEFT base 1.0: not as asked 0 of 18, left most 70, all 9 11 17 25 31 44 55 63 69 70 69 63 55 44 31 25 17 11
+LEFT base 1.5: not as asked 0 of 18, left most 86, all 39 37 38 36 37 46 61 73 82 86 82 73 61 46 37 36 38 37
+LEFT base 2.1: not as asked 0 of 18, left most 105, all 76 76 68 61 57 55 79 90 103 105 103 90 79 55 57 61 68 76
+1 passed in 36.44s
+354 passed in 136.54s (0:02:16)
+   (178 s)
