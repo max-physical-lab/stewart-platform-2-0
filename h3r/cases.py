@@ -30,6 +30,7 @@ from host.base.eventlog import EventLog  # noqa: E402
 from host.base.linkvocab import LinkError, Unanswered  # noqa: E402
 from host.emu.process import launch  # noqa: E402
 from host.link import stopnote, wire  # noqa: E402
+from host.rtclient.conn import RtRpcRefused  # noqa: E402
 from host.rtclient.machine import RtMachine  # noqa: E402
 from tests.rtstub import daemon_binary  # noqa: E402
 
@@ -167,7 +168,7 @@ def origin(b):
 
 def config(b):
     c = b.m.calib
-    b.m.set_calib(replace(c, current_ma=tuple(int(x) + (10 if c.current_ma[0] % 20 == 0 else -10) for x in c.current_ma)))
+    b.m.set_calib(replace(c, current_ma=tuple(int(x) + (10 if c.current_ma[0] % 20 else -10) for x in c.current_ma)))
 
 
 COMMANDS = {
@@ -255,7 +256,7 @@ def ask(b: Bench, fn) -> tuple[str, str]:
         return "no answer said", str(e)
     except LinkError as e:
         return "no answer said", str(e)
-    except ValueError as e:  # (the class a caller reads as the board's refusal, also when no answer came)
+    except (ValueError, RtRpcRefused) as e:  # (the class a caller reads as the board's refusal, also when no answer came)
         return ("no answer, as a refusal" if any(w in str(e) for w in NO_ANSWER) else "refused"), str(e)
 
 
