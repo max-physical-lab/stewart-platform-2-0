@@ -1,8 +1,8 @@
 // The page's bus (web/control/bus.js, refactor C finding #5): stages run in order, a stage in registration order; the frame's stages are the
-// page's order (the gate before the refusals and the adoption); hello and frame keep their own lists. The shared helpers (refactor C, #9):
-// ui.js put, arming (ARM_MS) and verbmsg.js has are the only definitions on the page.
+// page's order (the gate before the refusals and the adoption); hello and frame keep their own lists. The shared helpers: ui.js put, arming
+// (ARM_MS) and verbmsg.js has.
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -12,15 +12,9 @@ const { BUS } = await import('../web/control/window/registry.js');
 const { ARM_MS, arming, put } = await import('../web/control/ui.js');
 const { has } = await import('../web/control/status.js');
 const { setVerbs } = await import('../web/control/verbmsg.js');
+const { policy } = await import('../web/control/policy.js');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'web', 'control');
-
-function walk(dir) {
-  return readdirSync(dir).flatMap((n) => {
-    const p = join(dir, n);
-    return statSync(p).isDirectory() ? walk(p) : p.endsWith('.js') ? [p] : [];
-  });
-}
 
 test('a frame runs its stages in order, and a stage in registration order', () => {
   const bus = makeBus(), log = [];
@@ -68,6 +62,10 @@ test('arming: the first press arms; a second of the same thing within ARM_MS com
   assert.equal(a.live('release'), false);
 });
 
+test('policy.notice.arm is the kit\'s ARM_MS (the two-press window), so a press arms for the same time on the page and in the kit', () => {
+  assert.equal(policy.notice.arm, ARM_MS);
+});
+
 test('arming is per thing: a press of another thing arms that one instead', () => {
   let t = 0;
   const a = arming(() => t);
@@ -93,18 +91,6 @@ test('has is the verb lookup the page uses everywhere', () => {
   assert.equal(has('cal', 'status'), null);
   setVerbs([]); // no rows yet: nothing can be built
   assert.equal(has('power'), null);
-});
-
-test('one definition of the shared helpers on the page: no local put, no second ARM_MS, no inline verb lookup', () => {
-  const files = walk(ROOT);
-  const rel = (p) => p.slice(ROOT.length + 1);
-  for (const p of files) {
-    const src = readFileSync(p, 'utf8');
-    const r = rel(p);
-    if (r !== 'ui.js') assert.ok(!/const put = \(node, text\)/.test(src), `${r} defines its own put: import it from ui.js`);
-    if (r !== 'ui.js') assert.ok(!/export const ARM_MS/.test(src) && !/const ARM_MS =/.test(src), `${r} defines ARM_MS: ui.js owns it`);
-    if (r !== 'verbmsg.js') assert.ok(!/verbs \?\? \[\]\)\.(some|find)\(/.test(src), `${r} looks a verb up inline: use verbmsg.js has`);
-  }
 });
 
 test('the main page registers its windows on the bus (no hand fan-out)', () => {

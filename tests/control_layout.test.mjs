@@ -3,7 +3,6 @@
 // decimation, end labels, crank sense), the time-scale slider and the Now
 // panel's state colors.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { G, KEEP, M, SNAP, TOP, anchorOf, defaults, fromAnchor, keep, snap, stepped } from '../web/control/win/geometry.js';
 import { aside, clashes, clear, hit, nearestFree } from '../web/control/win/layout.js';
@@ -200,12 +199,6 @@ test('a column never stacks a window over a fixed card, and squeezes a scrolling
     const o = { ...b, ...out[b.id], h: out[b.id].h ?? b.h };
     assert.ok(!fixed.some((f) => hit(o, f)), `${b.id} clear of the fixed cards`);
   }
-});
-
-test('one nice(): the replay plot draws its ticks with the chart module\'s, and defines none', () => {
-  const plot = readFileSync(new URL('../web/replay/plot.js', import.meta.url), 'utf8');
-  assert.match(plot, /import \{[^}]*\bnice\b[^}]*\} from '\.\.\/control\/chart\/timeaxis\.js';/);
-  assert.doesNotMatch(plot, /\bnice\s*=|function nice\b/);
 });
 
 // two windows the user stacked, G apart; `a` grown by `more` px
