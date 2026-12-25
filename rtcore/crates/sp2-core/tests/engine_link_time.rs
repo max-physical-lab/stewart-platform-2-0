@@ -175,7 +175,10 @@ fn a_host_stall_is_a_gap_in_link_time() {
             .map(|k| [0.0, 0.0, 0.01 * f64::from(k) / 400.0, 0.0, 0.0, 0.0])
             .collect();
         assert!(eng.traj.load(1, DT, &ramp, &spline_curvature(&ramp)));
-        assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t0 + DT }));
+        assert!(eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: 1,
+            start_t: t0 + DT
+        }));
         let (mut t, mut link_t) = (t0, t0);
         for _ in 0..20 {
             t += DT;
