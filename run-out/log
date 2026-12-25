@@ -1,0 +1,33 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (0 s)
+lint: complexity ok (3 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (2 s)
+lint: step-trailer ok (1 s)
+lint: suppression ok (2 s)
+lint: regen ok (3 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+    Checking sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Checking sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+error: used `expect()` on an `Option` value
+   --> crates/sp2-core/src/engine/crank_check/tests.rs:349:28
+    |
+349 |     let (steep, hardest) = found.expect("a steepness whose hardest step reads just over A_G");
+    |                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: if this value is `None`, it will panic
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#expect_used
+    = note: requested on the command line with `-D clippy::expect-used`
+
+error: could not compile `sp2-core` (lib test) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+lint: rust FAILED (3 s)
+lint: failed: rust (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 6s  (01-sh-tools-lint-sh.log)
