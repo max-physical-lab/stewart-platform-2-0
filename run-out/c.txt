@@ -1,0 +1,82 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== sure carry (34 s)
+load   60 roll  113 hold 0.6: max out  60.0 past 100.9 mm | tilt at let-go  -14.9 deg, most after 16.7 | speed after 0.3 s  351 most  363 | r at 4 s  8.9
+load   60 roll   60 hold 0.6: max out  60.9 past 106.1 mm | tilt at let-go  -14.7 deg, most after 17.5 | speed after 0.3 s  359 most  372 | r at 4 s  6.4
+load   60 roll    4 hold 0.6: max out  54.1 past  77.7 mm | tilt at let-go  -12.7 deg, most after 15.2 | speed after 0.3 s  311 most  316 | r at 4 s 10.4
+load    0 roll  113 hold 0.6: max out  60.0 past 115.5 mm | tilt at let-go  -14.9 deg, most after 17.9 | speed after 0.3 s  369 most  385 | r at 4 s  6.8
+load    0 roll   60 hold 0.6: max out  70.6 past 129.1 mm | tilt at let-go  -14.9 deg, most after 18.6 | speed after 0.3 s  385 most  423 | r at 4 s  6.2
+load    0 roll    4 hold 0.6: max out 131.4 past 144.3 mm | tilt at let-go  -14.9 deg, most after 19.2 | speed after 0.3 s  402 most  522 | r at 4 s  9.1
+load  -60 roll  113 hold 0.6: max out  60.0 past 131.0 mm | tilt at let-go  -14.9 deg, most after 18.6 | speed after 0.3 s  387 most  407 | r at 4 s  8.1
+load  -60 roll   60 hold 0.6: max out  98.6 past 145.4 mm | tilt at let-go  -14.9 deg, most after 19.0 | speed after 0.3 s  403 most  482 | r at 4 s  3.5
+load  -60 roll    4 hold 0.6: max out  69.0 past 119.8 mm | tilt at let-go  -13.7 deg, most after 18.7 | speed after 0.3 s  381 most  408 | r at 4 s  4.8
+== sure hold (170 s)
+hold@dwell=0.1 tennis  0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.1/1.6 rmax 60/60 rest 2.6/4.6/5 swing 0.01/0.0 | level off: before 0.37/0.9, at 2.04/2.7, most 2.04/2.7, end 1.4
+hold@dwell=0.1 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.1/2.1 rmax 60/60 rest 4.2/7.7/9 swing 0.01/0.2 | level off: before 0.42/1.5, at 2.09/3.1, most 2.12/3.1, end 1.4
+hold@dwell=0.1 golf    0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.9/5.5 rmax 60/60 rest 3.6/4.3/5 swing 2.95/3.7 | level off: before 0.13/0.4, at 1.77/2.1, most 1.77/2.2, end 0.9
+hold@dwell=0.1 golf    1.5 new  n 30 runs with a hit  0 (0) out  0 never back  1 back 0.9/5.0 rmax 60/60 rest 4.2/5.0/6 swing 3.11/3.9 | level off: before 0.29/0.5, at 1.84/2.3, most 1.87/2.3, end 1.1
+hold@dwell=0.3 tennis  0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.1/1.5 rmax 60/60 rest 3.1/4.8/7 swing 0.01/0.0 | level off: before 0.37/0.9, at 2.04/2.7, most 2.04/2.7, end 1.4
+hold@dwell=0.3 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  1 back 1.1/1.3 rmax 60/60 rest 4.0/6.3/16 swing 0.01/0.0 | level off: before 0.42/1.5, at 2.12/3.1, most 2.12/3.1, end 1.
+hold@dwell=0.3 golf    0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.9/5.6 rmax 60/60 rest 3.7/4.8/6 swing 3.25/3.9 | level off: before 0.13/0.4, at 1.77/2.2, most 1.77/2.2, end 0.9
+hold@dwell=0.3 golf    1.5 new  n 30 runs with a hit  0 (0) out  0 never back  1 back 1.0/6.0 rmax 60/60 rest 4.1/4.5/6 swing 2.99/3.6 | level off: before 0.29/0.5, at 1.87/2.3, most 1.87/2.3, end 0.9
+hold@dwell=0.6 tennis  0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.1/1.5 rmax 60/60 rest 3.0/5.7/10 swing 0.01/0.0 | level off: before 0.37/0.9, at 2.04/2.7, most 2.04/2.7, end 1.
+hold@dwell=0.6 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.1/1.5 rmax 60/60 rest 4.2/5.8/8 swing 0.01/0.0 | level off: before 0.42/1.5, at 2.12/3.1, most 2.12/3.1, end 1.4
+hold@dwell=0.6 golf    0.5 new  n 30 runs with a hit  0 (0) out  0 never back  1 back 0.9/4.6 rmax 60/60 rest 3.6/4.9/5 swing 3.02/4.0 | level off: before 0.13/0.4, at 1.77/2.2, most 1.77/2.2, end 0.8
+hold@dwell=0.6 golf    1.5 new  n 30 runs with a hit  0 (0) out  0 never back  2 back 0.9/5.5 rmax 60/60 rest 4.0/5.3/6 swing 3.20/3.7 | level off: before 0.29/0.5, at 1.87/2.3, most 1.87/2.3, end 0.9
+hold@dwell=1.5 tennis  0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.2/1.5 rmax 60/60 rest 3.6/5.7/9 swing 0.01/0.0 | level off: before 0.37/0.9, at 2.04/2.7, most 2.04/2.7, end 1.4
+hold@dwell=1.5 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.0/1.6 rmax 60/60 rest 3.8/5.7/7 swing 0.01/0.0 | level off: before 0.42/1.5, at 2.12/3.1, most 2.12/3.1, end 1.4
+hold@dwell=1.5 golf    0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.0/5.7 rmax 60/60 rest 4.0/4.9/5 swing 3.29/3.7 | level off: before 0.13/0.4, at 1.77/2.2, most 1.77/2.2, end 0.8
+hold@dwell=1.5 golf    1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.9/5.9 rmax 60/60 rest 4.1/4.9/5 swing 3.14/3.9 | level off: before 0.29/0.5, at 1.87/2.3, most 1.87/2.3, end 0.9
+== faint carry (204 s)
+load   60 roll  113 hold 0.6: max out  60.0 past  92.2 mm | tilt at let-go  -14.6 deg, most after 16.1 | speed after 0.3 s  339 most  349 | r at 4 s  6.6
+load   60 roll   60 hold 0.6: max out  60.0 past 104.6 mm | tilt at let-go  -14.6 deg, most after 17.3 | speed after 0.3 s  355 most  368 | r at 4 s  0.6
+load   60 roll    4 hold 0.6: max out  56.7 past  63.4 mm | tilt at let-go  -12.1 deg, most after 13.5 | speed after 0.3 s  293 most  296 | r at 4 s  0.2
+load    0 roll  113 hold 0.6: max out  60.0 past 106.3 mm | tilt at let-go  -14.6 deg, most after 17.5 | speed after 0.3 s  358 most  371 | r at 4 s  9.1
+load    0 roll   60 hold 0.6: max out  62.2 past 119.4 mm | tilt at let-go  -14.6 deg, most after 18.3 | speed after 0.3 s  374 most  397 | r at 4 s  1.0
+load    0 roll    4 hold 0.6: max out  56.5 past  86.5 mm | tilt at let-go  -12.6 deg, most after 16.6 | speed after 0.3 s  327 most  335 | r at 4 s  1.3
+load  -60 roll  113 hold 0.6: max out  60.0 past 121.2 mm | tilt at let-go  -14.6 deg, most after 18.4 | speed after 0.3 s  376 most  393 | r at 4 s  7.2
+load  -60 roll   60 hold 0.6: max out  57.1 past  97.4 mm | tilt at let-go  -13.1 deg, most after 17.4 | speed after 0.3 s  342 most  352 | r at 4 s  6.4
+load  -60 roll    4 hold 0.6: max out  62.4 past  93.8 mm | tilt at let-go  -12.6 deg, most after 17.5 | speed after 0.3 s  344 most  355 | r at 4 s  0.5
+== faint hold (333 s)
+hold@dwell=0.1 tennis  0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.3/1.5 rmax 60/89 rest 2.7/7.4/8 swing 0.00/0.0 | level off: before 0.40/1.1, at 2.00/2.6, most 2.04/2.7, end 1.1
+hold@dwell=0.1 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.2/1.7 rmax 60/95 rest 3.8/6.5/8 swing 0.00/0.0 | level off: before 0.35/1.3, at 1.99/3.3, most 2.02/3.4, end 1.1
+hold@dwell=0.1 golf    0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.0/1.1 rmax 63/78 rest 1.3/1.8/4 swing 0.88/1.9 | level off: before 0.12/0.3, at 1.95/2.5, most 1.96/2.6, end 1.0
+hold@dwell=0.1 golf    1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.0/1.3 rmax 61/81 rest 2.3/2.7/6 swing 0.93/1.7 | level off: before 0.33/0.5, at 1.99/2.8, most 2.12/2.8, end 1.1
+hold@dwell=0.3 tennis  0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.2/1.5 rmax 60/87 rest 3.0/7.1/8 swing 0.00/0.0 | level off: before 0.40/1.1, at 2.04/2.7, most 2.04/2.7, end 1.2
+hold@dwell=0.3 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.2/1.7 rmax 60/73 rest 4.1/7.4/9 swing 0.00/0.0 | level off: before 0.35/1.3, at 2.02/3.4, most 2.02/3.4, end 1.3
+hold@dwell=0.3 golf    0.5 new  n 30 runs with a hit  2 (5) out  0 never back  0 back 1.1/3.2 rmax 60/122 rest 1.4/1.8/4 swing 0.92/2.0 | level off: before 0.12/0.3, at 1.96/2.7, most 1.96/2.7, end 1.
+hold@dwell=0.3 golf    1.5 new  n 30 runs with a hit  1 (2) out  0 never back  0 back 1.1/1.2 rmax 60/122 rest 2.4/4.3/8 swing 0.96/2.2 | level off: before 0.33/0.5, at 2.18/2.9, most 2.18/2.9, end 1.
+hold@dwell=0.6 tennis  0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.2/1.5 rmax 60/67 rest 4.2/7.7/9 swing 0.00/0.0 | level off: before 0.40/1.1, at 2.04/2.7, most 2.04/2.7, end 1.3
+hold@dwell=0.6 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.2/1.8 rmax 60/80 rest 4.5/6.5/9 swing 0.00/0.0 | level off: before 0.35/1.3, at 2.02/3.4, most 2.02/3.4, end 1.3
+hold@dwell=0.6 golf    0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.1/1.1 rmax 60/86 rest 1.6/3.4/4 swing 1.10/2.3 | level off: before 0.12/0.3, at 1.96/2.7, most 1.96/2.7, end 1.0
+hold@dwell=0.6 golf    1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.1/1.3 rmax 60/76 rest 2.7/3.6/5 swing 1.06/2.5 | level off: before 0.33/0.5, at 2.18/2.9, most 2.18/2.9, end 1.1
+hold@dwell=1.5 tennis  0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.3/1.7 rmax 60/62 rest 3.5/7.4/9 swing 0.00/0.0 | level off: before 0.40/1.1, at 2.04/2.7, most 2.04/2.7, end 1.3
+hold@dwell=1.5 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.2/1.5 rmax 60/74 rest 3.8/6.7/8 swing 0.00/0.0 | level off: before 0.35/1.3, at 2.02/3.4, most 2.02/3.4, end 1.3
+hold@dwell=1.5 golf    0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.1/1.1 rmax 60/80 rest 1.4/2.6/3 swing 1.03/1.9 | level off: before 0.12/0.3, at 1.96/2.7, most 1.96/2.7, end 1.0
+hold@dwell=1.5 golf    1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.1/4.5 rmax 60/78 rest 2.9/4.2/5 swing 1.09/2.2 | level off: before 0.33/0.5, at 2.18/2.9, most 2.18/2.9, end 1.1
+== drag carry (369 s)
+load   60 roll  113 hold 0.6: max out  60.0 past  50.7 mm | tilt at let-go  -12.4 deg, most after 12.4 | speed after 0.3 s  277 most  279 | r at 4 s  1.3
+load   60 roll   60 hold 0.6: max out  60.0 past  60.7 mm | tilt at let-go  -12.4 deg, most after 13.3 | speed after 0.3 s  293 most  297 | r at 4 s  0.3
+load   60 roll    4 hold 0.6: max out  56.8 past  63.4 mm | tilt at let-go  -12.1 deg, most after 13.5 | speed after 0.3 s  293 most  296 | r at 4 s  0.2
+load    0 roll  113 hold 0.6: max out  60.0 past  62.0 mm | tilt at let-go  -12.4 deg, most after 13.5 | speed after 0.3 s  295 most  299 | r at 4 s  1.8
+load    0 roll   60 hold 0.6: max out  60.0 past  66.5 mm | tilt at let-go  -12.4 deg, most after 14.5 | speed after 0.3 s  303 most  307 | r at 4 s  0.3
+load    0 roll    4 hold 0.6: max out  56.5 past  76.8 mm | tilt at let-go  -12.2 deg, most after 15.8 | speed after 0.3 s  313 most  319 | r at 4 s  0.0
+load  -60 roll  113 hold 0.6: max out  60.0 past  67.9 mm | tilt at let-go  -12.4 deg, most after 14.7 | speed after 0.3 s  305 most  310 | r at 4 s  1.8
+load  -60 roll   60 hold 0.6: max out  57.1 past  77.9 mm | tilt at let-go  -12.2 deg, most after 16.0 | speed after 0.3 s  316 most  321 | r at 4 s  0.1
+load  -60 roll    4 hold 0.6: max out  62.4 past  92.7 mm | tilt at let-go  -12.6 deg, most after 17.5 | speed after 0.3 s  343 most  353 | r at 4 s  0.4
+== drag hold (496 s)
+hold@dwell=0.1 tennis  0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.2/1.6 rmax 61/94 rest 2.9/7.8/9 swing 0.00/0.0 | level off: before 0.38/1.1, at 2.15/2.7, most 2.23/2.7, end 1.1
+hold@dwell=0.1 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.3/1.7 rmax 60/106 rest 3.3/6.5/9 swing 0.00/0.0 | level off: before 0.40/1.3, at 2.06/3.3, most 2.17/3.4, end 1.
+hold@dwell=0.1 golf    0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.0/1.4 rmax 65/80 rest 0.7/2.5/4 swing 0.05/1.7 | level off: before 0.11/0.3, at 1.95/2.5, most 2.04/2.6, end 1.0
+hold@dwell=0.1 golf    1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.0/1.3 rmax 61/81 rest 2.0/2.9/4 swing 0.05/1.6 | level off: before 0.34/0.5, at 1.94/2.8, most 2.02/2.9, end 1.1
+hold@dwell=0.3 tennis  0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.3/1.6 rmax 60/84 rest 4.3/8.1/9 swing 0.00/0.0 | level off: before 0.38/1.1, at 2.23/2.7, most 2.23/2.7, end 1.2
+hold@dwell=0.3 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  1 back 1.2/1.6 rmax 60/60 rest 3.8/7.6/10 swing 0.00/0.0 | level off: before 0.40/1.3, at 2.17/3.5, most 2.17/3.5, end 1.
+hold@dwell=0.3 golf    0.5 new  n 30 runs with a hit  8 (27) out  0 never back  0 back 1.1/3.6 rmax 61/122 rest 1.1/2.7/4 swing 0.85/2.3 | level off: before 0.11/0.3, at 2.04/2.6, most 2.03/2.6, end 0
+hold@dwell=0.3 golf    1.5 new  n 30 runs with a hit  7 (22) out  0 never back  1 back 1.1/3.9 rmax 60/122 rest 2.4/3.7/23 swing 0.70/1.9 | level off: before 0.34/0.5, at 2.07/3.0, most 2.07/3.0, end 
+hold@dwell=0.6 tennis  0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.3/1.7 rmax 60/60 rest 3.7/7.7/9 swing 0.00/0.0 | level off: before 0.38/1.1, at 2.23/2.7, most 2.23/2.7, end 1.3
+hold@dwell=0.6 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.2/1.7 rmax 60/60 rest 4.2/7.9/9 swing 0.00/0.0 | level off: before 0.40/1.3, at 2.17/3.5, most 2.17/3.5, end 1.2
+hold@dwell=0.6 golf    0.5 new  n 30 runs with a hit  1 (1) out  0 never back  0 back 1.1/1.2 rmax 60/121 rest 1.4/3.0/4 swing 0.87/2.1 | level off: before 0.11/0.3, at 2.03/2.6, most 2.03/2.7, end 0.
+hold@dwell=0.6 golf    1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.1/1.7 rmax 60/91 rest 2.7/4.8/6 swing 1.04/1.9 | level off: before 0.34/0.5, at 2.07/3.0, most 2.07/3.0, end 1.0
+hold@dwell=1.5 tennis  0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.2/1.7 rmax 60/60 rest 4.1/8.2/9 swing 0.00/0.0 | level off: before 0.38/1.1, at 2.23/2.7, most 2.23/2.7, end 1.4
+hold@dwell=1.5 tennis  1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.2/1.7 rmax 60/60 rest 3.7/7.9/9 swing 0.00/0.0 | level off: before 0.40/1.3, at 2.17/3.5, most 2.17/3.5, end 1.3
+hold@dwell=1.5 golf    0.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.1/1.1 rmax 60/84 rest 1.3/2.9/5 swing 1.08/1.9 | level off: before 0.11/0.3, at 2.03/2.7, most 2.03/2.7, end 1.0
+hold@dwell=1.5 golf    1.5 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 1.1/3.4 rmax 60/86 rest 3.0/4.8/5 swing 1.14/2.4 | level off: before 0.34/0.5, at 2.07/3.0, most 2.07/3.0, end 1.1
