@@ -47,7 +47,7 @@ from hw.camera import Camera
 from control.estimator import HISTORY, KFSpec
 from kin.crank import DEG
 from plant.plant import Plant
-from hw.camera import CameraSpec
+from hw.camera import CameraSpec, ball_stream
 from plant.sensor import Sensor
 
 
@@ -55,7 +55,7 @@ from plant.sensor import Sensor
 class Trial:
     plant: Plant
     policy: Policy
-    camera: CameraSpec = field(default_factory=CameraSpec)
+    camera: CameraSpec = field(default_factory=ball_stream)
     kf: KFSpec = field(default_factory=KFSpec)
     lag: float = 0.0  # s, setpoint -> pose the estimator assumes
     seed: int = 0

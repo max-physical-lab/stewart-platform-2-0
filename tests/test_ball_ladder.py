@@ -15,6 +15,7 @@ import pytest
 from bench.card import __main__ as card
 from control.balltests import program
 from evals import balltests as bt
+from hw.ball import BALLS
 
 
 def verdict(test: str, seed: int, how: str) -> dict[str, Any]:
@@ -118,7 +119,13 @@ def test_each_balls_ladder_is_told_apart_and_a_failure_names_the_ball_the_host_d
 
 
 @pytest.mark.parametrize(
-    "words, balls", [("", ["tennis", "rand:0"]), ("--truth rand", ["rand:0"]), ("--truth tennis", ["tennis"])]
+    "words, balls",
+    [
+        ("", ["tennis:draw=0", "rand:0"]),
+        ("--truth rand", ["rand:0"]),
+        ("--truth tennis", ["tennis:draw=0"]),
+        ("--truth golf", ["golf"]),
+    ],
 )
 def test_a_simulated_ladder_is_climbed_with_the_hosts_ball_and_with_unknown_ones(
     monkeypatch, capsys, tmp_path, words, balls
@@ -285,3 +292,24 @@ def test_the_scorecards_record_of_a_push_run_has_the_centre_as_the_target_from_e
 
 def test_a_simulated_run_draws_its_level_error_and_camera_from_its_seed():
     assert bt.draw(3) == bt.draw(3) and bt.draw(3) != bt.draw(4) and bt.draw(3) != bt.draw(3, 1)
+
+
+def test_a_simulated_run_is_given_the_ball_the_camera_and_the_lean_measured_on_real(monkeypatch):
+    """With an even ball, a noisier camera and a machine that leant any way, main's law passed 20 of 20 runs in the simulator and 9 of 20 on REAL."""
+    given: list[dict[str, Any]] = []
+
+    def run(case, ball, **kw):
+        given.append({"ball": ball, "level": case["level"], **kw})
+        raise StopIteration  # (what it was given is all that is asked)
+
+    monkeypatch.setattr(bt, "run", run)
+    sim = bt.Machine("tennis", "tennis", "", "", {})
+    for seed in range(20):
+        with pytest.raises(StopIteration):
+            sim.run("G1", 0, seed)
+    balls = [g["truth"] for g in given]
+    assert all(0.5 <= np.degrees(np.arctan(b.relief)) <= 0.8 and b.steep == BALLS["tennis"].steep > 0 for b in balls)
+    assert len({b.relief_seed for b in balls}) == len({b.steep_share for b in balls}) == 20
+    assert all(1.1 <= g["level"][0] <= 2.1 and -0.9 <= g["level"][1] <= 0.6 for g in given)
+    assert all(0.024 <= g["camera"].latency <= 0.026 and 0.013 <= 0.33 * g["camera"].noise_px <= 0.05 for g in given)
+    assert len({(*g["level"], g["camera"].latency, g["camera"].noise_px) for g in given}) == 20

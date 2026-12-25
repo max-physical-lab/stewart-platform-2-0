@@ -77,7 +77,7 @@ class BallWorld:
         )
         self.hits = np.zeros(rolling.NH)  # no impact (plant/impact.py), off the plate (plant/rolling.py)
         self.hits[:4] = ball.contact_w if ball else CONTACT_W, 0.0, np.inf, 1.0  # compiled with the parts in
-        self.consts = np.zeros(rolling.NB), np.zeros(7, np.int64)
+        self.consts = np.zeros(rolling.RELIEF), np.zeros(7, np.int64)
         px = np.flatnonzero(m.geom_contype & PARTS)  # the proxies and the table (add_world)
         bodies = np.unique(m.geom_bodyid[px])
         other = m.geom_contype & ~PARTS  # each body's bits but the ball's: its proxies' DYN, its other geoms'
@@ -110,8 +110,7 @@ class BallWorld:
                     b.ex,
                     b.k,
                     *m.body_ipos[plate],
-                    b.breakaway / b.radius,
-                    b.roll / b.radius,
+                    *rolling.constants(b),
                 ]
             ),
             np.array(

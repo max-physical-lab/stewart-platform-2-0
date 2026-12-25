@@ -39,7 +39,7 @@ STILL_S = (
 )
 NUDGE_MM = 6.0  # mm the plate goes sideways and back; MOVED_PX is about 2 mm at the plate
 NUDGE_S = (
-    1.0  # s: peak 144 mm/s², a lean of 0.85°, under every ball's breakaway (hw/ballsample.py: 1.5° at least): it rides
+    1.0  # s: peak 144 mm/s², a lean of 0.85°, under every ball's breakaway (hw/ballsample.py: 1.0° at least): it rides
 )
 
 Sighting = tuple[float, float, float]  # (exposure s, x mm, y mm)

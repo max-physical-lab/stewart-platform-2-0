@@ -54,7 +54,7 @@ from host.session.modes import END_S
 from evals.perturb import Perturb, apply_plant, draw_magnets, host_camera, plant_kwargs, tilt_cap, truth_ball
 from plant.apart import Apart, Touching
 from plant.plant import Plant
-from hw.camera import CameraSpec
+from hw.camera import CameraSpec, ball_stream
 from hw.drop import DWELL, LANDED_MM, SETTLE_MM, drop_case  # noqa: F401 (drop_case: evals/montecarlo.py imports it from here)
 from plant.whatif import set_j0
 
@@ -242,7 +242,7 @@ def _run(
     cone = tilt_cap(p, nominal)  # certified at home, per ball: the law's tilt limit
     if cone is None:
         raise ValueError(f"{ball}: no certified Balance cone (npm run space)")
-    camera = replace(CameraSpec() if camera is None else camera, stamp=pt.stamp_ms * 1e-3)
+    camera = replace(ball_stream() if camera is None else camera, stamp=pt.stamp_ms * 1e-3)
     tau = lag(ball, servo, j0)
     law = Balancer(nominal.k, pivot(p), cone, control, lag=tau) if policy is None else policy(nominal, p, control, cone)
     trial = Trial(
