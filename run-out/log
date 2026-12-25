@@ -1,0 +1,2 @@
+    heavy: float = 0.0  # mm/s², σ per axis of a heavy side's pull: the sampled balls' pull rms (hw/ballsample.py heavy 0-0.6 mm over r 20-34 mm: 76 rms, 174 at most; a component may carry the whole pull)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
