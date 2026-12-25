@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    p1
+    nothing looked at again before the start is sent
+    FAILED tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[balance]
+    FAILED tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[move]
+    FAILED tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[script]
+    FAILED tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[stream]
+    FAILED tests/test_real_stop_epoch.py::test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[balance-while the daemon is made ready]
+    FAILED tests/test_real_stop_epoch.py::test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[move-while the daemon is made ready]
+CAUGHT
+    p2
+    a start goes while a Stop is admitted and not yet run
+    FAILED tests/test_stop_rests.py::test_no_motion_is_told_once_a_stop_is_admitted[a move]
+    FAILED tests/test_stop_rests.py::test_no_motion_is_told_once_a_stop_is_admitted[a stream]
+SURVIVED  p3  a stream's target goes while a Stop is admitted and not yet run
+CAUGHT
+    p6
+    the daemon's answer to a start is not waited for
+    FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_trajectory-sent2-refused]
+    FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_trajectory-sent2-unanswered]
+    FAILED tests/test_rtrun_traj_refused.py::test_a_stream_names_the_cone_it_is_certified_for_once_and_one_without_names_none
+    FAILED tests/test_move_save_window.py::test_a_move_the_daemon_refuses_is_told_to_its_page_with_its_job_and_no_job_is_left_running[start_trajectory-ended-dropped]
+missed: ['p3']
