@@ -1,0 +1,23 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+................F..............................                          [100%]
+=================================== FAILURES ===================================
+___________ test_power_rows_are_listed_newest_first_beside_the_jobs ____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-52/test_power_rows_are_listed_new0')
+
+    def test_power_rows_are_listed_newest_first_beside_the_jobs(tmp_path):
+        """#2046: Enable, Release, Clear and Reboot leave a row (action, who, answer) that `job --list` shows."""
+        j = jobs.Journal(tmp_path / "jobs.jsonl")
+        j.power("enable", BY, "ok")
+        j.power("release", {"page": None, "role": "host", "who": "recalibrate"}, "enable: not while on")
+        listed = j.recent(10)
+>       assert [r["action"] for r in listed["power"]] == ["release", "enable"]
+E       AssertionError: assert ['enable', 'release'] == ['release', 'enable']
+E         
+E         At index 0 diff: 'enable' != 'release'
+E         Use -v to get more diff
+
+tests/test_move_jobs.py:309: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_move_jobs.py::test_power_rows_are_listed_newest_first_beside_the_jobs
+1 failed, 46 passed in 2.27s
