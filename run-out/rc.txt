@@ -1,0 +1,6 @@
+diag_eats --n 24 --seed 53: rc 0
+origin_cut --n 12 --seed 54: rc 0
+zero_write --n 3 --seed 52: rc 0
+stale_on --n 40 --seed 56: rc 0
+kill_at_enable --n 40 --seed 51: rc 0
+owed_stop --n 20 --seed 55: rc 0

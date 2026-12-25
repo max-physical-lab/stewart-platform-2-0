@@ -1,0 +1,73 @@
+on serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (2 telemetry frames were dropped for it)
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down

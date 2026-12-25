@@ -1,0 +1,54 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T04:21:02.135+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 6 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 12 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 18 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 24 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 30 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 41 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 47 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 53 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 59 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 65 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 71 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 77 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 83 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 89 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 95 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 101 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 107 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 113 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (connect): found On at connect: startup stop written, no reply: no REPLY for seq 119 within 0.5 s
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_failed (operator): written, no reply: reply timeout
+sp2-daemon: stop_failed (operator): written, no reply: reply timeout
+sp2-daemon: stop_failed (operator): written, no reply: reply timeout
+sp2-daemon: stop_failed (operator): written, no reply: reply timeout
+sp2-daemon: stop_failed (operator): written, no reply: reply timeout
+sp2-daemon: stop_failed (operator): written, no reply: reply timeout
+sp2-daemon: stop_failed (operator): written, no reply: reply timeout
+sp2-daemon: stop_failed (operator): written, no reply: reply timeout
+sp2-daemon: stop_failed (operator): written, no reply: reply timeout
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (35 telemetry frames were dropped for it)

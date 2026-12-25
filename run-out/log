@@ -1,0 +1,29 @@
+diag_eats --n 24 --seed 53: rc 0
+origin_cut --n 12 --seed 54: rc 0
+zero_write --n 3 --seed 52: rc 0
+stale_on --n 40 --seed 56: rc 0
+kill_at_enable --n 40 --seed 51: rc 0
+owed_stop --n 20 --seed 55: rc 0
+# diag_eats n=24 seed=53: open, board stopped, off after 0.007552088998636464 s
+# diag_eats later, zero not added: n=24 {('enable', 'heard and told'): 4, ('release', 'heard and told'): 4, ('origin', 'heard and told'): 4, ('fan', 'heard and told'): 4, ('reboot', 'heard and told'): 4, ('stop', 'heard and told'): 4}
+# diag_eats later, zero added: n=24 {('enable', 'heard and told'): 4, ('release', 'heard and told'): 4, ('origin', 'heard and told'): 4, ('fan', 'heard and told'): 4, ('reboot', 'heard and told'): 4, ('stop', 'heard and told'): 4}
+# diag_eats before, zero not added: n=24 {('enable', 'heard and told'): 4, ('release', 'heard and told'): 4, ('origin', 'heard and told'): 4, ('fan', 'heard and told'): 4, ('reboot', 'heard and told'): 4, ('stop', 'heard and told'): 4}
+# diag_eats before, zero added: n=24 {('enable', 'heard and told'): 4, ('release', 'heard and told'): 4, ('origin', 'heard and told'): 4, ('fan', 'heard and told'): 4, ('reboot', 'heard and told'): 4, ('stop', 'heard and told'): 4}
+# diag_eats: 95 s, frames up 71695, down 10241
+# kill_at_enable n=40 seed=51: open, board stopped, off after 0.008060220001425478 s
+# kill_at_enable natural: {'stopped': 40}; first STATUS {'enabling': 39, 'None': 1}
+# kill_at_enable old: {'LEFT ON, NO STOP': 39, 'stopped': 1}; first STATUS {'off': 39, 'None': 1}
+# kill_at_enable fresh: {'stopped': 40}; first STATUS {'None': 40}
+# kill_at_enable: 163 s, frames up 127251, down 2125
+# origin_cut n=12 seed=54: open, board stopped, off after 0.007360626999798114 s
+# origin_cut done
+# origin_cut: 116 s, frames up 89521, down 6123
+# owed_stop n=20 seed=55: open, board stopped, off after 0.0075185019995842595 s
+# owed_stop as_kept: {'stopped': 20}; first STATUS {'[]': 19, "['on']": 1}
+# owed_stop old_off: {'STOP LOST, STILL ON': 17, 'stopped': 3}; first STATUS {"['off']": 20}
+# owed_stop: 68 s, frames up 52912, down 10477
+# stale_on n=40 seed=56: open, board stopped, off after 0.007553268000265234 s
+# stale_on old kept True: n=40 back 40 lost to up ms median 265.86 max 2770.27; with a refused startup stop 40
+# stale_on old kept False: n=40 back 40 lost to up ms median 2.3200000000000003 max 6.31; with a refused startup stop 0
+# stale_on: 44 s, frames up 33820, down 10016
+# zero_write done

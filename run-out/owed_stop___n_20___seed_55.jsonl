@@ -1,0 +1,44 @@
+# owed_stop n=20 seed=55: open, board stopped, off after 0.0075185019995842595 s
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-3.4], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-4.56], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-4.16], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-4.33], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-3.31], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": ["on"], "stop_reached_ms_after_up": [-4.05], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-5.61], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-3.36], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-4.78], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-4.13], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-3.98], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-3.83], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-3.07], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-4.32], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-4.44], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-4.04], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-5.91], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-4.7], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-4.58], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-2.79], "end": ["stopped", "stopped"], "verdict": "stopped"}
+# owed_stop as_kept: {'stopped': 20}; first STATUS {'[]': 19, "['on']": 1}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [0.34], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [0.02], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [0.05], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+# owed_stop old_off: {'STOP LOST, STILL ON': 17, 'stopped': 3}; first STATUS {"['off']": 20}
+# owed_stop: 68 s, frames up 52912, down 10477
