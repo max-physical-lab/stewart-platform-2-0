@@ -625,3 +625,7 @@ ck-m10-a cmd clock-m10 ckm10a sh tools/test-one.sh tests/test_rtclient_telemetry
 ck-m11-a cmd clock-m11 ckm11a sh tools/test-one.sh tests/test_cal_sync.py
 ck-m12-a cmd clock-m12 ckm12a sh tools/test-one.sh tests/test_cal_sync.py
 rc-f-lint7 cmd records rc-f-lint7 npm run lint
+s16a cmd cloud/stop16 s16-a bash s16/run.sh S37 S48 S97
+s16b cmd cloud/stop16 s16-b bash s16/run.sh S54 S55 S56
+s16c cmd cloud/stop16 s16-c bash s16/run.sh S58 S59 S68
+s16d cmd cloud/stop16 s16-d bash s16/run.sh S85 S91 S92
