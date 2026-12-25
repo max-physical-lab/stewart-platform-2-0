@@ -1,0 +1,2430 @@
+diff --git b/tests/stopbench.py a/tests/stopbench.py
+deleted file mode 100644
+index eb3ba21da..000000000
+--- b/tests/stopbench.py
++++ /dev/null
+@@ -1,519 +0,0 @@
+-"""A served machine with only its edges stood in for, and a Stop at any moment of a command's way through it.
+-
+-Real: the hub's command path (`RealLive.command`, its queue, `realcmd.run`, the handler), the session, the runner, the machine client and the calibration
+-file. Stood in for: sp2-daemon (`Daemon` keeps every word it hears and answers as the board would), the certify worker, the camera's stills, the collision
+-wall and the plant. The time is the test's: a wait of the product runs the runner's step."""
+-
+-from __future__ import annotations
+-
+-import contextlib
+-import json
+-import math
+-import sys
+-import threading
+-import time
+-from pathlib import Path
+-from types import SimpleNamespace
+-from typing import Any, cast
+-
+-import numpy as np
+-
+-from core import durable, paths
+-from core.rig import rig_of
+-from host.base.eventlog import EventLog
+-from host.calrun import zerocheck
+-from host.camera.visioncal import VisionCal
+-from host.link import wire
+-from host.link.calmodel import Calib
+-from host.rtclient.conn import RtRpcRefused
+-from host.rtclient.env import Binary
+-from host.rtclient.machine import RtMachine
+-from host.rtclient.protocol import FLAG_CLEARABLE, FLAG_LINK_UP, FLAG_TRIM_FROZEN, TapeSample, Telemetry
+-from host.safety import certify
+-from host.served import realhold, realscripts, realsession, recalibrate
+-from host.served.reallive import RealLive
+-from host.served.rtrun import RtRunner
+-from host.session.host import Hold
+-from host.session.machsel import MachineSpec
+-from kin.crank import CrankIK
+-from space.scene import home_pose
+-from tests.livestub import LeaseStub
+-from tests.manualclock import ManualClock
+-from tests.waiting import holds_within, wait_until
+-
+-PAGE, OTHER = 1, 2  # the page whose command is under test, and the page that presses Stop
+-# How a Stop comes: the power Stop, the same taken in but run only after the command and its jobs are over (its thread waits for a processor, or for the
+-# Stop ahead of it), and the Stop of a script, which sends the board nothing of its own.
+-STOPS = {
+-    "stop": {"type": "power", "action": "stop"},
+-    "stop, run late": {"type": "power", "action": "stop"},
+-    "stopScript": {"type": "stopScript"},
+-}
+-HOME = np.asarray(home_pose(), float)
+-CRANKS = tuple(map(float, CrankIK(rig_of()).solve(HOME)))
+-HOST = str(Path(realhold.__file__).parents[1]) + "/"
+-# What a calibration says (its revs and journal change with a write that is undone too).
+-KEPT = ("zero", "turns", "current_ma", "legmap", "sign")
+-LAST = "behind a start's last check"  # (a moment: what goes in with its mode is put in, and the daemon is told)
+-# The last check of the Stop count is behind a word that the machine's client is sending here (a slow read between that check and the call is not: #242).
+-SENDING = {f.__code__ for f in (RtMachine.power, RtMachine.motor_power, RtMachine.origin)}
+-
+-
+-def acting(cmd: str, p: dict) -> str | None:
+-    """What a word to the daemon does, when it energizes or moves the machine."""
+-    if cmd == "power" and p["action"] in ("enable", "clear", "reboot"):
+-        return f"power {p['action']}"
+-    if cmd == "mpwr" and p["level"] == wire.MPWR_ON:
+-        return "power motor on"
+-    return {"start_trajectory": "a path", "start_recovery": "a path", "pose": "a pose"}.get(cmd)
+-
+-
+-def moves(did: str | None) -> bool:
+-    return did in ("a path", "a pose")
+-
+-
+-class Daemon:
+-    """sp2-daemon as the hub sees it: each word it took, in order, and the telemetry a board in that state sends. It takes no motion unless the drives are
+-    on (rtcore rt_loop.rs `driving_allowed`); a motion thaws the trim and a Stop freezes it (sp2-core engine/trim.rs). A Stop is seen in the telemetry only
+-    once the command under test is over: the hub may not lean on that."""
+-
+-    connected, rx_error = True, None
+-
+-    def __init__(self, bench: Bench, calib: Calib, state: str) -> None:
+-        self.bench, self.state, self.supply = bench, state, True
+-        self.words: list[tuple[str, dict]] = []
+-        self.turns, self.frozen, self.ticks = list(calib.turns), False, 0
+-
+-    def rpc(self, cmd: str, params: dict | None = None, timeout_s: float = 0.0) -> str:
+-        p = params or {}
+-        self.bench.point(word=(cmd, p))  # (a Stop here reaches the board ahead of this word)
+-        if moves(acting(cmd, p)):
+-            if self.state != "on":
+-                raise RtRpcRefused(f"{cmd}: the drives are {self.state}")
+-            self.frozen = False
+-        self.words.append((cmd, p))
+-        if cmd in ("stop", "stop_confirm"):
+-            self.state = "stopped" if self.state in ("on", "stopped") else self.state
+-            self.frozen = True
+-        elif cmd == "power":
+-            self.state = "on" if p["action"] == "enable" else "off"
+-        elif cmd == "mpwr":
+-            self.supply = self.supply if p["level"] == wire.MPWR_QUERY else p["level"] == wire.MPWR_ON
+-            return f"on={'true' if self.supply else 'false'} ms=1 dwell_ms=0"
+-        elif cmd == "origin":
+-            self.turns = [k if k != wire.NO_TURN else self.turns[i] for i, k in enumerate(p["turns"])]
+-        elif cmd == "freeze_trim":
+-            self.frozen = True
+-        return "ok"
+-
+-    def begin_rpc(self, cmd: str, params: dict | None = None, timeout_s: float = 2.0) -> Any:
+-        try:
+-            said, refused = self.rpc(cmd, params), None
+-        except RtRpcRefused as e:
+-            said, refused = "", e
+-
+-        def wait() -> str:
+-            if refused is not None:
+-                raise refused
+-            return said
+-
+-        deadline = time.monotonic() + timeout_s
+-        return SimpleNamespace(wait=wait, answered=lambda: wait() == said, cancel=lambda: None, deadline=deadline)
+-
+-    def load_trajectory(self, traj_id: int, dt: float, poses: Any, **_: Any) -> None:
+-        self.rpc("load_trajectory")
+-
+-    def send_pose_target(self, pose: Any, ttl_s: float) -> None:
+-        with contextlib.suppress(RtRpcRefused):  # (a target is sent without an answer)
+-            self.rpc("pose")
+-
+-    def latest_telemetry(self) -> Telemetry:
+-        self.bench.point()
+-        now, flags = self.bench.clock.now(), FLAG_LINK_UP | FLAG_TRIM_FROZEN * self.frozen
+-        state = "on" if self.state == "stopped" and self.bench.armed else self.state
+-        drives = ("on" if state in ("on", "stopped") else "off",) * 6
+-        if state == "fault":
+-            flags |= FLAG_CLEARABLE
+-        q = CRANKS
+-        return Telemetry(
+-            t_s=now, state=state, board_state=state, mode_kind="Hold", qok=wire.QOK_ALL, flags=flags, drives=drives, pose=tuple(HOME), q_cmd=q,
+-            q_read=q, theta_s=now, jitter_p50_ms=0.0, jitter_p99_ms=0.0, jitter_max_ms=0.0, ticks=self.ticks, overruns=0, trips=0,
+-            cfg=self.bench.crc(), t_read=(now,) * 6, board_now_s=now, board_off_s=0.0, link_s=now, relabels=(0,) * 6, fw=1,
+-        )  # fmt: skip
+-
+-
+-class _Machine(RtMachine):
+-    def __init__(self, bench: Bench, calib: Calib, log: EventLog) -> None:
+-        super().__init__(
+-            "/dev/null", calib, Binary("env", Path("sp2-daemon"), present=False), clock=bench.clock, log=log
+-        )
+-        self._client, self._link_lost, self._link_off = cast(Any, bench.daemon), None, 0.0
+-
+-
+-class _Runner(RtRunner):
+-    def turn(self, snap: Telemetry) -> None:
+-        """One turn of the runner's loop (host/served/rtrun.py `_loop`) on what the daemon says now."""
+-        self.on_telemetry(snap)
+-        self.on_tape(
+-            [TapeSample(snap.t_s, snap.q_cmd, snap.q_read, 0, 0, snap.qok, snap.t_read, snap.link_s, snap.pose)]
+-        )
+-        self.mirror_host()
+-        self.orders.step()
+-
+-
+-class _Time(ManualClock):
+-    """The product's waits run the hub's other loops: nothing else moves this time."""
+-
+-    def __init__(self, bench: Bench) -> None:
+-        self.bench = bench
+-        super().__init__()
+-
+-    def sleep(self, dt: float) -> None:
+-        super().sleep(dt)
+-        self.bench.step()
+-
+-
+-class _Lock:
+-    """The runner's lock; each time a thread takes it is a moment a Stop may come just before."""
+-
+-    def __init__(self, bench: Bench, inner: Any) -> None:
+-        self.bench, self.inner, self.held = bench, inner, threading.local()
+-        self.asking = 0  # threads that wait for it, or are about to take it
+-
+-    def depth(self) -> int:
+-        return getattr(self.held, "n", 0)
+-
+-    def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
+-        if self.depth() == 0:
+-            self.bench.point()
+-        self.asking += 1
+-        got = self.inner.acquire(blocking, timeout)
+-        self.asking -= 1
+-        self.held.n = self.depth() + bool(got)
+-        return got
+-
+-    def release(self) -> None:
+-        self.held.n = self.depth() - 1
+-        self.inner.release()
+-
+-    def __enter__(self) -> bool:
+-        return self.acquire()
+-
+-    def __exit__(self, *exc: object) -> None:
+-        self.release()
+-
+-
+-class _Plan(SimpleNamespace):
+-    def __call__(self, t: float) -> np.ndarray:
+-        return HOME.copy()
+-
+-
+-class Walks:
+-    """The certify worker: every way is certified, and it stands at home."""
+-
+-    def __init__(self, bench: Bench) -> None:
+-        self.bench = bench
+-
+-    def call(self, name: str, *args: Any, progress: Any = None) -> Any:
+-        def answer(limit: float = 0.0) -> Any:
+-            self.bench.point()
+-            if name == "script_check":
+-                return {"bad": None, "peak": 1.0, "cap": 200.0, "k": 1.0, "accel": 1.0}
+-            return _Plan(T=1.0, Tmin=1.0, binding="x", rate=lambda t: 0.0, start=HOME.copy(), end=HOME.copy())
+-
+-        return SimpleNamespace(answer=answer, cancel=lambda: None, done=lambda: True)
+-
+-    def cancel(self, f: Any) -> None:
+-        pass
+-
+-    def waiting(self, f: Any) -> None:
+-        return None
+-
+-
+-class Wall:
+-    """The collision wall: the stream targets it was given."""
+-
+-    def __init__(self, bench: Bench) -> None:
+-        self.bench, self.mode = bench, None
+-
+-    def anchor(self, pose: Any) -> None:
+-        pass
+-
+-    def feed(self, mode: Any, target: Any) -> None:
+-        self.mode = mode
+-        self.stream(target)
+-
+-    def stream(self, target: Any) -> None:
+-        if self.bench.live.session.host.mode is self.mode:
+-            self.bench.asked.append("a stream target")
+-
+-
+-class Seen(VisionCal):
+-    """The vision calibration of a camera that sees the plate at home, its encoders right to 0.1 degree."""
+-
+-    def one(self) -> dict:
+-        s, b = self.live.session, self.live.bench
+-        b.asked.append("a still")
+-        b.point()
+-        read = np.degrees(np.asarray(s.machine.status().q, float) + s.calib.zero_error)
+-        return {"at": time.time(), "t_exp": time.monotonic(), "ok": True, "trusted": True, "why": None, "rms_px": 0.1, "e_deg": [0.1] * 6, "read_deg": read.tolist(), "plate": HOME.tolist()}  # fmt: skip
+-
+-
+-class Bench:
+-    def __init__(self, monkeypatch: Any, calib: Calib, state: str = "on") -> None:
+-        self.mp = monkeypatch
+-        self.sites: list[tuple] = []  # the moments met, in order: each the product's own lines on the stack
+-        self.stop_at: tuple | None = None
+-        self.armed = False  # the command under test is under way
+-        self.pressing = self.stopped = False  # the Stop is being sent; it came
+-        self.how, self.mode, self.then = "stop", None, None  # which of STOPS; the mode, and what was kept, as it came
+-        self.asked: list[str] = []  # what went to the ball's target and to the stream's wall, and the camera's stills
+-        self.begun = 0, 0, 0  # how many words, asks and messages to the pages there were at the command
+-        self.revs = 0, 0  # the calibration file's rev at the command, and at the Stop
+-        self.since = 0, 0  # how many words and asks there were at the Stop (at the command, until one comes)
+-        self.sent = False  # the Stop came as a power word was on its way out
+-        self.passing = False  # it came as a motion's start, or a stream's next target, was on its way out
+-        self.whole = False  # the Stop came inside the command's own critical section
+-        self.go = threading.Event()  # a Stop that runs late may run
+-        self.go.set()
+-        self.late: list[str] = []  # the modes seen driving once the Stop was done, or that it was not done
+-        self.stepping, self.meeting = threading.RLock(), threading.Lock()
+-        self.said: list[dict] = []
+-        self.clock = _Time(self)
+-        self.daemon = Daemon(self, calib, state)
+-        log = EventLog(None, self.clock, raw=False)
+-        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+-        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+-        twin = SimpleNamespace(
+-            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+-        )
+-        monkeypatch.setattr(realsession, "RtRunner", _Runner)
+-        self.session = realsession.Session(_Machine(self, calib, log), calib, self.clock, log, twin=cast(Any, twin))
+-        self.lock = self.session.runner.lock = _Lock(self, self.session.runner.lock)
+-        with self.lock:
+-            self.session.runner.orders.hold(None)  # (as the runner's start does)
+-        install = self.session.runner.orders.install
+-        self.session.runner.orders.install = lambda ready, go_in: install(ready, lambda: (self.point(LAST), go_in())[1])
+-        lease = LeaseStub(holder=PAGE, clock=lambda: 0.0, last=0.0)
+-        self.live: Any = RealLive(
+-            self.session, MachineSpec("real", "/dev/null"), rig_of(), self.said.append, lease, 1.0
+-        )
+-        self.live.bench, self.live.wall = self, Wall(self)
+-        run = self.live.run_command
+-        self.live.run_command = lambda *a: (self.point("taken up"), run(*a))[1]
+-        self.live.vision = Seen(self.live, rig_of(), worker=SimpleNamespace(close=lambda: None))
+-        self.live.vision.stream = SimpleNamespace(
+-            ended=lambda: False, start=lambda: None, stop=lambda: True, tap=None, error=None, counts={}, reads=SimpleNamespace(error=None), tau=0.02, tau_sd=math.nan
+-        )  # fmt: skip
+-        self.live.vision.thread.start()
+-        self.session.machine.zeros_unverified = zerocheck.flags(
+-            json.loads(paths.calibration_path().read_text()).get("zeros")
+-        )
+-        monkeypatch.setattr(certify, "planner", lambda signature: Walks(self))
+-        monkeypatch.setattr(recalibrate, "POLL_S", 0.001)  # (it looks at the machine in real time)
+-        monkeypatch.setattr(realscripts, "VERDICTS", {})
+-        write = durable.replace_file
+-
+-        def written(path: Any, *a: Any, **k: Any) -> Any:
+-            """A durable write of the calibration file, with a moment behind it."""
+-            got = write(path, *a, **k)
+-            if Path(path) == paths.calibration_path():
+-                self.point()
+-            return got
+-
+-        monkeypatch.setattr(durable, "replace_file", written)
+-        start = threading.Thread.start
+-
+-        def begin(t: threading.Thread) -> None:
+-            self.point(begins=True)
+-            if self.pressing and not self.go.is_set():
+-                run = t.run
+-                t.run = lambda: (self.go.wait(), run())[1]
+-            start(t)
+-
+-        monkeypatch.setattr(threading.Thread, "start", begin)
+-        for _ in range(8):
+-            self.clock.sleep(0.02)
+-
+-    def crc(self) -> int:
+-        return self.session.machine.expect if hasattr(self, "session") else 0
+-
+-    def step(self) -> None:
+-        """One turn of the hub's other loops: the daemon's telemetry, the runner, the watchdog."""
+-        with self.stepping:
+-            self.daemon.ticks += 1
+-            self.session.runner.turn(self.daemon.latest_telemetry())
+-            if hasattr(self, "live"):
+-                realhold.watch(self.live)
+-                mode = self.session.host.mode
+-                new = mode is not self.mode and not self.whole
+-                if self.stopped and not isinstance(mode, Hold) and (new or not self.live.stops.pending()):
+-                    self.late.append(f"{mode.label} drives")
+-
+-    def close(self) -> None:
+-        self.live.vision.stop()
+-
+-    # the Stop
+-
+-    def point(self, name: str | None = None, word: tuple[str, dict] | None = None, begins: bool = False) -> None:
+-        """A moment at which a Stop may come (`word`: just ahead of this word to the daemon; `begins`: of a thread the loops start): it comes if this is the one
+-        asked for."""
+-        if not self.armed or self.stopped:
+-            return
+-        at, f, sent = [], sys._getframe(1), word is not None and "action" in word[1]
+-        passing = name == LAST or word is not None and moves(acting(*word))
+-        while name is None and f is not None and f.f_code is not Bench.step.__code__:
+-            if f.f_code.co_filename.startswith(HOST):
+-                at.append((f.f_code.co_filename.removeprefix(HOST), f.f_lineno))
+-            sent |= f.f_code in SENDING
+-            f = f.f_back
+-        if begins and f is None:
+-            return  # (outside the loops a thread is a pool's: whether one begins depends on what ran before)
+-        if f is not None and name is None and not begins and isinstance(self.session.host.mode, Hold):
+-            return  # (the loops: they do nothing of the command's until it has installed a mode)
+-        site = (name,) if name else tuple(at)
+-        with self.meeting:
+-            if not site or site in self.sites:
+-                return
+-            self.sites.append(site)
+-        if site == self.stop_at:
+-            self.sent, self.passing = sent, passing
+-            self.press()
+-
+-    def press(self) -> None:
+-        """A Stop from another page, done with as far as this thread lets it: its host side waits for the locks this thread holds."""
+-        self.mode, before = self.session.host.mode, len(self.daemon.words)
+-        self.stopped = True
+-        self.whole = self.lock.depth() > 0 or self.live.swap.locked()
+-        if self.how == "stop, run late":
+-            self.go.clear()
+-        self.pressing = True
+-        self.live.command(dict(STOPS[self.how]), OTHER)
+-        self.pressing = False
+-
+-        def far() -> bool:
+-            if self.how == "stop" and all(w[0] != "stop_confirm" for w in self.daemon.words[before:]):
+-                return False  # (the board is told first, whoever holds a lock)
+-            waits = self.whole and (self.lock.asking > 0 or self.live.swap.locked())
+-            return waits or not self.go.is_set() or not self.live.stops.pending()
+-
+-        # said, not raised: the product under test would answer the error itself
+-        if not holds_within(far, 5, interval=0.001):
+-            self.late.append("the Stop, not done in 5 s")
+-        self.since, self.then = (len(self.daemon.words), len(self.asked)), self.kept()
+-        self.revs = self.revs[0], self.rev()
+-
+-    # the command
+-
+-    def first(self, msg: dict) -> None:
+-        """A command before the one under test."""
+-        self.live.command(dict(msg), PAGE)
+-        self.live.run_queued()
+-        self.rest()
+-
+-    def send(self, msg: dict, stop_at: tuple | None = None, how: str = "stop") -> None:
+-        """The page's command, admitted, queued and run as the command thread runs it; `stop_at`: the moment a Stop comes, `how`: which of STOPS."""
+-        self.how = how
+-        self.stop_at, self.since, self.before = stop_at, (len(self.daemon.words), len(self.asked)), self.kept()
+-        self.begun, self.revs = (*self.since, len(self.said)), (self.rev(), self.rev())
+-        admit, put = self.live.stops.admit, self.live.inbox.put
+-
+-        def admitted(*a: Any) -> Any:
+-            self.live.stops.admit = admit
+-            why, self.armed = admit(*a), True
+-            self.point("admitted")
+-            return why
+-
+-        def stamped(page: Any, m: dict) -> Any:
+-            self.live.inbox.put = put
+-            self.point("stamped")
+-            return put(page, m)
+-
+-        self.live.stops.admit, self.live.inbox.put = admitted, stamped
+-        self.live.command(dict(msg), PAGE)
+-        self.point("queued")
+-        self.live.run_queued()
+-        self.rest()
+-
+-    def rest(self) -> None:
+-        """Until the jobs the command began, and the Stop, are over; then the loops' next steps."""
+-
+-        def over() -> bool:
+-            self.clock.sleep(0.02)
+-            parks = self.live.idle.worker
+-            if self.live.recal.running or self.live.vision.busy or (parks is not None and parks.is_alive()):
+-                return False
+-            self.go.set()
+-            return not self.live.stops.pending()
+-
+-        for armed in (self.armed, False):  # (first the loops' moments with whatever the command's last job has left)
+-            wait_until(over, 20, "the command's jobs end", interval=0.001)
+-            self.armed = armed
+-            for _ in range(3):
+-                self.clock.sleep(0.02)
+-
+-    # what it did
+-
+-    def kept(self) -> dict:
+-        """What a calibration write leaves: the file, the session's memory, the machine's client and the board."""
+-        f = paths.calibration_path()
+-        doc = json.loads(f.read_text()) if f.exists() else {}
+-        m, c, host = self.session.machine, self.session.calib, self.session.host
+-        runs = {p.name: p.read_text() for p in sorted(paths.state_dir().glob("runs/*.json"))}
+-        now = {k: doc.get(k) for k in KEPT} | {
+-            "session": [c.zero, c.turns, c.current_ma],
+-            "behind the file": [k for k, w in doc.get("host_writes", {}).items() if w["rev"] > c.rev],
+-            "host": host.cal,
+-            "runs": runs,
+-            "board": [m.expect, self.daemon.turns],
+-            "doubt": [m.zeros_unverified, m.turns_proven, doc.get("zeros")],
+-            "held": [m.hold_enable, doc.get("pending")],
+-        }
+-        return json.loads(json.dumps(now, default=str))
+-
+-    def rev(self) -> int:
+-        """The calibration file's rev: a write that is taken back moves it too."""
+-        return json.loads(paths.calibration_path().read_text())["rev"]
+-
+-    def acts(self, done: dict | None = None, again: bool = False) -> list[str]:
+-        """What moved, energized or wrote since the command was sent, or since the Stop. `done`: what the command keeps when no Stop comes; `again`: its
+-        power word may still go once it runs, with another Stop said behind it."""
+-        words, out = self.daemon.words[self.since[0] :], [*dict.fromkeys(self.late)]
+-        asked = self.asked[self.since[1] :]
+-        if self.stopped and "a still" in asked:
+-            asked.remove("a still")  # (a camera job ends with the still it is at)
+-        if not self.whole or not isinstance(self.session.host.mode, Hold):
+-            out += asked
+-        # one word that was on its way out as the Stop came may still go, if what ends it comes behind it: a power word's stop, a motion's hold (#2077)
+-        power, motion = ("stop",) if self.sent or again else (), ("hold", "stop") if self.passing else ()
+-        for i, (cmd, p) in enumerate(words):
+-            if (did := acting(cmd, p)) is None:
+-                continue
+-            if any(w[0] in (motion if moves(did) else power) for w in words[i:]):
+-                power = motion = ()
+-                continue
+-            out.append(did)
+-        frames = [sum(w[0] == "origin" for w in ws) for ws in (self.daemon.words[self.begun[0] : self.since[0]], words)]
+-        # an ORIGIN the Stop found done, or on its way out, is taken back by another
+-        if frames[1] > frames[0] + 2 * self.sent:
+-            out.append("an ORIGIN")
+-        if not isinstance(self.session.host.mode, Hold):
+-            out.append(f"the mode {self.session.host.mode.label}")
+-        refused = any(m["type"] == "refused" and m.get("to") == OTHER for m in self.said)
+-        if refused and (self.passing or not isinstance(self.mode, Hold | None)):
+-            out.append("a Stop refused while something drove")
+-        if self.live.vision.follow.on:
+-            out.append("Follow")
+-        if self.stopped and not (self.daemon.frozen and self.session.host.freeze.value):
+-            out.append("the trim, not frozen")
+-        now = self.kept()
+-        if self.stopped and self.rev() > self.revs[1] == self.revs[0] and not self.whole:
+-            out.append("a write to the file, begun after it")
+-        # a write the Stop found done, or in its last section, is whole; any other is undone
+-        if now != self.before and not (now == done and (self.whole or now == self.then)):
+-            out += [f"a write: {k}" for k in now if now[k] != self.before[k]]
+-        did = [w for w in self.daemon.words[self.begun[0] :] if acting(*w)] or self.asked[self.begun[1] :]
+-        if self.stopped and not did and now == self.before:
+-            if all(m.get("to") == OTHER for m in self.said[self.begun[2] :]):
+-                out.append("not a word to its page, and it did nothing")
+-        return out
+diff --git b/tests/test_enable_admission_epoch.py a/tests/test_enable_admission_epoch.py
+new file mode 100644
+index 000000000..d8c2d5b05
+--- /dev/null
++++ a/tests/test_enable_admission_epoch.py
+@@ -0,0 +1,50 @@
++"""#198: a power enable admitted before a Stop, queued in the gap between its admission and its queue put, is refused when its turn comes and never
++runs after that Stop (its Work has the Stop count of its admission, not the one read before the get)."""
++
++import threading
++from types import SimpleNamespace
++
++from host.served import realcmd
++from tests.livestub import real_live, session_stub, stops_for
++from tests.livestub import LeaseStub
++
++
++def test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs(monkeypatch):
++    monkeypatch.setattr(
++        realcmd, "admit", lambda live, msg, page: True
++    )  # admission's lease and device checks: not under test here
++    session = session_stub(
++        host=SimpleNamespace(trim_frozen=False),
++        machine=SimpleNamespace(status=lambda: SimpleNamespace(state="stopped")),
++    )
++    answers: list = []  # the answers the page is sent (the emit of real_live)
++    live = real_live(session, lambda m: answers.append(m), lease=LeaseStub(holder=1))
++    live.vision = None
++    order: list = []
++    live.stops = stops_for(live, run=lambda msg: order.append("stop applied") or None, start=lambda fn: fn())
++
++    enable = {"type": "power", "action": "enable"}
++    stop = {"type": "power", "action": "stop"}
++    real_put = live.inbox.put
++    fired: list = []
++
++    def put(page, msg):  # the enable is admitted (epoch 0); a Stop arrives before its queue put is made
++        if msg is enable and not fired:
++            fired.append(1)
++            live.command(stop, 2)
++        return real_put(page, msg)
++
++    monkeypatch.setattr(live.inbox, "put", put)
++
++    def ran(live_, page, msg):  # the command thread: records what it ran, then ends the loop
++        order.append(msg.get("action"))
++        live.stop_loops()
++
++    monkeypatch.setitem(realcmd.REAL_HANDLERS, "power", ran)
++    assert live.command(enable, 1) is True
++    threading.Timer(0.5, live.stop_loops).start()  # (the refused enable runs nothing: the loop ends by the timer)
++    live.commands_body()
++    assert "enable" not in order, f"an enable admitted before a Stop ran: {order}"
++    assert any(
++        a.get("type") == "refused" and a.get("re") == "power" and "Stop came" in a.get("message", "") for a in answers
++    ), answers
+diff --git b/tests/test_enable_after_stop.py a/tests/test_enable_after_stop.py
+new file mode 100644
+index 000000000..89ff5d840
+--- /dev/null
++++ a/tests/test_enable_after_stop.py
+@@ -0,0 +1,127 @@
++"""An energizing command admitted before Stop cannot write to the G474 after it."""
++
++from types import SimpleNamespace
++import threading
++
++import pytest
++
++from host.session import powerverb
++from host.safety import certify, powerrules
++from host.base.refused import Refused
++from tests.livestub import power_live, session_stub, stops_for
++from tests.waiting import wait_until
++from tests.machinestub import MachineStub
++
++
++class _Machine(MachineStub):
++    def __init__(self):
++        super().__init__()
++        self.sent: list[tuple[str, object]] = []
++
++    def power(self, action, leg=None):
++        self.sent.append((action, leg))
++
++
++class _PlatformMachine:
++    zeros_unverified = None
++
++    def __init__(self):
++        self.sent: list[tuple[str, object]] = []
++
++    def power(self, action, leg=None):
++        self.sent.append((action, leg))
++
++    def status(self):
++        return SimpleNamespace(back=None)
++
++
++class _AnnouncingLock:
++    """The runner's lock as the test sees it: entering it (an energizing verb's `with runner.lock:`, before any read) sets `reached` first,
++    then waits as the RLock does, so a test knows the verb is at its wait for R."""
++
++    def __init__(self, inner, reached: threading.Event):
++        self.inner, self.reached = inner, reached
++
++    def __enter__(self):
++        self.reached.set()
++        self.inner.acquire()
++        return self
++
++    def __exit__(self, *exc):
++        self.inner.release()
++
++    def acquire(self, *a, **k):  # (a Stop's timed acquire: no announcement)
++        return self.inner.acquire(*a, **k)
++
++    def release(self):
++        self.inner.release()
++
++
++@pytest.mark.parametrize("action, leg", [("enable", None), ("reboot", 2), ("clear", None)])
++def test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474(monkeypatch, action, leg):
++    """#228: the Enable waits for the runner's lock while a Stop is admitted and sent (and its state applied); once the lock frees, the Enable
++    is refused under it: no enable reaches the G474 after the stop. The session's own drive_power runs (bound to the stub)."""
++    import types
++
++    from host.served.realsession import Session as RealSession
++    from host.safety import powerview
++
++    lock, waiting_r = threading.RLock(), threading.Event()
++    machine = _PlatformMachine()
++    session = session_stub(
++        host=SimpleNamespace(trim_frozen=False, cal=None, enc=None, mode=None), machine=machine, mode="idle"
++    )
++    session.runner.lock = _AnnouncingLock(lock, waiting_r)  # (the Enable's wait for R is its entry into the lock)
++    monkeypatch.setattr(
++        powerview, "view", lambda host, machine, failed=None, lock=None: powerview.View("off")
++    )  # (the reads are not this test's)
++    for name in ("drive_power", "power_rules", "send_power"):  # (the energizing verbs call the halves)
++        setattr(session, name, types.MethodType(getattr(RealSession, name), session))
++
++    monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
++    live = power_live(None)
++    live.session = session
++    live.vision = None
++    live.hold = lambda *a, **k: None
++    live.stops = stops_for(live)
++    admitted = certify.Work(live.stops)  # the Enable is admitted here
++
++    hold_ev, held = threading.Event(), threading.Event()
++
++    def zero():  # a zero or a long hold: the runner's lock is held
++        with lock:
++            held.set()
++            hold_ev.wait(5.0)
++
++    threading.Thread(target=zero, daemon=True).start()
++    wait_until(held.is_set, 5, "the zero never took the runner's lock")
++    errors: list[BaseException] = []
++
++    def enable_body():
++        try:
++            with live.under(admitted):
++                powerverb.power(live, {"type": "power", "action": action, "leg": leg})
++        except (Refused, ValueError) as e:  # the refusal is the fix: a Stop came since the admission
++            if "Stop" not in str(e):
++                errors.append(e)
++        except BaseException as e:
++            errors.append(e)
++
++    enable = threading.Thread(target=enable_body, daemon=True)
++    enable.start()  # the Enable is now waiting for R, inside its critical section's entry
++    wait_until(lambda: waiting_r.is_set() or errors, 5, "the Enable never reached its wait for R")
++    assert not errors, f"the Enable failed before its wait for R: {errors}"
++    live.stops.admit(
++        "stop", "stop", True, {"type": "power", "action": "stop"}, frozenset()
++    )  # the Stop comes after the Enable's admission
++    powerverb.power(
++        live, {"type": "power", "action": "stop"}
++    )  # its G474 stop goes out before any lock; its state waits for R
++    hold_ev.set()
++    enable.join(3.0)
++    assert not enable.is_alive(), "the Enable did not finish once R freed"
++    assert not errors, f"the Enable crashed: {errors}"
++    assert ("stop", None) in machine.sent, "the Stop did not reach the G474"
++    assert not [a for a, _ in machine.sent if a == action], (
++        f"{action} reached the G474 after the Stop (#228): {machine.sent}"
++    )
+diff --git b/tests/test_enable_barrier.py a/tests/test_enable_barrier.py
+new file mode 100644
+index 000000000..7ca5622e2
+--- /dev/null
++++ a/tests/test_enable_barrier.py
+@@ -0,0 +1,205 @@
++"""The platform Enable checks Stop admission before and after its write."""
++
++from collections.abc import Callable
++import inspect
++import threading
++import time
++from types import MethodType, SimpleNamespace
++
++import numpy as np
++import pytest
++
++from host.safety import certify, powerrules, powerview
++from host.served import realcmd
++from host.served.realsession import Session
++from host.session import powerverb
++from host.cal import zerogate
++from tests.livestub import real_live, session_stub, stops_for
++from tests.livestub import LeaseStub
++from host.base.linkvocab import Status
++from tests.machinestub import MachineStub
++
++STOP = {"type": "power", "action": "stop"}
++ENABLE = {"type": "power", "action": "enable"}
++
++
++class Machine(MachineStub):
++    """The G474 double: every write is an event, with the function that issued it. `hook(action)` runs after a write (the barrier)."""
++
++    def __init__(self, events, hook=None):
++        super().__init__()
++        self.events, self.hook, self.state = events, hook, "stopped"
++
++    on_stop: Callable[[], None] | None = None  # a callable run after each stop write (a test's event)
++
++    def power(self, action, leg=None):
++        caller = inspect.stack(0)[1].function  # the caller of this write (sys._getframe(1), through the public surface)
++        self.events.append(("G474", action, caller))
++        self.state = {"enable": "on", "stop": "stopped"}.get(action, self.state)
++        if action == "stop" and self.on_stop is not None:
++            self.on_stop()
++        if self.hook is not None:
++            self.hook(action)
++
++    def status(self):
++        return Status(np.zeros(6), np.zeros(6), self.state, ("off",) * 6, now=0.0)
++
++
++def _platform(monkeypatch, events, after_check=None, after_view=None):
++    """A platform RealLive whose session is the real Session's power halves bound to a stub, with the View and the rules as reads."""
++    lock = threading.RLock()
++    machine = Machine(events)
++    session = session_stub(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None), machine=machine, mode="idle")
++    session.runner.lock = lock
++    for name in ("drive_power", "power_rules", "send_power"):
++        setattr(session, name, MethodType(getattr(Session, name), session))
++    monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
++    monkeypatch.setattr(zerogate, "gate", lambda live_: None)
++    monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
++
++    def view(host, _machine, failed=None, lock=None):  # the read: I/O, under R
++        events.append(("view",))
++        if after_view is not None:
++            after_view()
++        return powerview.View("off")
++
++    monkeypatch.setattr(powerview, "view", view)
++    live = real_live(session, lambda m: None, lease=LeaseStub(holder=1))
++    live.vision = None
++    live.hold_locked = lambda *a, **k: None
++    live.hold_after = lambda *a, **k: None
++    live.hold = lambda *a, **k: None
++    live.crank = None
++    # the Stops run as the command path runs them: a queued Stop is started on its own thread and runs through realcmd (stops_for's
++    # defaults run nothing: a queued Stop would never reach the machine)
++    live.stops = stops_for(
++        live,
++        run=lambda msg: realcmd.run(live, None, msg),
++        start=lambda fn: threading.Thread(target=fn, daemon=True).start(),
++    )
++    real_check = certify.Work.check
++
++    def check(work, what=""):
++        real_check(work, what)
++        if inspect.stack(0)[1].function == "energize_locked":  # (the final one: the command's turn asks it too)
++            events.append(("check",))
++            if after_check is not None:
++                after_check(live)
++
++    monkeypatch.setattr(certify.Work, "check", check)
++    return live, machine
++
++
++def _stop_now(live, machine) -> None:
++    """A Stop admitted and its G474 stop written, in the caller's thread (the barrier)."""
++    live.stops.admit("stop", "stop", True, STOP, frozenset())
++    live.stops.give_token()
++    machine.power("stop")
++
++
++def _g474(events) -> list:
++    """(action, the function that issued the write) of each G474 write, in order."""
++    return [(e[1], e[2]) for e in events if e[0] == "G474"]
++
++
++def _after(events, mark) -> list:
++    i = events.index(mark)
++    return events[i + 1 :]
++
++
++def test_a_stop_after_the_check_leaves_the_drives_stopped_with_the_inline_stop_under_the_lock(monkeypatch):
++    events: list = []
++    fired = []
++
++    def after_check(live):
++        if not fired:
++            fired.append(1)
++            _stop_now(live, machine)
++
++    live, machine = _platform(monkeypatch, events, after_check=after_check)
++    powerverb.power(live, ENABLE)
++    g = _g474(events)
++    assert [a for a, _ in g] == ["stop", "enable", "stop"], g
++    assert g[1] == ("enable", "send_power") and g[2] == ("stop", "energize_locked"), (
++        f"the inline stop is not in the helper: {g}"
++    )
++    assert machine.state == "stopped"
++    assert not any(e[0] == "view" for e in _after(events, ("check",))), (
++        "an I/O read between the final check and the write (#242)"
++    )
++
++
++def test_a_stop_during_the_view_read_refuses_the_enable_before_any_write(monkeypatch):
++    events: list = []
++    fired = []
++
++    def after_view():
++        if not fired:
++            fired.append(1)
++            live_ref[0].stops.admit("stop", "stop", True, STOP, frozenset())
++            live_ref[0].stops.give_token()
++
++    live_ref: list = []
++    live, machine = _platform(monkeypatch, events, after_view=after_view)
++    live_ref.append(live)
++    with pytest.raises(ValueError, match="Stop"):
++        powerverb.power(live, ENABLE)
++    assert [e for e in events if e[0] == "G474"] == [], (
++        "the Enable reached the G474 after a Stop admitted during its read"
++    )
++
++
++def test_a_stop_after_the_write_is_stopped_inline_and_the_command_loop_is_not_needed(monkeypatch):
++    events: list = []
++    fired = []
++
++    def hook(action):  # the barrier: exactly after the enable's write
++        if action == "enable" and not fired:
++            fired.append(1)
++            _stop_now(live_ref[0], machine)
++
++    live_ref: list = []
++    live, machine = _platform(monkeypatch, events)
++    machine.hook = hook
++    live_ref.append(live)
++    powerverb.power(live, ENABLE)
++    g = _g474(events)
++    assert g[0] == ("enable", "send_power"), g
++    after = g[1:]
++    assert after and after[0] == ("stop", "_stop_now"), f"the first write after the enable is not the Stop: {g}"
++    assert ("stop", "energize_locked") in after, f"no inline stop from the helper: {g}"
++    assert all(a == "stop" for a, _ in after), f"the drives were energized after the stop: {g}"
++    assert machine.state == "stopped"
++
++
++def test_the_command_path_stop_inside_the_enable_window_is_answered_inline(monkeypatch):
++    """The real command path: the Enable is queued and dequeued by the command loop; inside its critical section (after the check) a Stop is
++    admitted through `live.command` (its G474 stop goes out on its own thread, before R, and waits behind R); the barrier returns once that
++    stop is written. The enable's write and the inline stop follow under R; the loop's re-stop (`_commands`) is not what closes the window."""
++    events: list = []
++    stop_written = threading.Event()
++    fired = []
++    live_ref: list = []
++
++    def after_check(live):
++        if not fired:
++            fired.append(1)
++            live.command(STOP, 2)  # the Stop comes in through the command path
++            stop_written.wait(5.0)  # the barrier: its G474 stop has gone out (its thread then waits behind R)
++
++    live, machine = _platform(monkeypatch, events, after_check=after_check)
++    live_ref.append(live)
++    machine.on_stop = stop_written.set
++    assert live.command(ENABLE, 1) is True
++    loop = threading.Thread(target=live.commands_body, daemon=True)
++    loop.start()
++    deadline = time.monotonic() + 5.0
++    while time.monotonic() < deadline and ("G474", "stop", "energize_locked") not in events:
++        time.sleep(0.005)
++    live.stop_loops()
++    loop.join(3.0)
++    g = _g474(events)
++    assert ("enable", "send_power") in g, f"the enable was not written: {events}"
++    enable_at = g.index(("enable", "send_power"))
++    assert g[enable_at + 1] == ("stop", "energize_locked"), f"no inline stop right after the enable's write: {g}"
++    assert machine.state == "stopped", g
+diff --git b/tests/test_platform_enable_command_path.py a/tests/test_platform_enable_command_path.py
+new file mode 100644
+index 000000000..923a1c47e
+--- /dev/null
++++ a/tests/test_platform_enable_command_path.py
+@@ -0,0 +1,138 @@
++"""#228 on the real command path: a platform Enable is admitted, dequeued by the command loop and waits for the runner's lock (a zero holds
++it); a Stop is admitted and its G474 stop goes out; once the lock frees, the Enable must be refused under it. Nothing reaches the G474 as an
++enable after the stop, and the final state is stopped. No re-stop from the command loop is relied on: the Enable's refusal alone does it."""
++
++import threading
++from types import MethodType, SimpleNamespace
++
++import numpy as np
++import pytest
++
++from host.safety import certify, powerrules, powerview
++from host.served import realcmd
++from host.served.realsession import Session
++from host.session import powerverb
++from host.cal import zerogate
++from tests.livestub import real_live, session_stub
++from tests.waiting import wait_until
++from tests.livestub import LeaseStub
++from host.base.linkvocab import Status
++from tests.machinestub import MachineStub
++
++
++class _Machine(MachineStub):
++    def __init__(self):
++        super().__init__()
++        self.sent: list[tuple[str, object]] = []
++
++    def power(self, action, leg=None):
++        self.sent.append((action, leg))
++
++    def status(self):
++        return Status(
++            np.zeros(6), np.zeros(6), "stopped" if not self.sent or self.sent[-1][0] != "enable" else "on", now=0.0
++        )
++
++
++def _marking(real_power, action: str, entered: threading.Event, finished: threading.Event):
++    """powerverb.power as the command loop's dispatch reaches it: the Enable's entry is its dequeue, its exit is its end (other actions pass)."""
++
++    def marked(live_, msg, *a):
++        if msg.get("action") != action:
++            return real_power(live_, msg, *a)
++        entered.set()
++        try:
++            return real_power(live_, msg, *a)
++        finally:
++            finished.set()
++
++    return marked
++
++
++@pytest.mark.parametrize("action", ["enable"])
++def test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_real_path(monkeypatch, action):
++    lock = threading.RLock()
++    machine = _Machine()
++    session = session_stub(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None), machine=machine, mode="idle")
++    session.runner.lock = lock
++    for name in ("drive_power", "power_rules", "send_power"):  # (the energizing verbs call the halves)
++        setattr(session, name, MethodType(getattr(Session, name), session))
++    monkeypatch.setattr(
++        powerview,
++        "view",
++        lambda host, machine, failed=None, lock=None: (
++            (lock is None or (lock.acquire(), lock.release())) and powerview.View("off")
++        ),
++    )
++    monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
++    monkeypatch.setattr(zerogate, "gate", lambda live_: None)
++    monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
++    entered, finished = threading.Event(), threading.Event()
++    monkeypatch.setattr(powerverb, "power", _marking(powerverb.power, action, entered, finished))
++    answers: list = []
++    live = real_live(session, answers.append, lease=LeaseStub(holder=1))
++    live.vision = None
++    live.hold_locked = lambda *a, **k: None
++    live.hold_after = lambda *a, **k: None
++    live.hold = lambda *a, **k: None
++    live.crank = None
++    held, zero_gate = threading.Event(), threading.Event()
++
++    def zero():  # a zero holds the runner's lock until released
++        with lock:
++            held.set()
++            zero_gate.wait(5.0)
++
++    threading.Thread(target=zero, daemon=True).start()
++    wait_until(held.is_set, 5, "the zero never took the runner's lock")
++    enable = {"type": "power", "action": action}
++    assert live.command(enable, 1) is True  # admitted (epoch 0) and queued
++    loop = threading.Thread(target=live.commands_body, daemon=True)
++    loop.start()  # the command loop dequeues the Enable: it waits for R inside powerverb
++    wait_until(entered.is_set, 5, "the command loop never dequeued the Enable")
++    assert live.command({"type": "power", "action": "stop"}, 1) is True  # the Stop comes after the Enable was dequeued
++    wait_until(
++        lambda: any(a == "stop" for a, _ in machine.sent), 5, "the Stop's G474 stop never went out"
++    )  # its hold waits for R
++    zero_gate.set()  # R frees: the Enable runs its check under R
++    wait_until(finished.is_set, 5, "the Enable did not finish once R freed")
++    live.stop_loops()
++    loop.join(3.0)
++    sent = machine.sent
++    stop_at = next((i for i, (a, _) in enumerate(sent) if a == "stop"), None)
++    assert stop_at is not None, f"the Stop did not reach the G474: {sent}"
++    assert not [a for a, _ in sent[stop_at + 1 :] if a == action], f"{action} reached the G474 after the Stop: {sent}"
++    assert sent[-1][0] == "stop", f"the final state is not stopped: {sent}"
++
++
++def test_the_h5_enable_admitted_before_a_stop_never_reaches_the_g474(monkeypatch):
++    """#228: the H5 recording's Enable (calrecord.h5, an off machine) is checked under R like the power verbs: a Stop admitted after the
++    command refuses it before the G474 hears an enable."""
++    from host.calrun import calrecord
++    from tests.livestub import stops_for
++
++    lock = threading.RLock()
++    machine = _Machine()
++    session = session_stub(
++        host=SimpleNamespace(trim_frozen=False, cal=None, enc=None, lost=None),
++        machine=machine,
++        mode="idle",
++        status=lambda: SimpleNamespace(state="off", q=[0.0] * 6, drives=[]),
++    )
++    session.runner.lock = lock
++    for name in ("drive_power", "power_rules", "send_power"):  # (the energizing verbs call the halves)
++        setattr(session, name, MethodType(getattr(Session, name), session))
++    monkeypatch.setattr(powerview, "view", lambda host, machine, failed=None, lock=None: powerview.View("off"))
++    monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
++    monkeypatch.setattr(zerogate, "gate", lambda live_: None)
++    live = real_live(session, lambda m: None, lease=LeaseStub(holder=1))
++    live.vision = None
++    live.stops = stops_for(live)
++    work = certify.Work(live.stops)  # the H5 command is admitted here
++    live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # a Stop comes after it
++    live.stops.give_token()
++    with pytest.raises(ValueError, match="Stop"), live.under(work):
++        calrecord.h5(live, 1, {"type": "calrun", "action": "record"})
++    assert [a for a, _ in machine.sent if a == "enable"] == [], (
++        f"the H5 Enable reached the G474 after a Stop: {machine.sent}"
++    )
+diff --git b/tests/test_platform_zero_stop.py a/tests/test_platform_zero_stop.py
+new file mode 100644
+index 000000000..ba1bf87f6
+--- /dev/null
++++ a/tests/test_platform_zero_stop.py
+@@ -0,0 +1,70 @@
++"""A Stop voids camera zero transactions before their first write."""
++
++from types import SimpleNamespace
++
++import pytest
++
++from host.calrun import calwrites, rezero
++from tests.livestub import live_stub, resting_machine, session_stub, stops_for
++from tests.lockorder import Recorder
++
++
++def _platform(admitted):
++    machine = resting_machine()
++    live = live_stub(
++        session=session_stub(machine=machine, calib=SimpleNamespace(rev=1)), admitted_epoch=lambda: admitted
++    )
++    live.stops = stops_for(live)
++    return live
++
++
++def _apply(live, epoch):
++    return calwrites.zero_from_truth(
++        live.session, [0], [0.0] * 6, 1, 10.0, stops=live.stops, epoch=epoch, camera=True, keep_fraction=False
++    )
++
++
++def test_camera_zero_admitted_before_stop_writes_nothing(monkeypatch):
++    wrote = []
++
++    def fake(_s, _truth, _legs, **kw):
++        rezero.admitted(kw["stops"], kw["epoch"])
++        wrote.append(True)
++
++    monkeypatch.setattr(rezero, "rezero", fake)
++    live = _platform(0)
++    live.stops.epoch += 1
++    with pytest.raises(ValueError, match="Stop came"):
++        _apply(live, 0)
++    assert not wrote
++
++
++def test_camera_zero_admitted_after_stop_writes(monkeypatch):
++    wrote = []
++
++    def fake(_s, _truth, _legs, **kw):
++        rezero.admitted(kw["stops"], kw["epoch"])
++        wrote.append(True)
++
++    monkeypatch.setattr(rezero, "rezero", fake)
++    live = _platform(0)
++    live.stops.epoch += 1
++    _apply(live, live.stops.epoch)
++    assert wrote == [True]
++
++
++def test_camera_zero_precheck_precedes_staging_outside_runner_lock(monkeypatch):
++    seen = []
++    live = _platform(0)
++    rec = Recorder()
++    live.session.runner.lock = rec.wrap("R", live.session.runner.lock)
++    check = live.stops.check
++    live.stops.check = lambda epoch: seen.append(("check", "R" in rec.stack())) or check(epoch)
++
++    def fake(_s, _truth, _legs, **kw):
++        rezero.admitted(kw["stops"], kw["epoch"])
++        seen.append(("write", "R" in rec.stack()))
++
++    monkeypatch.setattr(rezero, "rezero", fake)
++    _apply(live, 0)
++    assert seen == [("check", False), ("write", False)]
+diff --git b/tests/test_real_drive_guard.py a/tests/test_real_drive_guard.py
+index de4f3b574..ba67a827a 100644
+--- b/tests/test_real_drive_guard.py
++++ a/tests/test_real_drive_guard.py
+@@ -1,6 +1,6 @@
+ """host/served/realscripts.py `ask`: a certification call (a Go's, Balance's way home) that never answers is cut at its bound and its stuck worker restarted. A routine's
+ Run certifies nothing (it was compiled: host/routines/compiled.py), so a Stop or a leader that leaves can no longer fall between a Run's certification and
+-its install; `drive`'s own guard (host/served/reallive.py) is pinned by tests/test_stop_rule.py and tests/test_real_modes_emu.py."""
++its install; `drive`'s own guard (host/served/reallive.py) is pinned by tests/test_real_stop_epoch.py and tests/test_real_modes_emu.py."""
+ 
+ import threading
+ 
+diff --git b/tests/test_real_stop_epoch.py a/tests/test_real_stop_epoch.py
+index 986d1cb35..b8ded329e 100644
+--- b/tests/test_real_stop_epoch.py
++++ a/tests/test_real_stop_epoch.py
+@@ -1,5 +1,9 @@
+-"""A start is judged again where its mode replaces the hold (host/served/reallive.py `check_install`): what ended its work, moved the machine, took the lease
+-or raised a hold while its way was certified refuses the install. What a Stop makes of a start is tests/test_stop_rule.py's."""
++"""A Stop that lands while a start is being built voids that start (host/served/reallive.py `work`, `drive`, `check_install`).
++
++The epoch is taken when the command is admitted (`command`), so a Stop admitted after it refuses the start whatever the start's own
++snapshot timing is. Each start (script, Go, Balance, stream) is run through the real `command` -> `_commands` -> `realcmd.run` path with a
++fake session; a Stop is admitted from inside the build step (its certification's place), on its own thread, as the hub does it.
++"""
+ 
+ from __future__ import annotations
+ 
+@@ -26,8 +30,10 @@ from host.session.host import Hold
+ from host.session.modegate import Snapshot
+ from host.session.scriptrun import AtHome
+ from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
++from tests.helpers import routine_cmd
+ from tests.livestub import LeaseStub, admitted, double_live, host_stub, resting_machine, runner_stub, session_stub
+ 
++STOP = {"type": "stopScript"}
+ GO = {"type": "move", "target": [0.0] * 6, "speed": 0.5}
+ HOME = np.asarray(stream_home(), float)
+ 
+@@ -117,6 +123,45 @@ def admit_and_serve(live, msg, page):
+     t.join(2)
+ 
+ 
++def _stop_from_build(live):
++    """A Stop admitted from inside the build step: its own thread, as the hub's (a Stop runs on the stop thread, and the start waits for it)."""
++    th = threading.Thread(target=live.command, args=(STOP, 2))
++    th.start()
++    th.join(5)
++
++
++@pytest.mark.parametrize("which", ["script", "move", "stream", "balance"])
++def test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it(monkeypatch, which):
++    """The window the bug lived in: admitted, then a Stop, then the start's own snapshot (the epoch it is checked against). Each start's
++    window is placed where its code reads the epoch: script's build, Go's gate, the stream's and the Balance's require_on."""
++    live, said = make_live(monkeypatch, _stop_from_build if which == "script" else (lambda live_: None))
++    if which == "script":
++        msg = routine_cmd()
++    elif which == "move":
++        live.planning = None
++        monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_, *args, **kwargs: _stop_from_build(live_))
++        msg = GO
++    elif which == "stream":
++        live.session.require_on = lambda *a, **k: _stop_from_build(live)
++        monkeypatch.setattr(
++            streambudget,
++            "stream_filter",
++            lambda rig, rate, since: SimpleNamespace(budget=SimpleNamespace(at=lambda s: 0.0)),
++        )
++        monkeypatch.setattr(
++            streamverb, "Stream", type("FakeStream", (), {"label": "stream", "__init__": lambda self, *a: None})
++        )
++        msg = {"type": "stream", "target": [0.0] * 6}
++    else:
++        live.session.require_on = lambda *a, **k: _stop_from_build(live)
++        balance_fakes(monkeypatch, live)
++        msg = {"type": "mode", "mode": "balance", "secs": 1.0}
++    admit_and_serve(live, msg, 1)
++    refusals = [m for m in said if m.get("to") == 1]
++    assert refusals and "a Stop came" in refusals[0]["why"], refusals
++    assert isinstance(live.session.host.mode, Hold), "a start a Stop voided installs nothing"
++
++
+ def balance_fakes(monkeypatch, live):
+     p = Plan(Request("balance", 1.0, 0.25, None, "home"), "S1", 0.25)
+     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live_: Snapshot(kind="emu", sig="sig"))
+@@ -133,6 +178,55 @@ def balance_fakes(monkeypatch, live):
+     monkeypatch.setattr(automodes, "rebase", lambda mode, t: None)
+ 
+ 
++def test_a_command_admitted_before_a_stop_is_voided_and_one_after_it_is_not(monkeypatch):
++    live, _ = make_live(monkeypatch, lambda live_: None)
++    with admitted(live, routine_cmd()):
++        live.stops.epoch = 1  # a Stop admitted after the start
++        assert live.admitted_epoch() == 0
++        with pytest.raises(ValueError, match="a Stop came"):
++            live.work.check()
++    assert live.admitted_epoch() == 1, "on no command's thread: the current count (a direct call)"
++
++
++def test_a_direct_drive_after_a_stop_is_refused_even_after_an_enable(monkeypatch):
++    """The guard itself, with no start in front of it: work admitted before a Stop does not pass (check_install)."""
++    live, _ = make_live(monkeypatch, lambda live_: None)
++    work = certify.Work(live.stops)
++    live.stops.epoch += 1  # a Stop
++    with pytest.raises(ValueError, match="a Stop came"):
++        live.drive(1, SimpleNamespace(label="move"), None, None, work)
++    assert isinstance(live.session.host.mode, Hold)
++
++
++def test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance(monkeypatch):
++    """Round 9 (nit 5), rewritten for round 10: a Stop's admission takes the admission lock alone, so a Stop that comes while the Balance's
++    install holds the runner's lock is admitted at once (its epoch written then), without waiting for the install. The Stop's run then holds
++    the Balance it found installed and sends the daemon its FreezeTrim: the freeze is the daemon's (#1678), acknowledged by that send and
++    mirrored into the host's freeze cell, and the Balance left held forwards no pose target to thaw it."""
++    live, _ = make_live(monkeypatch, lambda live_: None)
++    balance_fakes(monkeypatch, live)
++    stops: list[threading.Thread] = []
++
++    def trial_while_a_stop_comes(*_):
++        th = threading.Thread(target=live.command, args=(STOP, 2), daemon=True)  # the Stop: admitted on its own thread
++        stops.append(th)
++        th.start()
++        th.join(0.5)
++        assert not th.is_alive(), "a Stop's admission waited for the install's runner lock"
++        assert live.stops.epoch == 1, "the Stop was not admitted during the install"
++
++    monkeypatch.setattr(realmodes, "begin_trial", trial_while_a_stop_comes)
++    realmodes.start(live, 1, {"type": "mode", "mode": "balance", "secs": 1.0})
++    stops[0].join(5)
++    deadline = time.monotonic() + 5
++    while time.monotonic() < deadline and live.stops.queue.busy:
++        time.sleep(0.005)
++    assert isinstance(live.session.host.mode, Hold), "the Balance is left installed after the Stop"
++    sent = live.session.runner.machine.client.sent
++    assert sent == ["hold", "freeze_trim"], "the Stop's hold and its FreezeTrim did not reach the daemon"
++    assert live.session.host.freeze.value is True, "the daemon-acknowledged freeze was not mirrored into the host"
++
++
+ def test_a_way_home_the_worker_never_answers_is_refused_with_its_wording(monkeypatch):
+     """`_ask` past its bound: a refusal that names the wait (its text is not empty), a CertifyTimeout (a ValueError)."""
+     from host.base.worker import CallFuture
+@@ -156,6 +250,43 @@ def test_a_way_home_the_worker_never_answers_is_refused_with_its_wording(monkeyp
+     assert isinstance(e.value, ValueError) and str(e.value)
+ 
+ 
++def stop_and_wait(live):
++    """A stopScript admitted by the hub (`command`) and run to its end on the stop thread, as the hub does it."""
++    live.command(STOP, 2)
++    deadline = time.monotonic() + 5
++    while time.monotonic() < deadline and live.stops.queue.busy:
++        time.sleep(0.005)
++
++
++def test_a_stop_just_after_a_script_is_installed_holds_it(monkeypatch):
++    """A Stop that lands right after the drive installed the script holds the script (the install and the Stop's hold meet under the runner's lock):
++    a Stop is never answered by a run left going."""
++    live, said = make_live(monkeypatch, lambda live_: None)
++    monkeypatch.setattr(
++        realscripts,
++        "ScriptRun",
++        type(
++            "FakeRun",
++            (),
++            {
++                "label": "script",
++                "__init__": lambda self, *a, **k: None,
++                "at": classmethod(lambda cls, *a, **k: cls()),
++                "over": lambda self, t: False,
++            },
++        ),
++    )
++    real_drive = live.drive
++
++    def drive_then_stop(page, mode, recording=None, since=None, work=None):
++        real_drive(page, mode, recording, since, work)
++        stop_and_wait(live)
++
++    monkeypatch.setattr(live, "drive", drive_then_stop)
++    admit_and_serve(live, routine_cmd(), 1)
++    assert isinstance(live.session.host.mode, Hold), f"the script that was installed is held, not left running: {said}"
++
++
+ STARTS = ["script", "move", "stream", "balance"]
+ 
+ 
+@@ -232,6 +363,25 @@ def test_what_ends_a_start_before_its_install_installs_nothing(monkeypatch, tmp_
+     assert isinstance(live.session.host.mode, Hold), "a mode is installed"
+ 
+ 
++@pytest.mark.parametrize("when", ["at its last certification", "while the daemon is made ready"])
++@pytest.mark.parametrize("which", STARTS)
++def test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install(monkeypatch, which, when):
++    """The Stop is counted as it is admitted and frees the command thread when it runs: the install may come in between. So may a whole Stop while the start
++    has the daemon take its path, with no lock held: what the daemon is told to start would drive after that Stop."""
++
++    def counted(live_):
++        live_.stops.epoch += 1
++
++    certified = when == "at its last certification"
++    live, start, installed = start_with(monkeypatch, which, counted if certified else lambda live_: None)
++    if not certified:
++        live.session.runner.machine.resume_motion = lambda cone=None: counted(live)
++    with pytest.raises(ValueError, match="a Stop came"):
++        start()
++    assert isinstance(live.session.host.mode, Hold) and not installed, "nothing is installed"
++    assert "start_trajectory" not in live.session.runner.machine.client.sent
++
++
+ @pytest.mark.parametrize("which", STARTS)
+ def test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages(monkeypatch, which):
+     """The park looks whether a start is under way and then starts on a thread of its own: a page's start can begin in between."""
+@@ -364,6 +514,16 @@ def test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where
+     assert asked == [(False, True, True), (True, False, False), (True, False, False)]
+ 
+ 
++def test_a_park_decided_before_a_stop_never_starts(monkeypatch):
++    """The idle park's Work is admitted at the Stop count it was decided at (host/served/idlepark.py), and a Stop since voids it."""
++    live, _ = make_live(monkeypatch, lambda live_: None)
++    live.session.host.mode = hold = Hold(HOME.copy())
++    live.stops.epoch = 1  # a Stop, since the park was decided at count 0
++    with pytest.raises(ValueError, match="not run: a Stop came"), live.under(certify.Work(live.stops, 0)):
++        realpark.start(live, None, {})
++    assert live.session.host.mode is hold
++
++
+ @pytest.mark.parametrize("which", ["move", "balance"])
+ def test_a_hold_that_arose_while_the_start_was_certified_or_built_refuses_the_install(monkeypatch, which):
+     """#1163: the gate at admission says nothing of what arose while the way was certified or the mode built (seconds): both install points ask again."""
+diff --git b/tests/test_real_stop_modes.py a/tests/test_real_stop_modes.py
+index 73026d8a3..3ebe4c38f 100644
+--- b/tests/test_real_stop_modes.py
++++ a/tests/test_real_stop_modes.py
+@@ -1,23 +1,184 @@
+-"""What a Stop makes of a move that it ends: the Hold first, then the move's verdict."""
++"""stopScript holds every mode that drives the served host, at every point of its start: in the certification's gap before the install
++(the start is voided by its epoch), right after the install (before the start's Watch is cleared), and at steady state. A Stop answered
++'no script is running' while a Go, a Balance trial or a Stream drives is the bug this pins (the model check)."""
++
++from __future__ import annotations
++
++from types import SimpleNamespace
++from typing import Any
+ 
+ import pytest
+ 
+-from host.served import realmove
++from host.safety import certify
++from host.served import realmodes, realmove
++from tests.livestub import double_live, session_stub
++from host.rules import streambudget
++from host.session import streamverb
+ from host.session.host import Hold
+-from tests.test_real_stop_epoch import GO, admit_and_serve, make_live
++from tests.test_real_stop_epoch import GO, admit_and_serve, balance_fakes, make_live, stop_and_wait
++from host.served.realmodes import Plan, Request
++
++BALANCE = {"type": "mode", "mode": "balance", "secs": 1.0}
++STREAM = {"type": "stream", "target": [0.0] * 6}
+ 
+ 
+-def _driving(monkeypatch):
+-    live, _said = make_live(monkeypatch, lambda live_: None)
++def _setup(monkeypatch, which):
++    live, said = make_live(monkeypatch, lambda live_: None)
+     live.session.require_on = lambda *a, **k: None
+-    admit_and_serve(live, GO, 1)
+-    return live
++    if which == "balance":
++        balance_fakes(monkeypatch, live)
++        monkeypatch.setattr(
++            realmodes,
++            "plan",
++            lambda snap, msg: Plan(Request("balance", 1.0, 0.25, None, "home"), "S1", 0.25),
++        )
++        monkeypatch.setattr(realmodes, "finish", lambda *a, **k: None)  # (no evidence file in a test)
++        live.spec = SimpleNamespace(kind="emu")
++        msg = BALANCE
++    elif which == "stream":
++        monkeypatch.setattr(
++            streambudget,
++            "stream_filter",
++            lambda rig, rate, since: SimpleNamespace(budget=SimpleNamespace(at=lambda s: 0.0)),
++        )
++        monkeypatch.setattr(
++            streamverb, "Stream", type("FakeStream", (), {"label": "stream", "__init__": lambda self, *a: None})
++        )
++        msg = STREAM
++    else:
++        msg = GO
++    return live, said, msg
++
++
++def _refusals_to(said, page):
++    return [m for m in said if m.get("to") == page]
++
++
++def _after_install_hook(live, which, monkeypatch):
++    """Runs a Stop in the window after the install and before the Watch is cleared. A Go or a Stream installs in `drive` (its lock is released
++    when it returns); a Balance installs under the runner's lock and its trial, so its window is the log line that follows the install."""
++    if which == "balance":
++        log = live.session.log
++        real_add = log.add
++
++        def add_then_stop(name, *a, **k):
++            if name == "mode":
++                stop_and_wait(live)
++            return real_add(name, *a, **k)
++
++        monkeypatch.setattr(log, "add", add_then_stop)
++        return
++    real_drive = live.drive
++
++    def drive_then_stop(*a, **k):
++        real_drive(*a, **k)
++        stop_and_wait(live)
++
++    monkeypatch.setattr(live, "drive", drive_then_stop)
++
++
++@pytest.mark.parametrize("which", ["go", "balance", "stream"])
++def test_a_stop_at_steady_state_holds_the_driving_mode(monkeypatch, which):
++    live, said, msg = _setup(monkeypatch, which)
++    admit_and_serve(live, msg, 1)
++    assert not [m for m in said if "why" in m], (
++        f"the start was refused: {said}"
++    )  # (a refused start leaves a non-Hold fake mode too)
++    assert not isinstance(live.session.host.mode, Hold), "the start installed its drive"
++    stop_and_wait(live)
++    assert isinstance(live.session.host.mode, Hold), "stopScript held it"
++    assert not _refusals_to(said, 2), "the Stop is answered as done, not 'no script is running'"
++
++
++@pytest.mark.parametrize("which", ["go", "balance", "stream"])
++def test_a_stop_just_after_the_install_holds_the_driving_mode(monkeypatch, which):
++    """The window between the install and the Watch's clearing (planning still set)."""
++    live, said, msg = _setup(monkeypatch, which)
++    _after_install_hook(live, which, monkeypatch)
++    admit_and_serve(live, msg, 1)
++    assert isinstance(live.session.host.mode, Hold), "the mode installed in that window is held"
++    assert not _refusals_to(said, 2)
++
++
++@pytest.mark.parametrize("which", ["go", "balance", "stream"])
++def test_a_stop_in_the_gap_before_the_install_voids_the_start(monkeypatch, which):
++    """The certification is done, the drive not yet installed: the Stop cancels the start, and the start is refused with the Stop's words."""
++    live, said, msg = _setup(monkeypatch, which)
++    if which == "balance":
++        real_way = live.session.way_home
++
++        def way_then_stop(plan=None):
++            way = real_way(plan)
++            stop_and_wait(live)
++            return way
++
++        monkeypatch.setattr(live.session, "way_home", way_then_stop)
++    else:
++        real_drive = live.drive
++
++        def stop_then_drive(*a, **k):
++            stop_and_wait(live)
++            real_drive(*a, **k)
++
++        monkeypatch.setattr(live, "drive", stop_then_drive)
++    admit_and_serve(live, msg, 1)
++    refusals = _refusals_to(said, 1)
++    assert refusals and "a Stop came" in refusals[0]["why"], refusals
++    assert isinstance(live.session.host.mode, Hold)
++
++
++def test_a_stop_holds_a_mode_installed_without_a_trial(monkeypatch):
++    """Pins the Stop on what any driving mode is: a stand-in mode that is not a Hold is held, not refused."""
++    live, said, _ = _setup(monkeypatch, "go")
++    live.session.host.mode = SimpleNamespace(name="balance", label="balance")
++    stop_and_wait(live)
++    assert isinstance(live.session.host.mode, Hold)
++    assert not _refusals_to(said, 2)
++
++
++def test_a_stop_while_the_balance_mode_is_built_cancels_its_start(monkeypatch):
++    """The Watch covers the span from the way home to the install (automodes.build sits in it): a Stop there is a cancel, answered as one,
++    and the start is refused with the Stop's words; not 'no script is running' to the Stop's page."""
++    from host.session import automodes
++
++    live, said, msg = _setup(monkeypatch, "balance")
++    real_build = automodes.build
++
++    def build_then_stop(ctx, mode, way):
++        stop_and_wait(live)
++        return real_build(ctx, mode, way)
++
++    monkeypatch.setattr(automodes, "build", build_then_stop)
++    admit_and_serve(live, msg, 1)
++    assert not _refusals_to(said, 2), "the Stop is a cancel, not refused"
++    refusals = _refusals_to(said, 1)
++    assert refusals and "a Stop came" in refusals[0]["why"], refusals
++    assert isinstance(live.session.host.mode, Hold)
++
++
++def test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_stream_runs(monkeypatch):
++    """A re-target of the running stream is a command too: admitted before a Stop, it is refused under the lock (the Stop wins)."""
++
++    from host.session.streammode import Stream
++
++    wall_stream: list = []
++    stream_mode = object.__new__(Stream)
++    wall = SimpleNamespace(mode=stream_mode, stream=wall_stream.append)
++    host = SimpleNamespace(ticks=(), mode=stream_mode, setpoint=None)
++    live: Any = double_live(lambda msg: None)
++    live.wall, live.session = wall, session_stub(host=host)
++    retarget = certify.Work(live.stops)
++    live.stops.epoch += 1  # a Stop was admitted after it
++    with pytest.raises(ValueError, match="a Stop came"), live.under(retarget):
++        streamverb.stream(live, 1, {"type": "stream", "target": [0.0] * 6})
++    assert wall_stream == [], "the target did not reach the running stream"
+ 
+ 
+ def test_the_hold_is_installed_before_the_moves_verdict_is_worked_out(monkeypatch):
+     """#1117: the verdict was computed first, so a verdict that raised left the move driving after a Stop. Now it raises into the hold no more:
+     the hold is in, and the verdict that could not be read is `stale` (#1166)."""
+-    live = _driving(monkeypatch)
++    live, _said, msg = _setup(monkeypatch, "go")
++    admit_and_serve(live, msg, 1)
+     monkeypatch.setattr(realmove, "ended", lambda s, go: 1 / 0)
+     live.hold()
+     assert isinstance(live.session.host.mode, Hold)
+@@ -26,6 +187,7 @@ def test_the_hold_is_installed_before_the_moves_verdict_is_worked_out(monkeypatc
+ 
+ @pytest.mark.parametrize("stopped", [True, False])
+ def test_a_moves_verdict_says_a_stop_ended_it(monkeypatch, stopped):
+-    live = _driving(monkeypatch)
++    live, _said, msg = _setup(monkeypatch, "go")
++    admit_and_serve(live, msg, 1)
+     live.hold(stopped=stopped)
+     assert live.idle.moved is not None and live.idle.moved.get("stopped", False) is stopped
+diff --git b/tests/test_stop_admission_commit.py a/tests/test_stop_admission_commit.py
+index 14eaaed3e..654f668e9 100644
+--- b/tests/test_stop_admission_commit.py
++++ a/tests/test_stop_admission_commit.py
+@@ -1,15 +1,19 @@
+-"""#203/#206: a Stop's admission waits neither for a write under way (StopAdmission.commit) nor for the calibration job it cancels."""
++"""Round 17 #203/#204: a Stop's admission never waits on a write (StopAdmission.commit: the Stop check, the write under the writer's own lock,
++the Stop check again, rollback when a Stop came during the write), and the admission lock S is never held over any lock but V (lock order)."""
+ 
+ from __future__ import annotations
+ 
++import random
+ import threading
+ import time
+ from types import SimpleNamespace
+ 
+ import pytest
+ 
++from tests.calfixtures import cal_file as _cal_file_fixture
+ from tests.livestub import live_stub, stops_for
+ 
++cal_file = _cal_file_fixture
+ BLOCK_S = 1.5  # a calibration write blocked this long (a disk that stalls)
+ _LOCK = threading.RLock()  # the writer's lock (the runner's R, an RLock as in production): commit takes it
+ LATENCY_MAX_S = 0.05  # the Stop's admission: under 50 ms, whatever the write does
+@@ -49,6 +53,66 @@ def test_platform_stop_is_admitted_within_50_ms_while_the_commit_write_is_blocke
+     assert lat[0] < LATENCY_MAX_S, f"{kind}: admission waited {lat[0] * 1000:.1f} ms behind the platform write"
+ 
+ 
++def test_a_stop_admitted_during_the_write_is_linearized_after_it_and_the_write_completes():
++    """Round 18 (no rollback): a Stop admitted during a write does not undo it. The write completes in full; the Stop is counted, and a write that
++    checked the epoch before the Stop is the last one before the Stop's hold."""
++    store: dict = {"v": "old"}
++    stops = stops_for(SimpleNamespace(vision=None, session=None))
++    epoch = stops.epoch
++
++    def write():
++        store["v"] = "new"
++        stops.admit(1, "stop", True, STOPS["power stop"], frozenset())  # a Stop admitted while the value is written
++        return "new"
++
++    assert stops.commit(epoch, _LOCK, write) == "new"
++    assert store["v"] == "new", "the completed write was undone"
++    assert stops.epoch == epoch + 1, "the Stop was not admitted"
++    with pytest.raises(
++        ValueError, match="Stop came"
++    ):  # a write that starts now, with the old count, is refused before it writes
++        stops.commit(epoch, _LOCK, lambda: store.update(v="later"))
++    assert store["v"] == "new"
++
++
++def test_a_write_with_no_stop_is_kept():
++    stops = stops_for(SimpleNamespace(vision=None, session=None))
++    assert stops.commit(stops.epoch, _LOCK, lambda: "kept") == "kept"
++
++
++def _stress_once(delay: float) -> str:
++    """One two-step write (`a`, then `b`) with a Stop admitted `delay` s in. The invariant (round 18): the write is atomic in effect: either it
++    was refused before its first step ('refused', nothing written), or both steps landed ('done'), never one of them ('torn')."""
++    stops = stops_for(SimpleNamespace(vision=None, session=None))
++    epoch = stops.epoch
++    store = {"a": 0, "b": 0}
++
++    def admit_later():
++        time.sleep(delay)
++        stops.admit(1, "stop", True, STOPS["power stop"], frozenset())
++
++    def write():
++        store["a"] = 1
++        time.sleep(0.003)  # the Stop lands between the two steps
++        store["b"] = 1
++
++    threading.Thread(target=admit_later, daemon=True).start()
++    try:
++        stops.commit(epoch, _LOCK, write)
++    except ValueError:
++        assert store == {"a": 0, "b": 0}, "a refused write left a step"
++        return "refused"
++    return "done" if store == {"a": 1, "b": 1} else "torn"
++
++
++def test_no_write_is_torn_by_a_stop_in_200_iterations():
++    """Stress (round 17 #203 (d), round 18): a Stop admitted at a random point during a two-step write, 200 times. No write is ever torn."""
++    rng = random.Random(17)
++    outcomes = [_stress_once(rng.random() * 0.002) for _ in range(200)]
++    assert outcomes.count("torn") == 0, f"{outcomes.count('torn')} writes were torn by a Stop"
++    assert outcomes.count("done") > 0, "no Stop landed inside a write: the stress did not exercise the window"
++
++
+ def test_a_stop_cancels_the_calibration_job_after_its_run_and_holds_no_lock():
+     """Round 17 #206: the Stop's run cancels the calibration jobs under way, after the machine's stop; the admission lock is free then (the
+     cancel never runs under S, and the admission does not wait on it)."""
+@@ -75,3 +139,31 @@ def test_a_stop_cancels_the_calibration_job_after_its_run_and_holds_no_lock():
+     s.run_stop({"type": "power", "action": "stop"})
+     assert order == ["run", "cancel", "S free"], order
+     assert s.tokens == 0, "the Stop's token was not given back"
++
++
++class _OwnLock:
++    """A lock that knows whether the calling thread holds it (round 19 #221: commit takes the writer's lock itself)."""
++
++    def __init__(self):
++        self._l, self._owner = threading.RLock(), None
++
++    def __enter__(self):
++        self._l.acquire()
++        self._owner = threading.get_ident()
++        return self
++
++    def __exit__(self, *exc):
++        self._owner = None
++        self._l.release()
++
++    def owned(self) -> bool:
++        return self._owner == threading.get_ident()
++
++
++def test_commit_runs_the_write_under_the_writer_lock_it_is_given():
++    """`commit(epoch, lock, write)` takes `lock` itself: the write runs with it held, and it is released after (no hand-held lock)."""
++    stops = stops_for(SimpleNamespace(vision=None, session=None))
++    lock = _OwnLock()
++    seen = []
++    assert stops.commit(stops.epoch, lock, lambda: seen.append(lock.owned()) or "done") == "done"
++    assert seen == [True] and not lock.owned()
+diff --git b/tests/test_stop_install_window.py a/tests/test_stop_install_window.py
+new file mode 100644
+index 000000000..bca0e43d5
+--- /dev/null
++++ a/tests/test_stop_install_window.py
+@@ -0,0 +1,42 @@
++"""Round 11 #135: a stopScript that lands in a start's last window (inside the runner's lock, after its last look for a Stop and before the daemon is told)
++holds what was started. The Stop reads the host's mode under the runner's lock, so it runs after the start and the daemon hears them in that order: it
++never answers ok while a motion it did not stop is running. The Stop runs through `run_stop`, whose trim freeze the daemon takes behind the hold and
++the host mirrors."""
++
++from __future__ import annotations
++
++import threading
++
++import pytest
++
++from host.served.realmove import Go
++from host.served.realstops import StopQueue
++from host.session.host import Follow, Hold
++from tests.livestub import double_live, host_stub, rt_runner_stub, session_stub
++from tests.test_real_stop_epoch import plan_stub
++
++
++@pytest.mark.parametrize("kind", ["a move", "a stream"])
++def test_a_stop_in_a_starts_last_window_holds_what_was_started(kind):
++    runner = rt_runner_stub(host=host_stub())
++    live = double_live(lambda m: None, session=session_stub(runner=runner, host=runner.host))
++    live.consistency.look("camera", True)
++    live.stops.queue = StopQueue(
++        run=live.stops.run_stop, answer=lambda p, m, why: None, start=lambda fn: None
++    )  # the Stop runs on the test's thread below
++    answers: list = []
++    stop = threading.Thread(target=lambda: answers.append(live.stops.run_stop({"type": "stopScript"})))
++
++    def a_stop_comes() -> None:  # (what goes in with a trial's mode: after the start's last look, under its lock)
++        live.stops.admit("stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset())
++        stop.start()  # (not joined here: it waits for the runner's lock)
++
++    mode = Go(plan_stub()) if kind == "a move" else Follow(lambda t: runner.host.setpoint)
++    live.drive(1, mode, trial=a_stop_comes)
++    stop.join(5)
++    assert answers == [None], "the Stop never finished, or was refused"
++    for _ in range(3):
++        runner.orders.step()
++    path = ["load_trajectory", "start_trajectory"] if kind == "a move" else []
++    assert runner.machine.client.sent == [*path, "hold", "freeze_trim"]
++    assert isinstance(runner.host.mode, Hold) and runner.host.freeze.value and live.stops.tokens == 0
+diff --git b/tests/test_stop_rule.py a/tests/test_stop_rule.py
+deleted file mode 100644
+index 287418d27..000000000
+--- b/tests/test_stop_rule.py
++++ /dev/null
+@@ -1,237 +0,0 @@
+-"""The rule: a command admitted before a Stop never moves, energizes or writes after it, whichever moment the Stop comes at.
+-
+-One row per command that acts (`ACTS`); every other command of the hub is in `NOT_ACTS`, with why it needs no row. Each row's command goes through the hub
+-(tests/stopbench.py) once with no Stop, which shows what it does and the moments it passes through, then once for each of those moments with a Stop just
+-before it: nothing it does may come after."""
+-
+-from __future__ import annotations
+-
+-import math
+-import shutil
+-from collections.abc import Callable
+-from dataclasses import dataclass
+-from pathlib import Path
+-from types import SimpleNamespace
+-from typing import Any
+-
+-import numpy as np
+-import pytest
+-
+-from core import paths
+-from host.cal import calib
+-from host.cal.calstore import CalStore
+-from host.calrun import calmarks
+-from host.contract import verbs
+-from host.link.calmodel import TURN
+-from host.routines import compile as routine_compile
+-from host.routines import store
+-from host.rules import zeros
+-from host.served import realmodes
+-from host.served.realmodes import Plan, Request
+-from host.session import automodes, modectx
+-from host.session.modegate import Snapshot
+-from tests.calfixtures import GOOD, write_cal_file
+-from tests.helpers import stamp
+-from tests.stopbench import CRANKS, HOME, LAST, PAGE, STOPS, Bench
+-
+-POSE = HOME.tolist()
+-CAL = GOOD | {"turns": [math.floor(q / TURN) for q in CRANKS]}  # (the turns its board holds)
+-OFF = tuple(GOOD["zero"])
+-STILL = {"x": 0.0, "y": 0.0, "z": 0.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0, "move": 1.0, "dwell": 1.0}
+-
+-
+-def nothing(b: Bench) -> None:
+-    pass
+-
+-
+-def supply_off(b: Bench) -> None:
+-    b.daemon.supply = False
+-    b.session.machine.motor_power(0)
+-
+-
+-class Ball(SimpleNamespace):
+-    """The balance mode, with a policy that only notes its target."""
+-
+-    label = "balance"
+-
+-    def pose(self, t: float, host: Any) -> np.ndarray:
+-        return HOME.copy()
+-
+-
+-def balance(b: Bench) -> None:
+-    p = Plan(Request("balance", 1.0, 0.25, None, "home"), "S1", 0.25)
+-    policy = SimpleNamespace(
+-        r=np.zeros(2), check_path=nothing, set_path=nothing, set_target=lambda xy: b.asked.append("the ball's target")
+-    )
+-    b.mp.setattr(realmodes.modegate, "snapshot", lambda live: Snapshot(kind="real", sig="sig"))
+-    b.mp.setattr(realmodes, "plan", lambda snap, msg: p)
+-    b.mp.setattr(modectx, "from_real", lambda live, scale, ctl=None: SimpleNamespace(level=np.zeros(6), base=HOME))
+-    b.mp.setattr(automodes, "build", lambda ctx, mode, way: Ball(policy=policy))
+-    b.mp.setattr(automodes, "rebase", lambda mode, t: None)
+-    b.mp.setattr(automodes, "limits", lambda mode: {})
+-
+-
+-def routine(b: Bench) -> None:
+-    c = routine_compile.compile_routine("waypoints", {"points": [STILL, STILL]})
+-    store.save(paths.routines_dir(), "still", c.routine, c.recipe, stamp())
+-
+-
+-def landing(b: Bench) -> None:
+-    b.mp.setattr(calmarks, "homing_doc", lambda q, px: {"frames": 1})
+-    b.session.runner.sensor = SimpleNamespace(unlinger=lambda: False)
+-
+-
+-def left_alone(b: Bench) -> None:
+-    b.live.lease.leave(PAGE)
+-
+-
+-def after(*msgs: dict, ready: Callable[[Bench], None] = nothing) -> Callable[[Bench], None]:
+-    def go(b: Bench) -> None:
+-        ready(b)
+-        for msg in msgs:
+-            b.first(msg)
+-
+-    return go
+-
+-
+-@dataclass
+-class Act:
+-    """A command, what it does when no Stop comes, the state of the drives it is sent in, and what must be there first. `doubted`: the file doubts its
+-    zeros; `zero`: how far they are off (rad); `stops`: the Stops it is tried with (tests/stopbench.py STOPS); `may`: what it may still do; `again`: its
+-    power word may follow a Stop, which is then said again behind it."""
+-
+-    msg: dict
+-    does: str
+-    drives: str = "on"
+-    ready: Callable[[Bench], None] = nothing
+-    doubted: bool = False
+-    zero: tuple[float, ...] = (0.0,) * 6
+-    stops: tuple[str, ...] = ("stop",)
+-    again: bool = False
+-    may: str = ""
+-
+-
+-EARLY = (("admitted",), ("stamped",), ("queued",))  # (the moments before it runs)
+-STARTS = ("stop", "stopScript")  # (a command that installs a mode)
+-DRIVES = (*STARTS, "stop, run late")  # (one that speaks to a mode that drives already)
+-BALANCE = {"type": "mode", "mode": "balance", "secs": 1.0}
+-SCRIPT = {"type": "script", "name": "routine", "routine": "still"}
+-STREAM = {"type": "stream", "target": POSE}
+-CURRENT = {"type": "calrun", "action": "current", "ma": 900}
+-ACTS = {
+-    "power.enable": Act({"type": "power", "action": "enable"}, "power enable", "off", after(STOPS["stop"])),
+-    "power.clear": Act({"type": "power", "action": "clear"}, "power clear", "fault"),
+-    "power.reboot": Act({"type": "power", "action": "reboot", "leg": 2}, "power reboot", "off"),
+-    "power.motor": Act(
+-        {"type": "power", "action": "motor", "state": "on"}, "power motor on", "off", supply_off, again=True
+-    ),
+-    "move": Act({"type": "move", "target": POSE}, "a path", ready=after(STOPS["stopScript"]), stops=STARTS),
+-    "park": Act({"type": "park"}, "a path", stops=STARTS),
+-    "park, out of a stream": Act({"type": "park"}, "a path", ready=after(STREAM), stops=STARTS),
+-    "mode": Act(BALANCE, "a pose", ready=balance, stops=STARTS),
+-    "target": Act({"type": "target", "x": 5, "y": 5}, "the ball's target", ready=after(BALANCE, ready=balance)),
+-    "stream": Act(STREAM, "a pose", stops=STARTS),
+-    "stream, the next target": Act(STREAM, "a stream target", ready=after(STREAM), stops=DRIVES),
+-    "park, by itself": Act({"type": "park", "after": 0}, "a path", ready=left_alone, stops=STARTS),
+-    "script": Act(SCRIPT, "a pose", ready=routine, stops=STARTS),
+-    "script.resume": Act(
+-        {"type": "script", "action": "resume"},
+-        "a pose",
+-        ready=after(SCRIPT, {"type": "script", "action": "pause"}, ready=routine),
+-        stops=DRIVES,
+-    ),
+-    "calrun.vision.check": Act({"type": "calrun", "action": "vision.check"}, "a write", "off", doubted=True),
+-    "calrun.vision.apply": Act({"type": "calrun", "action": "vision.apply"}, "a write", "off", after(STOPS["stop"])),
+-    "calrun.vision.follow": Act({"type": "calrun", "action": "vision.follow", "on": True}, "Follow"),
+-    "calrun.recalibrate": Act(
+-        {"type": "calrun", "action": "recalibrate"}, "power enable, a path, a write", "off", zero=OFF
+-    ),
+-    "calrun.restore": Act(
+-        {"type": "calrun", "action": "restore", "rev": 2, "expect_rev": 3}, "a write", "off", after(CURRENT)
+-    ),
+-    "calrun.current": Act(CURRENT, "a write", "off"),
+-    "calrun.current, a trial": Act(CURRENT | {"trial": True}, "a write", "off"),
+-    "calrun.record, h5": Act(  # (the repeat it has made is noted, a Stop or not)
+-        {"type": "calrun", "action": "record", "step": "h5"}, "power enable", "off", may="a write: runs"
+-    ),
+-    "calrun.record, homing": Act({"type": "calrun", "action": "record", "step": "homing"}, "a write", "off", landing),
+-}
+-
+-
+-# Every other command of the hub, by why no Stop can be passed by it.
+-NOT_ACTS = {
+-    "it only reads": "readiness.get sense job ladder.status ranges routines.get routines.list runs.list esp.lines fan.get light.get "
+-    "cal.status cal.history cal.diff cal.job cal.wiring cal.next cal.vision cal.vision.measure cal.vision.still cal.vision.live fw.log",
+-    "it says who has the machine": "claim claim.take hold hold.renew hold.release",
+-    "it ends work, or turns the drives off": "power.stop power.release stopScript script.pause calrun.job.stop camd.stop fw.settle",
+-    "it records, or keeps a file of its own": "rec.start rec.end rec.auto camd.record camd.profile calrun.lens.record routines.compile routines.save "
+-    "routines.delete runs.delete calrun.step.run calrun.fit calrun.adopt",
+-    "it turns no drive: a lamp, a fan, the IMU's board": "light.set fan.set esp.send esp.hold esp.release esp.flash",
+-    "it raises, or answers, an alarm": "power.inject calrun.zeros.inject calrun.zeros.clear calrun.dismiss calrun.tilt.watch",
+-    "the simulated world, not the machine": "sim.pause sim.timescale sim.preview sim.place sim.drop sim.throw sim.flick sim.push sim.remove sim.reset "
+-    "sim.kind sim.disturb sim.stream",
+-}
+-
+-
+-def test_every_command_of_the_hub_has_a_row_or_a_reason():
+-    """A new command goes red here until somebody has said which it is."""
+-    rows = [name.split(",")[0] for name in ACTS]
+-    others = [name for names in NOT_ACTS.values() for name in names.split()]
+-    assert sorted({*rows, *others}) == sorted(v.name for v in verbs.rows())
+-    assert len(others) == len({*others}) and not {*rows} & {*others}
+-
+-
+-@pytest.fixture
+-def machine(tmp_path, monkeypatch):
+-    """A fresh hub, calibration and state for each run of a command: `machine(act, ...)` -> the bench after it, with what it did in `did` and what it left
+-    in `done`. `whole`: what a run with no Stop left; `stop_at`, `how`: the Stop (tests/stopbench.py send)."""
+-    count, seeds = iter(range(1000)), {}
+-
+-    def seed(act: Act) -> Path:
+-        """The state folder a run begins with, written once (a durable write is most of a run's time)."""
+-        key = (act.doubted, act.zero)
+-        if key not in seeds:
+-            seeds[key] = tmp_path / f"seed{len(seeds)}"
+-            seeds[key].mkdir()
+-            file = write_cal_file(seeds[key], monkeypatch, CAL | {"zero": list(act.zero)})
+-            z = (
+-                zeros.Zeros(zeros.DOUBTED, reason="a test's")
+-                if act.doubted
+-                else zeros.Zeros(zeros.TRUSTED, zeros.VISION, 2)
+-            )
+-            CalStore(file).update("host:zerocheck", "a test's", lambda d: d.update(zeros=z.to_doc()))
+-        return seeds[key]
+-
+-    def run(act: Act, whole: dict | None = None, stop_at: tuple | None = None, how: str = "stop") -> Bench:
+-        at = tmp_path / str(next(count))
+-        shutil.copytree(seed(act), at)
+-        with monkeypatch.context() as mp:
+-            mp.setenv("SP2_STATE_DIR", str(at))
+-            mp.setenv("SP2_CALIBRATION", str(at / "calibration.json"))
+-            b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+-            try:
+-                act.ready(b)
+-                b.send(act.msg, stop_at, how)
+-                b.done, b.did = b.kept(), b.acts(whole, act.again and stop_at not in EARLY)
+-            finally:
+-                b.close()
+-        return b
+-
+-    return run
+-
+-
+-@pytest.mark.parametrize("name", ACTS)
+-def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+-    act = ACTS[name]
+-    alone = machine(act)
+-    for does in act.does.split(", "):
+-        assert any(did.startswith(does) for did in alone.did), f"with no Stop it does {does}: {alone.did}, {alone.said}"
+-    assert (LAST,) in alone.sites or act.stops != STARTS, "a start did not come by its last check"
+-    after_it = []
+-    for how in act.stops:
+-        for moment in alone.sites:
+-            b = machine(act, alone.done, moment, how)
+-            did = [d for d in b.did if d != act.may] if b.stopped else "the command did not come by here again"
+-            if did:
+-                after_it.append(f"{how}, just before {moment[:4]}: {did}")
+-    assert not after_it, "after a Stop\n" + "\n".join(after_it)
+diff --git b/tests/test_stop_scenarios.py a/tests/test_stop_scenarios.py
+new file mode 100644
+index 000000000..22bdfe1f1
+--- /dev/null
++++ a/tests/test_stop_scenarios.py
+@@ -0,0 +1,60 @@
++"""The Stop lifecycle as the served machine admits it (host/served/stopadmission.py): a Stop bumps the Stop count and takes its token; a
++command admitted before the Stop is voided; a Stop still pending refuses drives. The trim's freeze is the daemon's, mirrored into the host
++(the runner's telemetry read-back, #1678): admission itself writes no freeze.
++Each test is one scenario of the table in the round-15 review (no emulator: the admission is the same code the emulator runs)."""
++
++from types import SimpleNamespace
++
++import pytest
++
++from host.served.stopadmission import PENDING_WHY
++from tests.livestub import live_stub, session_stub, stops_for
++
++DRIVE = frozenset({"move"})
++
++
++def _live():
++    """A served session whose host has a trim, and the admission over it (as the served machine has)."""
++    host = SimpleNamespace(trim_frozen=False)
++    live = live_stub(session=session_stub(host=host, machine=None), vision=None)
++    live.stops = stops_for(live)
++    return live
++
++
++def _stop(live) -> None:
++    """A Stop as the page sends it: admitted, then its run finished (the token given back)."""
++    assert live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset()) is None
++    live.stops.give_token()
++
++
++def test_a_stop_freezes_the_trim_and_its_finished_run_leaves_it_frozen():
++    live = _live()
++    _stop(live)
++    assert live.session.host.trim_frozen is False, "the admission wrote the freeze itself"
++    live.session.host.trim_frozen = True  # the daemon's freeze, mirrored in from its telemetry
++    assert live.stops.tokens == 0
++    with pytest.raises(ValueError, match="froze the trim"):
++        live.stops.trim_check(live.stops.epoch)
++
++
++def test_a_drive_admitted_before_a_stop_is_voided_by_it():
++    live = _live()
++    assert live.stops.admit("drive", "move", False, {"type": "move"}, DRIVE) is None
++    epoch = live.stops.epoch  # the command's epoch (the drive's)
++    _stop(live)
++    with pytest.raises(ValueError, match="Stop came"):
++        live.stops.check(epoch)
++
++
++def test_a_drive_is_refused_while_a_stop_is_still_pending():
++    live = _live()
++    assert live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset()) is None
++    assert live.stops.admit("drive", "move", False, {"type": "move"}, DRIVE) == PENDING_WHY
++
++
++def test_a_trim_admitted_before_a_stop_is_refused_after_it():
++    live = _live()
++    epoch = live.stops.epoch
++    _stop(live)
++    with pytest.raises(ValueError):
++        live.stops.trim_check(epoch)
+diff --git b/tests/test_stop_zero_consistency.py a/tests/test_stop_zero_consistency.py
+index 5facbae05..112fa1892 100644
+--- b/tests/test_stop_zero_consistency.py
++++ a/tests/test_stop_zero_consistency.py
+@@ -1,5 +1,6 @@
+-"""#207/#208: a re-zero that fails late leaves one consistent state (the file, the session's calibration, host.cal, zeros_unverified and the journal
+-agree) and no stray hold_enable that refuses Enable. What a Stop makes of one is tests/test_stop_rule.py's."""
++"""Round 18 #207/#208/#209: a Stop admitted while a re-zero runs leaves one consistent state. The re-zero holds the engine's (or runner's) lock for
++its whole round, so a Stop's hold waits for it: the zero completes (the file, the session's calibration, host.cal, zeros_unverified and the
++journal agree) and no stray hold_enable refuses Enable. A Stop admitted before the re-zero's check refuses it, and nothing moves."""
+ 
+ from __future__ import annotations
+ 
+@@ -8,7 +9,7 @@ from types import SimpleNamespace
+ import numpy as np
+ import pytest
+ 
+-from host.calrun import rezero
++from host.calrun import calwrites, rezero
+ from host.cal import calib
+ from host.cal.calstore import CalStore
+ from host.served.stopadmission import StopAdmission, TrimFreeze
+@@ -18,6 +19,7 @@ from host.base.linkvocab import Status
+ from tests.machinestub import MachineStub
+ 
+ cal_file = _cal_file_fixture
++STOP = {"type": "power", "action": "stop"}
+ 
+ 
+ class _Machine(MachineStub):
+@@ -28,12 +30,15 @@ class _Machine(MachineStub):
+         self.zeros_unverified = None
+         self.origins: list = []
+         self.q = np.zeros(6)
++        self.on_origin = None
+ 
+     def status(self):
+         return Status(np.zeros(6), self.q.copy(), state="off", now=0.0)
+ 
+     def origin(self, k_of, origin=None):
+         self.origins.append(dict(k_of))
++        if self.on_origin is not None:
++            self.on_origin()
+ 
+ 
+ def _session(cal_path):
+@@ -68,6 +73,66 @@ def _reads(session, truth_deg, monkeypatch):
+     monkeypatch.setattr(rezero, "read_after", read_after)
+ 
+ 
++def test_a_stop_admitted_during_the_round_discards_the_zero_and_leaves_consistent_state(cal_file, monkeypatch):
++    """#230: a Stop admitted after ORIGIN, before the publish, is in the staged phase: the zero is discarded (the file, the session and host.cal
++    go back, the journal is closed, the G474's ORIGIN is undone); no stray hold is set; the Stop stands."""
++    session, live = _session(cal_file)
++    _reads(session, [0.0] * 6, monkeypatch)
++    before = CalStore(cal_file).read()
++    m = session.machine
++    fired: list = []
++
++    def stop_once():  # (the revert's own ORIGIN calls on_origin too: the Stop is admitted once)
++        if not fired:
++            fired.append(True)
++            live.stops.admit(1, "stop", True, STOP, frozenset())
++
++    m.on_origin = stop_once  # a Stop admitted after the check, before the publish
++    stops = live.stops
++    with pytest.raises(ValueError):
++        calwrites.zero_from_truth(
++            session,
++            [0],
++            [0.0] * 6,
++            session.calib.rev,
++            10.0,
++            stops=stops,
++            epoch=stops.epoch,
++            camera=True,
++            keep_fraction=False,
++        )
++    doc = CalStore(cal_file).read()
++    assert "pending" not in doc, "the journal is still open"
++    assert doc["turns"] == before["turns"] and np.allclose(doc["zero"], before["zero"]), (
++        "the file kept the discarded zero"
++    )
++    assert session.calib.rev == doc["rev"], "the session's calibration rev does not follow the file"
++    assert stops.epoch == 1, "the Stop was not admitted"
++
++
++def test_a_zero_admitted_before_a_stop_is_refused_before_it_moves(cal_file, monkeypatch):
++    """The Stop count is checked before the round's first move: a zero admitted before a Stop moves nothing, and the file is as it was."""
++    session, live = _session(cal_file)
++    _reads(session, [0.0] * 6, monkeypatch)
++    before = CalStore(cal_file).rev()
++    epoch = live.stops.epoch
++    live.stops.admit(1, "stop", True, STOP, frozenset())
++    with pytest.raises(ValueError, match="Stop came"):
++        calwrites.zero_from_truth(
++            session,
++            [0],
++            [0.0] * 6,
++            session.calib.rev,
++            10.0,
++            stops=live.stops,
++            epoch=epoch,
++            camera=True,
++            keep_fraction=False,
++        )
++    assert session.machine.origins == [], "the G474 was told to relabel after a Stop"
++    assert CalStore(cal_file).rev() == before and session.machine.hold_enable is None
++
++
+ def test_an_undo_after_a_landed_commit_is_not_attempted(cal_file, monkeypatch):
+     """#208: once the commit landed (the journal closed), a later failure in the round is not undone: _undo would abort a closed journal and hold
+     Enable. The failure is raised as it is."""
+@@ -117,6 +182,32 @@ def _file_zeros_pending(cal_path) -> str | None:
+     return zerocheck.flags(CalStore(cal_path).read().get("zeros"))
+ 
+ 
++def test_repro_207_a_stop_voiding_a_committed_zero_restores_host_cal_and_zeros(cal_file, monkeypatch):
++    """#207 (reproduction): the Stop is admitted after the file took the zero, before its publish. The voided commit must leave the running
++    zero (host.cal), the machine's zeros_unverified and the file's zeros marker as they were before it."""
++    session, live = _session(cal_file)
++    _reads(session, [0.0] * 6, monkeypatch)
++    pre_zeros = CalStore(cal_file).read().get("zeros")
++    real_commit = CalStore.commit
++
++    def commit_then_stop(self, op_id, *a, **k):
++        doc = real_commit(self, op_id, *a, **k)
++        live.stops.admit(
++            1, "stop", True, STOP, frozenset()
++        )  # the Stop lands between the file's write and the publish's check
++        return doc
++
++    monkeypatch.setattr(CalStore, "commit", commit_then_stop)
++    epoch = live.stops.epoch
++    with pytest.raises(ValueError, match="Stop came"):
++        rezero.rezero(session, np.radians([0.1, 0, 0, 0, 0, 0]), [0], path=cal_file, stops=live.stops, epoch=epoch)
++    assert session.host.cal is None, "host.cal kept the voided zero"
++    assert session.machine.zeros_unverified == _file_zeros_pending(cal_file), (
++        "the machine and the file disagree on the zeros check"
++    )
++    assert CalStore(cal_file).read().get("zeros") == pre_zeros, "the file's zeros marker was not restored"
++
++
+ def test_repro_207_a_publish_that_fails_after_host_cal_is_set_is_reverted_in_full(cal_file, monkeypatch):
+     """#207 (reproduction): the publish sets host.cal and zeros_unverified, then the caller's part of the publish raises. The revert must put
+     back every piece the publish changed, not just the file and the calibration."""
+diff --git b/tests/test_turn_apply.py a/tests/test_turn_apply.py
+index 83a0a39fe..bd6f96eae 100644
+--- b/tests/test_turn_apply.py
++++ a/tests/test_turn_apply.py
+@@ -30,7 +30,7 @@ class _Vc:
+     clears `result` and sets `busy`; the job then finishes (`finish(out)`: busy clear, `result` the job's {ok, msg, …}, as
+     host/camera/visionzero.py returns it — never by raising). `finish_as_voided_by(current)`: the job's Stop check
+     (visionzero._voided through StopAdmission.check: an epoch that is not the current Stop count raises) as the fake's one-line mirror;
+-    the real check is covered by tests/test_stop_rule.py."""
++    the real check is covered by tests/test_zero_admission_writers.py."""
+ 
+     def __init__(self, busy: bool = False) -> None:
+         self.busy = busy
+diff --git b/tests/test_zero_admission_writers.py a/tests/test_zero_admission_writers.py
+new file mode 100644
+index 000000000..5a8af7c17
+--- /dev/null
++++ a/tests/test_zero_admission_writers.py
+@@ -0,0 +1,95 @@
++"""The calibration writers that had no Stop count (restore, current: #197) and the vision job that never saw an operator Stop (#195): each
++write is admitted under the command's Stop count and goes through the one admission helper, so a Stop admitted before it writes nothing."""
++
++import threading
++from types import SimpleNamespace
++
++import pytest
++
++from host.calrun import calcurrent, calwrites
++from host.camera import visionzero as vz
++from tests.livestub import live_stub, session_stub, stops_for
++
++STOP = {"type": "power", "action": "stop"}
++
++
++def _admit_stop(live) -> None:
++    assert live.stops.admit("stop", "stop", True, STOP, frozenset()) is None
++    live.stops.give_token()
++
++
++def test_a_restore_admitted_before_a_stop_writes_nothing(monkeypatch):
++    wrote: list = []
++
++    class FakeStore:
++        def rev(self):
++            return 7
++
++        def restore(self, rev, actor, reason, expect_rev, origin):
++            wrote.append(rev)
++            return {"rev": 8}
++
++    monkeypatch.setattr(calwrites, "store", lambda: FakeStore())
++    live = live_stub(
++        session=session_stub(
++            machine=SimpleNamespace(status=lambda: SimpleNamespace(state="off")),
++            host=SimpleNamespace(trim_frozen=False),
++        ),
++        vision=None,
++    )
++    live.stops = stops_for(live)
++    live.admitted_epoch = lambda: 0  # the restore's command, admitted under Stop count 0
++    _admit_stop(live)
++    with pytest.raises(ValueError, match="Stop came"):
++        calwrites.restore(live, {"rev": 6, "expect_rev": 7})
++    assert wrote == [], "a restore a Stop voided was written"
++
++
++def test_a_current_admitted_before_a_stop_writes_nothing(monkeypatch):
++    written: list = []
++    monkeypatch.setattr(calwrites.calibio, "store_write", lambda *a, **k: written.append(a) or {"rev": 8})
++    monkeypatch.setattr(calwrites.calibio, "adopt", lambda *a, **k: SimpleNamespace(rev=8, zero=None))
++    machine = SimpleNamespace(status=lambda: SimpleNamespace(state="off"), set_calib=lambda c: None)
++    session = SimpleNamespace(calib=SimpleNamespace(rev=7, zero=None))
++    eng = SimpleNamespace(s=session, m=machine, lock=threading.RLock(), task=None, log=lambda *a: None)
++    live = live_stub(session=None, vision=None)
++    live.stops = stops_for(live)
++    epoch = live.stops.epoch  # the current's command
++    _admit_stop(live)
++    with pytest.raises(ValueError, match="Stop came"):
++        calcurrent.write(session, machine, eng.lock, [1000.0] * 6, stops=live.stops, epoch=epoch)  # (minimal stubs)
++    assert written == [], "a current a Stop voided was written"
++
++
++def test_a_vision_job_stopped_during_its_stills_writes_no_zero(monkeypatch):
++    """The operator's Stop lands during the second still: the job ends before its re-zero (nothing written), as #195 requires."""
++    calib = SimpleNamespace(rev=7, legmap=list(range(6)), sign=[1] * 6, turns=[0] * 6, zero=[0.0] * 6)
++    machine = SimpleNamespace(
++        status=lambda: SimpleNamespace(state="off", q=[0.0] * 6)
++    )  # (every leg read: the job's stills need it)
++    live = live_stub(
++        session=session_stub(host=SimpleNamespace(trim_frozen=False), calib=calib, machine=machine),
++        vision=None,
++    )
++    live.stops = stops_for(live)
++    epoch = live.stops.epoch  # the job's command: admitted before the Stop
++    stills = iter([0, 1])
++    wrote: list = []
++
++    def fake_still(vc, label):
++        n = next(stills)
++        if n == 1:  # the Stop lands while the second still is taken
++            _admit_stop(live)
++        return {"e_deg": [6.0, 0, 0, 0, 0, 0] if n == 0 else [6.0, 0, 0, 0, 0, 0], "read_deg": [0.0] * 6}
++
++    def fake_zero(*a, **k):
++        wrote.append(a)
++        return {"turns": [0] * 6, "rev": 8}
++
++    vc = SimpleNamespace(live=live, stopping=lambda: False, step=lambda *a: None)
++    monkeypatch.setattr(vz, "trusted_still", fake_still)
++    monkeypatch.setattr(vz.calwrites, "zero_from_truth", fake_zero)
++    monkeypatch.setattr(vz, "camera_model", lambda s: {})
++    out = vz.calibrate(vc, ("who", "client"), epoch)
++    assert wrote == [], "the vision job wrote a zero after a Stop was admitted"
++    assert out["ok"] is False and "Stop came" in out["msg"]
+diff --git b/tests/test_zero_commit_guard.py a/tests/test_zero_commit_guard.py
+new file mode 100644
+index 000000000..01442b36e
+--- /dev/null
++++ a/tests/test_zero_commit_guard.py
+@@ -0,0 +1,104 @@
++"""The zero's commit point runs under the one admission helper (StopAdmission.commit, passed to rezero as `guard`): a zero admitted
++before a Stop does not commit, and a Stop admitted during the commit waits for it (so the commit happens before the Stop, never after it)."""
++
++import threading
++from types import SimpleNamespace
++
++import pytest
++
++from host.calrun import calwrites, rezero
++from tests.livestub import live_stub, session_stub, stops_for
++
++STOP = {"type": "power", "action": "stop"}
++
++
++def _live():
++    machine = SimpleNamespace(status=lambda: SimpleNamespace(state="off"))
++    live = live_stub(
++        session=session_stub(host=SimpleNamespace(trim_frozen=False), machine=machine, calib=SimpleNamespace(rev=1)),
++        vision=None,
++    )
++    live.stops = stops_for(live)
++    return live
++
++
++def _fake_rezero(monkeypatch, commit_log: list, *, during=None):
++    """rezero with its commit made in place (no guard: the caller's Stop check is the commit's); `during` runs inside the commit."""
++
++    def fake(session, truth, legs, **kw):
++        def commit():
++            rezero.admitted(
++                kw.get("stops"), kw.get("epoch")
++            )  # (the admission rezero makes before its first move and before its publish)
++            if during is not None:
++                during()  # (a Stop admitted during the commit comes after the check: it waits for the lock the commit holds)
++            commit_log.append("commit")
++            return {"legs": list(legs), "turns": {}, "zero": {}, "read": [], "rev": 2}
++
++        return commit()
++
++    monkeypatch.setattr(rezero, "rezero", fake)
++
++
++def test_a_zero_admitted_before_a_stop_does_not_commit(monkeypatch):
++    commits: list = []
++    _fake_rezero(monkeypatch, commits)
++    live = _live()
++    epoch = live.stops.epoch  # the zero's admission
++    assert live.stops.admit("stop", "stop", True, STOP, frozenset()) is None
++    live.stops.give_token()
++    with pytest.raises(ValueError, match="Stop came"):
++        calwrites.zero_from_truth(
++            live.session, [0], [0.0] * 6, 1, 10.0, stops=live.stops, epoch=epoch, camera=True, keep_fraction=False
++        )
++    assert commits == [], "a zero a Stop voided was committed"
++
++
++def test_a_stop_admitted_during_the_commit_is_admitted_at_once_and_the_commit_completes(monkeypatch):
++    """Round 17 #203, round 18: a Stop admitted during the zero's commit is admitted at once, and the commit completes (no second check, no
++    rollback): the zero is linearized before the Stop's hold, which waits for the engine's lock the zero holds."""
++    order: list = []
++    live = _live()
++    epoch = live.stops.epoch
++    admitted: list = []
++
++    def stop_during_commit():
++        t = threading.Thread(
++            target=lambda: (live.stops.admit("stop", "stop", True, STOP, frozenset()), admitted.append(True))
++        )
++        t.start()
++        t.join(0.5)
++        order.append("commit ends")
++
++    _fake_rezero(monkeypatch, order, during=stop_during_commit)
++    calwrites.zero_from_truth(
++        live.session, [0], [0.0] * 6, 1, 10.0, stops=live.stops, epoch=epoch, camera=True, keep_fraction=False
++    )
++    assert admitted == [True], "the Stop waited for the commit: the admission lock was held over it"
++    assert order == ["commit", "commit ends"] or order == ["commit ends", "commit"], (
++        f"the commit did not complete: {order}"
++    )
++    assert "rollback" not in order
++
++
++def test_a_zero_without_an_admission_commits_unguarded(monkeypatch):
++    """No Stop count (a caller without an admission): the zero runs with no check, as the lock-holding caller makes it."""
++    seen: list = []
++
++    def fake(session, truth, legs, **kw):
++        seen.append(True)
++        return {"legs": list(legs), "turns": {}, "zero": {}, "read": [], "rev": 2}
++
++    monkeypatch.setattr(rezero, "rezero", fake)
++    calwrites.zero_from_truth(
++        SimpleNamespace(
++            machine=SimpleNamespace(status=lambda: SimpleNamespace(state="off")), calib=SimpleNamespace(rev=1)
++        ),
++        [0],
++        [0.0] * 6,
++        1,
++        10.0,
++        camera=True,
++        keep_fraction=False,
++    )
++    assert seen == [True]
