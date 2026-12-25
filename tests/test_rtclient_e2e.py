@@ -46,7 +46,7 @@ from host.session.basicmodes import Follow, Hold
 from host.session.host import Host
 from host.tapes.runlog import SentLog
 from kin.crank import CrankIK
-from tests.livestub import rt_runner_stub, runner_stub, session_stub
+from tests.livestub import host_stub, runner_stub, session_stub, started
 from tests.rtstub import sp2_daemon_binary
 
 
@@ -482,8 +482,8 @@ def test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never
 
 def test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion() -> None:
     """SC3 (#1199), the watchdog (host/served/realhold.py `broken`) on the daemon's RtMachine.motion_hold: a run installed before the hold
-    began is abandoned; one installed during it (`since`: the hold RtMachine said was live at the install) is left to its MOTION, unless
-    that was refused (the host in Hold); the MOTION ends the hold and nothing is abandoned. tests/test_silence_hold_watchdog.py: the cases."""
+    began is abandoned; one asked for during it (`since`: the hold RtMachine said was live at its start) has sent the MOTION that ends it, and is left
+    alone also until the board has said so. tests/test_silence_hold_watchdog.py: the cases."""
 
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
@@ -492,7 +492,7 @@ def test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion(
     )
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
-        s, run = SimpleNamespace(machine=machine), object()
+        s = SimpleNamespace(machine=machine)
         try:
             assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
             machine.power("enable")
@@ -502,13 +502,12 @@ def test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion(
             board.hold()
             assert wait_until(lambda: machine.motion_hold() is not None, 1.0), "the daemon never said the board holds"
             held = machine.motion_hold()
-            assert broken(s, None, False, by=1, since=since, mode=run) is not None  # the run from before: abandoned
-            assert broken(s, None, False, by=1, since=held, mode=run) is None  # asked for during it: left to its MOTION
-            assert broken(s, None, False, by=1, since=held, mode=Hold()) is not None  # its MOTION refused: over
+            assert broken(s, None, False, by=1, since=since) is not None  # the run from before: abandoned
+            assert broken(s, None, False, by=1, since=held) is None  # asked for during it: left to its MOTION
             machine.resume_motion()
             assert board.motions and board.motions[-1][1] and board.quiet[1] == 0
             assert wait_until(lambda: machine.motion_hold() is None, 1.0), "the daemon still says the board holds"
-            assert broken(s, None, False, by=1, since=held, mode=run) is None
+            assert broken(s, None, False, by=1, since=held) is None
             machine.power("release")
         finally:
             machine.close()
@@ -517,10 +516,9 @@ def test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion(
 
 
 @pytest.mark.parametrize("kind", ["stream", "trajectory"])
-def test_a_refused_motion_on_the_daemon_runner_abandons_the_run_once(kind: str) -> None:
-    """SC3 (#1199), the daemon runner (host/served/rtrun.py): a motion asked for during a hold sends one MOTION. Refused (the board names
-    another hold, or none), the motion is abandoned as on the Python runner (rtcore/crates/sp2-daemon/src/rt_loop.rs): the host holds where it stands, its
-    label idle, so the watchdog ends the run (realhold.broken), and no second MOTION is sent for it."""
+def test_a_motion_the_board_refuses_never_begins_and_is_asked_once(kind: str) -> None:
+    """SC3 (#1199): a motion asked for during a hold of the board's sends one MOTION. Refused (the board names another hold, or none), whoever asked is
+    told, nothing of it is the host's, and no second MOTION is sent for it."""
     bin_path = sp2_daemon_binary()
     rig = rig_of()
     q0 = CrankIK(rig).solve(np.zeros(6))
@@ -540,25 +538,16 @@ def test_a_refused_motion_on_the_daemon_runner_abandons_the_run_once(kind: str) 
             board.refuse_motion = True
             board.hold()
             assert wait_until(lambda: machine.motion_hold() is not None, 1.0), "the daemon never said the board holds"
-            held = machine.motion_hold()  # (the hold live at the install: RealLive.started_hold)
-            with runner.lock:
-                if kind == "stream":
-                    asked: Any = Follow(lambda s: np.zeros(6))
-                else:
-                    asked = _Traj()
-                runner.host.mode = asked
-            assert wait_until(lambda: len(board.motions) >= 1, 1.0), "no MOTION for the motion asked"
-            assert wait_until(lambda: runner.host.mode is not asked, 1.0), "the refused motion was not abandoned"
+            held = runner.host.mode
+            with pytest.raises(ValueError, match="refused it"):
+                started(runner, Follow(lambda s: np.zeros(6)) if kind == "stream" else realmove.Go(_Plan()))
             ticks = runner.ticks
             assert wait_until(
                 lambda: runner.ticks >= ticks + 40, 2.0
-            )  # (40 more ticks: the sync would have asked again by now)
-            mode = runner.host.mode
-            assert isinstance(mode, Hold) and mode.label == "idle", mode
+            )  # (40 more ticks: the runner's loop would have asked again by now)
+            assert runner.host.mode is held and isinstance(held, Hold)
             assert board.motions == [(board.quiet[0], False)], board.motions  # one MOTION, refused
             assert [e["kind"] for e in log.ring if e["kind"] == "motion_refused"] == ["motion_refused"]
-            # the watchdog ends the run for its reason: the MOTION it was left to is refused, the board still holds
-            assert broken(SimpleNamespace(machine=machine), None, False, by=1, since=held, mode=mode) is not None
             machine.power("release")
         finally:
             runner.stop()
@@ -596,26 +585,14 @@ def test_a_stop_with_the_drives_off_is_answered_and_the_boards_refusal_is_logged
         board.close()
 
 
-class _Traj:
-    """A certified motion as RtRunner forwards it: a plan with a length, loaded as a trajectory (rtrun.py _start_traj)."""
-
-    label = "move"
-    frame = None
-
-    def __init__(self) -> None:
-        self.t0 = 0.0
-        self.plan = _Plan()
-
-    def pose(self, t: float, host: object) -> np.ndarray:
-        return np.zeros(6)
-
-
 class _Plan:
+    """2 mm up in T s."""
+
     def __init__(self, T: float = 0.5) -> None:
         self.T = T
 
     def __call__(self, s: float) -> np.ndarray:
-        return np.zeros(6)
+        return np.array([0.0, 0.0, 2.0 * s / self.T, 0.0, 0.0, 0.0])
 
 
 def test_follow_mode_forwarding_and_lock_held_power() -> None:
@@ -635,10 +612,7 @@ def test_follow_mode_forwarding_and_lock_held_power() -> None:
             end = time.monotonic() + 2.0
             while time.monotonic() < end and machine.status().state != "on":
                 time.sleep(0.01)
-            with runner.lock:
-                runner.host.mode = Follow(
-                    lambda el: np.array([0.0, 0.0, min(1.5, 10.0 * el), 0.0, 0.0, 0.0]), duration=0.15
-                )
+            started(runner, Follow(lambda el: np.array([0.0, 0.0, min(1.5, 10.0 * el), 0.0, 0.0, 0.0]), duration=0.15))
             time.sleep(0.22)
             assert board.error is None and runner.failed is None and machine.stats["trips"] == 0
             machine.power("release")
@@ -1183,22 +1157,15 @@ def test_a_fresh_health_reads_fresh_on_the_host_when_the_link_clock_is_not_the_w
 
 
 class _DaemonRuns:
-    """Trajectories loaded into the real daemon by its IPC, each under an id as RtRunner loads a Go's; the runner's answer for a Go
-    (traj_id_of) is the id it was loaded under, while it is the last one loaded; the watchdog's reads (daemon_dropped) are kept."""
+    """Moves started on the real daemon by the runner's own orders; the watchdog's reads (daemon_dropped) are kept."""
 
     def __init__(self, machine: RtMachine, clk: Clock) -> None:
-        assert machine.client is not None
-        self.machine, self.client, self.clk = machine, machine.client, clk
-        self.loaded: dict[int, int] = {}  # id(Go) -> the trajectory id it was loaded under
-        self.runner = rt_runner_stub(traj_id_of=lambda mode: self.loaded.get(id(mode)))
+        self.machine, self.clk = machine, clk
+        self.runner = RtRunner(host_stub(power="on"), machine, clk, rate=400.0)
         self.whys: list[str] = []
 
-    def run(self, go: realmove.Go, traj_id: int) -> None:
-        self.client.load_trajectory(
-            traj_id, 1.0 / 400.0, [[0.0, 0.0, 2.0 * k / 799.0, 0.0, 0.0, 0.0] for k in range(800)]
-        )  # 2 s
-        self.client.rpc("start_trajectory", {"traj_id": traj_id})
-        self.loaded = {id(go): traj_id}
+    def run(self, go: realmove.Go) -> None:
+        started(self.runner, go)
 
     def unreadable_clock(self) -> None:
         """The link clock's segment NaN for about 12 daemon ticks, then restored."""
@@ -1224,11 +1191,11 @@ def _assert_the_clock_is_named(machine: RtMachine) -> None:
 
 
 def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move_dropped_with_its_reason() -> None:
-    """#1525, through the real sp2-daemon: a trajectory is loaded under an id, as RtRunner loads a Go's, then the link clock goes unreadable (its
+    """#1525, through the real sp2-daemon: a Move's trajectory plays, then the link clock goes unreadable (its
     segment NaN for a few ticks), so the daemon's engine abandons it (sp2-core `invalidate_motion`). The daemon says so (`motion_abandoned`,
     with that id), the machine logs the Python runner's row for it, and the watchdog's read (realhold.daemon_dropped) ends the Go of that id
     `dropped` with the daemon's reason (realmove.ended), where it ran out its time and read `short`. Read late, after a new trajectory took its
-    place, the same abandon ends nothing: its id is not the new Go's. (RtRunner's id for a Go, traj_id_of: tests/test_daemon_dropped.py.)"""
+    place, the same abandon ends nothing: its id is not the new Go's."""
     bin_path = sp2_daemon_binary()
     rig = rig_of()
     q0 = CrankIK(rig).solve(np.zeros(6))
@@ -1245,7 +1212,7 @@ def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move
             assert wait_until(lambda: machine.status().state == "on", 2.0)
             runs = _DaemonRuns(machine, clk)
             first, later = realmove.Go(_Plan(T=2.0)), realmove.Go(_Plan(T=2.0))
-            runs.run(first, 1)
+            runs.run(first)
             assert machine.take_abandon() is None, "an abandon before the link clock failed"
             runs.unreadable_clock()
             assert wait_until(lambda: bool(machine.log.events("motion_abandoned")), 1.0), (
@@ -1265,7 +1232,7 @@ def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move
             )
             machine.power("enable")
             assert wait_until(lambda: machine.status().state == "on", 2.0)
-            runs.run(later, 2)  # read late: a new trajectory took the first's place before the watchdog's pass
+            runs.run(later)  # read late: a new trajectory took the first's place before the watchdog's pass
             assert daemon_dropped(machine, runs.runner, later) is None and later.dropped is None, (
                 "a late abandon ended a later Go"
             )

@@ -3,7 +3,6 @@ page."""
 
 from __future__ import annotations
 
-import threading
 import time
 from types import SimpleNamespace
 from typing import Any, cast
@@ -14,17 +13,13 @@ from control.balltests import START_S, program
 from host.safety.trialmeter import Meter, Trial
 from host.served import realmodes, reallive, seenball
 from host.session.modes import Balance
-from tests.livestub import real_live, session_stub
-from tests.livestub import LeaseStub
+from tests.livestub import LeaseStub, host_stub, real_live, rt_runner_stub, session_stub
 
 
 def _live(emitted: list, since=None) -> Any:
-    host = SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None)
-    runner = SimpleNamespace(
-        lock=threading.RLock(), since=since or (lambda mark: {"overruns": 0, "ticks": 1}), mark=lambda: 0
-    )
+    runner = rt_runner_stub(since=since or (lambda mark: {"overruns": 0, "ticks": 1}), mark=lambda: 0)
     live: Any = real_live(None, emitted.append)
-    live.session = session_stub(host=host, runner=runner, mode="trial")
+    live.session = session_stub(host=host_stub(t=1.0), runner=runner, mode="trial")
     live.trials.trial = SimpleNamespace(over=lambda t: False, mode="balance", record=None, ctl="", asked=None)
     live.trials.meter, live.trials.mark = None, 0
     live.recs.recording, live.started_by = None, None
@@ -81,10 +76,9 @@ def test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate():
     """Without it a failure on too few of the camera's frames would count against the law (#2000)."""
     law: Any = SimpleNamespace(r=None, set_target=print, check_path=print, set_path=print)
     live, mode = _live([]), Balance(law, 0.55, 33.5, camera=None, log=False)  # pyright: ignore[reportArgumentType] — no frame here
-    live.session.host.mode = mode
     live.session.ready = lambda: [SimpleNamespace(home=np.zeros(6), rig={"camera": {"fps": 90}})]
     req = realmodes.Request("balance", 10.0, 1.0, None, "home", test=program("G4", 2))
-    realmodes.install_trial(live, "page", req, None, live.work)
+    realmodes.begin_trial(live, req, mode, None)
     assert mode.play is not None
     mode.play.start(12.5)
     assert live.trials.meter.fps == 90.0 and mode.on_sight == live.trials.meter.see

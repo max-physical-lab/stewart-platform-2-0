@@ -247,12 +247,6 @@ class Journal:
             if (o := self._open.get(go.job)) is not None:
                 o.session = session
 
-    def is_placed(self, go) -> bool:
-        """`go` was installed (`placed`), or its job has ended: False only for one still waiting for its install."""
-        with self._lock:
-            o = self._open.get(go.job)
-            return o is None or o.session is not None
-
     def _close_locked(self, go, event: dict) -> None:
         if (o := self._open.pop(go.job, None)) is None:
             return  # (closed already: a job ends once)

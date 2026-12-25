@@ -12,6 +12,7 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -21,12 +22,11 @@ from host.rtclient.protocol import FLAG_LINK_UP, TapeSample, Telemetry
 from host.served.rtrun import RtRunner
 from host.session import heard
 from host.session.brake import Brake, stop_mode
-from host.session.host import LAG, Follow, Hold, Host
+from host.session.host import LAG, Follow, Host
 from core.rig import rig_of
-from tests.livestub import resting_machine
+from tests.livestub import rt_runner_stub, started
 from tests.manualclock import ManualClock
 from tests.rtstub import rt_machine
-from tests.waiting import wait_until
 
 RATE, STRIDE = 800.0, 16
 P = 1 / RATE
@@ -154,38 +154,27 @@ def test_with_no_word_of_the_ticks_the_pose_goes_as_what_was_asked_and_its_age_i
     assert max(_off(t, x) for t, x in back) < 1.1 * ONE_TICK and all(x is not None and x[1] == 0 for _, x in back)
 
 
-def _streaming() -> tuple[RtRunner, ManualClock, list[tuple[float, list[float]]]]:
-    """A runner whose daemon takes everything, and what poses it was sent: (when, pose)."""
-    clock, sent, host = ManualClock(5.0), [], Host(rig_of(), RATE)
-    client = SimpleNamespace(
-        connected=True,
-        rpc=lambda *_, **__: "ok",
-        send_pose_target=lambda pose, ttl: sent.append((clock.now(), list(pose))),
-    )
-    host.power = "on"
-    machine = resting_machine(client=client, resume_motion=lambda cone=None: None)
-    return RtRunner(host, machine, clock, rate=RATE), clock, sent
+def _streaming() -> tuple[Any, ManualClock, list[tuple[float, list[float]]]]:
+    """A runner whose host is on, and what poses its daemon was sent: (when, pose)."""
+    clock, sent = ManualClock(5.0), []
+    runner = rt_runner_stub(host=Host(rig_of(), RATE), clock=clock)
+    runner.host.power = "on"
+    runner.machine.client.send_pose_target = lambda pose, ttl: sent.append((clock.now(), list(pose)))
+    return runner, clock, sent
 
 
-def test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not(monkeypatch):
+def test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not():
     runner, clock, sent = _streaming()
     for mode in (Follow(lambda t: plate(t) + 5.0), Follow(plate)):
-        runner.host.mode = mode
+        started(runner, mode)
         for _ in range(4):
-            runner.forward_mode()
+            runner.orders.step()
             clock.sleep(0.005)
-    decide = runner.decide_forward_mode
-
-    def then_a_stop():
-        decided = decide()
-        runner.freeze_trim()
-        return decided
-
-    monkeypatch.setattr(runner, "decide_forward_mode", then_a_stop)
-    runner.forward_mode()
+    runner.stop_pending = lambda: True
+    runner.orders.step()
     assert len(sent) == 8 and [(t, list(pose)) for t, pose in runner.host.asked] == sent[4:]
-    runner.host.mode = Hold(plate(5.0))
-    decide()
+    with runner.lock:
+        runner.orders.hold()
     assert not runner.host.asked  # (the stream is over: the plate goes there no more)
 
 
@@ -321,15 +310,9 @@ def test_the_ticks_change_hands_under_the_locks_and_the_link_never_waits_for_the
     assert not _waits_for(d.runner.lock, lambda: d.runner.on_tape([]))
 
 
-def test_what_was_asked_changes_hands_under_the_lock_too_and_the_pose_is_sent_without_it(monkeypatch):
+def test_what_was_asked_changes_hands_under_the_lock_too():
     """The ball's read goes through it on another thread."""
     runner, _, sent = _streaming()
-    monkeypatch.setattr(runner, "decide_forward_mode", lambda: (None, False, [0.0] * 6, None, None, False))
-    with runner.lock:
-        other = threading.Thread(target=runner.forward_mode, daemon=True)
-        other.start()
-        wait_until(lambda: sent, 2.0)
-        other.join(0.2)
-        assert other.is_alive() and not runner.host.asked
-    other.join(5.0)
+    started(runner, Follow(plate))
+    assert _waits_for(runner.lock, runner.orders.step)
     assert len(sent) == len(runner.host.asked) == 1

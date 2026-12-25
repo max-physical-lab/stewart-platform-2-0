@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from host.session import machsel
-from host.session.host import Follow, Hold
+from host.session.host import Follow
 from host.served.realsession import Session
 from host.rules.excite import FULL, excite
 from host.cal.calibrate import HOME
@@ -74,7 +74,7 @@ def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers(seed):
         )  # (FW_FOLLOW_WIN 0.3 s of a still read, the stream's travel in it; the real hang: 668 ms)
         print(f"emu frozen leg {LEG}: fault after {latency:.3f} s: {st.fault}")
         with s.runner.lock:
-            s.host.mode = Hold(s.host.setpoint)
+            s.runner.orders.hold()
         emu.command(f"fault {LEG} frozen_f5 off")
         for _ in range(
             10

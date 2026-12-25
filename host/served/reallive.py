@@ -34,15 +34,13 @@ from hwc.serve.inbox import Inbox
 
 from host import jsonlog
 from host.base.linkvocab import LinkError
-from host.base.refused import SETPOINT_MOVED, Refused, refused_for
-from host.cal import zerogate
+from host.base.refused import SETPOINT_MOVED, Refused
 from host.calrun.consistency import Consistency
 from host.contract import verbs
 from host.machine.absent import AbsentMachine
 from host.rules.opening import Opening
 from host.served.stopadmission import StopAdmission, TrimFreeze
 from host.session import leasing, machsel
-from host.session.basicmodes import cut
 from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
 
@@ -55,11 +53,10 @@ from . import (
     realcmd,
     realframe,
     realhold,
-    realmodes,
-    realmove,
     realrecord,
     realroutines,
     realsessionrec,
+    realstart,
     recalibrate,
 )
 from .inboxage import Waiting
@@ -573,46 +570,10 @@ class RealLive:
         work: certify.Work | None = None,
         action: str = "move",
         rate_deg_s: float | None = None,
+        trial: Callable[[], None] | None = None,
     ) -> None:
-        """A mode the page `page` started, the host's from now under that page's lease; `recording` taps the host from the same tick. `since` (the setpoint
-        a start was certified from) and `work` (this thread's) are what `check_install` looks at again."""
-        s, _ = self.snapshot()
-        with realsessionrec.handover(self) as given, s.runner.lock:
-            h = s.host
-            self.check_install(s, page, work or self.work, since)
-            if (why := zerogate.drive_gate(self, installing=True, action=action, rate_deg_s=rate_deg_s)) is not None:
-                raise refused_for("not run", why)
-            zerogate.arm_home_recovery(self, s, mode, action)
-            realmodes.refuse_second_tap(self, recording)
-            if isinstance(mode, ScriptRun):
-                mode.rebase(
-                    s.runner.next
-                )  # (it starts at the next tick, not at the one it was built at: no first step along its way)
-                if recording is not None:
-                    # the routine's own time 0, host s, and its length: the recording's windows are cut from it (after the way home), and a
-                    # playback's frames say how far into it they are
-                    recording.meta["script_t0"] = mode.t0 + mode.home.T
-                    recording.meta["script_T"] = mode.script.duration
-            what = "park" if isinstance(mode, realmove.Go) and mode.park else mode.label
-            why = f"a {what} took its place"
-            self.make_way(s, why, given)
-            if recording is not None:
-                realsessionrec.yield_auto(self, recording, given)
-                recording.attach(h, s.machine, s.runner, camera=realrecord.camera_of(self), ball=self.opening.ball)
-            cut(h, why)
-            h.mode, self.started_by, self.recs.recording = (
-                mode,
-                page,
-                recording,
-            )  # (the mode carries the session's label: Move, Script, Stream, #199, #843)
-            if isinstance(mode, realmove.Go):
-                self.jobs.placed(mode, s)
-            self.started_hold = (
-                s.machine.motion_hold()
-            )  # (a run asked for during a hold is its explicit end: realhold.broken)
-
-    def make_way(self, s, why: str, given: list) -> None:
-        realhold.make_way(self, s, why, given)
+        """A mode the page `page` started, the host's from now under that page's lease (host/served/realstart.py). `work`: this thread's, when none is given."""
+        realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
 
     def check_install(self, s, page, work: certify.Work, since=None) -> None:
         """What the start of a move, a script, a stream or a trial by `page` was let through on, looked at again where its mode replaces the hold, under
@@ -632,10 +593,6 @@ class RealLive:
             raise ValueError(f"not run: {has}")
         if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
             raise Refused("not run: the machine moved while it was certified", code=SETPOINT_MOVED)
-
-    def start_trial(self, page, p, rec, work: certify.Work | None = None) -> None:
-        """A real trial the page `page` started: installed under the runner's lock by host/served/realmodes.py install_trial."""
-        realmodes.install_trial(self, page, p, rec, work or self.work)
 
     def hold(self, why: str | None = None, label: str | None = "idle", stopped: bool = False, ends=None) -> bool:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `label`: the session mode the
