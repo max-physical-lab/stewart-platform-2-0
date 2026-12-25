@@ -228,6 +228,7 @@ tune-s6 cmd cloud/tune-law tune-s6 export SP2_NO_JOBDESK='cloud session: no jobd
 tune-s7 cmd cloud/tune-law tune-s7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tune/run.py tune 12 goal,fast,push,path,turn,lies,hand,hard $OUT -j 4 $(uv run python tune/lines.py 7 14) > $OUT/log 2>&1
 spc-old cmd cloud/silent-pc-probe spc-old sh tools/probe_loop.sh 0
 spc-wait cmd cloud/silent-pc-probe spc-wait sh tools/probe_loop.sh 1
+r6-GH2 cmd cloud/plate-law6 r6-GH2 uv run python -m evals.balltests G1 H1 --seeds 10-19 -j 4 > "$OUT/r.jsonl" 2> "$OUT/r.err"
 r6-GH1 cmd cloud/plate-law6 r6-GH1 uv run python -m evals.balltests G1 H1 --seeds 0-9 -j 4 > "$OUT/r.jsonl" 2> "$OUT/r.err"
 r5-GH2 cmd cloud/plate-law5 r5-GH2 uv run python -m evals.balltests G1 H1 --seeds 10-19 -j 4 > "$OUT/r.jsonl" 2> "$OUT/r.err"
 r5-GH cmd cloud/plate-law5 r5-GH uv run python -m evals.balltests G1 H1 --seeds 0-9 -j 4 > "$OUT/r.jsonl" 2> "$OUT/r.err"
