@@ -58,6 +58,7 @@ pivot costs a translation (I − R)·c: ~15 mm at 12°, ~30 mm at 23°.
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import dataclass
 
 import numpy as np
@@ -80,6 +81,8 @@ NEAR_MM = 9.5  # mm: a ball that lies this near its target has arrived (a test a
 STOP_MM, STOP_V = 5.0, 50.0  # mm, mm/s: and so has one no faster than this whose drag will stop it this near
 PUSH = 4000.0  # mm/s³: how fast the push on a ball that is held grows
 PAST_MM = 25.0  # mm: how far past its place a ball may roll that the push has let go
+_X = lambda k, d: float(os.environ.get(k, d))
+LEFT_MM, GROW_S, PAST_MAX, KEEPV = _X('LEFT', 5), _X('GROW', 1e9), _X('PMAX', 75), _X('KEEPV', 1)
 BLIND_S = 0.1  # s: a ball that lay when it was last seen, longer ago than this, may have come loose since
 
 
@@ -268,6 +271,7 @@ class Balancer:
         self.way_t0, self.way_due = 0.0, True  # (due: planned at the next tick, _way)
         self.walked: PointPlan | Path | None = None  # the last to end, until the next, a ball lost or a reset
         self.thrown = None  # mm/s: the next way is to go past the target at this velocity (`throw`)
+        self.place, self.since = np.zeros(2), 0.0
         self.push = 0.0  # mm/s², on a ball that friction holds where it is not to be, besides the feedback's
 
     def warm(self) -> None:
@@ -349,12 +353,12 @@ class Balancer:
         s = (a + math.sqrt(a * a + 2 * w * v)) / w  # s more, until it stands
         return v * late / 2 + (v + (a / 2 - w * s / 6) * s) * s
 
-    def _most(self, d: float, age: float, est: dict) -> float:
+    def _most(self, d: float, age: float, est: dict, lain: float = 0.0) -> float:
         """mm/s²: the hardest push toward its place on a ball that lies `d` mm off it, last seen `age` s ago: under more it would go farther than PAST_MM past."""
         late, lo, hi = age + self.lag + 2 / self.omega, 0.0, self.a_cap
         for _ in range(12):
             mid = (lo + hi) / 2
-            lo, hi = (mid, hi) if self._past(mid, late) < d + PAST_MM else (lo, mid)
+            lo, hi = (mid, hi) if self._past(mid, late) < d + min(PAST_MM * (1 + lain / GROW_S), PAST_MAX) else (lo, mid)
         return est["drag"] + lo
 
     def _want(self, t: float, dt: float, est: dict) -> np.ndarray:
@@ -363,17 +367,22 @@ class Balancer:
         r, rd, f0, f1, f2 = self._led(t, dt, est)
         e, b, K = est["pos"] - r, est["bias"], self.K
         assert K is not None  # (shaped: __call__)
-        held, age = est["lies"], max(t - est["seen"], 0.0)
+        left = math.dist(est["pos"], self.place) > LEFT_MM
+        if est["lies"] and (left or self.push == 0.0):
+            self.place, self.since = est["pos"], t
+        held, age = est["lies"] or (self.push > 0 and not left), max(t - est["seen"], 0.0)
         if (self.way is None and self._stays(e, est)) or (held and age > BLIND_S):
             self.push = 0.0
             return _clip(-est["pull"], self.a_cap)
+        if KEEPV and held and not est["lies"]:
+            est = {**est, "vel": rd}
         u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (self.x1 + b - f1) + K[3] * (self.a + b - f0))
         if not held or (self.way is not None and self.way.thrown):
             self.push = 0.0
         elif (d := math.hypot(e[0], e[1])) > 0:
             # (a way waits for the ball: this is as far as it has to go, not as far as it is behind)
             far = d if isinstance(self.way, Path) else math.dist(est["pos"], self.r)
-            most, push = self._most(far, age, est), self.push + PUSH * _between(d, *BEHIND_MM) * dt
+            most, push = self._most(far, age, est, t - self.since), self.push + PUSH * _between(d, *BEHIND_MM) * dt
             net = u - push * e / d + est["level"]
             if math.hypot(net[0], net[1]) <= most:
                 self.push = push
