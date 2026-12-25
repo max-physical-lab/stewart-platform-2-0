@@ -239,13 +239,28 @@ class Emulator:
         self.clock.publish(self.c0 + t - self.base, capacity)
 
     def _forgive(self) -> None:
-        """Not caught up for HOLD_MAX: the hub has let its link time go and judges the link lost (host/base/clock.py). The missed span is not
-        simulated: the world goes on from the line, as a held stall's time is not repaid either. Simulated, a machine slower than the asked rate
-        never caught up, and a released clock is not held, so no one lowers the rate (#930: a 10 s stall, then 0.3 of the asked rate: the lag
-        grew 12 -> 60 s and the link was lost 149 times; only an idle computer ended it)."""
+        """Past HOLD_MAX the clock runs free. Simulating the whole gap can leave a slow world forever behind (#930).
+        The link can still be up, so the board's clock must advance with the line even though the physics missed that time."""
         behind = self.clock.world_behind()
-        if behind is not None and behind > HOLD_MAX:
-            self.c0 += max(0.0, self._plant_now() - self.board.world.p.t)
+        if behind is None or behind <= HOLD_MAX:
+            return
+        world = self.board.world
+        p = world.p
+        step = math.floor(self._plant_now() / p.dt)
+        if step <= p.s:
+            return
+        gap = (step - p.s) * p.dt
+        if isinstance(p, MujocoPlant):
+            p.plant.flush()
+            p.plant.d.time += gap
+            p.plant.s = step
+        else:
+            p.s = step
+        # A skipped span is not work done, either for pace or for the rate governor.
+        self.window[0] += gap
+        t, wall, idled = self.mark
+        self.mark = (t + gap, wall, idled)
+        world.step()  # The firmware must see the silence before any queued TARGET can feed its watchdog.
 
     def _advance(self, until: float | None = None, want: float | None = None) -> float:
         """The world on toward the clock's time (`want`: the caller's, else now; or `until`, earlier) by at most CHUNK; how far behind the
