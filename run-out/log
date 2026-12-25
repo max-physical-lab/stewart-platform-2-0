@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+216 runs 106 s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+216 runs 104 s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+streams                           host         sway deg: mean, worst s  not kept  settle s  farthest   rail  unread
+whole                             main                  1.97      3.60    1/32        0.75        66   0/16       0
+whole                             new                   0.32      2.14    0/32        0.73        75   0/16       0
+tape cut                          main                  1.91      3.67    0/32        0.75        64   0/16    1383
+tape cut                          new                   0.33      2.28    0/32        0.73        68   0/16    1383
+tape cut, telemetry 30 % lost     main                  2.13      4.10    0/32        0.75        71   0/16    1347
+tape cut, telemetry 30 % lost     new                   0.41      2.05    0/32        0.73        68   0/16    1347
+tape cut, telemetry 50 % lost     main                  2.25      4.08    1/32        0.77        64   0/16    1341
+tape cut, telemetry 50 % lost     new                   0.40      2.28    0/32        0.73        68   0/16    1341
+tape cut, telemetry 70 % lost     main                  2.47      4.50    1/32        0.80        70   0/16    1348
+tape cut, telemetry 70 % lost     new                   0.41      2.19    0/32        0.74        71   0/16    1348
+tape cut, telemetry 90 % lost     main                  2.32      4.59    1/32        0.84        73   0/16    1368
+tape cut, telemetry 90 % lost     new                   0.00      0.00    0/32        0.82        83   0/16    1368
+both 0-60 ms late                 main                  2.01      3.82    1/32        0.77        66   0/16    1315
+both 0-60 ms late                 new                   0.35      2.69    0/32        0.73        75   0/16    1315
+both held 150 ms twice a second   main                  2.15      4.38    0/32        0.79        70   0/16     326
+both held 150 ms twice a second   new                   0.38      2.31    0/32        0.73        68   0/16     326
+tape cut, telemetry held 150 ms   main                  2.27      4.61    1/32        0.77        71   0/16    1375
+tape cut, telemetry held 150 ms   new                   0.36      2.20    0/32        0.73        68   0/16    1375
