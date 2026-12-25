@@ -29,8 +29,9 @@ axis, with e = p − target, v, and δ0 = x0 + b, δ1 = x1 + b, δ2 = a + b (b: 
 u = −b − K·[e, v, δ0, δ1, δ2]: LQR (continuous Riccati) with Bryson weights, all three stages part of the plant the gain is designed
 for, so their lag is not a surprise to it. b is also the integral action: the pull of the plate and of the place the ball is at, and its drag.
 
-The stage x0 (corner c, `calm`; a ball that friction holds goes past it) is there for the machine, not for the ball: above some 5 Hz a tilt hardly moves the ball any more, and the plate sways on
-its legs (plant/sway.py), each machine at frequencies of its own. A feedback that fades there cannot keep such a sway going, whatever its frequency is. The
+The stage x0 (corner c, `calm`; a ball that friction holds goes past it) is there for the machine, not for the ball: above some 5 Hz a tilt hardly moves
+the ball any more, and the plate sways on its legs (plant/sway.py), each machine at frequencies of its own. A feedback that fades there cannot keep such a
+sway going, whatever its frequency is. The
 feedforward has no part in that loop and does not go through x0: the plate leads the ball along its way as fast as the crank can.
 
 b is what will pull when the plate gets to answer, `_late` s from now, not what pulls now: a ball that rolls has left the bump it is on by then, and a
