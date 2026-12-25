@@ -356,11 +356,12 @@ def watch(live) -> None:
         if recovery_end is not None:
             live.hold_after(recovery_end, recovery_why, session=s)
             return
+        broke = broken(s, trip, cut, by, live.started_hold)
         if (
-            why := broken(s, trip, cut, by, live.started_hold) or short
+            broke or short
         ) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
             live._finishing = None
-            live.hold(why)
+            live.hold(broke or short, ends=None if broke else m)  # (a broken machine holds whatever drives it by now)
         elif (
             lost and running and not over
         ):  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
@@ -382,7 +383,7 @@ def watch(live) -> None:
             live.hold(ends=m)
         elif over:  # a script that has run its length: held at home, the recording (if any) written
             live._finishing = None
-            live.hold(label=None)
+            live.hold(label=None, ends=m)
         realsessionrec.watch(live)
         calcurrent.expire(live, isinstance(m, Hold))
         live.idle.watch()

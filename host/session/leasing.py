@@ -443,8 +443,13 @@ def watch_hold(live) -> None:
         # (before the hold: a start installed ahead of its end is a running motion)
         _end(live, lambda w: _asked_under(before, w), why, HOLD_ENDED)
         if not ran_out:
-            cut(live.snapshot()[0].host, why)
-            live.hold()
+            s = live.snapshot()[0]
+            with s.runner.lock:
+                if now is not None and names_hold(live, live.started_by) == now:  # (the next holder's own start is in)
+                    return
+                ran = s.host.mode
+                cut(s.host, why)
+            live.hold(ends=ran)
             return
         live.idle.pin(RAN_OUT)
         live.hold(
