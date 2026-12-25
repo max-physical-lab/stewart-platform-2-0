@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ control/estimator.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heavy 113.0 49.170772781697636 40.17855504322941
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/measures.py", line 7, in <module>
+    test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "tests/test_ballfilter.py", line 127, in test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under
+    assert math.sqrt(np.mean(np.square(heavy))) < most_heavy, np.sqrt(np.mean(np.square(heavy)))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 49.170772781697636
