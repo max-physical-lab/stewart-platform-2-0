@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_a_slip_past_one_degree_but_under_two_is_named ______________
+
+    def test_a_slip_past_one_degree_but_under_two_is_named():
+        """The bar between the sound machine (≤ 0.32°) and a slipped belt (5° of crank ≥ 2.17°): a turn error in (1°, 2°) slips."""
+        out = run(slip_leg=2, slip_rad=np.radians(3.0))
+>       assert out["slipped"] and out["worst_leg"] == 2, out
+E       AssertionError: {'level_deg': [-0.02966872810805211, -0.42494612702995455], 'level_sd_deg': [0.6550304465463488, 0.6546458304908076], ....0099999999735503, 0.999999999992777], 'bias_g': [0.0198855055986061, 0.005743610933618833, 0.050448680535969424], ...}
+E       assert (False)
+
+tests/test_prepfit.py:125: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_prepfit.py::test_a_slip_past_one_degree_but_under_two_is_named
+1 failed, 10 deselected in 2.23s
