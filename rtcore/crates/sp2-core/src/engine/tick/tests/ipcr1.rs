@@ -250,13 +250,19 @@ fn ipcr1_moves_from_the_edge() {
 /// No drop at all: a Stop in the middle of a ramp, then the re-seats that keep the drives on.
 #[test]
 fn ipcr1_frozen_by_a_stop_mid_ramp() {
-    for age in [0.0, 0.002, 0.005] {
+    for (age, size) in [
+        (0.002, 0.5f64),
+        (0.002, 1.0),
+        (0.002, 1.5),
+        (0.002, 2.0),
+        (0.005, 0.5),
+    ] {
         for silence in [true, false] {
             let ik = symmetric_ik();
             let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
             let mut eng = ControlEngine::new(ik, None, 800.0, 16);
             let (t, seq, q) = bring_on(&mut eng, q_zero);
-            let cal = [2.5f64.to_radians(); LEGS];
+            let cal = [size.to_radians(); LEGS];
             let mut r = Rig {
                 eng,
                 t,
