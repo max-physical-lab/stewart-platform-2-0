@@ -18,7 +18,7 @@ static uint8_t afs, gfs, dlpf, adlpf;  // the ranges and filter set by `imu cfg`
 static bool adlpf_set;  // `imu cfg` gave it: only then is 0x1D written (the MPU-6050 has no such register)
 static const uint8_t AVG_DEFAULT = 5;  // reads averaged into a line unless `imu avg` says otherwise (user 12-12: 200 lines/s of 1 kHz reads; REAL A/B: the 50-100 Hz noise falls 30 %)
 static uint8_t avg_n = AVG_DEFAULT;  // `imu avg <n>`: reads averaged into one line (1: every read is a line)
-static imuavg_t acc;
+static imuwin_t win;
 static bool awake;  // woken and its ranges set since the last failure
 static uint32_t n_samples, n_skipped;  // the stream's samples taken, and the slots it skipped (behind by more than 100 ms: counts)
 
@@ -97,7 +97,7 @@ void imu_begin() {
 void imu_stop() {
     rate_hz = 0;
     avg_n = AVG_DEFAULT;  // (a stream's property: the next one starts from the default)
-    imuavg_reset(&acc);
+    imuwin_reset(&win);
 }
 
 bool imu_command(const char *c, char *out, size_t cap) {
@@ -129,14 +129,14 @@ bool imu_command(const char *c, char *out, size_t cap) {
             snprintf(out, cap, "? imu avg <1-%u> (rate x avg at most %lu reads/s)", (unsigned)AVG_MAX, (unsigned long)RATE_MAX);
         } else {
             avg_n = (uint8_t)n;
-            imuavg_reset(&acc);
+            imuwin_reset(&win);
             snprintf(out, cap, "ok imu avg=%lu", n);
         }
     } else if (sscanf(c, "imu %lu", &hz) == 1) {
         uint32_t most = RATE_MAX / avg_n;  // (the reads a second are rate x avg)
         rate_hz = hz > most ? most : hz;
         next_us = micros();
-        imuavg_reset(&acc);
+        imuwin_reset(&win);
         snprintf(out, cap, "ok imu rate=%lu", (unsigned long)rate_hz);
     } else if (strcmp(c, "i2c scan") == 0) {
         int n = snprintf(out, cap, "i2c");
@@ -158,7 +158,7 @@ bool imu_poll(uint32_t now_us, char *out, size_t cap) {
     if ((int32_t)(now_us - next_us) > 100000) {  // (behind by a stall, a flash write: no burst to catch up; the slots it skips are counted)
         n_skipped += (now_us - next_us) / period;
         next_us = now_us;
-        imuavg_reset(&acc);  // (a window across the stall is not a window)
+        imuwin_reset(&win);  // (a window across the stall is not a window)
     }
     n_samples++;
     if (avg_n == 1) {
@@ -167,16 +167,17 @@ bool imu_poll(uint32_t now_us, char *out, size_t cap) {
     }
     int16_t v[7];
     int64_t at;
-    if (!read7(v, &at, out, cap)) {  // (the `imu none` line goes out in the window's place)
-        imuavg_reset(&acc);
+    bool ok = read7(v, &at, out, cap);  // (a failed read counts toward the window: its `imu none` line goes at the window's rate, not the read's)
+    if (imuwin_read(&win, ok ? v : NULL, at, avg_n, ok ? NULL : out)) {
+        if (win.bad) snprintf(out, cap, "%s", win.none_line);
+        else {
+            imuavg_mean(&win.acc, v);
+            format(v, imuavg_stamp_us(&win.acc), out, cap);
+        }
+        imuwin_reset(&win);
         return true;
     }
-    imuavg_add(&acc, v, at);
-    if (acc.n < avg_n) return false;
-    imuavg_mean(&acc, v);
-    format(v, imuavg_stamp_us(&acc), out, cap);
-    imuavg_reset(&acc);
-    return true;
+    return false;
 }
 
 void imu_counts(uint32_t *samples, uint32_t *skipped) { *samples = n_samples, *skipped = n_skipped; }
