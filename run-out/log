@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    p8
+    a motion does not forget the hold whose answer is awaited
+    FAILED tests/test_stop_rests.py::test_a_hold_that_was_taken_or_a_motion_between_two_lost_ones_starts_the_count_over
+CAUGHT
+    p9
+    a hold not taken is not sent again
+    FAILED tests/test_stop_rests.py::test_a_hold_that_was_taken_or_a_motion_between_two_lost_ones_starts_the_count_over
+    FAILED tests/test_stop_rests.py::test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round[queue full]
+    FAILED tests/test_stop_rests.py::test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round[timed out]
+    FAILED tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-queue full]
+    FAILED tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-timed out]
+CAUGHT
+    p20
+    a hold is not told to the daemon
+    FAILED tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-idle]
+    FAILED tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-move]
+    FAILED tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[stopScript]
+    FAILED tests/test_stop_rests.py::test_a_go_that_runs_its_length_ends_at_its_target_and_its_hold_moves_nothing
+    FAILED tests/test_stop_rests.py::test_a_hold_that_ends_a_move_is_logged_once_with_what_ended_it_before_the_daemon_hears_it
+    FAILED tests/test_stop_rests.py::test_a_hold_that_was_taken_or_a_motion_between_two_lost_ones_starts_the_count_over
+CAUGHT
+    p11
+    a recovery is not renewed
+    FAILED tests/test_home_sends_end_with_the_state.py::test_a_move_home_plays_on_a_lease_that_is_renewed_while_the_evidence_holds
+    FAILED tests/test_home_sends_end_with_the_state.py::test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof[the evidence]
+    FAILED tests/test_home_sends_end_with_the_state.py::test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof[the proof]
+missed: []

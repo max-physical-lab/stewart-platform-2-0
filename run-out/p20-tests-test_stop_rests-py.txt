@@ -1,0 +1,855 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFFFFFFFF..FFFFFFF                                                       [100%]
+=================================== FAILURES ===================================
+________ test_a_go_stopped_half_way_brakes_there_and_stays[stopScript] _________
+
+ws = <tests.realws.Pumped object at 0x7f2ee795a0d0>
+live = <host.served.reallive.RealLive object at 0x7f2f0d768ec0>, timeout = 240.0
+
+    async def home_on(ws, live, timeout: float = 240.0) -> None:
+        """A booted emulator rests at pose 0 and a test that wants it at home first: Move to home over the hub, certified as its own command, and wait
+        for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
+        (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
+        times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline. The hub's answer is read first: a refusal
+        fails at once with its words, and one that passes by itself (host/base/refused.py PASSING) is asked again for ASK_S."""
+        move, budget = {"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, Budget(ASK_S)
+        while True:
+            await ws.send_str(json.dumps(move))
+            try:
+>               await next_msg(ws, "planned", 90, answers="move")
+
+tests/realws.py:216: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:107: in next_msg
+    return await patient(read(), loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/realws.py:102: in read
+    errors.append(_complaint(m, answers))
+                  ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+m = {'type': 'refused', 'to': 2, 're': 'move', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', ...}
+answers = 'move'
+
+    def _complaint(m: dict, answers: str | None) -> str:
+        """What an error or a refusal of the hub's says; the refusal of the command `answers` is raised."""
+        if m["type"] == "error":
+            return str(m.get("message"))
+        if answers is not None and m.get("re") == answers:
+>           raise Refused(m.get("message", "refused"), re=answers, code=m.get("code"))
+E           host.base.refused.Refused: the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)
+
+tests/realws.py:53: Refused
+
+During handling of the above exception, another exception occurred:
+
+stop = {'type': 'stopScript'}
+
+    @pytest.mark.parametrize(
+        "stop",
+        [{"type": "stopScript"}, {"type": "mode", "mode": "move"}, {"type": "mode", "mode": "idle"}],
+        ids=["stopScript", "mode-move", "mode-idle"],
+    )
+    def test_a_go_stopped_half_way_brakes_there_and_stays(stop):
+        async def body():
+            async with emu_server(booted=True) as (c, hub, live):
+                a, _me = await claimed_ws(c, hub)
+                await enable_on(a, live, 30)
+                go = await _go_up(a, live)
+                assert go.t0 is not None
+                with setpoints(live.session.runner) as tape:
+                    await until(lambda: tape.past(go.t0 + go.plan.T / 2), 60)
+                    at = live.session.clock.now()
+                    await a.send_str(json.dumps(stop))
+                    await until(lambda: isinstance(live.session.host.mode, Hold), 30)
+                    await until(lambda: tape.past(go.t0 + go.plan.T + AFTER_S), 120)
+                assert live.session.status().state == "on" and live.session.runner.trips == 0
+                await a.close()
+            return tape.arrays(), at, float(go.plan.end[2])
+    
+>       (t, pose, q), at, end = run(body(), 300)
+                                ^^^^^^^^^^^^^^^^
+
+tests/test_stop_rests.py:120: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_stop_rests.py:108: in body
+    go = await _go_up(a, live)
+         ^^^^^^^^^^^^^^^^^^^^^
+tests/test_stop_rests.py:82: in _go_up
+    await home_on(a, live)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ws = <tests.realws.Pumped object at 0x7f2ee795a0d0>
+live = <host.served.reallive.RealLive object at 0x7f2f0d768ec0>, timeout = 240.0
+
+    async def home_on(ws, live, timeout: float = 240.0) -> None:
+        """A booted emulator rests at pose 0 and a test that wants it at home first: Move to home over the hub, certified as its own command, and wait
+        for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
+        (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
+        times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline. The hub's answer is read first: a refusal
+        fails at once with its words, and one that passes by itself (host/base/refused.py PASSING) is asked again for ASK_S."""
+        move, budget = {"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, Budget(ASK_S)
+        while True:
+            await ws.send_str(json.dumps(move))
+            try:
+                await next_msg(ws, "planned", 90, answers="move")
+                break
+            except Refused as e:
+>               assert e.code in PASSING and not budget.out(), f"Move home refused ({e.code}): {e}"
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AssertionError: Move home refused (setpoint_moved): the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)
+
+tests/realws.py:219: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T08:15:56.144+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+_________ test_a_go_stopped_half_way_brakes_there_and_stays[mode-move] _________
+
+ws = <tests.realws.Pumped object at 0x7f2ee79d8b00>
+live = <host.served.reallive.RealLive object at 0x7f2efdfd7250>, timeout = 240.0
+
+    async def home_on(ws, live, timeout: float = 240.0) -> None:
+        """A booted emulator rests at pose 0 and a test that wants it at home first: Move to home over the hub, certified as its own command, and wait
+        for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
+        (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
+        times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline. The hub's answer is read first: a refusal
+        fails at once with its words, and one that passes by itself (host/base/refused.py PASSING) is asked again for ASK_S."""
+        move, budget = {"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, Budget(ASK_S)
+        while True:
+            await ws.send_str(json.dumps(move))
+            try:
+>               await next_msg(ws, "planned", 90, answers="move")
+
+tests/realws.py:216: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:107: in next_msg
+    return await patient(read(), loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/realws.py:102: in read
+    errors.append(_complaint(m, answers))
+                  ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+m = {'type': 'refused', 'to': 2, 're': 'move', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', ...}
+answers = 'move'
+
+    def _complaint(m: dict, answers: str | None) -> str:
+        """What an error or a refusal of the hub's says; the refusal of the command `answers` is raised."""
+        if m["type"] == "error":
+            return str(m.get("message"))
+        if answers is not None and m.get("re") == answers:
+>           raise Refused(m.get("message", "refused"), re=answers, code=m.get("code"))
+E           host.base.refused.Refused: the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)
+
+tests/realws.py:53: Refused
+
+During handling of the above exception, another exception occurred:
+
+stop = {'type': 'mode', 'mode': 'move'}
+
+    @pytest.mark.parametrize(
+        "stop",
+        [{"type": "stopScript"}, {"type": "mode", "mode": "move"}, {"type": "mode", "mode": "idle"}],
+        ids=["stopScript", "mode-move", "mode-idle"],
+    )
+    def test_a_go_stopped_half_way_brakes_there_and_stays(stop):
+        async def body():
+            async with emu_server(booted=True) as (c, hub, live):
+                a, _me = await claimed_ws(c, hub)
+                await enable_on(a, live, 30)
+                go = await _go_up(a, live)
+                assert go.t0 is not None
+                with setpoints(live.session.runner) as tape:
+                    await until(lambda: tape.past(go.t0 + go.plan.T / 2), 60)
+                    at = live.session.clock.now()
+                    await a.send_str(json.dumps(stop))
+                    await until(lambda: isinstance(live.session.host.mode, Hold), 30)
+                    await until(lambda: tape.past(go.t0 + go.plan.T + AFTER_S), 120)
+                assert live.session.status().state == "on" and live.session.runner.trips == 0
+                await a.close()
+            return tape.arrays(), at, float(go.plan.end[2])
+    
+>       (t, pose, q), at, end = run(body(), 300)
+                                ^^^^^^^^^^^^^^^^
+
+tests/test_stop_rests.py:120: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_stop_rests.py:108: in body
+    go = await _go_up(a, live)
+         ^^^^^^^^^^^^^^^^^^^^^
+tests/test_stop_rests.py:82: in _go_up
+    await home_on(a, live)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ws = <tests.realws.Pumped object at 0x7f2ee79d8b00>
+live = <host.served.reallive.RealLive object at 0x7f2efdfd7250>, timeout = 240.0
+
+    async def home_on(ws, live, timeout: float = 240.0) -> None:
+        """A booted emulator rests at pose 0 and a test that wants it at home first: Move to home over the hub, certified as its own command, and wait
+        for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
+        (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
+        times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline. The hub's answer is read first: a refusal
+        fails at once with its words, and one that passes by itself (host/base/refused.py PASSING) is asked again for ASK_S."""
+        move, budget = {"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, Budget(ASK_S)
+        while True:
+            await ws.send_str(json.dumps(move))
+            try:
+                await next_msg(ws, "planned", 90, answers="move")
+                break
+            except Refused as e:
+>               assert e.code in PASSING and not budget.out(), f"Move home refused ({e.code}): {e}"
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AssertionError: Move home refused (setpoint_moved): the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)
+
+tests/realws.py:219: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T08:17:15.879+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+_________ test_a_go_stopped_half_way_brakes_there_and_stays[mode-idle] _________
+
+ws = <tests.realws.Pumped object at 0x7f2eff3a7890>
+live = <host.served.reallive.RealLive object at 0x7f2efdfd6fd0>, timeout = 240.0
+
+    async def home_on(ws, live, timeout: float = 240.0) -> None:
+        """A booted emulator rests at pose 0 and a test that wants it at home first: Move to home over the hub, certified as its own command, and wait
+        for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
+        (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
+        times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline. The hub's answer is read first: a refusal
+        fails at once with its words, and one that passes by itself (host/base/refused.py PASSING) is asked again for ASK_S."""
+        move, budget = {"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, Budget(ASK_S)
+        while True:
+            await ws.send_str(json.dumps(move))
+            try:
+>               await next_msg(ws, "planned", 90, answers="move")
+
+tests/realws.py:216: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:107: in next_msg
+    return await patient(read(), loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/realws.py:102: in read
+    errors.append(_complaint(m, answers))
+                  ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+m = {'type': 'refused', 'to': 2, 're': 'move', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', ...}
+answers = 'move'
+
+    def _complaint(m: dict, answers: str | None) -> str:
+        """What an error or a refusal of the hub's says; the refusal of the command `answers` is raised."""
+        if m["type"] == "error":
+            return str(m.get("message"))
+        if answers is not None and m.get("re") == answers:
+>           raise Refused(m.get("message", "refused"), re=answers, code=m.get("code"))
+E           host.base.refused.Refused: the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)
+
+tests/realws.py:53: Refused
+
+During handling of the above exception, another exception occurred:
+
+stop = {'type': 'mode', 'mode': 'idle'}
+
+    @pytest.mark.parametrize(
+        "stop",
+        [{"type": "stopScript"}, {"type": "mode", "mode": "move"}, {"type": "mode", "mode": "idle"}],
+        ids=["stopScript", "mode-move", "mode-idle"],
+    )
+    def test_a_go_stopped_half_way_brakes_there_and_stays(stop):
+        async def body():
+            async with emu_server(booted=True) as (c, hub, live):
+                a, _me = await claimed_ws(c, hub)
+                await enable_on(a, live, 30)
+                go = await _go_up(a, live)
+                assert go.t0 is not None
+                with setpoints(live.session.runner) as tape:
+                    await until(lambda: tape.past(go.t0 + go.plan.T / 2), 60)
+                    at = live.session.clock.now()
+                    await a.send_str(json.dumps(stop))
+                    await until(lambda: isinstance(live.session.host.mode, Hold), 30)
+                    await until(lambda: tape.past(go.t0 + go.plan.T + AFTER_S), 120)
+                assert live.session.status().state == "on" and live.session.runner.trips == 0
+                await a.close()
+            return tape.arrays(), at, float(go.plan.end[2])
+    
+>       (t, pose, q), at, end = run(body(), 300)
+                                ^^^^^^^^^^^^^^^^
+
+tests/test_stop_rests.py:120: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_stop_rests.py:108: in body
+    go = await _go_up(a, live)
+         ^^^^^^^^^^^^^^^^^^^^^
+tests/test_stop_rests.py:82: in _go_up
+    await home_on(a, live)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ws = <tests.realws.Pumped object at 0x7f2eff3a7890>
+live = <host.served.reallive.RealLive object at 0x7f2efdfd6fd0>, timeout = 240.0
+
+    async def home_on(ws, live, timeout: float = 240.0) -> None:
+        """A booted emulator rests at pose 0 and a test that wants it at home first: Move to home over the hub, certified as its own command, and wait
+        for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
+        (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
+        times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline. The hub's answer is read first: a refusal
+        fails at once with its words, and one that passes by itself (host/base/refused.py PASSING) is asked again for ASK_S."""
+        move, budget = {"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, Budget(ASK_S)
+        while True:
+            await ws.send_str(json.dumps(move))
+            try:
+                await next_msg(ws, "planned", 90, answers="move")
+                break
+            except Refused as e:
+>               assert e.code in PASSING and not budget.out(), f"Move home refused ({e.code}): {e}"
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AssertionError: Move home refused (setpoint_moved): the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)
+
+tests/realws.py:219: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T08:18:32.565+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+_ test_a_go_that_runs_its_length_ends_at_its_target_and_its_hold_moves_nothing _
+
+ws = <tests.realws.Pumped object at 0x7f2ee79a3020>
+live = <host.served.reallive.RealLive object at 0x7f2ee795b250>, timeout = 240.0
+
+    async def home_on(ws, live, timeout: float = 240.0) -> None:
+        """A booted emulator rests at pose 0 and a test that wants it at home first: Move to home over the hub, certified as its own command, and wait
+        for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
+        (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
+        times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline. The hub's answer is read first: a refusal
+        fails at once with its words, and one that passes by itself (host/base/refused.py PASSING) is asked again for ASK_S."""
+        move, budget = {"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, Budget(ASK_S)
+        while True:
+            await ws.send_str(json.dumps(move))
+            try:
+>               await next_msg(ws, "planned", 90, answers="move")
+
+tests/realws.py:216: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:107: in next_msg
+    return await patient(read(), loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/realws.py:102: in read
+    errors.append(_complaint(m, answers))
+                  ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+m = {'type': 'refused', 'to': 2, 're': 'move', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', ...}
+answers = 'move'
+
+    def _complaint(m: dict, answers: str | None) -> str:
+        """What an error or a refusal of the hub's says; the refusal of the command `answers` is raised."""
+        if m["type"] == "error":
+            return str(m.get("message"))
+        if answers is not None and m.get("re") == answers:
+>           raise Refused(m.get("message", "refused"), re=answers, code=m.get("code"))
+E           host.base.refused.Refused: the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)
+
+tests/realws.py:53: Refused
+
+During handling of the above exception, another exception occurred:
+
+    def test_a_go_that_runs_its_length_ends_at_its_target_and_its_hold_moves_nothing():
+        async def body():
+            async with emu_server(booted=True) as (c, hub, live):
+                a, _me = await claimed_ws(c, hub)
+                await enable_on(a, live, 30)
+                go = await _go_up(a, live)
+                assert go.t0 is not None
+                with setpoints(live.session.runner) as tape:
+                    await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)
+                    held = live.session.clock.now()
+                    await until(lambda: tape.past(held + AFTER_S), 60)
+                assert live.session.mode == "move" and (live.idle.moved or {}).get("outcome") == "done", live.idle.moved
+                await a.close()
+            return tape.arrays(), go.t0 + go.plan.T, go.plan.end
+    
+>       (t, pose, _q), over, end = run(body(), 300)
+                                   ^^^^^^^^^^^^^^^^
+
+tests/test_stop_rests.py:147: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_stop_rests.py:137: in body
+    go = await _go_up(a, live)
+         ^^^^^^^^^^^^^^^^^^^^^
+tests/test_stop_rests.py:82: in _go_up
+    await home_on(a, live)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ws = <tests.realws.Pumped object at 0x7f2ee79a3020>
+live = <host.served.reallive.RealLive object at 0x7f2ee795b250>, timeout = 240.0
+
+    async def home_on(ws, live, timeout: float = 240.0) -> None:
+        """A booted emulator rests at pose 0 and a test that wants it at home first: Move to home over the hub, certified as its own command, and wait
+        for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
+        (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
+        times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline. The hub's answer is read first: a refusal
+        fails at once with its words, and one that passes by itself (host/base/refused.py PASSING) is asked again for ASK_S."""
+        move, budget = {"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, Budget(ASK_S)
+        while True:
+            await ws.send_str(json.dumps(move))
+            try:
+                await next_msg(ws, "planned", 90, answers="move")
+                break
+            except Refused as e:
+>               assert e.code in PASSING and not budget.out(), f"Move home refused ({e.code}): {e}"
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AssertionError: Move home refused (setpoint_moved): the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)
+
+tests/realws.py:219: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T08:19:49.831+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+_ test_a_stop_while_the_machine_answers_nothing_for_a_second_is_sent_again_and_the_hub_goes_on _
+
+ws = <tests.realws.Pumped object at 0x7f2ee7919b50>
+live = <host.served.reallive.RealLive object at 0x7f2ee795ad50>, timeout = 240.0
+
+    async def home_on(ws, live, timeout: float = 240.0) -> None:
+        """A booted emulator rests at pose 0 and a test that wants it at home first: Move to home over the hub, certified as its own command, and wait
+        for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
+        (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
+        times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline. The hub's answer is read first: a refusal
+        fails at once with its words, and one that passes by itself (host/base/refused.py PASSING) is asked again for ASK_S."""
+        move, budget = {"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, Budget(ASK_S)
+        while True:
+            await ws.send_str(json.dumps(move))
+            try:
+>               await next_msg(ws, "planned", 90, answers="move")
+
+tests/realws.py:216: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:107: in next_msg
+    return await patient(read(), loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/realws.py:102: in read
+    errors.append(_complaint(m, answers))
+                  ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+m = {'type': 'refused', 'to': 2, 're': 'move', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', ...}
+answers = 'move'
+
+    def _complaint(m: dict, answers: str | None) -> str:
+        """What an error or a refusal of the hub's says; the refusal of the command `answers` is raised."""
+        if m["type"] == "error":
+            return str(m.get("message"))
+        if answers is not None and m.get("re") == answers:
+>           raise Refused(m.get("message", "refused"), re=answers, code=m.get("code"))
+E           host.base.refused.Refused: the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)
+
+tests/realws.py:53: Refused
+
+During handling of the above exception, another exception occurred:
+
+    def test_a_stop_while_the_machine_answers_nothing_for_a_second_is_sent_again_and_the_hub_goes_on():
+        """The daemon answers no command while the link's time stands still (here: the emulator's process stopped until the first `hold` went
+        unanswered). Before, that ended the hub's session: its page lost the machine over one late answer."""
+        times: list[float] = []
+    
+        def stands_still(clock) -> bool:
+            """The link's time the same over 5 polls: it runs on past a stopped emulator by up to AHEAD (host/base/clock.py) first, and the daemon
+            still answers meanwhile."""
+            times.append(clock.now())
+            return len(times) > 5 and times[-1] == times[-6]
+    
+        async def body():
+            async with emu_server(booted=True) as (c, hub, live):
+                a, _me = await claimed_ws(c, hub)
+                await enable_on(a, live, 30)
+                go = await _go_up(a, live)
+                s = live.session
+                await until(lambda: s.clock.now() > go.t0 + go.plan.T / 4, 60)
+                assert s.emulator is not None
+                pid = s.emulator.proc.pid
+                os.kill(pid, signal.SIGSTOP)
+                try:
+                    await until(lambda: stands_still(s.clock), 5)
+                    await a.send_str(json.dumps({"type": "stopScript"}))
+                    await until(lambda: s.runner.failed or s.log.events("hold_unanswered"), 10)
+                finally:
+                    os.kill(pid, signal.SIGCONT)
+                assert s.runner.failed is None, s.runner.failed
+                await until(lambda: s.clock.now() > go.t0 + go.plan.T + AFTER_S, 120)
+                assert isinstance(s.host.mode, Hold) and _stands(s) and s.host.setpoint[2] < go.plan.end[2] - RISE / 4
+                assert s.runner.failed is None and not live.fatal and s.status().state == "on" and s.runner.trips == 0
+                assert len(s.log.events("hold_unanswered")) == 1 and s.log.events("host_died") == []
+                await a.close()
+    
+>       run(body(), 300)
+
+tests/test_stop_rests.py:186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_stop_rests.py:167: in body
+    go = await _go_up(a, live)
+         ^^^^^^^^^^^^^^^^^^^^^
+tests/test_stop_rests.py:82: in _go_up
+    await home_on(a, live)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ws = <tests.realws.Pumped object at 0x7f2ee7919b50>
+live = <host.served.reallive.RealLive object at 0x7f2ee795ad50>, timeout = 240.0
+
+    async def home_on(ws, live, timeout: float = 240.0) -> None:
+        """A booted emulator rests at pose 0 and a test that wants it at home first: Move to home over the hub, certified as its own command, and wait
+        for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
+        (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
+        times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline. The hub's answer is read first: a refusal
+        fails at once with its words, and one that passes by itself (host/base/refused.py PASSING) is asked again for ASK_S."""
+        move, budget = {"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, Budget(ASK_S)
+        while True:
+            await ws.send_str(json.dumps(move))
+            try:
+                await next_msg(ws, "planned", 90, answers="move")
+                break
+            except Refused as e:
+>               assert e.code in PASSING and not budget.out(), f"Move home refused ({e.code}): {e}"
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AssertionError: Move home refused (setpoint_moved): the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)
+
+tests/realws.py:219: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T08:21:04.086+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+_ test_the_daemon_is_told_to_hold_once_and_sent_no_pose_whatever_the_hold_is_labelled[move] _
+
+label = 'move'
+
+    @pytest.mark.parametrize("label", ["move", "script", "idle"])
+    def test_the_daemon_is_told_to_hold_once_and_sent_no_pose_whatever_the_hold_is_labelled(label):
+        runner, daemon, _rows = _runner()
+        started(runner, Go(plan_stub()))
+        runner.host.setpoint = np.ones(6)  # (where the host thinks its brake ends)
+        _hold(runner, label, passes=20)
+>       assert daemon.sent == [*MOVE, "hold"] and runner.host.mode.label == label
+E       AssertionError: assert (['load_trajec...t_trajectory'] == ['load_trajec...tory', 'hold']
+E         
+E         Right contains one more item: 'hold'
+E         Use -v to get more diff)
+
+tests/test_stop_rests.py:215: AssertionError
+_ test_the_daemon_is_told_to_hold_once_and_sent_no_pose_whatever_the_hold_is_labelled[script] _
+
+label = 'script'
+
+    @pytest.mark.parametrize("label", ["move", "script", "idle"])
+    def test_the_daemon_is_told_to_hold_once_and_sent_no_pose_whatever_the_hold_is_labelled(label):
+        runner, daemon, _rows = _runner()
+        started(runner, Go(plan_stub()))
+        runner.host.setpoint = np.ones(6)  # (where the host thinks its brake ends)
+        _hold(runner, label, passes=20)
+>       assert daemon.sent == [*MOVE, "hold"] and runner.host.mode.label == label
+E       AssertionError: assert (['load_trajec...t_trajectory'] == ['load_trajec...tory', 'hold']
+E         
+E         Right contains one more item: 'hold'
+E         Use -v to get more diff)
+
+tests/test_stop_rests.py:215: AssertionError
+_ test_the_daemon_is_told_to_hold_once_and_sent_no_pose_whatever_the_hold_is_labelled[idle] _
+
+label = 'idle'
+
+    @pytest.mark.parametrize("label", ["move", "script", "idle"])
+    def test_the_daemon_is_told_to_hold_once_and_sent_no_pose_whatever_the_hold_is_labelled(label):
+        runner, daemon, _rows = _runner()
+        started(runner, Go(plan_stub()))
+        runner.host.setpoint = np.ones(6)  # (where the host thinks its brake ends)
+        _hold(runner, label, passes=20)
+>       assert daemon.sent == [*MOVE, "hold"] and runner.host.mode.label == label
+E       AssertionError: assert (['load_trajec...t_trajectory'] == ['load_trajec...tory', 'hold']
+E         
+E         Right contains one more item: 'hold'
+E         Use -v to get more diff)
+
+tests/test_stop_rests.py:215: AssertionError
+_ test_a_hold_that_ends_a_move_is_logged_once_with_what_ended_it_before_the_daemon_hears_it _
+
+    def test_a_hold_that_ends_a_move_is_logged_once_with_what_ended_it_before_the_daemon_hears_it():
+        """#1891: a recovery move that a person stopped read in the log like one that lost its camera evidence: no row said the host asked, or why."""
+        runner, _daemon, rows = _runner(lambda cmd: rows.append(cmd))
+        started(runner, Go(plan_stub()))
+        cut(runner.host, "recalibrate: stopped: job stop by page #3")
+        _hold(runner, "idle", passes=3)
+        _hold(runner, passes=1)  # (a hold over a hold ends no move)
+>       assert rows == [*MOVE, ("hold", {"why": "recalibrate: stopped: job stop by page #3"}), "hold", "hold"]
+E       AssertionError: assert ['load_trajec...by page #3'})] == ['load_trajec...hold', 'hold']
+E         
+E         Right contains 2 more items, first extra item: 'hold'
+E         Use -v to get more diff
+
+tests/test_stop_rests.py:225: AssertionError
+_ test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round[timed out] _
+
+error = RtError("IPC RPC 'hold' (id=7) timed out after 1.00 s")
+
+    @pytest.mark.parametrize("error", UNHEARD.values(), ids=UNHEARD)
+    def test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round(error):
+        runner, daemon, rows = _runner(hold=[Answer(error)])
+        _hold(runner, passes=5)
+>       assert daemon.sent == ["hold", "hold"]
+E       AssertionError: assert [] == ['hold', 'hold']
+E         
+E         Right contains 2 more items, first extra item: 'hold'
+E         Use -v to get more diff
+
+tests/test_stop_rests.py:260: AssertionError
+_ test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round[queue full] _
+
+error = RtRpcRefused('cmd queue full')
+
+    @pytest.mark.parametrize("error", UNHEARD.values(), ids=UNHEARD)
+    def test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round(error):
+        runner, daemon, rows = _runner(hold=[Answer(error)])
+        _hold(runner, passes=5)
+>       assert daemon.sent == ["hold", "hold"]
+E       AssertionError: assert [] == ['hold', 'hold']
+E         
+E         Right contains 2 more items, first extra item: 'hold'
+E         Use -v to get more diff
+
+tests/test_stop_rests.py:260: AssertionError
+_ test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-timed out] _
+
+error = RtError("IPC RPC 'hold' (id=7) timed out after 1.00 s"), another = False
+
+    @pytest.mark.parametrize("error", UNHEARD.values(), ids=UNHEARD)
+    @pytest.mark.parametrize("another", [False, True], ids=["the same hold", "another hold"])
+    def test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host(error, another):
+        runner, daemon, _rows = _runner(hold=[Answer(error), Answer(error)])
+        _hold(runner, passes=1)
+        if another:
+            _hold(runner, "idle")
+>       with pytest.raises(RtError, match=str(error).split("(")[0]):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE RtError
+
+tests/test_stop_rests.py:271: Failed
+_ test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-queue full] _
+
+error = RtRpcRefused('cmd queue full'), another = False
+
+    @pytest.mark.parametrize("error", UNHEARD.values(), ids=UNHEARD)
+    @pytest.mark.parametrize("another", [False, True], ids=["the same hold", "another hold"])
+    def test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host(error, another):
+        runner, daemon, _rows = _runner(hold=[Answer(error), Answer(error)])
+        _hold(runner, passes=1)
+        if another:
+            _hold(runner, "idle")
+>       with pytest.raises(RtError, match=str(error).split("(")[0]):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE RtError
+
+tests/test_stop_rests.py:271: Failed
+_ test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[another hold-timed out] _
+
+error = RtError("IPC RPC 'hold' (id=7) timed out after 1.00 s"), another = True
+
+    @pytest.mark.parametrize("error", UNHEARD.values(), ids=UNHEARD)
+    @pytest.mark.parametrize("another", [False, True], ids=["the same hold", "another hold"])
+    def test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host(error, another):
+        runner, daemon, _rows = _runner(hold=[Answer(error), Answer(error)])
+        _hold(runner, passes=1)
+        if another:
+            _hold(runner, "idle")
+>       with pytest.raises(RtError, match=str(error).split("(")[0]):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE RtError
+
+tests/test_stop_rests.py:271: Failed
+_ test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[another hold-queue full] _
+
+error = RtRpcRefused('cmd queue full'), another = True
+
+    @pytest.mark.parametrize("error", UNHEARD.values(), ids=UNHEARD)
+    @pytest.mark.parametrize("another", [False, True], ids=["the same hold", "another hold"])
+    def test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host(error, another):
+        runner, daemon, _rows = _runner(hold=[Answer(error), Answer(error)])
+        _hold(runner, passes=1)
+        if another:
+            _hold(runner, "idle")
+>       with pytest.raises(RtError, match=str(error).split("(")[0]):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE RtError
+
+tests/test_stop_rests.py:271: Failed
+_ test_a_hold_that_was_taken_or_a_motion_between_two_lost_ones_starts_the_count_over _
+
+    def test_a_hold_that_was_taken_or_a_motion_between_two_lost_ones_starts_the_count_over():
+        """A hold after a motion is told whether or not the answer to the one before it has come."""
+        lost = Answer(UNHEARD["timed out"])
+        runner, daemon, rows = _runner(hold=[lost, Answer(), lost, Answer(comes=threading.Event()), lost])
+        _hold(runner, passes=2)  # (sent again, and taken)
+        _hold(runner, passes=2)
+        started(runner, Go(plan_stub()))
+        _hold(runner, passes=2)
+>       assert daemon.sent == ["hold", "hold", "hold", "hold", *MOVE, "hold", "hold"]
+E       AssertionError: assert ['load_trajec...t_trajectory'] == ['hold', 'hol...jectory', ...]
+E         
+E         At index 0 diff: 'load_trajectory' != 'hold'
+E         Right contains 6 more items, first extra item: 'hold'
+E         Use -v to get more diff
+
+tests/test_stop_rests.py:284: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[stopScript]
+FAILED tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-move]
+FAILED tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-idle]
+FAILED tests/test_stop_rests.py::test_a_go_that_runs_its_length_ends_at_its_target_and_its_hold_moves_nothing
+FAILED tests/test_stop_rests.py::test_a_stop_while_the_machine_answers_nothing_for_a_second_is_sent_again_and_the_hub_goes_on
+FAILED tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_and_sent_no_pose_whatever_the_hold_is_labelled[move]
+FAILED tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_and_sent_no_pose_whatever_the_hold_is_labelled[script]
+FAILED tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_and_sent_no_pose_whatever_the_hold_is_labelled[idle]
+FAILED tests/test_stop_rests.py::test_a_hold_that_ends_a_move_is_logged_once_with_what_ended_it_before_the_daemon_hears_it
+FAILED tests/test_stop_rests.py::test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round[timed out]
+FAILED tests/test_stop_rests.py::test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round[queue full]
+FAILED tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-timed out]
+FAILED tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-queue full]
+FAILED tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[another hold-timed out]
+FAILED tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[another hold-queue full]
+FAILED tests/test_stop_rests.py::test_a_hold_that_was_taken_or_a_motion_between_two_lost_ones_starts_the_count_over
+16 failed, 2 passed in 389.37s (0:06:29)
