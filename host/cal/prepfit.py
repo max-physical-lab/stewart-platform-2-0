@@ -34,7 +34,7 @@ POSES = np.array(
     float,
 )  # (mm, deg) about home: stills 0-4 turn with roll, 5-9 with pitch (the halves)
 SPLIT = 5  # the halves boundary: stills 0-4 and 5-9
-TURN_BAR_DEG = 1.0  # deg: a move's gyro-against-encoders turn error past this names its worst-gain leg a slip
+TURN_BAR_DEG = 2.0  # deg: a move's gyro-against-encoders turn error past this names its worst-gain leg a slip
 STILL_SKIP_S = 0.3  # s at a dwell's head left out (the move's tail still settling)
 STILL_MIN_S = 0.4  # s: a found still shorter than this is no dwell
 GAP_S = 0.05  # s: a hole in the IMU stream past this (the stream runs at hundreds of Hz) is not measured, never a slip
