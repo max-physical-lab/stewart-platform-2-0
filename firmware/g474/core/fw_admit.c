@@ -69,7 +69,6 @@ static void host_back(fw_t *f, double now) {
     fw_quiet_note(f, (now - f->usb_t) * 1e3);
     f->host_quiet = false;
     fw_play_reset(&f->play);
-    accel_reset(f);
 }
 
 /* MOTION (SC3, #1199): the host's explicit request for a new motion, the one way out of a host-silence hold besides Release and Stop. It names the hold it
