@@ -1,0 +1,11 @@
+--- a/host/served/recalibrate.py
++++ b/host/served/recalibrate.py
+@@ -192,7 +192,7 @@
+         vc, why = self.live.vision, ""
+         for _ in range(TRIES):
+             self._until(lambda: not vc.busy, LOOK_S, "failed", "the camera's last job did not end")
+-            vc.calibrate(*self._issuer, epoch=self.live.admitted_epoch())
++            vc.calibrate(*self._issuer)
+             self._until(lambda: not vc.busy, LOOK_S, "failed", "the calibration did not end")
+             got = vc.result or {}
+             if got.get("ok") and self._trust() is not zeros.ZeroTrust.UNCONFIRMED:

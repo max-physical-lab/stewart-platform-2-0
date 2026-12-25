@@ -1,0 +1,8 @@
+--- a/host/served/realscripts.py
++++ b/host/served/realscripts.py
+@@ -166,4 +166,4 @@
+ def _driving(live) -> bool:
+     """A mode that moves the host: anything but a Hold (or nothing)."""
+     m = live.session.host.mode
+-    return m is not None and not isinstance(m, Hold)
++    return getattr(m, "label", None) == "script"

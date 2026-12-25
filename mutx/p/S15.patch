@@ -1,0 +1,13 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -178,10 +178,6 @@
+     def trim_check(self, epoch: int | None) -> None:
+         """Reject a trim whose admission was voided or whose freeze is set."""
+         self.check(epoch)
+-        if self._trim.frozen():
+-            raise ValueError(
+-                "vision follow: a Stop, or zeros that fit no pose, froze the trim: a new drive must start before a trim moves a leg"
+-            )
+ 
+     def precheck(self, epoch: int | None, *, trim: bool = False) -> None:
+         """The Stop check BEFORE a durable write (#264, #262): a write that is not yet in the file must not reach it when a Stop admitted since

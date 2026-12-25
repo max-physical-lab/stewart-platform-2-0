@@ -1,0 +1,10 @@
+--- a/host/served/orders.py
++++ b/host/served/orders.py
+@@ -184,7 +184,6 @@
+                 start = self._permit(mode, ready.path, "start_recovery", until)
+             elif ready.path is not None:
+                 start = client.begin_rpc("start_trajectory", {"traj_id": ready.path}, ANSWER_S)
+-        self._hold.forget()
+         self._put(mode, ready.path)
+         return start
+ 

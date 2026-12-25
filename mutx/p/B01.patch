@@ -1,0 +1,11 @@
+--- a/host/served/orders.py
++++ b/host/served/orders.py
+@@ -174,8 +174,6 @@
+             self._tell_zeros(client)
+         if (late := self.cal_late) is not None or self._zeros.sent is not None:
+             raise refused_for("not run", late or _late("they have just changed"))
+-        if r.stop_pending():
+-            raise ValueError(PENDING_WHY)
+         if recovers := ready.path is not None and zeros.recovering(mode):
+             until = self._permitted_until(mode)
+         go_in()

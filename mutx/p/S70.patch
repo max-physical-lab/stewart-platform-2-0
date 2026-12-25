@@ -1,0 +1,10 @@
+--- a/host/calrun/rezero.py
++++ b/host/calrun/rezero.py
+@@ -528,7 +528,6 @@
+     )  # (the file's first version: the base, as it was)
+     op_id = doc["pending"]["id"]
+     op.op_id = op_id
+-    admitted(stops, epoch)  # (a Stop after the journal, before the relabel: the undo closes the journal; nothing moved)
+     try:
+         m.origin(k_of, origin=origin)
+     except ValueError:  # refused by the G474: this round moved nothing (an earlier one may have)

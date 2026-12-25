@@ -1,0 +1,11 @@
+--- a/host/camera/visionzero.py
++++ b/host/camera/visionzero.py
+@@ -180,8 +180,6 @@
+     """The job's Stop check before each of its steps: a Stop admitted since the command (`epoch`) cancels the job (ValueError, caught by
+     calibrate: the answer says so, nothing is written). The same check every writer makes (RealLive.stops.check)."""
+     stops = vc.live.stops
+-    if stops is not None:
+-        stops.check(epoch)
+ 
+ 
+ def camera_model(session=None) -> dict:

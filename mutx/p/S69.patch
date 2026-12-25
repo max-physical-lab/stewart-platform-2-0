@@ -1,0 +1,10 @@
+--- a/host/calrun/rezero.py
++++ b/host/calrun/rezero.py
+@@ -516,7 +516,6 @@
+         have = q + m.calib.zero_error
+         want = have + zerocheck.turns_off(np.degrees(truth - have)) * TURN
+     k_of, new = plan(m.calib, q, want, legs)
+-    admitted(stops, epoch)  # (a Stop before the journal: nothing is written)
+     doc = store.begin(
+         "rezero",
+         ACTOR,

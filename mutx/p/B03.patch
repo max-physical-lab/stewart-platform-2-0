@@ -1,0 +1,10 @@
+--- a/host/served/realstart.py
++++ b/host/served/realstart.py
+@@ -75,7 +75,6 @@
+             realhold.make_way(live, s, f"a {what} took its place", given)
+         ready = orders.ready(mode)
+         with s.runner.lock:
+-            check(again=True)
+             try:
+                 sent = orders.install(ready, go_in)
+             except Exception as e:

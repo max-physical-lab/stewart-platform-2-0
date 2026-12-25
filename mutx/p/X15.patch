@@ -1,0 +1,11 @@
+--- a/host/served/reallive.py
++++ b/host/served/reallive.py
+@@ -466,7 +466,7 @@
+                 ):  # a Stop is never answered 'dropped': its own call runs and answers it
+                     self._stopped_here.discard(id(m))
+                 else:
+-                    self.tell_refused(p, m, why)
++                    pass
+         finally:  # (round 11 #137: whatever the answering raised, an admitted Stop is still submitted: its token is never left pending)
+             if is_stop:
+                 self.stops.submit_stop(kind, page, msg)

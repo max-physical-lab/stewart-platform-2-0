@@ -1,0 +1,11 @@
+--- a/host/camera/visiontrim.py
++++ b/host/camera/visiontrim.py
+@@ -81,7 +81,7 @@
+                 return
+             self.counts["used"] += 1
+             if (
+-                not self._rows
++                len(self._rows) == N - 1
+             ):  # the batch's epoch: the Stop count when its first row was accepted (a Stop since voids the whole batch)
+                 self._batch_epoch = self.live.admitted_epoch()
+             self._rows.append(np.asarray(row["e_deg"], float))

@@ -1,0 +1,10 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -133,7 +133,6 @@
+             if not is_stop and self.tokens > 0 and msg.get("type") in drives:
+                 return PENDING_WHY
+             if is_stop:
+-                self.epoch += 1
+                 self.tokens += 1
+             self.admitted[key] = self.epoch
+         return None

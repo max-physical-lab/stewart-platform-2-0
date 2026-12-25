@@ -1,0 +1,11 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -126,8 +126,6 @@
+             else:
+                 self.trim_freeze_error = None
+             self.give_token()
+-            if self._cancel is not None:
+-                threading.Thread(target=self._cancel, name="stop-cancel", daemon=True).start()
+ 
+     def pending(self) -> bool:
+         """A Stop is admitted but its state is not applied yet: a driving command is refused (`admit`)."""

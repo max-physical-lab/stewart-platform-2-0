@@ -1,0 +1,18 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -96,6 +96,7 @@
+         goes on (rule 13). Then the token is given back, so a driving command is admitted at once, and the calibration jobs under way are
+         cancelled on a thread of their own (`cancel`): a camd that does not answer for seconds (the lens record's stop) delays nothing but
+         that thread (round 18 #211)."""
++        self.epoch += 1
+         try:
+             with stopnote.author(
+                 msg.get(stopnote.BY)
+@@ -133,7 +134,6 @@
+             if not is_stop and self.tokens > 0 and msg.get("type") in drives:
+                 return PENDING_WHY
+             if is_stop:
+-                self.epoch += 1
+                 self.tokens += 1
+             self.admitted[key] = self.epoch
+         return None

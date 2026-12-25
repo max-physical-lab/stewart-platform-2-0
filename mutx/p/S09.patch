@@ -1,0 +1,12 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -174,7 +174,7 @@
+ 
+         A long job (a vision calibration, a fit, a record) checks `epoch` before each atomic write, and a Stop cancels it (caljobs.stop).
+         Lock order R -> S (the one allowed here); the store's CAL lock is taken inside `write` (CAL -> S is the other allowed order)."""
++        with self.lock:
++            self.check(epoch)
+         with writer_lock:
+-            with self.lock:
+-                self.check(epoch)
+             return write()

@@ -1,0 +1,11 @@
+--- a/host/calrun/calwrites.py
++++ b/host/calrun/calwrites.py
+@@ -192,7 +192,7 @@
+         return doc
+ 
+     try:  # (the runner's lock, held across the Stop check and the write: a restore is one critical section, as the other platform writers)
+-        doc = live.stops.commit(live.admitted_epoch(), live.session.runner.lock, write)
++        doc = live.stops.commit(None, live.session.runner.lock, write)
+     except (Conflict, KeyError) as e:
+         raise ValueError(str(e)) from e
+     return {"rev": doc.get("rev")}

@@ -1,0 +1,11 @@
+--- a/host/calrun/calcurrent.py
++++ b/host/calrun/calcurrent.py
+@@ -77,7 +77,7 @@
+             with s.runner.lock:
+                 publish()
+         else:
+-            live.stops.commit(epoch, s.runner.lock, publish)
++            live.stops.commit(None, s.runner.lock, publish)
+     except ValueError as e:  # a Stop since the command: nothing was published
+         raise Refused(str(e)) from e
+     s.log.add("current_trial", ma=vals)

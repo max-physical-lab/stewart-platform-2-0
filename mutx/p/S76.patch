@@ -1,0 +1,11 @@
+--- a/host/calrun/calhandlers.py
++++ b/host/calrun/calhandlers.py
+@@ -117,7 +117,7 @@
+     if state not in ("off", "stopped"):
+         raise ValueError(f"calrun.vision.apply: the machine is {state}: calibrate off or stopped")
+     vc.calibrate(
+-        *issuer(live, page), epoch=live.admitted_epoch()
++        *issuer(live, page)
+     )  # (a Stop admitted after this command cancels the job: visionzero._voided)
+     calreads.answer(live, page, msg, visioncal.verb(live, {"action": "vision"}))
+ 

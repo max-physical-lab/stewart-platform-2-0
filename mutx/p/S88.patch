@@ -1,0 +1,8 @@
+--- a/host/calrun/calhoming.py
++++ b/host/calrun/calhoming.py
+@@ -23,5 +23,4 @@
+     epoch = live.admitted_epoch()
+     run = capture(live, s, epoch, HOMING_S)
+     doc = calmarks.homing_doc(run.read_q, run.frame_px)
+-    live.stops.precheck(epoch)
+     return {"file": str(write_run("homing.json", doc)), "frames": doc["frames"]}

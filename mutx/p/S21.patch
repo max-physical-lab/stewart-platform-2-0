@@ -1,0 +1,11 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -346,7 +346,7 @@
+     a Stop always runs."""
+     if policy.key(msg) in verbs.stop_now_keys():
+         return
+-    live.work.check()
++    live.work.epoch = live.stops.epoch
+     if (lease := live.lease) is None or policy.key(msg) in policy.free:
+         return
+     holder = None if verbs.unled(msg) and _lapsed(lease) else lease.holder

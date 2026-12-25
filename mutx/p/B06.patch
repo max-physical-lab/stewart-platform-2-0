@@ -1,0 +1,22 @@
+--- a/host/served/orders.py
++++ b/host/served/orders.py
+@@ -183,7 +183,7 @@
+             if ready.path is not None and recovers:
+                 start = self._permit(mode, ready.path, "start_recovery", until)
+             elif ready.path is not None:
+-                start = client.begin_rpc("start_trajectory", {"traj_id": ready.path}, ANSWER_S)
++                pass
+         self._hold.forget()
+         self._put(mode, ready.path)
+         return start
+@@ -192,7 +192,9 @@
+         """Without the lock: the daemon's answer to the start of `mode`; the time of a path runs from it. Refused or not answered, it raises as `ready` does,
+         and `mode` is the caller's to end."""
+         if start is None:
+-            return
++            if (path := self.path_of(mode)) is None:
++                return
++            start = self._client().begin_rpc("start_trajectory", {"traj_id": path}, ANSWER_S)
+         with self._asking("trajectory"):
+             start.wait()
+         with self._r.lock:

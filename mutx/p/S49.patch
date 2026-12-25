@@ -1,0 +1,14 @@
+--- a/host/served/realscripts.py
++++ b/host/served/realscripts.py
+@@ -154,9 +154,8 @@
+     # The mode is read under the runner's lock, which drive holds from its epoch check through its install (round 11 #135): a Stop that lands
+     # in that window waits for the install, so it sees the installed mode and holds it. A Hold read here means the drive has not installed yet,
+     # and its check (the Stop's epoch bump came first) refuses it.
+-    with live.session.runner.lock:
+-        if driving := _driving(live):
+-            cut(live.session.host, "stopScript")
++    if driving := _driving(live):
++        cut(live.session.host, "stopScript")
+     if driving:
+         live.hold(label=None, stopped=True)
+     elif watch is None:

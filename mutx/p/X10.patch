@@ -1,0 +1,8 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -177,4 +177,4 @@
+         with writer_lock:
+             with self.lock:
+                 self.check(epoch)
+-            return write()
++                return write()

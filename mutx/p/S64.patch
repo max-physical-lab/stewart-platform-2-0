@@ -1,0 +1,11 @@
+--- a/host/calrun/calhandlers.py
++++ b/host/calrun/calhandlers.py
+@@ -84,7 +84,7 @@
+     who, client = issuer(live, page)
+     org = origin_of("current", verb="calrun.current", who=who, client=client)
+     calreads.answer(
+-        live, page, msg, calcurrent.apply(live, msg, org, epoch=live.admitted_epoch(), page=page)
++        live, page, msg, calcurrent.apply(live, msg, org, page=page)
+     )  # (a later Stop voids it)
+ 
+ 

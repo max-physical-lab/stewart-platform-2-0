@@ -1,0 +1,10 @@
+--- a/host/served/idlepark.py
++++ b/host/served/idlepark.py
+@@ -237,7 +237,6 @@
+         self._busy = False
+         if self._stops != self.live.stops.epoch:  # (nothing moves on its own after a Stop)
+             self._stops = self.live.stops.epoch
+-            self.pinned = STOPPED
+         # (watch_hold, later in this pass or in the next, says whether that end is a fault, and cancels the start it finds under way)
+         self.waits_for = leasing.holder(self.live) or (ENDING if self.hold_id is not None else None)
+         if self.waits_for is not None:

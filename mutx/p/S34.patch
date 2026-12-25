@@ -1,0 +1,11 @@
+--- a/host/session/powerverb.py
++++ b/host/session/powerverb.py
+@@ -251,7 +251,7 @@
+         return
+     try:
+         if action in ENERGIZING:
+-            energize_locked(live, action, leg, live.work)
++            energize_locked(live, action, leg, Work(live.stops))
+         else:
+             if action == "release":
+                 _hold(live, "power release")
