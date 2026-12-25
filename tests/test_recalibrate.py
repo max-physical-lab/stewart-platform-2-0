@@ -5,10 +5,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -270,7 +271,7 @@ def _level_world(
         if state_after is not None:
             w.state = state_after
         w.session.host.mode = mode
-        w.session.host.mode = None
+        threading.Timer(0.25, lambda: setattr(w.session.host, "mode", None)).start()
 
     def fake_fit(*_a, **_k):
         if end_in_fit:
@@ -392,7 +393,7 @@ def test_a_script_start_refuses_with_the_gates_code(monkeypatch, code):
     monkeypatch.setattr(zerogate, "drive_gate", lambda _live: Reason("the gate says no", code))
     loaded = SimpleNamespace(script=lambda: SimpleNamespace(label="prep"))
     with pytest.raises(Refused) as e:
-        realscripts.start(live, PAGE, loaded, None)
+        realscripts.start(live, PAGE, cast(Any, loaded), None)
     assert e.value.code == code and str(e.value) == "script: the gate says no"
 
 
