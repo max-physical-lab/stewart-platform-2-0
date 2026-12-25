@@ -1,0 +1,77 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F.......F.........                                                      [100%]
+=================================== FAILURES ===================================
+______ test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope[ball0-0.1] ______
+
+ball = Ball(name='stiff', radius=0.0335, mass=0.0577, k=0.55, restitution=0.75, mu=0.5, ex=0.0, mu_s=0.6, roll=0.0006, roll_s..._seed=0.0, steep=0.07, steep_len=0.0035, steep_share=0.3, spin=0.0001, cd=0.55, tau=0.005, tau_v=10.0, contact_w=400.0)
+within = 0.1
+
+    @pytest.mark.parametrize(
+        "ball,within", [(STIFF, 0.1), (ROUND, 0.2)]
+    )  # (the hold ROUND loses is small: it takes 0.5 s to go 3 mm)
+    def test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope(ball, within):
+        p, holds = resting(ball), math.degrees(math.atan(ball.breakaway / ball.radius))
+        deg, x0 = holds - 0.5, along(p, 0.0)[0]
+        lean(p, deg)
+        while along(p, 0.05)[0] - x0 < 3.0 and deg < holds + 1:
+            deg += 0.01  # 0.2 deg/s
+            tilt(p, deg)
+>       assert deg == pytest.approx(holds, abs=within) and p.hits[AGE] < 0.1
+E       assert (7.326065495461455 == 7.146065495461469 ± 0.1
+E         
+E         comparison failed
+E         Obtained: 7.326065495461455
+E         Expected: 7.146065495461469 ± 0.1)
+
+tests/test_rolling.py:82: AssertionError
+_ test_a_ball_loses_the_hold_of_its_rest_as_it_rolls_not_at_the_first_slip[3.0-False] _
+
+rolls = 3.0, stays = False
+
+    @pytest.mark.parametrize("rolls,stays", [(0.02, True), (3.0, False)])
+    def test_a_ball_loses_the_hold_of_its_rest_as_it_rolls_not_at_the_first_slip(rolls, stays):
+        """REAL, 12-25: rocked by 3 deg about a lean of 4.6 deg for 2.5 s, the ball moved to and fro by a millimetre and did not leave."""
+        p = held()
+        p.place_ball((0, 0), 0.0, (30.0, 0, 0))
+        while p.hits[AGE] < 5.0:
+            p.advance(p.t + 0.01)
+        x0 = along(p, 0.0)[0]
+        tilt(p, 5.0)
+>       while along(p, 0.001)[0] - x0 < rolls:
+              ^^^^^^^^^^^^^^^
+
+tests/test_rolling.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_rolling.py:58: in along
+    p.advance(p.t + seconds)
+plant/plant.py:448: in advance
+    self.run(end=end) if self._stepper else self.step()
+    ^^^^^^^^^^^^^^^^^
+plant/plant.py:340: in run
+    if (s := self._stepper.run(self.s, s_stop, **limits)) != self.s:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+plant/stepbind.py:186: in run
+    self._call(args)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <plant.stepbind.Stepper object at 0x7f978a8033e0>
+args = (310140544, 311370368, array([ 6.44549224e-04,  2.86956534e-01, -1.90193835e-01,  3.42246791e-01,
+        9.42371604e-..., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.,
+       0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.]), ...)
+
+    def _call(self, args: tuple) -> None:
+        """steps(*args) through its compiled overload: their types (dtype, layout, read-only)
+        checked again whenever any argument is another object than at the last check (identity, in C:
+        1.2 µs for the ~80 of them, a tuple of ids 3.2), as numba's dispatcher checks them on every call."""
+        held = self._held
+        if held is None or len(args) != len(held) or not all(map(operator.is_, args, held)):
+            self._entry = steps.compile(tuple(numba.typeof(a) for a in args))
+            self._held = args
+>       self._entry(*args)
+E       Failed: Timeout (>600.0s) from pytest-timeout.
+
+plant/stepbind.py:118: Failed
+=========================== short test summary info ============================
+FAILED tests/test_rolling.py::test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope[ball0-0.1]
+FAILED tests/test_rolling.py::test_a_ball_loses_the_hold_of_its_rest_as_it_rolls_not_at_the_first_slip[3.0-False]
+2 failed, 17 passed in 686.56s (0:11:26)
