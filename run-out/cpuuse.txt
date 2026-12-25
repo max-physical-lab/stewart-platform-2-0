@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ss.                                                                      [100%]
+----------- declared skips and xfails: 2 premises (no issue), 0 gaps -----------
+  premise [skip] tests/test_cpuuse.py::test_the_heat_level_is_a_small_number: the heat level is macOS's: this host is not darwin
+  premise [skip] tests/test_cpuuse.py::test_the_cores_macos_allows_are_counted_from_its_mask: the mask of the scheduler's cores is macOS's: this host is not darwin
+1 passed, 2 skipped, 1 deselected in 0.53s

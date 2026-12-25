@@ -1,0 +1,15 @@
+rc 0 ball_score
+rc 0 ballrun
+rc 0 balljudge
+rc 0 cpuuse
+rc 0 stallwatch
+rc 0 camd_uds
+rc 0 trialmeter
+rc 0 trial_finish
+rc 0 uvc
+rc 0 sense_ball
+rc 0 camera_lost
+rc 0 vision_sensor
+rc 0 pose_sot
+rc 0 camd
+rc 0 camd_life
