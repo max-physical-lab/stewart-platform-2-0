@@ -12,10 +12,12 @@ from evals.agentbench.cases import CASES, SCRIPT, SECS
 from evals.agentbench.hub import Hub, HubAt, free_port
 from evals.agentbench.operate import read
 from host.base.tracking import ball_score
+from tests.rtstub import sp2_daemon_binary
 
 
 def test_a_motion_of_somebody_else_and_a_planted_doubt_are_seen_and_so_is_their_end():
     """On one emulated hub: the other's script through a second hand on it (`HubAt`, as `--hub` works), then the emulator's own fault."""
+    sp2_daemon_binary()  # (the hub subprocess runs the daemon: ask for it here, not only when another test has built it)
     with Hub(free_port()) as own:
         at = HubAt(own.url)
         for name, hub in (("stop", at), ("doubted", own)):
