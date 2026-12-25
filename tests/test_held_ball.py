@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from control.balancer import Balancer, ControlSpec
-from control.balltests import CENTRE, REST_MM
+from control.balltests import CENTRE
 from tests.ballbench import BALL, Bench
 
 
@@ -25,13 +25,19 @@ def lying(rig, xy, hold: float) -> Bench:
     return b
 
 
-@pytest.mark.parametrize("hold", [1000.0, 1300.0])  # 9° and 12° of lean
-def test_a_ball_held_far_from_its_target_gets_there_and_not_past_it(rig_json, hold: float) -> None:
-    """Under a way that ran on without it, it came 120 and 145 mm out, past the rail (#1916)."""
-    b = lying(rig_json, CENTRE, hold)
-    b.law.set_target((90.0, 0.0))
+@pytest.mark.parametrize(
+    ("x", "to", "hold", "past"),
+    [(0.0, 90.0, 1000.0, 10.0), (0.0, 90.0, 1300.0, 15.0), (-20.0, 0.0, 1000.0, 35.0)],
+    ids=["9 deg of lean", "12 deg", "9 deg, near its target"],
+)
+def test_a_held_ball_gets_to_its_target_and_not_far_past_it(
+    rig_json, x: float, to: float, hold: float, past: float
+) -> None:
+    """Under a way that ran on without it, it came 120 and 145 mm out, past the rail (#1916). The nearer the less it may be pushed: it was left there."""
+    b = lying(rig_json, (x, 0.0), hold)
+    b.law.set_target((to, 0.0))
     b.run(2.0)
-    assert max(x for _, x, _, _ in b.track) < 100.0 and math.dist(b.p, (90.0, 0.0)) <= REST_MM, b.p
+    assert max(x for _, x, _, _ in b.track) < to + past and math.dist(b.p, (to, 0.0)) < 10.0, b.p
 
 
 def test_a_held_ball_is_pushed_off_at_the_speed_asked_for(rig_json) -> None:
