@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+seeds 131-160: run-ups 19, let-gos 45, not finite 0, over a bound: []
+  the most of each bound: cap 1.0000, rate 1.0000, jerk 0.9973, stall 0.4986
+rc 0

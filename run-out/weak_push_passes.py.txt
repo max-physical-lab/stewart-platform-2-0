@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+let go of at 2.73 s, 55 mm/s, 0.1 mm past; the ball then rolls 1.9 mm on
+let go of at 8.72 s, 55 mm/s, 0.1 mm past; the ball then rolls 1.9 mm on
+let go of at 14.72 s, 55 mm/s, 0.1 mm past; the ball then rolls 1.9 mm on
+let go of at 20.73 s, 55 mm/s, 0.1 mm past; the ball then rolls 1.9 mm on
+H1 seed 1: passed [{'at_s': 2.73, 'asked_mm_s': 50, 'mm_s': 52, 'out_mm': 2.1, 'back_s': 0.0}, {'at_s': 8.72, 'asked_mm_s': 50, 'mm_s': 52, 'out_mm': 2.0, 'back_s': 0.0}, {'at_s': 14.72, 'asked_mm_s': 50, 'mm_s': 52, 'out_mm': 2.0, 'back_s': 0.0}, {'at_s': 20.73, 'asked_mm_s': 50, 'mm_s': 52, 'out_mm': 2.0, 'back_s': 0.0}]
+rc 0
