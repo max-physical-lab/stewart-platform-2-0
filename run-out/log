@@ -1,0 +1,98 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_through_the_hub_the_level_step_reads_an_open_session_recording ______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fb25c9e03e0>
+
+    def test_through_the_hub_the_level_step_reads_an_open_session_recording(monkeypatch):
+        async def go():
+            out = await _level_run(monkeypatch, session_rec=True)
+            got = out["result"]
+            assert got["ok"] and "level not measured" not in got["why"], got
+            assert out["level_source"] and out["state"] == "on", out
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:867: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_recalibrate.py:862: in go
+    out = await _level_run(monkeypatch, session_rec=True)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_recalibrate.py:835: in _level_run
+    f = await frame_where(
+tests/realws.py:137: in frame_where
+    return await patient(read(), timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def read():
+        nonlocal said
+        while True:
+            f = await ws.receive()
+            if f.type != aiohttp.WSMsgType.TEXT:
+>               raise AssertionError(
+                    f"the socket closed (code {f.data}) before the frame: the server's last message: {said}"
+                )
+E               AssertionError: the socket closed (code 1011) before the frame: the server's last message: {"type": "error", "message": "the host died: RuntimeError: BufferError: cannot resize an array that is exporting buffers (the host's stop did not reach sp2-daemon (LinkError: sp2-daemon IPC not connected); the board's host-quiet hold is the backstop). Restart the server", "fatal": true}
+
+tests/realws.py:126: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T20:30:30.201+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: the client closed the connection
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+CRITICAL host.served.reallive:jsonlog.py:44 fatal: the host died: RuntimeError: BufferError: cannot resize an array that is exporting buffers (the host's stop did not reach sp2-daemon (LinkError: sp2-daemon IPC not connected); the board's host-quiet hold is the backstop)
+=============================== warnings summary ===============================
+tests/test_recalibrate.py::test_through_the_hub_the_level_step_reads_an_open_session_recording
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 247, in _loop
+      raise RuntimeError(err)
+  RuntimeError: BufferError: cannot resize an array that is exporting buffers
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_through_the_hub_the_level_step_reads_an_open_session_recording
+1 failed, 68 deselected, 1 warning in 97.37s (0:01:37)
