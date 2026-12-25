@@ -5,7 +5,6 @@ tests drive the real `cal.status` handler on an emulator session opened on a fla
 
 import json
 
-import pytest
 
 from host.calrun import calhandlers
 from host.calrun.calreads import APPLY_EMU, applied_view

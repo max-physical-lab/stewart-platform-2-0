@@ -82,9 +82,7 @@ def constants(ball: Ball) -> np.ndarray:
         at = rng.normal(size=(round(ball.steep_share * 4.0 * math.pi / 12.0 * (ball.radius / ball.steep_len) ** 2), 3))
         at *= ball.radius / np.linalg.norm(at, axis=1)[:, None]
         steep = np.column_stack([at, ball.steep * rng.choice([-1.0, 1.0], len(at))])
-    return np.array(
-        [ball.breakaway / ball.radius, fk, *el, len(steep), ball.steep_len, *waves.ravel(), *steep.ravel()]
-    )
+    return np.array([ball.breakaway / ball.radius, fk, *el, len(steep), ball.steep_len, *waves.ravel(), *steep.ravel()])
 
 
 @numba.njit(cache=True)
