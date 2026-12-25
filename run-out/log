@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    w1
+    a frame does not say that it came
+    FAILED tests/test_camera_lost.py::test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning
+CAUGHT
+    w2
+    a camera that broke keeps the loop turning
+    FAILED tests/test_camera_lost.py::test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning
+CAUGHT
+    w3
+    the loop sleeps whatever the camera says
+    FAILED tests/test_camera_lost.py::test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning
+CAUGHT
+    w4
+    a frame that was taken still says it is there
+    FAILED tests/test_camera_lost.py::test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning
+missed: []
