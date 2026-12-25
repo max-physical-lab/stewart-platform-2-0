@@ -719,3 +719,15 @@ fwc2-shift90 cmd cloud/fwc2-shift90 fwc2-shift90 export SP2_NO_JOBDESK='fwc2 pla
 fwc2-unkout cmd cloud/fwc2-unkout fwc2-unkout export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
 fwc2-and97 cmd cloud/fwc2-and97 fwc2-and97 export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
 fwc2-shift99 cmd cloud/fwc2-shift99 fwc2-shift99 export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+fwc2-f3flag cmd cloud/fwc2-f3flag fwc2-f3flag export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+fwc2-expectout cmd cloud/fwc2-expectout fwc2-expectout export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+fwc2-zeroout cmd cloud/fwc2-zeroout fwc2-zeroout export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+fwc2-and112 cmd cloud/fwc2-and112 fwc2-and112 export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+fwc2-en108 cmd cloud/fwc2-en108 fwc2-en108 export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+fwc2-admit122 cmd cloud/fwc2-admit122 fwc2-admit122 export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+fwc2-flag125 cmd cloud/fwc2-flag125 fwc2-flag125 export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+fwc2-line125 cmd cloud/fwc2-line125 fwc2-line125 export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+fwc2-boot25 cmd cloud/fwc2-boot25 fwc2-boot25 export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+fwc2-hostback cmd cloud/fwc2-hostback fwc2-hostback export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+fwc2-supnow cmd cloud/fwc2-supnow fwc2-supnow export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+fwc2-diag110 cmd cloud/fwc2-diag110 fwc2-diag110 export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
