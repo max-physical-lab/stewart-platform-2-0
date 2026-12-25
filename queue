@@ -23,6 +23,7 @@ gfmain2 cmd cloud/restart-recovery-main gfmain2 sh rr/run.sh $OUT midway:22 end:
 gfmain3 cmd cloud/restart-recovery-main gfmain3 sh rr/served.sh $OUT 2; sh rr/page.sh midway end
 cvprobe1 cmd cloud/client-versions cvprobe1 sh cv/probe.sh
 rbk-d1 cmd cloud/rollback rbk-d1 sh rb/run.sh "$OUT" A:midway:1 B:midway:2 A:end1:2 B:intent:1
+rbk-d2 cmd cloud/rollback rbk-d2 sh rb/run.sh "$OUT" A:midway:2 B:lost:1 B:resend:2 A:none:1
 m341-c cmd enable-proof-mutants m341-c uv run --frozen python probe4/mut_prove.py c
 m341-e0 cmd enable-proof-mutants m341-e0 uv run --frozen python probe4/mut_prove.py emu 0/2
 m341-e1 cmd enable-proof-mutants m341-e1 uv run --frozen python probe4/mut_prove.py emu 1/2
