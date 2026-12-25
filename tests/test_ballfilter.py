@@ -169,6 +169,24 @@ def test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball(s
     assert b.kf.state()["lies"] == (v == 0)
 
 
+def test_a_frame_beside_the_ball_is_not_followed_and_a_knock_as_small_is():
+    """REAL's camera finds the ball half a millimetre beside itself in 5 to 20 % of the frames, and back in the next one or two; the rest scatter by 0.02 mm.
+    A knock of 40 mm/s has moved it as far in the second frame, and does not take it back."""
+    b = Ball(v=(60.0, 0.0), noise=0.02)
+    b.run(3.0)
+    b.run((FRAME - b.n % FRAME) * DT)
+    b.kf.predict(b.t, np.zeros(2))
+    b.seen((0.0, 0.6))
+    across: list[float] = []
+    b.kf.predict(b.t + DT, np.zeros(2))
+    b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+    b.run(0.3, look=lambda s: across.append(abs(s["vel"][1])))
+    assert max(across) < 3.0
+    b.v = b.v + np.array([0.0, 40.0])
+    b.run(5 * FRAME * DT)
+    assert b.kf.state()["vel"][1] > 25.0
+
+
 @pytest.mark.parametrize("apart", [1e-6, 1e-4, 1e-3])
 @pytest.mark.parametrize("v", [0.0, 40.0], ids=["lies", "rolls"])
 def test_frames_of_nearly_one_instant_tell_no_speed(apart, v):
