@@ -1,0 +1,2704 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-ab6750",
+ "commit": "79fe4b84a2e524850c3e2aa62fe50d713b5fdc44",
+ "ended": 1798236638,
+ "parts": [
+  {
+   "all": "eded2492531f5558",
+   "file": "tests/test_cloudwork.py",
+   "peak": 480,
+   "rc": 0,
+   "red": [],
+   "s": 28.7,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.37
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_cloudwork.py::test_a_checkout_that_changed_while_it_ran_gets_no_verdict[changes a file]": [
+     1.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_checkout_that_changed_while_it_ran_gets_no_verdict[commits]": [
+     1.08,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_machine_learns_what_is_asked_by_itself": [
+     1.82,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_newer_commit_ends_the_run_of_the_older_one": [
+     1.65,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_page_test_file_has_a_verdict_of_its_own_tests": [
+     4.28,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_part_that_broke_off_is_red_never_green[killed]": [
+     1.65,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_part_that_broke_off_is_red_never_green[out of memory]": [
+     2.47,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_share_whose_machine_died_is_taken_over_when_it_is_overdue": [
+     2.86,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_test_that_failed_as_expected_has_run": [
+     0.36,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_an_empty_part_keeps_the_files_digest": [
+     0.97,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_the_part_plugin_tells_what_ran_and_what_a_shared_fixture_cost": [
+     2.49,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_the_server_gives_a_share_to_one_of_two_machines_that_saw_it_free": [
+     0.69,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_two_machines_run_each_share_once": [
+     3.4,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_two_shards_cover_the_selection_together": [
+     1.83,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_uncommitted_changes_get_no_verdict": [
+     0.6,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "d452d6701ff5a359",
+   "file": "tests/test_host_chatter.py",
+   "peak": 572,
+   "rc": 0,
+   "red": [],
+   "s": 20.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_host_chatter.py::test_the_budget_carries_the_live_timings_measured_chatter": [
+     18.19
+    ]
+   }
+  },
+  {
+   "all": "85379269dcc91806",
+   "file": "tests/test_balance_crank.py",
+   "part": true,
+   "peak": 884,
+   "rc": 0,
+   "red": [],
+   "s": 51.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_crank.py::test_a_fast_shaper_left_unbound_breaks_the_cap": [
+     5.11
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[again]": [
+     15.98
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[flick]": [
+     7.66
+    ]
+   }
+  },
+  {
+   "all": "4fc679361c128404",
+   "file": "tests/test_imports.py",
+   "peak": 744,
+   "rc": 0,
+   "red": [],
+   "s": 8.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_imports.py::test_every_tracked_module_is_walked": [
+     0.03
+    ],
+    "tests/test_imports.py::test_imports[bench.balllink]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[bench.ballplots]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[bench.ballrun]": [
+     0.06
+    ],
+    "tests/test_imports.py::test_imports[bench.ballvideo]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[bench.catalog]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[bench.detecteval]": [
+     0.02
+    ],
+    "tests/test_imports.py::test_imports[bench.heldout.__main__]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[bench.heldout.gate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[bench.heldout]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[bench.inputs]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[bench.plot_style]": [
+     1.06
+    ],
+    "tests/test_imports.py::test_imports[bench]": [
+     0.02
+    ],
+    "tests/test_imports.py::test_imports[control.balancer]": [
+     0.03
+    ],
+    "tests/test_imports.py::test_imports[control.ballgate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[control.balltests]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[control.cone]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[control.ctlkernel]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[control.envelope]": [
+     0.03
+    ],
+    "tests/test_imports.py::test_imports[control.estimator]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[control.feasible]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[control.kfkernel]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[control.loopmargin]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[control.pointplan]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[control.reference]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[control]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.angle]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.cpuuse]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.durable]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.envvars]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.fileid]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.gaussnewton]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.owner]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.paths]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.pdf]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.peak]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.proc]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.procpool]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.profile]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.rig]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.rot]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.stateformat]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.storage]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.threadqos]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.tol]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core.units]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[core]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[evals.agentbench.__main__]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[evals.agentbench.cases]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[evals.agentbench.hub]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[evals.agentbench.operate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[evals.agentbench]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[evals.balltests]": [
+     2.27
+    ],
+    "tests/test_imports.py::test_imports[evals.collapse]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[evals.contacts]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[evals.fidelity]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[evals.legs]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[evals.machines]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[evals.pathlimits]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[evals.perturb]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[evals.scenarios]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[evals.servedbalance]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[evals.simgap]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[evals.validate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[evals]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.analysis.followfault]": [
+     0.02
+    ],
+    "tests/test_imports.py::test_imports[host.analysis.followscan]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.analysis.gyroreplay]": [
+     0.22
+    ],
+    "tests/test_imports.py::test_imports[host.analysis.imuana]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[host.analysis.imurec]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[host.analysis.linkstall]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.analysis.recdrive]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.analysis.runname]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.analysis]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.aim]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.balljudge]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.ballmarks]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.buildid]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.clock]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.clockfile]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.currents]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.eventlog]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.fdwrite]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.fwcfg]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.heap]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.linkvocab]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.lowthread]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.policyhooks]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.poseio]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.progress]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.rate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.refused]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.rigdata]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.stallctx]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.stallwatch]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.steady]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.stopthread]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.threadguard]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.tracking]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base.worker]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.base]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.boardfit]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.boardhome]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[host.cal.boardstore]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.calfile]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.calhist]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.calib]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.calibrate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.calrules]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.calstore]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.camnoise]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.extrinsics]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[host.cal.fwpin]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.geomjudge]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.geomsolve]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[host.cal.geomstore]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.heldmarker]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.homing]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.imucal]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.imudyn]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.imuid]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.imureport]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.legmap_pose]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.prepfit]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.stickerfit]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[host.cal.stills]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.visionlimits]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal.zerogate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.cal]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.boardcal]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.caladopt]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.calcurrent]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.calhandlers]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.caljobs]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.calmarks]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.calreads]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.calroutine]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.calwrites]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.camdctl]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.consistency]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.imuwindow]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.reconcile]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.restwindow]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.rezero]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.skipwatch]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.slipguard]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.tiltwatch]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.trusted]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.wiring]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun.zerocheck]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.calrun]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.camera.camdfeed]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.camera.camproxy]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.camera.visionacquire]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.camera.visioncal]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.camera.visiondelay]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.camera.visionstream]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.camera.visionwork]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.camera.visionzero]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.camera]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client.__main__]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client.api]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client.argtypes]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client.asks]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client.brief]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client.cli]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client.digest]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client.envelope]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client.help]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client.keeper]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client.powerwait]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client.prediction]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client.reasons]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client.trials]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.client]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.clock.latency]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.clock.model]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.clock.registry]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.clock]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.contract.calrows]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.contract.modereg]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.contract.routinerows]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.contract.verbs]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.contract.verbtable]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.contract]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.applib]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.board]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.camwire]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.cmachine]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.drivelink]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.emucam]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.emulator]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[host.emu.emumarkcam]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.emureset]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.emutime]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.emuworld]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.espwire]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.geomread]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.geomsim]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.imusim]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.lib]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.markersensor]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.markwire]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.plants]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.process]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.ptyio]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.record]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.timing]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.world]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu.worldwire]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.emu]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.jsonlog]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.calgeom]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.calmodel]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.linkwatch]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.readhist]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.reads]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.stopnote]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.usb]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.wire]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.wireamb]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.wirediag]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.wirefan]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.wireframe]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.wirehealth]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.wirelight]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.wiremotion]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link.wirempwr]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.link]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.machine.absent]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.machine.balllag]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.machine.espaux]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.machine.espota]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.machine.fan]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.machine.light]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.machine.machine]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.machine.motorsupply]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.machine.silence]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.machine.timing]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.machine]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.routines.compile]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.routines.compiled]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.routines.generators.brown]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.routines.generators.excite]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.routines.generators.shape]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.routines.generators.sweep]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.routines.generators.wave]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.routines.generators.waypoints]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.routines.generators]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.routines.model]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.routines.predict]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.routines.schema]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.routines.store]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.routines]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rtclient.conn]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rtclient.env]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rtclient.machine]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rtclient.protocol]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rtclient.rises]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rtclient]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.applied]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.dynamics]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.excite]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.level]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.opening]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.place]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.plan]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.planning]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.playout]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.rigmap]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.robotjson]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.scriptmath]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.setpoint]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[host.rules.setpoint_kernel]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.streamband]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.streambudget]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.streamparts]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.zeros]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules.zeroswatch]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.rules]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.accel]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.admission]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.boardstate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.certify]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.continuity]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.crankway]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.escape]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.guard]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.ladder]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.lampwant]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.lastpose]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.planner]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.powerrules]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.powerview]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.supplywant]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.trialmeter]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.turnres]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.wallgate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety.wayout]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.safety]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.sense.board]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.sense.campose]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.sense.geometry]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.sense.imumount]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.sense.lens]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.sense.marker]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.sense]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.autorecord]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.certjobs]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.cmdage]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.emuadmit]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.emurate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.idlepark]": [
+     0.02
+    ],
+    "tests/test_imports.py::test_imports[host.served.inboxage]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.jobs]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.livestate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.loopstats]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.orders]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.playframe]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.readypush]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[host.served.realball]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realbuild]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realcmd]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[host.served.realend]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realframe]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realhold]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.reallive]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realmodes]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realmove]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realpark]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realpowerup]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realreads]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realrecord]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realreport]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realreprobe]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realroutines]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realruns]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realscripts]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realsense]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realsensor]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realsession]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realsessionrec]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realstart]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realstops]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realtarget]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realturn]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realtwin]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realwall]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.realwarm]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.reboots]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.recalibrate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.recvideo]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.relink]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.routinebook]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.routinerun]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.rtrun]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.runbundle]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.runfiles]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.runlocations]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.seenball]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.simcam]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.stopadmission]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.tape_export]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served.tickwarm]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.served]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.server]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[host.session.automodes]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.balllag]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.ballplay]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.basicmodes]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.brake]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.delivery]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.heard]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.holding]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.homeplan]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.host]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.hostframe]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.leasing]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.machsel]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.modectx]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.modegate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.modes]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.policy]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.posehold]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.powerverb]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.ready]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.runner]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.scenarios]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.scriptrun]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.settle]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.siminproc]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.simtrial]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.simulate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.streammode]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.streamverb]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session.switch]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.session]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.shadow.events]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.shadow]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tapes.columns]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tapes.imutape]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tapes.jsonsafe]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tapes.lineio]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tapes.mcaptape]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tapes.pins]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tapes.runlog]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tapes.sources]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tapes.tape]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tapes.tapename]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tapes.tapeout]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tapes.tapestat]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tapes]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tools.assetspair]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tools.busload]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tools.calcli]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tools.deploygate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tools.deployinfo]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tools.hubs]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tools.inspect]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tools.inspectchild]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tools.latencyinfo]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tools.preflight]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tools.routetable]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tools.runsinfo]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.tools]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.world.actions]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.world.ballcaps]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.world.disturb]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.world.dstream]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.world.kinds]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.world.launch]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.world.pitch]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.world.readout]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.world.response]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.world.world]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host.world]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[host]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[hw.ball]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[hw.ballsample]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[hw.beat]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[hw.camera]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[hw.camkernel]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[hw.can]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[hw.drive]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[hw.drop]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[hw.flight]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[hw.motor_dq]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[hw.params]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[hw.servo]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[hw]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[ident.camdrecord]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[ident.camlatency]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[ident.latency]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[ident.sim]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[ident.wiring_motion]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[ident]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[kin.crank]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[kin.crankkernel]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[kin.lash]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[kin.mech]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[kin.tilt]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[kin]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[mech.doctable]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[mech.dynamics]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[mech.rigid]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[mech]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.apart]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.ballbody]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.ballworld]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.bank]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.bankview]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.cameras]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.certcap]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.fisheye]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.fresh]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.gate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.hit]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.identified]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.impact]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.joints]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.kernel]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.loads]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.macro]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.mjb]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.mjlib]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.model]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.multirate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.occlusion]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.plant]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.reads]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.rolling]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.sensor]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.sightline]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.stepbind]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.stepper]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.sway]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.through]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.visual]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant.whatif]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[plant]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.affected]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.arrays]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.assetsfresh]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.closure]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.cloudgreen]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[source.cloudplan]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.cloudverdict]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.cloudwork]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.conftestdiff]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.depchange]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.float_env]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.imported]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.jitcache]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.jitdir]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.kept]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.pages]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.provenance]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.publish]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.repoindex]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source.terms]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[source]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.__main__]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.audit]": [
+     0.02
+    ],
+    "tests/test_imports.py::test_imports[space.bench]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.benchwork]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.bvh]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.calibrate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.clearance]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.clearstamp]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.cleartables]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.climbaudit]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.collide]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.condition]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.constrain]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[space.cores]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.depth]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.drift]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.errbatch]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.error]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.explore]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.extent]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.home]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.ik]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.ikpose]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.ikwalk]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.jsjson]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.legkin]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.limits]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.limits_load]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.mounted]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.nbbroad]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.nbclear]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.nbclimb]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.nbfall]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.nbgeom]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.nbjit]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.nbmesh]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.nbobb]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.nbprobe]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.nbscreen]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.nbtree]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.nbtri]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.need]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.oracle]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.pairs]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.pipeline]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.probe]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.project]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.reach]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.report]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.reseed]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.runtime]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.scene]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.shard]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.signature]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.space]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.stops]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.symmetry]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.terms]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.tracked_platform]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.trajectory]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.tritri]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.walkbatch]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.walkcover]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space.walkkern]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[space]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.arm]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.bearings]": [
+     0.01
+    ],
+    "tests/test_imports.py::test_imports[twin.build]": [
+     0.03
+    ],
+    "tests/test_imports.py::test_imports[twin.buildterms]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.camera]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.catalog]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.crank]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.cuts]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.decomp]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.deflection]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.display]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.displayterms]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.drawing]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.drive]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.extension]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.fat]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.features]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.gearbox]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.glb]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.home]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.housing]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.hub]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.imu]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.mass]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.massmodel]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.materials]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.mating]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.mjcf]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.model]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.nbcover]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.nbpieces]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.nbwind]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.outer]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.planes]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.plate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.proxies]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.restamp]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.rig]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.slab]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.step_parts]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin.tessellation]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[twin]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.camd]": [
+     0.02
+    ],
+    "tests/test_imports.py::test_imports[vision.camd_age]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.camd_http]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.camd_modes]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.camd_recorder]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.camd_seconds]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.camd_uds]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.camd_video]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.camopen]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.camowner]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.cli]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.clockmap]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.detect]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.ellipse]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.fakes]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.intrinsics]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.lines]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.markers]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.plate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.platemask]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.remote]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.score]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.sensor]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.snap]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.source]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.stickers]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.still]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.synth]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.tap]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.target]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.uvc]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision.validate]": [
+     0.0
+    ],
+    "tests/test_imports.py::test_imports[vision]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "e2122ef80d87cdce",
+   "file": "tests/test_realbuild_companions.py",
+   "peak": 420,
+   "rc": 0,
+   "red": [],
+   "s": 6.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realbuild_companions.py::test_a_platform_hub_doubts_its_zeros_on_three_looks_over_the_threshold_and_refuses_enable": [
+     0.17
+    ],
+    "tests/test_realbuild_companions.py::test_a_platform_hub_that_started_absent_has_its_parts_and_serves_cal_vision": [
+     0.02
+    ],
+    "tests/test_realbuild_companions.py::test_a_powerup_whose_look_outlives_the_stop_wait_says_it_did_not_stop": [
+     2.01
+    ],
+    "tests/test_realbuild_companions.py::test_an_adopted_session_runs_with_the_hubs_parts_and_a_demote_and_an_adopt_again_add_none": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "2bcffe195fbd0552",
+   "file": "tests/test_run_save_peak.py",
+   "peak": 663,
+   "rc": 0,
+   "red": [],
+   "s": 19.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_run_save_peak.py::test_a_legs_run_export_loads_neither_the_simulator_nor_the_server": [
+     1.21
+    ],
+    "tests/test_run_save_peak.py::test_a_recorder_holds_a_tick_in_bytes_not_objects": [
+     0.32
+    ],
+    "tests/test_run_save_peak.py::test_a_run_packed_for_the_child_comes_back_as_it_was": [
+     0.0
+    ],
+    "tests/test_run_save_peak.py::test_a_save_peaks_at_a_bounded_size_per_tick": [
+     14.31
+    ],
+    "tests/test_run_save_peak.py::test_the_run_files_child_loads_neither_the_simulator_nor_the_server": [
+     1.03
+    ]
+   }
+  },
+  {
+   "all": "99b6a880e0620cb0",
+   "file": "tests/test_paths.py",
+   "peak": 349,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.34
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_paths.py::test_bind_addr_rejects_local_tailnet": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_calibration_env_beats_state_dir": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_cli": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_defaults_are_todays_paths": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_endpoints_schema": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_no_felix_literal_in_code": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_paths_imports_stdlib_only": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_report_default_follows_state_dir[evals.fidelity]": [
+     0.18,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_report_default_follows_state_dir[vision.plate]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_server_runs_dir_follows_state_dir": [
+     0.44,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_state_dir_env_moves_everything": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_state_dir_expands_tilde_and_rejects_relative": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_state_is_the_shell_tools_variable_and_needs_no_table": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_urls_follow_bind": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "cf9145f41d2e145d",
+   "file": "tests/test_assets_fresh.py",
+   "peak": 679,
+   "rc": 0,
+   "red": [],
+   "s": 5.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_assets_fresh.py::test_a_copy_without_its_collision_meshes_or_their_key_is_refused_not_a_crash": [
+     0.12
+    ],
+    "tests/test_assets_fresh.py::test_a_drifted_motion_space_signature_refuses_in_the_gate_and_the_plant_alike": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_refusal_names_the_check_and_the_command[ball lag]": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_refusal_names_the_check_and_the_command[build]": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_refusal_names_the_check_and_the_command[delivery]": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_refusal_names_the_check_and_the_command[display model]": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_refusal_names_the_check_and_the_command[motion space]": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_stale_collision_stamp_refuses_the_assets_naming_its_check": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_stale_rig_refuses_with_the_judges_line_where_a_test_loads_it_and_where_a_daemon_would_read_it": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_cli_a_crashed_check_exits_2_not_1": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_cli_exit_status_and_one_line": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_cli_fresh_is_zero": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_cli_refuses_a_stale_provenance_product_even_when_the_push_gate_passes": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_cli_repairable_accepts_what_repair_can_remedy_and_nothing_more": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_fresh_passes": [
+     0.05
+    ],
+    "tests/test_assets_fresh.py::test_missing_assets_point_to_bootstrap_via_jobdesk": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_repair_fits_the_ball_lag_again_when_its_code_moved": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_repair_measures_both_cheap_products_when_both_are_stale": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_repair_measures_delivery_again_when_it_is_the_only_stale_product": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_repair_stamps_again_only_when_the_stamp_is_the_one_refusal": [
+     2.3
+    ],
+    "tests/test_assets_fresh.py::test_the_built_model_loader_refuses_with_the_judges_line": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_the_collision_stamp_is_judged_by_the_function_a_session_open_refuses_with": [
+     0.08
+    ],
+    "tests/test_assets_fresh.py::test_the_delivery_stamp_hashes_the_port_that_sets_the_real_timing": [
+     0.03
+    ],
+    "tests/test_assets_fresh.py::test_the_delivery_terms_are_read_from_the_judged_directory": [
+     0.02
+    ],
+    "tests/test_assets_fresh.py::test_the_files_assets_pull_judges_first_are_all_the_judge_reads": [
+     0.42
+    ],
+    "tests/test_assets_fresh.py::test_the_lags_code_is_read_from_its_record": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_the_runtime_order_is_kept": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "829ba524ee8ea74b",
+   "file": "tests/control_eyeview.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_eyeview.test.mjs::1 a shot draws the picture and nothing over it (no overlay, no text)": [
+     0.02
+    ],
+    "tests/control_eyeview.test.mjs::2 the picture is copied out of the main canvas whole (the bottom-left rectangle of the drawing buffer) at the canvas size": [
+     0
+    ],
+    "tests/control_eyeview.test.mjs::3 an unchanged pose draws nothing the second time": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "8328f67925d6fc10",
+   "file": "tests/test_tape.py",
+   "peak": 267,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.41
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_tape.py::test_a_line_queued_before_close_is_written_when_the_writer_times_out_on_an_empty_queue": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_a_run_file_stays_readable_after_a_crash_mid_run": [
+     0.21,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_a_tick_without_a_finite_time_refuses_the_file": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_a_write_error_is_recorded_passed_on_and_returned_by_join": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_header_has_the_provenance_keys_from_one_builder": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_run_writer_lines_read_back_as_they_were_given": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_run_writer_never_blocks_the_tick_and_counts_drops": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_tape_modules_import_no_simulator": [
+     0.17,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_unknown_header_and_end_keys_are_ignored": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_v0_files_read_as_tape0_and_an_unknown_schema_is_refused": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_write_run_is_exclusive_and_atomic": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "aba104ac0f65354d",
+   "file": "tests/test_machsel_sn.py",
+   "peak": 229,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_machsel_sn.py::test_a_port_spec_and_the_other_kinds_are_returned_as_they_are": [
+     0.0
+    ],
+    "tests/test_machsel_sn.py::test_an_unplugged_g474_is_no_device_not_a_crash": [
+     0.0
+    ],
+    "tests/test_machsel_sn.py::test_empty_serial_is_refused": [
+     0.04
+    ],
+    "tests/test_machsel_sn.py::test_sn_spec_parses_and_prints_back": [
+     0.0
+    ],
+    "tests/test_machsel_sn.py::test_sn_spec_resolves_to_the_port_that_carries_the_serial": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "ba025a5bb48582e3",
+   "file": "tests/test_machsel_rig.py",
+   "peak": 281,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_machsel_rig.py::test_crank_rig_is_refused_by_name_at_start": [
+     0.0
+    ],
+    "tests/test_machsel_rig.py::test_platform_is_the_default_and_only_named_rig": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "ce224919983a86ea",
+   "file": "tests/control_assertive_once.test.mjs",
+   "peak": 86,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_assertive_once.test.mjs::1 E-stop: not sent (link down) is said once, by its cue": [
+     0.03
+    ],
+    "tests/control_assertive_once.test.mjs::10 Enable: a host refusal is said once": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::11 Clear: not sent (link down) is said once": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::12 Clear: a host refusal is said once": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::13 Release: not sent (link down) is said once": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::14 Release: a host refusal is said once": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::15 Calibrate: not sent (link down) is said once": [
+     0.03
+    ],
+    "tests/control_assertive_once.test.mjs::16 Calibrate: a host refusal is said once": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::17 Run: not sent (link down) is said once": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::18 Run: a host refusal is said once": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::19 Move and mode: a refusal is said once (a move and a mode are sent by the page, not by a card button)": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::2 E-stop: a host refusal is said once, by its cue": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::20 a non-Stop refusal never creates a stop cue: a host refusal of Enable, Run, Move and a mode leave the cue list empty": [
+     0.03
+    ],
+    "tests/control_assertive_once.test.mjs::21 the count: an empty alert and a polite line are not announcements": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::3 E-stop: a lapsed wait is said once, by its cue": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::4 E-stop: a dropped ask is said once, by its cue": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::5 Stop: not sent (link down) is said once, by its cue": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::6 Stop: a host refusal is said once, by its cue": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::7 Stop: a lapsed wait is said once, by its cue": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::8 Stop: a dropped ask is said once, by its cue": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::9 Enable: not sent (link down) is said once": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "a29affa80ab63e9b",
+   "file": "tests/desk_layout.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/desk_layout.test.mjs::1 the desk floor is the layout's min: a window with a min is never fitted below it, one without steps down to its first size": [
+     0.02
+    ],
+    "tests/desk_layout.test.mjs::10 a strip tile grows where there is room: its size is set, the column window keeps its rectangle, and the tile sits below it in the strip": [
+     0
+    ],
+    "tests/desk_layout.test.mjs::11 a strip tile whose grow has no room is restored (its size and the column windows' sizes) and the desk says so": [
+     0
+    ],
+    "tests/desk_layout.test.mjs::12 open brings a window's content in sight: a folded one unfolds, and it lies over the others": [
+     0
+    ],
+    "tests/desk_layout.test.mjs::13 a window the user placed that grows moves what it covers aside, and it is back where the user put it when it shrinks": [
+     0.01
+    ],
+    "tests/desk_layout.test.mjs::14 the desk to a few windows alone: they take the room at their own size, the others stand aside whatever their panels say, and all come back as they were": [
+     0.04
+    ],
+    "tests/desk_layout.test.mjs::2 a window with one open size has nothing to pick, but once the desk folded it to its title it can be opened again": [
+     0.01
+    ],
+    "tests/desk_layout.test.mjs::3 a squeezed window (disturb, squeeze 160) gets a max height and a scrolling body in a fitted column; the others do not": [
+     0
+    ],
+    "tests/desk_layout.test.mjs::4 the safety window (power) is above every other window: its z-index is the safety band, the others are below it": [
+     0
+    ],
+    "tests/desk_layout.test.mjs::5 the narrow view: the instruments are tiles collapsed in the strip (below the columns), and the columns keep their windows": [
+     0.01
+    ],
+    "tests/desk_layout.test.mjs::6 the narrow view has its own floor: target (narrow min s) fits down to s where the desk keeps it at m": [
+     0.02
+    ],
+    "tests/desk_layout.test.mjs::7 a strip tile takes no room in a column: with the instruments in the strip, a window that fits its column keeps its size": [
+     0
+    ],
+    "tests/desk_layout.test.mjs::8 a strip tile grows in place: its press changes its size and saves nothing (the user's layout is for the columns)": [
+     0
+    ],
+    "tests/desk_layout.test.mjs::9 the safety window stays above the others after they are lifted (the z of a lifted window is 1000 + its own only for power)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "010356acd7a4abe5",
+   "file": "tests/control_loader.test.mjs",
+   "peak": 108,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_loader.test.mjs::1 the line says the page loads, then the machine starts, then why it waits; never a file count or a step": [
+     0
+    ],
+    "tests/control_loader.test.mjs::2 a failure stays on the line, without its cause (the console has it)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "55dca5b19b9c3099",
+   "file": "tests/replay_imu.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/replay_imu.test.mjs::1 the series is two strips, specific force in g and body rate in \u00b0/s, three axes each, on the run's own time axis": [
+     0
+    ],
+    "tests/replay_imu.test.mjs::2 a sample sits in its time bin: the bin of 1.5 s of 3 s is the middle one, and the gyro is in \u00b0/s": [
+     0
+    ],
+    "tests/replay_imu.test.mjs::3 a still plate scales its strips to the floors: 1 g and 10 \u00b0/s": [
+     0
+    ],
+    "tests/replay_imu.test.mjs::4 a run with no series, or an empty one, has no strips": [
+     0
+    ],
+    "tests/replay_imu.test.mjs::5 the plate IMU is loaded for every kind that carries the series, and the playhead moves on every frame": [
+     0
+    ],
+    "tests/replay_imu.test.mjs::6 drawn: the strips are labelled with their units and axes, the playhead is drawn at the frame's time, and a run without the series hides them": [
+     0.01
+    ],
+    "tests/replay_imu.test.mjs::7 dispose unwatches the theme: every observer disconnected, every matchMedia listener removed (#1702)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "12d01ef7e28663e4",
+   "file": "tests/script_editor_draft.test.mjs",
+   "peak": 95,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "skipped": [],
+   "tests": {
+    "tests/script_editor_draft.test.mjs::1 what was on the form is on it again after a load of the page": [
+     0.02
+    ],
+    "tests/script_editor_draft.test.mjs::2 a kept form this build cannot take: its defaults; a kept motion it does not have: the first one": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "dfda5a6a6532489d",
+   "file": "tests/test_rtrun_host_died.py",
+   "part": true,
+   "peak": 882,
+   "rc": 0,
+   "red": [],
+   "s": 85.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtrun_host_died.py::test_a_machine_whose_daemon_died_is_never_opened_again": [
+     10.59
+    ],
+    "tests/test_rtrun_host_died.py::test_an_rt_error_in_the_sync_loop_logs_host_died_and_stops_the_drives": [
+     12.29
+    ],
+    "tests/test_rtrun_host_died.py::test_an_unexpected_error_from_the_host_death_stop_still_ends_with_a_stop_failed_row": [
+     12.37
+    ],
+    "tests/test_rtrun_host_died.py::test_an_unexpected_error_in_the_sync_loop_logs_host_died_and_stops_the_drives": [
+     16.37
+    ],
+    "tests/test_rtrun_host_died.py::test_while_the_host_death_stop_is_under_way_failed_never_says_the_drives_were_told_stop": [
+     14.2
+    ]
+   }
+  },
+  {
+   "all": "d27959f21913f718",
+   "file": "tests/test_real_safety.py",
+   "part": true,
+   "peak": 1847,
+   "rc": 0,
+   "red": [],
+   "s": 169.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_safety.py::test_a_frame_made_past_its_slot_is_counted_and_told_not_made_up": [
+     6.54
+    ],
+    "tests/test_real_safety.py::test_a_stop_that_waits_for_the_one_in_flight_still_gets_its_answer": [
+     6.6
+    ],
+    "tests/test_real_safety.py::test_a_stop_with_the_drives_off_still_leaves_the_host_holding": [
+     6.46
+    ],
+    "tests/test_real_safety.py::test_a_thread_that_dies_ends_the_session_at_once_with_the_drives_told_stop": [
+     7.31
+    ],
+    "tests/test_real_safety.py::test_frames_that_keep_failing_end_the_session_at_once": [
+     6.89
+    ],
+    "tests/test_real_safety.py::test_stop_does_not_wait_behind_an_enable_that_waits_for_its_reply": [
+     12.16
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
