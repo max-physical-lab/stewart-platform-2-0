@@ -31,3 +31,7 @@ pf-029 cmd prepare-flow pf-lint-g npm run lint
 pf-030 cmd prepare-flow pf-recal-hub-g sh tools/test-one.sh tests/test_recalibrate.py -k through_the_hub
 pf-031 cmd prepare-flow pf-modegate-g sh tools/test-one.sh tests/test_modegate.py
 pf-032 cmd prepare-flow-fixed pf-lint-h npm run lint
+pf-033 cmd prepare-flow-fixed pf-unit-h sh tools/test-one.sh tests/test_recalibrate.py -k "not through_the_hub"
+pf-034 cmd prepare-flow-fixed pf-prepfit-h sh tools/test-one.sh tests/test_prepfit.py
+pf-035 cmd prepare-flow-fixed pf-imuid-h sh tools/test-one.sh tests/test_imuid.py
+pf-036 cmd prepare-flow-fixed pf-hub-h sh tools/test-one.sh tests/test_recalibrate.py -k through_the_hub
