@@ -1,0 +1,8 @@
+seen: let go at once: ['a_balance_that_leaves_its_cone_at_speed_stays_in_the_ball', 'engine::tube::region_tests::the_region_holds_a_filter_until_it_can_turn_out']
+seen: never let go to the latest: ['a_balance_enters_and_leaves_its_region_without_a_jump', 'a_balance_that_leaves_its_cone_at_speed_stays_in_the_ball', 'a_stream_that_takes_over_in_motion_stays_within_the_budget_off_the_cone', 'engine::tube::region_tests::the_region_holds_a_filter_until_it_can_turn_out']
+seen: the start not moved on: ['engine::tube::region_tests::the_chain_out_of_the_region_starts_on_the_cone']
+SURVIVED: cut while held: []
+seen: the time of the last target kept: ['engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it']
+seen: turn share +10 %: ['engine::tube::turn_tests::a_turn_costs_the_speed_across_for_the_time_to_the_aim']
+seen: an axis the other way skipped: ['engine::modes::tests::the_time_to_the_aim_is_that_of_the_filters_own_allowances', 'engine::tube::turn_tests::a_turn_costs_the_speed_across_for_the_time_to_the_aim']
+seen: time formula +10 %: ['engine::modes::tests::the_time_to_the_aim_is_that_of_the_filters_own_allowances', 'engine::tube::turn_tests::a_turn_costs_the_speed_across_for_the_time_to_the_aim']
