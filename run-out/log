@@ -1,0 +1,145 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFF.......                                                               [100%]
+=================================== FAILURES ===================================
+_____________ test_real_camera_from_board_model_and_lens[tracked] ______________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-19/test_real_camera_from_board_mo0')
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+stored = 'tracked'
+
+    @pytest.mark.parametrize("stored", ["tracked", "other"])
+    def test_real_camera_from_board_model_and_lens(tmp_path, rig_json, stored):
+        cam0 = Camera(rig_json)
+        K = cam0.K
+        intr = Intrinsics(K, np.zeros(5), (cam0.w, cam0.h), 0.2, 40, True)
+        model = {
+            "cam": [0.6, -0.4, 0.3, 0.05, -0.02, 0.01],
+            "board": [0.4, -0.3, 0.6, 0.002],
+            "rod_mm": [0.1] * 6,
+            "rms_px": 0.5,
+            "stills": 38,
+            "basis": {"rev": 1},
+            "twin_suspect": False,
+            "stale": None,  # a board fit's camera: off its CAD place
+            "target": asdict(BOARD if stored == "tracked" else Target(surface="under")),
+        }  # other: an old board's model (boardstore.mounted: the camera kept, the board the mounted one)
+        path = tmp_path / "calibration.json"
+        with_board(path, model, intr.to_json())
+        ap = Applied.load(path)
+        assert ap.model is not None
+        m = BS.mounted(
+            json.loads(path.read_text())["board"]["model"]
+        )  # the board the camera sees: the store's, or the mounted one (applied's rule)
+        want = BoardCal.of_baseline(
+            m["cam"], m["board"], m["rms_px"], m["stills"], m.get("target"), intr.through_cover
+        ).camera(cam0)
+        got = ap.camera(cam0)
+        for pt in (np.array([0.0, 0.0, 500.0]), np.array([30.0, -20.0, 480.0])):
+            assert np.allclose(got.project(pt, np.eye(3)), want.project(pt, np.eye(3)), rtol=0, atol=1e-9)
+        assert (got.f, got.cover_t, got.plate_t) == (want.f, want.cover_t, want.plate_t)
+        assert (
+            got.plate_t == cam0.plate_t
+        )  # (the mounted board lies on the plate's top: its slab is in the light path, boardfit.lens)
+        px = np.array([[100.0, 200.0], [600.0, 480.0]])
+>       assert np.allclose(
+            ap.pixel_map(cam0)(px), to_model(intr, px - 0.5, cam0)
+        )  # (pixel_map takes the detector's pixel; to_model OpenCV's)
+E       AssertionError: assert False
+E        +  where False = <function allclose at 0x7f91833634f0>(array([[100., 200.],\n       [600., 480.]]), array([[ 99.5, 199.5],\n       [599.5, 479.5]]))
+E        +    where <function allclose at 0x7f91833634f0> = np.allclose
+E        +    and   array([[100., 200.],\n       [600., 480.]]) = <function Applied.pixel_map.<locals>.<lambda> at 0x7f91857834c0>(array([[100., 200.],\n       [600., 480.]]))
+E        +      where <function Applied.pixel_map.<locals>.<lambda> at 0x7f91857834c0> = pixel_map(<hw.camera.Camera object at 0x7f91671b92b0>)
+E        +        where pixel_map = Applied(zero=None, tau=None, ball_tau=None, model={'cam': [0.6, -0.4, 0.3, 0.05, -0.02, 0.01], 'board': [0.4, -0.3, 0....0, 0.0, 0.0], 'size': [1280, 960], 'rms': 0.2, 'views': 40, 'through_cover': True}, geom=None, stickers=None, rev=None).pixel_map
+E        +    and   array([[ 99.5, 199.5],\n       [599.5, 479.5]]) = to_model(Intrinsics(K=array([[647.82722656,   0.        , 640.        ],\n       [  0.        , 647.82722656, 480.        ],\n   ...0.        ,   1.        ]]), dist=array([0., 0., 0., 0., 0.]), size=(1280, 960), rms=0.2, views=40, through_cover=True), (array([[100., 200.],\n       [600., 480.]]) - 0.5), <hw.camera.Camera object at 0x7f91671b92b0>)
+
+tests/test_applied.py:66: AssertionError
+______________ test_real_camera_from_board_model_and_lens[other] _______________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-19/test_real_camera_from_board_mo1')
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+stored = 'other'
+
+    @pytest.mark.parametrize("stored", ["tracked", "other"])
+    def test_real_camera_from_board_model_and_lens(tmp_path, rig_json, stored):
+        cam0 = Camera(rig_json)
+        K = cam0.K
+        intr = Intrinsics(K, np.zeros(5), (cam0.w, cam0.h), 0.2, 40, True)
+        model = {
+            "cam": [0.6, -0.4, 0.3, 0.05, -0.02, 0.01],
+            "board": [0.4, -0.3, 0.6, 0.002],
+            "rod_mm": [0.1] * 6,
+            "rms_px": 0.5,
+            "stills": 38,
+            "basis": {"rev": 1},
+            "twin_suspect": False,
+            "stale": None,  # a board fit's camera: off its CAD place
+            "target": asdict(BOARD if stored == "tracked" else Target(surface="under")),
+        }  # other: an old board's model (boardstore.mounted: the camera kept, the board the mounted one)
+        path = tmp_path / "calibration.json"
+        with_board(path, model, intr.to_json())
+        ap = Applied.load(path)
+        assert ap.model is not None
+        m = BS.mounted(
+            json.loads(path.read_text())["board"]["model"]
+        )  # the board the camera sees: the store's, or the mounted one (applied's rule)
+        want = BoardCal.of_baseline(
+            m["cam"], m["board"], m["rms_px"], m["stills"], m.get("target"), intr.through_cover
+        ).camera(cam0)
+        got = ap.camera(cam0)
+        for pt in (np.array([0.0, 0.0, 500.0]), np.array([30.0, -20.0, 480.0])):
+            assert np.allclose(got.project(pt, np.eye(3)), want.project(pt, np.eye(3)), rtol=0, atol=1e-9)
+        assert (got.f, got.cover_t, got.plate_t) == (want.f, want.cover_t, want.plate_t)
+        assert (
+            got.plate_t == cam0.plate_t
+        )  # (the mounted board lies on the plate's top: its slab is in the light path, boardfit.lens)
+        px = np.array([[100.0, 200.0], [600.0, 480.0]])
+>       assert np.allclose(
+            ap.pixel_map(cam0)(px), to_model(intr, px - 0.5, cam0)
+        )  # (pixel_map takes the detector's pixel; to_model OpenCV's)
+E       AssertionError: assert False
+E        +  where False = <function allclose at 0x7f91833634f0>(array([[100., 200.],\n       [600., 480.]]), array([[ 99.5, 199.5],\n       [599.5, 479.5]]))
+E        +    where <function allclose at 0x7f91833634f0> = np.allclose
+E        +    and   array([[100., 200.],\n       [600., 480.]]) = <function Applied.pixel_map.<locals>.<lambda> at 0x7f91671536a0>(array([[100., 200.],\n       [600., 480.]]))
+E        +      where <function Applied.pixel_map.<locals>.<lambda> at 0x7f91671536a0> = pixel_map(<hw.camera.Camera object at 0x7f91671d71d0>)
+E        +        where pixel_map = Applied(zero=None, tau=None, ball_tau=None, model={'cam': [0.6, -0.4, 0.3, 0.05, -0.02, 0.01], 'board': [0.4, -0.3, 0....0, 0.0, 0.0], 'size': [1280, 960], 'rms': 0.2, 'views': 40, 'through_cover': True}, geom=None, stickers=None, rev=None).pixel_map
+E        +    and   array([[ 99.5, 199.5],\n       [599.5, 479.5]]) = to_model(Intrinsics(K=array([[647.82722656,   0.        , 640.        ],\n       [  0.        , 647.82722656, 480.        ],\n   ...0.        ,   1.        ]]), dist=array([0., 0., 0., 0., 0.]), size=(1280, 960), rms=0.2, views=40, through_cover=True), (array([[100., 200.],\n       [600., 480.]]) - 0.5), <hw.camera.Camera object at 0x7f91671d71d0>)
+
+tests/test_applied.py:66: AssertionError
+________ test_a_drawn_ball_and_a_corner_at_the_same_place_read_the_same ________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-19/test_a_drawn_ball_and_a_corner0')
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_a_drawn_ball_and_a_corner_at_the_same_place_read_the_same(tmp_path, rig_json):
+        """#2065: the ball's pixel (the model's convention, pixel i covers [i, i+1)) and a corner's (OpenCV's, centered
+        at i) at one plate point read one model pixel through their own maps."""
+        cam0 = Camera(rig_json)
+        K = np.array(
+            [[cam0.f, 0, cam0.cx - 0.5], [0, cam0.f, cam0.cy - 0.5], [0, 0, 1.0]]
+        )  # (the rig's lens in OpenCV's convention: its center is half a pixel before the model's)
+        intr = Intrinsics(K, np.zeros(5), (cam0.w, cam0.h), 0.2, 40, True)
+        path = tmp_path / "calibration.json"
+        with_board(path, {"rms_px": 0.5}, intr.to_json())
+        px_map = Applied.load(path).pixel_map(cam0)
+        R, x = synth.level_plate(cam0)
+        ball = x + np.array([100.0, 0.0, cam0.plate_top + 20.0])
+        m, _ = synth.truth(cam0, R, ball, 20.0)
+        img = synth.render(cam0, R, x, ball, 20.0, synth.Imaging(markers=False, glare=False), np.random.default_rng(0))
+        det = Detector(DetectorSpec(), cam0.f, (cam0.cx, cam0.cy)).detect(img)
+        assert det is not None
+        corner = to_model(intr, m - 0.5, cam0).reshape(-1)  # (the corner OpenCV reports for this point)
+>       assert np.hypot(*(px_map(det.px).reshape(-1) - corner)) < 0.15
+E       AssertionError: assert np.float64(0.7824269509857255) < 0.15
+E        +  where np.float64(0.7824269509857255) = <ufunc 'hypot'>(*(array([1036.67783534,  480.51818016]) - array([1036.09159199,  480.        ])))
+E        +    where <ufunc 'hypot'> = np.hypot
+E        +    and   array([1036.67783534,  480.51818016]) = <built-in method reshape of numpy.ndarray object at 0x7f91661565b0>(-1)
+E        +      where <built-in method reshape of numpy.ndarray object at 0x7f91661565b0> = array([[1036.67783534,  480.51818016]]).reshape
+E        +        where array([[1036.67783534,  480.51818016]]) = <function Applied.pixel_map.<locals>.<lambda> at 0x7f9167153e20>(array([1036.17783534,  480.01818016]))
+E        +          where array([1036.17783534,  480.01818016]) = Detection(px=array([1036.17783534,  480.01818016]), d_px=155.77374267578125, conf=0.9681375028841708, center=array([10...578125), inliers=62, rays=64, snr=10.363208404156651, rms=0.21197934091785733, mode='acquire', angle=180.2194595336914).px
+
+tests/test_applied.py:89: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_applied.py::test_real_camera_from_board_model_and_lens[tracked]
+FAILED tests/test_applied.py::test_real_camera_from_board_model_and_lens[other]
+FAILED tests/test_applied.py::test_a_drawn_ball_and_a_corner_at_the_same_place_read_the_same
+3 failed, 7 passed in 4.34s
