@@ -53,7 +53,7 @@ class KFSpec:
     uneven: float = 350.0  # mm/s², σ of the pull of one place about the plate's level (a tennis ball's: 180; docs/balance-limits.md)
     uneven_mm: float = 2.5  # mm, the way over which it changes
     v0: float = 300.0  # mm/s, initial speed uncertainty
-    level0: float = 240.0  # mm/s², initial uncertainty of the level and the most it is taken for: REAL's base leans by up to 2.1° (17 runs of 12-25)
+    level0: float = float(__import__("os").environ.get("LAB_LEVEL0", 240.0))  # LAB mm/s², initial uncertainty of the level and the most it is taken for: REAL's base leans by up to 2.1° (17 runs of 12-25)
     drag0: float = 120.0  # mm/s², the drag of a ball nothing is known of,
     drag_sd: float = 250.0  # and how far off it may be
     gain_sd: float = 0.1  # initial uncertainty of c

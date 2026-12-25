@@ -28,6 +28,7 @@ shifted eye.
 from __future__ import annotations
 
 import copy
+import os
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -235,7 +236,7 @@ class CameraSpec:
 def ball_stream(fps: float | None = None) -> CameraSpec:
     """The ball's stream as MEASURED on REAL, 20 runs of 12-25 (docs/simulation.md): 24.6 ms from the exposure to the host, 0.024 mm an axis on a ball
     at rest. `fps` None: the served rig's."""
-    return CameraSpec(camera_fps(rig_of()) if fps is None else fps, latency=0.0246, noise_px=0.07)
+    return CameraSpec(camera_fps(rig_of()) if fps is None else fps, latency=0.0246, noise_px=0.07, stamp=float(os.environ.get("LAB_STAMP", 0)))  # LAB
 
 
 @dataclass(frozen=True)

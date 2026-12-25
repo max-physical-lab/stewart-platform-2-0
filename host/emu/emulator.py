@@ -524,6 +524,16 @@ def main(argv=None) -> None:
         addr=None if args.addr is None else [int(x) for x in args.addr.split(",")],
         powered=args.powered,
     )  # runs for days: bounded records
+    if args.plant == "mujoco" and (servo := __import__("os").environ.get("LAB_SERVO")):  # LAB
+        from plant.whatif import set_servo
+
+        set_servo(board.world.p.plant, *(float(x) for x in servo.split(",")))
+    if args.plant == "mujoco" and (level := __import__("os").environ.get("LAB_LEVEL")):  # LAB
+        import math
+
+        lx, ly = (math.radians(float(v)) for v in level.split(","))
+        board.world.p.plant.flush()
+        board.world.p.plant.m.opt.gravity[:] = [9.80665 * math.sin(lx), 9.80665 * math.sin(ly), -9.80665 * math.sqrt(1 - math.sin(lx) ** 2 - math.sin(ly) ** 2)]
     clock = Clock(args.timescale, args.clock)
     cam = None
     plant = board.world.p
