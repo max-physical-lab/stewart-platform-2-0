@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+==================================== ERRORS ====================================
+__________________ ERROR collecting tests/test_ballfilter.py ___________________
+ImportError while importing test module '/home/user/stewart-platform-2-0/tests/test_ballfilter.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/local/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_ballfilter.py:12: in <module>
+    from control.balancer import bias_ahead
+control/balancer.py:83: in <module>
+    from control.kfkernel import HEAVY_RAD, OFF_MM
+E   ImportError: cannot import name 'HEAVY_RAD' from 'control.kfkernel' (/home/user/stewart-platform-2-0/control/kfkernel.py)
+=========================== short test summary info ============================
+ERROR tests/test_ballfilter.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.50s
