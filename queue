@@ -420,3 +420,4 @@ t7f2-zerocheck_write cmd tests7 t7f2-zerocheck_write sh tools/test-one.sh tests/
 t7f2-rolling cmd tests7 t7f2-rolling sh tools/test-one.sh tests/test_rolling.py
 t7f2-jobdesk cmd tests7 t7f2-jobdesk sh tools/test-one.sh tests/test_jobdesk_rules.py
 t7f-lint cmd tests7 t7f-lint npm run lint
+t7f-rust cmd tests7 t7f-rust sh tools/rust-test.sh -p sp2-core
