@@ -599,3 +599,6 @@ rc-f-lint4 cmd records rc-f-lint4 npm run lint
 rc-f-realemu2 cmd records rc-f-realemu2 sh tools/test-one.sh tests/test_real_emu.py tests/test_rotation_alarm.py
 ss10l1 cmd sharp-stop ss-lint4 npm run lint
 ss10t1 cmd sharp-stop ss-rule6 sh tools/test-one.sh tests/test_stop_rule.py
+ck-fix3-lint cmd clock ckfx3lin npm run lint
+ck-fix3-cal cmd clock ckfx3cal sh tools/test-one.sh tests/test_cal_sync.py
+ck-fix3-pv cmd clock ckfx3pv sh tools/test-one.sh tests/test_powerview.py
