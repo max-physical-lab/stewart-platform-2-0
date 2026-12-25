@@ -872,3 +872,4 @@ er2071mh1t cmd main er2071mh1t uv run python -m evals.balltests H1 --seeds 0-29 
 er2071lint5 cmd end-rest er2071lint5 npm run lint
 er2071rme cmd end-rest er2071rme sh tools/test-one.sh tests/test_real_modes_emu.py
 er2071be cmd end-rest er2071be sh tools/test-one.sh tests/test_balance_evals.py
+pnear-0 cmd cloud/probe-near pnear-0 uv run python -m evals.balltests G1 --seeds 0-4 -j 4 > "$OUT/r.jsonl" 2> "$OUT/r.err"
