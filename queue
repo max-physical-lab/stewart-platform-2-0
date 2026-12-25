@@ -127,6 +127,7 @@ hb-final-z0-x-3 cmd cloud/law-held-b-z0 hb-final-z0-x-3 export SP2_NO_JOBDESK='c
 hb-final-z0-x-4 cmd cloud/law-held-b-z0 hb-final-z0-x-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G1,G2 40-79 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-final-z0-x-5 cmd cloud/law-held-b-z0 hb-final-z0-x-5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G1,G2 40-79 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-final-s0-1 cmd cloud/law-held-b-s0 hb-final-s0-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; sh tools/test-one.sh tests/test_balance_still_emu.py > $OUT/table.txt 2>&1
+hb-final-s1-1 cmd cloud/law-held-b-s1 hb-final-s1-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; git fetch -q origin main; BASE=$(git merge-base HEAD origin/main) SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/table.txt 2>&1; echo rc=$? >> $OUT/table.txt
 shp-t4 cmd cloud/sharp-dev-shp-t4 shp-t4 uv run python -m pytest -q -rA --maxfail=30 --timeout 40 -n 4 -p no:cacheprovider tests/test_stop_rule.py
 shp-m0 cmd cloud/sharp-mut shp-m0 uv run python mut/run.py N1 N2 N3 S01 S02 S03 S04 S05 S07 S08 S09 S10 S11 S12 S13 S14
 shp-m1 cmd cloud/sharp-mut shp-m1 uv run python mut/run.py S15 S16 S17 S18 S19 S20 S21 S22 S24 S25 S26 S27 S30 S31 S32 S33
