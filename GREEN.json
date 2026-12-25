@@ -1,0 +1,617 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-ce388c",
+ "commit": "d379e5774e1dc800e859f3a63352842e69d9ff8b",
+ "ended": 1798235472,
+ "parts": [
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 1477,
+   "rc": 0,
+   "red": [],
+   "s": 30.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_routine_started_from_a_setpoint_a_hair_off_home_eases_in_and_runs_to_its_end_untripped": [
+     24.15
+    ]
+   }
+  },
+  {
+   "all": "8b5d4a3471b4d7d6",
+   "file": "tests/test_continuity_emu.py",
+   "peak": 557,
+   "rc": 0,
+   "red": [],
+   "s": 27.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_continuity_emu.py::test_a_rezero_transaction_seeds_the_reference_and_enable_runs": [
+     4.41
+    ],
+    "tests/test_continuity_emu.py::test_ambiguous_reference_holds_without_a_suggestion": [
+     3.84
+    ],
+    "tests/test_continuity_emu.py::test_mcu_reset_off_landing_flips_and_zero_apply_fixes": [
+     6.31
+    ],
+    "tests/test_continuity_emu.py::test_no_last_q_fails_closed_then_seeds": [
+     5.14
+    ],
+    "tests/test_continuity_emu.py::test_silence_restart_forgets_qok_and_reboot_recovers": [
+     5.61
+    ]
+   }
+  },
+  {
+   "all": "b355d4335fa9e69f",
+   "file": "tests/test_zerocheck.py",
+   "part": true,
+   "peak": 554,
+   "rc": 0,
+   "red": [],
+   "s": 32.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zerocheck.py::test_a_camera_still_from_a_later_pose_trusts_the_zeros": [
+     2.45
+    ],
+    "tests/test_zerocheck.py::test_a_near_home_check_after_a_turns_only_check_completes_the_trust": [
+     2.77
+    ],
+    "tests/test_zerocheck.py::test_a_restore_that_changes_nothing_takes_the_flags_from_the_restored_file": [
+     2.56
+    ],
+    "tests/test_zerocheck.py::test_a_restore_that_changes_the_zeros_owes_every_leg_whatever_marker_it_brings_back": [
+     2.26
+    ],
+    "tests/test_zerocheck.py::test_a_slip_flag_set_while_the_checks_still_is_taken_is_overwritten_by_its_camera_write": [
+     2.55
+    ],
+    "tests/test_zerocheck.py::test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten": [
+     2.55
+    ],
+    "tests/test_zerocheck.py::test_a_slip_refusal_is_not_cleared_by_a_check_with_no_still": [
+     2.08
+    ],
+    "tests/test_zerocheck.py::test_a_write_that_leaves_the_reads_keeps_their_verdict": [
+     2.74
+    ],
+    "tests/test_zerocheck.py::test_gate_names_camd_when_it_is_not_running": [
+     2.35
+    ],
+    "tests/test_zerocheck.py::test_rezero_leaves_the_zeros_doubted_in_file_and_machine": [
+     2.16
+    ],
+    "tests/test_zerocheck.py::test_the_camera_write_moves_the_sessions_rev_with_the_files": [
+     2.54
+    ],
+    "tests/test_zerocheck.py::test_the_check_reads_the_sessions_own_store_not_the_environment_default": [
+     2.51
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 319,
+   "rc": 0,
+   "red": [],
+   "s": 3.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_a_command_that_lets_the_drives_go_goes_through_and_ends_the_job[msg1]": [
+     0.05
+    ],
+    "tests/test_recalibrate.py::test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle": [
+     0.11
+    ],
+    "tests/test_recalibrate.py::test_an_enable_that_ends_in_a_fault_ends_the_job_with_the_boards_words[fault]": [
+     0.21
+    ],
+    "tests/test_recalibrate.py::test_an_enable_that_switches_a_leg_off_and_on_is_over_before_the_stop": [
+     0.21
+    ],
+    "tests/test_recalibrate.py::test_the_level_motion_is_asked_again_for_a_passing_refusal": [
+     0.39
+    ],
+    "tests/test_recalibrate.py::test_the_moves_it_ends_keep_it_as_their_reason": [
+     0.06
+    ],
+    "tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[cancel-mid move]": [
+     0.05
+    ],
+    "tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[stop-mid move]": [
+     0.05
+    ]
+   }
+  },
+  {
+   "all": "cf6dc2e702376f55",
+   "file": "tests/test_usb.py",
+   "peak": 420,
+   "rc": 0,
+   "red": [],
+   "s": 10.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_usb.py::test_a_pipe_keeps_order_and_is_late_or_loses_a_frame_now_and_then": [
+     0.88
+    ],
+    "tests/test_usb.py::test_the_pcs_tick_jitters_about_its_schedule_and_now_and_then_runs_late": [
+     0.1
+    ],
+    "tests/test_usb.py::test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before": [
+     7.92
+    ]
+   }
+  },
+  {
+   "all": "179545ff271cd9df",
+   "file": "tests/test_hub_startup_heavy_imports.py",
+   "peak": 450,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.3
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_hub_startup_heavy_imports.py::test_importing_the_hub_loads_no_scipy_signal": [
+     1.34,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_hub_startup_heavy_imports.py::test_reading_the_imus_mount_loads_no_cad": [
+     0.15,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "0d05c43727a10e0b",
+   "file": "tests/test_sway.py",
+   "peak": 340,
+   "rc": 0,
+   "red": [],
+   "s": 6.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sway.py::test_a_plate_that_gives_comes_no_nearer_to_its_legs": [
+     0.2
+    ],
+    "tests/test_sway.py::test_the_plate_rings_to_the_side_as_the_real_one_and_a_rigid_one_follows": [
+     4.39
+    ]
+   }
+  },
+  {
+   "all": "fef24095c76b223a",
+   "file": "tests/test_kernwarm.py",
+   "peak": 176,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_kernwarm.py::test_fresh_assets_are_warmed": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_kernwarm.py::test_missing_assets_are_not_warmed_and_nothing_is_raised": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_kernwarm.py::test_one_hub_is_started_for_the_kernels_of_these_sources[0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_kernwarm.py::test_one_hub_is_started_for_the_kernels_of_these_sources[1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_kernwarm.py::test_stale_assets_are_not_warmed_and_nothing_is_raised": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_kernwarm.py::test_the_hubs_kernels_are_those_its_start_compiles_and_no_other_file_of_it": [
+     0.08,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "c4d802603aa121f9",
+   "file": "tests/test_caladopt.py",
+   "peak": 177,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_caladopt.py::test_a_lamp_measurement_that_said_stop_is_refused_though_its_numbers_are_there": [
+     0.0
+    ],
+    "tests/test_caladopt.py::test_a_level_fitted_through_other_zeros_or_another_mount_is_refused_and_names_the_rev": [
+     0.0
+    ],
+    "tests/test_caladopt.py::test_a_level_needs_the_mount_it_is_stored_in_and_an_imu_record_needs_its_gate": [
+     0.0
+    ],
+    "tests/test_caladopt.py::test_a_passed_record_is_stored_and_a_failed_one_refused": [
+     0.25
+    ],
+    "tests/test_caladopt.py::test_an_imu_adoption_takes_the_lever_arm_from_the_campaigns_report": [
+     0.01
+    ],
+    "tests/test_caladopt.py::test_an_imu_adoption_that_fails_its_gate_stores_nothing_even_with_a_report": [
+     0.05
+    ],
+    "tests/test_caladopt.py::test_an_imu_adoption_without_a_report_keeps_the_stored_lever_arm": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "f800356967ae0b1a",
+   "file": "tests/control_workspace.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_workspace.test.mjs::1 a window shows while it is on the desk and its panel wants it; any group mix at once; the choice is remembered": [
+     0
+    ],
+    "tests/control_workspace.test.mjs::2 the palette lists the page's controls by their words and window, filters them, and moves to one (it has no sender)": [
+     0.01
+    ],
+    "tests/control_workspace.test.mjs::3 the palette rows are kit buttons (the control's name on the button), with no listbox or option role on the hand-made list": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "231e7b0d79609f2a",
+   "file": "tests/test_recdrive.py",
+   "peak": 307,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recdrive.py::test_a_move_a_stop_ended_is_not_asked_again": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_a_move_refused_for_the_moment_is_asked_again_and_ends_at_the_pose": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_a_move_that_ends_short_stops_the_recorder": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_a_move_the_hub_refused_for_its_setpoint_is_asked_again_whatever_the_words": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_a_retry_surfaces_on_stderr_when_no_log_is_given": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_busy_is_waited_out": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_busy_past_the_bound_raises": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_each_retry_is_said_once_with_its_refusal_and_try_count": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_other_refusal_raises": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_state_is_none_when_the_frame_has_no_power_state": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "743c85075421d50b",
+   "file": "tests/test_client_power_wait.py",
+   "peak": 1075,
+   "rc": 0,
+   "red": [],
+   "s": 18.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_client_power_wait.py::test_a_fault_whose_text_is_not_there_is_not_another_fault[the text comes late]": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_a_fault_whose_text_is_not_there_is_not_another_fault[the text goes first]": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_a_hub_that_does_not_count_answers_on_on_or_on_another_fault_only": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_a_slow_enable_is_never_taken_for_a_refusal_however_many_frames_say_the_old_fault": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_a_stop_is_answered_by_stopped_or_by_nothing_left_to_stop": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_an_enable_from_a_fault_is_over_when_the_machine_is_on_not_on_the_fault_it_left": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_an_enable_from_a_fault_that_faults_by_another_cause_is_refused_at_once_with_it": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_an_enable_is_waited_for_as_long_as_the_board_may_take": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_an_enable_on_the_emulator_after_an_injected_fault_is_reported_as_done": [
+     16.11
+    ],
+    "tests/test_client_power_wait.py::test_an_enable_that_faults_again_with_the_same_text_is_refused_once_the_count_says_it_was_processed_not_timed_out": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "0c6677015189dde0",
+   "file": "tests/test_lint_node.py",
+   "peak": 245,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.29
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_lint_node.py::test_a_checkout_without_node_modules_gets_a_clone_that_changes_nothing_shared": [
+     0.25,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_node.py::test_a_node_modules_directory_that_lacks_a_tool_is_not_replaced": [
+     0.08,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "a8e07b8cdd2b5ec5",
+   "file": "tests/control_busy_announce.test.mjs",
+   "peak": 78,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_busy_announce.test.mjs::1 busyAnnounce: the start is said once with its first text, updates are not, the end is said once": [
+     0
+    ],
+    "tests/control_busy_announce.test.mjs::2 the lease take announces its wait through the page region: the start once, the end once (shown)": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "a4942ec188a913aa",
+   "file": "tests/control_fan_card.test.mjs",
+   "peak": 88,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_fan_card.test.mjs::1 the rows: fan.set takes a level 0-1 (any power state, the lease), fan.get is a free read; both are on the platform rig": [
+     0.01
+    ],
+    "tests/control_fan_card.test.mjs::2 the switch asks for the level on, and for 0 off; it is repainted from the answer only": [
+     0.01
+    ],
+    "tests/control_fan_card.test.mjs::3 the lamp follows the hand: the newest level each animation frame, none waiting for an answer; the one let go of is the one kept": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::4 the hand turns an output on from off, and off at 0; the switch then brings back a level": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::5 a drag that ends where it began is let go of like any other: its level is the one kept": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::6 the slider starts where the board is": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::7 each output is one line, a switch and its level in percent; a hello asks the board for both, and not while the gate says the fan waits": [
+     0.01
+    ],
+    "tests/control_fan_card.test.mjs::8 a refusal (the G474 did not answer, an old firmware) is said on the card and the board's state is unknown again": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::9 the lamp row: its switch and brightness ask light.set, and it shows the board's duty": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "57a766bd2ccb4615",
+   "file": "tests/band.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/band.test.mjs::1 the thumb stays inside the band; no band, no clamp": [
+     0
+    ],
+    "tests/band.test.mjs::2 a band inside the track: out, soft, in, soft, out": [
+     0
+    ],
+    "tests/band.test.mjs::3 a wall past the track shows no out there, its soft zone cut at the end": [
+     0
+    ],
+    "tests/band.test.mjs::4 an end with no wall (free to the track) has no soft zone": [
+     0
+    ],
+    "tests/band.test.mjs::5 a band narrower than two soft zones is soft throughout": [
+     0
+    ],
+    "tests/band.test.mjs::6 no band: one segment, nothing forbidden; the background names its colours": [
+     0
+    ],
+    "tests/band.test.mjs::7 a reply is current only for the pose asked": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "c46fe4d3a9bb6518",
+   "file": "tests/desk_size_words.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 4.3,
+   "skipped": [],
+   "tests": {
+    "tests/desk_size_words.test.mjs::1 grow: its title and aria-label say what a press does, after add() and after each size step": [
+     0.02
+    ],
+    "tests/desk_size_words.test.mjs::2 close: labelled close, titled with what it does (it is hidden until the window has an onClose)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "240b82acb49cb7ae",
+   "file": "tests/fresh.test.mjs",
+   "peak": 88,
+   "rc": 0,
+   "red": [],
+   "s": 3.9,
+   "skipped": [],
+   "tests": {
+    "tests/fresh.test.mjs::1 the same build stays; a restart that does not answer is asked again; the new build is loaded, once": [
+     0
+    ],
+    "tests/fresh.test.mjs::2 a host older than this page (it names no build) is another build": [
+     0
+    ],
+    "tests/fresh.test.mjs::3 a page with no stamp asks nothing": [
+     0
+    ],
+    "tests/fresh.test.mjs::4 the build that counts is that of the hub the line is on; an answer from the hub it just left is dropped": [
+     0
+    ],
+    "tests/fresh.test.mjs::5 the other hub's page is this address there, without ?hub=, the rest kept": [
+     0
+    ],
+    "tests/fresh.test.mjs::6 the stamp is read off the page": [
+     0
+    ],
+    "tests/fresh.test.mjs::7 every page follows, by a script of its own ahead of its code": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 1095,
+   "rc": 0,
+   "red": [],
+   "s": 59.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_a_command_that_lets_the_drives_go_goes_through_and_ends_the_job[msg2]": [
+     0.05
+    ],
+    "tests/test_recalibrate.py::test_a_faulted_machine_is_brought_out_of_the_fault_first[drives_off-release]": [
+     0.0
+    ],
+    "tests/test_recalibrate.py::test_a_faulted_machine_is_brought_out_of_the_fault_first[tripped-clear]": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round": [
+     0.16
+    ],
+    "tests/test_recalibrate.py::test_a_move_the_machine_dropped_is_looked_at_and_asked_again": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_a_refused_level_fit_ends_the_job_and_stores_nothing[fit_out0-slipped-motor 3 slipped]": [
+     0.29
+    ],
+    "tests/test_recalibrate.py::test_a_session_that_ends_under_it_ends_it": [
+     0.05
+    ],
+    "tests/test_recalibrate.py::test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[cal_late]": [
+     0.15
+    ],
+    "tests/test_recalibrate.py::test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[moving]": [
+     0.16
+    ],
+    "tests/test_recalibrate.py::test_an_enable_that_stays_refused_ends_the_job_without_a_move[cal_late]": [
+     1.01
+    ],
+    "tests/test_recalibrate.py::test_an_enable_that_stays_refused_ends_the_job_without_a_move[moving]": [
+     1.01
+    ],
+    "tests/test_recalibrate.py::test_every_code_it_ends_with_is_declared": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_from_the_park_pose_it_ends_holding_at_home_on_trusted_zeros": [
+     0.02
+    ],
+    "tests/test_recalibrate.py::test_level_not_measured_against_a_stale_stored_level_ends_level[kw2-True-the store has no IMU section]": [
+     0.02
+    ],
+    "tests/test_recalibrate.py::test_somebody_elses_control_ends_it": [
+     0.0
+    ],
+    "tests/test_recalibrate.py::test_the_level_motion_opens_its_own_recording_over_the_automatic_one": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_the_page_may_leave_and_the_job_goes_on_with_no_lease": [
+     0.0
+    ],
+    "tests/test_recalibrate.py::test_the_settle_move_is_judged_by_its_job_record[done-True]": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_the_settle_move_is_judged_by_its_job_record[stale-False]": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_the_wait_between_move_tries_ends_at_once_on_a_stop": [
+     0.16
+    ],
+    "tests/test_recalibrate.py::test_the_wait_for_an_enable_ends_with_a_stop[a Stop]": [
+     0.05
+    ],
+    "tests/test_recalibrate.py::test_the_wait_for_an_enable_ends_with_a_stop[a power release]": [
+     0.05
+    ],
+    "tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True]": [
+     53.25
+    ],
+    "tests/test_recalibrate.py::test_zeros_never_trusted_at_home_end_not_settled_and_hold": [
+     0.0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
