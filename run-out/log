@@ -1,0 +1,34 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (1 s)
+lint: complexity ok (4 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (3 s)
+lint: step-trailer ok (1 s)
+lint: suppression ok (3 s)
+lint: regen ok (3 s)
+lint: imports ok (1 s)
+lint: lizard ok (0 s)
+lint: rust ok (6 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 291B  cpu 26s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 291B  cpu 8s  silent, idle  (idle 30s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 146 of 190 listed paths unchanged since their pass, not checked
+strict: host/served/orders.py has type errors (2):
+  158: "T" is not a known attribute of "None" (reportOptionalMemberAccess)
+  161: Object of type "None" cannot be called (reportOptionalCall)
+strict: 190 listed paths, 10 of 79 candidates checked (failed)
+lint: basedpyright FAILED (46 s)
+lint: vulture ok (10 s)
+lint: rules ok (25 s)
+lint: write-guard ok (9 s)
+lint: hub-imports ok (4 s)
+lint: real-imports ok (4 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 81s  (01-sh-tools-lint-sh.log)
