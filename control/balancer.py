@@ -29,7 +29,7 @@ axis, with e = p − target, v, and δ0 = x0 + b, δ1 = x1 + b, δ2 = a + b (b: 
 u = −b − K·[e, v, δ0, δ1, δ2]: LQR (continuous Riccati) with Bryson weights, all three stages part of the plant the gain is designed
 for, so their lag is not a surprise to it. b is also the integral action: the pull of the plate and of the place the ball is at, and its drag.
 
-The stage x0 (corner c, `calm`) is there for the machine, not for the ball: above some 5 Hz a tilt hardly moves the ball any more, and the plate sways on
+The stage x0 (corner c, `calm`; a ball that friction holds goes past it) is there for the machine, not for the ball: above some 5 Hz a tilt hardly moves the ball any more, and the plate sways on
 its legs (plant/sway.py), each machine at frequencies of its own. A feedback that fades there cannot keep such a sway going, whatever its frequency is. The
 feedforward has no part in that loop and does not go through x0: the plate leads the ball along its way as fast as the crank can.
 
@@ -314,6 +314,7 @@ class Balancer:
         self.asked: Path | None = None  # the path as asked, where the way led may be its average (`path`, `goal`)
         self.thrown = None  # mm/s: the next way is to go past the target at this velocity (`throw`)
         self.thrown_at: float | None = None  # host s it let go of the ball last told to be thrown (None: it has not)
+        self.held = False  # the ball lay a tick ago
         self.push = 0.0  # mm/s², on a ball that friction holds where it is not to be, besides the feedback's
 
     def warm(self) -> None:
@@ -407,7 +408,7 @@ class Balancer:
 
     def _most(self, d: float, age: float, est: dict) -> float:
         """mm/s²: the hardest push toward its place on a ball that lies `d` mm off it, last seen `age` s ago: under more it would go farther than PAST_MM past."""
-        late, lo, hi = age + self._late, 0.0, self.a_cap
+        late, lo, hi = age + self.lag + 2 / self.omega, 0.0, self.a_cap
         for _ in range(12):
             mid = (lo + hi) / 2
             lo, hi = (mid, hi) if self._past(mid, late) < d + PAST_MM else (lo, mid)
@@ -422,7 +423,7 @@ class Balancer:
         held, age = est["lies"], max(t - est["seen"], 0.0)
         if (self.way is None and self._stays(e, est)) or (held and age > BLIND_S):
             self.push = 0.0
-            return self._calmed(_clip(-est["pull"], self.a_cap), dt)
+            return self._calmed(_clip(-est["pull"], self.a_cap), held, dt)
         x = (self.x0 + b, self.x1 + b - f1, self.a + b - f0)
         u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * x[0] + K[3] * x[1] + K[4] * x[2])
         if not held or (self.way is not None and self.way.thrown):
@@ -435,11 +436,13 @@ class Balancer:
             if math.hypot(net[0], net[1]) <= most:
                 self.push = push
             u = _clip(net, most) - est["level"]
-        return _clip(f2 + self._calmed(_clip(u, self.a_cap) - f2, dt), self.a_cap)
+        return _clip(f2 + self._calmed(_clip(u, self.a_cap) - f2, held, dt), self.a_cap)
 
-    def _calmed(self, u: NDArray[np.float64], dt: float) -> NDArray[np.float64]:
-        """x0, a step of dt s toward the feedback u."""
-        self.x0 = self.x0 + min(self.spec.calm * dt, 1.0) * (u - self.x0)
+    def _calmed(self, u: NDArray[np.float64], held: bool, dt: float) -> NDArray[np.float64]:
+        """x0, a step of dt s toward the feedback u. All the way for a ball that is held, whose place does not move the plate, and when it comes loose: the
+        push that freed it is taken back at once."""
+        at_once, self.held = held or self.held, held
+        self.x0 = self.x0 + (1.0 if at_once else min(self.spec.calm * dt, 1.0)) * (u - self.x0)
         return self.x0
 
     def _bias(self, est: dict) -> NDArray[np.float64]:

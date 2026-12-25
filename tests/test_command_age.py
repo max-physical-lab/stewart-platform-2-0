@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from control.balancer import Balancer
+from control.balancer import ControlSpec
 from control.loopmargin import loop_margin
 from host.base.eventlog import EventLog
 from host.base.policyhooks import ClosesLoop
@@ -77,7 +78,7 @@ def test_a_balance_that_lost_the_ball_on_old_commands_is_ended_well_before_the_b
 def test_a_balance_on_fresh_commands_and_one_with_short_late_stretches_are_never_ended(tape: str):
     ages = REPLAYED[tape]["age_ms"]
     assert ended(balance(), ages) == (None, None)
-    bound = loop_margin(balance().policy.K, OMEGA, LAG).max_command_age_s * 1e3
+    bound = loop_margin(balance().policy.K, OMEGA, ControlSpec().calm, LAG).max_command_age_s * 1e3
     # the stretches are there: what keeps the balance is how long they last
     assert (max(ages) > bound) is (tape != "sim")
 
@@ -157,7 +158,9 @@ def test_the_ball_is_put_down_on_commands_as_fresh_as_it_was_balanced_on():
 def test_the_margin_is_that_of_the_law_that_runs():
     mode = balance()
     mode.policy.shape(2 * OMEGA, 1000.0)
-    assert mode.loop_margin() == loop_margin(mode.policy.K, 2 * OMEGA, LAG) != balance().loop_margin()
+    assert (
+        mode.loop_margin() == loop_margin(mode.policy.K, 2 * OMEGA, ControlSpec().calm, LAG) != balance().loop_margin()
+    )
 
 
 def test_a_law_not_bound_to_a_crank_yet_closes_no_loop():

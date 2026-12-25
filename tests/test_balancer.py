@@ -37,8 +37,9 @@ TICKS, SHARE = [0.0012, 0.0013, 0.0025, 0.00025, 0.03, 0.12], [0.44, 0.44, 0.05,
 @pytest.mark.parametrize("w", [3.0, 15.0, 60.0])
 def test_the_lqr_closes_a_stable_loop(w: float) -> None:
     spec = ControlSpec()
-    A = np.array([[0, 1, 0, 0], [0, 0, 0, 1], [0, 0, -w, 0], [0, 0, w, -w]], float)
-    B = np.array([0, 0, w, 0.0])
+    c = spec.calm
+    A = np.array([[0, 1, 0, 0, 0], [0, 0, 0, 0, 1], [0, 0, -c, 0, 0], [0, 0, w, -w, 0], [0, 0, 0, w, -w]], float)
+    B = np.array([0, 0, c, 0, 0.0])
     assert np.real(np.linalg.eigvals(A - np.outer(B, gains(spec, w)))).max() < 0
 
 
@@ -96,7 +97,7 @@ def law_at(target: ArrayLike = (0.0, 0.0), tilt: ArrayLike = (0.0, 0.0)) -> Bala
     law = Balancer(0.55, PIVOT, 19.5, ControlSpec(plan=0.0))
     law.shape(18.5, 4700.0)
     law.set_target(target)
-    law.a = law.x1 = np.array(tilt, float)
+    law.a = law.x1 = law.x0 = np.array(tilt, float)
     return law
 
 
@@ -111,6 +112,16 @@ def test_a_ball_that_lies_where_it_may_stay_leaves_the_plate_still(off: tuple[fl
     pull = np.array([90.0, -40.0])
     a = streamed(law_at(), ball_at(off, pull=pull, drag=113.0, lies=True), 3.0)
     assert np.allclose(a[-800:], -pull, atol=0.5)
+
+
+def test_a_bump_that_the_ball_has_left_before_the_plate_gets_to_answer_is_not_answered() -> None:
+    slow, fast = (
+        streamed(law_at((30.0, 0.0)), ball_at((30.0, 0.0), pull=(200.0, 0.0), level=(40.0, 0.0), fades=v / 2.5), 2.0)[
+            -1
+        ]
+        for v in (0.1, 150.0)
+    )
+    assert slow[0] < -195.0 and np.allclose(fast, (-40.0, 0.0), atol=0.5)
 
 
 def test_a_ball_that_rolls_there_is_not_left_to_itself_unless_its_drag_stops_it_there() -> None:
