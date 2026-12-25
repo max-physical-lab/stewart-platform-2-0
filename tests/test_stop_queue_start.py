@@ -51,5 +51,21 @@ def test_a_failed_start_gives_the_admission_its_token_back():
     assert adm.tokens == 0, "the Stop's token leaked: every later drive would be refused"
 
 
+def test_stops_pressed_on_top_of_each_other_leave_no_token_behind():
+    """The second joins the first, which waits for its thread: nothing runs it, so its token is given back as it joins."""
+    began, applied = [], []
+    adm = StopAdmission(
+        trim=cast(Any, _NoTrim()), run=applied.append, answer=lambda p, m, why: None, start=began.append
+    )
+    for n in (1, 2):
+        adm.take_token()
+        adm.submit_stop("stop", n, {"type": "power", "action": "stop"})
+    assert adm.pending()
+    for run in began:
+        run()
+    assert len(applied) == 1, "the premise: one Stop joined the other"
+    assert not adm.pending(), "every later drive would be refused"
+
+
 class _NoTrim:
     def freeze_trim(self) -> None: ...
