@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+pingpong held 0.1 s n144: rail 0 | past its target p50/p90/max 4/11/20 mm | farther out 2 | tilt 161 | within 10 mm after p50/p90 0.60/0.95 s, not in 7 s 0
+pingpong held 0.3 s n144: rail 0 | past its target p50/p90/max 4/19/22 mm | farther out 2 | tilt 961 | within 10 mm after p50/p90 0.57/0.89 s, not in 7 s 0
+pingpong held 0.6 s n144: rail 0 | past its target p50/p90/max 8/33/37 mm | farther out 15 | tilt 909 | within 10 mm after p50/p90 0.65/0.99 s, not in 7 s 0
+pingpong held 1.0 s n144: rail 0 | past its target p50/p90/max 9/34/49 mm | farther out 15 | tilt 1017 | within 10 mm after p50/p90 0.67/1.00 s, not in 7 s 0
+pingpong held all s n576: rail 0 | past its target p50/p90/max 6/29/49 mm | farther out 15 | tilt 801 | within 10 mm after p50/p90 0.61/0.97 s, not in 7 s 0
+rand     held 0.1 s n144: rail 0 | past its target p50/p90/max 2/9/14 mm | farther out 2 | tilt 161 | within 10 mm after p50/p90 0.60/0.99 s, not in 7 s 1
+rand     held 0.3 s n144: rail 0 | past its target p50/p90/max 2/13/25 mm | farther out 5 | tilt 961 | within 10 mm after p50/p90 0.58/0.92 s, not in 7 s 1
+rand     held 0.6 s n144: rail 0 | past its target p50/p90/max 3/21/37 mm | farther out 17 | tilt 909 | within 10 mm after p50/p90 0.62/1.02 s, not in 7 s 4
+rand     held 1.0 s n144: rail 0 | past its target p50/p90/max 5/29/40 mm | farther out 14 | tilt 1017 | within 10 mm after p50/p90 0.61/1.06 s, not in 7 s 5
+rand     held all s n576: rail 0 | past its target p50/p90/max 2/16/40 mm | farther out 17 | tilt 801 | within 10 mm after p50/p90 0.61/1.02 s, not in 7 s 11
