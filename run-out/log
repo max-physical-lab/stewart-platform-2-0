@@ -1,0 +1,25 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (1 s)
+lint: complexity ok (10 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Downloading pygments (1.2MiB)
+ Downloaded pygments
+Installed 3 packages in 23ms
+firmware/g474/core/fw_power.c:100: warning: power_enable has 45 NLOC, 21 CCN, 452 token, 4 PARAM, 47 length, 0 ND
+firmware/g474/core/fw_steps.c:8: warning: enabled_step has 46 NLOC, 20 CCN, 478 token, 2 PARAM, 46 length, 0 ND
+firmware/g474/core/fw_steps.c:60: warning: released has 27 NLOC, 20 CCN, 275 token, 2 PARAM, 27 length, 0 ND
+lint: lizard FAILED (2 s)
+lint: failed: lizard (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 10s  (01-sh-tools-lint-sh.log)
