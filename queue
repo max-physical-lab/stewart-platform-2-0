@@ -151,3 +151,7 @@ hvq068 cmd heavy-side hv-jnew-ra-g-s0 uv run python -m evals.balltests G2 G4 --s
 hvq069 cmd heavy-side hv-jnew-ra-g-s5 uv run python -m evals.balltests G2 G4 --seeds 5-9 --truth rand -j 4 > $OUT/r.jsonl
 hvq070 cmd heavy-side hv-jnew-ra-h-s0 uv run python -m evals.balltests H3 H6 --seeds 0-4 --truth rand -j 4 > $OUT/r.jsonl
 hvq071 cmd heavy-side hv-jnew-ra-h-s5 uv run python -m evals.balltests H3 H6 --seeds 5-9 --truth rand -j 4 > $OUT/r.jsonl
+hvq072 cmd heavy-side hv-jnew-ra-f24-s0 uv run python -m evals.balltests F2 F4 --seeds 0-4 --truth rand -j 4 > $OUT/r.jsonl
+hvq073 cmd heavy-side hv-jnew-ra-f24-s5 uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth rand -j 4 > $OUT/r.jsonl
+hvq074 cmd heavy-side hv-jnew-ra-f56-s0 uv run python -m evals.balltests F5 F6 --seeds 0-4 --truth rand -j 4 > $OUT/r.jsonl
+hvq075 cmd heavy-side hv-jnew-ra-f56-s5 uv run python -m evals.balltests F5 F6 --seeds 5-9 --truth rand -j 4 > $OUT/r.jsonl
