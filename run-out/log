@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+46:import time
+guard-new rc=0 3 passed in 6.79s
+late-new-2 rc=0 1 passed, 35 deselected in 20.19s
+late-new-4 rc=0 1 passed, 35 deselected in 20.47s
+late-new-3 rc=0 1 passed, 35 deselected in 20.35s
+late-new-1 rc=0 1 passed, 35 deselected in 21.10s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+guard-old rc=1 1 failed, 2 passed in 6.70s
+E           assert (False)
+late-old-3 rc=1 1 failed, 35 deselected in 74.20s (0:01:14)
+E           AssertionError: timed out
+late-old-1 rc=1 1 failed, 35 deselected in 74.39s (0:01:14)
+E           AssertionError: timed out
+late-old-2 rc=1 1 failed, 35 deselected in 75.24s (0:01:15)
+E           AssertionError: timed out
+late-old-4 rc=1 1 failed, 35 deselected in 75.66s (0:01:15)
+E           AssertionError: timed out

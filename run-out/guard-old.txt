@@ -1,0 +1,25 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F.                                                                      [100%]
+=================================== FAILURES ===================================
+______________ test_a_fault_is_in_place_when_its_command_returns _______________
+
+    def test_a_fault_is_in_place_when_its_command_returns() -> None:
+        """Its line and the board's commands are two ways in: an Enable sent next came up before the `one_phase` it was to meet."""
+        ep = launch(ball="golf")
+        try:
+            ep.proc.send_signal(signal.SIGSTOP)
+            asked = threading.Thread(target=ep.command, args=("fault 4 one_phase 1",), daemon=True)
+            asked.start()
+            asked.join(0.3)
+            waited = asked.is_alive()
+            ep.proc.send_signal(signal.SIGCONT)
+            asked.join(30)
+>           assert waited and not asked.is_alive()
+E           assert (False)
+
+tests/test_emu_parent_gone.py:44: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T06:42:10.642+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+=========================== short test summary info ============================
+FAILED tests/test_emu_parent_gone.py::test_a_fault_is_in_place_when_its_command_returns
+1 failed, 2 passed in 6.70s
