@@ -1,0 +1,11 @@
+==> /tmp/run/sr-lm-10/a.log <==
+TypeError: unsupported operand type(s) for -: 'float' and 'NoneType'
+
+sim10-G2-15 True G2 seed 15: passed True 
+sim10-G1-16 True G1 seed 16: passed False 
+
+==> /tmp/run/sr-lm-10/b.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-ce919a13b282
+sim11-G2-16 True G2 seed 16: passed True 
+sim11-G1-17 True G1 seed 17: passed False 
+sim11-G2-17 True G2 seed 17: passed False 
