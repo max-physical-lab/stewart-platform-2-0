@@ -122,6 +122,7 @@ be-bench2 cmd ball-env be-ballenv-bench2 uv run python -m evals.ballenv G1 --see
 be-test3 cmd ball-env be-ballenv-test3 sh tools/test-one.sh tests/test_ballenv.py
 be-lint3 cmd ball-env be-ballenv-lint3 npm run lint
 be-bench3 cmd ball-env be-ballenv-bench3 uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
+bi_ec24b49ec cmd cloud/bi-ec24b49ec bi-ec24b49ec sh tools/test-one.sh tests/test_realturn_nocam_emu.py
 bi_9cb2af7a8 cmd cloud/bi-9cb2af7a8 bi-9cb2af7a8 sh tools/test-one.sh tests/test_realturn_nocam_emu.py
 bi_9365ded83 cmd cloud/bi-9365ded83 bi-9365ded83 sh tools/test-one.sh tests/test_realturn_nocam_emu.py
 nc_n1 cmd cloud/fw-new nc-new1 for i in 1 2 3 4 5; do sh tools/test-one.sh tests/test_realturn_nocam_emu.py > $OUT/r$i.txt 2>&1; echo "$i rc=$?"; grep -E "^FAILED|passed|failed|AssertionError: legs" $OUT/r$i.txt | cut -c1-260; done
