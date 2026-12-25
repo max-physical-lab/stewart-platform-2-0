@@ -1,0 +1,594 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-aa31eb",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798234995,
+ "parts": [
+  {
+   "all": "1cc2ccbed65dbdb5",
+   "file": "tests/test_g474c_real.py",
+   "peak": 530,
+   "rc": 0,
+   "red": [],
+   "s": 31.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_g474c_real.py::test_a_lost_uplink_is_the_hosts_stop_never_a_release_and_it_does_not_enable_again": [
+     3.43
+    ],
+    "tests/test_g474c_real.py::test_a_reset_g474_is_sent_its_config_again_and_comes_up_in_fault_until_released": [
+     3.52
+    ],
+    "tests/test_g474c_real.py::test_a_silent_pc_is_a_hold_however_long_and_never_a_release": [
+     13.88
+    ],
+    "tests/test_g474c_real.py::test_a_stream_back_before_the_g474_reports_its_hold_is_no_deafness": [
+     4.02
+    ],
+    "tests/test_g474c_real.py::test_boot_enable_hold_stop_resume_and_a_refusal_over_the_real_link": [
+     3.91
+    ]
+   }
+  },
+  {
+   "all": "032b7b4c45b99d44",
+   "file": "tests/test_geomsim.py",
+   "peak": 759,
+   "rc": 0,
+   "red": [],
+   "s": 21.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_geomsim.py::test_a_store_write_changes_sim_geometry_with_no_extra_command": [
+     0.06
+    ],
+    "tests/test_geomsim.py::test_backlash_readings_are_the_host_frame_encoders_at_the_plate_pose": [
+     6.97
+    ],
+    "tests/test_geomsim.py::test_emulator_host_frame_is_the_identified_encoder_frame": [
+     6.56
+    ],
+    "tests/test_geomsim.py::test_identified_legs_are_the_store_s_accepted_fit_and_refused_for_another_cad": [
+     0.01
+    ],
+    "tests/test_geomsim.py::test_identified_plant_closed_chain_gives_ik_of_pose": [
+     4.36
+    ],
+    "tests/test_geomsim.py::test_identified_rig_is_ik_of_in_the_rest_frame": [
+     0.17
+    ],
+    "tests/test_geomsim.py::test_refusals_say_what_to_do": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "25df687967477352",
+   "file": "tests/test_real_camera_fault_emu.py",
+   "peak": 857,
+   "rc": 0,
+   "red": [],
+   "s": 15.0,
+   "shared": {
+    "cam": 9.77
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_real_camera_fault_emu.py::test_a_failing_camera_holds_the_platform_and_the_session_lives": [
+     1.78,
+     "cam"
+    ],
+    "tests/test_real_camera_fault_emu.py::test_balance_is_refused_while_the_camera_is_down": [
+     0.39,
+     "cam"
+    ],
+    "tests/test_real_camera_fault_emu.py::test_frames_arrive_on_the_tick_from_the_emulators_camera": [
+     0.01,
+     "cam"
+    ]
+   }
+  },
+  {
+   "all": "d440cae61f0a7681",
+   "file": "tests/test_balance_control.py",
+   "peak": 804,
+   "rc": 0,
+   "red": [],
+   "s": 51.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_control.py::test_the_balancer_catches_the_ball[flick-1.5]": [
+     8.54
+    ],
+    "tests/test_balance_control.py::test_the_balancer_catches_the_ball[offset-1.0]": [
+     16.16
+    ],
+    "tests/test_balance_control.py::test_the_filter_follows_the_frames_while_the_machine_is_stopped": [
+     6.55
+    ],
+    "tests/test_balance_control.py::test_the_fitted_lag_follows_the_build_products": [
+     0.04
+    ],
+    "tests/test_balance_control.py::test_the_fitted_lag_is_a_few_milliseconds": [
+     6.29
+    ],
+    "tests/test_balance_control.py::test_the_tilt_map_inverts_ball_accel_and_caps_the_tilt": [
+     0.22
+    ],
+    "tests/test_balance_control.py::test_turning_about_the_pivot_does_not_throw_the_ball": [
+     7.87
+    ]
+   }
+  },
+  {
+   "all": "88caea9379848230",
+   "file": "tests/disturb_gesture.test.mjs",
+   "peak": 108,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture.test.mjs::1 a drag\u2019s magnitude: its length over the plate\u2019s radius on the screen, held to the cap": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::2 a hit: the impulse is linear in the charge, to the cap at CHARGE_S, never zero": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::3 the stream and its end are the host verb, rounded for the wire": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::4 each action is a host command: a drag or a rotate starts a stream, a hit is one impulse": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::5 a drag: its direction is the hand\u2019s, its level the magnitude times the cap, saturated at the cap": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::6 a rotate: the angle swept about the centre, signed, a quarter turn the full cap": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f9ff613c24a4ff88",
+   "file": "tests/test_emu_record.py",
+   "peak": 264,
+   "rc": 0,
+   "red": [],
+   "s": 4.3,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_record.py::test_a_kept_world_stays_bounded_while_a_whole_one_grows": [
+     2.41,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_record.py::test_a_record_keeps_every_entry_or_only_the_newest": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_record.py::test_the_long_running_builders_pass_the_bound": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "82a27e44b5e29fde",
+   "file": "tests/test_stub_conformance.py",
+   "peak": 314,
+   "rc": 0,
+   "red": [],
+   "s": 7.5,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_stub_conformance.py::test_a_drifted_signature_is_seen": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_a_machine_doubles_methods_take_the_product_methods_arguments": [
+     1.65,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_a_removed_name_is_seen": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_a_stand_in_has_every_field_of_a_new_object": [
+     0.48,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_a_stand_in_is_built_by_its_class": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_every_shared_stand_in_is_mapped_to_its_class": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_no_machine_double_is_written_from_nothing": [
+     1.46,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_no_stand_in_carries_a_name_its_class_does_not_have": [
+     1.63,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_the_machine_stub_answers_every_fact_a_real_machine_reads_from_its_link": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_the_session_end_overrides_name_its_methods": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "22128ef10a276d28",
+   "file": "tests/test_calstore.py",
+   "peak": 289,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.29
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_calstore.py::test_a_file_with_the_retired_bring_ups_steps_loads_and_a_write_leaves_them": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_a_lock_with_no_room_for_its_tag_keeps_a_second_writer_out[ftruncate]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_a_lock_with_no_room_for_its_tag_keeps_a_second_writer_out[write]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_actor_cannot_write_keys_it_does_not_own": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_an_older_copy_put_back_is_foreign_not_a_rewrite_of_history": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_crash_between_snapshot_and_replace_leaves_old_live_file": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_flock_serialises_two_writers": [
+     0.99,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_foreign_write_detected": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_guarded_conflict_names_the_writer": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_history_has_one_snapshot_per_rev_and_rev0_adopts_a_legacy_file": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_host_save_keeps_every_section_it_does_not_own": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_journal_begin_next_round_commit_and_abort": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_old_validate_loads_a_store_written_file": [
+     0.08,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_read_and_construct_create_nothing": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_restamp_changes_geom_and_other_actors_cannot": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_restore_writes_a_new_rev": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_sha_matches_both_legacy_implementations": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_unloaded_calib_writes_unguarded_but_logged": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_write_host_creates_file_when_absent": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "e1d14c57b5ab2592",
+   "file": "tests/test_ballgate.py",
+   "peak": 235,
+   "rc": 0,
+   "red": [],
+   "s": 2.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ballgate.py::test_a_balance_set_for_tennis_follows_a_rolling_ping_pong_ball": [
+     0.05
+    ],
+    "tests/test_ballgate.py::test_a_ball_an_earlier_trial_saw_is_tracked_from_its_second_frame_and_the_configured_one_still_is": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_a_ball_lost_to_something_else_is_taken_back_on_its_second_frame": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_a_ball_the_gate_calls_new_starts_the_filter_at_its_place": [
+     0.05
+    ],
+    "tests/test_ballgate.py::test_a_new_track_takes_two_sightings_that_agree": [
+     0.1
+    ],
+    "tests/test_ballgate.py::test_a_push_inside_the_balls_speed_is_taken_at_once": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_a_round_thing_that_never_moves_is_no_new_ball": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_a_size_that_will_not_hold_still_is_no_ball": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_a_still_ping_pong_ball_under_a_tennis_balance_shows_itself_and_a_thing_of_the_room_does_not[a ball at rest]": [
+     0.03
+    ],
+    "tests/test_ballgate.py::test_a_still_ping_pong_ball_under_a_tennis_balance_shows_itself_and_a_thing_of_the_room_does_not[a thing of the room]": [
+     0.02
+    ],
+    "tests/test_ballgate.py::test_a_stray_while_tracking_is_refused_and_the_ball_goes_on": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_after_a_gap_the_ball_takes_two_frames_and_is_the_same_one_if_it_could_have_got_there": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_another_ball_is_adopted_once_it_shows_alike_and_moves": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_the_configured_ball_is_read_as_itself_after_another": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_the_height_says_air_or_no_ball": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_the_plate_goes_out_and_back_once_for_a_still_outline": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_the_resting_radius_read_from_a_sighting_is_the_balls_own_whatever_is_configured": [
+     0.18
+    ]
+   }
+  },
+  {
+   "all": "e4142ef27624d727",
+   "file": "tests/control_props.test.mjs",
+   "peak": 124,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_props.test.mjs::1 gate property: the reason of a stop is always null (DV8), for every row and every fact": [
+     0
+    ],
+    "tests/control_props.test.mjs::10 registry property: an extra member the contract does not have throws, for every window": [
+     0
+    ],
+    "tests/control_props.test.mjs::11 inflight property: a frame received before the press confirms no frame-confirmed command, for every key that the frame would show": [
+     0
+    ],
+    "tests/control_props.test.mjs::12 inflight property: a command with no frame confirmation (by: none) is never ended by any frame": [
+     0
+    ],
+    "tests/control_props.test.mjs::13 the key helper names an action and a bare type the way the table does (keyOf)": [
+     0
+    ],
+    "tests/control_props.test.mjs::2 gate property: a non-stop row with no link waits for the link, first, whatever else holds": [
+     0
+    ],
+    "tests/control_props.test.mjs::3 gate property: with the link up, another page's lease (not free) is the reason before the pause": [
+     0
+    ],
+    "tests/control_props.test.mjs::4 gate property: a row that is not pausedOk waits for the pause when the link is up and no lease holds it": [
+     0
+    ],
+    "tests/control_props.test.mjs::5 gate property: a row with a reason is never run: every non-stop row answers null only when nothing above it holds": [
+     0
+    ],
+    "tests/control_props.test.mjs::6 registry property: every owned key is owned once (the module would throw otherwise), and the owned set is not empty": [
+     0
+    ],
+    "tests/control_props.test.mjs::7 registry property: an owned exact key routes to its owner (type, or type.action)": [
+     0
+    ],
+    "tests/control_props.test.mjs::8 registry property: a widget under an owned prefix routes to the prefix's owner, whatever the type is": [
+     0
+    ],
+    "tests/control_props.test.mjs::9 registry property: a binding missing one required member (gate or refused) throws; one with all members defines": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "9e64126e03d2ef1b",
+   "file": "tests/test_heldout_gate.py",
+   "peak": 261,
+   "rc": 0,
+   "red": [],
+   "s": 2.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_heldout_gate.py::test_a_scene_without_its_ball_or_with_another_balls_radius_is_flagged": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_check_refuses_a_scene_without_its_ball_before_it_scores": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_every_scene_names_the_ball_its_trial_ran_with_at_that_balls_radius": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_groups_takes_only_the_group_lines_of_a_score_run": [
+     0.01
+    ],
+    "tests/test_heldout_gate.py::test_the_clip_checksums_name_exactly_the_scored_clips": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_comparison_names_a_missing_scene_and_a_renamed_one": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_comparison_passes_within_the_tolerance_and_fails_outside_it": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_expected_table_has_one_group_line_per_scene": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_scene_list_is_thirteen_scenes_and_no_tuning_scene": [
+     0.02
+    ],
+    "tests/test_heldout_gate.py::test_the_scorer_is_given_the_ball_each_clip_was_recorded_with": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_scorer_refuses_a_clip_that_names_no_ball": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_source_checksums_cover_every_trial_file": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "ecefe3a7e471f3c8",
+   "file": "tests/control_inflight_perask.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_inflight_perask.test.mjs::1 a refusal of a command with no per-value key is exact, never a prefix: cal.vision does not end cal.vision.measure": [
+     0
+    ],
+    "tests/control_inflight_perask.test.mjs::2 a Run of the name a run already has: only the run that began after the press confirms it (its elapsed fits the time since the press)": [
+     0
+    ],
+    "tests/control_inflight_perask.test.mjs::3 a refusal of a same-name Run still wins: the wait ends refused and the new run does not turn it shown": [
+     0
+    ],
+    "tests/control_inflight_perask.test.mjs::4 endWord reads the last ended command, never one still asking (the asking entry is skipped)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "5c3a3ed3f913fb1a",
+   "file": "tests/disturb_gesture_flow.test.mjs",
+   "peak": 95,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture_flow.test.mjs::1 a hit (no drag): one impulse, down onto the plate, its size the charge\u2019s impulse at the release; nothing streams": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::2 a hit on the ball: the impulse along the way the picker says (away from the hand), no plate point": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::3 a hit sent where the cap is 0 % sends nothing": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::4 a drag past the threshold: the stream starts at the press point, streams its level, its end is sent on release": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::5 a drag on the ball starts a ball stream with no point": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::6 a rotate: the stream starts with no point, its level is the torque about +z of the sweep, its end on release": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::7 a drag held still repeats its level on a beat; the release sends the end and the beat stops": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::8 a cancel in the middle of a drag ends the stream (its end is sent) and sends nothing else": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "9451c0a33bca612e",
+   "file": "tests/power_window.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/power_window.test.mjs::1 the three Power commands stay on one line: nowrap in the row, the small size pads less (no global .btn change)": [
+     0
+    ],
+    "tests/power_window.test.mjs::2 the dock width is not forced with !important (gestui.css)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "408b716ca150d17b",
+   "file": "tests/test_balltest_emu.py",
+   "part": true,
+   "peak": 1324,
+   "rc": 0,
+   "red": [],
+   "s": 60.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balltest_emu.py::test_the_host_leads_the_ball_along_a_path_and_refuses_one_the_plate_cannot_give": [
+     55.53
+    ]
+   }
+  },
+  {
+   "all": "cd68aff131641da8",
+   "file": "tests/test_ball_state.py",
+   "peak": 341,
+   "rc": 0,
+   "red": [],
+   "s": 4.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ball_state.py::test_ball_state_is_its_lookup_by_name": [
+     0.83
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
