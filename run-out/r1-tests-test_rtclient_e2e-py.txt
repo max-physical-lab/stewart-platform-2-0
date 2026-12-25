@@ -1,0 +1,66 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....F.........................                                           [100%]
+=================================== FAILURES ===================================
+_ test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never_resumes _
+
+    def test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never_resumes() -> None:
+        """SC3 (#1199), through the real sp2-daemon: when the G474 reports a host-silence hold (HEALTH quiet), the trajectory under way is
+        abandoned, no TARGET is written while it lasts and no new motion is taken. `resume_motion` sends one MOTION naming the hold; then a new
+        trajectory runs. With no hold, `resume_motion` writes nothing."""
+        bin_path = sp2_daemon_binary()
+        rig = rig_of()
+        q0 = CrankIK(rig).solve(np.zeros(6))
+        board = FakeG474Pty(
+            q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma), health=True
+        )
+        try:
+            machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
+            try:
+                assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+                machine.power("enable")
+                assert wait_until(lambda: machine.status().state == "on", 2.0)
+                client = machine.client
+                assert client is not None
+                dt = 1.0 / 400.0
+                slow = [[0.0, 0.0, 2.0 * k / 799.0, 0.0, 0.0, 0.0] for k in range(800)]  # 2 s
+                client.rpc("resume_motion")  # no hold: answered, nothing written
+                client.load_trajectory(1, dt, slow)
+                client.rpc("start_trajectory", {"traj_id": 1})
+                assert wait_until(lambda: board.targets_seen > 20, 1.0)
+                assert board.motions == []
+    
+                board.hold()
+                assert wait_until(lambda: board.held_targets > 0, 1.0)
+                time.sleep(0.3)  # the daemon hears the hold in the next HEALTH (10 Hz) and stops writing TARGETs
+                held = board.held_targets
+                time.sleep(0.2)
+                assert board.held_targets == held, (
+                    f"TARGETs still written while the board holds ({held} -> {board.held_targets})"
+                )
+                with pytest.raises(RtRpcRefused):  # no new motion is taken while the board holds
+                    client.load_trajectory(2, dt, slow[:40])
+                seen = board.targets_seen
+                time.sleep(0.2)
+                assert board.targets_seen == seen, "the old trajectory resumed"
+    
+                client.rpc("resume_motion")
+                assert (
+                    board.motions == [(3, True)] and board.quiet[1] == 0
+                )  # (the frame's two earlier silences, then this one)
+                client.load_trajectory(3, dt, slow[:40])
+>               with pytest.raises(RtRpcRefused, match="another trajectory is staged"):
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               Failed: DID NOT RAISE RtRpcRefused
+
+tests/test_rtclient_e2e.py:470: Failed
+----------------------------- Captured stderr call -----------------------------
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 730 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_e2e.py::test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never_resumes
+1 failed, 29 passed in 20.68s
