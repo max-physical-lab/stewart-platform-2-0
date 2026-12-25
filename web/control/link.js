@@ -41,7 +41,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
     else if (m.type === 'fan' || m.type === 'light')
       onFan(m);
     else if (m.type === 'job')
-      onJobs(m); // the records of the newest moves (move.js)
+      onJobs(m); // a job's record (move.js)
     else if (m.type === 'power' && m.action === 'stop' && m.ok === true)
       inflight.reply('power.stop', m.ask);
     else if (m.type === 'power' && m.data?.unsaved)

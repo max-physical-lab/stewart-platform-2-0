@@ -1,8 +1,7 @@
-"""Why a motion ended short, said from what the frames and its score show (host/client/api.py arrival): the late reads, the late tick."""
+"""Why a motion did not arrive: a Move's from the hub's job record, a stream's from what the frames and its score show (host/client/api.py)."""
 
 import re
 
-from host.base import tracking
 from host.base.refused import Refused
 
 
@@ -25,13 +24,19 @@ def behind(h: dict, since: list) -> str | None:
     )
 
 
-def outcome_of(h: dict, t_cmd: float, mm: float, deg: float) -> str:
-    """The hub's verdict on the move this command made (the host block's `moved`: host/served/realmove.py ended); a stream, or a motion the hub did
-    not judge, is judged here by the same rule."""
-    said = h.get("moved")
-    if said and said["t"] >= t_cmd:
-        return said["outcome"]
-    return "done" if tracking.arrived(mm, deg) else "short"
+def move_why(record: dict, mm: float, deg: float) -> str | None:
+    """The job record's (host/served/jobs.py) own reason, `done` or not; else, when it does not say `done`, the Stop or the distance left."""
+    if said := record["evidence"][-1].get("why") or record.get("reason"):
+        return said
+    if record.get("outcome") == "done":
+        return None
+    if record.get("stopped"):
+        return "a Stop"
+    if record["status"] != "ended":
+        return "the hub does not know how it ended"
+    if record["outcome"] == "stale":
+        return "the encoders' reads were too old: where the plate stopped is not known"
+    return f"the plate stopped {mm:.2f} mm, {deg:.2f} deg from the target"
 
 
 def saved_as(refusal: str) -> str | None:
@@ -82,7 +87,7 @@ def late_reads(score: dict) -> str | None:
 
 
 def short_why(h: dict, score: dict, ticks: list, t_cmd: float, mm: float, deg: float) -> str:
-    """Why a motion stopped short of its target, the first the host block or the score says (host/client/api.py arrival): a fault, a loss, a
+    """Why a motion stopped short of its target, the first the host block or the score says (host/client/api.py follow_stream): a fault, a loss, a
     cancel, a limit, the machine's power state, late reads, a late tick during it; else the distance the plate stopped at."""
     return (
         h["power"]["fault"]

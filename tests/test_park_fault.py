@@ -10,6 +10,8 @@ import asyncio
 import threading
 import time
 
+import pytest
+
 from host.base.refused import Refused
 from host.client.api import Client
 from host.served.realmove import Go
@@ -144,6 +146,11 @@ def _park_still_parks(url: str, live) -> None:
         assert not thread.is_alive(), "a park that runs its course never answered"
         assert "error" not in box, f"a park that runs its course refused: {box['error']!r}"
         assert box["done"]["T"] > 0 and a.frame(fresh=True)["host"]["power"]["state"] == "off"
+        # drives off (someone else released half way) under a record that does not say done: not a success
+        a.command = lambda *_a, **_k: a.planned.append({"T": 0.0})
+        a.finish_move = lambda *_a, **_k: {"outcome": "short", "why": "a Stop", "pose": [0.0] * 6}
+        with pytest.raises(Refused, match="a Stop"):
+            a.park()
 
 
 def test_a_park_that_runs_its_course_still_returns_the_plan_once_off():

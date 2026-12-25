@@ -1,6 +1,6 @@
 """How a recorder drives the hub as a client (host/client): a certified Go that returns when the plate is there, a camd still and the
-drives' state. Used by host/analysis/imurec.py. Arrival is the client's own rule (host/client/api.py finish_move):
-no recorder judges it for itself."""
+drives' state. Used by host/analysis/imurec.py. Arrival is the hub's job record, as the client reads it
+(host/client/api.py finish_move): no recorder judges it for itself."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def _said(log: Callable[[str], None] | None) -> Callable[[str], None]:
 def go(c, pose, speed: float | None = None, *, log: Callable[[str], None] | None = None) -> None:
     """A certified move, returned once the plate is at `pose`. Refused for the moment (`_retryable`): asked again, up to MOVE_TRIES in all,
     each retry said once (`log`, else stderr) with the refusal and its try count.
-    RuntimeError: the move ended short of the pose (the fault, loss or cancel the frames say)."""
+    RuntimeError: the move did not arrive at the pose (why: the job record's)."""
     say = _said(log)
     target = [float(x) for x in pose]
     speed = SPEED if speed is None else speed
