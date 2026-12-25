@@ -61,7 +61,9 @@ def test_the_view_is_one_instant_not_the_speed_of_one_reading_with_the_pose_of_t
     had just found (leg 0 read once, its speed unknown), and Enable passed on a pair that never held together."""
     st = Status(np.full(6, 1.0), np.zeros(6), state="stopped", drives=("on",) * 6)
     machine, ctx = resting_machine(status=lambda: st), R.Ctx("real")
-    unread = Reading(np.array([np.nan, 1.0, 1.0, 1.0, 1.0, 1.0]), np.zeros(6), np.array([np.nan, 0.0, 0.0, 0.0, 0.0, 0.0]))
+    unread = Reading(
+        np.array([np.nan, 1.0, 1.0, 1.0, 1.0, 1.0]), np.zeros(6), np.array([np.nan, 0.0, 0.0, 0.0, 0.0, 0.0])
+    )
     read_once = Reading(np.full(6, 1.0), np.zeros(6), np.array([np.nan, 0.0, 0.0, 0.0, 0.0, 0.0]))
     host = SimpleNamespace(enc=unread, lost="crank angles have no platform pose")
 
