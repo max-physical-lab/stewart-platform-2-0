@@ -96,7 +96,7 @@ class Owed:
                 return False
         except RtError as e:
             now = time.monotonic()
-            while self._late_at and now - self._late_at[0] > LATE_WINDOW_S:
+            while self._late_at and now - self._late_at[0] < LATE_WINDOW_S:
                 self._late_at.popleft()
             self._late_at.append(now)
             if self.late is not None:  # (`sent` stays, so whoever looks first, the loop hears it too)
