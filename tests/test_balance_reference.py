@@ -454,6 +454,8 @@ def test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound(name, bo
     assert (np.hypot(jerk[:, 0], jerk[:, 1]) / rates).max() <= 1.0
     if way is not p:
         assert np.hypot(*(r - p.at(t)[0]).T).max() <= OFF_MM[1]
+        one = way.at(5.123)
+        assert all(np.allclose(o, x[0], atol=1e-9) for o, x in zip(one, way.at(np.array([5.123])), strict=True))
 
 
 def test_the_judge_reads_the_path_as_asked(bound_law):
