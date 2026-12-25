@@ -63,6 +63,11 @@ GAP = np.radians(150)  # the widest arc of the outline that may be missing
 FAINT_SIGMAS = 3.0  # where a track finds no outline of strong edges (min_contrast), one is looked for in every edge over this many noise sigmas:
 # a white ball on a lit ceiling is fainter than any fixed gray floor, and dimples and lamp streaks were fitted instead (REAL 2026-12-14, #1016).
 # Never in a search: with no prior to hold it, faint edges make a ball of the expected size out of the background (REAL 2026-12-14, #1032)
+# The camera sharpens its picture (its own control is at its least, 0): 2.6-3.5 px outside the ball's limb lies a second edge of the other sign,
+# of 0.12-0.26 of the limb's strength (10-90 % of 3215 edges, 60 full-size REAL pictures). Strong enough to be as good as the limb, it was taken for
+# a part of the outline in some frames, and the ball hopped 0.5 mm and back (#2019).
+HALO_PX = 5.0  # px along a ray: how near a stronger edge an edge can be that one's halo
+HALO = 0.5  # of the stronger one's strength: at least this much is an edge of its own (a thin gap between the ball and a thing behind it)
 HOUGH_D = 40.0  # px: a spec whose smallest ball is at least this acquires by Hough circles. The hat filters need a background that is
 # flat across a kernel wider than the ball; a tennis ball near the lens (300 px) against a ceiling panel and a wall gave no seed at all
 # (REAL 2026-12-12). Hough by gradient direction on the frame decimated to d_min ≈ 24 px: 98.5 % of balls on random backgrounds
@@ -443,13 +448,16 @@ class Detector:
         best: int,
     ) -> tuple[np.ndarray, np.ndarray]:
         """Per ray, the `best` likeliest places of the outline's edge within `span` × rad (rays,) of (cx, cy): (points,
-        rays × best × 2; strength, rays × best, NaN where there is none). Either sign of step, along the ray; strong enough is strong enough (a background edge is not preferred
-        for being brighter), then the nearer to rad the better (`width`: a fraction of it)."""
+        rays × best × 2; strength, rays × best, NaN where there is none). Either sign of step, along the ray, and no stronger edge's halo; strong enough is strong enough (a
+        background edge is not preferred for being brighter), then the nearer to rad the better (`width`: a fraction of it)."""
         u = np.linspace(*span, int(np.ceil((span[1] - span[0]) * float(rad.max()) / 0.5)) + 2, dtype=np.float32)
         radial, size = self._radial(grad, cx, cy, rad[:, None] * u)
         s = np.abs(radial)
+        near = np.ones((1, 2 * int(np.ceil(HALO_PX / float(rad.max() * (u[1] - u[0])))) + 1), np.uint8)
+        rise, fall = (cv2.dilate(np.maximum(sign * radial, 0), near) for sign in (1, -1))
+        halo = s < HALO * np.where(radial > 0, fall, rise)
         mid = s[:, 1:-1]
-        edge = (mid >= s[:, :-2]) & (mid > s[:, 2:]) & (mid >= ALIGN * size[:, 1:-1]) & (mid > floor)
+        edge = (mid >= s[:, :-2]) & (mid > s[:, 2:]) & (mid >= ALIGN * size[:, 1:-1]) & (mid > floor) & ~halo[:, 1:-1]
         score = np.where(edge, np.minimum(mid / (4 * floor), 1) * np.exp(-0.5 * ((u[1:-1] - 1) / width) ** 2), 0)
         rows = np.arange(len(rad))
         pts = np.empty((len(rad), best, 2))

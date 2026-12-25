@@ -143,6 +143,42 @@ def test_a_detector_expecting_a_tennis_ball_finds_any_balls_size(cam, radius):
     assert all(r is not None and np.hypot(*(r.px - px)) < 1.0 and abs(r.d_px - d) < 0.03 * d for r, px, d in res)
 
 
+# The tennis ball as the camera shows it: as light as on REAL (its limb a step of about 100 gray levels) and sharpened as there.
+REAL_TENNIS = synth.Imaging(markers=False, glare=False, ball_albedo=0.6, ambient=0.95, sharpen=1.05)
+
+
+def test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline(cam):
+    """#2019: a second edge lay 3 px outside the ball's; a frame whose fit began on it for a part of the way round took it there, and the ball
+    hopped 0.5 mm. Read from where a moving ball's track looks for it, a pixel off, in fresh noise."""
+    places = [(0.0, 0.0), (54.4, 16.0), (58.0, -16.0), (55.0, 54.0), (-60.0, 40.0), (20.0, -70.0), (-30.0, -30.0)]
+    det, rng = Detector(DetectorSpec(**ball_gate(cam, 33.5)), cam.f, (cam.cx, cam.cy)), np.random.default_rng(0)
+    off, wide = [], []
+    for xy in places:
+        R, x, ball = scene(cam, Case(xy, 33.5))
+        px, d = synth.truth(cam, R, ball, 33.5)
+        for _ in range(5):
+            r = det.detect(synth.render(cam, R, x, ball, 33.5, REAL_TENNIS, rng), (px[0] + 0.7, px[1] - 0.7, d))
+            assert r is not None and r.mode == "track"
+            off.append(np.hypot(*(r.px - px)))
+            wide.append(abs(r.d_px - d))
+    assert max(off) < 0.2 and max(wide) < 0.6, (np.round(off, 2), np.round(wide, 1))  # px (0.2 mm is 0.6 px)
+
+
+def test_an_edge_beside_the_ball_as_strong_as_its_own_does_not_hide_the_balls(cam):
+    """A thing as light as the ball, 4 px from it over a third of its outline (the plate's white ring on REAL): two edges of opposite signs as near as a
+    halo is, and the ball's own is still read."""
+    at, radius = np.array([700.0, 450.0]), 105.0
+    v, u = np.mgrid[0 : cam.h, 0 : cam.w].astype(np.float32)
+    far, round_at = np.hypot(u - at[0], v - at[1]), np.degrees(np.arctan2(v - at[1], u - at[0])) % 360
+    img = 100.0 + np.where((far < radius) | ((far > radius + 4) & (round_at < 120)), 110.0, 0.0)
+    det = Detector(DetectorSpec(d_min=60.0, d_max=330.0, d_expect=2 * radius, polarity="either"))
+    for seed in range(8):
+        noise = np.random.default_rng(seed).normal(0, 2.0, u.shape)
+        frame = np.clip(np.rint(cv2.GaussianBlur(img.astype(np.float32), (0, 0), 0.7) + noise), 0, 255).astype(np.uint8)
+        r = det.detect(frame, prior=(at[0] + 1.0, at[1], 2 * radius))
+        assert r is not None and np.hypot(*(r.px - (at + 0.5))) < 0.3 and abs(r.d_px - 2 * radius) < 0.6, seed
+
+
 def test_no_ball_is_no_detection_even_with_glare_and_markers(cam):
     R, x = synth.level_plate(cam)
     rng = np.random.default_rng(1)
