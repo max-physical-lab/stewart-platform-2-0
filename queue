@@ -496,3 +496,4 @@ ss5o12 cmd ss-mut ss-o5-12 sh mutx/runold.sh mutx/old10 S42 S43 S47 S48
 ss5x1 cmd ss-mut ss-x1o sh mutx/runold.sh mutx/old10 N1r
 t7f5-rolling cmd tests7 t7f5-rolling sh tools/test-one.sh tests/test_rolling.py
 t7f5-cloudwork cmd tests7 t7f5-cloudwork sh tools/test-one.sh tests/test_cloudwork.py
+t7f5-rust cmd tests7 t7f5-rust sh tools/rust-test.sh -p sp2-core
