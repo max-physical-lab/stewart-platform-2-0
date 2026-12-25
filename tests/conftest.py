@@ -7,17 +7,13 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 from typing import Any
 
 # One BLAS summation order on every machine, set before numpy loads (a multithreaded BLAS sums in an order
 # that depends on the thread count). NUMBA_NUM_THREADS stays as it is: no kernel here is prange-parallel.
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
     os.environ[_v] = "1"
-import time
-
-_PROCESS_T0 = (
-    time.time()
-)  # the run's clock starts here, before the imports below: a pytest run's startup is part of its time
 from pathlib import Path
 
 import numpy as np
@@ -30,29 +26,8 @@ if os.environ.get("SP2_ASSETS_DIR"):  # tools/lint.sh: before any module below d
 
 from tests import allowance
 from tests.built import _built, missing_note, model_path
-from tools import estimate  # the time estimates (tools/estimate.py): a line per pytest run, the run recorded
 
 ROOT = Path(__file__).resolve().parent.parent
-_EST: dict[str, float] = {}
-
-
-def pytest_report_header(config):
-    """The estimate for this run, before it starts. Under tools/stages.py the stage already printed it: nothing here."""
-    if os.environ.get("SP2_STAGED"):
-        return None
-    return estimate.pytest_header(list(config.invocation_params.args))
-
-
-def pytest_sessionstart(session) -> None:
-    _EST["t0"] = _PROCESS_T0
-
-
-def pytest_sessionfinish(session, exitstatus) -> None:
-    """The run's wall time into the history. A stage's run is recorded by the stage (SP2_STAGED), so it is never counted twice."""
-    if (
-        not os.environ.get("SP2_STAGED") and "t0" in _EST and not hasattr(session.config, "workerinput")
-    ):  # an xdist worker is not the run: the controller records it once (#317)
-        estimate.pytest_finished(list(session.config.invocation_params.args), _EST["t0"], int(exitstatus))
 
 
 def _uses(args: list[str], module: str) -> bool:

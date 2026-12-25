@@ -46,7 +46,6 @@ if [ "${1:-}" = -m ]; then [ $# -ge 2 ] || usage; gb=$2; shift 2; fi
 case $gb in '' | *[!0-9.]* | .*) usage ;; esac
 case ${1:-} in '' | *[!0-9]* | 0*) usage ;; esac
 p=$1; shift
-req_p=$p  # (as requested: the clamp below may run fewer, and a resume reruns the request)
 [ $# -gt 0 ] || [ -n "$room" ] || usage
 case ${1:-} in -*) usage ;; esac  # -m goes before the process count; after it, it would be read as the command
 slots() { awk -v p="$1" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }'; }  # half-GB units, rounded up
@@ -104,7 +103,7 @@ if [ ! -x "$jd" ]; then
     echo "lane: refused (exit 78, no jobdesk): $jd is missing; install it: sh ~/project/max-physical-lab/jobdesk/deploy/install.sh" >&2
     exit 78
   }
-  exec env $(thread_env "$p") SP2_WORKERS="$p" SP2_LANE_GRANT=1 SP2_LANE_HELD="$(slots "$p")" SP2_LANE_REQUEST="$gb $req_p" "$@"
+  exec env $(thread_env "$p") SP2_WORKERS="$p" SP2_LANE_GRANT=1 SP2_LANE_HELD="$(slots "$p")" "$@"
 fi
 most=$("$jd" room | sed -n 's/.*"max": *\([0-9.]*\).*/\1/p')
 [ -n "$most" ] || { echo "lane: jobdesk room gave no answer" >&2; exit 1; }
@@ -115,6 +114,6 @@ if awk -v p="$p" -v g="$gb" -v m="$most" 'BEGIN { exit !(p * g > m) }'; then
   p=$(fit_processes "$most")
   echo "lane: $was processes × $gb GB do not fit this Mac ($most GB): running with $p" >&2
 fi
-set -- env SP2_LANE_REQUEST="$gb $req_p" sh -c '"$@"; exit $?' sh "$@"
+set -- sh -c '"$@"; exit $?' sh "$@"
 [ "$(plat_machine)" != oscar ] || set -- nice -n 9 "$@"  # the laptop in use: below jobdesk's own niceness
 exec "$jd" exec -c "$p" -m "$(total "$most")" --prio $((1 - ${SP2_LANE_PRIO:-1})) --as="$known" -- "$@"

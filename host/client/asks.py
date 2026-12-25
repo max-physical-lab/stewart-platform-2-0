@@ -21,21 +21,6 @@ COMPILE_WAIT_S = 250.0  # s a `routines compile` may go without a word from the 
 ESP_FLASH_S = 120.0  # s an `esp flash` may take (espota.flash: ~15 s to send, BOOT to answer; a resend costs STALL)
 
 
-QUICK = frozenset(
-    {
-        ("sense", None),
-        ("job", None),
-        ("ladder", "status"),
-        ("runs", "list"),
-        ("runs", "delete"),
-        ("routines", "list"),
-        ("routines", "get"),
-        ("routines", "save"),
-        ("routines", "delete"),
-        ("routines", "compile"),
-    }
-)  # no estimate line: answered at once, or (compile) the time is the prediction's, which says its own (host/client/prediction.py)
-
 DRIVES_ON = ("move", "stream", "script")  # modes whose verbs need the drives on, which hello.readiness does not say
 WAIT_STATES = (
     "on",
@@ -218,8 +203,6 @@ def _shown(label: str, got: object, opts: dict) -> object:
 
 
 def ask(c: Client, msg: dict, timeout: float, opts: dict | None = None) -> object:
-    from tools.estimate import timed  # the verb's estimate before it runs, and its run recorded (tools/estimate.py)
-
     label = " ".join(str(msg[k]) for k in ("type", "action") if msg.get(k))
     wait = timeout
     if msg.get("action") == "flash":
@@ -228,11 +211,7 @@ def ask(c: Client, msg: dict, timeout: float, opts: dict | None = None) -> objec
         wait = max(timeout, COMPILE_WAIT_S)
     opts = opts or {}
     try:
-        got = (
-            c.ask(msg, wait)
-            if (msg["type"], msg.get("action")) in QUICK
-            else timed(f"client {label}", lambda: c.ask(msg, wait))
-        )
+        got = c.ask(msg, wait)
     except Refused as e:
         if label != "routines save":
             raise

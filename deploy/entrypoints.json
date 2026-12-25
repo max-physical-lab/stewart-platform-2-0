@@ -93,7 +93,6 @@
     "tools/suppression_gate.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "docs/process/449-run-latency.raw/probe.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "tools/stages.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
-    "tools/estimate.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/pyright_scope.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/walktime.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "twin/build.py": {"role": "build", "hardware": false, "owner_check": "n/a"},
