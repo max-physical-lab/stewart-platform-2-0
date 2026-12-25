@@ -1,6 +1,6 @@
 """The host's side of the emulator's process (host/emu/emulator.py, the emulated G474 on a pty): `launch` starts it and waits for its
 device and calibration; EmuProcess speaks its stdin/stdout protocol: lines in (`fault`, `reboot`, `ball`, `disturb`), and out one
-answer per asked line (EMU_BALL, EMU_DISTURB) and the world report (EMU_WORLD, the latest kept). Nothing of the simulator loads
+answer per line (EMU_ANSWER) and the world report (EMU_WORLD, the latest kept). Nothing of the simulator loads
 here: the child has it."""
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ class EmuProcess:
     ball_kind: str = BENCH  # its ball (hw/ball.py BALLS: launch's `ball`)
     replies: queue.SimpleQueue = field(
         default_factory=queue.SimpleQueue
-    )  # its stdout's answers (EMU_BALL, EMU_DISTURB: dict), in order
+    )  # its stdout's answers (EMU_ANSWER: dict), in order
     lock: threading.Lock = field(default_factory=threading.Lock)  # one asked command and its answer at a time
     world: dict | None = (
         None  # its latest EMU_WORLD (host/emu/worldwire.py: the ball, the load, the disturbances); None: none yet
@@ -59,14 +59,16 @@ class EmuProcess:
             kind, _, body = line.partition(" ")
             if kind == "EMU_WORLD":
                 self.world = json.loads(body)
-            elif kind in ("EMU_BALL", "EMU_DISTURB"):
+            elif kind == "EMU_ANSWER":
                 self.replies.put(json.loads(body))
 
     def ask(self, line: str) -> dict:
-        """A command whose answer is one line on stdout (its serving loop applies it within one pass); ValueError: refused.
+        """A line for the emulator's stdin and its answer, one line on stdout (its serving loop applies it within one pass); ValueError: refused.
         RuntimeError: the emulator did not answer (gone)."""
+        assert self.proc.stdin is not None
         with self.lock:
-            self.command(line)
+            self.proc.stdin.write(line + "\n")
+            self.proc.stdin.flush()
             try:
                 reply = self.replies.get(timeout=READY_TIMEOUT)
             except queue.Empty:
@@ -78,10 +80,8 @@ class EmuProcess:
         return reply
 
     def command(self, line: str) -> None:
-        """A line for the emulator's stdin (Emulator.command): a drive's fault, a reboot."""
-        assert self.proc.stdin is not None
-        self.proc.stdin.write(line + "\n")
-        self.proc.stdin.flush()
+        """A drive's fault, a reboot (Emulator.command), done when this returns: what the host sends the board next cannot pass it on the way."""
+        self.ask(line)
 
     def ball(self, act: str, **msg) -> dict | None:
         """The world's hand (host/contract/verbtable.py BALL_ACTIONS, or `preview`; msg as the page's): what a drop or throw let go or a preview
