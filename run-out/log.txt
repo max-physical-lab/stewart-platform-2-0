@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+mutant 2: killed rc=1
+nd it again in a moment'}
+E       assert (False)
+
+tests/test_recalibrate.py:658: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T19:58:05.569+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: script: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_through_the_hub_the_level_step_stores_the_level
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_silent_imu_ends_ok_with_the_level_unmeasured
+2 failed, 1 passed, 49 deselected in 143.26s (0:02:23)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
