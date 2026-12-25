@@ -547,3 +547,11 @@ rc-f-realemu cmd records rc-f-realemu sh tools/test-one.sh tests/test_real_emu.p
 rc-f-jobs cmd records rc-f-jobs sh tools/test-one.sh tests/test_move_jobs.py tests/test_power_verb.py tests/test_release_patience.py tests/test_client_digest.py
 rc-f-slip cmd records rc-f-slip sh tools/test-one.sh tests/test_slipguard.py tests/test_rotation_alarm.py tests/test_zerocheck.py
 rc-f-rt cmd records rc-f-rt sh tools/test-one.sh tests/test_rtclient_origin_row.py tests/test_agentbench_emu.py
+ss7l1 cmd sharp-stop ss-lint npm run lint
+ss7t1 cmd sharp-stop ss-rule3 sh tools/test-one.sh tests/test_stop_rule.py
+ss7t2 cmd sharp-stop ss-epoch sh tools/test-one.sh tests/test_real_stop_epoch.py
+ss7t3 cmd sharp-stop ss-modes sh tools/test-one.sh tests/test_real_stop_modes.py
+ss7t4 cmd sharp-stop ss-admcom sh tools/test-one.sh tests/test_stop_admission_commit.py
+ss7t5 cmd sharp-stop ss-zerocon sh tools/test-one.sh tests/test_stop_zero_consistency.py
+ss7t6 cmd sharp-stop ss-drive sh tools/test-one.sh tests/test_real_drive_guard.py
+ss7t7 cmd sharp-stop ss-turn sh tools/test-one.sh tests/test_turn_apply.py
