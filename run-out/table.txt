@@ -1,0 +1,87 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+before      Traceback (most recent call last):
+before        File "/tmp/v-before-g06hof21/lab/rev/cases.py", line 61, in <module>
+before          for n in want: case(n, globals()[n])
+before                         ~~~~^^^^^^^^^^^^^^^^^
+before        File "/tmp/v-before-g06hof21/lab/rev/cases.py", line 12, in case
+before          rows.append((b, *f(b, i)))
+before                           ~^^^^^^
+before        File "/tmp/v-before-g06hof21/lab/rev/cases.py", line 16, in hand
+before          r = Run(b, i, at=(60.0, 0.0)); r.held = lambda t: t < 3.0; r.run(8.0); q = r.a(); return r.rails, max(0, -q[q[:,0] > 3, 1].min())
+before        File "/tmp/v-before-g06hof21/lab/rev/loop.py", line 30, in __init__
+before          s.law = law(); s.kn = s.law.k; s.k, s.r, s.P, s.waves = BALLS[ball]
+before                  ~~~^^
+before        File "/tmp/v-before-g06hof21/lab/rev/loop.py", line 23, in law
+before          p = Plant("tennis"); _plant = p, CrankIK(p.rig)
+before        File "/tmp/v-before-g06hof21/plant/plant.py", line 111, in __init__
+before          rig_cad = rig_of(xml.parent)
+before        File "/tmp/v-before-g06hof21/core/rig.py", line 22, in rig_of
+before          return json.loads(rig_bytes(None if assets is None else assets / "rig.json"))
+before                            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+before        File "/tmp/v-before-g06hof21/core/rig.py", line 17, in rig_bytes
+before          return (paths.rig_json() if path is None else path).read_bytes()
+before                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+before        File "/usr/local/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+before          with self.open(mode='rb') as f:
+before               ~~~~~~~~~^^^^^^^^^^^
+before        File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+before          return io.open(self, mode, buffering, encoding, errors, newline)
+before                 ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+before      FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-before-g06hof21/web/assets/rig.json'
+before      Traceback (most recent call last):
+before        File "/tmp/v-before-g06hof21/lab/rev/round2.py", line 16, in <module>
+before          for a, b in ((12, 0), (16, 0), (20, 0), (40, 0), (0, 80), (60, 85), (70, 90), (-70, 90)): table(f"laid at {a}, target {b} mm", move(a, b))
+before                                                                                                    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+before        File "/tmp/v-before-g06hof21/lab/rev/round2.py", line 5, in table
+before          rows = [(b, *f(b, i)) for i, b in enumerate(c.BALL)]
+before                       ~^^^^^^
+before        File "/tmp/v-before-g06hof21/lab/rev/round2.py", line 12, in f
+before          r = Run(ball, i, at=(a, 0.0), lean=lean); r.law.set_target([b, 0]); r.run(secs); q = r.a(); e = q[q[:,0] > secs - 0.5]; s = 1 if b >= a else -1
+before        File "/tmp/v-before-g06hof21/lab/rev/loop.py", line 30, in __init__
+before          s.law = law(); s.kn = s.law.k; s.k, s.r, s.P, s.waves = BALLS[ball]
+before                  ~~~^^
+before        File "/tmp/v-before-g06hof21/lab/rev/loop.py", line 23, in law
+before          p = Plant("tennis"); _plant = p, CrankIK(p.rig)
+before        File "/tmp/v-before-g06hof21/plant/plant.py", line 111, in __init__
+before          rig_cad = rig_of(xml.parent)
+before        File "/tmp/v-before-g06hof21/core/rig.py", line 22, in rig_of
+before          return json.loads(rig_bytes(None if assets is None else assets / "rig.json"))
+before                            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+before        File "/tmp/v-before-g06hof21/core/rig.py", line 17, in rig_bytes
+before          return (paths.rig_json() if path is None else path).read_bytes()
+before                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+before        File "/usr/local/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+before          with self.open(mode='rb') as f:
+before               ~~~~~~~~~^^^^^^^^^^^
+before        File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+before          return io.open(self, mode, buffering, encoding, errors, newline)
+before                 ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+before      FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-before-g06hof21/web/assets/rig.json'
+before      Traceback (most recent call last):
+before        File "/tmp/v-before-g06hof21/lab/rev/past.py", line 4, in <module>
+before          l = law(); print("omega %.0f 1/s, w_cap %.0f, a_cap %.0f, 2/omega %.4f s" % (l.omega, l.w_cap, l.a_cap, 2 / l.omega))
+before        File "/tmp/v-before-g06hof21/lab/rev/loop.py", line 23, in law
+before          p = Plant("tennis"); _plant = p, CrankIK(p.rig)
+before        File "/tmp/v-before-g06hof21/plant/plant.py", line 111, in __init__
+before          rig_cad = rig_of(xml.parent)
+before        File "/tmp/v-before-g06hof21/core/rig.py", line 22, in rig_of
+before          return json.loads(rig_bytes(None if assets is None else assets / "rig.json"))
+before                            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+before        File "/tmp/v-before-g06hof21/core/rig.py", line 17, in rig_bytes
+before          return (paths.rig_json() if path is None else path).read_bytes()
+before                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+before        File "/usr/local/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+before          with self.open(mode='rb') as f:
+before               ~~~~~~~~~^^^^^^^^^^^
+before        File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+before          return io.open(self, mode, buffering, encoding, errors, newline)
+before                 ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+before      FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-before-g06hof21/web/assets/rig.json'
+before      hold           tennis  0.5 new  n  6 runs with a hit  0 (0) out  0 never back  0 back 1.2/1.6 rmax 60/60 rest 3.1/8.2/9 swing 0.00/0.0 | level off: before 0.36/0.6, at 1.59/2.1, most 1.59/2.1, end 1.12/1.2 | tilt at 12.7/13.6 | pull most 736/908 drag 105>107 gain -0.13>-0.09
+before      hold           tennis  1.5 new  n  6 runs with a hit  0 (0) out  0 never back  0 back 1.2/1.4 rmax 60/60 rest 2.8/7.3/8 swing 0.00/0.0 | level off: before 0.70/0.8, at 1.70/2.2, most 1.71/2.2, end 1.21/1.5 | tilt at 12.5/13.2 | pull most 858/970 drag 88>92 gain -0.14>-0.10
+before      hold           golf    0.5 new  n  6 runs with a hit  0 (0) out  0 never back  0 back 1.1/1.1 rmax 60/60 rest 1.4/2.3/3 swing 1.03/1.8 | level off: before 0.23/0.3, at 1.77/2.1, most 1.77/2.1, end 0.99/1.2 | tilt at 12.5/13.0 | pull most 907/941 drag 65>62 gain -0.27>-0.23
+before      hold           golf    1.5 new  n  6 runs with a hit  0 (0) out  0 never back  0 back 1.1/1.1 rmax 60/60 rest 2.6/3.8/5 swing 1.42/2.0 | level off: before 0.72/0.8, at 1.70/2.4, most 1.70/2.4, end 1.05/1.5 | tilt at 12.0/13.0 | pull most 913/962 drag 64>64 gain -0.28>-0.24
+before      handend        tennis  0.5 new  n  6 runs with a hit  0 (0) out  0 never back  3 back 1.2/2.2 rmax 60/60 rest 9.4/12.1/12 swing 0.00/0.0 | level off: before 0.36/0.6, at 1.59/2.1, most 1.59/2.1, end 1.20/1.5 | tilt at 12.7/13.6 | pull most 736/908 drag 105>110 gain -0.13>-0.11
+before      handend        tennis  1.5 new  n  6 runs with a hit  0 (0) out  0 never back  3 back 0.4/0.8 rmax 60/60 rest 8.9/16.6/17 swing 0.00/0.0 | level off: before 0.70/0.8, at 1.70/2.2, most 1.72/2.2, end 1.40/1.7 | tilt at 12.4/13.2 | pull most 858/970 drag 88>91 gain -0.14>-0.14
+before      handend        golf    0.5 new  n  6 runs with a hit  6 (8) out  6 never back  6 back nan/nan rmax 60/60 rest 38.9/122.0/122 swing 1.01/1.9 | level off: before 0.23/0.3, at 1.77/2.1, most 1.77/2.1, end 0.46/0.6 | tilt at 12.4/13.0 | pull most 907/941 drag 65>61 gain -0.27>-0.29
+before      handend        golf    1.5 new  n  6 runs with a hit  6 (8) out  6 never back  6 back nan/nan rmax 60/60 rest 66.4/122.0/122 swing 0.09/1.4 | level off: before 0.72/0.8, at 1.70/2.4, most 1.70/2.4, end 0.59/0.8 | tilt at 12.0/13.0 | pull most 913/962 drag 64>66 gain -0.28>-0.29
