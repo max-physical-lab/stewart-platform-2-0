@@ -1,0 +1,512 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-3e5e15",
+ "commit": "d379e5774e1dc800e859f3a63352842e69d9ff8b",
+ "ended": 1798235523,
+ "parts": [
+  {
+   "all": "ca36605d5e340644",
+   "file": "tests/test_rezero.py",
+   "peak": 553,
+   "rc": 0,
+   "red": [],
+   "s": 25.5,
+   "shared": {
+    "_shared": 1.86
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_rezero.py::test_a_commit_that_landed_before_its_history_index_failed_is_not_undone": [
+     0.76,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_a_failed_commit_rolls_the_origin_back": [
+     0.76,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_a_keeper_seed_failure_after_the_publish_does_not_unwrite_the_commit": [
+     0.46,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_a_revert_whose_file_write_fails_keeps_memory_on_the_g474_frame": [
+     0.51,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_a_rollback_whose_answer_was_lost_leaves_the_journal_open": [
+     1.13,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_a_stale_reading_past_the_old_sleep_is_not_judged[fault]": [
+     0.64,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_a_stale_reading_past_the_old_sleep_is_not_judged[settled]": [
+     0.64,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile[False]": [
+     0.43,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile[True]": [
+     0.49,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_an_unreadable_file_after_a_failed_commit_holds_the_machine_and_moves_nothing": [
+     0.76,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_conflict_before_origin_moves_nothing": [
+     0.72,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_failed_rezero_rolls_back_origin": [
+     1.46,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_keep_fraction_changes_only_the_whole_turn_and_keeps_the_calibrated_zero": [
+     0.0
+    ],
+    "tests/test_rezero.py::test_no_fresh_reading_in_time_undoes_the_origin_and_never_judges_the_stale_one[fault]": [
+     0.99,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_no_fresh_reading_in_time_undoes_the_origin_and_never_judges_the_stale_one[settled]": [
+     0.98,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_plan_takes_the_nearest_whole_turn_and_leaves_the_least_zero": [
+     0.0
+    ],
+    "tests/test_rezero.py::test_rezero_on_an_absent_file_bootstraps_it": [
+     0.45,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration": [
+     4.43,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_still_refuses_a_leg_that_never_settles_and_one_with_no_angle": [
+     0.24
+    ],
+    "tests/test_rezero.py::test_still_waits_for_a_leg_still_settling_then_takes_it_at_rest": [
+     0.01
+    ],
+    "tests/test_rezero.py::test_the_host_follows_a_zero_that_a_slip_apply_writes_after_an_injection": [
+     2.29,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_the_host_follows_a_zero_written_while_a_probe_left_the_trim_frozen": [
+     1.46,
+     "_shared"
+    ],
+    "tests/test_rezero.py::test_writes_per_round_two_for_a_clean_round_and_one_more_for_each_retry": [
+     1.17,
+     "_shared"
+    ]
+   }
+  },
+  {
+   "all": "7fd61007ee5ad10b",
+   "file": "tests/test_balance_evals.py",
+   "peak": 839,
+   "rc": 0,
+   "red": [],
+   "s": 18.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_evals.py::test_a_run_counts_the_rail_by_where_the_ball_is_on_the_plate_in_the_frames_that_saw_it": [
+     0.01
+    ],
+    "tests/test_balance_evals.py::test_a_served_trials_sway_is_the_held_balls_and_not_of_the_ball_being_put_down[an older tape]": [
+     0.01
+    ],
+    "tests/test_balance_evals.py::test_a_served_trials_sway_is_the_held_balls_and_not_of_the_ball_being_put_down[put down]": [
+     0.0
+    ],
+    "tests/test_balance_evals.py::test_again_tells_the_target_once_more_while_the_plate_stops_the_flicked_ball": [
+     13.25
+    ]
+   }
+  },
+  {
+   "all": "afd3a893696c1b54",
+   "file": "tests/test_gyro_alarm_emu.py",
+   "peak": 604,
+   "rc": 0,
+   "red": [],
+   "s": 51.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_gyro_alarm_emu.py::test_a_driven_hold_and_a_driven_move_with_a_turn_do_not_trip_the_gyro_alarm": [
+     24.28
+    ],
+    "tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking": [
+     15.65
+    ],
+    "tests/test_gyro_alarm_emu.py::test_with_no_esp_the_daemons_asks_write_no_row_in_the_hubs_log": [
+     9.09
+    ]
+   }
+  },
+  {
+   "all": "dfda5a6a6532489d",
+   "file": "tests/test_rtrun_host_died.py",
+   "part": true,
+   "peak": 599,
+   "rc": 0,
+   "red": [],
+   "s": 54.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtrun_host_died.py::test_a_dead_daemon_logs_host_died_and_a_stop_failed_row_for_the_stop_it_cannot_take": [
+     11.94
+    ],
+    "tests/test_rtrun_host_died.py::test_a_failed_link_reader_logs_host_died_and_stops_the_drives": [
+     12.65
+    ],
+    "tests/test_rtrun_host_died.py::test_a_guard_trip_is_the_trip_s_fault_state_not_a_host_death": [
+     15.18
+    ],
+    "tests/test_rtrun_host_died.py::test_an_rt_error_in_the_sync_loop_logs_host_died_and_stops_the_drives": [
+     12.46
+    ]
+   }
+  },
+  {
+   "all": "4cc10a82fb7a2871",
+   "file": "tests/test_sim_restart_enable_emu.py",
+   "part": true,
+   "peak": 846,
+   "rc": 0,
+   "red": [],
+   "s": 55.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_restart_enable_emu.py::test_brand_new_state_dir_allows_the_first_enable_without_a_landing": [
+     18.25
+    ],
+    "tests/test_sim_restart_enable_emu.py::test_sim_restart_with_a_stale_whole_turn_reference_allows_the_first_enable": [
+     34.42
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 317,
+   "rc": 0,
+   "red": [],
+   "s": 4.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_a_camera_that_does_not_see_the_plate_ends_it_before_anything_moves[camd is down-no_camera]": [
+     0.0
+    ],
+    "tests/test_recalibrate.py::test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal": [
+     0.02
+    ],
+    "tests/test_recalibrate.py::test_a_platform_that_never_settles_ends_no_power": [
+     1.02
+    ],
+    "tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[its hold ran out-as its last move is certified]": [
+     0.07
+    ]
+   }
+  },
+  {
+   "all": "75d4e5242781deb4",
+   "file": "tests/test_vision_stream_guard.py",
+   "peak": 239,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.38
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_vision_stream_guard.py::test_live_on_restarts_a_stream_whose_thread_has_ended": [
+     0.22,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vision_stream_guard.py::test_start_replaces_a_dead_stream_thread": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vision_stream_guard.py::test_the_stream_thread_survives_a_failing_row_and_keeps_reading": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "30cdf09226a6776c",
+   "file": "tests/test_brake_jump.py",
+   "peak": 346,
+   "rc": 0,
+   "red": [],
+   "s": 4.5,
+   "shared": {
+    "bound": 1.66
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_brake_jump.py::test_a_brake_takes_the_fastest_crank_of_the_last_two_ticks": [
+     0.0
+    ],
+    "tests/test_brake_jump.py::test_a_host_put_in_hold_at_a_pose_one_tick_away_is_held_there": [
+     0.01
+    ],
+    "tests/test_brake_jump.py::test_a_stop_at_a_moves_pace_brakes_within_its_bound": [
+     0.02,
+     "bound"
+    ],
+    "tests/test_brake_jump.py::test_ticks_close_in_time_at_a_moves_pace_brake_no_further_than_that_pace": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "7cdbb0a84a89f136",
+   "file": "tests/test_pathlimits.py",
+   "peak": 356,
+   "rc": 0,
+   "red": [],
+   "s": 5.1,
+   "shared": {
+    "bench": 2.5
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_pathlimits.py::test_a_lap_at_a_bound_uses_all_of_it_and_a_quicker_one_more": [
+     0.12,
+     "bench"
+    ],
+    "tests/test_pathlimits.py::test_our_own_bounds_end_a_circle_before_the_machine_does": [
+     0.11,
+     "bench"
+    ],
+    "tests/test_pathlimits.py::test_the_cone_ends_a_circle_where_its_acceleration_is_all_the_cone_gives": [
+     0.16,
+     "bench"
+    ],
+    "tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons": [
+     0.04
+    ],
+    "tests/test_pathlimits.py::test_the_tilt_rate_that_ends_a_circle_is_the_one_the_law_keeps_to_at_its_tilt": [
+     0.12,
+     "bench"
+    ]
+   }
+  },
+  {
+   "all": "1f0bd2ff81908375",
+   "file": "tests/test_session_calib_one_store.py",
+   "peak": 309,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_calib_one_store.py::test_the_link_log_names_each_rev_the_session_takes": [
+     0.04
+    ],
+    "tests/test_session_calib_one_store.py::test_the_sessions_calibration_is_the_machines": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "c93dd2f0f89be6d5",
+   "file": "tests/test_emu_usb_ring.py",
+   "peak": 173,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_usb_ring.py::test_a_busy_endpoint_holds_one_status_and_takes_every_reply": [
+     0.03
+    ],
+    "tests/test_emu_usb_ring.py::test_a_reply_the_ring_cannot_hold_is_the_firmwares_counted_loss": [
+     0.0
+    ],
+    "tests/test_emu_usb_ring.py::test_before_a_host_has_written_the_pty_gets_whole_frames_or_none": [
+     0.04
+    ]
+   }
+  },
+  {
+   "all": "6f1dafeb8cd5196c",
+   "file": "tests/test_emu_constants.py",
+   "peak": 174,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.29
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_constants.py::test_bittime_defaults_to_the_cans_bit_rate": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_constants.py::test_the_crude_plants_start_cranks_scale_with_the_ratio": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "781f142d24b54182",
+   "file": "tests/test_job_stop_reports.py",
+   "peak": 284,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_job_stop_reports.py::test_a_job_stop_then_the_stops_cancel_sends_one_report_not_two": [
+     0.2
+    ],
+    "tests/test_job_stop_reports.py::test_a_job_stop_verb_sends_exactly_one_job_stopped_with_its_fields": [
+     0.21
+    ],
+    "tests/test_job_stop_reports.py::test_an_e_stop_that_cancels_a_running_job_sends_its_report": [
+     0.0
+    ],
+    "tests/test_job_stop_reports.py::test_every_host_builds_its_stop_admission_with_the_same_collaborators": [
+     0.09
+    ]
+   }
+  },
+  {
+   "all": "bab9b3874baf39d3",
+   "file": "tests/control_kit_inputs.test.mjs",
+   "peak": 88,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_kit_inputs.test.mjs::1 the move speed is the kit slider: a 5 % grid from 5 to 100, its readout a percentage that follows the drag": [
+     0.01
+    ],
+    "tests/control_kit_inputs.test.mjs::2 Rest and the six sliders are locked with the reason as their title; unlocked, their own titles come back": [
+     0.01
+    ],
+    "tests/control_kit_inputs.test.mjs::3 Rest: toggling streaming while locked keeps the lock reason as the title; unlocked, the streaming-aware title shows": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "4f906a99438274d9",
+   "file": "tests/control_ghost_power_off.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_ghost_power_off.test.mjs::1 built with the first hello power off, the ghost is not shown until the power comes on": [
+     0.32
+    ]
+   }
+  },
+  {
+   "all": "d452d6701ff5a359",
+   "file": "tests/test_host_chatter.py",
+   "peak": 573,
+   "rc": 0,
+   "red": [],
+   "s": 21.8,
+   "shared": {
+    "rig_json": 0.26
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_host_chatter.py::test_the_budget_carries_the_live_timings_measured_chatter": [
+     16.35,
+     "rig_json"
+    ]
+   }
+  },
+  {
+   "all": "8c01fdd0e1657a4c",
+   "file": "tests/control_drives_meter.test.mjs",
+   "peak": 126,
+   "rc": 0,
+   "red": [],
+   "s": 6.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_drives_meter.test.mjs::1 before any frame: an empty fill and the dash in the value cell": [
+     0.01
+    ],
+    "tests/control_drives_meter.test.mjs::2 an unknown load (NaN, Infinity, -Infinity, null frame) is an empty fill and the dash, never NaN%": [
+     0
+    ],
+    "tests/control_drives_meter.test.mjs::3 a known load: its width and percent text; past the share the fill is the alarm tone, not the ones below": [
+     0
+    ],
+    "tests/control_drives_meter.test.mjs::4 the share is the kit tick: shown from the first frame, at torqueShare": [
+     0
+    ],
+    "tests/control_drives_meter.test.mjs::5 configure moves the tick to the new share, in every meter": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "252b5d8d612e9907",
+   "file": "tests/theme.test.mjs",
+   "peak": 80,
+   "rc": 0,
+   "red": [],
+   "s": 6.3,
+   "skipped": [],
+   "tests": {
+    "tests/theme.test.mjs::1 initTheme applies a stored pin that differs from the system": [
+     0
+    ],
+    "tests/theme.test.mjs::2 a stored pin equal to the system look is dropped: the page follows the system": [
+     0
+    ],
+    "tests/theme.test.mjs::3 no stored choice: no pin, the system look": [
+     0
+    ],
+    "tests/theme.test.mjs::4 setTheme pins a look that differs from the system and stores it; the system look clears the pin": [
+     0
+    ],
+    "tests/theme.test.mjs::5 a storage that throws never breaks the page: the look still applies for this page": [
+     0
+    ],
+    "tests/theme.test.mjs::6 the startup repaint sees the stored choice already applied": [
+     0
+    ],
+    "tests/theme.test.mjs::7 a choice made on the other page (same key, storage event) is applied and repaints": [
+     0
+    ],
+    "tests/theme.test.mjs::8 a change of the system look repaints the page": [
+     0
+    ],
+    "tests/theme.test.mjs::9 View \u25be Dark pins the look under the control key; another tab's storage event repaints the button": [
+     0.02
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
