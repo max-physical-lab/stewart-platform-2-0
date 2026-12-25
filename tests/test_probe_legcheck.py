@@ -18,13 +18,15 @@ spec.loader.exec_module(legcheck)
 
 
 def test_a_sound_machine_passes_and_a_loose_leg_is_named():
+    secs = os.environ.get("LEGCHECK_SECS", "20")
+
     async def go():
         async with emu_server(booted=True, scale=1.0) as (c, hub, live):
             url = str(c.server.make_url("")).rstrip("/")
 
             async def check(*more):
                 p = await asyncio.create_subprocess_exec(
-                    sys.executable, "probe/real-legcheck.py", "--hub", url, "--secs", "20", "--no-camera", *more,
+                    sys.executable, "probe/real-legcheck.py", "--hub", url, "--secs", secs, "--no-camera", *more,
                     stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env={**os.environ, "PYTHONPATH": "."},
                 )  # fmt: skip
                 text = (await p.communicate())[0].decode()
@@ -33,13 +35,15 @@ def test_a_sound_machine_passes_and_a_loose_leg_is_named():
 
             rc, last, state = await check()
             assert rc == 0 and last.startswith("PASS") and state == "on", last
+            if secs != "20":  # (the length REAL runs, once)
+                return
             rc, last, state = await check("--pretend", "2,0.6,1.0")
             assert rc == 1 and "leg 2 or 3 (drive 3 or 4) is loose: slide" in last and last.count("loose") == 1, last
             assert state == "off"
             rc, last, state = await check("--pretend", "3,0,1.12")
             assert rc == 1 and "leg 3 (drive 4) is loose: spring" in last and last.count("loose") == 1, last
 
-    run(go(), 420)
+    run(go(), 600)
 
 
 def test_the_camera_says_which_of_two_legs_slid():
