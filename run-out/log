@@ -1,0 +1,29 @@
+[EMU - rig=platform sha=ef0015391f32]
+[EMU - rig=platform sha=ef0015391f32]
+BALL 0 goal [6, -28] ok=True balance 10.9 verdict +19.31 reply +20.55 | +0: 0.70deg 3mm 0mm/s | +0.5: 0.70deg 3mm 0mm/s | +1: 0.70deg 3mm 0mm/s | +2: 0.70deg 3mm 0mm/s | +3: 0.70deg 3mm 0mm/s | +5: 0.70deg 3mm 0mm/s
+[EMU - rig=platform sha=ef0015391f32]
+BALL 1 goal [-12, -8] ok=True balance 10.3 verdict +14.02 reply +14.54 | +0: 0.57deg 15mm 0mm/s | +0.5: 0.57deg 15mm 0mm/s | +1: 0.57deg 15mm 0mm/s | +2: 0.57deg 15mm 0mm/s | +3: 0.57deg 15mm 0mm/s | +5: 0.57deg 15mm 0mm/s
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/ballend2.py", line 16, in <module>
+    hub.do(*c)
+    ~~~~~~^^^^
+  File "/home/user/stewart-platform-2-0/evals/agentbench/hub.py", line 61, in do
+    raise RuntimeError(f"{' '.join(args)}: {got.get('error')}")
+RuntimeError: wait ball_at_rest --timeout 20: {'code': 'timeout', 'message': "the ball was still moving (0.0 mm/s: 0.0 across, 0.0 up/down; at rest: under 1 and 5) after 20 s of wall clock (state.t runs at the machine's own pace, slower than wall time under load; it stands still while the world is paused); `--timeout S` waits longer"}
+BALL 2 goal [-20, 17] ok=True balance 9.1 verdict +14.89 reply +15.58 | +0: 0.49deg 45mm 48mm/s | +0.5: 0.49deg 66mm 56mm/s | +1: 0.50deg 106mm 82mm/s | +2: 0.49deg gone | +3: 0.49deg gone | +5: 0.49deg gone
+[EMU - rig=platform sha=ef0015391f32]
+[EMU - rig=platform sha=ef0015391f32]
+BALL 4 goal [-17, 2] ok=True balance 10.1 verdict +14.06 reply +14.81 | +0: 0.71deg 13mm 0mm/s | +0.5: 0.71deg 13mm 0mm/s | +1: 0.71deg 13mm 0mm/s | +2: 0.71deg 13mm 0mm/s | +3: 0.71deg 13mm 0mm/s | +5: 0.71deg 13mm 0mm/s
+BALL 5 goal [22, -16] ok=True balance 10.2 verdict +14.95 reply +16.13 | +0: 0.72deg 46mm 44mm/s | +0.5: 0.73deg 72mm 68mm/s | +1: 0.73deg 109mm 87mm/s | +2: 0.72deg gone | +3: 0.72deg gone | +5: 0.72deg gone
+[EMU - rig=platform sha=ef0015391f32]
+[EMU - rig=platform sha=ef0015391f32]
+BALL 7 goal [-10, -6] ok=True balance 9.8 verdict +14.17 reply +14.87 | +0: 1.32deg 20mm 0mm/s | +0.5: 1.32deg 20mm 0mm/s | +1: 1.32deg 20mm 0mm/s | +2: 1.32deg 20mm 0mm/s | +3: 1.32deg 20mm 0mm/s | +5: 1.32deg 20mm 0mm/s
+[EMU - rig=platform sha=ef0015391f32]
+BALL 6 goal [17, 15] ok=True balance 9.1 verdict +14.88 reply +15.46 | +0: 0.81deg 25mm 0mm/s | +0.5: 0.81deg 25mm 0mm/s | +1: 0.81deg 25mm 0mm/s | +2: 0.81deg 25mm 0mm/s | +3: 0.81deg 25mm 0mm/s | +5: 0.81deg 25mm 0mm/s
+[EMU - rig=platform sha=ef0015391f32]
+BALL 8 goal [25, -6] ok=True balance 11.5 verdict +14.27 reply +14.93 | +0: 1.02deg 23mm 0mm/s | +0.5: 1.02deg 23mm 0mm/s | +1: 1.02deg 23mm 0mm/s | +2: 1.02deg 23mm 0mm/s | +3: 1.02deg 23mm 0mm/s | +5: 1.02deg 23mm 0mm/s
+[EMU - rig=platform sha=ef0015391f32]
+BALL 9 goal [20, -4] ok=True balance 11.2 verdict +14.90 reply +15.84 | +0: 2.04deg 16mm 0mm/s | +0.5: 2.04deg 16mm 0mm/s | +1: 2.04deg 16mm 0mm/s | +2: 2.04deg 16mm 0mm/s | +3: 2.04deg 16mm 0mm/s | +5: 2.04deg 16mm 0mm/s
+[EMU - rig=platform sha=ef0015391f32]
+BALL 10 goal [9, -24] ok=True balance 11.5 verdict +14.94 reply +15.90 | +0: 2.08deg 19mm 0mm/s | +0.5: 2.08deg 19mm 0mm/s | +1: 2.08deg 19mm 0mm/s | +2: 2.08deg 19mm 0mm/s | +3: 2.08deg 19mm 0mm/s | +5: 2.08deg 19mm 0mm/s
+BALL 11 goal [11, 22] ok=True balance 12.2 verdict +17.44 reply +18.19 | +0: 0.96deg 10mm 59mm/s | +0.5: 0.96deg 10mm 42mm/s | +1: 0.96deg 9mm 21mm/s | +2: 0.96deg 10mm 1mm/s | +3: 0.96deg 9mm 0mm/s | +5: 0.96deg 9mm 0mm/s
