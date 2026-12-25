@@ -145,6 +145,18 @@ law20-hb cmd main law20-hb sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.ba
 law20-fa cmd main law20-fa sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 F7 F8 --truth tennis --seeds 0-9 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 law20-fb cmd main law20-fb sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 F7 F8 --truth tennis --seeds 10-19 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 tr-fix1 cmd cloud/tr-rs tr-fix1 BUDGET=200 sh review-scripts/trs/fix.sh
+tr-c0 cmd cloud/tr-rs tr-c0 sh review-scripts/trs/c.sh 0 12
+tr-c1 cmd cloud/tr-rs tr-c1 sh review-scripts/trs/c.sh 1 12
+tr-c2 cmd cloud/tr-rs tr-c2 sh review-scripts/trs/c.sh 2 12
+tr-c3 cmd cloud/tr-rs tr-c3 sh review-scripts/trs/c.sh 3 12
+tr-c4 cmd cloud/tr-rs tr-c4 sh review-scripts/trs/c.sh 4 12
+tr-c5 cmd cloud/tr-rs tr-c5 sh review-scripts/trs/c.sh 5 12
+tr-c6 cmd cloud/tr-rs tr-c6 sh review-scripts/trs/c.sh 6 12
+tr-c7 cmd cloud/tr-rs tr-c7 sh review-scripts/trs/c.sh 7 12
+tr-c8 cmd cloud/tr-rs tr-c8 sh review-scripts/trs/c.sh 8 12
+tr-c9 cmd cloud/tr-rs tr-c9 sh review-scripts/trs/c.sh 9 12
+tr-c10 cmd cloud/tr-rs tr-c10 sh review-scripts/trs/c.sh 10 12
+tr-c11 cmd cloud/tr-rs tr-c11 sh review-scripts/trs/c.sh 11 12
 sr-ckok3 cmd cloud/sr-check sr-ckok3 export OUT SP2_NO_JOBDESK='cloud session: no jobdesk' A=1; (uv run python lab/dc.py G3:0,H3:0,F3:0 tennis > $OUT/a.jsonl) 2> $OUT/a.log & (sleep 12; uv run python lab/dc.py G3:1,H3:1,F3:1 tennis > $OUT/b.jsonl) 2> $OUT/b.log; wait; tail -n 5 $OUT/a.log $OUT/b.log
 sr-ckok5 cmd cloud/sr-check sr-ckok5 export OUT SP2_NO_JOBDESK='cloud session: no jobdesk' A=1; (uv run python lab/dc.py G5:0,H5:0,F5:0 tennis > $OUT/a.jsonl) 2> $OUT/a.log & (sleep 12; uv run python lab/dc.py G4:0,H4:0,F4:0 tennis > $OUT/b.jsonl) 2> $OUT/b.log; wait; tail -n 5 $OUT/a.log $OUT/b.log
 sr-cklate3 cmd cloud/sr-check sr-cklate3 export OUT SP2_NO_JOBDESK='cloud session: no jobdesk' LAB_STAMP=0.03; (uv run python lab/dc.py G3:0,H3:0,F3:0 tennis > $OUT/a.jsonl) 2> $OUT/a.log & (sleep 12; uv run python lab/dc.py G3:1,H3:1,F3:1 tennis > $OUT/b.jsonl) 2> $OUT/b.log; wait; tail -n 5 $OUT/a.log $OUT/b.log
