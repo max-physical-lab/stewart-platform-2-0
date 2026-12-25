@@ -16,9 +16,11 @@ def ball_at(
     level: ArrayLike = (0.0, 0.0),
     seen: float = math.inf,
     fades: float = 0.0,
+    heavy: ArrayLike = (0.0, 0.0, 0.0),
+    radius: float = 20.0,
 ) -> dict[str, Any]:
     """A ball at `pos` going at `vel` (mm, mm/s), pulled by `pull` where it is on a plate with the `level` (mm/s²), last `seen` then (s; the default: now), and rolling out
-    of that pull at the rate `fades` (1/s)."""
+    of that pull at the rate `fades` (1/s); `heavy` its heavy side's pull (mm/s², plate frame) and `radius` (mm) the radius it turns with."""
     v = np.array(vel, float)
     p = np.array(pull, float)
     return {
@@ -27,6 +29,8 @@ def ball_at(
         "vel": v,
         "lies": lies,
         "pull": p,
+        "heavy": np.array(heavy, float),
+        "radius": radius,
         "drag": drag,
         "holds": drag > 0,
         "bias": p - drag * v / max(float(np.hypot(*v)), 1e-9),

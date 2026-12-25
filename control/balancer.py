@@ -35,7 +35,9 @@ sway going, whatever its frequency is. The
 feedforward has no part in that loop and does not go through x0: the plate leads the ball along its way as fast as the crank can.
 
 b is what will pull when the plate gets to answer, `_late` s from now, not what pulls now: a ball that rolls has left the bump it is on by then, and a
-tilt against that bump would only shake it. So the pull of the place fades toward the plate's level with the way rolled until then.
+tilt against that bump would only shake it. So the pull of the place fades toward the plate's level with the way rolled until then, while
+a heavy side's pull (control/estimator.py `heavy`) is turned with the way rolled until then, w = z×v/r, and forgotten over it as the
+filter forgets it (control/kfkernel.py HEAVY_RAD).
 Without a ball (none yet, or a lost one forgotten) the plate goes to where a ball put on it stays, by the `level` the last one showed, at up to
 `level` deg/s.
 
@@ -78,7 +80,7 @@ from scipy.linalg import solve_continuous_are
 
 from control.ctlkernel import tilt_pose
 from control.feasible import crank_limits
-from control.kfkernel import OFF_MM
+from control.kfkernel import HEAVY_RAD, OFF_MM
 from control.pointplan import PointPlan, RunUp, onward, plan, throw
 from control import balltests
 from control.reference import Path, check, smoothed
@@ -197,6 +199,24 @@ def _kept_up(way: PointPlan | RunUp | Path, tau: float, pos: NDArray[np.float64]
     at = way.at(tau)
     goes = _goes(at, pos)
     return at[0], goes * at[1], goes * goes * at[2]
+
+
+def bias_ahead(est: dict, late: float) -> NDArray[np.float64]:
+    """Pull less drag in mm/s² when the plate answers, after late seconds at this velocity."""
+    far = est["fades"] * late
+    faded = (1 + far) * math.exp(-far)
+    h = est["heavy"]
+    vx, vy = est["vel"]
+    speed = math.hypot(vx, vy)
+    if not speed:
+        return est["bias"]
+    angle = speed * late / est["radius"]
+    # Only the component along travel changes in the plane. At 200 mm/s, r=20 mm and 160 ms,
+    # the turn also loses 8% of its amplitude to phase uncertainty.
+    along = (vx * h[0] + vy * h[1]) / speed
+    change = (math.cos(angle) - 1) * along + math.sin(angle) * h[2]
+    turned = math.exp(-angle / HEAVY_RAD) * (h[:2] + (change / speed) * est["vel"])
+    return est["bias"] - (1 - faded) * (est["pull"] - est["level"] - h[:2]) + turned - h[:2]
 
 
 class Balancer:
@@ -428,7 +448,7 @@ class Balancer:
         """The tilt the law wants from an estimate (inside the cap's disk): the feedback, through its stage x0, and the feedforward."""
         self._way(t, est)
         r, rd, f0, f1, f2 = self._led(t, dt, est)
-        e, b, K = est["pos"] - r, self._bias(est), self.K
+        e, b, K = est["pos"] - r, bias_ahead(est, self._late), self.K
         assert K is not None  # (shaped: __call__)
         held, age = est["lies"], max(t - est["seen"], 0.0)
         if (self.way is None and self._stays(e, est)) or (held and age > BLIND_S):
@@ -471,11 +491,6 @@ class Balancer:
         at_once, self.held = held or self.held, held
         self.x0 = self.x0 + (1.0 if at_once else min(self.spec.calm * dt, 1.0)) * (u - self.x0)
         return self.x0
-
-    def _bias(self, est: dict) -> NDArray[np.float64]:
-        """b: what will pull the ball beside the tilt when the plate gets to answer (mm/s²; the module docstring)."""
-        far = est["fades"] * self._late
-        return est["bias"] - (1 - (1 + far) * math.exp(-far)) * (est["pull"] - est["level"])
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
         """The pose for this tick (the module docstring's two steps)."""

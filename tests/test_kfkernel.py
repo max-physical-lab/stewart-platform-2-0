@@ -18,14 +18,16 @@ LONG = 0.12  # s, a stalled tick
 
 
 def test_the_golden_inputs_are_the_filters_defaults():
-    """tests/kernel_inputs.py writes KFSpec's numbers out (it must not build a filter); a changed default moves them here, loudly."""
-    assert asdict(KFSpec()) == KF
+    """tests/kernel_inputs.py writes KFSpec's numbers out (it must not build a filter); a changed default moves them here, loudly.
+    radius_mm is no spec number (whoever makes a BallKF says it): the inputs carry the one they are run with."""
+    spec = asdict(KFSpec())
+    assert {k: KF[k] for k in spec} == spec
 
 
 @pytest.mark.parametrize("dt", [1 / 800, 0.03])
 def test_the_slopes_are_those_of_the_step(dt):
-    """By central differences. Two of them leave out what the memory of the pull's slope owes to the speed (_keeps): those are looked at at rest."""
-    m, speed_moves_the_slope = Mix(3), np.s_[[4, 5, 10, 11, 12], 2:4]
+    """By central differences, heavy side and all."""
+    m = Mix(3)
     for n in range(200):
         x, _ = kf_state(m)
         if n % 4 == 0:
@@ -40,8 +42,6 @@ def test_the_slopes_are_those_of_the_step(dt):
             kfkernel.ahead(down, *a, dt, S)
             D[:, j] = (up - down) / (2 * h)
         F = kfkernel.slopes(x, *a, dt, S)
-        if n % 4:
-            D[speed_moves_the_slope] = F[speed_moves_the_slope]
         assert np.allclose(F, D, rtol=1e-5, atol=1e-5), np.abs(F - D).max()
 
 
