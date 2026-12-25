@@ -1,0 +1,17 @@
+/tmp/c3bstate/tapes/c3bservo.tape.mcap
+/tmp/c3bstate/tapes/c3bservo.manifest.json
+/tmp/c3bstate/runs/c3bservo.json
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/ident/servo.py", line 287, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/ident/servo.py", line 279, in main
+    res = indirect(run, drive(rig, j)["ratio"], rig, candidate)
+  File "/home/user/stewart-platform-2-0/ident/servo.py", line 263, in indirect
+    raise NotConverged(
+    ...<3 lines>...
+    )
+NotConverged: indirect inference did not solve g = 0 within tol 0.001 in 10 simulations (best max|g| 0.00471). Raise the default `sims` in ident/servo.py (indirect), or check that the candidate world reproduces the measured run (#1388).

@@ -1,0 +1,96 @@
+== power enable
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[EMU - rig=platform sha=bc04cd6e306f]
+{"ok": true, "verb": "power enable", "state": {"t": 7.656, "state": "on", "power": "on", "mode": "idle", "pose": [0.001, 0.002, -0.271, 0.0, 0.001, -0.0], "gyro": "blind: window filling"}}
+rc=0
+== routines compile excite --params secs=7 --save excite
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[EMU - rig=platform sha=bc04cd6e306f]
+{"ok": true, "verb": "routines compile", "result": {"id": "a3aa4a6184d19e3bc060f4d6d55f82044110cc845a8b24287cfdde84ace7a164", "duration": 7.0, "peak": [0.0, 0.0, 0.9702, 0.4978, 0.609, 0.0], "check": {"bad": null}, "predicted": {"track_mm": {"max": 0.404, "rms": 0.183, "at_s": 5.03}, "segments": [{"n": 1, "s": [0.0, 7.0], "track_mm_max": 0.404}]}, "saved": "excite"}, "state": {"t": 33.114, "state": "on", "power": "on", "mode": "idle", "pose": [0.001, 0.001, -0.266, 0.0, 0.0, -0.001], "park": {"in_s": 570, "after_s": 600.0, "then": "after `after_s` s with the machine unused: moves to the park pose, then releases the drives"}, "gyro": "watching"}}
+rc=0
+== run excite --record c3bservo
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[EMU - rig=platform sha=bc04cd6e306f]
+{"name": "routine", "elapsed": -0.471, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 0.033, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 0.435, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 0.867, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 1.299, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 1.716, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 2.147, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 2.579, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 3.006, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 3.44, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 3.871, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 4.291, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 4.722, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 5.154, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 5.582, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 6.013, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 6.444, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 6.878, "T": 7.0, "label": "Routine excite"}
+{"ok": false, "verb": "run", "error": {"code": "failed", "message": "the run ended off its path by 2.5 mm, first 2.8 s in, not done: 6.996 s of its script are recorded"}, "result": {"counts": "no (14 of 5944 host ticks late (skipped ticks not measured), load1 2.26): 0.24 % of the host's ticks ran late or never (more than 0.2 %): the computer was loaded. Only the tracking numbers are in doubt (they may read high; the run's checks and `ok` are judged on their own): for usable numbers, run it again under another name", "done": "excite", "recorded": {"name": "c3bservo", "ended": "off its path by 2.5 mm, first 2.8 s in"}, "score": {"secs": 6.996, "track_mm": {"max": 0.304, "rms": 0.096, "at_s": 5.077}, "track_deg": {"max": 0.267, "rms": 0.111}, "read": {"age_ms": {"max": 14.1}, "oldest_legs": [3]}, "loop": {"valid": false}}}, "state": {"t": 42.816, "state": "on", "power": "on", "mode": "script", "pose": [-0.001, 0.0, 32.497, -0.0, -0.0, 0.0], "gyro": "watching"}}
+rc=1
+== cal status
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[EMU - rig=platform sha=bc04cd6e306f]
+{"ok": true, "verb": "cal status", "result": {"path": "/tmp/c3bstate/calibration.json", "rev": null, "legmap": null, "sign_keys": null, "zero": null, "zeros": null, "turns": null, "current_ma": null, "trim_pending": null, "pending": null, "imu": null, "missing": [{"part": "legmap", "made_by": "hand (docs/bringup.md \u00a71.2: which CAN address drives which leg, and which way; ident/wiring_motion.py proves it)"}, {"part": "sign", "made_by": "hand (docs/bringup.md \u00a71.2: which CAN address drives which leg, and which way; ident/wiring_motion.py proves it)"}, {"part": "turns", "made_by": "`cal recalibrate` from the camera (docs/bringup.md \u00a72; six 0 in a first file)"}, {"part": "zero", "made_by": "`cal recalibrate` from the camera (docs/bringup.md \u00a72; six 0 in a first file)"}], "blocks": [], "info": ["emu starts with no file (identity): the parts above are information, nothing is refused"], "current_live_ma": [3000, 3000, 3000, 3000, 3000, 3000], "applied_rev": null, "stale": false, "applies": null, "board": {"in_view": null, "corners": null, "need": 12, "age_s": null, "why": "the camera has made no detection (no camera, or not streaming)"}}, "state": {"t": 43.671, "state": "on", "power": "on", "mode": "script", "pose": [-0.001, 0.0, 32.497, -0.0, -0.0, 0.0], "park": {"in_s": 599, "after_s": 600.0, "then": "after `after_s` s with the machine unused: moves to the park pose, then releases the drives"}, "gyro": "watching"}}
+rc=0
+== verbs
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[EMU - rig=platform sha=bc04cd6e306f]
+{
+ "state": {
+  "t": 44.648,
+  "state": "on",
+  "power": "on",
+  "mode": "script",
+  "busy": false,
+  "pose": [
+   -0.001,
+   0.0,
+   32.497,
+   -0.0,
+   -0.0,
+   0.0
+  ],
+  "driver": null,
+  "home": [
+   0.0,
+   0.0,
+   32.5,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "level": [
+   0.0,
+   0.0
+  ],
+  "motor": "on",
+  "fault": null,
+  "next": [],
+  "park": {
+   "in_s": 598,
+   "after_s": 600.0,
+   "then": "after `after_s` s with the machine unused: moves to the park pose, then releases the drives"
+  },
+  "gyro": "watching"
+ },
+ "everyday": [
+  "mode balance --secs S [--at X,Y] [--record ID]  (a timed trial, the ball on the plate first: `sense` says; mode idle stops it)",
+  "move --target x,y,z,roll,pitch,yaw|home [--speed S] [--dry]  (moves unless --dry; an absolute pose, home's z included)",
+  "run NAME [--record ID]  (a saved routine: the plate goes home first; the reply is its score)",
+  "routines compile GEN --params JSON|FILE|k=v [--tol MM] [--save NAME]  (predicts the tracking error per segment; `--help`: GEN)",
+  "routines save NAME --compiled ID",
+  "sim place xy=X,Y  (put the emulated ball there)"
+ ],
+ "moves or powers": "power enable, release, clear, inject, reboot LEG, motor on|off|ask; target X Y; stream; park; script pause, resume; camd record NAME, stop, profile board|ball",
+ "stops (no lease needed)": "power stop; stop-script; cal job-stop",
+ "reads": "readiness; sense; job; routines get NAME, list; runs list, frames NAME, get NAME, tape NAME; esp lines; robot; deploy; hubs; latency; geom inspect, report, joint; place; simulate; status; watch; wait on|off|stopped|fault|ball_at_rest|idle; frame; hello; verbs",
+ "simulated world": "sim pause, timescale, preview, drop, throw, flick, push, remove, reset, kind NAME, disturb, stream",
+ "recordings, routines, devices": "claim; ladder; rec start, end, auto; routines delete NAME; runs delete NAME; fw log, settle; esp send TEXT, hold, release, flash FILE; fan set LEVEL, get; light set LEVEL, get",
+ "calibration": "reads: cal status, cal history, cal diff A B; the rest: `cal --help`",
+ "note": "`<command> --help`: its flags and meaning (`--full`: all of it). A command claims by itself; its reply says the state after. zsh does not split a variable into words: keep this client in a function, `h() { uv run python -m host.client --hub HUB \"$@\"; }`, not in `H=\"...\"; $H`"
+}
+rc=0

@@ -1,0 +1,3 @@
+/tmp/c3bstate/tapes/c3bservo.tape.mcap
+/tmp/c3bstate/tapes/c3bservo.manifest.json
+/tmp/c3bstate/runs/c3bservo.json
