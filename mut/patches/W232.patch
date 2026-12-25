@@ -1,0 +1,11 @@
+--- a/host/safety/lastpose.py
++++ b/host/safety/lastpose.py
+@@ -415,7 +415,7 @@
+         """The reads and the frame they are counted in, sampled together, and the write they allow: (q, now, why, frame, rest), or None.
+         `why` names a write the pacing does not hold back ('stop', 'rest', 'flush'); None: a periodic one."""
+         m = self.machine
+-        if self.paused:  # no pass writes now; the power watch still runs where the state is
++        if False:  # no pass writes now; the power watch still runs where the state is
+             self._alarm_seen(None)
+             self._watch_paused()
+             return None

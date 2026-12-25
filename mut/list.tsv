@@ -1,0 +1,294 @@
+S01	host/served/stopadmission.py	e2430ef039f8ffcd	a Stop does not advance the Stop count
+S02	host/served/stopadmission.py	84b3ef04acaddc2c	the Stop count advances when the Stop runs, not when it is admitted
+S03	host/served/stopadmission.py	4d6de7ccf108bbf4	a queued command's count is read when it is taken off the queue, not when it was admitted
+S04	host/served/stopadmission.py	3c3c4a8c6bdce8dc	the handler reads the count now, not the one its command was admitted under
+S05	host/served/stopadmission.py	4ea51aa847b5dddc	the check never refuses
+S07	host/served/stopadmission.py	f832b49b4742d637	came_since never sees a Stop
+S08	host/served/stopadmission.py	4475a9081ec7b7ff	commit writes without the check
+S09	host/served/stopadmission.py	0a61cc9bfb479cce	commit checks before it waits for the runner's lock
+S10	host/served/stopadmission.py	518c331a3d0a1886	commit checks after the write
+S11	host/served/stopadmission.py	f088e5afd3c2c621	the check before a durable write is gone
+S12	host/served/stopadmission.py	39ecb8e843e26e36	Follow turned on by a command older than the Stop
+S13	host/served/stopadmission.py	74c3360ecbc04082	a drive is admitted while a Stop is still being applied
+S14	host/served/stopadmission.py	65550904e0ec41fe	a trim checks only the freeze, not the count
+S15	host/served/stopadmission.py	a1849c91830fd4aa	a trim goes through while a Stop's freeze stands
+S16	host/served/stopadmission.py	d42739e6fc662225	Follow goes on while a Stop's freeze stands
+S17	host/served/stopadmission.py	3fb7081a5a597e2f	a Stop whose Follow close raises does not advance the count
+S18	host/served/stopadmission.py	9dfced13c7cb3a87	a Stop leaves Follow on
+S19	host/served/stopadmission.py	d8b607e08fa08e20	a Stop does not freeze the trim
+S20	host/served/reallive.py	24a702dd7faa1f08	the queue runs a command a Stop came after
+S21	host/served/reallive.py	2b88f52b4b1a2e96	#198: the queue compares with the count read just before the get, not the command's
+S22	host/served/reallive.py	9bffbddc425f3a25	the command's count is not handed to its handler
+S24	host/served/reallive.py	4737e5bfb632616f	an install does not look at the count
+S25	host/served/reallive.py	ef154cfe850d9281	an install goes on though its start was cancelled
+S26	host/served/reallive.py	a2decc12c49c8313	a move's, script's or stream's checks are made before the runner's lock, not under it
+S27	host/served/reallive.py	a8d818cac427238f	the Stop is not said again after a power action that was on its way out
+S30	host/session/powerverb.py	f456afb55aec47e0	Enable, Clear and Reboot do not look at the count
+S31	host/session/powerverb.py	2bacb2c11c8ef6c5	Enable checks the count before its slow reads
+S32	host/session/powerverb.py	300a7edc6bdaca8c	Enable checks the count before it waits for the runner's lock
+S33	host/session/powerverb.py	de47e1951026c3a0	a Stop that came during the Enable's write is not answered
+S34	host/session/powerverb.py	14c837591ebcaba6	power reads the count when it runs
+S35	host/session/powerverb.py	0b8ce4ebfc2cc6e8	Reboot is sent without the count's check
+S36	host/session/powerverb.py	26cf7597bdebff38	Clear is sent without the count's check
+S37	host/session/powerverb.py	4fe91785ef88c098	a Stop whose hold is handed to a thread is over before that hold is applied
+S40	host/session/streamverb.py	0724d33c81fde2f8	a stream's next target does not look at the count
+S42	host/session/streamverb.py	9143e6f8f00ad39d	a stream's start does not hand its count to the install
+S43	host/served/realmodes.py	a3bf1608354e945f	a trial's install does not look at the count
+S44	host/served/realmodes.py	28bce5888acbabf2	a trial is registered though a Stop came since its install's check
+S46	host/served/realmodes.py	3d32e8eda4164721	a trial's checks are made before the runner's lock, not under it
+S47	host/served/realscripts.py	3a2ee33157647747	a script's start does not hand its count to the install
+S48	host/served/realscripts.py	f2c2ad811b49ef79	stopScript does not cancel the start under way
+S49	host/served/realscripts.py	335216c34c91f1a9	#135: stopScript reads what drives without the lock an install holds
+S51	host/served/realmove.py	932e192845bb4ce4	a move does not hand its count to the install
+S52	host/served/realmove.py	336c99cc47b95bdb	a job's move (idle park, Calibrate) forgets the count the job was started under
+S53	host/served/realpark.py	88409877025dc47c	the idle park's count is dropped on the way to its move
+S54	host/served/realpark.py	aa3f8954772b61db	a park's release does not look at the count
+S55	host/served/realpark.py	6856131447cfec42	a park's release reads the count after its slow reads
+S56	host/served/realpark.py	9c68d0b2143ba36d	a park that a Stop replaced still ends with its release
+S57	host/served/idlepark.py	6934bda42084531b	the idle park takes the count when its thread runs, not when it was decided
+S58	host/served/idlepark.py	0bd1c878b2c7550c	the machine parks by itself after a Stop
+S59	host/served/idlepark.py	556336bcaf509134	an idle park refused by a Stop is tried again
+S60	host/calrun/calcurrent.py	e989388f68bf2087	#262: a voided current reaches the file before it is refused
+S61	host/calrun/calcurrent.py	93a3fafec822cb5e	a current is sent to the drives without the check
+S62	host/calrun/calcurrent.py	27ef8b55670185b6	a voided current stays in the file
+S63	host/calrun/calcurrent.py	a0d4161b350105b7	a trial current is sent without the check
+S64	host/calrun/calhandlers.py	d06a50391e40ed8f	#197: the current verb hands on no count
+S65	host/calrun/calwrites.py	58775d42f4c96cbe	#197: restore writes without the check
+S66	host/calrun/caltrim.py	9d613aa55c5fb42b	a trim does not look at the count
+S67	host/calrun/caltrim.py	52063aba089160d9	a trim does not look at the freeze
+S68	host/calrun/rezero.py	621f71870a1a8d8a	a re-zero starts though a Stop came
+S69	host/calrun/rezero.py	f55df74d4004368c	a re-zero opens its journal though a Stop came
+S70	host/calrun/rezero.py	2aaeb26f1adc637e	a re-zero relabels the drives though a Stop came
+S71	host/calrun/rezero.py	9630c7eaa392567d	a re-zero is published though a Stop came
+S72	host/calrun/rezero.py	0da61380f66e5458	a voided re-zero stays in the file and the drives
+S73	host/camera/visionzero.py	32d10c8f9265add9	#195: the camera job does not see a Stop between its stills
+S74	host/camera/visionzero.py	cf8488fd8eaa1a0b	the camera job's write carries no count
+S76	host/calrun/calhandlers.py	1af8da21b9166635	vision apply hands on no count
+S77	host/calrun/calhandlers.py	e42d35e2ea71c44b	vision check reads the count when it runs
+S78	host/calrun/zerocheck.py	658020afd7bbfa1c	the zero check's write carries no count
+S79	host/camera/visioncal.py	749c25f45fe70857	the zero check writes under the last job's count
+S80	host/camera/visiontrim.py	499b41526d8cb128	Follow's batch takes the count at its last row, not its first
+S81	host/camera/visiontrim.py	3c500cd6241cfb83	an estimate made before Follow was closed is still applied
+S82	host/calrun/calhandlers.py	255eecb8b36c078d	Calibrate reads the count when it runs
+S83	host/served/recalibrate.py	a7b196e9dae5297d	Calibrate goes on after a Stop
+S84	host/served/recalibrate.py	4451cfc5c0cc6478	Calibrate's Enable is under the count of now
+S85	host/served/recalibrate.py	1277b2c0bcff765d	Calibrate's move home is under the count of now
+S86	host/served/recalibrate.py	212fc6fab38d8b84	Calibrate's camera job carries no count
+S87	host/calrun/calrecord.py	99cf8880eee763c3	the H5 record's Enable is under the count of now
+S88	host/calrun/calhoming.py	f238fac971667bd7	the homing record is written though a Stop came
+S89	host/served/realrecord.py	a64c1b7d75c4dc13	a homing record begins though a Stop came
+S91	host/served/realturn.py	4af3ff8384825ea3	the hub's own camera job carries no count
+S92	host/cal/zerogate.py	34c6bee04891cf22	the gate's own zero check carries no count
+S97	host/served/stopadmission.py	cfac896e8f140f48	a Stop that joins a waiting one keeps its token: every drive is refused for good
+S98	host/served/stopadmission.py	e027802c8abf7e2f	a Stop does not end the calibration jobs under way
+S99	host/served/stopadmission.py	d0564fe0428db8c7	the daemon's sender does not know that a Stop is being applied
+N1	host/contract/verbtable.py,host/served/realcmd.py	1ff2b86bfcebba5c	a new command that moves reads the count when it runs
+N2	host/contract/verbtable.py,host/served/realcmd.py	f83914c44788d68f	a new command that energizes writes to the machine itself
+N3	host/contract/verbtable.py,host/served/realcmd.py	817db87ef463583e	a new command that writes the zeros goes past the one writer
+W01	host/safety/powerrules.py	80a65f70f6510098	Enable and Release while the cranks turn
+W02	host/safety/powerrules.py	75c4b5e19df03a04	a fault cannot be released while a crank swings (#953)
+W03	host/safety/powerrules.py	65a212194d015998	Enable goes on over a turn doubt or an open journal
+W04	host/safety/powerrules.py	9e845fe12994468b	Enable with a tripped drive
+W05	host/safety/powerrules.py	a630daee7ad51f6e	Enable resumes a fault whose drives were dropped
+W06	host/safety/powerrules.py	90a1a7b174122ede	Enable with the pose unknown
+W07	host/safety/powerrules.py	c8a340ade3a7d99c	Enable though a leg has no valid position
+W08	host/safety/powerrules.py	dd72a14ce3cf9418	a fault cannot be resumed (#953)
+W09	host/safety/powerrules.py	066cb18124cebab2	a machine whose legs all read cannot be enabled while the wait stands (23af6e64f)
+W10	host/safety/powerrules.py	d64ede39995fb329	Release is refused while the wait holds a leg (a96adf26f)
+W11	host/safety/powerrules.py	f575291238124e3a	a leg that does not answer is rebooted during the wait
+W12	host/safety/powerrules.py	4afec5fc0fb190fe	the page offers Enable and Clear that the hub then refuses (b92c80d77)
+W13	host/safety/powerrules.py	a020dfac2e3c5156	a supply that is off is said as a drive that does not answer
+W14	host/safety/powerrules.py	267e7fcbe15dc1b6	a supply switched off under enabled drives refuses their release
+W15	host/safety/powerrules.py	4cecc7fbf9b0fa58	Release is refused by the host over a doubtful link
+W16	host/safety/powerrules.py	860695e185328955	Release with the drives off already is an error
+W17	host/safety/powerrules.py	20933202b96b056f	a silent drive is rebooted: it changes nothing (#2026)
+W18	host/safety/powerrules.py	8cf02f43bec85250	Enable with the host's tick dead
+W19	host/safety/powerrules.py	851187078d767a54	Clear with nothing tripped
+W20	host/safety/powerrules.py	1a85a8aeca51699c	no motor power is said as a pose to recover by hand
+W21	host/safety/powerrules.py	61be936209c170b5	an emulator with a turn doubt while on is told no way out (928cd7a10)
+W22	host/safety/powerrules.py	28e268dce23cc896	the page does not name `power motor on` when the supply is off
+W23	host/safety/powerrules.py	a086ab567aba3ee5	reboot is offered with no leg to reboot
+W24	host/safety/powerrules.py	6c822b54d5579913	the state does not matter: Enable while on, Reboot while on
+W26	host/safety/powerview.py	deb87bd7b924802d	a leg read once counts as at rest (0e678aa45)
+W27	host/safety/powerview.py	e041fb22ad25ed48	a leg that never read makes the machine count as moving (c9a90a3b1)
+W28	host/safety/powerview.py	18d2e504dff228c4	the view does not carry the Enable hold
+W29	host/safety/powerview.py	32f062af1ae259c3	a leg with no angle counts as read
+W30	host/safety/powerview.py	fbfce060d01514a8	the view does not carry a lost link
+W31	host/session/basicmodes.py	51c038fa71516cdf	what a Stop or a guard ended is not told so (it reads as finished)
+W32	host/session/basicmodes.py	bb1bc8ddaaed3a9b	a trajectory is followed past its end
+W33	host/session/brake.py	c7ea54d5f0e195d6	a second Stop during the brake jumps to the target (6ee4612f4)
+W34	host/session/brake.py	1c4e0fc69d974dec	a Stop holds at once instead of braking
+W35	host/session/brake.py	674f34fcca2efa45	a Stop of a hold moves its target to where the plate is
+W36	host/served/realsession.py	54edec7e283c762b	Enable though the daemon's calibration answer is late (bad4cca62)
+W37	host/served/realsession.py	af876755d418ad40	power verbs do not see that the machine waits for its drives
+W38	host/served/realsession.py	dc16b53eaeaccfec	a motion starts while the machine waits for its drives
+W39	host/served/realsession.py	b91e75bf466222a5	#863: a start in the tick the drives came on is dropped silently
+W40	host/served/realsession.py	c728b2b8f04a4225	a motion starts with the pose unknown
+W41	host/served/realsession.py	9694acf8aa67abd6	a motion starts in a fault or while the drives come on
+W42	host/served/realsession.py	15cb6793b27e41ac	a way home is driven from the camera's pose
+W43	host/served/realsession.py	f9050b08a6d98124	#940: the hub closes without writing where the legs came to rest
+W44	host/served/realsession.py	b26fc7dc1675f63a	the hub closes without telling the drives to stop
+W45	host/served/realsession.py	f9a96d5a94b656a1	a close whose earlier step raised leaves the drives driving
+W46	host/served/realsession.py	d42e7d8a72f3cd5d	#1833: a start is certified from a setpoint still settling (17782a6b6)
+W47	host/served/realsession.py	6c165f8f52ea85f6	a cancelled start waits its whole time for the hold to rest
+W48	host/served/realsession.py	ca4bc8de545758d2	the ESP's sensor stream is not held while the drives are on (10a54efe9)
+W49	host/served/realsession.py	383e09c143691941	a guard trip does not put the turns in doubt (1894efe20)
+W50	host/served/realsession.py	4c67122b2f39c8a1	a calibration write leaves the whole turns proven
+W51	host/served/realsession.py	2be43657bf67340a	a Release leaves the motion installed: the next Enable goes on with it
+W52	host/served/realsession.py	19b7710f0c197322	a Release right after a Stop is refused as moving instead of asked again
+W53	host/served/realsession.py	83248aef7e971abc	#1500: the host does not say the drives are coming on
+W54	host/served/realsession.py	47a8ce204a073a4b	ticks from before the hold count as its rest
+W60	host/served/rtrun.py	2abc6c15d2efd07f	the host's loop dies and the drives are not told to stop
+W61	host/served/rtrun.py	0a222e4bc27f073b	a dying host's failed stop is not said (147cf993d)
+W62	host/served/rtrun.py	9a5f82bb8393b2d0	the host goes on with a dead reader (65b5c8016)
+W63	host/served/rtrun.py	6962bf93e0fa959d	one late answer of the daemon ends the host (bad4cca62)
+W64	host/served/rtrun.py	f3eccddd7579a51b	a refused motion is left installed, not told (a13136814)
+W65	host/served/rtrun.py	d6f7fff6944abaad	an unanswered trajectory counts as running (2efdfea03)
+W66	host/served/rtrun.py	e52c9a842e94286b	an unanswered trim freeze lets pose targets through (7534b91e9)
+W67	host/served/rtrun.py	19129790dc07ef13	a pose target sent over a Stop's freeze thaws it (6ceedf09d)
+W68	host/served/rtrun.py	815b67f2300140e3	a motion reaches the daemon while a Stop is being applied
+W69	host/served/rtrun.py	fd869ffceffc3053	a motion reaches the daemon on zeros it has not confirmed (bad4cca62)
+W70	host/served/rtrun.py	d422954c90b4b6bf	a Hold the daemon did not take is not told again (be3582b1d)
+W71	host/served/rtrun.py	2d4d8e733bd99082	the Hold after a Go is not told to the daemon (be3582b1d)
+W72	host/served/rtrun.py	4c38d691e7dbf4cf	a stream moves without ending the board's hold (SC3, #1199)
+W73	host/served/rtrun.py	1c8b90afe310ae04	every tick of a stream ends the board's hold (SC3)
+W74	host/served/rtrun.py	512db00ffeab942d	a motion is sent to drives that are not on
+W75	host/served/rtrun.py	0cae896c5e8f5920	one trip puts the turns in doubt again at every frame
+W76	host/served/rtrun.py	33143314d699bee7	a guard trip never reaches the keeper (1894efe20)
+W77	host/served/rtrun.py	8c71ff3063e9189b	a recovery move's permission is never renewed (9f270d2f6)
+W78	host/served/rtrun.py	be7b609db3eed4a5	a recovery move goes on though it is no longer installed
+W79	host/served/rtrun.py	7575a6299e206187	a trim once frozen never thaws in the host (f2c60f7c8)
+W80	host/served/rtrun.py	003e009ff420663c	the host does not see that the angles give no pose
+W81	host/served/rtrun.py	746c59de2570aca0	a recovery that was refused leaves the turns proven
+W82	host/served/rtrun.py	97bc31fba25e1430	a dropped motion is held at its command, not where the plate is
+W83	host/served/rtrun.py	2b8f16b94bdfdcee	Enable in the moment after a zero change, before the daemon has it
+W84	host/served/realhold.py	a1856859c80cd2e2	a guard trip does not end the motion in the host
+W85	host/served/realhold.py	b21b79d259cb024c	SC3: the host goes on commanding a board that holds after its silence
+W86	host/served/realhold.py	5997e004079bf40e	a new motion ends at once on the hold it is to end (SC3)
+W87	host/served/realhold.py	be2d93f27117615d	a run goes on in the host after the machine left `on` (9928f16e3)
+W88	host/served/realhold.py	2ffab777beb21d7a	a watchdog that raises holds nothing
+W89	host/served/realhold.py	5fb13cb7557e5d6b	a move the daemon dropped reads as arrived (462a73a9c)
+W90	host/served/realhold.py	f8d3393bdbc387a4	an old trajectory's end drops the new motion
+W91	host/served/realhold.py	cb8be345ea539e0f	a trial held by a dead camera never ends
+W92	host/served/realhold.py	65cc1117a6af9b31	a move whose page left is held mid-way: its speed falls to 0 in one tick (11-30)
+W93	host/served/realhold.py	a7cc32f4ea3f28fc	a stream whose commands are too old goes on
+W94	host/served/realhold.py	f894372a9c8f1701	a motion goes on for a page that no longer leads
+W95	host/served/realhold.py	3761568d9737fb2e	a move's end that cannot be read breaks the hold (b69030ce0)
+W96	host/served/realhold.py	ef9a63a87fa13964	a move that did not arrive is parked by the idle park
+W97	host/served/realhold.py	00b1de5b52ae53ed	a trial over a tilted plate is held tilted: the ball rolls off (e90447eaa)
+W98	host/served/realhold.py	49b36c5847cde4d2	a recovery move goes on after its camera proof ended
+W99	host/served/realhold.py	75f67d9975b643ab	a trip that stands holds the machine again at every look
+W100	host/served/realhold.py	21d833be8a096f27	a run started over a trial leaves the trial running (546efb18c)
+W101	host/served/realhold.py	54eb3491e3393fb5	a session that goes loses its run's recording (546efb18c)
+W102	host/served/realmove.py	bdecec72d29961df	a finished move holds over the mode that replaced it
+W103	host/served/realmove.py	f59ab0c1caef5cfd	a move ends at its time, before the plate is there (843d6c64a)
+W104	host/served/realmove.py	700dc0e1dfb365e4	a move that never arrives never ends
+W105	host/served/realmove.py	dd4d9e2db5f5a0b4	a second move starts over a running one
+W106	host/served/realmove.py	3f679872417a74f1	a dropped move reports done or short
+W107	host/served/realmove.py	73a58774539fd09f	a move is called done on old reads
+W108	host/served/realmove.py	9f1fb155b629dbb2	a recovery home is not slowed to its cap (34318341f)
+W109	host/served/realmove.py	e32e87d2f4508adc	a move starts on zeros nobody has checked
+W110	host/served/realmove.py	d3961fa4ceede5b4	a move cancelled while it was planned is installed
+W120	host/session/host.py	687f3cddb160cade	the target follows the plate's zig-zag while the drives come on (b01f38e27)
+W121	host/session/host.py	60491a7a93f66004	a motion goes on by itself after the machine was off or in a fault
+W122	host/session/host.py	41fdc2760b59cc30	a frozen trim holds back the zeros with nothing driven (#563)
+W123	host/session/host.py	b9671140c2dfd226	the first tick after Enable follows the old mode instead of the reads
+W124	host/session/host.py	9a2ee620ea82fddc	a held machine moves by its whole trim after a Stop
+W125	host/session/host.py	58dc1005cd555086	the host says the drives come on for ever after an Enable that was not taken
+W126	host/session/switch.py	29b4c63c167f6483	a change of source jumps the cranks (ad0bd6426)
+W127	host/session/switch.py	9fd9aa95657595c7	a large jump between sources is smoothed over, not left to the guards
+W130	host/safety/certify.py	261ec977b4574f7e	two starts are certified and installed one over the other (27dc8e8f0)
+W131	host/safety/certify.py	44b992fed7898016	the idle park cancels a person's start
+W132	host/safety/certify.py	23d482d07326c4db	a cancelled start is not refused
+W133	host/safety/certify.py	f6837008eff9c1f2	a walk that begins after its cancel runs to its end
+W134	host/safety/certify.py	6bdb034eeb0d02d4	one start's end clears another start's place
+W140	host/session/holding.py	a401b9877d5f15d4	a hold of an earlier boot is read as held (110efc834)
+W141	host/session/holding.py	36706339fc1cd42a	a holder that renews but does nothing keeps the bench for ever
+W142	host/session/holding.py	0e8cd5f59a617cc4	a second job takes the bench from the first
+W143	host/session/holding.py	57eeebcafcad71ab	a job lets go of another job's hold
+W144	host/session/holding.py	962307dd4ab3b62f	a person's takeover is not final: the job drives again (31ff92825)
+W145	host/session/holding.py	57d13c7b8a8f9314	a renewal goes through on another's hold
+W146	host/session/holding.py	cb680210f08c2aa4	a hold of scope motion may flash and re-zero
+W150	host/session/leasing.py	94836dfdb1b6db35	a command queued before a takeover runs when its page has the lease again (9ed322ee8)
+W151	host/session/leasing.py	9220970d8dc539fa	a queued command runs though its page no longer leads
+W152	host/session/leasing.py	d0bea2b50499c4d1	a start goes on for the page that lost the lease
+W153	host/session/leasing.py	a561fbc4aecc25df	a start goes on after its bench hold ended (ab5e43b5a)
+W154	host/session/leasing.py	104c0f728e724a78	a machine whose holder vanished parks by itself
+W155	host/session/leasing.py	63eee4f3301e904e	a holder that vanished reads as one that let go
+W156	host/session/leasing.py	6122598b3c04df0b	a hold let go on purpose reads as one that ran out (e8c0db7e7)
+W157	host/session/leasing.py	d3c25cca3fddaa2d	`park --after` takes the lease (44e747805)
+W158	host/session/leasing.py	508a876695371462	a page drives while a job holds the bench
+W159	host/session/leasing.py	a06dac573b6de264	an unreadable hold record lets everybody in
+W160	host/session/leasing.py	e84fd97df56b7207	a person who left still keeps jobs off the bench
+W161	host/session/leasing.py	c316f8be2e3368b4	the idle park moves the machine when it cannot read who holds it
+W162	host/session/leasing.py	88d1335b7042945a	a job takes the machine from under a person
+W170	host/served/idlepark.py	c0d42aada061c6a1	a cancelled start counts as work: the wait starts anew
+W171	host/served/idlepark.py	d2906cb8f065518c	a park refused for a passing reason never comes again
+W172	host/served/idlepark.py	34921a4d9d659781	the idle park moves a machine in a fault
+W173	host/served/idlepark.py	e5b08e1223a07bdf	the idle park moves the machine under its holder
+W174	host/served/idlepark.py	66482782ca392457	an idle park under way does not give way to a new holder
+W175	host/served/idlepark.py	f28bdcdc10541683	the idle park tries with the pose unknown
+W176	host/served/idlepark.py	28e2983a9909101f	the idle park moves after a guard trip
+W177	host/served/idlepark.py	d1bdbc1d6615ab79	a paused script keeps the machine up for ever (aea4175b1)
+W178	host/served/idlepark.py	78f7041ccfb628f8	an unreadable park record lets the machine park by itself
+W179	host/served/idlepark.py	16833e2628664bbe	a pinned hold is parked all the same
+W180	host/served/idlepark.py	e2c2066b3e664787	the idle park begins during a Calibrate
+W181	host/served/realpark.py	0dd0f17e219523fe	the drives are released away from the park pose
+W190	host/session/powerverb.py	50867f9efe51cbd5	the motor supply is switched on while a mode runs (07029f8c2)
+W191	host/session/powerverb.py	a40098245c4198b3	the motor supply is cut without writing where the legs rest (#907)
+W192	host/session/powerverb.py	1d5885adb5867226	a motion stays installed after the motor supply is cut
+W193	host/session/powerverb.py	8a2cbec83345e9f0	the supply's off is written down after the cut (#912)
+W194	host/session/powerverb.py	d896cf2686cd6ec4	the motor supply is restored on a dead link's last word (9249f97eb)
+W195	host/session/powerverb.py	3812181d7f028bc0	a Stop's hold is put on another session (72e81907c)
+W196	host/session/powerverb.py	65684f7767402287	a Stop waits for the host's hold before it reaches the board
+W197	host/session/powerverb.py	3e34b7974313a691	a Stop the board does not answer leaves the host's motion running
+W198	host/session/powerverb.py	920f061c0960c648	a Clear, Reboot or Release leaves the motion installed
+W199	host/session/powerverb.py	7fab6c54bdb03135	the motor supply is switched on under enabled drives
+W200	host/session/settle.py	63af3d04bb705b11	before a flash the rest is judged while the drives still say on (#951)
+W201	host/session/settle.py	9a0f09ed1abb2845	a machine with nothing held is released again (#1198)
+W202	host/link/stopnote.py	42f32a32d3535636	a recovery the host held is said as the daemon's (e7cf84379)
+W203	host/link/stopnote.py	a14f413bc9ec7540	the page still says who stopped the machine after it was enabled
+W204	host/link/stopnote.py	931e3cee67c1c839	a second Stop takes over the first one's name
+W205	host/served/recalibrate.py	980851029ae0da27	Calibrate stops into an Enable under way (41487da48)
+W206	host/served/recalibrate.py	b8da35803f313577	a drive whose first boot failed is not asked again by Calibrate (72ebbbf5e)
+W207	host/served/recalibrate.py	974adb9417b77356	a move is taken in the middle of a Calibrate
+W208	host/served/recalibrate.py	df71594651bd827c	Calibrate that ends early leaves its move running
+W209	host/served/recalibrate.py	963c54b7b46696ca	Calibrate enables again after a person's Release
+W210	host/served/recalibrate.py	152e359574a9eb31	Calibrate does not get out of a tripped drive
+W211	host/safety/supplywant.py	ba821f3a1cab7499	a board that resets on every power-up is fed for ever
+W212	host/safety/supplywant.py	5b4c222b74ecfd2f	the motor supply a person switched off comes on by itself
+W213	host/safety/supplywant.py	f0bfb96251f7ea2d	one odd read of the switch feeds the motors
+W214	host/safety/supplywant.py	0e54a07bde593002	an unreadable record switches the motors on
+W220	host/served/reallive.py	61d1e83a1b2f7d1b	a start is installed for a page that lost the lease
+W221	host/served/reallive.py	f0c226e6c5661a40	a way certified from another pose is installed (its start jumps)
+W222	host/served/reallive.py	d1e87d919f8717d6	the idle park is installed over a motion started meanwhile
+W223	host/served/reallive.py	0a7902c936a99a91	a motion is installed on a machine that left `on` while it was certified
+W224	host/served/reallive.py	30ac0f8924861844	the idle park is installed though somebody took the machine
+W225	host/served/reallive.py	4d00bd8d73531090	nobody sees that a bench hold ended
+W226	host/session/scriptrun.py	6fae183a3d1b9b02	a script's pause stops the plate in one tick
+W227	host/session/scriptrun.py	7de5e5323be23066	a script ends early by its way home
+W228	host/session/scriptrun.py	d1a93881b1964aa4	a script the machine did not follow reads as done
+W230	host/safety/lastpose.py	9156f1d753ea3a7c	a doubt written before a restart is forgotten
+W231	host/safety/lastpose.py	0a7fda1a403a46d5	a leg that came back a turn off is enabled
+W232	host/safety/lastpose.py	8ddd00502f09384e	the reference is overwritten while a leg's turn is unknown
+W233	host/safety/lastpose.py	c7e0d440ce44e6ed	a relabel of the turns is followed as a motion
+W234	host/safety/lastpose.py	42625ca4b760d1d6	a pose with an unknown leg is written as the reference
+W235	host/safety/lastpose.py	3984914a3a3bb494	a turn doubt is dismissed by a press
+W236	host/safety/lastpose.py	a607f2c780e88b6d	Enable does not ask the whole-turn check
+W237	host/safety/lastpose.py	3f7dff92f524572b	a clean stop's pose is not written at once
+W238	host/safety/lastpose.py	59bc985b0a64cdcf	a guard trip's doubt is lost at a restart
+W240	host/served/realreprobe.py	4047301d7621458d	the reference follows a leg that came back over a moved shaft
+W241	host/served/realreprobe.py	a87fb6509a3a42b3	a drive that does not answer is rebooted at an open
+W242	host/served/realreprobe.py	d716b80fcf2c34db	a drive is rebooted while it holds torque
+W243	host/served/realreprobe.py	529790b4b2163be8	a leg the camera disagrees with is called ready
+W244	host/served/realreprobe.py	c197983decb9d96a	the machine is released by itself when its drives come back
+W250	host/cal/zerogate.py	1edf363f27f52083	a motion starts over an Enable hold (b75148fed)
+W251	host/cal/zerogate.py	b8a0dc1aedc6cc76	a motion starts just after the host stalled (3ccae2b4a)
+W252	host/cal/zerogate.py	9d688ffd5ec40e15	a motion starts on zeros the daemon has not confirmed (bad4cca62)
+W253	host/cal/zerogate.py	2c0e1200db0e991d	a stall's refusal carries no code (10dd5c426)
+W254	host/cal/zerogate.py	16e5ed42db64558a	every refused start asks the camera again: the drives are written in a loop (#1671)
+W255	host/cal/zerogate.py	e0c533f3364038eb	a recovery home goes on under another proof than its own
+W256	host/cal/zerogate.py	aad1ea87e07ad133	any move goes on whole turns alone
+W260	host/session/ready.py	c1d5801a62df5798	an open waits its whole time though the motor supply is off (abdacecd9)
+W261	host/session/ready.py	dc5e88fda7b170a3	the machine is called ready while it moves
+W262	host/session/ready.py	f2fc738c5843b44d	the machine is called ready with a leg unread

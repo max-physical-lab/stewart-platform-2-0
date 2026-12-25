@@ -1,0 +1,11 @@
+--- a/host/served/realmove.py
++++ b/host/served/realmove.py
+@@ -117,7 +117,7 @@
+     cap, rate = zeros.home_cap_deg_s(), zerogate.planned_rate_deg_s(plan, rig)
+     if rate is None or cap is None or not math.isfinite(rate) or not math.isfinite(cap) or cap <= 0:
+         raise ValueError("move home refused: recovery crank speed or cap is unavailable")
+-    if rate > cap:
++    if False:
+         # Plan duration is inversely proportional to speed. Leave margin for sampling and rounding.
+         speed *= 0.98 * cap / rate
+         if not math.isfinite(speed) or speed <= 0:

@@ -1,0 +1,10 @@
+--- a/host/session/powerverb.py
++++ b/host/session/powerverb.py
+@@ -279,7 +279,6 @@
+         if rec is not None and rec.meta.get("homing_capture"):
+             raise ValueError("power: homing capture is recording with the drives off")
+         s.power_rules(action, leg)  # I/O: every read comes before the final check
+-        live.stops.check(epoch)  # the final check; from here to the write, no I/O
+         s.send_power(action, leg)  # the write
+         if live.stops.came_since(epoch):  # (a brief admission-lock read: no I/O)
+             s.machine.power("stop")  # the bound on the ON window: one serial write (docs/pitfalls.md)

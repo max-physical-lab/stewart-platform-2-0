@@ -1,0 +1,11 @@
+--- a/host/safety/supplywant.py
++++ b/host/safety/supplywant.py
+@@ -95,7 +95,7 @@
+     def due(self, supply: str | None, now: float) -> bool:
+         """One look (`supply`: the switch as the board last said it; `now`: link s): True when an ON is owed now. It is owed once `on` is wanted and
+         the supply has read off for the G474's off-dwell (an earlier ON is refused), at most RESTORES_MAX times in WINDOW_S."""
+-        if self.want != "on" or supply != "off":
++        if supply != "off":
+             self._off_since = None
+             self.why = (
+                 None if self.want == "on" and supply == "on" else f"the supply reads {supply!r}, want {self.want!r}"

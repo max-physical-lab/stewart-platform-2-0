@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -154,7 +154,7 @@
+     if v.held and not enable_held_by_motion_only(v.held):
+         code = held_code(v.held)
+         return _no(code, f"enable: {v.held}", HELD_HINTS[code])
+-    if tripped := [i for i, d in enumerate(v.drives) if d == "tripped"]:
++    if tripped := []:
+         return _no("tripped", f"enable: legs {tripped} are tripped (0x3E): Clear first")
+     if v.state == "fault" and (
+         off := [i for i, d in enumerate(v.drives) if d != "on"]

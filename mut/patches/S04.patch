@@ -1,0 +1,11 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -170,7 +170,7 @@
+     def admitted_epoch(self, command_epoch: int | None) -> int:
+         """The Stop count a command was admitted under: what a start checks its certification against, so a Stop that came after the command
+         was admitted voids it. None (a thread that runs no command): the current count."""
+-        return self.epoch if command_epoch is None else command_epoch
++        return self.epoch
+ 
+     def came_since(self, epoch: int | None) -> bool:
+         """Whether a Stop was admitted since the Stop count `epoch` (a brief read under the admission lock; None: nothing to compare)."""

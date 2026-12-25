@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -515,8 +515,6 @@
+         if (client := self.machine.client) is None or not client.connected:
+             return
+         mode, send_hold, pose_vec, start_mode, stream, new_stream = self.decide_forward_mode()
+-        if new_stream and not self._resume(stream):  # a new stream mode is a new motion (SC3, #1199)
+-            return
+         if start_mode is not None:
+             self._start_traj(client, start_mode)
+         elif zeros.recovering(mode) and mode is self._traj:

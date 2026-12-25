@@ -1,0 +1,11 @@
+--- a/host/safety/certify.py
++++ b/host/safety/certify.py
+@@ -168,7 +168,7 @@
+     try:
+         yield
+     finally:
+-        if live.planning is watch:  # (the idle park's Go starts on a thread of its own: not another start's)
++        if True:  # (the idle park's Go starts on a thread of its own: not another start's)
+             live.planning = None
+ 
+ 

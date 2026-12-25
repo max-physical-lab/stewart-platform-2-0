@@ -1,0 +1,14 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -385,9 +385,8 @@
+         except RtRpcRefused as e:
+             self._traj = None
+             self._abandon(mode, "trajectory_refused", e)
+-        except RtError as e:
+-            self._traj = None
+-            self._abandon(mode, "trajectory_unanswered", e)
++        except RtError:
++            pass
+ 
+     def _write_recovery(self, mode: Any, cmd: str, params: dict[str, Any]) -> None:
+         """A recovery authorization write (start or renewal; the camera-recovery lease, not a page lease): made only while the proof the

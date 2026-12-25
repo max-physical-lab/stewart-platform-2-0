@@ -1,0 +1,10 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -408,7 +408,6 @@
+         view = powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock)
+         # (a link that is down or a supply switched off is said as such, by the rules or by the machine: not as the wait)
+         waiting = powerrules.effective_waiting(view, self.waiting)
+-        realreprobe.refuse_while_waiting(waiting, action, leg, back, reads_all=view.reads_all)
+         nothing = powerrules.check(action, view, powerrules.Ctx("real", leg=leg, back=back))
+         if action == "enable":
+             with self.runner.lock:

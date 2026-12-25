@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -336,7 +336,7 @@
+         for a motion. The part of the trim that follows the drives' backlash (`Host.trim_target`) is not waited for: with the drives off it
+         changes with every count of their encoders. Under the lock."""
+         late = self.cal_late
+-        return late if late is not None or self._calibration() == self._told_cal else _late("they have just changed")
++        return late
+ 
+     def _tell(self, client: Any, cmd: str, row: str, *params: dict[str, Any]) -> bool:
+         """Whether the daemon took `cmd`. One it did not take (no answer in 1 s, or its queue full) is said (`row`) and is the caller's to send again in

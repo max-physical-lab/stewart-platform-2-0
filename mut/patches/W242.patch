@@ -1,0 +1,11 @@
+--- a/host/served/realreprobe.py
++++ b/host/served/realreprobe.py
+@@ -123,8 +123,6 @@
+     if (
+         any(st.drives[i] != "off" for i in due) or (accepted and st.state != "off")
+     ):  # (a silent leg's own drive came up enabled: off first, the G474 refuses to reboot THAT leg while it holds torque; CONFIG q_ref is taken off only)
+-        if (why := _still_on(s, st, off_wait)) is not None:
+-            return _reboot(s, st, _not_released(s, st, due, named, accepted, why), silent)
+         # (another leg's drive on is no reason to wait: the reboot of a leg needs only that leg disabled, fw_power.c fw_reboot, and a
+         # release is refused while a leg's boot failed, so waiting for every drive off while a leg is still to come back was a deadlock, bench 12-11)
+         named_now, picks = _named_picks(

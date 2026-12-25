@@ -1,0 +1,11 @@
+--- a/host/served/reallive.py
++++ b/host/served/reallive.py
+@@ -624,8 +624,6 @@
+         `s`'s runner lock (ValueError: nothing is installed). No Stop since the count `epoch`, and no `mode idle` or Release (the start's `watch`). With
+         `since`, the setpoint it was certified from: on, the lease still the page's, no script, the setpoint where it was."""
+         self.stops.check(epoch)
+-        if watch is not None:
+-            watch.check()
+         if since is None:
+             return
+         h = s.host

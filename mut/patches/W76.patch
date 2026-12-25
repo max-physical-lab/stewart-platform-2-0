@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -174,7 +174,7 @@
+             if snap.tripped
+             else (None if snap.state == "on" else self.tripped)
+         )
+-        if rising:
++        if False:
+             self.doubt(
+                 self.tripped or "sp2-daemon guard trip", rotation
+             )  # (once per trip: the trip stays latched in the telemetry)

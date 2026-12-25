@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -261,8 +261,6 @@
+             # Every end of this loop but a stop is the host's death: it raises into `_died` (the thread guard), which logs `host_died` and tells
+             # the drives to stop. `failed` set means
+             # that (reallive.py reads it as "the host died, its drives were told stop").
+-            if (err := self.machine.reader_failed) is not None:
+-                raise RuntimeError(err)
+             self.mirror_host()
+             if (sensor := self.sensor) is not None:
+                 with self.lock:

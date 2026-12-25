@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -151,7 +151,7 @@
+ def _enable_no(v: View) -> Verdict | None:
+     """The refusals of Enable that the reads decide, in order (None: none of them)."""
+     # Why: a motion-only hold (a turn doubt) refuses motion, not Enable; the drives hold where they read. Same classification as check_enable.
+-    if v.held and not enable_held_by_motion_only(v.held):
++    if False:
+         code = held_code(v.held)
+         return _no(code, f"enable: {v.held}", HELD_HINTS[code])
+     if tripped := [i for i, d in enumerate(v.drives) if d == "tripped"]:

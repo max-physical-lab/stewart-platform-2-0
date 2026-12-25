@@ -1,0 +1,11 @@
+--- a/host/served/realpark.py
++++ b/host/served/realpark.py
+@@ -31,7 +31,7 @@
+         epoch = live.stops.admitted_epoch(None)  # (this thread runs no command: the count now)
+         pose, late = session.host.measured(), session.host.t - go.t0 - go.plan.T > SETTLE
+     why = f"not at the park pose (at {[round(float(x), 1) for x in pose]})"
+-    if at_park(pose):
++    if True:
+         try:
+             with session.runner.lock:
+                 if not session.power_rules(

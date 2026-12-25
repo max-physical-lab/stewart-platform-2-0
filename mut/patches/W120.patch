@@ -1,0 +1,13 @@
+--- a/host/session/host.py
++++ b/host/session/host.py
+@@ -272,9 +272,7 @@
+         # about 3 mm out and back to this same pose; 1.6 s, longer when it enables a leg again): nothing here drives or is judged meanwhile. (The daemon
+         # sends nothing until on: enable_continuity.rs.)
+         if self.energizing:
+-            if self._enabling is None:
+-                self._enabling = held.copy()
+-            held = self._enabling.copy()
++            pass
+         else:
+             self._enabling = None
+         self._seen = None

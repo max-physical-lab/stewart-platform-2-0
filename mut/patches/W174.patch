@@ -1,0 +1,11 @@
+--- a/host/served/idlepark.py
++++ b/host/served/idlepark.py
+@@ -230,7 +230,7 @@
+         if not (live.started_by is None and isinstance(host.mode, realmove.Go) and host.mode.park):
+             return False
+         self.waits_for = leasing.holder(live)
+-        return self.waits_for is not None
++        return False
+ 
+     def _due(self, s) -> bool:
+         """The hold has waited its time with nobody having it and nothing against parking."""

@@ -1,0 +1,11 @@
+--- a/host/cal/zerogate.py
++++ b/host/cal/zerogate.py
+@@ -183,8 +183,6 @@
+             return "the camera's whole-turn proof ended"
+         if why := vision.recovery_evidence(camera_epoch, RECOVERY_EVIDENCE_MAX_S):
+             return why
+-        if trust_of(machine) is not ZeroTrust.WHOLE_TURNS or turns_epoch(machine) != epoch:
+-            return "the camera's whole-turn proof ended"
+         return None
+ 
+     def deadline() -> float | None:

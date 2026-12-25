@@ -1,0 +1,11 @@
+--- a/host/served/realhold.py
++++ b/host/served/realhold.py
+@@ -376,7 +376,7 @@
+             live._finishing = None
+             live.hold(why)
+         elif (
+-            lost and running and not over
++            False
+         ):  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
+             if (
+                 live._finishing != by

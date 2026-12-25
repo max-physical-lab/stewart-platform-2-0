@@ -1,0 +1,11 @@
+--- a/host/served/idlepark.py
++++ b/host/served/idlepark.py
+@@ -173,7 +173,7 @@
+             not (paused or isinstance(host.mode, Hold))
+             or live.trials.trial is not None
+             or (live.recs.recording is not None and not paused)
+-            or (live.planning is not None and not live.planning.stopped)
++            or (live.planning is not None)
+             or live.recal.running
+         )
+ 

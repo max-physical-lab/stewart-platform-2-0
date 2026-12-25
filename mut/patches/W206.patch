@@ -1,0 +1,11 @@
+--- a/host/served/recalibrate.py
++++ b/host/served/recalibrate.py
+@@ -252,8 +252,6 @@
+             if s.machine.qok == QOK_ALL:
+                 return True
+             # (a waiting session's own looks try its legs; a G474 that reports no drive back counts no try, so it is asked the once)
+-            if s.waiting is None and s.machine.status().back is not None:
+-                attempt()
+             return False
+ 
+         attempt()

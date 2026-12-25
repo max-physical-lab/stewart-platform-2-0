@@ -1,0 +1,11 @@
+--- a/host/served/idlepark.py
++++ b/host/served/idlepark.py
+@@ -51,7 +51,7 @@
+ 
+ 
+ def _paused(mode) -> bool:
+-    return isinstance(mode, ScriptRun) and mode.standing
++    return False
+ 
+ 
+ class IdlePark:

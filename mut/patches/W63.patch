@@ -1,0 +1,12 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -344,8 +344,7 @@
+         try:
+             client.rpc(cmd, *params, timeout_s=1.0)
+         except RtError as e:
+-            if cmd in self._unheard:
+-                raise
++            raise
+             self._unheard[cmd] = str(e)
+             if self.log is not None:
+                 self.log.add(row, why=str(e))

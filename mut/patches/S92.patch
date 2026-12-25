@@ -1,0 +1,11 @@
+--- a/host/cal/zerogate.py
++++ b/host/cal/zerogate.py
+@@ -244,7 +244,7 @@
+     if now - _kicked_at.get(live, -math.inf) < KICK_BACKOFF_S:
+         return
+     try:
+-        vc.check_zeros(live.admitted_epoch())  # (a Stop after the ask voids its write)
++        vc.check_zeros(None)
+     except ValueError:  # (busy: the next gate or the next job asks again)
+         return
+     _kicked_at[live] = now

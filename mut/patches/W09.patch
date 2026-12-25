@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -211,7 +211,7 @@
+     The one predicate: Session.power_rules raises it (host/served/realreprobe.py refuse_while_waiting) and can_all draws it."""
+     if waiting is None:
+         return None
+-    if action == "release" or (action == "enable" and reads_all):
++    if action == "release":
+         return None
+     if not (action == "reboot" and leg is not None and back is not None and leg in back):
+         return _no(

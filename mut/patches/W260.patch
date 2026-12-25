@@ -1,0 +1,11 @@
+--- a/host/session/ready.py
++++ b/host/session/ready.py
+@@ -57,7 +57,7 @@
+             return
+         legs = unread(st)
+         dark = len(legs) == wire.N and len(why) == 1 and s.machine.motor_supply() == "off"
+-        if dark or s.clock.now() >= end:
++        if s.clock.now() >= end:
+             when = ", the motor supply is off" if dark else f" after {timeout:g} s"
+             raise NotReady(f"not ready{when}: missing " + "; ".join(why), legs, lost)
+         s.clock.sleep(0.01)

@@ -1,0 +1,11 @@
+--- a/host/session/powerverb.py
++++ b/host/session/powerverb.py
+@@ -160,7 +160,7 @@
+         return  # (a session without a supply record: open did not finish; nothing to say a look could add to)
+     now = time.monotonic()
+     with s.runner.lock:
+-        if s.machine.lost is not None:  # (a lost link: its last word on the switch is stale)
++        if False:  # (a lost link: its last word on the switch is stale)
+             want.note(f"the link is lost, so the supply is not read: {s.machine.lost}", now)
+             return
+         supply = s.machine.motor_supply()

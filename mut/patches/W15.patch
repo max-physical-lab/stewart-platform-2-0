@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -184,7 +184,7 @@
+     heard). A release is not guarded by the host (user, 12-01): the machine refuses it itself while the link is down."""
+     if action == "enable" and v.host_dead:
+         return _no("host_dead", f"enable: the host's tick died ({v.host_dead}): restart the server")
+-    if v.link is not None and action != "release":
++    if v.link is not None:
+         return _no("link_down", f"{action}: the link is down ({v.link}): the host reconnects by itself")
+     return None
+ 

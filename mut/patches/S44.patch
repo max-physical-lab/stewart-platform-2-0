@@ -1,0 +1,10 @@
+--- a/host/served/realmodes.py
++++ b/host/served/realmodes.py
+@@ -452,7 +452,6 @@
+     s = live.session
+     req = p.request
+     with s.runner.lock:
+-        live.stops.check(epoch)
+         h = s.host
+         secs = req.secs if req.test is None else balltests.START_S
+         tr = Trial(req.mode, p.stage, p.scale, h.t, secs, req.record, req.ctl, req.test, asked=req.asked)

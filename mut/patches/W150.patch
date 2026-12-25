@@ -1,0 +1,11 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -295,7 +295,7 @@
+     (term, named), lease = msg.pop(SENT, (None, None)), live.lease
+     if lease is None or policy.key(msg) in policy.free:
+         return None
+-    taken, holder = term != _TERMS.get(lease, 0), lease.holder
++    taken, holder = False, lease.holder
+     if verbs.unled(msg) and _lapsed(lease):
+         holder = None
+     if (holder not in (None, page)) if verbs.only_ends(msg) else (taken or holder != page):

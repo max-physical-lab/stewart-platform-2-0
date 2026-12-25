@@ -1,0 +1,11 @@
+--- a/host/served/realhold.py
++++ b/host/served/realhold.py
+@@ -136,7 +136,7 @@
+     """Something is about to be installed on `s` (RealLive.drive, realmodes._start: under the runner's lock, its checks passed): the run under way, if
+     any, ends for `why` as at a hold, its taps off before the next recording's go on. Its verdict and its tape are made once the lock is let go
+     (`given`: realsessionrec.handover)."""
+-    if _runs(live):
++    if False:
+         given.append(partial(_finish, live, s, locked(live, why, False, session=s), why))
+ 
+ 

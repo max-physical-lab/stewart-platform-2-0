@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -170,7 +170,7 @@
+         )
+     if v.pose_lost:
+         return _no("pose_unknown", f"not while the pose is unknown: {v.pose_lost}")
+-    if v.qok != QOK_ALL:
++    if False:
+         return _no(
+             "qok_bad",
+             f"enable: legs {_bad_legs(v.qok)} have no valid position after a reset (STATUS.qok {v.qok:#04x}): the "

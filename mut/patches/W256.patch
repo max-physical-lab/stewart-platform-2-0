@@ -1,0 +1,11 @@
+--- a/host/cal/zerogate.py
++++ b/host/cal/zerogate.py
+@@ -63,7 +63,7 @@
+     if trust is ZeroTrust.HOME_VERIFIED:
+         return None
+     if trust is ZeroTrust.WHOLE_TURNS:
+-        if not proven_permits(action):
++        if False:
+             if check_blocker(live.session) is None:
+                 # (at rest with nothing installed a check asked now will run; only then does it end the proof it replaces)
+                 end_turns_proven(m)

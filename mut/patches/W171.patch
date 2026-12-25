@@ -1,0 +1,11 @@
+--- a/host/served/idlepark.py
++++ b/host/served/idlepark.py
+@@ -260,7 +260,7 @@
+                 self.pin(STOPPED)
+             elif leasing.holder(self.live) is not None:  # (somebody took it meanwhile: it waits for them, unpinned)
+                 return
+-            elif not _passes(e):
++            elif True:
+                 self.pin(f"park refused: {e}")
+             self.live.snapshot()[0].log.add("park_refused", why=str(e))
+ 

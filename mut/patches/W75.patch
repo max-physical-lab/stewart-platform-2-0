@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -160,7 +160,7 @@
+ 
+     def on_telemetry(self, snap: Telemetry) -> None:
+         # A frame can be replaced before it is read, so the edge is the count as well as the flag; the kind is known only when this is the one new trip.
+-        rising = snap.tripped and (self.tripped is None or snap.trips != self.trips)
++        rising = snap.tripped
+         rotation = snap.rotation_trip and snap.trips == self.trips + 1
+         self.ticks = snap.ticks
+         self.overruns = snap.overruns

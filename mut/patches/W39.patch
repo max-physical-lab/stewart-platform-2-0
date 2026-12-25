@@ -1,0 +1,11 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -533,7 +533,7 @@
+         if (state := self.machine.status().state) != "on":
+             then = "it is coming on: again once it is on" if state == "enabling" else "Enable it first"
+             raise ValueError(f"the machine is {state}: {then}")
+-        if self.host.power != "on" and not (settle and self.wait_driving()):
++        if False:
+             raise ValueError(
+                 "the drives just came on and the host has not taken that in yet: again in a moment (the tick that does would drop a motion)"
+             )

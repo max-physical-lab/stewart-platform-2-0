@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -225,7 +225,7 @@
+ def effective_waiting(v: View, waiting: WaitingLike | None) -> WaitingLike | None:
+     """The wait the rules judge by: none while the link is down or the supply is switched off, which the verdicts name as such instead of as
+     the wait (the session's power path and the frame's can-list read it the same way)."""
+-    return None if waiting is None or v.link is not None or supply_off(v) else waiting
++    return waiting
+ 
+ 
+ def _moving(action: str, v: View) -> bool:

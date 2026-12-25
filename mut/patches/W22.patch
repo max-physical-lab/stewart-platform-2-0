@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -328,7 +328,7 @@
+     machine takes nothing but a Stop until the host has reconnected, which it does by itself (#730)."""
+     if v.link is not None:
+         return []
+-    if v.motor == "off" and "on" not in v.drives:
++    if False:
+         # (the G474 takes no supply ON while it holds any drive, a tripped one too: fw_app.c holds_a_drive, #865)
+         return (
+             ["power clear"]

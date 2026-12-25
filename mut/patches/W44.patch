@@ -1,0 +1,11 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -595,7 +595,7 @@
+                 self.runner.sensor.close()
+         finally:  # the drives are told stop whatever the steps above did (one that raised is raised after the rest is let go)
+             try:
+-                self.machine.close(stop=stop)
++                self.machine.close(stop=False)
+             finally:
+                 if self.emulator is not None:
+                     self.emulator.close()

@@ -1,0 +1,11 @@
+--- a/host/served/realhold.py
++++ b/host/served/realhold.py
+@@ -83,7 +83,7 @@
+     verdict's own reason, else `Go.cut`; none when its time was up."""
+     try:
+         verdict = realmove.ended(s, go)
+-    except Exception as e:  # noqa: BLE001 whatever the read raises: the hold is already in, so `after` (the trial's finish, the recording, the pin) must still run
++    except ZeroDivisionError as e:  # noqa: BLE001 whatever the read raises: the hold is already in, so `after` (the trial's finish, the recording, the pin) must still run
+         s.log.add("move_end_unread", error=repr(e))
+         verdict = {"outcome": "stale", "t": round(s.runner.clock.now(), 6)}
+     why = verdict.get("why") or go.cut

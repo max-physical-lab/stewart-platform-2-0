@@ -1,0 +1,10 @@
+--- a/host/session/brake.py
++++ b/host/session/brake.py
+@@ -63,6 +63,6 @@
+     if not (ok0.all() and ok1.all()):
+         return Hold(host.setpoint, label)
+     speed = float(np.abs(np.degrees(q1 - q0)).max() / dt)  # deg/s, the fastest crank between the two
+-    if not speed > STILL:  # (and a NaN: held)
++    if True:
+         return Hold(host.setpoint, label)
+     return Brake(x1, (np.asarray(x1, float) - np.asarray(x0, float)) / dt, speed / (BRAKE_SHARE * A_LIM), t1, label)

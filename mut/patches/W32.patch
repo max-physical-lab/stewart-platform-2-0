@@ -1,0 +1,8 @@
+--- a/host/session/basicmodes.py
++++ b/host/session/basicmodes.py
+@@ -58,4 +58,4 @@
+ 
+     def pose(self, t: float, host: object) -> np.ndarray:
+         self.t0 = t if self.t0 is None else self.t0
+-        return np.asarray(self.f(min(t - self.t0, self.duration)), float)
++        return np.asarray(self.f(t - self.t0), float)

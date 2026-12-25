@@ -1,0 +1,11 @@
+--- a/host/cal/zerogate.py
++++ b/host/cal/zerogate.py
+@@ -153,7 +153,7 @@
+     """
+     m = live.session.machine
+     refuse = gate(live, action, installing=installing, rate_deg_s=rate_deg_s)
+-    if reason := hold_refusal(m) or stalled(live) or live.session.runner.cal_late or refuse:
++    if reason := stalled(live) or live.session.runner.cal_late or refuse:
+         return reason
+     if trust_of(m) is ZeroTrust.WHOLE_TURNS:
+         return None

@@ -1,0 +1,10 @@
+--- a/host/link/stopnote.py
++++ b/host/link/stopnote.py
+@@ -121,6 +121,6 @@
+     stopped it; a second press finds it already stopped."""
+     if action in ("enable", "clear"):
+         return None
+-    if action != "stop" or last is not None:
++    if action != "stop":
+         return last
+     return Stop(*(_AUTHOR.get() or HOST), now)

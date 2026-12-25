@@ -1,0 +1,11 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -588,7 +588,7 @@
+         self.drive_hold.close()
+         try:
+             if self.keeper is not None:
+-                self.keeper.flush()  # (released drives still sagging: the reference is where they came to rest, not where they were let go, #940)
++                pass  # (released drives still sagging: the reference is where they came to rest, not where they were let go, #940)
+                 self.keeper.stop()
+             self.runner.stop()
+             if self.runner.sensor is not None:

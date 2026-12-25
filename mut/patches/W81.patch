@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -433,8 +433,6 @@
+         loop sends it again (a mode left in place was rebuilt and refused on every pass, at SYNC_HZ). The watchdog (realhold.broken) ends the
+         run when the refusal is the G474's hold or the machine left on; otherwise (a host stall or link blip, a lost pose, a full queue) the
+         move is over in an idle Hold and the log row says why. A Go's own end says so too: `dropped`, never `short` for a move that did not run."""
+-        if zeros.recovering(mode):
+-            zeros.end_turns_proven(self.machine)
+         with self.lock:
+             if self.host.mode is mode:
+                 if isinstance(mode, Ends):

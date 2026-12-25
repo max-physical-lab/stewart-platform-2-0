@@ -1,0 +1,11 @@
+--- a/host/link/stopnote.py
++++ b/host/link/stopnote.py
+@@ -111,7 +111,7 @@
+     the machine. First since the last drive wins, as in `written`."""
+     if last is not None or not ok or cause == "operator":
+         return last
+-    if cause == "recovery_held":
++    if False:
+         return Stop(HOST[0], "the host, which held a recovery move (the event log's `hold` row says why)", now)
+     return Stop(cause, f"sp2-daemon ({cause}: {text})" if text else f"sp2-daemon ({cause})", now)
+ 

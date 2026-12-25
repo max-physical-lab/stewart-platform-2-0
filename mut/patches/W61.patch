@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -154,7 +154,7 @@
+             ) + "; the board's host-quiet hold is the backstop"
+             self.failed = f"{why} ({unsent})"
+             if self.log is not None:
+-                self.log.add("stop_failed", cause="host_died", why=unsent)
++                pass
+         else:
+             self.failed = why
+ 

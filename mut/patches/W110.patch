@@ -1,0 +1,10 @@
+--- a/host/served/realmove.py
++++ b/host/served/realmove.py
+@@ -206,7 +206,6 @@
+     is its job's end, not_sent (JobRefused, the refusal's words and code as a command's refusal says them: host/served/reallive.py run_command).
+     Raised after the install, the error stands and the job runs on."""
+     try:
+-        watch.check()
+         live.drive(page, go, None, since, epoch, **gate)
+     except Exception as e:
+         if live.jobs.is_placed(go):

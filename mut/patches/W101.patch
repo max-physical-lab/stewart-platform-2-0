@@ -1,0 +1,11 @@
+--- a/host/served/realhold.py
++++ b/host/served/realhold.py
+@@ -144,7 +144,7 @@
+     """The live session goes (a demote, the shutdown): the session recording and the run under way end as `closed`, written with what they hold. Best
+     effort: a failure is logged, never raised, because the stop to the drives and the port's release follow."""
+     s = live.session
+-    for part in (lambda: realsessionrec.finish(live, CLOSED), lambda: _close_run(live, s)):
++    for part in (lambda: realsessionrec.finish(live, CLOSED),):
+         try:
+             part()
+         except Exception as e:  # noqa: BLE001 (said, not raised: the docstring)

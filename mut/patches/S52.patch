@@ -1,0 +1,11 @@
+--- a/host/served/realmove.py
++++ b/host/served/realmove.py
+@@ -150,7 +150,7 @@
+     s = live.session
+     if isinstance(s.host.mode, (Go, ScriptRun)):
+         raise ValueError("still moving: Stop it, or wait for it to end")
+-    epoch = live.admitted_epoch() if epoch is None else epoch  # (before the waits below)
++    epoch = live.admitted_epoch()
+     watch = certify.Watch({"kind": "move", "name": "move", "move": target.tolist(), "mode": "move"})
+     with certify.certifying(live, watch, gives_way=page is None):
+         s.require_on(

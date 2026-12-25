@@ -1,0 +1,10 @@
+--- a/host/calrun/calcurrent.py
++++ b/host/calrun/calcurrent.py
+@@ -148,7 +148,6 @@
+         else:
+             stops.commit(epoch, lock, publish)
+     except ValueError as e:  # Stop or failed publication: restore the file; an uncertain machine stays held
+-        _roll_back_current(s, m, lock, new, base, origin)
+         raise Refused(str(e)) from e
+     return f"current {vals} mA: sent to the off G474; Enable boots the drives with it", vals
+ 

@@ -1,0 +1,11 @@
+--- a/host/served/realpark.py
++++ b/host/served/realpark.py
+@@ -17,7 +17,7 @@
+     """A park's start: the Go to PARK_POSE at `speed` (WAY_SPEED), refused as any move is. `epoch`: realmove.start's (the idle park's, which runs no
+     command)."""
+     go = {"target": list(PARK_POSE), "speed": msg.get("speed", WAY_SPEED), "dry": msg.get("dry") is True}
+-    realmove.start(live, page, go, park=True, epoch=epoch)
++    realmove.start(live, page, go, park=True)
+ 
+ 
+ def settle(live, session, go: realmove.Go) -> None:

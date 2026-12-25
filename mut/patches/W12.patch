@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -397,7 +397,7 @@
+     waiting = effective_waiting(v, waiting)
+     out: dict[str, dict[str, object]] = {}
+     for a in ("enable", "release", "clear"):
+-        r = wait_refusal(a, waiting, reads_all=v.reads_all) or verdict(a, v, Ctx(c.kind))
++        r = verdict(a, v, Ctx(c.kind))
+         out[a] = {"ok": r.ok, "code": r.code, "message": r.message}
+     r, legs = _reboot_can(v, c, waiting, back)
+     out["reboot"] = {"ok": r.ok, "code": r.code, "message": r.message, "legs": legs}

@@ -1,0 +1,11 @@
+--- a/host/served/idlepark.py
++++ b/host/served/idlepark.py
+@@ -190,7 +190,7 @@
+         with s.runner.lock:
+             power, fault = s.host.power, s.machine.status().fault
+             if (
+-                power != "on" or fault
++                power != "on"
+             ):  # nothing is counted; only drives that are off have nothing left to pin ("unknown": before the first STATUS)
+                 self.since = self.after = self.waits_for = None
+                 self.unfit = self._unfit(power, fault)

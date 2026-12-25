@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -467,7 +467,7 @@
+         if self._tell(client, "hold", "hold_unanswered"):
+             self._held_at = self.clock.now()
+         else:
+-            self._held = None  # (no hold is told: `_step_hold` asks for this one again)
++            pass
+ 
+     def _renew_recovery(self, client: Any, mode: Any) -> None:
+         try:

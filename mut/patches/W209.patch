@@ -1,0 +1,11 @@
+--- a/host/served/recalibrate.py
++++ b/host/served/recalibrate.py
+@@ -350,8 +350,6 @@
+         live = self.live
+         if live.session is not self._session or live.closed:
+             raise _End("disconnected", "the session ended")
+-        if self._cancel is not None:
+-            raise _End("stopped", self._cancel)
+         if live.stops.came_since(self._epoch):
+             raise _End("stopped", "a Stop came")
+ 

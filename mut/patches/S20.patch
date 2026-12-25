@@ -1,0 +1,11 @@
+--- a/host/served/reallive.py
++++ b/host/served/reallive.py
+@@ -550,7 +550,7 @@
+                 self._stopped_here.discard(id(msg))
+                 continue
+             if late or (
+-                epoch is not None and epoch != self.stops.epoch and self.policy.key(msg) not in verbs.stop_now_keys()
++                False
+             ):
+                 # admitted before a Stop: it never runs after that Stop (#198: the enable queued in the gap between admission and the put)
+                 self._out(realcmd.refused(msg, late or "a Stop came after it was admitted: not run", page))

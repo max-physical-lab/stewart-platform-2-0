@@ -1,0 +1,11 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -530,7 +530,7 @@
+         plan that drives nothing (a dry move) also goes ahead on a lost pose when the camera saw the plate lately (plan_start). `still`: the
+         Watch of a start certified from the setpoint, which also waits for a hold's setpoint to stand (wait_still; outside the runner's lock)."""
+         realreprobe.refuse_while_waiting(self.waiting, "drive")
+-        if (state := self.machine.status().state) != "on":
++        if (state := self.machine.status().state) in ("off", "stopped"):
+             then = "it is coming on: again once it is on" if state == "enabling" else "Enable it first"
+             raise ValueError(f"the machine is {state}: {then}")
+         if self.host.power != "on" and not (settle and self.wait_driving()):

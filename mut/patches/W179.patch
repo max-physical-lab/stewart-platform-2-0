@@ -1,0 +1,11 @@
+--- a/host/served/idlepark.py
++++ b/host/served/idlepark.py
+@@ -246,7 +246,7 @@
+         now = time.monotonic()
+         if self.since is None:
+             self.since = now
+-        if self._why_not(s) or now - self.since < self._wait() or (self.worker is not None and self.worker.is_alive()):
++        if now - self.since < self._wait() or (self.worker is not None and self.worker.is_alive()):
+             return False
+         s.log.add("idle_park", after_s=self._wait())
+         self.since = self.after = None

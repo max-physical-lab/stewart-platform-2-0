@@ -1,0 +1,10 @@
+--- a/host/safety/powerview.py
++++ b/host/safety/powerview.py
+@@ -79,7 +79,6 @@
+         host_dead=failed,
+         crank_speed=speed,
+         unread=unread,
+-        held=machine.hold_enable,
+         motor=machine.motor_supply(),
+         link=machine.lost,
+         recal=recal,

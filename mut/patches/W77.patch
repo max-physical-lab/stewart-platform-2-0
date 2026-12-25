@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -475,7 +475,7 @@
+         except RtError as err:
+             self._abandon(mode, "recovery_expired", err)
+             return
+-        if expiry > self._recovery_expiry_sent:
++        if False:
+             try:
+                 self._write_recovery(mode, "renew_recovery", {"traj_id": self._traj_id, "expires_at": expiry})
+                 self._recovery_expiry_sent = expiry

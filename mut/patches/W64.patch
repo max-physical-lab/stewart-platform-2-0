@@ -1,0 +1,12 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -419,8 +419,7 @@
+         the host holds where it stands, labelled idle, so the watchdog (realhold.broken) ends its run and no tick asks again."""
+         try:
+             self.machine.resume_motion(mode.cone if isinstance(mode, Coned) else None)
+-        except RtRpcRefused as e:
+-            self._abandon(mode, "motion_refused", e)
++        except RtRpcRefused:
+             return False
+         except RtError as e:
+             self._abandon(mode, "motion_unanswered", e)

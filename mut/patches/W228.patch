@@ -1,0 +1,11 @@
+--- a/host/session/scriptrun.py
++++ b/host/session/scriptrun.py
+@@ -60,7 +60,7 @@
+         mm = np.linalg.norm(d[:, :3], axis=1) + self.rho * np.radians(np.linalg.norm(d[:, 3:], axis=1))
+         off = float(mm.min()) if np.isfinite(mm).all() else np.inf  # (a command that cannot be read followed nothing)
+         self.worst = max(self.worst, off)
+-        if off > self.e and self.since is None:
++        if False:
+             self.since = at
+ 
+ 

@@ -1,0 +1,11 @@
+--- a/host/served/idlepark.py
++++ b/host/served/idlepark.py
+@@ -136,8 +136,6 @@
+     def _why_not(self, s) -> str | None:
+         if self.pinned:
+             return self.pinned
+-        if s.host.lost:
+-            return f"the pose is unknown: {s.host.lost}"
+         if s.runner.tripped:
+             return f"a guard tripped: {s.runner.tripped}"
+         return None

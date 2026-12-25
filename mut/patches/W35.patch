@@ -1,0 +1,11 @@
+--- a/host/session/brake.py
++++ b/host/session/brake.py
+@@ -51,8 +51,6 @@
+     if isinstance(host.mode, Brake):
+         host.mode.label = label
+         return host.mode
+-    if isinstance(host.mode, Hold):
+-        return Hold(host.mode.target, label)
+     if len(host.ticks) < 2:
+         return Hold(host.setpoint, label)
+     (t0, x0), (t1, x1) = host.ticks[-2], host.ticks[-1]

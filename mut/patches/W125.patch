@@ -1,0 +1,11 @@
+--- a/host/session/host.py
++++ b/host/session/host.py
+@@ -252,7 +252,7 @@
+ 
+     def _energize(self, t: float) -> None:
+         """`energizing` at the tick at t, from the machine's word just heard (`power`) and the host's own Enable request (`enable_until`)."""
+-        if self.power not in ENABLE_FROM or (self.enable_until is not None and t > self.enable_until):
++        if self.power not in ENABLE_FROM:
+             self.enable_until = None  # (heard enabling or on: the machine's word from here; still where an Enable starts past it: none taken)
+         self.energizing = self.power == "enabling" or self.enable_until is not None
+ 

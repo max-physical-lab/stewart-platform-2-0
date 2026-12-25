@@ -1,0 +1,11 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -119,7 +119,7 @@
+                 return self._run(msg)
+         finally:
+             try:
+-                self._trim.freeze_trim()
++                pass
+             except Exception as e:  # noqa: BLE001 — the Stop already went out; its freeze failure is recorded, never a refusal of it
+                 self.trim_freeze_error = f"{type(e).__name__}: {e}"
+             else:

@@ -1,0 +1,11 @@
+--- a/host/served/realhold.py
++++ b/host/served/realhold.py
+@@ -257,8 +257,6 @@
+ def _new_trip(run) -> str | None:
+     """A guard trip the watchdog has not held on yet (under the runner's lock): its why, once per trip; None: none new."""
+     n = run.trips
+-    if n == run.trips_held:
+-        return None
+     run.trips_held = n
+     return run.tripped or "a runtime guard stopped the drives"
+ 

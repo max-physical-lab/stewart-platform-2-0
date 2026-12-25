@@ -1,0 +1,10 @@
+--- a/host/served/realhold.py
++++ b/host/served/realhold.py
+@@ -175,7 +175,6 @@
+ def _finish(live, s, end, why: str | None) -> None:
+     """What `locked` took off (`end`): the trial's finish (its own thread), the recording's save, made also when the finish fails."""
+     played, tr, mt, mark, sig, kind, trial_done, rec, bal, moved = end
+-    realmove.pin_unfinished(live.idle, moved)
+     ended = played or why or "stopped"  # (a script's own end, when it had one)
+     try:
+         if tr is not None:

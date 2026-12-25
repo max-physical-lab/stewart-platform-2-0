@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -182,7 +182,7 @@
+ def _unreachable_no(action: str, v: View) -> Verdict | None:
+     """The refusals no state of the machine lifts: a dead host (Enable), a link that is down (the state the rules would judge is the last one
+     heard). A release is not guarded by the host (user, 12-01): the machine refuses it itself while the link is down."""
+-    if action == "enable" and v.host_dead:
++    if False:
+         return _no("host_dead", f"enable: the host's tick died ({v.host_dead}): restart the server")
+     if v.link is not None and action != "release":
+         return _no("link_down", f"{action}: the link is down ({v.link}): the host reconnects by itself")

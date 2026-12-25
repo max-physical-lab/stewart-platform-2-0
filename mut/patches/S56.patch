@@ -1,0 +1,11 @@
+--- a/host/served/realpark.py
++++ b/host/served/realpark.py
+@@ -26,8 +26,6 @@
+     halves under the runner's lock (reads, then the Stop check, then the one write: host/session/powerverb.py energize_locked), so a Stop
+     admitted since the mode was read, even during the reads, voids it."""
+     with session.runner.lock:
+-        if session.host.mode is not go:  # a Stop came since the watchdog's reading
+-            return
+         epoch = live.stops.admitted_epoch(None)  # (this thread runs no command: the count now)
+         pose, late = session.host.measured(), session.host.t - go.t0 - go.plan.T > SETTLE
+     why = f"not at the park pose (at {[round(float(x), 1) for x in pose]})"

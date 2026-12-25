@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -221,7 +221,7 @@
+         ts = self.machine.host_time(snap.link_s)  # (NaN: no link time; the setpoint history keeps only timed ticks)
+         with self.lock:
+             self.host.t, self.host.power, self.host.unreachable = now, snap.board_state or "fault", snap.unreachable
+-            self.host.lost = "the crank angles have no platform pose" if snap.lost_pose else None
++            self.host.lost = None
+             if (
+                 snap.engine is not None
+             ):  # the holds the engine re-aimed where it found the machine (sp2-core `follow_truth`), the frame's count (#1540)

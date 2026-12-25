@@ -1,0 +1,11 @@
+--- a/host/served/realhold.py
++++ b/host/served/realhold.py
+@@ -241,7 +241,7 @@
+     then); a Stop, a guard trip and a machine that left `on` do not wait. The trial's `meter` scores nothing of it. Why it ends is settled when it begins to (`left`):
+     a lease that moves on or comes back meanwhile changes nothing. Under the runner's lock."""
+     h, m = s.host, s.host.mode
+-    if not isinstance(m, Balance) or not (m.ending or trial_over or (lost and not running)):
++    if True:
+         return lost, trial_over
+     if not m.ending:
+         if h.lost is not None:

@@ -1,0 +1,10 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -153,7 +153,6 @@
+                 try:
+                     self._trim.close_follow()
+                 finally:
+-                    self.epoch += 1
+                     self.tokens += 1
+             self.admitted[key] = self.epoch
+         return None

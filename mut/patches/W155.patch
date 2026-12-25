@@ -1,0 +1,11 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -410,7 +410,7 @@
+             now,
+             f"the hold on the bench {'was let go' if let_go_on_purpose else 'ran out'} while it was certified",
+         )
+-        if let_go_on_purpose:
++        if True:
+             cut(live.snapshot()[0].host, "the hold on the bench was let go")
+             live.hold()
+             return

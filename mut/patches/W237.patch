@@ -1,0 +1,11 @@
+--- a/host/safety/lastpose.py
++++ b/host/safety/lastpose.py
+@@ -424,7 +424,7 @@
+         self._alarm_seen(st)
+         if st is None:
+             return None
+-        if self._prev == "on" and st.state in ("stopped", "off"):
++        if False:
+             self._owed = (
+                 True  # (the stop's write is owed until one is made: a pass with qok not ALL does not forfeit it)
+             )

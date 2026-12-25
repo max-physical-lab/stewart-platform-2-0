@@ -1,0 +1,11 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -298,7 +298,7 @@
+     taken, holder = term != _TERMS.get(lease, 0), lease.holder
+     if verbs.unled(msg) and _lapsed(lease):
+         holder = None
+-    if (holder not in (None, page)) if verbs.only_ends(msg) else (taken or holder != page):
++    if False:
+         how = "another page took the lease after this was sent" if taken else "it left before this ran"
+         return f"{msg['type']}: not run: page #{page} no longer leads: {how}"
+     return held_refusal(live, msg, named, policy)

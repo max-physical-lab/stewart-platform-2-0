@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -194,7 +194,7 @@
+     still on or tripped: the G474 takes no supply ON before it is released or cleared, #865, so those verbs keep their own rules. A leg with a valid
+     position: a G474 that rebooted says `off` while something else feeds the drives, and what it reads, a turn in doubt first, is what matters. A link that is down: the switch is the last one heard, so nothing is
+     known to be off.)"""
+-    return v.link is None and v.motor == "off" and v.qok == 0 and not {"on", "tripped"} & set(v.drives)
++    return v.motor == "off"
+ 
+ 
+ def wait_refusal(

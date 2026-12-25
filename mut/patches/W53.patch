@@ -1,0 +1,10 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -425,7 +425,6 @@
+         # The drives energize from here, by the host's own word, for as long as a drive waits for the host to take an Enable in: its
+         # newest STATUS may still say off while the board is on (#1500, Host.enable_until).
+         if action == "enable":
+-            self.host.enable_until = self.clock.now() + ON_SETTLE_S
+             self.drive_hold.take(self.machine)
+         if action in ("release", "stop", "clear"):
+             self.drive_hold.drop()

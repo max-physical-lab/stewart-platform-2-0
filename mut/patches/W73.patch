@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -506,7 +506,7 @@
+                 self._held, self._traj, stream = None, None, mode
+                 pose_vec = [float(x) for x in mode.pose(self.clock.now(), self.host)]
+             changed, self._stream = stream is not self._stream, stream
+-            new_stream = changed and stream is not None
++            new_stream = stream is not None
+             if changed:
+                 self.host.asked.clear()  # (the daemon follows what the last stream asked for no more)
+         return mode, send_hold, pose_vec, start_mode, stream, new_stream

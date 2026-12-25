@@ -1,0 +1,11 @@
+--- a/host/served/realmove.py
++++ b/host/served/realmove.py
+@@ -148,8 +148,6 @@
+         msg.get("dry") is True
+     )  # only planned and said (planned, dry): nothing is driven (the page's "how long would it take")
+     s = live.session
+-    if isinstance(s.host.mode, (Go, ScriptRun)):
+-        raise ValueError("still moving: Stop it, or wait for it to end")
+     epoch = live.admitted_epoch() if epoch is None else epoch  # (before the waits below)
+     watch = certify.Watch({"kind": "move", "name": "move", "move": target.tolist(), "mode": "move"})
+     with certify.certifying(live, watch, gives_way=page is None):

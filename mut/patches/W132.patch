@@ -1,0 +1,10 @@
+--- a/host/safety/certify.py
++++ b/host/safety/certify.py
+@@ -125,7 +125,6 @@
+         with self._lock:
+             if why is not None:
+                 self.why, self.code = why, code
+-            self.stopped = True  # (last: `check` reads the three with no lock)
+             if self.worker is not None and self.future is not None and not self.future.done():
+                 self.worker.cancel(self.future)
+                 restart_after_grace(self.worker, self.future)

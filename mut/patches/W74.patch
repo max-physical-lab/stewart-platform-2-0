@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -498,8 +498,6 @@
+                 self._unheard.pop("hold", None)  # (the lost hold was the one before this motion)
+             if isinstance(mode, Hold):
+                 send_hold = self._step_hold(mode)
+-            elif self.host.power != "on":
+-                self._traj = None
+             elif hasattr(mode, "plan") and hasattr(mode.plan, "T"):
+                 self._held, start_mode = None, (None if mode is self._traj else mode)
+             else:

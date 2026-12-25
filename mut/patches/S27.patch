@@ -1,0 +1,11 @@
+--- a/host/served/reallive.py
++++ b/host/served/reallive.py
+@@ -557,7 +557,7 @@
+                 continue
+             self.waiting.timed(self.run_command, page, msg, epoch)
+             if (
+-                self.stops.epoch != before
++                False
+                 and msg.get("type") == "power"
+                 and msg.get("action") not in ("stop", "enable")
+             ):

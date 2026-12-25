@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -213,7 +213,7 @@
+         return None
+     if action == "release" or (action == "enable" and reads_all):
+         return None
+-    if not (action == "reboot" and leg is not None and back is not None and leg in back):
++    if not (action == "reboot" and leg is not None):
+         return _no(
+             "no_motor_power",
+             f"{action}: not while the wait holds legs {waiting.legs} (no encoder read, or no camera confirmation of their turn yet: {waiting.why}); "

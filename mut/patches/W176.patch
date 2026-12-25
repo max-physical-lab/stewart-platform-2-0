@@ -1,0 +1,11 @@
+--- a/host/served/idlepark.py
++++ b/host/served/idlepark.py
+@@ -138,8 +138,6 @@
+             return self.pinned
+         if s.host.lost:
+             return f"the pose is unknown: {s.host.lost}"
+-        if s.runner.tripped:
+-            return f"a guard tripped: {s.runner.tripped}"
+         return None
+ 
+     @staticmethod

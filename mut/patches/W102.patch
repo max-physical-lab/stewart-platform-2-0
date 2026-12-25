@@ -1,0 +1,11 @@
+--- a/host/served/realmove.py
++++ b/host/served/realmove.py
+@@ -95,8 +95,6 @@
+     on a plate that was on its way and arrived 0.1 s later (#1536: ~1 move in 8 on the SIM hub, final 0.004 mm). Under no lock: it takes the
+     runner's own for the reads."""
+     with session.runner.lock:
+-        if session.host.mode is not go:  # a Stop (or another mode) came since the watchdog's reading
+-            return
+         pose, t = session.host.measured(), session.host.t
+     if not tracking.arrived(*tracking.residual(pose, go.plan(go.plan.T))) and t - go.t0 - go.plan.T <= SETTLE_S:
+         return

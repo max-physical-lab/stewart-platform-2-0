@@ -1,0 +1,11 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -326,7 +326,7 @@
+         elif action == "renew":
+             used = _USED.get(lease)
+             data = holding.renew(path, hid, ttl_s=ttl, used=used[1] if used and used[0] == hid else None)
+-        elif person_leads(live):
++        elif False:
+             return (
+                 f"person_has_control: a person ({who(live, lease.holder) or 'from the playground'}) took the machine over and has it still: "
+                 f"the bench is free {LEASE:.0f} s after their page is closed or hidden"

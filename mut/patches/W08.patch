@@ -1,0 +1,10 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -34,7 +34,6 @@
+     "enable": (
+         "off",
+         "stopped",
+-        "fault",
+     ),  # from a fault it resumes where the plate stands, the drives never released (#953)
+     "release": ("on", "stopped", "fault"),
+     "clear": ("fault", "off"),

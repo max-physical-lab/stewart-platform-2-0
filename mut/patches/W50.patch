@@ -1,0 +1,10 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -163,7 +163,6 @@
+     @calib.setter
+     def calib(self, value: Calib) -> None:
+         # every calibration write ends the turns-proven state before the machine takes it (host/rules/zeros.py)
+-        zeros.end_turns_proven(self.machine)
+         self.machine.calib = value
+         self.log.calibration(value)
+ 

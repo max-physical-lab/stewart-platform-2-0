@@ -1,0 +1,11 @@
+--- a/host/served/realreprobe.py
++++ b/host/served/realreprobe.py
+@@ -320,7 +320,7 @@
+     refusals = realturn.said(s, s.turns, st)  # (said once per distinct reason, not per look)
+     refusals += realturn.by_reason(tuple(s.turns.boots.words().values()))
+     if (
+-        why or s.turns.bad or s.turns.unconfirmed
++        why
+     ):  # a read the camera disagrees with, or one it has not confirmed, is no drive (host/served/realturn.py settle)
+         s.waiting = Waiting(w.legs, "; ".join(why + refusals), w.finish, st.back is not None)
+         return False

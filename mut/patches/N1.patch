@@ -1,0 +1,22 @@
+--- a/host/contract/verbtable.py
++++ b/host/contract/verbtable.py
+@@ -142,6 +142,7 @@
+         summary="brake and hold (every page's; refused only with no G474 connected, `no_device`: nothing to brake)",
+     ),
+     _power("clear", summary="clear stall trips"),
++    Verb("home", None, drives=True, power="on", widget="power.home", cli="home", summary="the plate to home, at the usual speed"),
+     Verb(  # an agent's way to rehearse the recovery (#953): no widget: no page draws it
+         "power",
+         "inject",
+--- a/host/served/realcmd.py
++++ b/host/served/realcmd.py
+@@ -387,6 +387,9 @@
+     "stopScript": stop_script,
+     "move": move,
+     "park": idlepark.park,
++    "home": lambda live, page, msg: realmove.start(
++        live, page, {"target": live.session.ready()[0].home.tolist()}, epoch=live.stops.epoch
++    ),
+     "job": jobs.verb,
+     "ranges": ranges,
+     "stream": lambda live, page, msg: streamverb.stream(live, page, msg),
