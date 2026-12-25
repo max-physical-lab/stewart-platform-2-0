@@ -1,0 +1,513 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFF.FFFFFFFFFFFF..FFFFFF                                                 [100%]
+=================================== FAILURES ===================================
+________ test_ship_rebases_a_behind_branch_onto_origin_main_before_lint ________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_rebases_a_behind_bra0')
+
+    def test_ship_rebases_a_behind_branch_onto_origin_main_before_lint(tmp_path: Path):
+        r, tips, repo = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n")
+>       assert r.returncode == 0 and "https://example.invalid/pr/1" in r.stdout, r.stderr
+E       AssertionError: error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_ship_rebases_a_behind_bra0/repo/.git/refs/remotes/origin/review/run-x.lock': File exists.
+E         
+E         Another git process seems to be running in this repository, e.g.
+E         an editor opened by 'git commit'. Please make sure all processes
+E         are terminated then try again. If it still fails, a git process
+E         may have crashed in this repository earlier:
+E         remove the file manually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         
+E       assert (75 == 0)
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:156: AssertionError
+_________ test_ship_conflicting_rebase_exits_1_with_the_tree_restored __________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_conflicting_rebase_e0')
+
+    def test_ship_conflicting_rebase_exits_1_with_the_tree_restored(tmp_path: Path):
+        r, tips, repo = _ship_scenario(
+            tmp_path, feature_text="ONE-feature\n2\n3\n4\n5\n", main_text="ONE-main\n2\n3\n4\n5\n"
+        )
+>       assert r.returncode == 1, (r.stdout, r.stderr)
+E       AssertionError: ('', "error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_...anually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         ")
+E       assert 75 == 1
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:176: AssertionError
+__ test_ship_refuses_a_checkout_without_node_modules_before_it_does_anything ___
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_refuses_a_checkout_w0')
+
+    def test_ship_refuses_a_checkout_without_node_modules_before_it_does_anything(tmp_path: Path):
+        r, tips, repo = _ship_scenario(
+            tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text=BASE + "6\n", node_modules=False
+        )
+>       assert r.returncode == 1 and "npm run bootstrap" in r.stderr, r.stderr
+E       AssertionError: error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_ship_refuses_a_checkout_w0/repo/.git/refs/remotes/origin/review/run-x.lock': File exists.
+E         
+E         Another git process seems to be running in this repository, e.g.
+E         an editor opened by 'git commit'. Please make sure all processes
+E         are terminated then try again. If it still fails, a git process
+E         may have crashed in this repository earlier:
+E         remove the file manually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         
+E       assert (75 == 1)
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:194: AssertionError
+_________ test_ship_puts_the_commits_closing_keywords_into_the_pr_body _________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_puts_the_commits_clo0')
+
+    def test_ship_puts_the_commits_closing_keywords_into_the_pr_body(tmp_path: Path):
+        """#1785: the merge queue closes only what the PR body names; --fill's body has commit titles only, so ship adds
+        every closing keyword from the commits, once, and keeps the body it found."""
+        r, _, _ = _ship_scenario(
+            tmp_path,
+            feature_text="one\n2\n3\n4\nfive\n",
+            main_text="ONE\n2\n3\n4\n5\n",
+            feature_msg="feature\n\nFixes #12\nfixes #12\nRefs #13\nCloses #14",
+        )
+>       assert r.returncode == 0, r.stderr
+E       AssertionError: error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_ship_puts_the_commits_clo0/repo/.git/refs/remotes/origin/review/run-x.lock': File exists.
+E         
+E         Another git process seems to be running in this repository, e.g.
+E         an editor opened by 'git commit'. Please make sure all processes
+E         are terminated then try again. If it still fails, a git process
+E         may have crashed in this repository earlier:
+E         remove the file manually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         
+E       assert 75 == 0
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:246: AssertionError
+_________ test_ship_leaves_the_pr_body_alone_without_closing_keywords __________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_leaves_the_pr_body_a0')
+
+    def test_ship_leaves_the_pr_body_alone_without_closing_keywords(tmp_path: Path):
+        r, _, _ = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n")
+>       assert r.returncode == 0, r.stderr
+E       AssertionError: error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_ship_leaves_the_pr_body_a0/repo/.git/refs/remotes/origin/review/run-x.lock': File exists.
+E         
+E         Another git process seems to be running in this repository, e.g.
+E         an editor opened by 'git commit'. Please make sure all processes
+E         are terminated then try again. If it still fails, a git process
+E         may have crashed in this repository earlier:
+E         remove the file manually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         
+E       assert 75 == 0
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:254: AssertionError
+_______________ test_ship_runs_the_reached_tests_before_pushing ________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_runs_the_reached_tes0')
+
+    def test_ship_runs_the_reached_tests_before_pushing(tmp_path: Path):
+        r, _, _ = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n")
+>       assert r.returncode == 0, r.stderr
+E       AssertionError: error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_ship_runs_the_reached_tes0/repo/.git/refs/remotes/origin/review/run-x.lock': File exists.
+E         
+E         Another git process seems to be running in this repository, e.g.
+E         an editor opened by 'git commit'. Please make sure all processes
+E         are terminated then try again. If it still fails, a git process
+E         may have crashed in this repository earlier:
+E         remove the file manually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         
+E       assert 75 == 0
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:260: AssertionError
+________________ test_ship_leaves_out_what_the_cloud_ran_green _________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_leaves_out_what_the_0')
+
+    def test_ship_leaves_out_what_the_cloud_ran_green(tmp_path: Path):
+        r, _, _ = _ship_scenario(
+            tmp_path,
+            feature_text=BASE.replace("5", "five"),
+            main_text=BASE.replace("one", "ONE"),
+            cloud="tests/test_x.py\n",
+            reaches="tests/test_x.py\ntests/test_y.py\n",
+        )
+>       assert r.returncode == 0, r.stderr
+E       AssertionError: error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_ship_leaves_out_what_the_0/repo/.git/refs/remotes/origin/review/run-x.lock': File exists.
+E         
+E         Another git process seems to be running in this repository, e.g.
+E         an editor opened by 'git commit'. Please make sure all processes
+E         are terminated then try again. If it still fails, a git process
+E         may have crashed in this repository earlier:
+E         remove the file manually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         
+E       assert 75 == 0
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:272: AssertionError
+__________ test_ship_runs_page_tests_unless_the_cloud_ran_them_green ___________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_runs_page_tests_unle0')
+
+    def test_ship_runs_page_tests_unless_the_cloud_ran_them_green(tmp_path: Path):
+        """Mutants: the page tests run whatever was judged; `jobdesk test` called with nothing left to run."""
+        changed, main = BASE.replace("5", "five"), BASE.replace("one", "ONE")
+        page = "tests/a.test.mjs"
+        r, _, _ = _ship_scenario(tmp_path, feature_text=changed, main_text=main, page=page, cloud="tests/test_x.py\n")
+        log = tmp_path / "bin/test.log"
+>       assert r.returncode == 0 and log.read_text().endswith(f"feature {page}\n"), r.stderr
+E       AssertionError: error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_ship_runs_page_tests_unle0/repo/.git/refs/remotes/origin/review/run-x.lock': File exists.
+E         
+E         Another git process seems to be running in this repository, e.g.
+E         an editor opened by 'git commit'. Please make sure all processes
+E         are terminated then try again. If it still fails, a git process
+E         may have crashed in this repository earlier:
+E         remove the file manually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         
+E       assert (75 == 0)
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:283: AssertionError
+____ test_ship_runs_the_push_gate_here_unless_the_cloud_ran_it_green[True] _____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_runs_the_push_gate_h0')
+cloud_lint = True
+
+    @pytest.mark.parametrize("cloud_lint", [True, False])
+    def test_ship_runs_the_push_gate_here_unless_the_cloud_ran_it_green(tmp_path: Path, cloud_lint: bool):
+        """Mutants: the cloud's verdict not asked for, or its refusal taken for a pass."""
+        changed, main = BASE.replace("5", "five"), BASE.replace("one", "ONE")
+        r, _, _ = _ship_scenario(tmp_path, feature_text=changed, main_text=main, cloud_lint=cloud_lint)
+>       assert r.returncode == 0, r.stderr
+E       AssertionError: error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_ship_runs_the_push_gate_h0/repo/.git/refs/remotes/origin/review/run-x.lock': File exists.
+E         
+E         Another git process seems to be running in this repository, e.g.
+E         an editor opened by 'git commit'. Please make sure all processes
+E         are terminated then try again. If it still fails, a git process
+E         may have crashed in this repository earlier:
+E         remove the file manually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         
+E       assert 75 == 0
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:297: AssertionError
+____ test_ship_runs_the_push_gate_here_unless_the_cloud_ran_it_green[False] ____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_runs_the_push_gate_h1')
+cloud_lint = False
+
+    @pytest.mark.parametrize("cloud_lint", [True, False])
+    def test_ship_runs_the_push_gate_here_unless_the_cloud_ran_it_green(tmp_path: Path, cloud_lint: bool):
+        """Mutants: the cloud's verdict not asked for, or its refusal taken for a pass."""
+        changed, main = BASE.replace("5", "five"), BASE.replace("one", "ONE")
+        r, _, _ = _ship_scenario(tmp_path, feature_text=changed, main_text=main, cloud_lint=cloud_lint)
+>       assert r.returncode == 0, r.stderr
+E       AssertionError: error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_ship_runs_the_push_gate_h1/repo/.git/refs/remotes/origin/review/run-x.lock': File exists.
+E         
+E         Another git process seems to be running in this repository, e.g.
+E         an editor opened by 'git commit'. Please make sure all processes
+E         are terminated then try again. If it still fails, a git process
+E         may have crashed in this repository earlier:
+E         remove the file manually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         
+E       assert 75 == 0
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:297: AssertionError
+_ test_ship_makes_the_derived_files_unless_the_push_gate_judged_this_very_tree[True] _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_makes_the_derived_fi0')
+cloud_tree = True
+
+    @pytest.mark.parametrize("cloud_tree", [True, False])
+    def test_ship_makes_the_derived_files_unless_the_push_gate_judged_this_very_tree(tmp_path: Path, cloud_tree: bool):
+        """The gate checks them and the format; a gate green on these commits on an older main (cloud_lint) says nothing of the files both sides feed.
+        Mutants: made again on a judged tree (49 s of the first ship of 12-25); left out for the older verdict."""
+        r, _, repo = _ship_scenario(
+            tmp_path,
+            feature_text=BASE.replace("5", "five"),
+            main_text=BASE.replace("one", "ONE"),
+            regen="echo 1 >made.json\n",
+            cloud_lint=True,
+            cloud_tree=cloud_tree,
+        )
+>       assert r.returncode == 0, r.stderr
+E       AssertionError: error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_ship_makes_the_derived_fi0/repo/.git/refs/remotes/origin/review/run-x.lock': File exists.
+E         
+E         Another git process seems to be running in this repository, e.g.
+E         an editor opened by 'git commit'. Please make sure all processes
+E         are terminated then try again. If it still fails, a git process
+E         may have crashed in this repository earlier:
+E         remove the file manually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         
+E       assert 75 == 0
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:313: AssertionError
+_ test_ship_makes_the_derived_files_unless_the_push_gate_judged_this_very_tree[False] _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_makes_the_derived_fi1')
+cloud_tree = False
+
+    @pytest.mark.parametrize("cloud_tree", [True, False])
+    def test_ship_makes_the_derived_files_unless_the_push_gate_judged_this_very_tree(tmp_path: Path, cloud_tree: bool):
+        """The gate checks them and the format; a gate green on these commits on an older main (cloud_lint) says nothing of the files both sides feed.
+        Mutants: made again on a judged tree (49 s of the first ship of 12-25); left out for the older verdict."""
+        r, _, repo = _ship_scenario(
+            tmp_path,
+            feature_text=BASE.replace("5", "five"),
+            main_text=BASE.replace("one", "ONE"),
+            regen="echo 1 >made.json\n",
+            cloud_lint=True,
+            cloud_tree=cloud_tree,
+        )
+>       assert r.returncode == 0, r.stderr
+E       AssertionError: error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_ship_makes_the_derived_fi1/repo/.git/refs/remotes/origin/review/run-x.lock': File exists.
+E         
+E         Another git process seems to be running in this repository, e.g.
+E         an editor opened by 'git commit'. Please make sure all processes
+E         are terminated then try again. If it still fails, a git process
+E         may have crashed in this repository earlier:
+E         remove the file manually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         
+E       assert 75 == 0
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:313: AssertionError
+_____________ test_ship_keeps_the_green_files_of_a_ship_it_refuses _____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_keeps_the_green_file0')
+
+    def test_ship_keeps_the_green_files_of_a_ship_it_refuses(tmp_path: Path):
+        """Twice red refuses the ship; the files beside it are green on this tree. Mutants: nothing kept, or the red file kept as green."""
+        ended = TWO_TASKS + "task 2 rc=0 on felix: ran 9s\n"
+>       assert _kept(tmp_path, 1, ended) == "note feature tests/test_c.py tests/test_y.py"
+E       AssertionError: assert None == 'note feature tests/test_c.py tests/test_y.py'
+E        +  where None = _kept(PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_keeps_the_green_file0'), 1, 'task 1: 1 cpu 1 GB, predicted 9s\ntask 2: 1 cpu 1 GB, predicted 9s\nFAILED tests/test_x.py::test_1\ntask 1 rc=1 on felix: ran 9s\ntask 2 rc=0 on felix: ran 9s\n')
+
+tests/test_ship.py:342: AssertionError
+______________ test_ship_keeps_a_file_that_was_green_on_its_rerun ______________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_keeps_a_file_that_wa0')
+
+    def test_ship_keeps_a_file_that_was_green_on_its_rerun(tmp_path: Path):
+        ended = TWO_TASKS + "task 2 rc=0 on felix: ran 9s\n"
+>       assert _kept(tmp_path, -1, ended) == "note feature tests/test_c.py tests/test_x.py tests/test_y.py"
+E       AssertionError: assert None == 'note feature tests/test_c.py tests/test_x.py tests/test_y.py'
+E        +  where None = _kept(PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_keeps_a_file_that_wa0'), -1, 'task 1: 1 cpu 1 GB, predicted 9s\ntask 2: 1 cpu 1 GB, predicted 9s\nFAILED tests/test_x.py::test_1\ntask 1 rc=1 on felix: ran 9s\ntask 2 rc=0 on felix: ran 9s\n')
+
+tests/test_ship.py:347: AssertionError
+_ test_ship_runs_what_a_cloud_machine_skipped_by_name_and_keeps_no_file_of_a_red_one _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_runs_what_a_cloud_ma0')
+
+    def test_ship_runs_what_a_cloud_machine_skipped_by_name_and_keeps_no_file_of_a_red_one(tmp_path: Path):
+        """jobdesk names what failed as it was given. Mutant: the test's name left on the file's (a red file is kept as green)."""
+        r, _, _ = _ship_scenario(
+            tmp_path,
+            feature_text="one\n2\n3\n4\nfive\n",
+            main_text="ONE\n2\n3\n4\n5\n",
+            test_rc=1,
+            reaches="tests/test_x.py\ntests/test_y.py\ntests/test_z.py\n",
+            left="tests/test_x.py::test_1\ntests/test_y.py::T::test_2\ntests/test_z.py::test_3\n",
+            first_run="--- tests/test_x.py::test_1: FAILED rc=1 (1 s)\n--- did not run: tests/test_y.py::T::test_2\ntask 1 rc=1 on oscar: ran 1s\n",
+        )
+>       first, again = (tmp_path / "bin/test.log").read_text().splitlines()
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ship.py:361: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/local/lib/python3.13/pathlib/_local.py:546: in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/pathlib/_abc.py:632: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_runs_what_a_cloud_ma0/bin/test.log')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-root/pytest-93/test_ship_runs_what_a_cloud_ma0/bin/test.log'
+
+/usr/local/lib/python3.13/pathlib/_local.py:537: FileNotFoundError
+___________ test_ship_refuses_a_red_reached_test_with_nothing_pushed ___________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_refuses_a_red_reache0')
+
+    def test_ship_refuses_a_red_reached_test_with_nothing_pushed(tmp_path: Path):
+        """The queue checks lint only: a red test the branch reaches must stop here. Mutant: the test step removed or its rc ignored."""
+        r, _, repo = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n", test_rc=1)
+>       assert r.returncode == 1, (r.stdout, r.stderr)
+E       AssertionError: ('', "error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_...anually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         ")
+E       assert 75 == 1
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:379: AssertionError
+_______________ test_ship_reruns_a_failed_test_once_and_names_it _______________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_reruns_a_failed_test0')
+
+    def test_ship_reruns_a_failed_test_once_and_names_it(tmp_path: Path):
+        """A test red once and green on its rerun ships, named on stderr. Mutant: no rerun (the ship refuses)."""
+        r, _, _ = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n", test_rc=-1)
+>       assert r.returncode == 0, (r.stdout, r.stderr)
+E       AssertionError: ('', "error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_...anually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         ")
+E       assert 75 == 0
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:394: AssertionError
+______ test_ship_reruns_every_file_that_failed_however_its_task_names_it _______
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_reruns_every_file_th0')
+
+    def test_ship_reruns_every_file_that_failed_however_its_task_names_it(tmp_path: Path):
+        """A task of several files names a red one on a `---` line, a task of one file only in pytest's summary (12-22: one of
+        ten red files was rerun, and its green shipped the other nine). Mutant: only the `---` lines read."""
+        r, _, _ = _ship_scenario(
+            tmp_path,
+            feature_text="one\n2\n3\n4\nfive\n",
+            main_text="ONE\n2\n3\n4\n5\n",
+            test_rc=-1,
+            first_run="--- tests/test_a.py: FAILED rc=1 (183 s)\nFAILED tests/test_a.py::test_1\ntask 1 rc=1 on felix: ran 4m\n"
+            "task 2 rc=0 on felix: ran 1s\nFAILED tests/test_b.py::test_2[x y] - AssertionError\ntask 3 rc=1 on oscar: ran 9s\n"
+            "ERROR tests/test_c.py::test_3\ntask 4 rc=1 on oscar: ran 9s\n",
+        )
+>       assert r.returncode == 0, (r.stdout, r.stderr)
+E       AssertionError: ('', "error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_...anually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         ")
+E       assert 75 == 0
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:412: AssertionError
+______________ test_ship_refuses_a_failed_task_that_names_no_file ______________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_refuses_a_failed_tas0')
+
+    def test_ship_refuses_a_failed_task_that_names_no_file(tmp_path: Path):
+        """What cannot be named cannot be rerun, so another file's green rerun must not ship it. Mutant: the unnamed task skipped."""
+        r, _, _ = _ship_scenario(
+            tmp_path,
+            feature_text="one\n2\n3\n4\nfive\n",
+            main_text="ONE\n2\n3\n4\n5\n",
+            test_rc=-1,
+            first_run="FAILED tests/test_a.py::test_1\ntask 1 rc=1 on felix: ran 4m\nkilled\ntask 2 rc=137 on felix: ran 9s\n",
+        )
+>       assert r.returncode == 1, (r.stdout, r.stderr)
+E       AssertionError: ('', "error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_...anually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         ")
+E       assert 75 == 1
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:426: AssertionError
+______ test_ship_sends_a_reached_file_of_timing_tests_to_the_timing_task _______
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_sends_a_reached_file0')
+
+    def test_ship_sends_a_reached_file_of_timing_tests_to_the_timing_task(tmp_path: Path):
+        """`jobdesk test` runs no timing test and ends a file of nothing else with 5, so a branch that reached one could never ship."""
+        r, _, _ = _ship_scenario(
+            tmp_path,
+            feature_text="one\n2\n3\n4\nfive\n",
+            main_text="ONE\n2\n3\n4\n5\n",
+            reached="import pytest\n\npytestmark = pytest.mark.timing  # (why)\n",
+        )
+>       assert r.returncode == 0, r.stderr
+E       AssertionError: error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_ship_sends_a_reached_file0/repo/.git/refs/remotes/origin/review/run-x.lock': File exists.
+E         
+E         Another git process seems to be running in this repository, e.g.
+E         an editor opened by 'git commit'. Please make sure all processes
+E         are terminated then try again. If it still fails, a git process
+E         may have crashed in this repository earlier:
+E         remove the file manually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         
+E       assert 75 == 0
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:438: AssertionError
+______ test_ship_sends_a_reached_file_that_ran_nothing_to_the_timing_task ______
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-93/test_ship_sends_a_reached_file1')
+
+    def test_ship_sends_a_reached_file_that_ran_nothing_to_the_timing_task(tmp_path: Path):
+        """A file whose tests are marked timing one by one (no pytestmark) ends `jobdesk test` with 5; it goes to the
+        timing task instead of refusing the ship. Mutant: rc 5 counted red (the ship refuses)."""
+        r, _, _ = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n", test_rc=-5)
+>       assert r.returncode == 0, (r.stdout, r.stderr)
+E       AssertionError: ('', "error: cannot lock ref 'refs/remotes/origin/review/run-x': Unable to create '/tmp/pytest-of-root/pytest-93/test_...anually to continue.
+E         ship: git fetch origin failed
+E         ship: check the network and the origin remote, then ship again
+E         ")
+E       assert 75 == 0
+E        +  where 75 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=75, stdout='', stderr="error: cannot lock ref 'refs/remotes/...anually to continue.\nship: git fetch origin failed\nship: check the network and the origin remote, then ship again\n").returncode
+
+tests/test_ship.py:448: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ship.py::test_ship_rebases_a_behind_branch_onto_origin_main_before_lint
+FAILED tests/test_ship.py::test_ship_conflicting_rebase_exits_1_with_the_tree_restored
+FAILED tests/test_ship.py::test_ship_refuses_a_checkout_without_node_modules_before_it_does_anything
+FAILED tests/test_ship.py::test_ship_puts_the_commits_closing_keywords_into_the_pr_body
+FAILED tests/test_ship.py::test_ship_leaves_the_pr_body_alone_without_closing_keywords
+FAILED tests/test_ship.py::test_ship_runs_the_reached_tests_before_pushing - ...
+FAILED tests/test_ship.py::test_ship_leaves_out_what_the_cloud_ran_green - As...
+FAILED tests/test_ship.py::test_ship_runs_page_tests_unless_the_cloud_ran_them_green
+FAILED tests/test_ship.py::test_ship_runs_the_push_gate_here_unless_the_cloud_ran_it_green[True]
+FAILED tests/test_ship.py::test_ship_runs_the_push_gate_here_unless_the_cloud_ran_it_green[False]
+FAILED tests/test_ship.py::test_ship_makes_the_derived_files_unless_the_push_gate_judged_this_very_tree[True]
+FAILED tests/test_ship.py::test_ship_makes_the_derived_files_unless_the_push_gate_judged_this_very_tree[False]
+FAILED tests/test_ship.py::test_ship_keeps_the_green_files_of_a_ship_it_refuses
+FAILED tests/test_ship.py::test_ship_keeps_a_file_that_was_green_on_its_rerun
+FAILED tests/test_ship.py::test_ship_runs_what_a_cloud_machine_skipped_by_name_and_keeps_no_file_of_a_red_one
+FAILED tests/test_ship.py::test_ship_refuses_a_red_reached_test_with_nothing_pushed
+FAILED tests/test_ship.py::test_ship_reruns_a_failed_test_once_and_names_it
+FAILED tests/test_ship.py::test_ship_reruns_every_file_that_failed_however_its_task_names_it
+FAILED tests/test_ship.py::test_ship_refuses_a_failed_task_that_names_no_file
+FAILED tests/test_ship.py::test_ship_sends_a_reached_file_of_timing_tests_to_the_timing_task
+FAILED tests/test_ship.py::test_ship_sends_a_reached_file_that_ran_nothing_to_the_timing_task
+21 failed, 3 passed in 6.95s

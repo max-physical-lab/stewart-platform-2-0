@@ -1,0 +1,34 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..F.....................                                                 [100%]
+=================================== FAILURES ===================================
+__ test_ship_refuses_a_checkout_without_node_modules_before_it_does_anything ___
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-95/test_ship_refuses_a_checkout_w0')
+
+    def test_ship_refuses_a_checkout_without_node_modules_before_it_does_anything(tmp_path: Path):
+        r, tips, repo = _ship_scenario(
+            tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text=BASE + "6\n", node_modules=False
+        )
+>       assert r.returncode == 1 and "npm run bootstrap" in r.stderr, r.stderr
+E       AssertionError: Rebasing (1/1)
+E         Auto-merging file.txt
+E         CONFLICT (content): Merge conflict in file.txt
+E         error: could not apply fffd6f1... feature
+E         hint: Resolve all conflicts manually, mark them as resolved with
+E         hint: "git add/rm <conflicted_files>", then run "git rebase --continue".
+E         hint: You can instead skip this commit: run "git rebase --skip".
+E         hint: To abort and get back to the state before "git rebase", run "git rebase --abort".
+E         Could not apply fffd6f1... feature
+E         ship: conflicting files (rebase aborted, branch restored, nothing pushed):
+E         file.txt
+E         ship: rebasing feature onto origin/main conflicted
+E         ship: fix: resolve it by hand (git rebase origin/main, fix each conflict, git rebase --continue), commit, then ship again
+E         
+E       assert (1 == 1 and 'npm run bootstrap' in 'Rebasing (1/1)\nAuto-merging file.txt\nCONFLICT (content): Merge conflict in file.txt\nerror: could not apply fffd6f1... fix: resolve it by hand (git rebase origin/main, fix each conflict, git rebase --continue), commit, then ship again\n')
+E        +  where 1 = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=1, stdout='', stderr='Rebasing (1/1)\nAuto-merging file.txt\...fix: resolve it by hand (git rebase origin/main, fix each conflict, git rebase --continue), commit, then ship again\n').returncode
+E        +  and   'Rebasing (1/1)\nAuto-merging file.txt\nCONFLICT (content): Merge conflict in file.txt\nerror: could not apply fffd6f1... fix: resolve it by hand (git rebase origin/main, fix each conflict, git rebase --continue), commit, then ship again\n' = CompletedProcess(args=['sh', 'tools/ship.sh'], returncode=1, stdout='', stderr='Rebasing (1/1)\nAuto-merging file.txt\...fix: resolve it by hand (git rebase origin/main, fix each conflict, git rebase --continue), commit, then ship again\n').stderr
+
+tests/test_ship.py:194: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ship.py::test_ship_refuses_a_checkout_without_node_modules_before_it_does_anything
+1 failed, 23 passed in 5.60s

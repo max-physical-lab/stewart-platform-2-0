@@ -1,0 +1,10 @@
+clean rc=0 24 passed in 5.42s
+oldship rc=1 21 failed, 3 passed in 6.95s
+FAILED tests/test_ship.py::test_ship_rebases_a_behind_branch_onto_origin_main_before_lint
+FAILED tests/test_ship.py::test_ship_conflicting_rebase_exits_1_with_the_tree_restored
+FAILED tests/test_ship.py::test_ship_refuses_a_checkout_without_node_modules_before_it_does_anything
+FAILED tests/test_ship.py::test_ship_puts_the_commits_closing_keywords_into_the_pr_body
+noverdicts rc=1 1 failed, 23 passed in 5.63s
+FAILED tests/test_ship.py::test_ship_rebases_a_behind_branch_onto_origin_main_before_lint
+nonodecheck rc=1 1 failed, 23 passed in 5.60s
+FAILED tests/test_ship.py::test_ship_refuses_a_checkout_without_node_modules_before_it_does_anything

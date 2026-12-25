@@ -1,0 +1,28 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F.......................                                                 [100%]
+=================================== FAILURES ===================================
+________ test_ship_rebases_a_behind_branch_onto_origin_main_before_lint ________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-94/test_ship_rebases_a_behind_bra0')
+
+    def test_ship_rebases_a_behind_branch_onto_origin_main_before_lint(tmp_path: Path):
+        r, tips, repo = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n")
+        assert r.returncode == 0 and "https://example.invalid/pr/1" in r.stdout, r.stderr
+        env = _env(tmp_path)
+        ancestor = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", tips["main"], "HEAD"], cwd=repo, env=env, capture_output=True
+        )
+        assert ancestor.returncode == 0, "origin/main is not in the shipped history: ship did not rebase"
+        assert (repo / "file.txt").read_text() == "ONE\n2\n3\n4\nfive\n"  # both sides' changes, rebased
+        verdict = subprocess.run(
+            ["git", "rev-parse", "-q", "--verify", "origin/cloud/green-feature-1of1"], cwd=repo, env=env
+        )
+>       assert verdict.returncode == 0, "the branch's cloud verdicts were not fetched: ship would run it all again here"
+E       AssertionError: the branch's cloud verdicts were not fetched: ship would run it all again here
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['git', 'rev-parse', '-q', '--verify', 'origin/cloud/green-feature-1of1'], returncode=1).returncode
+
+tests/test_ship.py:166: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ship.py::test_ship_rebases_a_behind_branch_onto_origin_main_before_lint
+1 failed, 23 passed in 5.63s
