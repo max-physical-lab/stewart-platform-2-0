@@ -1,0 +1,12 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bunched                tennis  rail 0/24  1.5 s after a target med  6.7 worst  28.2  rest off med  8.0 worst  20.6  plate rms med 2.438 worst 3.903  ptp med 10.28 worst 15.08
+bunched                golfpp  rail 0/8  1.5 s after a target med  3.1 worst   6.8  rest off med  3.2 worst   4.9  plate rms med 0.331 worst 0.393  ptp med 1.74 worst 2.21
+bunched                rand    rail 2/32  1.5 s after a target med  7.2 worst 142.2  rest off med  5.3 worst  21.5  plate rms med 0.435 worst 5.208  ptp med 2.19 worst 15.60
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bunched                tennis  rail 0/24  1.5 s after a target med  5.9 worst  19.0  rest off med  6.1 worst  19.7  plate rms med 1.956 worst 4.395  ptp med 8.42 worst 14.83
+bunched                golfpp  rail 0/8  1.5 s after a target med  3.1 worst   8.0  rest off med  3.7 worst   4.7  plate rms med 0.336 worst 0.379  ptp med 1.86 worst 2.11
+bunched                rand    rail 0/32  1.5 s after a target med  5.7 worst  46.9  rest off med  4.5 worst  23.8  plate rms med 0.404 worst 4.622  ptp med 2.36 worst 16.07
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bunched                tennis  rail 0/24  1.5 s after a target med  6.8 worst  29.9  rest off med  9.5 worst  26.0  plate rms med 2.687 worst 4.369  ptp med 9.71 worst 15.20
+bunched                golfpp  rail 0/8  1.5 s after a target med  3.3 worst   7.1  rest off med  2.7 worst   5.2  plate rms med 0.360 worst 0.414  ptp med 1.81 worst 2.37
+bunched                rand    rail 2/32  1.5 s after a target med  6.5 worst 146.8  rest off med  4.2 worst  31.9  plate rms med 0.389 worst 5.112  ptp med 2.09 worst 19.16
