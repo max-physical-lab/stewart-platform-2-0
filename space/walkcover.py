@@ -3,7 +3,7 @@
 What it replaces: `for pose in poses: Space.check(pose, FAST)` (host/safety/admission.py script) — every tick pose asked of the wall with
 the operational error ball e, the first one refused being the trajectory's `bad`.
 
-The cover (the lemma space/box.py and space/project.py climb use; m: project.py ball_measure, a norm, |Δxyz| + ρ·Σ|Δangle|). A checkpoint
+The cover (the lemma space/project.py climb uses; m: project.py ball_measure, a norm, |Δxyz| + ρ·Σ|Δangle|). A checkpoint
 pose c the wall passes with the ladder's ball of radius E = e·2^k (space/project.py ladder: 2e, 4e) has every pose of B(c, E) feasible.
 A tick y with m(y − c) ≤ E − e has its own e-ball inside B(c, E) (the triangle inequality), so y is covered — passes — without an e-check
 of its own, and so is the motion between covered ticks (the balls' convexity: ticks within the same B(c, E − e), consecutive in the
@@ -22,7 +22,7 @@ What this proves and what it does not — the semantics, user-approved (2026-12-
     a tick the walk refuses is one no certified ball covers and whose e-check fails, asked of `Space.check` itself; so the first pose
     refused here is never earlier than the one-pose walk's, equal where the one-pose walk's refusal is uncovered);
   * (2) it relies on the ladder above e, which space/climbaudit.py audits at 2e and 4e (in every `space.audit` run) but does not prove:
-    the error ball's bounds (space/nbfall.py FORM) were fitted at e. The ASSUMED of space/box.py is the same one.
+    the error ball's bounds (space/nbfall.py FORM) were fitted at e. The sliders' ranges (space/project.py) rest on the same.
 What stays: the reject side (a span whose large ball fails falls back to the finer balls and then to per-tick e-checks, each flagged tick
 confirmed by `Space.check` from its own start state), the script side (speed, the cranks' acceleration: per tick, host/rules/scriptmath.py),
 the prepass. A walk's passes are checked on the way out: CANARY checkpoints and CANARY ticks spread over what it passed are asked of
@@ -44,7 +44,7 @@ from .tracked_platform import Platform
 from . import walkbatch
 from .walkbatch import Batch, Disagrees, Run, threads
 
-COVER = 1 + 1e-9  # the float error of the cover's bound (space/box.py)
+COVER = 1 + 1e-9  # the float error of the cover's bound
 SEGMENT = 4096  # ticks a pass over the levels takes at once at most: a refusal is found within one, and every level's checkpoints fill the threads' blocks
 FIRST = 256  # the first segment's ticks, doubling to SEGMENT: a trajectory refused early has not paid for more than twice what it needed
 LEVELS = tuple(range(LADDER, 0, -1))  # the balls tried above e, largest first (ladder index: radius e·2^k)

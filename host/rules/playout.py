@@ -5,7 +5,7 @@ The page sends a staircase: a drag once a frame (~17 ms), the slider and the ges
 web/control/target.js, web/control/disturb/gpacer.js), jittered, handed to the filter after the wall's walk (1-20 ms,
 host/served/realwall.py). Taken as steps, each jumps the spring's acceleration by ωn²·Δr: the commanded crank's ripple grows as ωn².
 Played back the way a networked game renders its snapshots (a playout clock a delay D behind the host's, the targets linearly
-interpolated on it in the time they arrived), the spring sees a line through them. Offline (design/motion/2026-12-05-stream/kinks.py,
+interpolated on it in the time they arrived), the spring sees a line through them. Offline (design/motion/2026-12-05-stream/kinks.jsonl,
 interp_arr: the arrivals interpolated one nominal spacing late) the ripple at ωn 50 fell 254 → 94 deg/s² on a drag and 419 → 57 on
 the slider, for 9-16 ms more lag.
 
@@ -13,7 +13,7 @@ D is the median of the last GAPS spacings and one tick (at most `hold`, HOLD_MAX
 a target is stamped at the last tick before it came (the filter's clock, StreamFilter.last), so at D the median alone the clock reaches
 the newest a tick before the next is taken and holds there, a kink every spacing. A larger margin is less ripple for more lag, a
 trade ωn already makes, so the margin is that one tick. With it the filter matches the arrivals interpolated on the sender's own
-nominal spacing, which the host does not know (kinks.py interp_arr: drag at ωn 50 rippled 94 there, 79 here; 1-2 ms more lag). The playout clock
+nominal spacing, which the host does not know (kinks.jsonl interp_arr: drag at ωn 50 rippled 94 there, 79 here; 1-2 ms more lag). The playout clock
 chases t − D at a rate within 1 ± WARP (a change of D never jumps the target, it bends its speed a little), so it plays the line late by D.
 A target that comes after the clock has run past the newest one (a pause, a late arrival) starts its segment where the clock holds, so
 the line stays continuous. Several in one tick: the latest stands for them. A target that comes less than BUNCH spacings after the one
