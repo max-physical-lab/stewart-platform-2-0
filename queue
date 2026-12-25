@@ -565,3 +565,4 @@ ck-final-jd cmd clock ckfjd sh tools/test-one.sh tests/test_jobdesk_rules.py
 ck-final-core cmd clock ckfcore sh tools/rust-test.sh -p sp2-core a_trajectory_started_in_the_trim_drop_window
 ck-final-dmn cmd clock ckfdmn sh tools/rust-test.sh -p sp2-daemon telemetry_golden
 ck-final-frames cmd clock ckffrm sh tools/rust-test.sh -p sp2-daemon a_ticks_telemetry_carries_the_trim_drops
+ck-final-dmn2 cmd clock ckfdmn2 sh tools/rust-test.sh -p sp2-daemon golden
