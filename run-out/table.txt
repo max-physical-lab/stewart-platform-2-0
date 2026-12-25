@@ -1,0 +1,15 @@
+test_balancer rc=0 26 passed in 8.77s
+test_balance_feasible rc=0 11 passed in 13.68s
+test_drive rc=0 18 passed in 3.46s
+test_ballfilter rc=0 42 passed in 20.76s
+test_host_camera_seed rc=0 15 passed in 1.55s
+test_lash_config rc=0 1 passed in 1.34s
+test_reads_pickle rc=0 1 passed in 1.44s
+test_batch_parity rc=0 1 passed in 24.83s
+test_apart rc=0 5 passed in 38.06s
+test_verbs rc=0 23 passed in 1.56s
+test_repo_rules rc=0 23 passed in 26.98s
+test_held_ball rc=0 3 passed in 7.70s
+test_page_contract rc=0 20 passed in 22.23s
+test_wiring rc=0 16 passed in 52.92s
+test_stepper rc=0 7 passed in 62.76s (0:01:02)
