@@ -494,6 +494,7 @@ heldrev-Gbt cmd cloud/heldrev-base heldrev-Gbt sh -c "SP2_NO_JOBDESK=cloud uv ru
 heldrev-Gnr cmd cloud/heldrev heldrev-Gnr sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth rand --seeds 0-9 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 heldrev-Gnt cmd cloud/heldrev heldrev-Gnt sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth tennis --seeds 0-7 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 h5c-probe cmd cloud/h5-compare h5c-probe sh h5/probe.sh
+h5c-1 cmd cloud/h5-compare h5c-1 OUT=$OUT sh h5/run.sh "q1 a" "q1 b" "q1 c" "q3" "q4 gate" "q4 disk" "q2 2" "q2 4"
 h3r1 cmd cloud/h3-reorder h3r-smoke1 sh h3r/run.sh smoke
 h3r2 cmd cloud/h3-reorder h3r-smoke2 sh h3r/run.sh smoke2
 cvprobe1 cmd cloud/client-versions cvprobe1 sh cv/probe.sh
