@@ -39,7 +39,7 @@ MODES = {
         "Auto",
         "the host keeps a ball on the plate",
         True,
-        ("camera", "ball", "tilt_cap"),
+        ("camera", "tilt_cap"),
         "S1",
         tilt=True,
         trial=True,
