@@ -17,6 +17,7 @@ from host.link import stopnote, wire
 from host.machine import light as lightmod
 from host.machine import motorsupply
 from host.safety.certify import Work
+from host.session import leasing
 from host.session.basicmodes import at_rest, cut
 
 
@@ -250,9 +251,7 @@ def power(live, msg: dict, page=None) -> dict | None:
     if action == "stop":
         _platform_stop(live, leg)
         return
-    from host.served import jobs  # (lazy: the journal's readers are above this module)
-
-    by = jobs.by(live, page)
+    by = leasing.by(live, page)  # (host/session/leasing.py: who asked, as the journal rows it)
     try:
         if action in ENERGIZING:
             energize_locked(live, action, leg, live.work, by=by)
