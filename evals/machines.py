@@ -61,7 +61,19 @@ BUILD = {  # x the simulated machine's own (evals/perturb.py)
 }
 
 # `wide`: these of hw/ballsample.py RANGES are what a ball of a known size and weight may still be; its lean and drives as below
-BALL = ("k", "roll_deg", "breakaway_deg", "give_mm", "relief_deg", "relief_mm", "steep_deg", "steep_share", "heavy_mm")
+BALL = (
+    "k",
+    "roll_deg",
+    "breakaway_deg",
+    "give_mm",
+    "relief_deg",
+    "relief_mm",
+    "steep_deg",
+    "steep_share",
+    "heavy_mm",
+    "sight_mm",
+    "sight_len_mm",
+)
 WIDE = {
     "roll_deg": Range(-3.0, 3.0, "ASSUMED: twice the lean measured"),
     "pitch_deg": Range(-3.0, 3.0, "ASSUMED: as roll_deg"),
@@ -123,5 +135,7 @@ def ball_spec(name: str, b: dict[str, float], seed: int) -> str:
         "steep": slope(b["steep_deg"]),
         "steep_share": b["steep_share"],
         "heavy": b["heavy_mm"] * 1e-3,
+        "sight": b["sight_mm"] * 1e-3,
+        "sight_len": b["sight_len_mm"] * 1e-3,
     }
     return f"{name}:" + ",".join(f"{n}={v:.4g}" for n, v in fields.items())
