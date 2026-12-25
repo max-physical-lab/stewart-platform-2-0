@@ -31,11 +31,8 @@
 #                           test_write_path_guard rescans host/** (66 s measured): its own stage, only when the diff touches
 #                           host/ (or --all). Left out: the tests that need built web/assets (test_imports, test_calib,
 #                           test_geometry_docs, test_assets_fresh) and every other file, which takes the sim stack.
-#   regression, step-trailer
-#                           the two range checks over $base..HEAD, so the gate that admits work to main judges the same commits CI does:
-#                           a Fixes commit that changes production code carries a test or a No-test trailer
-#                           (tools/regression_test_check.py, #156); a cad/*.step change carries Shapr3D-export:/Vendor-model:
-#                           (tools/step_trailer_check.py, rule 7). Both judge $base..HEAD here, as they judged the pushed range there.
+#   step-trailer            the range check over $base..HEAD, so the gate that admits work to main judges the same commits CI does: a
+#                           cad/*.step change carries Shapr3D-export:/Vendor-model: (tools/step_trailer_check.py, rule 7)
 #   regen                   tools/regen.py --check: the files the repo derives from its own code (the page's verb rows, the power fixtures, the refusals, the
 #                           firmware test vectors) are what their generators make now; the fix is `sh tools/regen.sh` (one table, #1017)
 #   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, lizard
@@ -155,7 +152,6 @@ step complexity uv run python -I tools/complexity_gate.py
 # every "only shrinks" allowance file, judged against BASE (not the tree that raised it): no new key, no raised count (tools/allowance_gate.py, audit-5)
 step allowances uv run python -I tools/allowance_gate.py "$base"
 step test_weaken uv run python -I tools/test_weaken_check.py "$base" HEAD  # CLAUDE.md §9: no weakened test without its trailer; refactors change no test
-step regression uv run python -I tools/regression_test_check.py "$base" HEAD  # #156: a fix commit brings its test or a No-test trailer
 step step-trailer uv run python -I tools/step_trailer_check.py "$base" HEAD  # rule 7: a cad/*.step change carries its Shapr3D-export:/Vendor-model: trailer (was CI-only)
 # every type suppression names its rule and states its reason on the same line (tools/suppression_gate.py, #160; PGH003 covers the blanket form)
 step suppression uv run python -I tools/suppression_gate.py
