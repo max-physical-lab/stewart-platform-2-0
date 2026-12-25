@@ -156,6 +156,14 @@ def who(live, page) -> str | None:
     return _info(live.lease, page).get("who")
 
 
+def by(live, page) -> dict:
+    """Who asked, as the journal rows it (host/served/jobs.py): the page, its role and the name it claimed under; the hub's own (no page): role `host`."""
+    if page is None:
+        return {"page": None, "role": "host"}
+    name = who(live, page)
+    return {"page": page, "role": role(live, page), **({"who": name} if name else {})}
+
+
 def owner_meta(live, page) -> dict:
     """The recording's `who` ({} when the page claimed under no name): who a run is found by (#1005)."""
     name = who(live, page)

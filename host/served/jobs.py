@@ -141,11 +141,8 @@ def new_boot() -> str:
 
 
 def by(live, page) -> dict:
-    """Who asked for a job: the page, its role and the name it claimed under; the hub's own (the idle park's, no page): role `host`."""
-    if page is None:
-        return {"page": None, "role": "host"}
-    name = leasing.who(live, page)
-    return {"page": page, "role": leasing.role(live, page), **({"who": name} if name else {})}
+    """Who asked for a job, as the journal rows it (host/session/leasing.py `by`: the one owner, below this layer too)."""
+    return leasing.by(live, page)
 
 
 def params_digest(**params: Any) -> str:
