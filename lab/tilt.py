@@ -258,15 +258,17 @@ def part(rows, a, b):
 
 def drive(cmd):
     """How hard the plate is driven, as read off the recordings (200 Hz): the tilt's rate rms, 99 % and most (deg/s), its acceleration rms and 99 % (deg/s²), the
-    share of the time (and the longest, s) in which the rate over 0.5 s is over 30 deg/s rms."""
+    share of the time (and the longest, s) in which the rate over 0.5 s is over 30 deg/s rms, the part of the acceleration's rms below 5 Hz."""
     v = np.diff(cmd[::4], axis=0) * HZ / 4
     a, r = np.hypot(*(np.diff(v, axis=0) * HZ / 4).T), np.hypot(*v.T)
     s = np.array([math.sqrt((r[i : i + 100] ** 2).mean()) for i in range(0, len(r) - 100, 20)] or [0.0])
+    f, F = np.fft.rfftfreq(len(v), 4 / HZ), (abs(np.fft.rfft(v, axis=0)) ** 2).sum(1)
+    slow = math.sqrt(2 * (F * (2 * np.pi * f) ** 2)[f <= 5].sum()) / len(v)
     run = best = 0
     for x in s > 30:
         run = run + 1 if x else 0
         best = max(best, run)
-    return [float(x) for x in (math.sqrt((r**2).mean()), np.percentile(r, 99), r.max(), math.sqrt((a**2).mean()), np.percentile(a, 99), (s > 30).mean(), best * 0.1 + 0.4 * (best > 0))]
+    return [float(x) for x in (math.sqrt((r**2).mean()), np.percentile(r, 99), r.max(), math.sqrt((a**2).mean()), np.percentile(a, 99), (s > 30).mean(), best * 0.1 + 0.4 * (best > 0), slow)]
 
 
 def rests(rows, base, prog, test):
