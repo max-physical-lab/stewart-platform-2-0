@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...F                                                                     [100%]
+=================================== FAILURES ===================================
+_ test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw3-the machine is fault] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7feb0fc005a0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-71/test_a_level_motion_that_did_n3')
+kw = {'state_after': 'fault'}, why = 'the machine is fault'
+
+    @pytest.mark.parametrize(
+        ("kw", "why"),
+        [
+            ({"over": False}, "before its end"),
+            ({"off_path": True}, "off its path"),
+            ({"swap_rec": True}, "its session recording ended"),
+            ({"state_after": "fault"}, "the machine is fault"),
+        ],
+    )
+    def test_a_level_motion_that_did_not_run_to_done_stores_nothing(monkeypatch, tmp_path, kw, why):
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), **kw)
+        got = w.run()
+>       assert got["code"] == "failed" and why in got["why"], got
+E       AssertionError: {'ok': True, 'code': 'done', 'at': 1798230466.3685977, 'why': 'calibrated, holding at home, level +0.40° -0.30°'}
+E       assert ('done' == 'failed'
+E         
+E         - failed
+E         + done)
+
+tests/test_recalibrate.py:343: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw3-the machine is fault]
+1 failed, 3 passed, 65 deselected in 2.54s
