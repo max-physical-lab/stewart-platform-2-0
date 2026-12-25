@@ -103,6 +103,7 @@ tv-cova-0 cmd cloud/tv tv-cova-0 uv run --no-sync python tv/drive.py cova 0 240
 tv-cova-1 cmd cloud/tv tv-cova-1 uv run --no-sync python tv/drive.py cova 1 240
 tv-cova-2 cmd cloud/tv tv-cova-2 uv run --no-sync python tv/drive.py cova 2 240
 tv-cova-3 cmd cloud/tv tv-cova-3 uv run --no-sync python tv/drive.py cova 3 240
+tr-fix1 cmd cloud/tr-rs tr-fix1 BUDGET=200 sh review-scripts/trs/fix.sh
 sr-ckok3 cmd cloud/sr-check sr-ckok3 export OUT SP2_NO_JOBDESK='cloud session: no jobdesk' A=1; (uv run python lab/dc.py G3:0,H3:0,F3:0 tennis > $OUT/a.jsonl) 2> $OUT/a.log & (sleep 12; uv run python lab/dc.py G3:1,H3:1,F3:1 tennis > $OUT/b.jsonl) 2> $OUT/b.log; wait; tail -n 5 $OUT/a.log $OUT/b.log
 sr-ckok5 cmd cloud/sr-check sr-ckok5 export OUT SP2_NO_JOBDESK='cloud session: no jobdesk' A=1; (uv run python lab/dc.py G5:0,H5:0,F5:0 tennis > $OUT/a.jsonl) 2> $OUT/a.log & (sleep 12; uv run python lab/dc.py G4:0,H4:0,F4:0 tennis > $OUT/b.jsonl) 2> $OUT/b.log; wait; tail -n 5 $OUT/a.log $OUT/b.log
 sr-cklate3 cmd cloud/sr-check sr-cklate3 export OUT SP2_NO_JOBDESK='cloud session: no jobdesk' LAB_STAMP=0.03; (uv run python lab/dc.py G3:0,H3:0,F3:0 tennis > $OUT/a.jsonl) 2> $OUT/a.log & (sleep 12; uv run python lab/dc.py G3:1,H3:1,F3:1 tennis > $OUT/b.jsonl) 2> $OUT/b.log; wait; tail -n 5 $OUT/a.log $OUT/b.log
