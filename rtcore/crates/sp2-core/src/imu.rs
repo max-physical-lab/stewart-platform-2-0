@@ -15,8 +15,12 @@ pub enum ImuLine {
 }
 
 /// The line that sets the ranges the alarm reads the counts at (gyro full scale [`crate::engine::gyro::GYRO_FULL_SCALE_DPS`]): the daemon asks for
-/// it, and the host's recorders send the same line (`host/sense/imumount.py` `RANGE.command`; `tests/gyro_constants.rs` holds them equal).
+/// it, and the host judges the ESP's answer against the same ranges (`host/sense/imumount.py` `RANGE`; `tests/gyro_constants.rs` holds them equal).
 pub const RANGE_COMMAND: &str = "imu cfg 1 1 3";
+
+/// The line that sets the stream's rate (Hz). Not above 200: on REAL with the drives held, 500 and 1000 Hz cost the G474's CAN 1.7 and 4 times
+/// the refused sends, and 200 Hz none (bench/results/2026-12-12-imu-rate-ab, #333).
+pub const RATE_COMMAND: &str = "imu 200";
 
 /// The ESP's sample clock wraps every 100 s.
 pub const STAMP_WRAP_S: f64 = 100.0;
