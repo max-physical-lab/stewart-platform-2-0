@@ -1,0 +1,2 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"step_800hz": {"median_ms": 0.003205, "p99_ms": 0.00706, "worst_ms": 0.051776, "n": 1500}, "tick_filter_law": {"median_ms": 0.054222, "p99_ms": 0.142411, "worst_ms": 0.219031, "n": 4000}}
