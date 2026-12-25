@@ -322,3 +322,6 @@ be5 cmd ball-env be-lint2 npm run lint
 hv3lint cmd heavy-side hv-f-lint npm run lint
 hv3roll cmd heavy-side hv-f-roll sh tools/test-one.sh tests/test_rolling.py tests/test_ballsample.py
 hv3aff cmd heavy-side hv-f-aff sh tools/test-one.sh tests/test_tickwarm.py tests/test_unknown_ball_emu.py tests/test_real_modes_emu.py
+be2test1 cmd ball-env be2-test sh tools/test-one.sh tests/test_ballenv.py
+be2lint1 cmd ball-env be2-lint npm run lint
+be2prof1 cmd ball-env be2-prof uv run python -m evals.ballenv G1 --seed 0 --episode-s 6
