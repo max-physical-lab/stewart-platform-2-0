@@ -1,0 +1,589 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-040fe2",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798234959,
+ "parts": [
+  {
+   "all": "87b99520528d5661",
+   "file": "tests/test_balance_plant.py",
+   "part": true,
+   "peak": 583,
+   "rc": 0,
+   "red": [],
+   "s": 16.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_plant.py::test_a_plant_builds_before_its_caps_are_certified": [
+     0.2
+    ],
+    "tests/test_balance_plant.py::test_an_unplaced_ball_stays_out_of_the_world": [
+     0.35
+    ],
+    "tests/test_balance_plant.py::test_ball_state_follows_a_moving_plate": [
+     1.3
+    ],
+    "tests/test_balance_plant.py::test_ball_stays_at_rest_on_the_level_plate[tennis]": [
+     1.92
+    ],
+    "tests/test_balance_plant.py::test_plant_moves_as_the_rigid_model[heave]": [
+     10.11
+    ],
+    "tests/test_balance_plant.py::test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot": [
+     0.25
+    ]
+   }
+  },
+  {
+   "all": "47859e26de696bec",
+   "file": "tests/test_balance_sensing.py",
+   "peak": 381,
+   "rc": 0,
+   "red": [],
+   "s": 21.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_sensing.py::test_a_frame_without_a_finite_position_is_no_sighting[bad0]": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_a_frame_without_a_finite_position_is_no_sighting[bad1]": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_a_frame_without_a_finite_position_is_no_sighting[bad2]": [
+     0.05
+    ],
+    "tests/test_balance_sensing.py::test_a_gap_in_the_frames_does_not_read_as_noise": [
+     0.01
+    ],
+    "tests/test_balance_sensing.py::test_a_parked_ball_is_not_projected": [
+     0.26
+    ],
+    "tests/test_balance_sensing.py::test_a_parked_ball_is_not_seen": [
+     0.22
+    ],
+    "tests/test_balance_sensing.py::test_camera_fps_has_one_owner": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_diameter_given_its_pixel_is_the_diameter_projected_anew": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_field_edges_match_the_twin": [
+     0.18
+    ],
+    "tests/test_balance_sensing.py::test_frames_must_come_after_the_filter_and_within_its_history": [
+     0.32
+    ],
+    "tests/test_balance_sensing.py::test_late_frames_give_the_same_estimate_as_timely_ones": [
+     0.08
+    ],
+    "tests/test_balance_sensing.py::test_mounts_hide_the_ball_only_where_they_are": [
+     0.26
+    ],
+    "tests/test_balance_sensing.py::test_one_misdetected_frame_does_not_blind_the_filter[10.0]": [
+     0.01
+    ],
+    "tests/test_balance_sensing.py::test_one_misdetected_frame_does_not_blind_the_filter[100.0]": [
+     0.01
+    ],
+    "tests/test_balance_sensing.py::test_one_misdetected_frame_does_not_blind_the_filter[20.0]": [
+     0.01
+    ],
+    "tests/test_balance_sensing.py::test_open_loop_sensing_is_sharp_and_beats_the_latest_frame": [
+     8.22
+    ],
+    "tests/test_balance_sensing.py::test_project_backproject_round_trip_through_a_tilted_plate": [
+     0.01
+    ],
+    "tests/test_balance_sensing.py::test_slab_shift_matches_the_twin": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_the_blur_of_a_frame_is_noise_beyond_every_frames": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_the_filter_learns_an_unmodeled_push": [
+     0.03
+    ],
+    "tests/test_balance_sensing.py::test_the_first_frames_use_meas_mm_not_a_multiple_of_it": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_the_gain_follows_the_frames_scatter_and_never_uses_less_than_meas_mm": [
+     0.05
+    ],
+    "tests/test_balance_sensing.py::test_the_host_reads_frames_with_its_belief_of_the_plate": [
+     9.21
+    ]
+   }
+  },
+  {
+   "all": "93820ae4efd624e9",
+   "file": "tests/test_calgeom_gate.py",
+   "peak": 517,
+   "rc": 0,
+   "red": [],
+   "s": 10.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calgeom_gate.py::test_a_file_made_by_hand_and_a_store_file_open_the_real_machine": [
+     0.01
+    ],
+    "tests/test_calgeom_gate.py::test_geom_detects_crank_rest_deg": [
+     0.01
+    ],
+    "tests/test_calgeom_gate.py::test_geom_mismatch_refused": [
+     0.02
+    ],
+    "tests/test_calgeom_gate.py::test_missing_stamp_warns": [
+     0.0
+    ],
+    "tests/test_calgeom_gate.py::test_rezero_stamps_geom": [
+     7.25
+    ]
+   }
+  },
+  {
+   "all": "76df8726e0d56841",
+   "file": "tests/test_judge_lazy.py",
+   "peak": 557,
+   "rc": 0,
+   "red": [],
+   "s": 6.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_judge_lazy.py::test_the_judge_worker_is_lazy_and_its_bound_is_the_break_even_of_its_start": [
+     0.0
+    ],
+    "tests/test_judge_lazy.py::test_the_slip_guard_trips_through_a_judge_that_starts_with_the_detections_and_ends_when_they_stop": [
+     3.62
+    ]
+   }
+  },
+  {
+   "all": "52ab3148730c9435",
+   "file": "tests/test_ball_lag.py",
+   "peak": 338,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.35
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_ball_lag.py::test_a_missing_product_refuses_balance_and_moves_still_run": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ball_lag.py::test_the_built_product_has_a_lag_for_each_ball": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ball_lag.py::test_the_judge_calls_the_product_stale_when_an_input_or_a_term_changes": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ball_lag.py::test_the_judge_refuses_a_product_without_a_record": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ball_lag.py::test_the_producer_writes_each_balls_fit_and_the_real_path_reads_it": [
+     0.08,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ball_lag.py::test_the_real_path_reads_the_lag_and_fits_nothing": [
+     0.78,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "8c01fdd0e1657a4c",
+   "file": "tests/control_drives_meter.test.mjs",
+   "peak": 110,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_drives_meter.test.mjs::1 before any frame: an empty fill and the dash in the value cell": [
+     0.01
+    ],
+    "tests/control_drives_meter.test.mjs::2 an unknown load (NaN, Infinity, -Infinity, null frame) is an empty fill and the dash, never NaN%": [
+     0.01
+    ],
+    "tests/control_drives_meter.test.mjs::3 a known load: its width and percent text; past the share the fill is the alarm tone, not the ones below": [
+     0
+    ],
+    "tests/control_drives_meter.test.mjs::4 the share is the kit tick: shown from the first frame, at torqueShare": [
+     0
+    ],
+    "tests/control_drives_meter.test.mjs::5 configure moves the tick to the new share, in every meter": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "9c75718cee9920d1",
+   "file": "tests/test_host_shutdown.py",
+   "peak": 329,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_host_shutdown.py::test_a_session_built_while_the_server_goes_is_never_started": [
+     0.02
+    ],
+    "tests/test_host_shutdown.py::test_a_stop_survives_its_waiter_being_cancelled": [
+     0.01
+    ],
+    "tests/test_host_shutdown.py::test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on": [
+     0.21
+    ]
+   }
+  },
+  {
+   "all": "0c6677015189dde0",
+   "file": "tests/test_lint_node.py",
+   "peak": 266,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.31
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_lint_node.py::test_a_checkout_without_node_modules_gets_a_clone_that_changes_nothing_shared": [
+     0.32,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_node.py::test_a_node_modules_directory_that_lacks_a_tool_is_not_replaced": [
+     0.11,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "c4d802603aa121f9",
+   "file": "tests/test_caladopt.py",
+   "peak": 232,
+   "rc": 0,
+   "red": [],
+   "s": 2.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_caladopt.py::test_a_lamp_measurement_that_said_stop_is_refused_though_its_numbers_are_there": [
+     0.0
+    ],
+    "tests/test_caladopt.py::test_a_level_fitted_through_other_zeros_or_another_mount_is_refused_and_names_the_rev": [
+     0.01
+    ],
+    "tests/test_caladopt.py::test_a_level_needs_the_mount_it_is_stored_in_and_an_imu_record_needs_its_gate": [
+     0.0
+    ],
+    "tests/test_caladopt.py::test_a_passed_record_is_stored_and_a_failed_one_refused": [
+     0.25
+    ],
+    "tests/test_caladopt.py::test_an_imu_adoption_takes_the_lever_arm_from_the_campaigns_report": [
+     0.01
+    ],
+    "tests/test_caladopt.py::test_an_imu_adoption_that_fails_its_gate_stores_nothing_even_with_a_report": [
+     0.04
+    ],
+    "tests/test_caladopt.py::test_an_imu_adoption_without_a_report_keeps_the_stored_lever_arm": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "fafe6e6a8b146030",
+   "file": "tests/control_window_contract.test.mjs",
+   "peak": 81,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_window_contract.test.mjs::1 every registry window is bound on the page, in registry order, with gate, refused and a status slot": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::10 the cancel: the target window's cancel drops a pending Go (the router's Escape)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::11 the desk's columns, bottom fill and narrow view are the plan (derived from the registry's columns)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::12 the shrink list, the instrument strip, the squeeze and the safety windows are the layouts' ranks (the desk's order)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::13 the mins: the desk's and the narrow view's, per window (a window with none takes its first size)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::14 the page's desk windows take a size from their layout (the fit may step one down: never a size they lack)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::15 a change of the gate's facts calls every window's gate, in the registry order (each gate spied: W's entries are replaced by wrapped copies, then restored), and locks what is bound to the gate itself": [
+     0.05
+    ],
+    "tests/control_window_contract.test.mjs::16 the component menu is the registry's: library.js GROUPS and DEFAULT are derived, and equal the pinned menu": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::17 a new registry window appears in the menu, in its group at its rank (a fake window)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::18 a window in a group the menu does not have throws (it would be on no menu)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::19 a window is bound once per page: a second bind of its id throws; handlers undefined throws a clear error": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::2 the desk's windows are the ones the page puts on the desk: each has its desk window (the registry names no other)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::20 the owner index is a pure builder: a key two windows own throws (exact, prefix, and exact against prefix)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::21 the registry's owns lists and layouts are frozen (a window cannot change what it owns)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::22 the console's refusals: a rate (timescale) refusal is said on the bar and never fails the Pause; a Pause refusal does": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::23 ownerIndex: an exact key next to another window's prefix of it (x and x.) throws, either way round; one window's pair is fine": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::24 the bound window is the contract: gate, refused, cancel, status (and owns); the registry keeps layout and library": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::25 widget calrun is not matched by the prefix cal- (power owns the exact type calrun, not the widget prefix)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::26 ownerIndex: an exact key under another window's prefix (x.y under x.) throws, either way round, order-independent": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::27 statusSlot requires a sink: a status with no sink is a no-op, so it is not made": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::28 a refusal reaches the Machine window's own line: its alert is called with the words (not a no-op)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::3 a binding that misses a member, or has an extra one, does not define (the page would start half-declared)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::4 conformance: every registry window binds with its own status sink, and a status set through the window reaches that sink (spy)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::5 a window with no status sink does not define (no default slot: every window supplies its line)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::6 the status slot: set(text, kind) keeps the words and the kind, clear() empties it, the sink hears each change": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::7 every command row the page sends has an owner, or is one no window sends (reads and the bench)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::8 every verb row's refusal reaches its owner: the exact owner, and the exact obj.method(args) the owner calls (spied on the page)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::9 a refusal of a command no window owns is shown on the Machine window (the fallback), and the owner's wait ends in the store": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "695cb7bfde06e7f2",
+   "file": "tests/ghud.test.mjs",
+   "peak": 137,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "skipped": [],
+   "tests": {
+    "tests/ghud.test.mjs::1 the lit target: the plate (and a rotate, which turns it) lights its disc and rim, the ball its orb (sized to the ball), and off the target all is hidden": [
+     0.02
+    ],
+    "tests/ghud.test.mjs::10 the marks start hidden and at render order 5 (ghud-base\u2019s hide): every mesh of the group, the arrow and the arc groups included": [
+     0
+    ],
+    "tests/ghud.test.mjs::2 the charge ring: shown at the press, its sweep as a share of the turn (at least 2 %), red when full; null hides it": [
+     0
+    ],
+    "tests/ghud.test.mjs::3 the drag arrow: from P to Q, pointing along it, its head as long as 0.4 of the arrow up to 18 mm; a zero length hides it": [
+     0
+    ],
+    "tests/ghud.test.mjs::4 the twist arc: its geometry is rebuilt only when its sweep moves by half a degree; its position follows at once; null hides it": [
+     0
+    ],
+    "tests/ghud.test.mjs::5 the line: a live reading shows with its meter; a result shows in plain words; clearSay hides the line": [
+     0
+    ],
+    "tests/ghud.test.mjs::6 plainWords: the engine\u2019s words become plain English (not settled \u2192 not at rest; settled X s \u2192 at rest after X s; \u00b7 \u2192 ,)": [
+     0
+    ],
+    "tests/ghud.test.mjs::7 dispose: the group leaves the scene and the line leaves the page": [
+     0
+    ],
+    "tests/ghud.test.mjs::8 a lit-target change repaints once, and the same target again does not": [
+     0
+    ],
+    "tests/ghud.test.mjs::9 every other mark call repaints as the file before the split did: ring, arrow, twist and their clears once; the line none": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "9c600b97c97d69a6",
+   "file": "tests/control_timeline.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_timeline.test.mjs::1 before hello the crank cells are unknown; hello's limits without restDeg keep them so; both together give \u03b8": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "afb5ede5c44a1cb8",
+   "file": "tests/control_every_periodic.test.mjs",
+   "peak": 107,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_every_periodic.test.mjs::1 policy.every repeats at its period and policy.clear stops it (the real every, under the fake clock)": [
+     0
+    ],
+    "tests/control_every_periodic.test.mjs::2 policy.after runs once (a one-shot wait is not a period)": [
+     0
+    ],
+    "tests/control_every_periodic.test.mjs::3 the hub poll: one poll at once, then one per policy.hub.poll (3000 ms)": [
+     0
+    ],
+    "tests/control_every_periodic.test.mjs::4 the loader redraw: one per policy.loader.poll (500 ms), started when the module loads": [
+     0.01
+    ],
+    "tests/control_every_periodic.test.mjs::5 the lease renewal tick: one per quarter of the renewal interval (2 s / 4 = 500 ms)": [
+     0
+    ],
+    "tests/control_every_periodic.test.mjs::6 the gesture beat: while a drag streams, one repeat per policy.gesture.beat (200 ms)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "911be0d92634fff5",
+   "file": "tests/test_mjb.py",
+   "peak": 826,
+   "rc": 0,
+   "red": [],
+   "s": 42.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.44
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_mjb.py::test_a_binary_maps_the_same_as_its_path": [
+     3.85,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_a_binary_without_its_marker_is_built_again": [
+     4.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_a_cached_model_is_loaded_from_a_mapping_not_from_path": [
+     4.4,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_a_failed_compile_says_why": [
+     0.5,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_a_loaded_model_is_the_compiled_one_bit_for_bit": [
+     5.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_a_mapped_load_is_the_path_load_bit_for_bit": [
+     4.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_a_model_is_compiled_once": [
+     4.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_a_set_that_does_not_load_is_built_again": [
+     7.74,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_gc_drops_old_sets_and_what_a_killed_compile_left_and_keeps_the_rest": [
+     3.75,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_gc_holds_the_cache_under_its_cap_dropping_the_least_recently_loaded": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_the_compile_refuses_a_name_its_code_does_not_give": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_the_name_moves_with_inputs_assets_and_code": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "0f63487f8ae88d6b",
+   "file": "tests/disturb.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 6.3,
+   "skipped": [],
+   "tests": {
+    "tests/disturb.test.mjs::1 arrows: 20 mm at nothing, 140 at the top, monotone, held past it": [
+     0
+    ],
+    "tests/disturb.test.mjs::2 the verdict says what the host measured": [
+     0
+    ],
+    "tests/disturb.test.mjs::3 the result line: the mark, what it was (the host's words before the @), the peak and the settle": [
+     0
+    ],
+    "tests/disturb.test.mjs::4 the verdict with a missing peak shows the dash in its place": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "408b716ca150d17b",
+   "file": "tests/test_balltest_emu.py",
+   "part": true,
+   "peak": 1364,
+   "rc": 0,
+   "red": [],
+   "s": 118.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balltest_emu.py::test_a_page_that_leaves_in_the_middle_leaves_the_ball_at_rest": [
+     35.84
+    ],
+    "tests/test_balltest_emu.py::test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same": [
+     78.37
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
