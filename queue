@@ -115,3 +115,15 @@ hvq032 cmd heavy-base hv-jbase-ra-g-s0 uv run python -m evals.balltests G2 G4 --
 hvq033 cmd heavy-base hv-jbase-ra-g-s5 uv run python -m evals.balltests G2 G4 --seeds 5-9 --truth rand -j 4 > $OUT/r.jsonl
 hvq034 cmd heavy-base hv-jbase-ra-h-s0 uv run python -m evals.balltests H3 H6 --seeds 0-4 --truth rand -j 4 > $OUT/r.jsonl
 hvq035 cmd heavy-base hv-jbase-ra-h-s5 uv run python -m evals.balltests H3 H6 --seeds 5-9 --truth rand -j 4 > $OUT/r.jsonl
+hvq036 cmd heavy-base hv-jbase-ra-f24-s0 uv run python -m evals.balltests F2 F4 --seeds 0-4 --truth rand -j 4 > $OUT/r.jsonl
+hvq037 cmd heavy-base hv-jbase-ra-f24-s5 uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth rand -j 4 > $OUT/r.jsonl
+hvq038 cmd heavy-base hv-jbase-ra-f56-s0 uv run python -m evals.balltests F5 F6 --seeds 0-4 --truth rand -j 4 > $OUT/r.jsonl
+hvq039 cmd heavy-base hv-jbase-ra-f56-s5 uv run python -m evals.balltests F5 F6 --seeds 5-9 --truth rand -j 4 > $OUT/r.jsonl
+hvq040 cmd heavy-side hv-jnew-hvy-g-s0 uv run python -m evals.balltests G2 G4 --seeds 0-4 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
+hvq041 cmd heavy-side hv-jnew-hvy-g-s5 uv run python -m evals.balltests G2 G4 --seeds 5-9 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
+hvq042 cmd heavy-side hv-jnew-hvy-h-s0 uv run python -m evals.balltests H3 H6 --seeds 0-4 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
+hvq043 cmd heavy-side hv-jnew-hvy-h-s5 uv run python -m evals.balltests H3 H6 --seeds 5-9 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
+hvq044 cmd heavy-side hv-jnew-pp-g-s0 uv run python -m evals.balltests G2 G4 --seeds 0-4 --truth pingpong -j 4 > $OUT/r.jsonl
+hvq045 cmd heavy-side hv-jnew-pp-g-s5 uv run python -m evals.balltests G2 G4 --seeds 5-9 --truth pingpong -j 4 > $OUT/r.jsonl
+hvq046 cmd heavy-side hv-jnew-pp-h-s0 uv run python -m evals.balltests H3 H6 --seeds 0-4 --truth pingpong -j 4 > $OUT/r.jsonl
+hvq047 cmd heavy-side hv-jnew-pp-h-s5 uv run python -m evals.balltests H3 H6 --seeds 5-9 --truth pingpong -j 4 > $OUT/r.jsonl
