@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+prints 0 975 {'near-new': 4.1, 'near-old': 3.99, 'far-new': 3.71, 'far-old': 3.57, 'search-new': 7.95, 'search-old': 7.88}
+ring 0 977 {'near-new': 4.16, 'near-old': 3.98, 'far-new': 3.77, 'far-old': 3.6, 'search-new': 5.56, 'search-old': 5.41}
