@@ -42,10 +42,35 @@ def _not_its_own(""")
     AT_OWN = (K, "        _unlearns(x, m, Z, was[0])\n", "        _unlearns(x, m, Z, was[0])\n        _open(P, s)\n")
     AT_LAY = (K, LAY[1], LAY[1] + "        _open(P, s)\n")
     # what is unlearnt is unsure again, as of any ball: where it goes as none does, where it comes to lie, both
-    numbs.V.update({"openown": [OPEN, AT_OWN], "openlay": [OPEN, AT_LAY], "open": [OPEN, AT_OWN, AT_LAY]})
+    numbs.V.update({"back": [], "openown": [OPEN, AT_OWN], "openlay": [OPEN, AT_LAY], "open": [OPEN, AT_OWN, AT_LAY]})
     out, t0 = sys.argv[2], time.time()
     for name in sys.argv[3].split(","):
         d = numbs.tree(name)
+        if name == "back":  # (what is unlearnt is as unsure as it was at the frame it goes back to)
+            f = d / K; t = f.read_text()
+            one = lambda t, a, b, n=1: (t.replace(a, b) if t.count(a) == n else sys.exit(f"{t.count(a)} x {a}"))
+            t = one(t, "_keep(x, m, Z, ", "_keep(x, P, m, Z, ", 6)
+            t = one(t, "Z[j, 3:] = t, z0, z1, x[6:10]", "Z[j, 3:7] = t, z0, z1, x[6:10]\n    Z[j, 7], Z[j, 8], Z[j, 9] = (P[6, 6] + P[7, 7]) / 2, P[8, 8], P[9, 9]")
+            t = one(t, "def _unlearns(x, m, Z, t):", "def _unlearns(x, P, m, Z, t, s):")
+            t = one(t, "            x[6:10] = Z[j % FRAMES, 3:]\n            break\n    for j in range(FRAMES):\n        Z[j, 3:] = x[6:10]\n", """            x[6:10] = Z[j % FRAMES, 3:7]
+            l2, d2, g2 = Z[j % FRAMES, 7], Z[j % FRAMES, 8], Z[j % FRAMES, 9]
+            for k in range(FRAMES):
+                Z[k, 3:7] = x[6:10]
+                Z[k, 7], Z[k, 8], Z[k, 9] = l2, d2, g2
+            u2 = s.uneven * s.uneven
+            P[4:] = 0.0
+            P[:, 4:] = 0.0
+            for i in range(2):
+                P[4 + i, 4 + i], P[6 + i, 6 + i] = l2 + u2, l2
+                P[4 + i, 6 + i] = P[6 + i, 4 + i] = l2
+                P[10 + 2 * i, 10 + 2 * i] = u2 / (s.uneven_mm * s.uneven_mm)
+            P[8, 8], P[9, 9], P[11, 11] = d2, g2, P[10, 10] / 2
+            break
+""")
+            t = one(t, "_unlearns(x, m, Z, was[0])", "_unlearns(x, P, m, Z, was[0], s)")
+            t = one(t, LAY[1], LAY[1].replace("(x, m, Z, t - STILL_S)", "(x, P, m, Z, t - STILL_S, s)"))
+            f.write_text(t)
+            f = d / "control/estimator.py"; f.write_text(one(f.read_text(), "(kfkernel.FRAMES, 7)", "(kfkernel.FRAMES, 10)"))
         for what, args in (("brought", ["brought@dwell=0+more=8,brought@dwell=0.3+more=8,brought@dwell=2+more=8", "tennis", "1.5,2.1", "800-829"]), ("hold", ["hold@dwell=0.1,hold@dwell=0.3,hold@dwell=0.6,hold@dwell=1.5", "tennis,golf", "0.5,1.5", "600-619"])):
             r = subprocess.run([sys.executable, "probes/poison.py", *args, "-j", "4", "-o", f"{out}/{name}-{what}.jsonl"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
             print(f"== {name} {what} ({time.time() - t0:.0f} s)\n" + "\n".join(l[:200] for l in (r.stdout.strip() or r.stderr[-1500:]).split("\n")), flush=True)
