@@ -221,3 +221,38 @@ fn an_axis_leaving_its_target_slows_down() {
         assert!(near(way * f.v[3], shed - v), "{} deg/s", f.v[3]);
     }
 }
+
+/// The time to the aim is that of a way covered at the allowances the filter has, the axes together, whichever way it goes and at whatever speed it is under
+/// way already: in a cone one axis alone has `A_G` over its gain, two from rest half of that each, and the slower of them sets the time.
+#[test]
+fn the_time_to_the_aim_is_that_of_the_filters_own_allowances() {
+    let time = |to: [f64; LEGS], along: f64| {
+        let k = [1.0, 1.0, 1.0, 2.6, 2.6, 2.6];
+        let mut f = following(Some(CONE));
+        let way: [f64; LEGS] = std::array::from_fn(|i| to[i] * k[i]);
+        let dist = way.iter().map(|w| w * w).sum::<f64>().sqrt();
+        let dir = way.map(|w| w / dist);
+        f.v = std::array::from_fn(|i| along * dir[i] / k[i]);
+        f.traverse_time(&to, DT, &k, dist, &dir, along)
+    };
+    let two = |i: usize, a: f64, j: usize, b: f64| {
+        let mut to = [0.0; LEGS];
+        (to[i], to[j]) = (a, b);
+        to
+    };
+    for way in [1.0, -1.0] {
+        for (axis, gain) in CONE.iter().enumerate() {
+            let (e, a) = (20.0, A_G / gain);
+            let per_unit = if axis < 3 { 1.0 } else { 2.6 };
+            for v in [0.0, 30.0] {
+                let t = (-v + (v * v + 2.0 * a * e).sqrt()) / a;
+                let told = time(two(axis, way * e, axis, way * e), v * per_unit);
+                assert!(near(told, t), "axis {axis}, {way}, {v}: {told} of {t}");
+            }
+        }
+        let half = |axis: usize| 0.5 * A_G / CONE[axis];
+        let t = (2.0 * (20.0 / half(3)).max(8.0 / half(4))).sqrt();
+        let told = time(two(3, way * 20.0, 4, -way * 8.0), 0.0);
+        assert!(near(told, t), "two axes, {way}: {told} of {t}");
+    }
+}
