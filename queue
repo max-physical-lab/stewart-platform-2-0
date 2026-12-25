@@ -26,6 +26,15 @@ rf-th3g4-12 cmd cloud/rest-any rf-tennis-h3g4-12 uv run python -m evals.simgap s
 rf-pf1f5-12 cmd cloud/rest-any rf-pingpong-f1f5-12 uv run python -m evals.simgap sim F1 F5 --truth pingpong --draws 0-15 --learned --kf faint=12 -j 4 > $OUT/r.jsonl
 rf-tf1f5-12 cmd cloud/rest-any rf-tennis-f1f5-12 uv run python -m evals.simgap sim F1 F5 --truth tennis --draws 0-15 --kf faint=12 -j 4 > $OUT/r.jsonl
 rf-try cmd cloud/rest-any rf-try uv run python -m evals.simgap sim H1 --truth pingpong --draws 0-3 --learned --kf faint=12 -j 4 > $OUT/r.jsonl
+lt-h1h2-0 cmd cloud/learned-h2 lth-h1h2-0-15 uv run python -m evals.simgap sim H1 H2 --truth tennis --draws 0-15 --learned -j 4 > $OUT/r.jsonl
+lt-h3h4-0 cmd cloud/learned-h2 lth-h3h4-0-15 uv run python -m evals.simgap sim H3 H4 --truth tennis --draws 0-15 --learned -j 4 > $OUT/r.jsonl
+lt-h5h6-0 cmd cloud/learned-h2 lth-h5h6-0-15 uv run python -m evals.simgap sim H5 H6 --truth tennis --draws 0-15 --learned -j 4 > $OUT/r.jsonl
+lt-h1h2-16 cmd cloud/learned-h2 lth-h1h2-16-31 uv run python -m evals.simgap sim H1 H2 --truth tennis --draws 16-31 --learned -j 4 > $OUT/r.jsonl
+lt-h3h4-16 cmd cloud/learned-h2 lth-h3h4-16-31 uv run python -m evals.simgap sim H3 H4 --truth tennis --draws 16-31 --learned -j 4 > $OUT/r.jsonl
+lt-h5h6-16 cmd cloud/learned-h2 lth-h5h6-16-31 uv run python -m evals.simgap sim H5 H6 --truth tennis --draws 16-31 --learned -j 4 > $OUT/r.jsonl
+lt-h1h2-32 cmd cloud/learned-h2 lth-h1h2-32-47 uv run python -m evals.simgap sim H1 H2 --truth tennis --draws 32-47 --learned -j 4 > $OUT/r.jsonl
+lt-h3h4-32 cmd cloud/learned-h2 lth-h3h4-32-47 uv run python -m evals.simgap sim H3 H4 --truth tennis --draws 32-47 --learned -j 4 > $OUT/r.jsonl
+lt-h5h6-32 cmd cloud/learned-h2 lth-h5h6-32-47 uv run python -m evals.simgap sim H5 H6 --truth tennis --draws 32-47 --learned -j 4 > $OUT/r.jsonl
 sgm000 cmd cloud/sim-gap sg2-m-pingpong-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
 sgm001 cmd cloud/sim-gap sg2-m-pingpong-g2h2-0-15 uv run python -m evals.simgap sim G2 H2 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
 sgm002 cmd cloud/sim-gap sg2-m-pingpong-g3h3-0-15 uv run python -m evals.simgap sim G3 H3 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
