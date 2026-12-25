@@ -1,0 +1,622 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-f9ebf9",
+ "commit": "d379e5774e1dc800e859f3a63352842e69d9ff8b",
+ "ended": 1798235672,
+ "parts": [
+  {
+   "all": "87b99520528d5661",
+   "file": "tests/test_balance_plant.py",
+   "part": true,
+   "peak": 780,
+   "rc": 0,
+   "red": [],
+   "s": 69.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_plant.py::test_a_plant_refuses_a_motion_space_older_than_the_assets_beside_it": [
+     0.21
+    ],
+    "tests/test_balance_plant.py::test_an_unplaced_ball_stays_out_of_the_world": [
+     0.51
+    ],
+    "tests/test_balance_plant.py::test_ball_bounces_near_its_restitution[golf]": [
+     1.38
+    ],
+    "tests/test_balance_plant.py::test_ball_bounces_near_its_restitution[tennis]": [
+     1.5
+    ],
+    "tests/test_balance_plant.py::test_ball_rolls_at_the_analytic_rate[golf]": [
+     10.41
+    ],
+    "tests/test_balance_plant.py::test_ball_rolls_at_the_analytic_rate[pingpong]": [
+     9.28
+    ],
+    "tests/test_balance_plant.py::test_ball_rolls_at_the_analytic_rate[tennis]": [
+     9.65
+    ],
+    "tests/test_balance_plant.py::test_plant_moves_as_the_rigid_model[sway]": [
+     17.64
+    ]
+   }
+  },
+  {
+   "all": "a9ee4d26511a41d6",
+   "file": "tests/test_follow_diag_record.py",
+   "part": true,
+   "peak": 609,
+   "rc": 0,
+   "red": [],
+   "s": 80.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_follow_diag_record.py::test_the_second_fault_has_its_row_too[released]": [
+     38.51
+    ]
+   }
+  },
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 1562,
+   "rc": 0,
+   "red": [],
+   "s": 93.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home": [
+     48.35
+    ]
+   }
+  },
+  {
+   "all": "8e8513f74f836f23",
+   "file": "tests/test_real_server.py",
+   "peak": 1035,
+   "rc": 0,
+   "red": [],
+   "s": 16.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_server.py::test_a_host_that_died_is_not_rebuilt_by_the_next_page": [
+     3.03
+    ],
+    "tests/test_real_server.py::test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_hold": [
+     9.72
+    ]
+   }
+  },
+  {
+   "all": "e63f01665556e9b0",
+   "file": "tests/test_emuworld.py",
+   "peak": 580,
+   "rc": 0,
+   "red": [],
+   "s": 27.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emuworld.py::test_a_drop_is_told_to_every_page_as_the_sims_and_a_refusal_is_the_handlers": [
+     0.13
+    ],
+    "tests/test_emuworld.py::test_a_hit_on_the_emulators_plate_is_tracked_as_the_sims_and_its_world_is_reported": [
+     12.23
+    ],
+    "tests/test_emuworld.py::test_a_page_stamped_ball_command_is_not_refused_for_its_ask": [
+     0.0
+    ],
+    "tests/test_emuworld.py::test_a_preview_is_told_to_the_asking_page_only_and_throws_nothing": [
+     0.0
+    ],
+    "tests/test_emuworld.py::test_a_push_ends_on_the_wires_schedule_and_the_world_stops_there": [
+     0.0
+    ],
+    "tests/test_emuworld.py::test_the_emulators_hand_refuses_sets_down_and_flicks": [
+     12.37
+    ]
+   }
+  },
+  {
+   "all": "ae27484e114bdefc",
+   "file": "tests/test_trial_finish.py",
+   "peak": 297,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_trial_finish.py::test_a_ball_tests_verdict_is_the_trials": [
+     0.02
+    ],
+    "tests/test_trial_finish.py::test_an_error_while_the_trial_is_judged_is_said_to_the_page_and_the_trial_still_ends": [
+     0.01
+    ],
+    "tests/test_trial_finish.py::test_the_ball_size_seen_is_there_for_the_next_trial": [
+     0.0
+    ],
+    "tests/test_trial_finish.py::test_the_machines_kind_is_read_under_the_lock": [
+     0.0
+    ],
+    "tests/test_trial_finish.py::test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "07b87f23e434609a",
+   "file": "tests/test_plan_accel.py",
+   "peak": 524,
+   "rc": 0,
+   "red": [],
+   "s": 7.9,
+   "shared": {
+    "twin": 3.5
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_plan_accel.py::test_a_full_speed_move_is_timed_to_the_cap_and_certified[d0]": [
+     1.94,
+     "twin"
+    ],
+    "tests/test_plan_accel.py::test_a_full_speed_move_is_timed_to_the_cap_and_certified[d1]": [
+     0.11,
+     "twin"
+    ],
+    "tests/test_plan_accel.py::test_a_full_speed_move_is_timed_to_the_cap_and_certified[d2]": [
+     0.11,
+     "twin"
+    ],
+    "tests/test_plan_accel.py::test_a_full_speed_move_is_timed_to_the_cap_and_certified[d3]": [
+     0.11,
+     "twin"
+    ],
+    "tests/test_plan_accel.py::test_a_full_speed_move_is_timed_to_the_cap_and_certified[d4]": [
+     0.12,
+     "twin"
+    ],
+    "tests/test_plan_accel.py::test_a_move_shorter_than_a_few_ticks_is_certified[d0]": [
+     0.08,
+     "twin"
+    ],
+    "tests/test_plan_accel.py::test_a_move_shorter_than_a_few_ticks_is_certified[d1]": [
+     0.08,
+     "twin"
+    ],
+    "tests/test_plan_accel.py::test_a_move_shorter_than_a_few_ticks_is_certified[d2]": [
+     0.12,
+     "twin"
+    ]
+   }
+  },
+  {
+   "all": "55c8fa24c736d2d1",
+   "file": "tests/test_one_implementation.py",
+   "peak": 257,
+   "rc": 0,
+   "red": [],
+   "s": 3.5,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_one_implementation.py::test_one_power_handler": [
+     1.99,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_pose_control_enters_only_by_stream_balance_move_and_script": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "8102034bf938bc95",
+   "file": "tests/test_handler_registry.py",
+   "peak": 252,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_handler_registry.py::test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape": [
+     0.0
+    ],
+    "tests/test_handler_registry.py::test_bounds_are_declared_once_and_checked_by_the_row": [
+     0.0
+    ],
+    "tests/test_handler_registry.py::test_cal_reads_answer_through_one_reply_shape": [
+     0.0
+    ],
+    "tests/test_handler_registry.py::test_every_real_row_has_a_handler_and_admission_names_the_rest": [
+     0.0
+    ],
+    "tests/test_handler_registry.py::test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned": [
+     0.0
+    ],
+    "tests/test_handler_registry.py::test_hello_publishes_the_gate_policy_the_page_derives_its_locks_from": [
+     0.0
+    ],
+    "tests/test_handler_registry.py::test_needs_device_is_a_row_column_and_names_the_movers": [
+     0.0
+    ],
+    "tests/test_handler_registry.py::test_one_refusal_shape_with_code_widget_and_no_own_prefix": [
+     0.0
+    ],
+    "tests/test_handler_registry.py::test_real_run_rechecks_the_lease_before_any_handler": [
+     0.01
+    ],
+    "tests/test_handler_registry.py::test_the_current_default_is_the_bench_value_and_the_firmware_range": [
+     0.0
+    ],
+    "tests/test_handler_registry.py::test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "5c50dd0e02ed5de5",
+   "file": "tests/test_release_hold.py",
+   "peak": 711,
+   "rc": 0,
+   "red": [],
+   "s": 7.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_release_hold.py::test_a_released_platform_is_held_by_its_gearbox[home]": [
+     4.74
+    ],
+    "tests/test_release_hold.py::test_a_released_platform_is_held_by_its_gearbox[yaw+15]": [
+     0.78
+    ],
+    "tests/test_release_hold.py::test_without_the_hold_it_falls": [
+     0.58
+    ]
+   }
+  },
+  {
+   "all": "9e64126e03d2ef1b",
+   "file": "tests/test_heldout_gate.py",
+   "peak": 200,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_heldout_gate.py::test_a_scene_without_its_ball_or_with_another_balls_radius_is_flagged": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_check_refuses_a_scene_without_its_ball_before_it_scores": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_every_scene_names_the_ball_its_trial_ran_with_at_that_balls_radius": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_groups_takes_only_the_group_lines_of_a_score_run": [
+     0.01
+    ],
+    "tests/test_heldout_gate.py::test_the_clip_checksums_name_exactly_the_scored_clips": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_comparison_names_a_missing_scene_and_a_renamed_one": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_comparison_passes_within_the_tolerance_and_fails_outside_it": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_expected_table_has_one_group_line_per_scene": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_scene_list_is_thirteen_scenes_and_no_tuning_scene": [
+     0.02
+    ],
+    "tests/test_heldout_gate.py::test_the_scorer_is_given_the_ball_each_clip_was_recorded_with": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_scorer_refuses_a_clip_that_names_no_ball": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_source_checksums_cover_every_trial_file": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "0074fe58f0ef4a66",
+   "file": "tests/test_relink_backoff.py",
+   "peak": 304,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relink_backoff.py::test_a_device_node_that_is_gone_is_a_look_too": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_g474_that_sends_no_status_waits_as_long_as_its_handshake_took": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_look_that_raises_does_not_end_the_unplug_watch": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_port_another_process_holds_is_looked_at_every_look": [
+     0.14
+    ],
+    "tests/test_relink_backoff.py::test_a_restarting_emulator_says_so_for_its_first_tries": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_try_stopped_while_it_opened_leaves_the_hubs_session_alone": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_try_that_spent_a_handshake_waits_as_long_as_it_spent": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_try_that_spent_nothing_is_tried_again_every_look": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_an_adoption_that_fails_before_it_installs_the_session_is_tried_again": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_an_unnamed_failure_backs_off_to_the_cap_and_a_named_one_resets_it": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_an_unnamed_failure_does_not_end_the_relink": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_every_cause_the_relink_gives_is_one_the_pages_know": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "2fd9526f28d4550b",
+   "file": "tests/control_busy_commands.test.mjs",
+   "peak": 78,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_busy_commands.test.mjs::1 power.enable: busy on the press frame; a second press is not sent; the frame that shows the drives enabling ends it": [
+     0.02
+    ],
+    "tests/control_busy_commands.test.mjs::10 Go: the planning shows on the press frame; the certifying percent shows its progress; a refusal ends it": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::11 Run: a run shows as running from its first tick (no way home), then done": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::12 Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after stopRepeat sends; they are independent; a refusal resets the next press": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::2 Enable says that the plate moves: its title before the press, the card's line while the drives come on": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::3 power.enable: a host refusal ends the busy and the card says why; a lapse with no answer ends it too": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::4 power.release: two presses (the first arms, no busy); the second is busy and ends on the frame that shows the drives off": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::5 claim.take: two presses within ARM_MS send; busy on the sending press; the frame that shows this page holding it ends it": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::6 claim.take: another playground tab holding the lease does not end this page's busy; this page holding it (hello.you) does": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::7 claim.take: a host refusal ends the busy; the armed label reverts by the clock with no frame (bug d)": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::8 Run: press is busy on the same frame with Starting\u2026; a second press is not sent; Stop stays pressable": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::9 Run: the running script ends the busy (started); a refusal ends it and shows on the card": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "2eee8d549a9e652b",
+   "file": "tests/test_realframe_mode.py",
+   "peak": 229,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realframe_mode.py::test_the_frame_carries_the_running_modes_own_state_and_none_for_the_others": [
+     0.01
+    ],
+    "tests/test_realframe_mode.py::test_the_frame_says_the_mode_that_runs": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "a3b1a07f8f81b7e8",
+   "file": "tests/control_gate_bind.test.mjs",
+   "peak": 111,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_gate_bind.test.mjs::1 bindLock: the node waits with the gate's reason and is free when the gate is open; it paints at the next change": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::10 a control with no row on this rig is hidden, not locked; a rig that has the row shows it again": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::2 Script: Run waits for the pause and the power; Stop is never locked (DV8)": [
+     0.01
+    ],
+    "tests/control_gate_bind.test.mjs::3 the Calibrate button waits for the lease and is free while off (its row: any power, the lease)": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::4 an open gate (a card on its own) locks nothing": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::5 bindLock locks at its creation: a control built while paused is not pressable before the next gate change": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::6 unbindLock removes the subscription: a removed control is no longer repainted by the gate": [
+     0
+    ],
+    "tests/control_gate_bind.test.mjs::7 the Machine card: 100 frames leave the gate's subscribers where one frame left them (its controls bind once)": [
+     0.09
+    ],
+    "tests/control_gate_bind.test.mjs::8 the Calibrate button is locked while paused the moment it is drawn (the probe: aria-disabled was null until the next change)": [
+     0.01
+    ],
+    "tests/control_gate_bind.test.mjs::9 bindLock with a key function: the verb is asked at each change (the toggle names a verb by its state)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "7ad72257236bf600",
+   "file": "tests/catch.test.mjs",
+   "peak": 78,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/catch.test.mjs::1 onPlate: at home, rolled by hand, and anywhere back to where it was put": [
+     0
+    ],
+    "tests/catch.test.mjs::10 arcPoints: the host rows [t, x, y, z] as the line points, flat": [
+     0
+    ],
+    "tests/catch.test.mjs::11 aim: the host's world points are drawn as they are, so Balance about home (z 30) puts the ring on the plate": [
+     0.01
+    ],
+    "tests/catch.test.mjs::12 command: the aimed form host/world/pitch.py takes, one launch setter, backspin lifting": [
+     0
+    ],
+    "tests/catch.test.mjs::13 presets and random throws are complete shots; the log sliders invert": [
+     0
+    ],
+    "tests/catch.test.mjs::14 tracker: a throw from the side is falling while it is in the air beyond the edge": [
+     0
+    ],
+    "tests/catch.test.mjs::15 trail keeps the last second": [
+     0
+    ],
+    "tests/catch.test.mjs::16 tracker: r is from the balancer target; the edge from the plate center": [
+     0
+    ],
+    "tests/catch.test.mjs::17 tracker: a drop that never shows is given up after a second; speed in every phase": [
+     0
+    ],
+    "tests/catch.test.mjs::18 tracker: a bounce between frames at impact speed lands it; caught, then moved on, ends the follow": [
+     0
+    ],
+    "tests/catch.test.mjs::19 every catch module loads (the DOM ones too: no DOM is touched at import)": [
+     0.02
+    ],
+    "tests/catch.test.mjs::2 the judge is hello's: no threshold in hello, no catch judged, the speed still read": [
+     0
+    ],
+    "tests/catch.test.mjs::20 tracker: a caught ball taken away is the follow over, not lost": [
+     0
+    ],
+    "tests/catch.test.mjs::3 the judge comes from hello.judge alone: a hello with no sim judges a catch; none in hello judges nothing": [
+     0
+    ],
+    "tests/catch.test.mjs::4 the catch thresholds come from hello.judge alone: a host bounce limit changes what a rise is": [
+     0
+    ],
+    "tests/catch.test.mjs::5 tracker: stale frames, fall, landing, catching, settling, caught": [
+     0
+    ],
+    "tests/catch.test.mjs::6 tracker: a bounce lands it; leaving the settle radius restarts the dwell": [
+     0
+    ],
+    "tests/catch.test.mjs::7 tracker: lost when the ball goes or rolls off the edge; a new ball or reset is ready again": [
+     0
+    ],
+    "tests/catch.test.mjs::8 catchStatus: text and tone for every phase, nothing when nothing is followed": [
+     0
+    ],
+    "tests/catch.test.mjs::9 clampDisc: inside unchanged; the moved axis gives way": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "71a907925ce91ab6",
+   "file": "tests/disturb_card_refusal.test.mjs",
+   "peak": 88,
+   "rc": 0,
+   "red": [],
+   "s": 1.9,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_card_refusal.test.mjs::1 a hand's message that its row refuses goes to refused, and nothing is sent (the handler does not throw)": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::2 sendBuilt: a refusal is handed on and the message is not sent; a built message is sent once; a link that answers false is a refusal": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::3 a refused hand counts the failure and reports it to the card without sending": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::4 no disturb module sends a built message bare: a builder is always the argument of sendBuilt, and its refusal channel is wired": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::5 a refusal says itself on the card status; a new hello clears it, so a restarted host shows no old error (#241)": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "e025a7626954bca4",
+   "file": "tests/kin_plate.test.mjs",
+   "peak": 86,
+   "rc": 0,
+   "red": [],
+   "s": 1.7,
+   "skipped": [],
+   "tests": {
+    "tests/kin_plate.test.mjs::1 rotationOf is Rz(yaw)\u00b7Ry(pitch)\u00b7Rx(roll), row-major": [
+     0
+    ],
+    "tests/kin_plate.test.mjs::2 plateEuler turns a vector as rotationOf does": [
+     0
+    ],
+    "tests/kin_plate.test.mjs::3 plateToWorld is poseT about the platform center, on a plate-frame point": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 1158,
+   "rc": 0,
+   "red": [],
+   "s": 152.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_through_the_hub_the_level_step_stores_the_level": [
+     110.33
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
