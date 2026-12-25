@@ -1,0 +1,1 @@
+{"id": "N1r", "regen": "warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n", "rc": 1, "secs": 14.7, "n": 99, "red": ["tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[home]"], "again": ["tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[home]"]}
