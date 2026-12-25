@@ -1,0 +1,13 @@
+kill_at_enable --n 3 --seed 4: rc 0
+stale_on --n 3 --seed 5: rc 0
+matrix --n 1 --only enable,stop,stop_said,release --seed 1: rc 0
+owed_stop --n 2 --seed 6: rc 0
+diag_eats --n 6 --seed 8: rc 0
+low_seqs --n 2 --seed 9: rc 0
+supply_race --n 2 --seed 10: rc 0
+origin_cut --n 1 --seed 7: rc 0
+shuffle --n 4 --seed 11: rc 0
+old_frame --n 2 --seed 12: rc 0
+stop_moving --n 2 --seed 13: rc 0
+matrix --n 1 --only reboot,origin,config,resume --seed 2: rc 124
+matrix --n 1 --only fan,light,supply_off,supply_on --seed 3: rc 124

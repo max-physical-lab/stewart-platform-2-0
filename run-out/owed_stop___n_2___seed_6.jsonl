@@ -1,0 +1,5 @@
+# owed_stop n=2 seed=6: open, board stopped, off after 0.007920547999674454 s
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": ["on"], "stop_reached_ms_after_up": [], "end": ["fault", "on"], "verdict": "STOP LOST, STILL ON"}
+# owed_stop as_kept: {'STOP LOST, STILL ON': 1}; first STATUS {"['on']": 1}
+# owed_stop old_off: {}; first STATUS {}
+# owed_stop: 49 s, frames up 37868, down 49

@@ -1,0 +1,17 @@
+# old_frame n=2 seed=12: open, board stopped, off after 0.007580017000691441 s
+{"case": "old_frame", "in": "on", "put": "off", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 996, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "off", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 989, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+# old_frame off put into on: n=2 board afterwards {'on': 2}, link lost 0, shown older 0, state wrong ms max 0.0, supply wrong ms max 0.0
+{"case": "old_frame", "in": "on", "put": "stopped", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 996, "back": 0, "back_ms": 0.0, "lag_ms": 25.0, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "stopped", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 992, "back": 0, "back_ms": 0.0, "lag_ms": 21.3, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+# old_frame stopped put into on: n=2 board afterwards {'on': 2}, link lost 0, shown older 0, state wrong ms max 0.0, supply wrong ms max 0.0
+{"case": "old_frame", "in": "off", "put": "on", "stops": 0, "board": "off", "host": "off", "lost": [], "n": 996, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "off", "put": "on", "stops": 0, "board": "off", "host": "off", "lost": [], "n": 1000, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+# old_frame on put into off: n=2 board afterwards {'off': 2}, link lost 0, shown older 0, state wrong ms max 0.0, supply wrong ms max 0.0
+{"case": "old_frame", "in": "stopped", "put": "on", "stops": 0, "board": "stopped", "host": "stopped", "lost": [], "n": 993, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "stopped", "put": "on", "stops": 0, "board": "stopped", "host": "stopped", "lost": [], "n": 989, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+# old_frame on put into stopped: n=2 board afterwards {'stopped': 2}, link lost 0, shown older 0, state wrong ms max 0.0, supply wrong ms max 0.0
+{"case": "old_frame", "in": "on", "put": "health", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 969, "back": 0, "back_ms": 0.0, "lag_ms": 32.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 34.87}
+{"case": "old_frame", "in": "on", "put": "health", "stops": 2, "board": "stopped", "host": "stopped", "lost": ["STATUS silence > 50 ms", "connected: board fw 0x0000c0de, expected none"], "n": 805, "back": 0, "back_ms": 0.0, "lag_ms": 23.8, "state_wrong_ms": 0.0, "supply_wrong_ms": 25.5}
+# old_frame health put into on: n=2 board afterwards {'on': 1, 'stopped': 1}, link lost 1, shown older 0, state wrong ms max 0.0, supply wrong ms max 34.87
+# old_frame: 9 s, frames up 5432, down 2708

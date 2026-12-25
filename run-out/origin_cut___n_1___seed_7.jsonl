@@ -1,0 +1,5 @@
+# origin_cut n=1 seed=7: open, board stopped, off after 0.009514036999462405 s
+{"case": "origin_cut", "state": "off", "said": ["refused", "link lost: STATUS silence > 50 ms"], "sent": 1, "board_took": false, "link_back_s": null, "lost": "handshake: no matching STATUS received before handshake timeout", "board": "off", "zero_after": "old", "configs": 0, "new_machine": "opened", "new_machine_link": true, "new_machine_lost": null, "way_out_s": 0.05821756300065317}
+{"case": "origin_cut", "state": "stopped", "said": ["refused", "link lost: STATUS silence > 50 ms"], "sent": 1, "board_took": true, "link_back_s": null, "lost": "handshake: no matching STATUS received before handshake timeout", "board": "stopped", "zero_after": "new", "configs": 0, "new_machine": "opened", "new_machine_link": false, "new_machine_lost": "handshake: refused CONFIG while Stopped with foreign cfg 0xca00564c", "adoptable": true, "way_out_s": null}
+# origin_cut done
+# origin_cut: 36 s, frames up 27369, down 31

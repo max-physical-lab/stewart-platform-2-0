@@ -1,0 +1,87 @@
+# diag_eats n=6 seed=8: open, board stopped, off after 0.007310576999771001 s
+# diag_eats: {('origin', 'right'): 2, ('fan', 'right'): 2, ('reboot', 'unknown said, was not done'): 1, ('enable', 'unknown said, was not done'): 1}
+# diag_eats: 8 s, frames up 5113, down 21
+# kill_at_enable n=3 seed=4: open, board stopped, off after 0.007395288999759941 s
+# kill_at_enable natural: {'stopped': 3}; first STATUS {'enabling': 3}
+# kill_at_enable old: {'LEFT ON, NO STOP': 2, 'not on: says nothing': 1}; first STATUS {'off': 3}
+# kill_at_enable fresh: {'not on: says nothing': 3}; first STATUS {'None': 3}
+# kill_at_enable: 21 s, frames up 14858, down 74
+# low_seqs n=2 seed=9: open, board stopped, off after 0.007525173999965773 s
+# low_seqs done
+# low_seqs: 4 s, frames up 1270, down 13
+# matrix n=1 seed=1: open, board stopped, off after 0.007566079000753234 s
+# enable     none      n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.37]
+# enable     lost      n=1 {'unknown said, was done': 1} end wrong 0 cfg differs 0 shown older 0 lag max 25.0 way out [0.37]
+# enable     late200   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.07]
+# enable     late700   n=1 {'unknown said, was done': 1} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.37]
+# enable     twice     n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.37]
+# enable     stall40   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 40.0 way out [0.37]
+# enable     cut       n=1 {'SAID REFUSED, WAS DONE': 1} end wrong 1 cfg differs 0 shown older 0 lag max 61.2 way out [3.35]
+# enable     hold600   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 620.0 way out [0.07]
+# enable     wrong_seq n=1 {'unknown said, was not done': 1} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.06]
+# enable     forged    n=1 {'SAID DONE, WAS NOT': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.06]
+# stop       none      n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.07]
+# stop       lost      n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.06]
+# stop       late200   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.06]
+# stop       late700   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.06]
+# stop       twice     n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.06]
+# stop       stall40   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 48.8 way out [0.07]
+# stop       cut       n=1 {'right': 1} end wrong 1 cfg differs 0 shown older 0 lag max 60.0 way out [None]
+# stop       hold600   n=1 {'NOT READY': 1} end wrong 0 cfg differs 0 shown older 0 lag max 0 way out []
+# stop       wrong_seq n=1 {'NOT READY': 1} end wrong 0 cfg differs 0 shown older 0 lag max 0 way out []
+# stop       forged    n=1 {'SAID DONE, WAS NOT': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.37]
+# stop_said  none      n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.06]
+# stop_said  lost      n=1 {'SAID REFUSED, WAS DONE': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.06]
+# stop_said  late200   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.07]
+# stop_said  late700   n=1 {'SAID REFUSED, WAS DONE': 1} end wrong 0 cfg differs 0 shown older 0 lag max 23.7 way out [0.07]
+# stop_said  twice     n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.07]
+# stop_said  stall40   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 53.7 way out [0.07]
+# stop_said  cut       n=1 {'SAID REFUSED, WAS DONE': 1} end wrong 1 cfg differs 0 shown older 0 lag max 61.3 way out [0.36]
+# stop_said  hold600   n=1 {'SAID REFUSED, WAS DONE': 1} end wrong 0 cfg differs 0 shown older 0 lag max 613.8 way out [0.07]
+# stop_said  wrong_seq n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.37]
+# stop_said  forged    n=1 {'SAID DONE, WAS NOT': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.37]
+# release    none      n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.06]
+# release    lost      n=1 {'unknown said, was done': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.06]
+# release    late200   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.05]
+# release    late700   n=1 {'unknown said, was done': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.05]
+# release    twice     n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.06]
+# release    stall40   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 41.3 way out [0.05]
+# release    cut       n=1 {'SAID REFUSED, WAS DONE': 1} end wrong 0 cfg differs 0 shown older 0 lag max 60.0 way out [0.06]
+# release    hold600   n=1 {'SAID REFUSED, WAS DONE': 1} end wrong 0 cfg differs 0 shown older 0 lag max 620.0 way out [0.05]
+# release    wrong_seq n=1 {'unknown said, was not done': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.07]
+# release    forged    n=1 {'SAID DONE, WAS NOT': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.06]
+# matrix: 136 s, frames up 108361, down 7671
+# matrix n=1 seed=3: open, board stopped, off after 0.0075420359999043285 s
+# matrix n=1 seed=2: open, board stopped, off after 0.00766369999928429 s
+# old_frame n=2 seed=12: open, board stopped, off after 0.007580017000691441 s
+# old_frame off put into on: n=2 board afterwards {'on': 2}, link lost 0, shown older 0, state wrong ms max 0.0, supply wrong ms max 0.0
+# old_frame stopped put into on: n=2 board afterwards {'on': 2}, link lost 0, shown older 0, state wrong ms max 0.0, supply wrong ms max 0.0
+# old_frame on put into off: n=2 board afterwards {'off': 2}, link lost 0, shown older 0, state wrong ms max 0.0, supply wrong ms max 0.0
+# old_frame on put into stopped: n=2 board afterwards {'stopped': 2}, link lost 0, shown older 0, state wrong ms max 0.0, supply wrong ms max 0.0
+# old_frame health put into on: n=2 board afterwards {'on': 1, 'stopped': 1}, link lost 1, shown older 0, state wrong ms max 0.0, supply wrong ms max 34.87
+# old_frame: 9 s, frames up 5432, down 2708
+# origin_cut n=1 seed=7: open, board stopped, off after 0.009514036999462405 s
+# origin_cut done
+# origin_cut: 36 s, frames up 27369, down 31
+# owed_stop n=2 seed=6: open, board stopped, off after 0.007920547999674454 s
+# owed_stop as_kept: {'STOP LOST, STILL ON': 1}; first STATUS {"['on']": 1}
+# owed_stop old_off: {}; first STATUS {}
+# owed_stop: 49 s, frames up 37868, down 49
+# shuffle n=4 seed=11: open, board stopped, off after 0.0073853499998222105 s
+# shuffle tau 0.0 ms: n=4 {'right': 4}; shown older 0 (max 0.0 ms); driven after a Stop 0
+# shuffle tau 2.0 ms: n=4 {'right': 4}; shown older 0 (max 0.0 ms); driven after a Stop 0
+# shuffle tau 10.0 ms: n=4 {'right': 4}; shown older 2 (max 13.8 ms); driven after a Stop 0
+# shuffle tau 30.0 ms: n=4 {'right': 4}; shown older 4 (max 196.3 ms); driven after a Stop 0
+# shuffle: 9 s, frames up 5936, down 807
+# stale_on n=3 seed=5: open, board stopped, off after 0.0074891100002787425 s
+# stale_on: 73 s, frames up 56974, down 137
+# stop_moving n=2 seed=13: open, board stopped, off after 0.007421343999340024 s
+# stop_moving none: n=2 {'stopped, still': 2}; stopped after ms median 2.865 max 2.98; moving before deg/s median 3.3950000000000005
+# stop_moving shuffle: n=2 {'stopped, still': 2}; stopped after ms median 3.3 max 4.0; moving before deg/s median 6.18
+# stop_moving stall40: n=2 {'stopped, still': 2}; stopped after ms median 3.525 max 3.57; moving before deg/s median 2.475
+# stop_moving cut: n=1 {'stopped, still': 1}; stopped after ms median 3.51 max 3.51; moving before deg/s median 7.21
+# stop_moving old_on: n=0 {}; stopped after ms median None max None; moving before deg/s median None
+# stop_moving: 58 s, frames up 45568, down 5989
+# supply_race n=2 seed=10: open, board stopped, off after 0.0076073250002082204 s
+# supply_race: 3 switches, 3694 questions: {'n': 7708, 'back': 0, 'back_ms': 0.0, 'lag_ms': 58.8, 'state_wrong_ms': 1.22, 'supply_wrong_ms': 3.06}
+# supply_race: 7 s, frames up 7624, down 3705

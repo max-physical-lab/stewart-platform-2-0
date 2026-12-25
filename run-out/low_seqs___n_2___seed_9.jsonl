@@ -1,0 +1,5 @@
+# low_seqs n=2 seed=9: open, board stopped, off after 0.007525173999965773 s
+{"case": "low_seqs", "said": ["unknown", "power enable: no reply while the link is up (the G474 did not hear it)"], "enable_seq": [2], "verdict": "unknown said, was not done"}
+{"case": "low_seqs", "said": ["unknown", "power enable: no reply while the link is up (the G474 did not hear it)"], "enable_seq": [2], "verdict": "unknown said, was not done"}
+# low_seqs done
+# low_seqs: 4 s, frames up 1270, down 13

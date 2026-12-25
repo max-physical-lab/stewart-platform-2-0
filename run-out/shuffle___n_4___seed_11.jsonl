@@ -1,0 +1,22 @@
+# shuffle n=4 seed=11: open, board stopped, off after 0.0073853499998222105 s
+{"case": "shuffle", "tau_ms": 0.0, "command": "fan", "said": "ok", "words": "", "done": true, "verdict": "right", "back": 0, "state": "off", "n": 673, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "shuffle", "tau_ms": 0.0, "command": "fan", "said": "ok", "words": "", "done": true, "verdict": "right", "back": 0, "state": "off", "n": 663, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "shuffle", "tau_ms": 0.0, "command": "origin", "said": "ok", "words": "", "done": true, "verdict": "right", "back": 0, "state": "off", "n": 673, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "shuffle", "tau_ms": 0.0, "command": "stop", "said": "ok", "words": "", "done": true, "verdict": "right", "back": 0, "state": "stopped", "n": 654, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 6.38, "supply_wrong_ms": 0.0}
+# shuffle tau 0.0 ms: n=4 {'right': 4}; shown older 0 (max 0.0 ms); driven after a Stop 0
+{"case": "shuffle", "tau_ms": 2.0, "command": "stop", "said": "ok", "words": "", "done": true, "verdict": "right", "back": 0, "state": "stopped", "n": 664, "back_ms": 0.0, "lag_ms": 26.3, "state_wrong_ms": 15.69, "supply_wrong_ms": 0.0}
+{"case": "shuffle", "tau_ms": 2.0, "command": "release", "said": "ok", "words": "", "done": true, "verdict": "right", "back": 0, "state": "off", "n": 683, "back_ms": 0.0, "lag_ms": 26.3, "state_wrong_ms": 3.01, "supply_wrong_ms": 0.0}
+{"case": "shuffle", "tau_ms": 2.0, "command": "reboot", "said": "refused", "words": "reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing a", "done": false, "verdict": "right", "back": 0, "state": "off", "n": 677, "back_ms": 0.0, "lag_ms": 27.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "shuffle", "tau_ms": 2.0, "command": "enable", "said": "ok", "words": "", "done": true, "verdict": "right", "back": 0, "state": "on", "n": 679, "back_ms": 0.0, "lag_ms": 26.2, "state_wrong_ms": 3.58, "supply_wrong_ms": 0.0}
+# shuffle tau 2.0 ms: n=4 {'right': 4}; shown older 0 (max 0.0 ms); driven after a Stop 0
+{"case": "shuffle", "tau_ms": 10.0, "command": "reboot", "said": "refused", "words": "reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing a", "done": false, "verdict": "right", "back": 0, "state": "off", "n": 675, "back_ms": 0.0, "lag_ms": 33.7, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "shuffle", "tau_ms": 10.0, "command": "reboot", "said": "refused", "words": "reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing a", "done": false, "verdict": "right", "back": 1, "state": "off", "n": 675, "back_ms": 13.8, "lag_ms": 56.3, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "shuffle", "tau_ms": 10.0, "command": "release", "said": "ok", "words": "", "done": true, "verdict": "right", "back": 1, "state": "off", "n": 690, "back_ms": 8.7, "lag_ms": 38.7, "state_wrong_ms": 2.41, "supply_wrong_ms": 0.0}
+{"case": "shuffle", "tau_ms": 10.0, "command": "origin", "said": "ok", "words": "", "done": true, "verdict": "right", "back": 0, "state": "off", "n": 674, "back_ms": 0.0, "lag_ms": 32.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+# shuffle tau 10.0 ms: n=4 {'right': 4}; shown older 2 (max 13.8 ms); driven after a Stop 0
+{"case": "shuffle", "tau_ms": 30.0, "command": "enable", "said": "ok", "words": "", "done": true, "verdict": "right", "back": 10, "state": "on", "n": 666, "back_ms": 102.5, "lag_ms": 112.5, "state_wrong_ms": 6.37, "supply_wrong_ms": 0.0}
+{"case": "shuffle", "tau_ms": 30.0, "command": "release", "said": "ok", "words": "", "done": true, "verdict": "right", "back": 8, "state": "off", "n": 674, "back_ms": 196.3, "lag_ms": 205.0, "state_wrong_ms": 5.84, "supply_wrong_ms": 0.0}
+{"case": "shuffle", "tau_ms": 30.0, "command": "origin", "said": "ok", "words": "", "done": true, "verdict": "right", "back": 12, "state": "off", "n": 680, "back_ms": 131.3, "lag_ms": 151.5, "state_wrong_ms": 3.23, "supply_wrong_ms": 0.0}
+{"case": "shuffle", "tau_ms": 30.0, "command": "origin", "said": "ok", "words": "", "done": true, "verdict": "right", "back": 5, "state": "off", "n": 680, "back_ms": 106.3, "lag_ms": 148.8, "state_wrong_ms": 4.69, "supply_wrong_ms": 0.0}
+# shuffle tau 30.0 ms: n=4 {'right': 4}; shown older 4 (max 196.3 ms); driven after a Stop 0
+# shuffle: 9 s, frames up 5936, down 807

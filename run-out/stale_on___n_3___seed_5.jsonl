@@ -1,0 +1,8 @@
+# stale_on n=3 seed=5: open, board stopped, off after 0.0074891100002787425 s
+{"case": "stale_on", "old_kept": true, "back": 0, "lost_to_up_ms": 10000.29, "first": ["on"], "failed_tries": ["handshake: no matching STATUS received before handshake timeout", "handshake: no matching STATUS received before handshake timeout", "handshake: no matching STATUS received before handshake timeout"], "stops_ms": [[-10.54, true]], "end": ["fault", "stopped"], "n": 16691, "back_ms": 0.0, "lag_ms": 62.5, "state_wrong_ms": 10.33, "supply_wrong_ms": 0.0, "rows": ["stop:link_loss:written as the link went down (STATUS silence > 50 ms); no reply can come"]}
+{"case": "stale_on", "verdict": "NOT READY"}
+{"case": "stale_on", "verdict": "NOT READY"}
+{"case": "stale_on", "verdict": "NOT READY"}
+{"case": "stale_on", "verdict": "NOT READY"}
+{"case": "stale_on", "verdict": "NOT READY"}
+# stale_on: 73 s, frames up 56974, down 137
