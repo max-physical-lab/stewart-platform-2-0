@@ -35,6 +35,7 @@ import numpy as np
 from core.rig import rig_of
 
 from hw import camkernel
+from hw.beat import WIRE_S
 
 
 def unit(v: np.ndarray) -> np.ndarray:
@@ -230,12 +231,13 @@ class CameraSpec:
     stamp: float = (
         0.0  # s: the exposure stamps the host reads are off by this (its clock against the camera's; evals/perturb.py)
     )
+    wire: float = 0.0  # s: one transfer of the wire: a frame comes in at the end of one, `latency` is then the mean, and its stamp is told from its arrival
 
 
 def ball_stream(fps: float | None = None) -> CameraSpec:
     """The ball's stream as MEASURED on REAL, 20 runs of 12-25 (docs/simulation.md): 24.6 ms from the exposure to the host, 0.024 mm an axis on a ball
     at rest. `fps` None: the served rig's."""
-    return CameraSpec(camera_fps(rig_of()) if fps is None else fps, latency=0.0246, noise_px=0.07)
+    return CameraSpec(camera_fps(rig_of()) if fps is None else fps, latency=0.0246, noise_px=0.07, wire=WIRE_S)
 
 
 @dataclass(frozen=True)

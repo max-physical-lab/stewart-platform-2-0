@@ -1,7 +1,9 @@
 """The camera on the simulated machine: frames of the ball, late and noisy.
 
 Each frame (global shutter, `fps`) is exposed at once; its result reaches the
-host `latency` s after the exposure (USB transfer + detection). The plant renders
+host `latency` s after the exposure (USB transfer + detection), or with a `wire` at
+the end of the transfer under way, and its time is then what the host makes of its
+arrival, as on the machine (hw/beat.py). The plant renders
 the frame truthfully: the ball's center through the real plate pose and
 both acrylic slabs (hw/camera.py), plus pixel noise. The frame carries
 the pixel; reading it back onto the plate is the host's (host/session/modes.py
@@ -20,6 +22,7 @@ from dataclasses import replace
 
 import numpy as np
 
+from hw.beat import Beat
 from hw.camera import Camera, CameraSpec, Frame, ball_stream, camera_fps
 from plant.sightline import Sightline
 from plant.plant import Plant
@@ -35,6 +38,7 @@ class Sensor:
         self.rng_d = np.random.default_rng([seed, 1])  # the diameter's own: the pixels' stream as before it
         self.next = plant.t + phase  # first exposure, s
         self.queue: deque[Frame] = deque()
+        self.beat = Beat(self.spec.fps)
 
     @classmethod
     def _spec(cls, plant: Plant, spec: CameraSpec | None) -> CameraSpec:
@@ -54,7 +58,7 @@ class Sensor:
     def _expose(self, t: float) -> Frame:
         p = self.plant
         s = p.ball_state()
-        ready = t + self.spec.latency
+        ready, t = self._told(t)
         if not p.placed or p.ball is None:  # parked: nothing to project
             return Frame(t, ready, None, s["pos"][:2].copy())
         R, _ = p.plate_frame()
@@ -66,6 +70,14 @@ class Sensor:
         assert ball is not None  # placed
         d_px = self.cam.diameter(center, R, ball.radius_mm, px) + self.rng_d.normal(0, self.spec.noise_d_px)
         return Frame(t, ready, px + self.rng.normal(0, self.spec.noise_px, 2), s["pos"][:2].copy(), d_px=d_px)
+
+    def _told(self, t: float) -> tuple[float, float]:
+        """(when the frame exposed at `t` is at the host, the exposure the host makes of that)."""
+        late, wire = self.spec.latency, self.spec.wire
+        if not wire:
+            return t + late, t
+        ready = math.ceil((t + late - wire / 2) / wire) * wire
+        return ready, self.beat(ready) - late
 
     def idle_until(self) -> tuple[float, float]:
         """(t, ready): update has nothing to do on a step that ends before t and before

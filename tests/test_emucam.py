@@ -64,7 +64,10 @@ def test_pixels_back_project_to_the_true_ball(rows):
 
 
 def test_ready_is_the_latency_after_the_exposure(rows):
-    """A row's ready is the model's (exposure + ball_stream's latency); when the host has it (+ up to a chunk, the clock's
+    """A row's ready is the model's (exposure + ball_stream's latency, to the end of a wire's transfer); when the host has it (+ up to a chunk, the clock's
     mapping) is the host half's measure (tests/test_real_camera_fault_emu.py)."""
     lat = rows[:, 1] - rows[:, 0]
-    np.testing.assert_allclose(lat, ball_stream().latency, atol=1e-9)
+    spec = ball_stream()
+    np.testing.assert_allclose(lat, spec.latency, atol=spec.wire)
+    transfers = np.diff(rows[:, 1]) / spec.wire
+    np.testing.assert_allclose(transfers, np.round(transfers), atol=1e-3)

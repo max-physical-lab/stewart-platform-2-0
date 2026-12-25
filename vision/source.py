@@ -1,10 +1,10 @@
 """Where frames come from: a USB (UVC) camera through OpenCV, or a recorded video, behind one interface.
 
 A `Source.read()` blocks for the next frame and returns a `Grab`: the image, when it reached us (`t_recv`, the source's
-clock, taken once the decoded buffer is in hand) and, if the driver stamps its buffers, when
+clock, taken once the decoded buffer is in hand; on a camera's own even beat once `beat` is set, hw/beat.py) and, if the driver stamps its buffers, when
 it was captured (`t_capture`, mapped onto the source's clock). Which one a Frame is stamped from is recorded
 (`stamp`: "driver" | "host"): V4L2 gives a usable buffer stamp, AVFoundation and DirectShow mostly zero (then the host
-receive time stands in, USB jitter and all: ±1–3 ms, docs/hardware/camera.md). Neither is the exposure: the difference
+receive time stands in). Neither is the exposure: the difference
 is the **stamp lag** that `ident.camlatency` measures (the H7 number is the whole exposure → host delay, bringup.md §4).
 
 `UsbSource` sets everything explicitly (pixel format, resolution, fps, one buffer, manual exposure when asked) and reads
@@ -24,6 +24,8 @@ from typing import Callable
 
 import cv2
 import numpy as np
+
+from hw.beat import Beat
 
 
 class CameraError(RuntimeError):
@@ -136,6 +138,9 @@ class UsbSource(Source):
                 f"camera {index} gave {got[0]}x{got[1]} for {width}x{height} {fourcc} (the mode is not offered)"
             )
         self.stamps, self.last_stamp, self.bad = StampMap(), None, 0
+        self.beat: Beat | None = (
+            None  # set once the stream runs evenly (vision/uvc.py `open_source`): from then on `t_recv` is even
+        )
 
     def now(self) -> float:
         return self.clock()
@@ -162,11 +167,16 @@ class UsbSource(Source):
                     f"camera {self.info['source']}: {self.bad} frames in a row not delivered (unplugged, or the driver gave up)"
                 )
         self.bad = 0
-        stamp = ms / 1e3 if ms > 0 and (self.last_stamp is None or ms / 1e3 > self.last_stamp) else None
-        if stamp is not None:
-            self.last_stamp = stamp
         self.index += 1
-        return Grab(img, t, None if stamp is None else self.stamps(stamp, t), self.index - 1)
+        return Grab(img, t if self.beat is None else self.beat(t), self._captured(ms, t), self.index - 1)
+
+    def _captured(self, ms: float, t_recv: float) -> float | None:
+        """The driver's stamp of a frame on the host's clock; None: it gave none, or not a later one than the last."""
+        stamp = ms / 1e3
+        if stamp <= (self.last_stamp or 0.0):
+            return None
+        self.last_stamp = stamp
+        return self.stamps(stamp, t_recv)
 
     def close(self) -> None:
         self.closed = True

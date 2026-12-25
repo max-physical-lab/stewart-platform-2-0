@@ -25,6 +25,8 @@ from typing import Any
 
 from hwc.ops.jsonlog import event
 
+from hw.beat import Beat
+
 DECXIN = "0x1bcf:0x2d4f"  # the board camera (idVendor 7119, idProduct 11599 in ioreg): uvc-util's -V selector
 UNIT_S = 1e-4  # exposure-time-abs: the UVC unit, 100 us
 MANUAL = 1  # auto-exposure-mode: a bitmask, 1 = manual exposure time and iris
@@ -118,31 +120,36 @@ def in_bunches(src: Any, fps: float) -> bool:
     return holes >= 2
 
 
+def _even(src: Any, fps: float) -> Any:
+    src.beat = Beat(fps)
+    return src
+
+
 def open_source(
     open_camera: Callable[[float | None, float], Any], exposure_ms: float | None, gain: float | None, fps: float
 ) -> Any:
     """The camera from `open_camera(exposure_ms, fps)` with the exposure and gain asked for. Off macOS the exposure goes through the opener (V4L2 takes it; gain is not offered
     there and asking for it is an error); on macOS the opener gets None and the requests go through uvc-util after the open, the camera's answer kept in `src.info['uvc']`.
     The device is `$SP2_UVC_ID` (vendor:product), else the DECXIN. There a fast stream whose frames come in bunches is closed and opened again, REOPENS times at most
-    (`src.info['reopened']`: how many it took); after that the camera is used as it is, and the log says so."""
+    (`src.info['reopened']`: how many it took); after that the camera is used as it is, and the log says so. From here on its frames' times are even (hw/beat.py)."""
     if sys.platform != "darwin":
         if gain is not None:
             raise UvcError("--gain: only through uvc-util on macOS")
-        return open_camera(exposure_ms, fps)
+        return _even(open_camera(exposure_ms, fps), fps)
     reopened = 0
     while True:
         src = open_camera(None, fps)
         if exposure_ms is not None or gain is not None:
             src.info["uvc"] = apply(exposure_ms, gain, os.environ.get("SP2_UVC_ID", DECXIN))
         if fps < FAST_FPS:
-            return src
+            return _even(src, fps)
         src.info["reopened"] = reopened
         if not in_bunches(src, fps):
-            return src
+            return _even(src, fps)
         what = f"the camera's frames come in bunches (macOS's USB driver, #1999; opening {reopened + 1})"
         if reopened == REOPENS:
             event(_LOG, logging.WARNING, "camera_bunched", f"{what}: used as it is, with holes of about 45 ms")
-            return src
+            return _even(src, fps)
         event(_LOG, logging.INFO, "camera_reopened", f"{what}: closed and opened again")
         src.close()
         reopened += 1
