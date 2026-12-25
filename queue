@@ -19,3 +19,5 @@ pf-017 cmd prepare-flow pf-recal-hub-c sh tools/test-one.sh tests/test_recalibra
 pf-018 cmd prepare-flow pf-lint-d npm run lint
 pf-019 cmd prepare-flow pf-recal-hub-d sh tools/test-one.sh tests/test_recalibrate.py -k through_the_hub
 pf-020 cmd prepare-flow pf-recal-unit-d sh tools/test-one.sh tests/test_recalibrate.py -k "not through_the_hub"
+pf-021 cmd prepare-flow pf-lint-e npm run lint
+pf-022 cmd prepare-flow pf-recal-hub-e sh tools/test-one.sh tests/test_recalibrate.py -k through_the_hub
