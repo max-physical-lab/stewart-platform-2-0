@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== X11 130 passed, 2 warnings in 12.67s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== X13 130 passed, 2 warnings in 14.03s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== X14 9 failed, 121 passed, 2 warnings in 13.33s
+LOGgrep E   AssertionError: []
+LOGgrep E   AssertionError: []
+LOGgrep E   AssertionError: []
+LOGgrep E   AssertionError: []
+LOGgrep _ test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs __
+test_a_stop_in_the_gap_before_the_install_voids_the_start[go]
+test_a_stop_in_the_gap_before_the_install_voids_the_start[balance]
+test_a_stop_in_the_gap_before_the_install_voids_the_start[stream]
+test_a_stop_while_the_balance_mode_is_built_cancels_its_start
+test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs
+test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it[script]
+test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it[move]
+test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it[stream]
+test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it[balance]
+== X15 130 passed, 2 warnings in 12.95s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
