@@ -1,0 +1,12 @@
+asked     ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli none list not listed | page none list not listed | client had been told: id False, moved None | [] | 107.3 s
+intent    ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 112.3 s
+sent1     ok   board 1 [0.0013] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 120.0 s
+sent      ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 120.9 s
+midway    ok   board 1 [0.0507] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 98.0 s
+end       ok   board 1 [0.2839] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 110.9 s
+none      ok   board 1 [0.284] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli ended/done list ended/done | page ended/done list ended/done | client had been told: id True, moved {'outcome': 'done', 't': 15.095626, 'job': '6b2dd58e634e24-1'} | [] | 126.0 s
+end1      ok   board 1 [0.284] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id True, moved {'outcome': 'done', 't': 14.9839, 'job': '6b2dd58c51bded-1'} | [] | 127.1 s
+asked     ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli none list not listed | page none list not listed | client had been told: id False, moved None | [] | 106.8 s
+intent    ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 110.4 s
+sent1     ok   board 1 [0.0013] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 102.2 s
+sent      ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 102.9 s

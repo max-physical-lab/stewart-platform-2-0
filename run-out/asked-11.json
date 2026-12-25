@@ -1,0 +1,172 @@
+{
+ "point": "asked",
+ "root": "asked-11",
+ "before": 0,
+ "killed": -9,
+ "kill_wall": 1798165787.881732,
+ "mark": {
+  "point": "before Journal.intent",
+  "wall": 1798165787.7880151
+ },
+ "page_saw": {
+  "move": null,
+  "moved": null
+ },
+ "planned_told": [],
+ "after_kill": {
+  "children_gone_after_s": 1.02,
+  "children_left": 0
+ },
+ "cli_said": {
+  "ok": false,
+  "verb": "move",
+  "error": {
+   "code": "connection",
+   "message": "ConnectionError: the connection closed while waiting for an answer"
+  },
+  "state": {
+   "t": 11.494,
+   "state": "on",
+   "power": "on",
+   "mode": "idle",
+   "busy": false,
+   "pose": [
+    0.0,
+    -0.0,
+    -0.267,
+    0.001,
+    0.0,
+    -0.001
+   ],
+   "driver": 5,
+   "home": [
+    0.0,
+    0.0,
+    32.5,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "level": [
+    0.0,
+    0.0
+   ],
+   "motor": "on",
+   "fault": null,
+   "next": [],
+   "gyro": "watching"
+  },
+  "rc": 4
+ },
+ "journal_after_kill": [],
+ "id_client_was_told": null,
+ "moves_until_restart": [],
+ "back": {
+  "power": {
+   "state": "stopped",
+   "drives": [
+    "on",
+    "on",
+    "on",
+    "on",
+    "on",
+    "on"
+   ],
+   "fault": null,
+   "clearable": false,
+   "held": null,
+   "doubted": [],
+   "motor": "on",
+   "quiet": false,
+   "why": null,
+   "next": [
+    "power enable"
+   ],
+   "waiting": null
+  },
+  "moved": null,
+  "move": null
+ },
+ "found": {
+  "id": null,
+  "cli_list": [],
+  "page_list": [],
+  "cli": null,
+  "page": null,
+  "page_frame": {
+   "move": null,
+   "moved": null
+  }
+ },
+ "moves_after_restart": 0,
+ "found_on": {
+  "id": null,
+  "cli_list": [],
+  "page_list": [],
+  "cli": null,
+  "page": null,
+  "page_frame": {
+   "move": null,
+   "moved": null
+  }
+ },
+ "moves_after_enable": 0,
+ "plant_turned_after_restart": 0.0,
+ "next_move": {
+  "ok": true,
+  "error": null,
+  "result": "6b2dd54ec3fab5-1"
+ },
+ "found_end": {
+  "id": null,
+  "cli_list": [],
+  "page_list": [],
+  "cli": null,
+  "page": null,
+  "page_frame": {
+   "move": null,
+   "moved": {
+    "outcome": "done",
+    "t": 17.609547,
+    "job": "6b2dd54ec3fab5-1"
+   }
+  }
+ },
+ "episodes": [
+  {
+   "w0": 1798165818.769,
+   "w1": 1798165854.051,
+   "s": 8.63,
+   "turn": 0.2452,
+   "n": 2252,
+   "q1": [
+    -0.3489,
+    0.3117,
+    -0.2965,
+    0.0627,
+    -0.125,
+    0.4087
+   ]
+  }
+ ],
+ "moves_after_next": 1,
+ "new_holds": [
+  {
+   "n": 2,
+   "turn": 0.0006,
+   "w": 1798165818.769
+  }
+ ],
+ "power_rows": [
+  "PowerCmd(seq=12, action='enable', leg=None)",
+  "PowerCmd(seq=40, action='stop', leg=None)",
+  "PowerCmd(seq=41, action='stop', leg=None)",
+  "PowerCmd(seq=24, action='enable', leg=None)"
+ ],
+ "judge": {
+  "ok": true,
+  "why": []
+ },
+ "took_s": 107.3,
+ "sha": "e032f2d0dc463a82122da297463e3397d555dac8"
+}
