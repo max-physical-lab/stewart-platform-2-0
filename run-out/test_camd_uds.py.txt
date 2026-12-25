@@ -1,0 +1,27 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............                                                             [100%]
+=============================== warnings summary ===============================
+tests/test_camd_uds.py::test_whoever_finds_the_socket_file_is_let_in
+tests/test_camd_uds.py::test_subscribe_streams_frames_with_monotonic_stamps
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread uds
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/vision/camd_uds.py", line 66, in _client
+      return send(conn, {"op": "error", "why": "subscribe to head ball"})
+    File "/home/user/stewart-platform-2-0/vision/lines.py", line 10, in send
+      conn.sendall((json.dumps(msg) + "\n").encode())
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  BrokenPipeError: [Errno 32] Broken pipe
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+12 passed, 2 warnings in 5.07s
