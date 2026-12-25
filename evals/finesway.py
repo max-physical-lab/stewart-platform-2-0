@@ -1,233 +1,274 @@
-"""Fine sway probe: the asked tilt's 15-58 Hz content, quick simulator against the served emulator.
-
-    uv run python -m evals.finesway quick F1 0 [--rate 200]
-    uv run python -m evals.finesway served F1 0 [--scale 1]
-
-One JSON line a run: `signature` band numbers plus finer tilt bands (deg/s of tilt rate, mdeg of tilt),
-the tick spacing of the recorded tilt series, and on a served tape the aim age and whether its ticks ran late.
-"""
+"""Cloud experiment on a private emulated hub. No deployed machine or recorded data is used."""
 
 from __future__ import annotations
 
-import argparse
 import json
+import os
+import random
 import sys
 import time
+from collections import deque
+from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 
-from control.balltests import program
-from evals import scenarios, simgap
+from evals import simgap
 from hw.ball import BALLS
+from hw.camera import ball_stream
 
-BANDS = ((1, 3), (3, 6), (6, 15), (15, 40), (25, 40), (40, 58), (58, 100))
-
-
-def bands(tick: np.ndarray, tilt: np.ndarray) -> dict | None:
-    """Tilt-rate and tilt rms in each band, read at simgap's 200 Hz as its sway numbers are."""
-    if len(tick) < 200 or tick[-1] <= tick[0]:
-        return None
-    grid = np.arange(tick[0], tick[-1], 1 / simgap.RATE)
-    x = np.column_stack([np.interp(grid, tick, c) for c in tilt.T])
-    fr, pr = simgap._spectrum(np.gradient(x, 1 / simgap.RATE, axis=0), 1 / simgap.RATE)
-    f, p = simgap._spectrum(x, 1 / simgap.RATE)
-    rate, tm = {}, {}
-    for a, b in BANDS:
-        rate[f"{a}_{b}"] = round(float(np.sqrt(pr[(fr >= a) & (fr < b)].sum())), 4)
-        tm[f"{a}_{b}"] = round(float(np.sqrt(p[(f >= a) & (f < b)].sum()) * 1000), 3)
-    return {"rate_deg_s": rate, "tilt_mdeg": tm}
-
-
-def spaced(tick: np.ndarray) -> dict:
-    """Tick spacing stats (ms) of a recorded tilt series."""
-    d = np.diff(tick) * 1e3
-    if not len(d):
-        return {}
-    return {
-        "n": int(len(tick)),
-        "dt_med_ms": round(float(np.median(d)), 3),
-        "dt_p95_ms": round(float(np.percentile(d, 95)), 3),
-        "dt_max_ms": round(float(d.max()), 3),
-        "over_1.875ms_pct": round(float(np.mean(d > 1.875) * 100), 3),
-    }
+# Leave one wire transfer for the frame to arrive before moving a pass earlier.
+BUFFER = 0.008
+FPS = 120
+ARMS = (
+    "even",
+    "fast",
+    "small",
+    "jitter",
+    "burst",
+    "late",
+    "lost",
+    "pixel",
+    "wire",
+    "timeout",
+    "poll",
+    "evenlate",
+    "wirebuf",
+    "steps",
+)
 
 
-def quick(test: str, seed: int, rate: float | None) -> dict:
-    """One ball test on the nominal quick machine (tennis believed and true, level plate)."""
-    if rate is not None and rate != 800.0:
-        from host.rules import plan as plan_mod
-        from host.session import simtrial
+def camera(arm, scale):
+    """Run the agentbench emulator with a camera that can signal when to take a pass."""
+    from evals.agentbench import hub
+    from host.emu import emucam
+    from host.session import heard
 
-        simtrial.check_rate = lambda _r: None
-        plan_mod.check_rate = lambda _r: None
-        init = simtrial.Trial.__init__
+    latency = ball_stream(FPS).latency
+    batch = (0, 0.0, 0.0, 0.0)
 
-        def at_rate(self, plant, policy, *args, **kw):
-            kw.setdefault("rate", float(rate))
-            init(self, plant, policy, *args, **kw)
+    class Source(emucam.EmuCam):
+        phase = "live"
+        open_error = None
 
-        simtrial.Trial.__init__ = at_rate
-    p = program(test, seed)
-    _, log = scenarios.run(
-        {"kind": "test", "program": p, "level": (0.0, 0.0)},
-        "tennis",
-        seed=seed,
-        truth=BALLS["tennis"],
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.came = self
+            self.pending = deque()
+            self.delay = deque()
+            self.grid = None
+            self.n = 0
+            self.jitter = random.Random(49)
+            self.drop = random.Random(27)
+
+        def acquire(self):
+            return None
+
+        def release(self):
+            return None
+
+        def wait(self, timeout):
+            # The private hub runs slower than wall time. Deadlines are on its link clock.
+            now = self.now()
+            if arm == "fast" and self.grid is not None and self.grid >= now - 0.010:
+                self.grid += 1 / 200
+                if (left := self.grid - now) > 0:
+                    time.sleep(left / scale)
+                return
+            deadline = now + (timeout if arm == "timeout" else 0.050)
+            while not self.pending:
+                self.pending.extend(super().update())
+                if self.pending or self.now() >= deadline:
+                    break
+                time.sleep(0.0003)
+            if not self.pending or arm in ("wire", "timeout"):
+                return
+            f = self.pending[0]
+            due = f.t + latency + BUFFER
+            if arm == "fast":
+                self.grid = due
+            if arm == "wirebuf":
+                due = f.ready + BUFFER
+            if arm in ("jitter", "small"):
+                due += self.jitter.uniform(-1, 1) * (0.003 if arm == "jitter" else 0.001)
+            if arm == "evenlate":
+                due += 0.5 / FPS
+            if (left := due - self.now()) > 0:
+                time.sleep(left / scale)
+
+        def update(self):
+            nonlocal batch
+            now = self.now()
+            self.pending.extend(super().update())
+            got = []
+            if arm in ("wire", "timeout"):
+                got = list(self.pending)
+                self.pending.clear()
+            elif self.pending and (arm != "fast" or self.pending[0].t + latency + BUFFER - 0.0025 <= now):
+                f = self.pending.popleft()
+                self.n += 1
+                if arm == "lost" and self.drop.random() < 0.2:
+                    f = replace(f, px=None, d_px=None)
+                if arm == "pixel" and f.px is not None:
+                    f = replace(f, px=np.rint(f.px))
+                self.delay.append(f)
+                if arm == "late":
+                    if len(self.delay) > 1:
+                        got = [self.delay.popleft()]
+                elif arm != "burst" or self.n % 2 == 0:
+                    got = list(self.delay)
+                    self.delay.clear()
+                got = [replace(row, ready=now) for row in got]
+            batch = (len(got), now, got[-1].t if got else -1, sum(f.px is not None for f in got))
+            return got
+
+    if arm != "poll":
+        emucam.EmuCam = Source
+    ask = heard.ask
+    with (Path(os.environ["SP2_STATE_DIR"]) / "asks").open("w", buffering=1) as log:
+
+        def observe(asked, t, pose):
+            ask(asked, t, pose)
+            print(t, *pose[3:5], *batch, file=log)
+
+        heard.ask = observe
+        hub.main()
+
+
+def bands(t, x, rate=800):
+    g = np.arange(t[0], t[-1], 1 / rate)
+    y = np.column_stack([np.interp(g, t, col) for col in x.T])
+    f, p = simgap._spectrum(y, 1 / rate)
+    return [
+        round(1000 * float(np.sqrt(p[(f >= a) & (f < b)].sum())), 4)
+        for a, b in ((6, 15), (25, 40), (40, 58), (142, 160))
+    ]
+
+
+def pct(x):
+    return np.round(np.percentile(x, [0, 5, 50, 95, 100]), 4).tolist()
+
+
+def linear(t, u):
+    y = np.empty_like(u)
+    y[0] = u[0]
+    v = np.zeros(2)
+    for i, h in enumerate(np.diff(t), 1):
+        w = v + h * (135**2 * (u[i] - y[i - 1]) - 270 * v)
+        y[i] = y[i - 1] + 0.5 * h * (v + w)
+        v = w
+    return y
+
+
+def sample(file, asks, out):
+    from bench import inputs
+    from host.tapes.runlog import RunLog
+    from kin.crank import CrankIK
+
+    run, doc = RunLog.read_tape(file)
+    test, tr = simgap.recorded(str(file), BALLS["tennis"].radius_mm)
+    t, y = tr.tick, tr.tilt
+    win = (run.tick_t >= t[0]) & (run.tick_t <= t[-1])
+    age = run.aim_age_ms[win]
+    a = np.loadtxt(asks)
+    on = a[(a[:, 0] >= t[0]) & (a[:, 0] <= t[-1])]
+    stamps = np.diff(t) * 1e3
+    loop = doc.end["loop"]
+    k = np.flatnonzero(age == 0)
+    z = dict(
+        test=test,
+        n=len(t),
+        tick=pct(stamps),
+        late=int((stamps > 1.875).sum()),
+        loop=loop,
+        law=doc.header["meta"].get("law"),
+        signature=simgap.signature(tr),
+        hz=round(len(on) / (t[-1] - t[0]), 3),
+        passes=pct(np.diff(on[:, 0]) * 1000),
+        got=pct(np.diff(t[k]) * 1000),
+        age=pct(age),
+        batches=np.bincount(on[:, 3].astype(int)).tolist(),
+        seen=int(on[:, 6].sum()),
+        y200=bands(t, y, 200),
+        y800=bands(t, y),
     )
-    tr = simgap.simulated(log, p)
-    out: dict = {"how": "quick", "test": test, "seed": seed, "rate": rate or 800.0}
-    try:
-        out["signature"] = simgap.signature(tr)
-    except ValueError as e:
-        out["signature_error"] = str(e)
-    out["asked"] = bands(tr.tick, tr.tilt)
-    out["asked_ticks"] = spaced(tr.tick)
-    if log["began"] is not None:
-        on = simgap._cut(log["t"], log["began"], p.secs)
-        out["plant_pose"] = bands(log["t"][on], log["pose"][on, 3:5])
-    out["crank_ticks"] = spaced(np.asarray(log["crank_t"], float))
-    return out
+    seen = on[:, 5] > 0
+    if seen.any():
+        z["latency"] = pct((on[seen, 4] - on[seen, 5]) * 1000)
+    np.savez_compressed(
+        out / "trace.npz",
+        tick=t,
+        tilt=y,
+        age=age,
+        asks=a,
+        sent=run.sent[win],
+        read=run.read_q[win],
+        stamp=run.stamp[win],
+        theta=run.theta[win],
+        exp=run.frame_truth_t,
+        ready=run.frame_t,
+        xy=tr.xy,
+        sight=tr.t,
+    )
+    print("tape", json.dumps(z), flush=True)
+    # One target per receipt when the passes are farther apart than a tick.
+    first = np.searchsorted(a[:, 0], t[k[0]] - 0.00062)
+    first = min((first - 1, first), key=lambda i: abs(t[k[0]] - a[i, 0] - 0.00062))
+    idx = first + np.arange(len(k))
+    if idx[-1] < len(a):
+        z["wait"] = pct((t[k] - a[idx, 0]) * 1000)
+    if idx[-1] >= len(a) or np.max(np.abs(t[k] - a[idx, 0] - 0.00062)) > 0.0015:
+        idx = np.searchsorted(a[:, 0], t[k] + 0.00006, side="right") - 1
+        z["unmatched"] = int(np.sum(np.diff(idx) != 1))
+    held = a[idx[np.maximum(0, np.searchsorted(k, np.arange(len(t)), side="right") - 1)], 1:3]
+    interp = np.column_stack([np.interp(t, a[:, 0], col) for col in a[:, 1:3].T])
+    pred = linear(t, held)
+    z.update(
+        held=bands(t, held),
+        smooth=bands(t, interp),
+        stair=bands(t, held - interp),
+        pd=bands(t, pred),
+        residue=bands(t, y - pred),
+        step=pct(np.linalg.norm(np.diff(on[:, 1:3], axis=0), axis=1) * 1000),
+    )
+    _, rig, _ = inputs.of(str(file))
+    ik = CrankIK(rig)
+    fk = np.array([ik.forward(q, p) for q, p in zip(run.sent[win], run.setpoint[win], strict=True)])[:, 3:5]
+    z.update(fk=bands(t, fk), fkdiff=bands(t, fk - y))
+    return z
 
 
-def _aim(run, win) -> dict | None:
-    """Aim age percentiles on a tape window, and the median period between newer targets taken."""
-    if run.aim_age_ms is None:
-        return None
-    tick = np.asarray(run.tick_t[win], float)
-    age = np.asarray(run.aim_age_ms[win], float)
-    ok = np.isfinite(age)
-    tick, age = tick[ok], age[ok]
-    if not len(age):
-        return None
-    at = np.flatnonzero(np.diff(age) < -0.1) + 1  # a newer target was taken at these ticks
-    every = np.diff(tick[at]) * 1e3 if len(at) > 1 else np.zeros(0)
-    return {
-        "p25": round(float(np.percentile(age, 25)), 3),
-        "med": round(float(np.median(age)), 3),
-        "p75": round(float(np.percentile(age, 75)), 3),
-        "p95": round(float(np.percentile(age, 95)), 3),
-        "max": round(float(age.max()), 3),
-        "zero_pct": round(float(np.mean(age < 0.05) * 100), 2),
-        "target_every_med_ms": round(float(np.median(every)), 3) if len(every) else None,
-        "target_every_p95_ms": round(float(np.percentile(every, 95)), 3) if len(every) else None,
-    }
-
-
-def _loop(doc) -> dict:
-    """A tape's daemon-loop health and put-down time, or the reason it could not be read."""
-    try:
-        from bench.ballrun import ended_at
-        from host.safety.ladder import loop_health
-
-        return {
-            "loop": loop_health((doc.end or {}).get("loop"), "emu").get("loop"),
-            "ended_at": ended_at(doc.events),
-        }
-    except Exception as e:  # noqa: BLE001 - a probe reports, never hides, what it could not read
-        return {"loop_error": str(e)}
-
-
-def _recorded_row(file, radius: float, run, win) -> dict:
-    """`signature` numbers of a served tape through simgap's reader, or the tape pose's bands."""
-    try:
-        _, tr = simgap.recorded(str(file), radius)
-    except Exception as e:  # noqa: BLE001 - the tape pose bands below still say what the run asked
-        pose = bands(np.asarray(run.tick_t[win], float), np.asarray(run.setpoint[win], float)[:, 3:5])
-        return {"recorded_error": f"{type(e).__name__}: {e}", "tape_pose": pose}
-    out: dict = {"asked": bands(tr.tick, tr.tilt), "asked_ticks": spaced(tr.tick)}
-    try:
-        out["signature"] = simgap.signature(tr)
-    except ValueError as e:
-        out["signature_error"] = str(e)
-    return out
-
-
-def _fk_row(file, run, win) -> dict:
-    """Bands of the pose the sent cranks close on (FK), against the tape's setpoint pose."""
-    try:
-        from bench import inputs
-        from kin.crank import CrankIK
-
-        _, rig, _cam = inputs.of(str(file))
-        ik = CrankIK(rig)
-        pose = np.asarray(run.setpoint[win], float)
-        fk = np.empty_like(pose)
-        guess = pose[0].copy()
-        for i, q in enumerate(np.asarray(run.sent[win], float)):
-            if np.isfinite(q).all():
-                try:
-                    guess = ik.forward(q, guess)
-                except ValueError:
-                    pass
-            fk[i] = guess
-        return {"fk_sent": bands(np.asarray(run.tick_t[win], float), fk[:, 3:5])}
-    except Exception as e:  # noqa: BLE001 - a probe reports, never hides, what it could not read
-        return {"fk_error": f"{type(e).__name__}: {e}"}
-
-
-def served(test: str, seed: int, scale: float) -> dict:
-    """One ball test on a served emulator hub (this checkout's host, daemon and emulated board)."""
+def trial(arm, test, scale):
     from evals.agentbench.hub import Hub, free_port
     from evals.servedbalance import build_daemon
     from host.base.rigdata import PARK_POSE
     from host.served.runbundle import tape_file
-    from host.tapes import tape as tape_mod
-    from host.tapes.runlog import RunLog
 
+    assert arm in ARMS and test in ("F1", "G1", "F6", "G4")
     build_daemon()
-    name = f"finesway{test}{seed}"
-    radius = BALLS["tennis"].radius * 1000.0
-    with Hub(free_port(), scale, ("--truth-ball", "tennis")) as hub:
+    out = Path(os.environ["OUT"]).resolve()
+    hub = Hub(free_port(), scale, ("--machine", "emu", "--truth-ball", "tennis"))
+    assert hub.argv[2] == "evals.agentbench.hub"
+    hub.argv[2:3] = ["evals.finesway", "camera", arm, str(scale)]
+    name = "sway" + test
+    with hub:
         hub.do("power", "enable")
         hub.do("move", "--target", ",".join(f"{v:g}" for v in PARK_POSE))
         hub.do("sim", "place", "xy=0,0")
-        wall0 = time.monotonic()
-        said = hub.cli("mode", "balance", "--test", test, "--seed", str(seed), "--record", name, timeout=600.0)
-        wall_s = time.monotonic() - wall0
+        ctl = ("--ctl", "plan=0") if arm == "steps" else ()
+        result = hub.cli("mode", "balance", "--test", test, "--seed", "0", "--record", name, *ctl, timeout=250)
         file = tape_file(name, hub.state_dir / "tapes")
-        out: dict = {
-            "how": "served",
-            "test": test,
-            "seed": seed,
-            "scale": scale,
-            "said_ok": said.get("ok"),
-            "balance_wall_s": round(wall_s, 1),
-        }
         if not file.is_file():
-            return out | {"error": f"no recording: {said.get('error')}"}
-        run, doc = RunLog.read_tape(file)
-        kept = tape_mod.run_meta(doc.header).get("test") or {}
-        t0, secs = kept.get("t0"), (kept.get("program") or {}).get("secs")
-        win = (
-            (run.tick_t >= t0) & (run.tick_t <= t0 + secs)
-            if t0 is not None and secs
-            else np.ones(len(run.tick_t), bool)
-        )
-        out["ticks"] = spaced(np.asarray(run.tick_t[win], float))
-        out["tape_link_span_s"] = round(float(run.tick_t[-1] - run.tick_t[0]), 2) if len(run.tick_t) else None
-        out["aim_age_ms"] = _aim(run, win)
-        out |= _loop(doc)
-        out |= _recorded_row(file, radius, run, win)
-        out |= _fk_row(file, run, win)
-        return out
-
-
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="evals.finesway", description=(__doc__ or "").split("\n")[0])
-    sub = ap.add_subparsers(dest="do", required=True)
-    for name in ("quick", "served"):
-        s = sub.add_parser(name)
-        s.add_argument("test")
-        s.add_argument("seed", type=int)
-    q = sub._name_parser_map["quick"]
-    q.add_argument("--rate", type=float, default=None, help="host tick Hz (probe only; default 800)")
-    s = sub._name_parser_map["served"]
-    s.add_argument("--scale", type=float, default=1.0, help="link s per wall s")
-    a = ap.parse_args(argv)
-    row = quick(a.test, a.seed, a.rate) if a.do == "quick" else served(a.test, a.seed, a.scale)
-    print(json.dumps(row), flush=True)
-    return 0
+            raise RuntimeError(result.get("error"))
+        z = sample(file, hub.state_dir / "asks", out)
+    print(json.dumps(dict(arm=arm, scale=scale, **z)), flush=True)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if sys.argv[1] == "camera":
+        _, _, arm, scale, *args = sys.argv
+        assert "--machine" in args and args[args.index("--machine") + 1] == "emu" and args.count("--machine") == 1
+        sys.argv[1:] = args
+        camera(arm, float(scale))
+    else:
+        trial(sys.argv[1], sys.argv[2], float(sys.argv[3]))
