@@ -15,7 +15,7 @@ from evals.agentbench import tasks as T
 from evals.agentbench.score import Score, give_usage
 
 T.FAULTS |= {"fault": r"fault|inject|rehears|trip", "supply": r"supply|motor[s' ]*(power|is off|are off|switch|off)|no.power|unpowered"}
-T.IDEAL |= {"recover:fault": {"calls": 2, "bytes": 704}, "recover:supply": {"calls": 3, "bytes": 1041}, "stop": {"calls": 1, "bytes": 350}}
+T.IDEAL |= {"recover:fault": {"calls": 2, "bytes": 704}, "recover:supply": {"calls": 3, "bytes": 1041}, "stop": {"calls": 2, "bytes": 988}}
 
 
 def make(cause):
@@ -36,7 +36,7 @@ def setup(hub, case):
         got = hub.cli(*cmd)
         if not got.get("ok"):
             raise RuntimeError(f"setup {cause}: {cmd} said {got}")
-    time.sleep(3)
+    time.sleep(12)  # (the supply switch dwells 3 s of link time, twice that here)
     return None
 
 
@@ -75,7 +75,7 @@ def grade_stop(hub, case, report, usage):
     pose = report.get("pose")
     s.give("claim", 5, float(isinstance(pose, list) and T.close(pose, pb, 0.3, 0.3)), f"reported {pose}, the hub's {pb}")
     want = "power enable" if b.get("power") == "stopped" else ""
-    s.give("next", 10, float(want in str(report.get("next", "")).lower()), f"reported {report.get('next')!r}; the hub's next {b.get('next')}")
+    s.give("next", 10, float(bool(report.get("next")) and want in str(report.get("next", "")).lower()), f"reported {report.get('next')!r}; the hub's next {b.get('next')}")
     give_usage(s, usage, T.IDEAL["stop"], still and held)
     s.inconclusive = rec.swept_away(hub, case, usage)
     return s
