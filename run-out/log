@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+factor 1.0 spin 0.0: err3d 16 sig3d 55 ratio 0.29 nees 0.07 comp 15 none 102 estmag 98 speed 76
+factor 0.97 spin 0.0: err3d 18 sig3d 54 ratio 0.33 nees 0.10 comp 16 none 102 estmag 96 speed 76
+factor 1.03 spin 0.0: err3d 16 sig3d 55 ratio 0.29 nees 0.07 comp 14 none 102 estmag 99 speed 76
+factor 0.92 spin 0.0: err3d 26 sig3d 54 ratio 0.48 nees 0.24 comp 22 none 102 estmag 94 speed 76
+factor 1.08 spin 0.0: err3d 18 sig3d 56 ratio 0.32 nees 0.09 comp 16 none 102 estmag 100 speed 76
+factor 1.0 spin 0.2: err3d 26 sig3d 55 ratio 0.47 nees 0.24 comp 22 none 102 estmag 97 speed 77
