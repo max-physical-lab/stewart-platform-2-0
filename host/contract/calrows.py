@@ -101,7 +101,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         cli="cal vision-check",
         summary="write the pending zeros from a camera still at rest (off or stopped; refused while on, nothing is stopped for it), without enabling "
         "or moving. Near home the write is trusted by the same commit; away from home it writes/proves the whole turns only (nothing written when "
-        "they already match) and the fraction waits for a still near home. No pending zeros means no still. An injected doubt remains. Poll cal "
+        "they already match) and the fraction waits for a still near home. No pending zeros means no still. Poll cal "
         "vision until busy is false, then read check. No page control sends it",
     ),
     Verb(
@@ -136,24 +136,6 @@ CAL_ROWS: tuple[Verb, ...] = (
         cli="cal vision-follow --on|--no-on",
         summary="Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/camera/visiontrim.py: "
         "the median of 6 rows past a 3-sigma deadband, any size; off: Live stays); its increments in cal.vision follow. No page control sends it",
-    ),
-    Verb(
-        "calrun",
-        "zeros.inject",
-        drives=True,
-        lease="lease",
-        args=args("legs?:legs reason?:str"),
-        cli="cal zeros-inject [--legs L] [--reason TEXT]",
-        summary="the zeros doubted by injection (host/calrun/zerostate.py): Enable and the drives refuse it as a real doubt, shown as injected in "
-        "readiness and frames; the store is not written; lifted by `cal zeros-clear` or a hub restart (every machine kind); no page control sends it",
-    ),
-    Verb(
-        "calrun",
-        "zeros.clear",
-        drives=True,
-        lease="lease",
-        cli="cal zeros-clear",
-        summary="lift an injected zeros doubt (calrun.zeros.inject) and nothing else: a real doubt still refuses; with no injection it does nothing; no page control sends it",
     ),
     Verb(
         "calrun",

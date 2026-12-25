@@ -55,7 +55,6 @@ def _doubted() -> RtMachine:
     with no recovery move installed (zerogate.check_blocker; while one runs the refusal stands but the proof is untouched)."""
     m = _rt()
     m.zeros_unverified = DOUBT
-    m.zeros_injected = None
     m.turns_proven = True
     m.status = lambda: Status(np.zeros(6), np.zeros(6), state="off")
     return m
@@ -149,7 +148,7 @@ def test_the_rt_machine_ends_the_state_on_power_commands_but_not_on_enable_or_a_
 def test_doubted_zeros_are_whole_turns_only_on_a_machine_that_carries_a_camera_proof():
     """A machine with no turns-proven field (the simulated one, host/emu/cmachine.py) and an rtcore machine with no proof are both unconfirmed.
     Mutants: trust_of without the TurnsProvenHolder check (AttributeError); without reading turns_proven."""
-    bare = cast(Any, SimpleNamespace(zeros_unverified=DOUBT, zeros_injected=None))
+    bare = cast(Any, SimpleNamespace(zeros_unverified=DOUBT))
     assert zeros.trust_of(bare) is zeros.ZeroTrust.UNCONFIRMED
     rt = _doubted()
     assert zeros.trust_of(rt) is zeros.ZeroTrust.WHOLE_TURNS

@@ -59,7 +59,6 @@ from .trials import claim_for, run_script, run_trial, script_clock, timed_trial
 
 ARG_HELP = {  # what a value is (its unit), by the verb row's type
     "pose": "pose x,y,z,roll,pitch,yaw (mm, deg)",
-    "legs": "`all`, or leg numbers comma-separated (the first is 0)",
     "num": "a number",
     "xy": "x,y (mm, plate frame, from the plate centre): the point balance rests the ball at, within the reach",
 }
