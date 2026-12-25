@@ -22,8 +22,6 @@ def test_frame_host_carries_the_zeros_state(tmp_path, monkeypatch):
         live = reallive.RealLive(cast(Any, s), machsel.parse("emu"), {}, lambda m: None, None, 1.0)
         s.machine.zeros_unverified = "zeros rev 3 unverified: a still is needed"
         unconfirmed = {
-            "stage": "unconfirmed",
-            "next": "cal recalibrate",
             "unverified": True,
             "reason": "zeros rev 3 unverified: a still is needed",
             "injected": False,
@@ -31,14 +29,9 @@ def test_frame_host_carries_the_zeros_state(tmp_path, monkeypatch):
         }
         assert realframe.frame(live)["host"]["zeros"] == unconfirmed
         zeros.prove_turns_unless_ended(s.machine, True, zeros.turns_epoch(s.machine))
-        assert realframe.frame(live)["host"]["zeros"] == {
-            **unconfirmed,
-            "stage": "whole_turns",
-        }
+        assert realframe.frame(live)["host"]["zeros"] == unconfirmed
         s.machine.zeros_unverified = None
         assert realframe.frame(live)["host"]["zeros"] == {
-            "stage": "home_verified",
-            "next": None,
             "unverified": False,
             "reason": None,
             "injected": False,

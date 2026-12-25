@@ -23,7 +23,7 @@ VISION = "vision"  # the camera still that verifies the board calibration's zero
 SOURCES = (VISION,)
 
 NO_ZEROS = "no zeros written yet: no vision calibration has run"
-STATE_MISSING = "the zeros block has no state: the store predates the zeros state (run a vision calibration)"
+STATE_MISSING = "the zeros block has no state: the store predates the zeros state"
 # The kinds of doubt, and the one table of what each names as its remedy: the words the refusal and readiness show, and the host.client command
 # that resolves it. A real doubt is lifted by a camera still or the board's vision calibration; an injected one (a live test's, calrun.zeros.inject)
 # by calrun.zeros.clear alone. No other module owns these texts.
@@ -31,8 +31,7 @@ DOUBT = "doubt"
 INJECTED = "injected"
 REMEDIES: dict[str, tuple[str, str]] = {
     DOUBT: (
-        "a camera still of the board or the plate's stickers at rest, off or stopped (never while on): near home it writes the zeros from the "
-        "camera and trusts them; away from home it writes/proves the whole turns only and the fraction waits for a still near home; `cal recalibrate` does all of it, the way home included",
+        "`cal recalibrate`: the camera reads the plate, the machine goes home slowly and the zeros are written there",
         "uv run python -m host.client cal recalibrate",
     ),
     INJECTED: (

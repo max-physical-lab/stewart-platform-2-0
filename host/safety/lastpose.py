@@ -43,7 +43,7 @@ HOUSEKEEP = (
     0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
 )
 ROTATION_ALARM = "rotation_alarm"  # the hold's code: the plate IMU turned and the encoders did not
-NO_REFERENCE = "turn_doubt: no last_q — use cal vision-apply"
+NO_REFERENCE = "turn_doubt: no last_q"
 SETTLE_S = 0.5  # s of STATUS time the reads must hold still, in one state, to be at rest
 FLUSH_WAIT_S = 3.0  # s (wall) `flush` waits at most for that: the supply's cut is never held longer
 
@@ -203,7 +203,7 @@ class Keeper:
             if clean and rotation:
                 self._hold(f"{ROTATION_ALARM}: {why}, or the whole machine was turned", legs)
             else:
-                self._hold(f"turn_doubt: guard trip ({why}): calibrate from the camera (cal vision-apply)", legs)
+                self._hold(f"turn_doubt: guard trip ({why})", legs)
 
     def dismiss(self, who: str | None = None) -> str:
         """calrun.dismiss: the operator says the machine itself was turned, so the rotation alarm is no slip. Lifts that hold and returns its words;
@@ -267,7 +267,7 @@ class Keeper:
         if not is_rotation_alarm(self.held):
             return
         if st is None or m.lost is not None or m.qok != wire.QOK_ALL or self.paused or not self._followed(m.jumps):
-            why = "turn_doubt: a leg's position was lost during a rotation alarm: calibrate from the camera (cal vision-apply)"
+            why = "turn_doubt: a leg's position was lost during a rotation alarm"
             self._hold(why, tuple(range(wire.N)))
 
     def check(self) -> None:
@@ -505,7 +505,7 @@ class Keeper:
             except Exception as e:  # noqa: BLE001 (any failure: the commit stands, the hold is what is left to do)
                 with self._lk:
                     self._hold(
-                        f"turn_doubt: no last_q — use cal vision-apply (the reference after rev {rev} was not recorded: {e})",
+                        f"turn_doubt: no last_q (the reference after rev {rev} was not recorded: {e})",
                         left,
                     )
                 return

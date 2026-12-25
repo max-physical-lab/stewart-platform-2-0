@@ -63,7 +63,7 @@ def test_enable_with_an_injected_doubt_is_not_refused_for_the_zeros_either(monke
 def test_a_motion_is_refused_with_the_named_fix_while_the_zeros_are_doubted():
     why = zerogate.gate(_live(_doubted()))
     assert why is not None
-    assert "motion refused" in why and "the board or the plate's stickers" in why
+    assert "motion refused" in why and "`cal recalibrate`" in why
 
 
 def test_a_whole_turn_doubt_lifted_at_rest_admits_motion_and_an_injected_doubt_still_refuses_it():
@@ -76,7 +76,7 @@ def test_a_whole_turn_doubt_lifted_at_rest_admits_motion_and_an_injected_doubt_s
 
 def test_the_remedy_names_a_still_and_no_board_placement():
     assert "place the board" not in zeros.REFUSAL and "board vision calibration" not in zeros.REMEDIES[zeros.DOUBT][0]
-    assert zeros.REMEDIES[zeros.DOUBT][0].startswith("a camera still of the board or the plate's stickers")
+    assert zeros.REMEDIES[zeros.DOUBT][0].startswith("`cal recalibrate`")
 
 
 def test_a_turn_doubt_hold_lets_enable_hold_in_place_and_refuses_the_first_move(monkeypatch):

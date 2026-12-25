@@ -213,7 +213,7 @@ agent 頁（`web/agent.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
 狀態只有一個來源：主機的 `host/safety/boardstate.py`（`STATES`、`classify`），每幀送在 `frame.board`。CLI 與頁面都不自己判斷，只是說法不同：
 
-- **CLI（給代理）**：`status` 的 `state` 就是主機的狀態名；機器不能用時另有 `means`（意思）與 `state_why`（連線或馬達沒回應的原因）；`next` 是現在可下的命令（`host/safety/powerrules.py` `next_steps`）。
+- **CLI（給代理）**：`status` 的 `state` 就是主機的狀態名；機器不能用時另有 `means`（意思）與 `state_why`（連線或馬達沒回應的原因）；`next` 是現在該下的命令，清單只在一處決定（`host/safety/powerrules.py` `next_steps`）。
 - **頁面（給人）**：`web/control/gate/boardstate.js` 每個狀態一列：Machine 視窗的一個字、一行警示、一個按鈕。「馬達的字」＝這個狀態不說馬達在做什麼，字照馬達的實際狀態（off、stopped, motors on…），警示另列一行。
 - **機器開著時**，主機的狀態維持 `on`／`running`；拒絕動作的理由在 `host.power.held`（CLI 的 `held`），代號就是下表的狀態名，頁面用同一列的警示與按鈕，字是 holding。模式在跑時的字更細（moving、going home、balancing…，`web/control/status.js`）。
 
@@ -230,13 +230,13 @@ agent 頁（`web/agent.html`）**畫面純觀看，沒有任何 UI 互動**，�
 | `no_motor_power` | 六腿都讀不到 | `power motor on` | 馬達的字 | Motors not responding | — |
 | `legs_unread` | 有幾腿讀不到 | （查接線） | 馬達的字 | Leg N not responding | — |
 | `booting` | 馬達啟動中 | （等待） | starting | — | — |
-| `fault` | 韌體安全停止 | `power clear`／`enable`／`release` | safety stop | Safety stop | — |
+| `fault` | 韌體安全停止 | `power clear`／`enable`／`release`（有驅動器不回應：`power motor off`） | safety stop | Safety stop | — |
 | `enabling` | 正在上電，接著頂板來回動約 3 mm，檢查每條腿的馬達都跟得上 | （等待） | turning on | — | — |
 | `clearing` | 正在清除跳脫 | （等待） | clearing | — | — |
-| `pose_unknown` | 角度湊不出姿態 | `cal vision-apply` | 馬達的字 | Position unknown | Calibrate（模擬機：Restart） |
+| `pose_unknown` | 角度湊不出姿態 | `cal recalibrate`（模擬機：`cal vision-apply`／`sim reset`） | 馬達的字 | Position unknown | Calibrate（模擬機：Restart） |
 | `position_lost` | 有腿重置後失去位置 | `power release`、`power reboot N` | 馬達的字 | Leg N position lost | Calibrate（模擬機：Restart） |
-| `turn_doubt` | 某腿可能差一整圈 | `cal vision-apply`（模擬機：`sim reset`） | 馬達的字 | Position not confirmed | Calibrate（模擬機：Restart） |
-| `rotation_alarm` | 底座被轉動，或有腿滑齒 | `cal recalibrate`／`cal dismiss` | 馬達的字 | Machine turned, or a leg slipped | × |
+| `turn_doubt` | 某腿可能差一整圈 | `cal recalibrate`（模擬機：`cal vision-apply`／`sim reset`） | 馬達的字 | Position not confirmed | Calibrate（模擬機：Restart） |
+| `rotation_alarm` | 底座被轉動，或有腿滑齒 | `cal recalibrate`／`cal dismiss`（相機已指出滑齒的腿：只有前者） | 馬達的字 | Machine turned, or a leg slipped | × |
 | `cal_pending` | 校正寫入結果不明 | （重啟主機） | 馬達的字 | Controller needs a restart | — |
 | `off` | 馬達關、檢查都過 | `power enable` | off | — | — |
 | `tripped` | 執行期守衛煞住並保持 | `power enable` | safety stop | Safety stop | — |

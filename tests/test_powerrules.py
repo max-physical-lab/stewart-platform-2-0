@@ -1,6 +1,7 @@
 """host/safety/powerrules.py: one rule set for power on sim, emu and real, both rigs. Pure and fast."""
 
 import itertools
+from dataclasses import replace
 
 import pytest
 
@@ -189,8 +190,7 @@ def test_a_continuity_hold_admits_enable_and_its_hint_is_the_motion_refusal():
     assert can_all(View("off", ("off",) * 6, held=held), Ctx("real"))["enable"]["ok"]
     hint = zerogate.hold_refusal(SimpleNamespace(hold_enable=held))
     assert hint is not None
-    assert "leg 4" in hint and "vision-apply" in hint and "whole turns" in hint
-    assert hint.index("vision-check") < hint.index("vision-apply")
+    assert "leg 4" in hint and "`cal recalibrate`" in hint and "vision" not in hint
     assert can_all(View("off", ("off",) * 6), Ctx("real"))["enable"]["ok"]
 
 
@@ -263,13 +263,17 @@ def test_an_emulator_held_after_enable_can_reach_its_reset():
 
 
 def test_whole_turns_that_cannot_be_trusted_name_the_board_re_zero():
-    """#729: off with no platform pose, or held in `turn_doubt`, `next` was []: no power verb mends a turn read wrong."""
-    ctx, all_legs = Ctx("real"), ["cal vision-apply"]
+    """#729, #2044: a turn or a zero in doubt has one way out, `cal recalibrate`, also from `on`; an emulator's camera cannot run it."""
+    ctx, all_legs = Ctx("real"), ["cal recalibrate"]
     for state in ("off", "stopped"):
         assert R.next_steps(v(state=state, pose_lost="no pose", recal=()), ctx) == all_legs, state
-        assert R.next_steps(v(state=state, held="turn_doubt: continuity leg 3 k=-1", recal=(3,)), ctx) == [
-            "cal vision-apply"
-        ], state
+        assert R.next_steps(v(state=state, held="turn_doubt: continuity leg 3 k=-1", recal=(3,)), ctx) == all_legs, (
+            state
+        )
+    for state in ("on", "off", "stopped", "fault"):
+        assert R.next_steps(v(state=state, doubted=True, recal=()), ctx) == all_legs, state
+    assert R.next_steps(v(injected=True, recal=()), ctx) == ["cal zeros-clear"]
+    assert R.next_steps(v(state="off", pose_lost="no pose", recal=()), Ctx("emu")) == ["cal vision-apply"]
     assert R.next_steps(v(state="off", pose_lost="no pose"), ctx) == []  # (no calibration file: the re-zero is refused)
     assert (
         R.next_steps(v(state="off", held="cal_pending: rev 3", recal=()), ctx) == []
@@ -298,6 +302,14 @@ def test_next_steps_agree_with_the_verdicts():
                     drives,
                     step,
                 )
+
+
+def test_a_silent_drive_in_a_fault_names_the_supply_cycle():
+    """#2043: a release out of this fault was refused, or faulted again; the supply off and on reaches the drive."""
+    fault = v(state="fault", drives=("off",) * 6, unread=(1,), qok=QOK_ALL & ~0b10, motor="on")
+    assert R.next_steps(fault, Ctx("real"), back=()) == ["power motor off"]
+    assert R.next_steps(fault, Ctx("real"), back=(1,)) == ["power reboot 1", "power release"]
+    assert R.next_steps(replace(fault, motor="off", drives=("off",) * 6), Ctx("real"), back=()) == ["power motor on"]
 
 
 def test_a_switched_off_motor_supply_is_the_one_thing_named():
@@ -440,37 +452,29 @@ def test_next_names_exactly_the_reboots_the_hub_takes_as_drives_come_back(state)
 
     real = Ctx("real")
     cases = 0
-    disagree: dict[str, list] = {"can": [], "next": [], "frame": [], "no wait": [], "no heartbeat": []}
+    disagree: list[tuple] = []
     for view, legs, back in _partial_returns(state):
         cases += 1
         waiting = Waiting(list(legs), "no encoder read", None, True)
         taken = [i for i in legs if _hub_refusal(waiting, "reboot", view, leg=i, back=back) is None]
         can = R.can_all(view, real, waiting, back)
         steps = R.next_steps(view, real, waiting, back)
-        case = (legs, back, can["reboot"]["legs"], steps, taken)
-        if can["reboot"]["legs"] != taken:
-            disagree["can"].append(case)
-        if _reboots(steps) != taken:
-            disagree["next"].append(case)
-        if _reboots(next_commands(steps, {"next": []}, back)) != taken:
-            disagree["frame"].append(case)
         free = [i for i in legs if _hub_refusal(None, "reboot", view, leg=i, back=back) is None]
-        if not (
-            R.can_all(view, real, None, back)["reboot"]["legs"]
-            == _reboots(next_commands(R.next_steps(view, real, None, back), None, back))
-            == free
-            == list(back)
-        ):
-            disagree["no wait"].append(case)
-        if not back and not (
-            R.can_all(view, real)["reboot"]["legs"] == _reboots(R.next_steps(view, real)) == list(legs)
-        ):
-            disagree["no heartbeat"].append(case)
-        assert can["stop"]["ok"] and R.verdict("stop", view, real).ok, case
+        alone = next_commands(R.next_steps(view, real, None, back), None, back)
+        silent = state == "fault" and len(back) < len(legs)  # (a silent drive there is the supply's, alone: #2043)
+        agree = {
+            "can": can["reboot"]["legs"] == taken,
+            "next": _reboots(steps) == taken,
+            "frame": _reboots(next_commands(steps, {"next": []}, back)) == taken,
+            "no wait": R.can_all(view, real, None, back)["reboot"]["legs"] == free == list(back)
+            and (alone == ["power motor off"] if silent else _reboots(alone) == free),
+            "no heartbeat": bool(back)
+            or R.can_all(view, real)["reboot"]["legs"] == _reboots(R.next_steps(view, real)) == list(legs),
+        }
+        disagree += [(k, legs, back, can["reboot"]["legs"], steps, taken) for k, ok in agree.items() if not ok]
+        assert can["stop"]["ok"] and R.verdict("stop", view, real).ok, (legs, back)
     assert cases == 3**6 - 1
-    assert {k: len(x) for k, x in disagree.items()} == dict.fromkeys(disagree, 0), {
-        k: x[:3] for k, x in disagree.items()
-    }
+    assert not disagree, (len(disagree), disagree[:3])
 
 
 def test_two_legs_lost_and_one_back_names_only_that_ones_reboot():

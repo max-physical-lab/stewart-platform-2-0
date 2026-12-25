@@ -228,18 +228,9 @@ def _rank(stage: str | None) -> int:
     return 0 if stage is None else int(stage[1:])
 
 
-def missing(snap: Snapshot, mode: str) -> list[Missing]:
-    """The codes a motion of this mode is refused for on this machine, in the order a page shows them (none: it may start). `delivery` refuses
-    every mode that moves: their plans are budgeted on it (host/rules/plan.py)."""
-    if snap.kind not in ("emu", "real"):
-        return [_missing("kind")]
-    if mode == "idle":  # a hold: it moves nothing
-        return []
+def _motion_missing(snap: Snapshot, mode: str) -> list[Missing]:
+    """What every motion is refused for, whatever its mode."""
     out: list[Missing] = [] if snap.delivery is None else [_missing("delivery", snap.delivery)]
-    if (
-        snap.unread is not None
-    ):  # a read failed: nothing about this mode can be judged, and no default (power off) is blamed
-        return [_missing("unreadable", snap.unread)]
     if not (mode == "move" and snap.turns_proven):
         # before power: the remedy starts from any power, and an Enable alone still leaves the motion refused
         out += _zeros_blocker(snap)
@@ -249,6 +240,21 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
         out.append(_missing("pose", snap.lost))
     if snap.busy:
         out.append(_missing("busy"))
+    return out
+
+
+def missing(snap: Snapshot, mode: str) -> list[Missing]:
+    """The codes a motion of this mode is refused for on this machine, in the order a page shows them (none: it may start). `delivery` refuses
+    every mode that moves: their plans are budgeted on it (host/rules/plan.py)."""
+    if snap.kind not in ("emu", "real"):
+        return [_missing("kind")]
+    if mode == "idle":  # a hold: it moves nothing
+        return []
+    if (
+        snap.unread is not None
+    ):  # a read failed: nothing about this mode can be judged, and no default (power off) is blamed
+        return [_missing("unreadable", snap.unread)]
+    out = _motion_missing(snap, mode)
     if mode in RUNS:
         return out
     out += [

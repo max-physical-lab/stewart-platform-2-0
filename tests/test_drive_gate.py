@@ -95,12 +95,13 @@ def test_an_emulated_machines_stall_is_the_test_computers_load(monkeypatch):
 
 
 def test_what_a_refusal_and_the_tilt_watch_say_of_motion_is_so():
-    """#1132: the zeros check moves nothing (host/calrun/zerocheck.py); measuring the level again does."""
+    """#1132: a refusal claims no motion of the remedy (it says the doubt alone: host/rules/zeros.py names the command); measuring the level again
+    does move the plate, and says so."""
     live = _live("emu")
     live.vision = SimpleNamespace(check_zeros=lambda _epoch: None)
     live.session.machine.zeros_unverified = "zeros unverified: a test"
     why = zerogate.drive_gate(live)
-    assert why is not None and "nothing moves" in why and "moves each leg" not in why
+    assert why == "zeros unverified: a test"
     assert refused_for("move", why).code is None  # (a doubted zero does not pass by itself)
     assert "# moves the platform" in tiltwatch.REMEASURE
 

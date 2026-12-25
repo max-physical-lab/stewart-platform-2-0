@@ -28,5 +28,5 @@ def supply(health: list) -> str | None:
 
 
 def state(s: wire.MpwrState) -> dict:
-    """The board's answer as the page reads it: {on, ms (since it last changed), dwell_ms (the off-dwell left)}."""
-    return {"on": s.on, "ms": s.ms, "dwell_ms": s.dwell_ms}
+    """The G474's answer as the verb's reply: {on}."""
+    return {"on": s.on}

@@ -118,6 +118,9 @@ def per_mille(level: float, top: int, who: str) -> int:
     return round(level * top)
 
 
+SLIPPED = "slipped: the camera reads them"  # the slip guard's words (host/calrun/slipguard.py): a doubt that carries them names its legs
+
+
 def zeros_refusal(unverified: str | None, injected: str | None) -> str | None:
     """The zeros' refusal now, from the machine's two flags: a real doubt (`zeros_unverified`) first, else an injected one (`zeros_injected`, set by
     calrun.zeros.inject); None when neither. The one rule Enable, the zero gate, readiness and frames all read through."""

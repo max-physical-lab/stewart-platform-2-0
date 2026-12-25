@@ -14,6 +14,7 @@ import numpy as np
 from host import jsonlog
 from host.cal.visionlimits import TRUST_PX
 from host.calrun import calreads, consistency, zerocheck
+from host.machine.machine import SLIPPED
 from host.rules import zeros
 
 K = 3  # rows in a row (Live: ~0.2 s at camd's 15 Hz): one row's bad pairing or a stray detection does not stop the machine
@@ -83,7 +84,7 @@ class SlipGuard:
             if doubted:
                 return False
             e = [round(float(x), 2) for x in row["e_deg"]]
-            why = f"legs {hit} slipped: the camera reads them {zerocheck.row_limit(row):g}° or more off their encoders ({e}); the zeros are doubted until a camera still writes them"
+            why = f"legs {hit} {SLIPPED} {zerocheck.row_limit(row):g}° or more off their encoders ({e}); the zeros are doubted until a camera still writes them"
             machine.zeros_unverified = why
             self.tripped = {"legs": hit, "e_deg": e, "at": row.get("at"), "why": why}
         self.live.hold(why)

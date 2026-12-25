@@ -159,14 +159,7 @@ def restore_flags(machine, store_of: Callable[[], _Reader]) -> None:
 def frame_block(live) -> dict:
     m = live.session.machine
     why = zeros_refusal(m.zeros_unverified, m.zeros_injected)
-    stage = zeros.trust_of(m)
-    if stage is zeros.ZeroTrust.HOME_VERIFIED:
-        next_action = None
-    else:
-        next_action = "cal recalibrate" if m.zeros_injected is None else "cal zeros-clear"
     return {
-        "stage": stage,
-        "next": next_action,
         "unverified": why is not None,
         "reason": why,
         "injected": m.zeros_injected is not None,

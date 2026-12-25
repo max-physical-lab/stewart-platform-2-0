@@ -278,7 +278,7 @@ def test_every_hold_has_its_words_on_the_page_its_state_and_its_way_out():
     """One code, three readers: the board state and its next step (the CLI's), the page's words, and the hint a refusal carries."""
     for code in powerrules.HELD_HINTS:
         assert powerrules.held_code(f"{code}: why") == code
-        assert code in powerrules.WORDS and boardstate.STATES[code]["next"]
+        assert code in powerrules.WORDS and code in boardstate.STATES
 
 
 @pytest.mark.parametrize("state", ["off", "stopped", "on"])
@@ -288,6 +288,8 @@ def test_the_next_step_is_said_while_stopped_and_once_enabled(state):
     assert next_steps(view, Ctx("emu")) == ["cal dismiss"]
     camera = View(state, drives, held=f"{ROTATION_ALARM}: x", recal=())
     assert next_steps(camera, Ctx("real")) == ["cal recalibrate", "cal dismiss"]
+    seen = View(state, drives, held=f"{ROTATION_ALARM}: x", recal=(), doubted=True, slipped=True)
+    assert next_steps(seen, Ctx("real")) == ["cal recalibrate"], "the camera named the leg: the machine was not turned"
     unread = View(state, drives, held=f"{ROTATION_ALARM}: x", qok=0b110111)
     assert "cal dismiss" not in next_steps(unread, Ctx("emu")), "a leg is unread: the dismissal would be refused"
 

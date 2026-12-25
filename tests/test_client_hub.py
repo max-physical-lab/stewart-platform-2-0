@@ -65,6 +65,21 @@ def test_power_motor_prints_the_supply_state_the_hub_answers(fake, capsys):
     assert fake.made[-1].sent == [{"type": "power", "action": "motor", "state": "ask"}] and fake.made[-1].claims == 1
 
 
+def test_power_motor_on_waits_until_the_drives_can_be_used(fake, monkeypatch):
+    """The G474 answers at once and the drives boot after it: the command's state is read once every leg reads, or a wait names a person's step."""
+    said = []
+
+    def wait_for(self, pred, timeout):
+        frames = [("booting", None), ("legs_unread", None), ("off", {"next": []}), ("off", None)]
+        said.extend(pred({"board": {"state": state}, "host": {"power": {"waiting": w}}}) for state, w in frames)
+        said.append(pred({"board": {"state": "legs_unread"}, "host": {"power": {"waiting": {"next": ["x"]}}}}))
+        return True
+
+    monkeypatch.setattr(fake, "wait_for", wait_for, raising=False)
+    cli.main(["--hub", "real", "power", "motor", "on"])
+    assert said == [False, False, False, True, True]
+
+
 def test_hubs_and_usage_errors(fake):
     assert cli.hub_url("emu:8799") == "http://127.0.0.1:8799" and cli.hub_url("http://h:1") == "http://h:1"
     assert cli.hub_url("sim").endswith(":8730") and cli.hub_url("real").endswith(":8731")

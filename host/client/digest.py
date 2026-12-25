@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from host.safety.boardstate import STATES  # (what each board state means and the way on: the page's words, one table)
+from host.safety.boardstate import STATES  # (what each board state means)
 
 BALL_REST_MM_S = (
     1.0  # mm/s across the plate: under it (and under BALL_REST_VZ_MM_S up or down) the ball counts as at rest
@@ -72,12 +72,10 @@ def _facts(h: dict) -> dict[str, Any]:
 
 
 def _zeros(h: dict) -> dict[str, Any]:
-    """The doubt about the zeros with the way out of it, and the step of the recalibration under way."""
+    """The doubt about the zeros and the step of the recalibration under way."""
     out: dict[str, Any] = {}
     if (z := h.get("zeros") or {}).get("unverified"):
         out["zeros"] = z["reason"]
-        if z.get("stage") and z.get("next"):
-            out["recovery"] = {"stage": z["stage"], "next": z["next"]}
     if (job := h.get("recalibrate") or {}).get("running"):
         out["recalibrate"] = job["step"]
     return out
@@ -211,9 +209,7 @@ def _around(frame: dict) -> dict[str, Any]:
         "tripped",
     ):  # (the drives are braked, not off: what that is and the way on)
         stopped = board["state"] == "stopped"
-        why = board.get("why") or (
-            STOPPED if stopped else f"{STATES['tripped']['means']}; next: {STATES['tripped']['next']}"
-        )
+        why = board.get("why") or (STOPPED if stopped else STATES["tripped"]["means"])
         out["stopped"] = {
             "cause": board.get("cause", "unknown") if stopped else "trip",
             "why": why,

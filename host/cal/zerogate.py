@@ -81,7 +81,7 @@ def gate(live, action: str = "move", *, installing: bool = False, rate_deg_s: fl
     kick(live)
     if live.vision is None:
         return f"{why}; camd is not running (no camera): start it, the hub then takes the check still itself"
-    return f"{why}; run `power stop` if still on, then `cal vision-apply` here while nothing moves"
+    return why
 
 
 RATE_SAMPLES = 2000  # per move of a plan: the crank path's time grid for `planned_rate_deg_s`
