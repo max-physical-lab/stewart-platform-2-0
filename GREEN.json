@@ -1,0 +1,565 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-362d5a",
+ "commit": "d379e5774e1dc800e859f3a63352842e69d9ff8b",
+ "ended": 1798235476,
+ "parts": [
+  {
+   "all": "eef2200d5e53212a",
+   "file": "tests/test_session_freed_emu.py",
+   "peak": 1031,
+   "rc": 0,
+   "red": [],
+   "s": 42.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_freed_emu.py::test_a_closed_session_leaves_nothing_alive": [
+     3.06
+    ],
+    "tests/test_session_freed_emu.py::test_failed_opens_leave_nothing_alive": [
+     11.33
+    ],
+    "tests/test_session_freed_emu.py::test_failed_opens_on_the_hubs_twin_build_it_once_and_leave_nothing_else_alive": [
+     10.22
+    ]
+   }
+  },
+  {
+   "all": "816f2fcaad6485b6",
+   "file": "tests/test_real_enable_emu.py",
+   "peak": 526,
+   "rc": 0,
+   "red": [],
+   "s": 20.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_enable_emu.py::test_enable_before_the_trim_ramp_has_finished_moves_no_crank": [
+     6.45
+    ],
+    "tests/test_real_enable_emu.py::test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read": [
+     10.94
+    ]
+   }
+  },
+  {
+   "all": "91d5af506dca1a6a",
+   "file": "tests/test_stepper.py",
+   "peak": 406,
+   "rc": 0,
+   "red": [],
+   "s": 64.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stepper.py::test_load_steps_are_each_steps_peak[False]": [
+     12.37
+    ],
+    "tests/test_stepper.py::test_load_steps_are_each_steps_peak[True]": [
+     10.15
+    ],
+    "tests/test_stepper.py::test_stepper_matches_plant_step[False-24.0]": [
+     6.37
+    ],
+    "tests/test_stepper.py::test_stepper_matches_plant_step[False-None]": [
+     5.59
+    ],
+    "tests/test_stepper.py::test_stepper_matches_plant_step[True-24.0]": [
+     5.58
+    ],
+    "tests/test_stepper.py::test_stepper_matches_plant_step_through_every_frame_and_callback[False]": [
+     3.79
+    ],
+    "tests/test_stepper.py::test_stepper_matches_plant_step_through_every_frame_and_callback[True]": [
+     3.92
+    ]
+   }
+  },
+  {
+   "all": "589244aa7f0d76f1",
+   "file": "tests/test_walkbatch.py",
+   "part": true,
+   "peak": 867,
+   "rc": 0,
+   "red": [],
+   "s": 67.9,
+   "shared": {
+    "safety": 2.87
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_walkbatch.py::test_a_clean_trajectory_passes_in_both_and_leaves_the_platform_alike": [
+     1.18,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[1]": [
+     0.0
+    ],
+    "tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[2]": [
+     0.01
+    ],
+    "tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[3]": [
+     0.01
+    ],
+    "tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[4]": [
+     0.01
+    ],
+    "tests/test_walkbatch.py::test_a_trajectory_leaving_the_space_is_refused_at_the_same_first_sample[to2]": [
+     1.87,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_a_trajectory_leaving_the_space_is_refused_at_the_same_first_sample[to3]": [
+     2.29,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_admission_judges_a_script_the_same_in_blocks": [
+     2.39,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_every_tick_the_walk_covers_is_in_its_checkpoints_certified_ball": [
+     5.59,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_near_the_wall_the_walk_falls_back_to_the_ticks_and_refuses_where_the_one_pose_walk_does": [
+     4.81,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_rotation_heavy_lines_are_first_refused_where_the_one_pose_walk_refuses": [
+     17.36,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_the_batch_judges_every_pose_as_check_does_and_computes_what_it_computes[1.0-1]": [
+     3.36,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_the_batch_judges_every_pose_as_check_does_and_computes_what_it_computes[1.6-2]": [
+     5.27,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_the_batch_judges_every_pose_as_check_does_and_computes_what_it_computes[2.2-3]": [
+     3.67,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_the_measure_bounds_how_far_a_step_moves_the_platform_and_is_exact_for_one_axis": [
+     0.03
+    ],
+    "tests/test_walkbatch.py::test_the_vector_measure_is_the_scalar_one_row_by_row_and_the_unit_is_mm_per_rad_of_degrees": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "76df8726e0d56841",
+   "file": "tests/test_judge_lazy.py",
+   "peak": 561,
+   "rc": 0,
+   "red": [],
+   "s": 6.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_judge_lazy.py::test_the_judge_worker_is_lazy_and_its_bound_is_the_break_even_of_its_start": [
+     0.0
+    ],
+    "tests/test_judge_lazy.py::test_the_slip_guard_trips_through_a_judge_that_starts_with_the_detections_and_ends_when_they_stop": [
+     3.7
+    ]
+   }
+  },
+  {
+   "all": "93820ae4efd624e9",
+   "file": "tests/test_calgeom_gate.py",
+   "peak": 521,
+   "rc": 0,
+   "red": [],
+   "s": 9.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calgeom_gate.py::test_a_file_made_by_hand_and_a_store_file_open_the_real_machine": [
+     0.01
+    ],
+    "tests/test_calgeom_gate.py::test_geom_detects_crank_rest_deg": [
+     0.01
+    ],
+    "tests/test_calgeom_gate.py::test_geom_mismatch_refused": [
+     0.01
+    ],
+    "tests/test_calgeom_gate.py::test_missing_stamp_warns": [
+     0.0
+    ],
+    "tests/test_calgeom_gate.py::test_rezero_stamps_geom": [
+     7.22
+    ]
+   }
+  },
+  {
+   "all": "e21134d98607250e",
+   "file": "tests/test_watch_session_swap.py",
+   "peak": 311,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_watch_session_swap.py::test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why": [
+     0.0
+    ],
+    "tests/test_watch_session_swap.py::test_no_full_collection_starts_while_the_session_is_powered_and_a_lost_device_gives_the_collector_back": [
+     0.0
+    ],
+    "tests/test_watch_session_swap.py::test_the_watchdog_holds_a_finished_move_on_the_session_swapped_in_after_it_started": [
+     0.11
+    ]
+   }
+  },
+  {
+   "all": "1bf0dbc7261f29f2",
+   "file": "tests/test_assets_pair.py",
+   "peak": 330,
+   "rc": 0,
+   "red": [],
+   "s": 6.9,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.34
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_assets_pair.py::test_a_matched_pair_closes_at_home": [
+     1.95,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_a_mixed_pair_names_the_gap_and_the_command": [
+     1.51,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_a_pair_that_does_not_load_is_a_fault_not_a_crash": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_cli_repairable_passes_what_a_repair_remedies_and_never_a_mixed_pair": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_exit_2_is_a_crash_not_a_stale_product": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_exit_contract_fresh_or_stale[refusals0-0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_exit_contract_fresh_or_stale[refusals1-1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_the_judge_stays_a_leaf_in_a_fresh_process": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_the_leaf_judge_does_not_load_the_pair": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_the_pair_command_refuses_a_mixed_pair_and_names_it": [
+     1.49,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_the_pair_is_judged_only_when_both_members_are_here": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "9c75718cee9920d1",
+   "file": "tests/test_host_shutdown.py",
+   "peak": 332,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_host_shutdown.py::test_a_session_built_while_the_server_goes_is_never_started": [
+     0.01
+    ],
+    "tests/test_host_shutdown.py::test_a_stop_survives_its_waiter_being_cancelled": [
+     0.01
+    ],
+    "tests/test_host_shutdown.py::test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on": [
+     0.21
+    ]
+   }
+  },
+  {
+   "all": "6007d47671ee6ab5",
+   "file": "tests/test_realbuild_notready.py",
+   "peak": 300,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realbuild_notready.py::test_a_device_not_ready_is_served_absent_and_its_port_let_go": [
+     0.23
+    ],
+    "tests/test_realbuild_notready.py::test_another_refusal_still_raises": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "8e14abcdd0877f8f",
+   "file": "tests/test_held_ball.py",
+   "peak": 264,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_held_ball.py::test_a_ball_held_far_from_its_target_gets_there_and_not_past_it[1000.0]": [
+     0.38
+    ],
+    "tests/test_held_ball.py::test_a_ball_held_far_from_its_target_gets_there_and_not_past_it[1300.0]": [
+     0.1
+    ],
+    "tests/test_held_ball.py::test_a_held_ball_is_pushed_off_at_the_speed_asked_for": [
+     0.13
+    ]
+   }
+  },
+  {
+   "all": "d82649b5a0209c61",
+   "file": "tests/test_serial_claim.py",
+   "peak": 269,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.36
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path[no token]": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path[not json]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path[pid -1]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path[pid as text]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path[started NaN]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path[started as text]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_through[no token]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_through[not json]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_through[pid -1]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_through[pid as text]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_through[started NaN]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_through[started as text]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_failed_marker_write_leaves_no_claim_and_no_temporary_file": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_live_holder_refuses_even_when_its_since_is_far_in_the_past": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_marker_whose_pid_was_reused_by_another_start_time_does_not_refuse": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_marker_whose_process_is_gone_does_not_refuse": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_an_unreadable_serial_note_refuses_even_when_the_marker_is_corrupt[a directory]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_an_unreadable_serial_note_refuses_even_when_the_marker_is_corrupt[truncated]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_each_claim_has_its_own_token_and_a_release_removes_only_its_own": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_owner_alive_judges_a_malformed_note_as_no_live_owner": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_the_marker_and_the_note_carry_the_process_start_time": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "13805a26a8f49467",
+   "file": "tests/control_reconnect_power.test.mjs",
+   "peak": 84,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_reconnect_power.test.mjs::1 after down and up, nothing that needs the machine on is open until the new hello says its power": [
+     0.31
+    ]
+   }
+  },
+  {
+   "all": "010356acd7a4abe5",
+   "file": "tests/control_loader.test.mjs",
+   "peak": 87,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_loader.test.mjs::1 the line says the page loads, then the machine starts, then why it waits; never a file count or a step": [
+     0
+    ],
+    "tests/control_loader.test.mjs::2 a failure stays on the line, without its cause (the console has it)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "230d6db02010639a",
+   "file": "tests/test_machsel_serial.py",
+   "peak": 268,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_machsel_serial.py::test_a_device_path_is_not_looked_up_by_serial": [
+     0.04
+    ],
+    "tests/test_machsel_serial.py::test_a_renamed_port_with_the_same_serial_is_the_one_that_opens": [
+     0.0
+    ],
+    "tests/test_machsel_serial.py::test_the_old_name_is_not_needed_and_another_device_is_never_taken": [
+     0.0
+    ],
+    "tests/test_machsel_serial.py::test_the_spec_names_the_g474_by_its_serial_not_a_path": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "a9ee4d26511a41d6",
+   "file": "tests/test_follow_diag_record.py",
+   "part": true,
+   "peak": 1275,
+   "rc": 0,
+   "red": [],
+   "s": 82.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_follow_diag_record.py::test_every_register_read_at_a_follow_fault_is_in_the_link_log": [
+     11.74
+    ],
+    "tests/test_follow_diag_record.py::test_the_second_fault_has_its_row_too[released and configured]": [
+     30.26
+    ]
+   }
+  },
+  {
+   "all": "e0706b4c7977c258",
+   "file": "tests/control_gate.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_gate.test.mjs::1 the gate: a move is open when linked, running, powered and nobody else drives; one reason each, the link first": [
+     0
+    ],
+    "tests/control_gate.test.mjs::10 a turn in doubt: the lost leg is the alarm and Calibrate is the way out, until the frame clears": [
+     0.01
+    ],
+    "tests/control_gate.test.mjs::2 has: whether this hub takes a verb (hello.verbs), not a kind flag": [
+     0
+    ],
+    "tests/control_gate.test.mjs::3 refusals: one route per type, and per sim action; a pause or a rate never lands on the Pitcher": [
+     0
+    ],
+    "tests/control_gate.test.mjs::4 a refusal goes to the window that owns it: the top bar for a pause or a rate or a mode, the Pitcher only for its own actions": [
+     0
+    ],
+    "tests/control_gate.test.mjs::5 out of reach is one format; the Target says what its sliders do now": [
+     0
+    ],
+    "tests/control_gate.test.mjs::6 a refused target says it in the one out-of-reach format, whatever leg the host names": [
+     0
+    ],
+    "tests/control_gate.test.mjs::7 P pauses or resumes only where the Pause button is shown (a sim) and the link is up": [
+     0.01
+    ],
+    "tests/control_gate.test.mjs::8 Resume (Enable while the motors still hold) waits with its reason while gated; Release stays (the host takes it while paused)": [
+     0.01
+    ],
+    "tests/control_gate.test.mjs::9 Go waits with its reason while gated; Escape drops a pending Go, which is then never sent": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f4d76945aad50582",
+   "file": "tests/web_imports.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "skipped": [],
+   "tests": {
+    "tests/web_imports.test.mjs::1 every web module imports": [
+     0.23
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
