@@ -100,7 +100,6 @@ static void cleared(fw_t *f, unsigned which, double until) {
             l->drive = l->tripped ? DV_TRIPPED : DV_OFF;
         } else if (f->clear_to == FW_OFF) { /* re-enabled by the 0x3D: disabled again, at rest in place */
             fw_send_ctl(f, i, 0xF3, false);
-            fw_expect(f, 1u << i);
             l->drive = DV_OFF;
         } else {
             f->unproven |= 1u << i; /* enabled again, by itself: it shows that it follows before the machine is on (fw_prove.c) */
