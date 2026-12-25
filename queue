@@ -454,3 +454,4 @@ t7f-test_real_emu cmd tests7 t7f-test_real_emu sh tools/test-one.sh tests/test_r
 t7f-test_real_scripts cmd tests7 t7f-test_real_scripts sh tools/test-one.sh tests/test_real_scripts.py
 t7f-test_real_server cmd tests7 t7f-test_real_server sh tools/test-one.sh tests/test_real_server.py
 t7f-test_recalibrate cmd tests7 t7f-test_recalibrate sh tools/test-one.sh tests/test_recalibrate.py
+t7f-test_session_rec cmd tests7 t7f-test_session_rec sh tools/test-one.sh tests/test_session_rec.py
