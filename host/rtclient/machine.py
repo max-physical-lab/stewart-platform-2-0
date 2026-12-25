@@ -162,7 +162,7 @@ class Abandon(NamedTuple):
 
     why: str  # the daemon's reason
     mode: str  # the mode it ended: Trajectory or PoseStream
-    traj_id: int | None  # a trajectory's: the id it was loaded under (RtRunner.traj_id_of); None for a stream
+    traj_id: int | None  # a trajectory's: the id it was loaded under (host/served/orders.py path_of); None for a stream
 
 
 class RtMachine:
@@ -635,9 +635,8 @@ class RtMachine:
     def proven_send(self, epoch: int) -> Iterator[RtClient]:
         """Yields the daemon client for one recovery lease write (start or renewal) made inside the block. Raises RtRpcRefused when the
         turns-proven state the move was admitted under (`epoch`) has ended, and RtError when the client is not connected. The write is made
-        under turns_lock, so a caller that ends the state waits for the write. If the daemon stops reading, the write fails with RtError after the
-        client's send timeout (conn.py SO_SNDTIMEO, 2 s) and that wait is what the ender sees. Await the reply after the block, not inside it:
-        the reply is read on the rx thread, which may end the state."""
+        under turns_lock, so a caller that ends the state waits for the write, which never waits itself (conn.py `_send_raw`). Await the reply
+        after the block, not inside it: the reply is read on the rx thread, which may end the state."""
         with self.turns_lock:
             if not (self.turns_proven and self.turns_epoch == epoch):
                 raise RtRpcRefused("the camera's whole-turn proof ended")

@@ -20,7 +20,6 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from host.rules.applied import Applied
-from host.session.brake import stop_mode
 
 if TYPE_CHECKING:
     from hw.camera import Camera
@@ -62,7 +61,7 @@ def poll_sensor(runner: Any, sensor: Any) -> None:
             sensor.told = None
         return
     if drives := runner.host.mode is not None and runner.host.mode.frame is not None:
-        runner.host.mode = stop_mode(runner.host)
+        runner.orders.hold(None)
     if runner.log is not None and (drives or why != sensor.told):
         runner.log.add("camera_fault", why=why)
     sensor.told = why
