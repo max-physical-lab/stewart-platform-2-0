@@ -1,0 +1,31 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F..                                                                      [100%]
+=================================== FAILURES ===================================
+_ test_level_not_measured_against_a_stale_stored_level_ends_level[kw0-False-the IMU ranges were never heard] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f24d0bc09d0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-54/test_level_not_measured_agains0')
+kw = {'stale': True, 'simulated': False}, ok = False
+why = 'the IMU ranges were never heard'
+
+    @pytest.mark.parametrize(
+        ("kw", "ok", "why"),
+        [
+            ({"stale": True, "simulated": False}, False, "the IMU ranges were never heard"),
+            ({"stale": False, "simulated": False}, True, "the IMU ranges were never heard"),
+            ({"section": False}, True, "the store has no IMU section"),
+        ],
+    )
+    def test_level_not_measured_against_a_stale_stored_level_ends_level(monkeypatch, tmp_path, kw, ok, why):
+        """Not measured with the stored level stale: `level`, saying both (again would change nothing); still standing (or
+        none stored): done, with the why."""
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), **kw)
+        got = w.run()
+>       assert got["ok"] is ok and why in got["why"], got
+E       AssertionError: {'ok': True, 'code': 'done', 'at': 1798230617.186537, 'why': 'calibrated, holding at home, level not measured: the IMU ranges were never heard'}
+E       assert (True is False)
+
+tests/test_recalibrate.py:367: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_level_not_measured_against_a_stale_stored_level_ends_level[kw0-False-the IMU ranges were never heard]
+1 failed, 2 passed, 66 deselected in 1.64s
