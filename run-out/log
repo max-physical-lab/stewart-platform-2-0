@@ -1,0 +1,23 @@
+shuffle --n 20 --seed 63: rc 0
+stop_moving --n 12 --seed 64: rc 0
+zero_write --n 3 --seed 61: rc 0
+kill_at_enable --n 40 --seed 62: rc 0
+# kill_at_enable n=40 seed=62: open, board stopped, off after 0.007777847999022924 s
+# kill_at_enable natural: {'stopped': 40}; first STATUS {'enabling': 39, 'None': 1}
+# kill_at_enable old: {'LEFT ON, NO STOP': 39, 'stopped': 1}; first STATUS {'off': 39, 'None': 1}
+# kill_at_enable fresh: {'stopped': 40}; first STATUS {'None': 40}
+# kill_at_enable: 164 s, frames up 127351, down 2261
+# shuffle n=20 seed=63: open, board stopped, off after 0.007719395000094664 s
+# shuffle tau 0.0 ms: n=20 {'right': 20}; shown older 0 (max 0.0 ms); driven after a Stop 0
+# shuffle tau 2.0 ms: n=20 {'right': 20}; shown older 1 (max 2.5 ms); driven after a Stop 0
+# shuffle tau 10.0 ms: n=20 {'right': 20}; shown older 15 (max 41.2 ms); driven after a Stop 0
+# shuffle tau 30.0 ms: n=20 {'right': 20}; shown older 20 (max 174.0 ms); driven after a Stop 0
+# shuffle: 57 s, frames up 40186, down 6014
+# stop_moving n=12 seed=64: open, board stopped, off after 0.007652964999579126 s
+# stop_moving none: n=12 {'stopped, still': 12}; stopped after ms median 3.66 max 18.75; moving before deg/s median 5.800000000000001
+# stop_moving shuffle: n=12 {'stopped, still': 12}; stopped after ms median 3.84 max 4.18; moving before deg/s median 7.76
+# stop_moving stall40: n=12 {'stopped, still': 12}; stopped after ms median 3.285 max 7.99; moving before deg/s median 8.135
+# stop_moving cut: n=12 {'stopped, still': 12}; stopped after ms median 3.215 max 9.14; moving before deg/s median 8.79
+# stop_moving old_on: n=12 {'stopped, still': 12}; stopped after ms median 2.81 max 6.85; moving before deg/s median 10.024999999999999
+# stop_moving: 132 s, frames up 101287, down 47167
+# zero_write done

@@ -1,0 +1,4 @@
+shuffle --n 20 --seed 63: rc 0
+stop_moving --n 12 --seed 64: rc 0
+zero_write --n 3 --seed 61: rc 0
+kill_at_enable --n 40 --seed 62: rc 0

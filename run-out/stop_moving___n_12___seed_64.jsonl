@@ -1,0 +1,67 @@
+# stop_moving n=12 seed=64: open, board stopped, off after 0.007652964999579126 s
+{"case": "stop_moving", "how": "none", "said": ["ok", ""], "deg_s_before": 8.86, "stop_at_board_ms": 1.67, "stopped_ms": 3.48, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "none", "said": ["ok", ""], "deg_s_before": 4.94, "stop_at_board_ms": 3.2, "stopped_ms": 4.67, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "none", "said": ["ok", ""], "deg_s_before": 2.88, "stop_at_board_ms": 1.1, "stopped_ms": 2.02, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "none", "said": ["ok", ""], "deg_s_before": 6.94, "stop_at_board_ms": 2.49, "stopped_ms": 6.51, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "none", "said": ["ok", ""], "deg_s_before": 6.66, "stop_at_board_ms": 2.65, "stopped_ms": 4.05, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "none", "said": ["ok", ""], "deg_s_before": 7.76, "stop_at_board_ms": 1.63, "stopped_ms": 3.02, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "none", "said": ["ok", ""], "deg_s_before": 3.36, "stop_at_board_ms": 0.86, "stopped_ms": 2.37, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "none", "said": ["ok", ""], "deg_s_before": 2.47, "stop_at_board_ms": 1.42, "stopped_ms": 3.14, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "none", "said": ["ok", ""], "deg_s_before": 9.13, "stop_at_board_ms": 0.2, "stopped_ms": 1.43, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "none", "said": ["ok", ""], "deg_s_before": 4.33, "stop_at_board_ms": 2.3, "stopped_ms": 18.75, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "none", "said": ["ok", ""], "deg_s_before": 6.87, "stop_at_board_ms": 2.58, "stopped_ms": 3.84, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "none", "said": ["ok", ""], "deg_s_before": 3.5, "stop_at_board_ms": 1.72, "stopped_ms": 3.89, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+# stop_moving none: n=12 {'stopped, still': 12}; stopped after ms median 3.66 max 18.75; moving before deg/s median 5.800000000000001
+{"case": "stop_moving", "how": "shuffle", "said": ["ok", ""], "deg_s_before": 7.35, "stop_at_board_ms": 2.16, "stopped_ms": 3.72, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "shuffle", "said": ["ok", ""], "deg_s_before": 0.89, "stop_at_board_ms": 2.48, "stopped_ms": 3.96, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "shuffle", "said": ["ok", ""], "deg_s_before": 5.7, "stop_at_board_ms": 1.87, "stopped_ms": 3.33, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "shuffle", "said": ["ok", ""], "deg_s_before": 7.83, "stop_at_board_ms": 2.6, "stopped_ms": 4.13, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "shuffle", "said": ["ok", ""], "deg_s_before": 7.69, "stop_at_board_ms": 2.04, "stopped_ms": 3.24, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "shuffle", "said": ["ok", ""], "deg_s_before": 12.36, "stop_at_board_ms": 1.0, "stopped_ms": 2.38, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "shuffle", "said": ["ok", ""], "deg_s_before": 8.79, "stop_at_board_ms": 2.66, "stopped_ms": 3.9, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "shuffle", "said": ["ok", ""], "deg_s_before": 4.94, "stop_at_board_ms": 2.36, "stopped_ms": 3.78, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "shuffle", "said": ["ok", ""], "deg_s_before": 2.61, "stop_at_board_ms": 3.02, "stopped_ms": 4.18, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "shuffle", "said": ["ok", ""], "deg_s_before": 11.12, "stop_at_board_ms": 2.91, "stopped_ms": 4.02, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "shuffle", "said": ["ok", ""], "deg_s_before": 14.69, "stop_at_board_ms": 1.75, "stopped_ms": 3.27, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "shuffle", "said": ["ok", ""], "deg_s_before": 15.31, "stop_at_board_ms": 2.84, "stopped_ms": 4.0, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+# stop_moving shuffle: n=12 {'stopped, still': 12}; stopped after ms median 3.84 max 4.18; moving before deg/s median 7.76
+{"case": "stop_moving", "how": "stall40", "said": ["ok", ""], "deg_s_before": 2.68, "stop_at_board_ms": 2.25, "stopped_ms": 7.99, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "stall40", "said": ["ok", ""], "deg_s_before": 9.2, "stop_at_board_ms": 2.02, "stopped_ms": 3.88, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "stall40", "said": ["ok", ""], "deg_s_before": 7.07, "stop_at_board_ms": 1.54, "stopped_ms": 3.14, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "stall40", "said": ["ok", ""], "deg_s_before": 11.05, "stop_at_board_ms": 1.41, "stopped_ms": 2.75, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "stall40", "said": ["ok", ""], "deg_s_before": 9.48, "stop_at_board_ms": 1.9, "stopped_ms": 3.41, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "stall40", "said": ["ok", ""], "deg_s_before": 9.75, "stop_at_board_ms": 1.49, "stopped_ms": 3.07, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "stall40", "said": ["ok", ""], "deg_s_before": 14.42, "stop_at_board_ms": 1.84, "stopped_ms": 4.5, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "stall40", "said": ["ok", ""], "deg_s_before": 5.84, "stop_at_board_ms": 1.99, "stopped_ms": 3.05, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "stall40", "said": ["ok", ""], "deg_s_before": 6.59, "stop_at_board_ms": 1.0, "stopped_ms": 3.16, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "stall40", "said": ["ok", ""], "deg_s_before": 6.32, "stop_at_board_ms": 2.48, "stopped_ms": 4.14, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "stall40", "said": ["ok", ""], "deg_s_before": 0.0, "stop_at_board_ms": 2.58, "stopped_ms": 0.25, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "stall40", "said": ["ok", ""], "deg_s_before": 23.55, "stop_at_board_ms": 2.8, "stopped_ms": 3.46, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+# stop_moving stall40: n=12 {'stopped, still': 12}; stopped after ms median 3.285 max 7.99; moving before deg/s median 8.135
+{"case": "stop_moving", "how": "cut", "said": ["ok", ""], "deg_s_before": 13.53, "stop_at_board_ms": 2.07, "stopped_ms": 9.14, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "cut", "said": ["ok", ""], "deg_s_before": 8.38, "stop_at_board_ms": 2.03, "stopped_ms": 3.19, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "cut", "said": ["ok", ""], "deg_s_before": 0.0, "stop_at_board_ms": 1.84, "stopped_ms": 0.45, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "cut", "said": ["ok", ""], "deg_s_before": 16.96, "stop_at_board_ms": 2.41, "stopped_ms": 3.53, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "cut", "said": ["ok", ""], "deg_s_before": 16.2, "stop_at_board_ms": 1.68, "stopped_ms": 2.9, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "cut", "said": ["ok", ""], "deg_s_before": 9.2, "stop_at_board_ms": 2.27, "stopped_ms": 6.01, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "cut", "said": ["ok", ""], "deg_s_before": 0.0, "stop_at_board_ms": 1.72, "stopped_ms": 0.65, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "cut", "said": ["ok", ""], "deg_s_before": 13.87, "stop_at_board_ms": 2.05, "stopped_ms": 3.51, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "cut", "said": ["ok", ""], "deg_s_before": 11.12, "stop_at_board_ms": 2.24, "stopped_ms": 3.5, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "cut", "said": ["ok", ""], "deg_s_before": 0.0, "stop_at_board_ms": 2.95, "stopped_ms": 0.82, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "cut", "said": ["ok", ""], "deg_s_before": 6.18, "stop_at_board_ms": 1.81, "stopped_ms": 3.24, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "cut", "said": ["ok", ""], "deg_s_before": 0.0, "stop_at_board_ms": 1.02, "stopped_ms": 2.1, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+# stop_moving cut: n=12 {'stopped, still': 12}; stopped after ms median 3.215 max 9.14; moving before deg/s median 8.79
+{"case": "stop_moving", "how": "old_on", "said": ["ok", ""], "deg_s_before": 22.18, "stop_at_board_ms": 1.99, "stopped_ms": 6.75, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "old_on", "said": ["ok", ""], "deg_s_before": 19.29, "stop_at_board_ms": 2.24, "stopped_ms": 3.17, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "old_on", "said": ["ok", ""], "deg_s_before": 18.88, "stop_at_board_ms": 1.18, "stopped_ms": 2.43, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "old_on", "said": ["ok", ""], "deg_s_before": 10.37, "stop_at_board_ms": 1.65, "stopped_ms": 2.79, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "old_on", "said": ["ok", ""], "deg_s_before": 0.0, "stop_at_board_ms": 1.93, "stopped_ms": 0.71, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "old_on", "said": ["ok", ""], "deg_s_before": 9.68, "stop_at_board_ms": 2.85, "stopped_ms": 6.85, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "old_on", "said": ["ok", ""], "deg_s_before": 0.0, "stop_at_board_ms": 2.6, "stopped_ms": 0.71, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "old_on", "said": ["ok", ""], "deg_s_before": 14.35, "stop_at_board_ms": 1.99, "stopped_ms": 3.24, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "old_on", "said": ["ok", ""], "deg_s_before": 19.43, "stop_at_board_ms": 1.58, "stopped_ms": 2.83, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "old_on", "said": ["ok", ""], "deg_s_before": 0.0, "stop_at_board_ms": 1.91, "stopped_ms": 0.78, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "old_on", "said": ["ok", ""], "deg_s_before": 7.97, "stop_at_board_ms": 1.58, "stopped_ms": 2.95, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "old_on", "said": ["ok", ""], "deg_s_before": 0.0, "stop_at_board_ms": 0.58, "stopped_ms": 0.58, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+# stop_moving old_on: n=12 {'stopped, still': 12}; stopped after ms median 2.81 max 6.85; moving before deg/s median 10.024999999999999
+# stop_moving: 132 s, frames up 101287, down 47167
