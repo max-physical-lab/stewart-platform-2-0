@@ -89,18 +89,6 @@ def constants(ball: Ball) -> np.ndarray:
     )
 
 
-def load(hits: np.ndarray, B: np.ndarray, at: np.ndarray, slope: np.ndarray) -> None:
-    """The anchors of a ball that stands at `at` (m, plate frame) against a push of N·`slope`: the give carries what it can, the hold the rest."""
-    push, f, length = float(np.hypot(*slope)), B[EL:STEEPS:2], B[EL + 1 : STEEPS : 2]
-    grid = np.array([0.0, *length])  # (ascending, as GIVES)
-    carries = np.minimum(1.0, grid[:, None] / length) @ f
-    stretch = np.interp(push, carries, grid) if f.any() else 0.0
-    u = slope / max(push, 1e-12)
-    for i, most in enumerate(length):
-        hits[GIVE + 2 * i : GIVE + 2 * i + 2] = at - u * min(stretch, most)
-    hits[AX : AY + 1] = at - u * max(push - carries[-1], 0.0) * G_M / ((1.0 + B[KI]) * W * W)
-
-
 @numba.njit(cache=True)
 def _give(hits, B, N, x, y):
     """The give's force on a ball at (x, y), its anchors moved on, and the slope all its elements hold together."""
