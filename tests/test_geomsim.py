@@ -79,7 +79,7 @@ def test_identified_plant_closed_chain_gives_ik_of_pose():
     from plant.plant import Plant
 
     rig, d = fresh_rig(), _d()
-    plant = Plant(None, mech=d)  # (ball None: the links and welds only)
+    plant = Plant(None, mech=d, give=None)  # (ball None, the plate rigid on its legs: the links and welds only)
     ik, q0 = MK.ik_of(CrankIK(rig), d), MK.pose0(rig, d)
     assert np.allclose(plant.encoder0, q0, atol=1e-12)
     assert plant.rig["legs"][0]["lower"] != rig["legs"][0]["lower"]  # the plant is the identified machine, not CAD's

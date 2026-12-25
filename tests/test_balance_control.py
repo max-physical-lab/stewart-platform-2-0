@@ -72,8 +72,9 @@ def test_turning_about_the_pivot_does_not_throw_the_ball():
 
 
 def test_the_fitted_lag_is_a_few_milliseconds():
-    lag = fit_lag("golf")  # the live machine's (host/emu/cmachine.py wired: the C firmware)
-    assert lag["gain"] == pytest.approx(1.0, abs=0.02) and 0.002 < lag["tau"] < 0.008
+    lag = fit_lag("golf")  # the live machine's (host/emu/cmachine.py wired: the C firmware);
+    # the plate sways on its legs (plant/sway.py), so near its resonance it goes a little further than it was asked: a gain above 1
+    assert lag["gain"] == pytest.approx(1.0, abs=0.08) and 0.002 < lag["tau"] < 0.008
 
 
 # s, golf (bench/results/2026-12-12-flick617/: 8 seeds, offset 0.76-0.77, flick 1.36-1.37; six other weight sets give the flick 1.29-1.43,

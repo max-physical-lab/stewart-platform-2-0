@@ -93,7 +93,8 @@ def ripple(phase: float | None, seed: int = 1) -> np.ndarray:
     clocks, tim = machine_clocks(rng)
     if phase is not None:
         tim = (tim[0], phase * FW_TICK)
-    p = _Stepwise(None, clocks=clocks, macro=MACRO_DEFAULT)  # the live plant, each step recorded
+    # the live plant, each step recorded; the plate rigid on its legs: how it sways is no part of when the frames arrive
+    p = _Stepwise(None, clocks=clocks, macro=MACRO_DEFAULT, give=None)
     m = CMachine(plant=p, seed=seed, tim=tim, usb=True, jitter=STEADY).boot()
     host = Host(p.rig, RATE_INT)
     m.calibrate_host(host)

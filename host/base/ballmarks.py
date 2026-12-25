@@ -238,6 +238,8 @@ def said(f: dict[str, Any]) -> str:
     """A mark that was missed, in words."""
     if f["why"] == "off":
         return off(f)
+    if f["why"] == "shakes":
+        return f"the plate shook: it was asked to tilt {f['value']:g} deg/s to and fro for nothing, {f['share']:.2f} of the way it had to go"
     if f["why"] == "late":
         kept = "never reached"
         if f["reach_s"] is not None:

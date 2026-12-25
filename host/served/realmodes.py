@@ -324,7 +324,7 @@ def _player(live, mode: Balance, tr: Trial, meter: Meter, rig: dict) -> ballplay
     def start(t: float) -> None:
         live.trials.trial = begun = tr.begin(t)
         live.trials.meter = fresh = Meter(begun, meter.home, meter.cap_deg, fps)
-        mode.on_sight = fresh.see
+        mode.on_sight, mode.on_pose = fresh.see, fresh.lean
         log.add("ball_test", test=test.test, seed=test.seed, start_s=begun.start_s)
 
     def pushed(t: float, v: tuple[float, float]) -> None:

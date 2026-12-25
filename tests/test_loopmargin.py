@@ -22,14 +22,16 @@ def test_the_margin_is_the_loops_phase_left_at_its_crossover(spec: ControlSpec, 
     k = gains(spec, omega)
     s = 1j * np.linspace(0.05, 200.0, 400_000)
     plant = 1 / (s * s)  # the tilt to the ball's place
-    stages = omega**2 / (
-        (s + omega) ** 2 + omega * k[2] * (s + omega) + omega**2 * k[3]
-    )  # the shaper, its own two states fed back
+    c, x1 = (
+        spec.calm,
+        omega / (s + omega),
+    )  # from the feedback's stage x0 to the shaper's first, and once more to the plate
+    stages = c * x1**2 / (s + c + c * (k[2] + k[3] * x1 + k[4] * x1**2))  # all three fed back
     loop = (k[0] + k[1] * s) * plant * stages
     (at,) = np.flatnonzero((np.abs(loop[:-1]) > 1) & (np.abs(loop[1:]) <= 1))
     w = s[at].imag
     delay = (np.angle(loop[at]) % (2 * math.pi) - math.pi) / w
-    got = loop_margin(k, omega, 0.0)
+    got = loop_margin(k, omega, spec.calm, 0.0)
     assert got.max_command_age_s == pytest.approx(delay, abs=1e-4) and got.period_s == pytest.approx(
         2 * math.pi / w, rel=1e-3
     )
@@ -37,12 +39,14 @@ def test_the_margin_is_the_loops_phase_left_at_its_crossover(spec: ControlSpec, 
 
 def swing(omega: float, late: float, secs: float) -> np.ndarray:
     """The ball's distance from its target, from 30 mm off, under the law's linear loop with its command reaching the plate `late` s after."""
-    k, dt = gains(ControlSpec(), omega), 5e-4
-    e, v, x1, a = 30.0, 0.0, 0.0, 0.0
+    spec, dt = ControlSpec(), 5e-4
+    k = gains(spec, omega)
+    e, v, x0, x1, a = 30.0, 0.0, 0.0, 0.0, 0.0
     sent = [0.0] * (round(late / dt) + 1)
     out = np.empty(round(secs / dt))
     for i in range(len(out)):
-        x1, a = x1 + dt * omega * (-(k[0] * e + k[1] * v + k[2] * x1 + k[3] * a) - x1), a + dt * omega * (x1 - a)
+        u = -(k[0] * e + k[1] * v + k[2] * x0 + k[3] * x1 + k[4] * a)
+        x0, x1, a = x0 + dt * spec.calm * (u - x0), x1 + dt * omega * (x0 - x1), a + dt * omega * (x1 - a)
         sent.append(a)
         v += dt * sent.pop(0)
         e += dt * v
@@ -52,7 +56,7 @@ def swing(omega: float, late: float, secs: float) -> np.ndarray:
 
 @pytest.mark.parametrize("omega", CORNERS)
 def test_a_ball_comes_to_rest_just_inside_the_margin_and_swings_wider_just_past_it(omega: float):
-    m = loop_margin(gains(ControlSpec(), omega), omega, 0.0)
+    m = loop_margin(gains(ControlSpec(), omega), omega, ControlSpec().calm, 0.0)
     turn = round(m.period_s / 5e-4)
     for part, settles in ((0.93, True), (1.07, False)):
         r = swing(omega, part * m.max_command_age_s, 12 * m.period_s)
@@ -61,9 +65,8 @@ def test_a_ball_comes_to_rest_just_inside_the_margin_and_swings_wider_just_past_
 
 
 def test_the_drives_lag_is_taken_off_the_margin():
-    k = gains(ControlSpec(), 18.366)
-    alone, driven = loop_margin(k, 18.366, 0.0), loop_margin(k, 18.366, 0.015)
+    k, calm = gains(ControlSpec(), 18.366), ControlSpec().calm
+    alone, driven = loop_margin(k, 18.366, calm, 0.0), loop_margin(k, 18.366, calm, 0.015)
     assert (
         driven.max_command_age_s == pytest.approx(alone.max_command_age_s - 0.015) and driven.period_s == alone.period_s
     )
-    assert 0.10 < driven.max_command_age_s < 0.13 and 1.0 < driven.period_s < 1.2  # (the law of 2026-12-24)

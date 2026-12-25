@@ -116,6 +116,7 @@ class Balance:
         self.read_mm: float | None = None  # the ball radius the last one taken was read with
         # a trial's meter: each frame, as (exposure s, where the ball was; None: the gate did not take it, where it was to be, whether one was read)
         self.on_sight: Callable[[float, np.ndarray | None, np.ndarray, bool], None] | None = None
+        self.on_pose: Callable[[float, np.ndarray], None] | None = None  # and each pose asked, (host s, the pose)
         self.play: Play | None = None  # a ball test's program, played by the ticks
         self.end_by: float | None = None  # host s the plate goes to rest at the latest, once ending
         self.still = 0.0  # host s since when it could have
@@ -127,7 +128,7 @@ class Balance:
         `levelled`). No order of a test is played any more and no frame is scored. Called again: nothing."""
         if self.ending:
             return
-        self.ending, self.on_sight, self.play = True, None, None
+        self.ending, self.on_sight, self.on_pose, self.play = True, None, None, None
         if isinstance(self.policy, Targets):
             self.policy.set_target(CENTRE)
 
@@ -155,7 +156,7 @@ class Balance:
         law = self.policy
         if self.approach is not None or self.levelling or not isinstance(law, StateFeedback) or law.K is None:
             return None
-        return loop_margin(law.K, law.omega, law.lag)
+        return loop_margin(law.K, law.omega, law.spec.calm, law.lag)
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.approach is not None:  # going to base first: the filter runs (the camera reads), nothing is balanced
@@ -183,6 +184,8 @@ class Balance:
             t, None if self.ending or tracked else self.size.still(t)
         )  # a ball at rest shows itself (control/ballgate.py)
         self.levelled = self.levelling and self._rests(pose, state)
+        if self.on_pose is not None:
+            self.on_pose(t, pose)
         return pose
 
     def _given(self, t: float) -> dict:

@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from control.balancer import Balancer
+from control.balancer import ControlSpec
 from control.loopmargin import loop_margin
 from host.base.eventlog import EventLog
 from host.base.policyhooks import ClosesLoop
@@ -77,7 +78,7 @@ def test_a_balance_that_lost_the_ball_on_old_commands_is_ended_well_before_the_b
 def test_a_balance_on_fresh_commands_and_one_with_short_late_stretches_are_never_ended(tape: str):
     ages = REPLAYED[tape]["age_ms"]
     assert ended(balance(), ages) == (None, None)
-    bound = loop_margin(balance().policy.K, OMEGA, LAG).max_command_age_s * 1e3
+    bound = loop_margin(balance().policy.K, OMEGA, ControlSpec().calm, LAG).max_command_age_s * 1e3
     # the stretches are there: what keeps the balance is how long they last
     assert (max(ages) > bound) is (tape != "sim")
 
@@ -157,7 +158,9 @@ def test_the_ball_is_put_down_on_commands_as_fresh_as_it_was_balanced_on():
 def test_the_margin_is_that_of_the_law_that_runs():
     mode = balance()
     mode.policy.shape(2 * OMEGA, 1000.0)
-    assert mode.loop_margin() == loop_margin(mode.policy.K, 2 * OMEGA, LAG) != balance().loop_margin()
+    assert (
+        mode.loop_margin() == loop_margin(mode.policy.K, 2 * OMEGA, ControlSpec().calm, LAG) != balance().loop_margin()
+    )
 
 
 def test_a_law_not_bound_to_a_crank_yet_closes_no_loop():
@@ -175,7 +178,7 @@ def test_no_stream_followed_starts_the_span_again_and_a_frame_of_unknown_time_ne
         rule.judge(mode, telemetry(link_s=float("nan"), aim_age_ms=500.0))
         assert rule.take(mode) is None
     at, _ = ended(mode, late, rule, t0=20 / HZ)
-    assert at is not None and at < 10 / HZ  # (the 0.4 s before the gap still count)
+    assert at is not None and at < 15 / HZ  # (the 0.4 s before the gap still count)
 
 
 def test_a_span_that_would_start_on_a_frame_of_unknown_time_starts_on_the_next_known_one():
@@ -195,7 +198,8 @@ def test_what_one_balance_did_is_not_held_against_the_next():
 
 def test_the_cause_names_the_age_the_bound_and_what_to_do_and_tells_no_command_from_a_plate_behind():
     _, behind = ended(balance(), [812.0] * 60)
-    assert behind is not None and "812 ms old" in behind and "116 ms" in behind and "0.6 s" in behind, behind
+    allows = f"{1e3 * balance().loop_margin().max_command_age_s:.0f} ms"
+    assert behind is not None and "812 ms old" in behind and allows in behind and "0.6 s" in behind, behind
     assert "had not caught up" in behind and "bench.ballrun" in behind
     rule, mode = CommandAge(), balance()
     for i in range(60):

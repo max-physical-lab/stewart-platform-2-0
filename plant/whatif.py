@@ -39,3 +39,16 @@ def set_servo(plant, kp: float = 1.0, kv: float = 1.0, td: float = 1.0) -> None:
         td - 1.0
     )  # a clocked drive's F5 waits DEAD (td less the bench's), set once with the bank
     plant.bank.F[:, TD] *= td
+
+
+def set_sway(plant, side: float = 1.0, tilt: float = 1.0, ring: float = 1.0) -> None:
+    """The springs the plate stands on (plant/sway.py): sideways and tilt stiffness, each x the measured, and the damping of all x `ring`."""
+    if plant.give is None:
+        raise ValueError("set_sway: a rigid machine (give=None) has no springs")
+    plant.flush()
+    g, m = plant.give, plant.m
+    for kind, k, c in (("slide", g.side * side, g.side_c), ("hinge", g.tilt * tilt, g.tilt_c)):
+        for axis in "xy":
+            j = m.joint(f"foot_{kind}_{axis}")
+            m.jnt_stiffness[j.id], m.dof_damping[j.dofadr[0]] = k, c * ring
+    plant._forward()
