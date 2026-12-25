@@ -1,0 +1,120 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..........................                                               [100%]
+=============================== warnings summary ===============================
+tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 256, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 239, in step
+      self._tell_zeros(client)
+      ~~~~~~~~~~~~~~~~^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 296, in _tell_zeros
+      if self._zeros.taken(r.log):
+         ~~~~~~~~~~~~~~~~~^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+  host.rtclient.conn.RtError: IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+26 passed, 1 warning in 18.61s
