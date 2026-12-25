@@ -1,0 +1,30 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S31 2 failed, 128 passed, 2 warnings in 15.37s
+LOGgrep E   AssertionError: an I/O read between the final check and the write (#242)
+LOGgrep     with pytest.raises(ValueError, match="Stop"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_stop_after_the_check_leaves_the_drives_stopped_with_the_inline_stop_under_the_lock
+test_a_stop_during_the_view_read_refuses_the_enable_before_any_write
+== S32 6 failed, 124 passed, 3 warnings in 16.12s
+LOGgrep E   AssertionError: enable reached the G474 after the Stop (#228): [('stop', None), ('enable', None), ('stop', None)]
+LOGgrep E   AssertionError: reboot reached the G474 after the Stop (#228): [('stop', None), ('reboot', 2), ('stop', None)]
+LOGgrep     assert not errors, f"the Enable crashed: {errors}"
+LOGgrep E   AssertionError: the Enable crashed: [AttributeError("'types.SimpleNamespace' object has no attribute 'ticks'")]
+LOGgrep E   assert not [AttributeError("'types.SimpleNamespace' object has no attribute 'ticks'")]
+test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474[enable-None]
+test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474[reboot-2]
+test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474[clear-None]
+test_a_stop_after_the_check_leaves_the_drives_stopped_with_the_inline_stop_under_the_lock
+test_a_stop_during_the_view_read_refuses_the_enable_before_any_write
+test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_real_path[enable]
+== S33 3 failed, 127 passed, 2 warnings in 17.02s
+LOGgrep E   AssertionError: [('stop', '_stop_now'), ('enable', 'send_power')]
+LOGgrep E   AssertionError: no inline stop from the helper: [('enable', 'send_power'), ('stop', '_stop_now')]
+LOGgrep E   IndexError: list index out of range
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_stop_after_the_check_leaves_the_drives_stopped_with_the_inline_stop_under_the_lock
+test_a_stop_after_the_write_is_stopped_inline_and_the_command_loop_is_not_needed
+test_the_command_path_stop_inside_the_enable_window_is_answered_inline
+== S34 130 passed, 2 warnings in 13.94s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
