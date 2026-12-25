@@ -419,3 +419,4 @@ hs-m8 cmd handshake-m8 hsM8 sh tools/test-one.sh tests/test_rezero_settle.py
 t7f2-zerocheck_write cmd tests7 t7f2-zerocheck_write sh tools/test-one.sh tests/test_zerocheck_write.py
 t7f2-rolling cmd tests7 t7f2-rolling sh tools/test-one.sh tests/test_rolling.py
 t7f2-jobdesk cmd tests7 t7f2-jobdesk sh tools/test-one.sh tests/test_jobdesk_rules.py
+t7f-lint cmd tests7 t7f-lint npm run lint
