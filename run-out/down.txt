@@ -1,0 +1,230 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+TAP version 13
+# (node:12294) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: a push that comes in the boot window is applied once the panels exist: Balance unlocks with no reload
+ok 1 - a push that comes in the boot window is applied once the panels exist: Balance unlocks with no reload
+  ---
+  duration_ms: 1.374321
+  type: 'test'
+  ...
+# Subtest: with the panels up a push goes straight to them
+ok 2 - with the panels up a push goes straight to them
+  ---
+  duration_ms: 0.210938
+  type: 'test'
+  ...
+# Subtest: the newest of several boot-window pushes is the one applied; an older one never wins
+ok 3 - the newest of several boot-window pushes is the one applied; an older one never wins
+  ---
+  duration_ms: 0.167147
+  type: 'test'
+  ...
+# Subtest: a new session's hello drops the old session's kept push (a stale page never replays it)
+ok 4 - a new session's hello drops the old session's kept push (a stale page never replays it)
+  ---
+  duration_ms: 0.203
+  type: 'test'
+  ...
+# Subtest: after a reconnect a hello with a lower rev replaces the stale document (adoptHello; newer keeps the stale one)
+ok 5 - after a reconnect a hello with a lower rev replaces the stale document (adoptHello; newer keeps the stale one)
+  ---
+  duration_ms: 0.441064
+  type: 'test'
+  ...
+# refused park: the host's own words
+# Subtest: start.js: the pushes of the boot window, a refusal, a lost line and its return all reach the page
+not ok 6 - start.js: the pushes of the boot window, a refusal, a lost line and its return all reach the page
+  ---
+  duration_ms: 236.928743
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_readiness_boot.test.mjs:109:1'
+  failureType: 'testCodeFailure'
+  error: `the lost line is said: ["","","","Couldn't park"]`
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/stewart-platform-2-0/tests/control_readiness_boot.test.mjs:137:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: every registry window is bound on the page, in registry order, with gate, refused and a status slot
+ok 7 - every registry window is bound on the page, in registry order, with gate, refused and a status slot
+  ---
+  duration_ms: 2.009885
+  type: 'test'
+  ...
+# Subtest: the desk's windows are the ones the page puts on the desk: each has its desk window (the registry names no other)
+ok 8 - the desk's windows are the ones the page puts on the desk: each has its desk window (the registry names no other)
+  ---
+  duration_ms: 0.285458
+  type: 'test'
+  ...
+# Subtest: a binding that misses a member, or has an extra one, does not define (the page would start half-declared)
+ok 9 - a binding that misses a member, or has an extra one, does not define (the page would start half-declared)
+  ---
+  duration_ms: 0.614458
+  type: 'test'
+  ...
+# Subtest: conformance: every registry window binds with its own status sink, and a status set through the window reaches that sink (spy)
+ok 10 - conformance: every registry window binds with its own status sink, and a status set through the window reaches that sink (spy)
+  ---
+  duration_ms: 0.472768
+  type: 'test'
+  ...
+# Subtest: a window with no status sink does not define (no default slot: every window supplies its line)
+ok 11 - a window with no status sink does not define (no default slot: every window supplies its line)
+  ---
+  duration_ms: 0.365326
+  type: 'test'
+  ...
+# Subtest: the status slot: set(text, kind) keeps the words and the kind, clear() empties it, the sink hears each change
+ok 12 - the status slot: set(text, kind) keeps the words and the kind, clear() empties it, the sink hears each change
+  ---
+  duration_ms: 0.307529
+  type: 'test'
+  ...
+# Subtest: every command row the page sends has an owner, or is one no window sends (reads and the bench)
+ok 13 - every command row the page sends has an owner, or is one no window sends (reads and the bench)
+  ---
+  duration_ms: 0.45892
+  type: 'test'
+  ...
+# Subtest: every verb row's refusal reaches its owner: the exact owner, and the exact obj.method(args) the owner calls (spied on the page)
+ok 14 - every verb row's refusal reaches its owner: the exact owner, and the exact obj.method(args) the owner calls (spied on the page)
+  ---
+  duration_ms: 1.971122
+  type: 'test'
+  ...
+# Subtest: a refusal of a command no window owns is shown on the Machine window (the fallback), and the owner's wait ends in the store
+ok 15 - a refusal of a command no window owns is shown on the Machine window (the fallback), and the owner's wait ends in the store
+  ---
+  duration_ms: 0.267868
+  type: 'test'
+  ...
+# Subtest: the cancel: the target window's cancel drops a pending Go (the router's Escape)
+ok 16 - the cancel: the target window's cancel drops a pending Go (the router's Escape)
+  ---
+  duration_ms: 0.211144
+  type: 'test'
+  ...
+# Subtest: the desk's columns, bottom fill and narrow view are the plan (derived from the registry's columns)
+ok 17 - the desk's columns, bottom fill and narrow view are the plan (derived from the registry's columns)
+  ---
+  duration_ms: 0.176212
+  type: 'test'
+  ...
+# Subtest: the shrink list, the instrument strip, the squeeze and the safety windows are the layouts' ranks (the desk's order)
+ok 18 - the shrink list, the instrument strip, the squeeze and the safety windows are the layouts' ranks (the desk's order)
+  ---
+  duration_ms: 0.275997
+  type: 'test'
+  ...
+# Subtest: the mins: the desk's and the narrow view's, per window (a window with none takes its first size)
+ok 19 - the mins: the desk's and the narrow view's, per window (a window with none takes its first size)
+  ---
+  duration_ms: 0.15432
+  type: 'test'
+  ...
+# Subtest: the page's desk windows take a size from their layout (the fit may step one down: never a size they lack)
+ok 20 - the page's desk windows take a size from their layout (the fit may step one down: never a size they lack)
+  ---
+  duration_ms: 0.167712
+  type: 'test'
+  ...
+# Subtest: a change of the gate's facts calls every window's gate, in the registry order (each gate spied: W's entries are replaced by wrapped copies, then restored), and locks what is bound to the gate itself
+ok 21 - a change of the gate's facts calls every window's gate, in the registry order (each gate spied: W's entries are replaced by wrapped copies, then restored), and locks what is bound to the gate itself
+  ---
+  duration_ms: 27.394452
+  type: 'test'
+  ...
+# Subtest: the component menu is the registry's: library.js GROUPS and DEFAULT are derived, and equal the pinned menu
+ok 22 - the component menu is the registry's: library.js GROUPS and DEFAULT are derived, and equal the pinned menu
+  ---
+  duration_ms: 0.675024
+  type: 'test'
+  ...
+# Subtest: a new registry window appears in the menu, in its group at its rank (a fake window)
+ok 23 - a new registry window appears in the menu, in its group at its rank (a fake window)
+  ---
+  duration_ms: 0.250967
+  type: 'test'
+  ...
+# Subtest: a window in a group the menu does not have throws (it would be on no menu)
+ok 24 - a window in a group the menu does not have throws (it would be on no menu)
+  ---
+  duration_ms: 0.152684
+  type: 'test'
+  ...
+# Subtest: a window is bound once per page: a second bind of its id throws; handlers undefined throws a clear error
+ok 25 - a window is bound once per page: a second bind of its id throws; handlers undefined throws a clear error
+  ---
+  duration_ms: 0.280682
+  type: 'test'
+  ...
+# Subtest: the owner index is a pure builder: a key two windows own throws (exact, prefix, and exact against prefix)
+ok 26 - the owner index is a pure builder: a key two windows own throws (exact, prefix, and exact against prefix)
+  ---
+  duration_ms: 0.291991
+  type: 'test'
+  ...
+# Subtest: the registry's owns lists and layouts are frozen (a window cannot change what it owns)
+ok 27 - the registry's owns lists and layouts are frozen (a window cannot change what it owns)
+  ---
+  duration_ms: 0.159319
+  type: 'test'
+  ...
+# Subtest: the console's refusals: a rate (timescale) refusal is said on the bar and never fails the Pause; a Pause refusal does
+ok 28 - the console's refusals: a rate (timescale) refusal is said on the bar and never fails the Pause; a Pause refusal does
+  ---
+  duration_ms: 0.521876
+  type: 'test'
+  ...
+# Subtest: ownerIndex: an exact key next to another window's prefix of it (x and x.) throws, either way round; one window's pair is fine
+ok 29 - ownerIndex: an exact key next to another window's prefix of it (x and x.) throws, either way round; one window's pair is fine
+  ---
+  duration_ms: 0.280007
+  type: 'test'
+  ...
+# Subtest: the bound window is the contract: gate, refused, cancel, status (and owns); the registry keeps layout and library
+ok 30 - the bound window is the contract: gate, refused, cancel, status (and owns); the registry keeps layout and library
+  ---
+  duration_ms: 0.155619
+  type: 'test'
+  ...
+# Subtest: widget calrun is not matched by the prefix cal- (power owns the exact type calrun, not the widget prefix)
+ok 31 - widget calrun is not matched by the prefix cal- (power owns the exact type calrun, not the widget prefix)
+  ---
+  duration_ms: 0.090369
+  type: 'test'
+  ...
+# Subtest: ownerIndex: an exact key under another window's prefix (x.y under x.) throws, either way round, order-independent
+ok 32 - ownerIndex: an exact key under another window's prefix (x.y under x.) throws, either way round, order-independent
+  ---
+  duration_ms: 0.135953
+  type: 'test'
+  ...
+# Subtest: statusSlot requires a sink: a status with no sink is a no-op, so it is not made
+ok 33 - statusSlot requires a sink: a status with no sink is a no-op, so it is not made
+  ---
+  duration_ms: 0.102282
+  type: 'test'
+  ...
+# Subtest: a refusal reaches the Machine window's own line: its alert is called with the words (not a no-op)
+ok 34 - a refusal reaches the Machine window's own line: its alert is called with the words (not a no-op)
+  ---
+  duration_ms: 0.255433
+  type: 'test'
+  ...
+1..34
+# tests 34
+# suites 0
+# pass 33
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 595.690153

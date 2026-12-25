@@ -1,0 +1,9 @@
+clean rc=0 # pass 34 # fail 0  red: 
+linkup rc=1 # pass 33 # fail 1  red: tests/control_readiness_boot.test.mjs 
+refused rc=1 # pass 33 # fail 1  red: tests/control_readiness_boot.test.mjs 
+down rc=1 # pass 33 # fail 1  red: tests/control_readiness_boot.test.mjs 
+gatenotold rc=1 # pass 32 # fail 2  red: tests/control_readiness_boot.test.mjs tests/control_window_contract.test.mjs 
+readinesshello rc=1 # pass 33 # fail 1  red: tests/control_readiness_boot.test.mjs 
+readinesspush rc=1 # pass 33 # fail 1  red: tests/control_readiness_boot.test.mjs 
+readinessbuilt rc=1 # pass 33 # fail 1  red: tests/control_readiness_boot.test.mjs 
+hellonotadopted rc=1 # pass 33 # fail 1  red: tests/control_readiness_boot.test.mjs 

@@ -1,0 +1,13 @@
+diff --git a/web/control/page.js b/web/control/page.js
+index 39abff0cc..2ec616e28 100644
+--- a/web/control/page.js
++++ b/web/control/page.js
+@@ -166,7 +166,7 @@ export function build(app, link, first) {
+     for (const w of W.values())
+     w.gate();
+     router.sync();
+-    gate.changed();
++ void gate;
+   }; // every window's locks, in the registry's order (WINDOW_IDS)
+   // the target's stream: paused, nothing is sent (state/targetController.js)
+   const stream = (p) => target.stream(p);

@@ -1,0 +1,13 @@
+diff --git a/web/control/start.js b/web/control/start.js
+index 8653f9af8..23b8aed54 100644
+--- a/web/control/start.js
++++ b/web/control/start.js
+@@ -51,7 +51,7 @@ export async function start(build) {
+     onRanges: (r) => ui?.ranges(r),
+     onThrow: (t) => ui?.thrown(t),
+     onPreview: (t) => ui?.preview(t),
+-    onReadiness: (r) => readiness.push(r),
++    onReadiness: (r) => undefined,
+     onCal: (m) => ui?.cal(m),
+     onEnded: (m) => ui?.ended(m),
+     onRecorded: (m) => ui?.recorded(m),

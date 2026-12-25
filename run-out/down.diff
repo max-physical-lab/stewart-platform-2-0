@@ -1,0 +1,13 @@
+diff --git a/web/control/start.js b/web/control/start.js
+index 8653f9af8..32fab274e 100644
+--- a/web/control/start.js
++++ b/web/control/start.js
+@@ -66,7 +66,7 @@ export async function start(build) {
+         lost(errorWords(e)); else
+         alarms.push(e);
+     },
+-    onDown: (m) => (ui ? ui.down(m) : lost(m)),
++    onDown: (m) => (ui ? undefined : lost(m)),
+   });
+   function lost(why) { // the line dropped before the panels: they wait for the next session's hello
+     hello = held = null;
