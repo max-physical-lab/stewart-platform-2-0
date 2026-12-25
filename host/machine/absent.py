@@ -33,9 +33,6 @@ class AbsentMachine:
     hold_enable: str | None = None
     has_firmware = False  # (no G474 answers: there are no HEALTH frames)
     zeros_unverified: str | None = None  # (set by the session once the machine is up: the live machine)
-    zeros_injected: str | None = (
-        None  # (the live machine's: a live test's injected doubt; no device, so only the flag is kept)
-    )
     clock = None  # (the live machine's link clock: none while no device is there)
     adoptable: frozenset = frozenset()
     expect = 0

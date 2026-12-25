@@ -92,7 +92,6 @@ class World:
             qok=QOK_ALL,
             power=self._power,
             motor_supply=lambda: "on",
-            zeros_injected=None,
             zeros_unverified=DOUBT,
             turns_proven=False,
             turns_epoch=0,

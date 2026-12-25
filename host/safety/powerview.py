@@ -43,10 +43,9 @@ class HostLike(Protocol):
 
 
 class Viewed(MachineView, Protocol):
-    """A session's machine: its link's view and why its zeros are doubted (a real doubt, a live test's)."""
+    """A session's machine: its link's view and why its zeros are doubted."""
 
     zeros_unverified: str | None
-    zeros_injected: str | None
 
 
 def fastest_crank(enc: EncoderReads) -> float | None:
@@ -91,6 +90,5 @@ def view(
         link=machine.lost,
         recal=recal,
         doubted=machine.zeros_unverified is not None,
-        injected=machine.zeros_injected is not None,
         slipped=SLIPPED in (machine.zeros_unverified or ""),
     )
