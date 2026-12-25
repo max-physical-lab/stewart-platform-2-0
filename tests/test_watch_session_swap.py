@@ -2,15 +2,19 @@
 relink's adoption swaps live.session (a sim reset, a replug). Read once at the thread's start, the host was the old session's, and on SIM after
 a reset every finished Go stayed in the frame as a move and nothing held it (2026-12-05)."""
 
+import gc
 import threading
 from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
 
+from host.base import heap
+from host.base.linkvocab import Status
+from host.machine.absent import AbsentMachine
 from host.served import realmove
 from host.served.reallive import RealLive
-from tests.livestub import LeaseStub, live_stub, runner_stub, session_stub
+from tests.livestub import LeaseStub, live_stub, resting_machine, runner_stub, session_stub
 
 
 class _Passed:
@@ -98,3 +102,27 @@ def test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why():
     run.trips = 2
     realhold.watch(live)
     assert len(held) == 2
+
+
+def test_no_full_collection_starts_while_the_session_is_powered_and_a_lost_device_gives_the_collector_back(monkeypatch):
+    """One stops every thread of the hub, also the one that sends a balance its targets. With the device gone no `off` is ever heard, and the
+    failed opens that follow are freed by that collection only (#398)."""
+    from host.served import realhold
+    from host.session.host import Hold
+
+    monkeypatch.setattr(heap, "PROCESS", heap.Heap())  # a process of its own for this test
+    heap.enable()
+    was = gc.get_threshold()
+    s = session_stub(
+        host=SimpleNamespace(power="on", mode=Hold([0.0] * 6), t=1.0, lost=None), runner=runner_stub(lock=_Passed())
+    )
+    s.machine = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), state="on"))
+    live = live_stub(session=s, started_by=None, lease=LeaseStub(holder=None), current_trial=None, _finishing=None)
+    try:
+        realhold.watch(live)
+        assert gc.get_threshold() == (was[0], was[1], heap.NEVER)
+        s.machine = AbsentMachine("unplugged", "no_board")
+        realhold.watch(live)
+        assert gc.get_threshold() == was
+    finally:
+        gc.set_threshold(*was)

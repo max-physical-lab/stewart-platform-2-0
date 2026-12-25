@@ -11,6 +11,7 @@ import logging
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from host import jsonlog
+from host.base import heap
 from host.base.linkvocab import LinkError
 from host.calrun import calcurrent
 from host.rules import zeros
@@ -395,6 +396,7 @@ def watch(live) -> None:
         realsessionrec.watch(live)
         calcurrent.expire(live, isinstance(m, Hold))
         live.idle.watch()
+        heap.powered(realsessionrec.powered(live))
     except Exception as e:  # noqa: BLE001 the check failed: the safe side, a Hold, and told; the thread goes on
         live._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
         live.hold(f"the watchdog failed ({type(e).__name__}): holding")
