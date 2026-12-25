@@ -1,0 +1,4 @@
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+no-flag, all the daemon's tests: 0  02:17:24
+delivery 0 02:17:27
+no-flag, the emulated hub: 1 FAILED tests/test_continuity_emu.py::test_silence_restart_forgets_qok_and_reboot_recovers 1 failed, 8 passed in 88.39s (0:01:28)  02:18:57

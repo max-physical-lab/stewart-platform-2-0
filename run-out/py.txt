@@ -1,0 +1,45 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F.......                                                                [100%]
+=================================== FAILURES ===================================
+_____________ test_silence_restart_forgets_qok_and_reboot_recovers _____________
+
+emu = <host.served.realsession.Session object at 0x7f3c70118cd0>
+
+    def test_silence_restart_forgets_qok_and_reboot_recovers(emu):
+        s = emu
+        wait_booted(s)
+        before = s.machine.status().q.copy()
+        rezero.rezero(s, before, range(6))  # seeds the reference at the pose the legs stand at
+        board_calibrated(s)
+        s.clock.sleep(0.3)
+        seq0, mtime0 = _last(s).seq, os.stat(_path(s)).st_mtime_ns
+        for leg in range(6):  # a drive silent for >= 1 s
+            s.emulator.command(f"fault {leg} mute")
+        s.clock.sleep(1.5)
+        assert s.machine.qok == 0  # the firmware forgot every angle a silent drive hid
+        # refused: the silence faulted the machine and dropped the drives, which the one rule set (host/safety/powerrules.py) says before the
+        # pose (no valid angles), with the way out: Release, then Enable (#953)
+        with pytest.raises(ValueError, match=r"are disabled \(a fault dropped them\): Release, then Enable"):
+            s.drive_power("enable")
+        s.drive_power("release")  # taken at once over legs of unknown height (#678)
+>       assert s.waiting is None and _reboots(s) == []  # #2026: no drive answers, so no reboot is named and none is taken
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert (None is None and ['power reboo...wer reboot 5'] == []
+E        +  where None = <host.served.realsession.Session object at 0x7f3c70118cd0>.waiting
+E         
+E         Left contains 6 more items, first extra item: 'power reboot 0'
+E         Use -v to get more diff)
+
+tests/test_continuity_emu.py:119: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+{"ts": "2026-12-25T02:17:38.626+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+--------------------------- Captured stderr teardown ---------------------------
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+---------------------------- Captured log teardown -----------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+=========================== short test summary info ============================
+FAILED tests/test_continuity_emu.py::test_silence_restart_forgets_qok_and_reboot_recovers
+1 failed, 8 passed in 88.39s (0:01:28)
