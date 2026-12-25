@@ -61,7 +61,8 @@ class SourceSwitch:
             taken = bool(
                 np.abs(d).max() <= SWITCH_MAX
             )  # (not `<=` on NaN: a non-finite one is passed on, to the guards)
-            self.off, self.v = (d, None) if taken else (None, None)  # (a larger one is passed on, to the guards)
+            # (an offset still on its way out keeps the speed it has: dropped, the cranks would lose it in one tick, #2010; a larger one is passed on)
+            self.off, self.v = (d, self.v) if taken else (None, None)
             self.switches += 1
             self.seen = {
                 "t": t,
