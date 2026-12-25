@@ -64,7 +64,7 @@ def ideal(rig: dict | None = None) -> Cal:
 
 
 def attitude(ik, q) -> np.ndarray:
-    """The plate's rotation matrix (plate to base) the FK of the crank angles `q` (rad, calibrated) gives. ValueError: no pose closes. Other modules build rotations from scipy directly (bench/ballreplay.py, host/emu/imusim.py, host/analysis/imuana.py): not routed here (#858)."""
+    """The plate's rotation matrix (plate to base) the FK of the crank angles `q` (rad, calibrated) gives. ValueError: no pose closes. Other modules build rotations from scipy directly (host/emu/imusim.py, host/analysis/imuana.py): not routed here (#858)."""
     from scipy.spatial.transform import Rotation  # lazy: scipy
 
     pose = forward_unique(
