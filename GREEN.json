@@ -1,0 +1,700 @@
+{
+ "base": "ec756386eadac8614904e5f9b6d599746f319986",
+ "by": "vm-39f553",
+ "commit": "6ae49085d898e5daba06f9ae6c4a0b675aa8514b",
+ "ended": 1798171302,
+ "parts": [
+  {
+   "all": "e95ddec042dc5794",
+   "file": "tests/test_gate.py",
+   "peak": 1063,
+   "rc": 0,
+   "red": [],
+   "s": 44.4,
+   "shared": {
+    "paired": 7.15
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_gate.py::test_a_gated_plant_is_the_ungated_one[low]": [
+     1.24,
+     "paired"
+    ],
+    "tests/test_gate.py::test_a_gated_plant_is_the_ungated_one[rolled]": [
+     1.04,
+     "paired"
+    ],
+    "tests/test_gate.py::test_a_gated_plant_is_the_ungated_one[tilted]": [
+     1.1,
+     "paired"
+    ],
+    "tests/test_gate.py::test_a_gated_plant_is_the_ungated_one[zero]": [
+     6.31,
+     "paired"
+    ],
+    "tests/test_gate.py::test_a_gated_plant_is_the_ungated_one_through_swings": [
+     1.47,
+     "paired"
+    ],
+    "tests/test_gate.py::test_no_geom_moves_farther_than_its_bound[4]": [
+     5.99,
+     "paired"
+    ],
+    "tests/test_gate.py::test_no_geom_moves_farther_than_its_bound[None]": [
+     0.92,
+     "paired"
+    ],
+    "tests/test_gate.py::test_no_point_moves_farther_in_its_pair_frame_than_the_poses_say": [
+     6.83,
+     "paired"
+    ],
+    "tests/test_gate.py::test_no_point_of_a_geom_moves_farther_than_its_poses_say": [
+     0.54,
+     "paired"
+    ],
+    "tests/test_gate.py::test_the_reaches_are_the_same_at_every_configuration": [
+     0.45,
+     "paired"
+    ]
+   }
+  },
+  {
+   "all": "13fb66cae65473bd",
+   "file": "tests/test_cal_sync.py",
+   "peak": 1078,
+   "rc": 0,
+   "red": [],
+   "s": 49.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_cal_sync.py::test_a_calibration_a_single_count_away_is_told_and_waited_for": [
+     0.02
+    ],
+    "tests/test_cal_sync.py::test_a_calibration_that_leaves_the_zeros_as_they_were_told_is_the_daemons": [
+     0.02
+    ],
+    "tests/test_cal_sync.py::test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub": [
+     18.64
+    ],
+    "tests/test_cal_sync.py::test_a_hold_does_not_wait_for_the_zeros": [
+     0.02
+    ],
+    "tests/test_cal_sync.py::test_a_lost_hold_and_lost_zeros_are_two_first_ones": [
+     0.02
+    ],
+    "tests/test_cal_sync.py::test_a_move_under_way_when_an_answer_is_lost_is_not_started_again": [
+     0.04
+    ],
+    "tests/test_cal_sync.py::test_a_plate_in_motion_does_not_tell_the_daemon_its_zeros_again": [
+     0.36
+    ],
+    "tests/test_cal_sync.py::test_a_stream_under_way_pauses_until_the_daemon_took_the_zeros": [
+     0.02
+    ],
+    "tests/test_cal_sync.py::test_a_zero_back_at_what_the_daemon_last_took_is_sent_after_a_lost_one": [
+     0.02
+    ],
+    "tests/test_cal_sync.py::test_a_zero_that_was_taken_between_two_lost_ones_starts_the_count_over": [
+     0.03
+    ],
+    "tests/test_cal_sync.py::test_an_enable_does_not_wait_for_the_trim_of_the_backlash": [
+     0.01
+    ],
+    "tests/test_cal_sync.py::test_no_drive_is_enabled_on_a_calibration_that_is_still_on_its_way": [
+     0.04
+    ],
+    "tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a move-queue full]": [
+     0.02
+    ],
+    "tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a move-timed out]": [
+     0.02
+    ],
+    "tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a recovery home-queue full]": [
+     0.02
+    ],
+    "tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a recovery home-timed out]": [
+     0.02
+    ],
+    "tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a stream-queue full]": [
+     0.01
+    ],
+    "tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a stream-timed out]": [
+     0.02
+    ],
+    "tests/test_cal_sync.py::test_nothing_starts_and_no_drive_is_enabled_while_the_zeros_are_not_confirmed": [
+     0.02
+    ],
+    "tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host": [
+     0.01
+    ],
+    "tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[None-None-True]": [
+     0.0
+    ],
+    "tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[None-b1-False]": [
+     0.0
+    ],
+    "tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a2-None-False]": [
+     0.0
+    ],
+    "tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a3-b3-True]": [
+     0.0
+    ],
+    "tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a4-b4-False]": [
+     0.0
+    ],
+    "tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a5-b5-False]": [
+     0.0
+    ],
+    "tests/test_cal_sync.py::test_zeros_that_creep_are_told_before_they_are_a_count_off": [
+     0.14
+    ]
+   }
+  },
+  {
+   "all": "8e14abcdd0877f8f",
+   "file": "tests/test_held_ball.py",
+   "peak": 689,
+   "rc": 0,
+   "red": [],
+   "s": 6.9,
+   "shared": {
+    "rig_json": 0.39
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_held_ball.py::test_a_ball_held_far_from_its_target_gets_there_and_not_past_it[1000.0]": [
+     0.19,
+     "rig_json"
+    ],
+    "tests/test_held_ball.py::test_a_ball_held_far_from_its_target_gets_there_and_not_past_it[1300.0]": [
+     0.12,
+     "rig_json"
+    ],
+    "tests/test_held_ball.py::test_a_held_ball_is_pushed_off_at_the_speed_asked_for": [
+     0.14,
+     "rig_json"
+    ]
+   }
+  },
+  {
+   "all": "13c713453a27b7da",
+   "file": "tests/control_phone.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_phone.test.mjs::1 detents: peek, half, most of the screen, ascending": [
+     0
+    ],
+    "tests/control_phone.test.mjs::2 a slow release settles on the nearest detent; a flick goes one on, never past the ends": [
+     0
+    ],
+    "tests/control_phone.test.mjs::3 a tap on the grabber steps up, from the top back to peek; a press on the tabs stays": [
+     0
+    ],
+    "tests/control_phone.test.mjs::4 dragging is kept between a little under peek and the top": [
+     0
+    ],
+    "tests/control_phone.test.mjs::5 the view is framed between the bar and the sheet, or left of the column on its side": [
+     0
+    ],
+    "tests/control_phone.test.mjs::6 every desk window id is in exactly one phone group, and the groups cover the desk": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "0be831ecaf682883",
+   "file": "tests/test_zero_writes_end_the_state.py",
+   "peak": 285,
+   "rc": 0,
+   "red": [],
+   "s": 4.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zero_writes_end_the_state.py::test_a_calibration_write_ends_the_state_before_the_machine_takes_it": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_a_calibration_write_through_a_local_machine_name_requires_an_end": [
+     0.04
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_a_doubt_read_at_open_ends_the_state_before_it_is_written": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_a_machine_calibration_write_requires_an_end": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_a_tilt_doubt_ends_the_state_before_it_is_written": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_an_augmented_none_write_is_not_a_lift": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_an_end_in_the_same_block_before_the_write_dominates_it": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_an_end_on_one_branch_does_not_dominate_a_write_after_it": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first": [
+     1.58
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_removing_the_rollback_end_in_reconcile_is_flagged": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_the_scan_flags_an_annotated_doubt_write_and_passes_the_lifts": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "7cdbb0a84a89f136",
+   "file": "tests/test_pathlimits.py",
+   "peak": 377,
+   "rc": 0,
+   "red": [],
+   "s": 4.7,
+   "shared": {
+    "bench": 2.07
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_pathlimits.py::test_a_lap_at_a_bound_uses_all_of_it_and_a_quicker_one_more": [
+     0.1,
+     "bench"
+    ],
+    "tests/test_pathlimits.py::test_our_own_bounds_end_a_circle_before_the_machine_does": [
+     0.11,
+     "bench"
+    ],
+    "tests/test_pathlimits.py::test_the_cone_ends_a_circle_where_its_acceleration_is_all_the_cone_gives": [
+     0.2,
+     "bench"
+    ],
+    "tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons": [
+     0.04
+    ],
+    "tests/test_pathlimits.py::test_the_tilt_rate_that_ends_a_circle_is_the_one_the_law_keeps_to_at_its_tilt": [
+     0.08,
+     "bench"
+    ]
+   }
+  },
+  {
+   "all": "d452d6701ff5a359",
+   "file": "tests/test_host_chatter.py",
+   "peak": 375,
+   "rc": 0,
+   "red": [],
+   "s": 13.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_host_chatter.py::test_the_budget_carries_the_live_timings_measured_chatter": [
+     10.99
+    ]
+   }
+  },
+  {
+   "all": "ec71e13e0c713bde",
+   "file": "tests/test_home_sends_end_with_the_state.py",
+   "peak": 305,
+   "rc": 0,
+   "red": [],
+   "s": 3.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_home_sends_end_with_the_state.py::test_a_proof_taken_again_after_an_end_does_not_admit_a_write_made_under_the_earlier_one": [
+     0.0
+    ],
+    "tests/test_home_sends_end_with_the_state.py::test_an_end_between_a_renewal_check_and_its_write_sends_no_renewal": [
+     0.0
+    ],
+    "tests/test_home_sends_end_with_the_state.py::test_an_end_between_the_start_check_and_its_write_sends_no_start": [
+     0.01
+    ],
+    "tests/test_home_sends_end_with_the_state.py::test_an_end_waits_for_a_lease_write_in_progress": [
+     0.31
+    ]
+   }
+  },
+  {
+   "all": "6a2955dbc915590c",
+   "file": "tests/test_host_access.py",
+   "peak": 278,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_host_access.py::test_a_hub_lets_in_the_other_hubs_page_and_another_server_does_not": [
+     0.02
+    ],
+    "tests/test_host_access.py::test_a_message_that_is_not_a_command_is_refused_not_taken_apart": [
+     0.0
+    ],
+    "tests/test_host_access.py::test_a_pages_stream_targets_coalesce_and_a_flood_is_bounded": [
+     0.0
+    ],
+    "tests/test_host_access.py::test_a_stop_jumps_the_queue_and_makes_the_driving_before_it_moot": [
+     0.0
+    ],
+    "tests/test_host_access.py::test_behind_tailscale_serve_the_login_or_the_forwarded_client_decides": [
+     0.01
+    ],
+    "tests/test_host_access.py::test_names_and_origins_of_other_sites_are_refused": [
+     0.01
+    ],
+    "tests/test_host_access.py::test_one_page_drives_any_page_stops": [
+     0.0
+    ],
+    "tests/test_host_access.py::test_the_server_reads_sp2_allow_and_never_hwc_allow": [
+     0.02
+    ],
+    "tests/test_host_access.py::test_this_computer_always_the_tailnet_only_as_listed": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "683936ca2ce47183",
+   "file": "tests/test_ballrun.py",
+   "peak": 340,
+   "rc": 0,
+   "red": [],
+   "s": 3.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ballrun.py::test_a_ball_tests_tape_is_judged_again_from_its_own_sightings_and_program": [
+     0.02
+    ],
+    "tests/test_ballrun.py::test_a_goal_step_is_no_push_and_distances_are_from_the_target_in_force": [
+     0.01
+    ],
+    "tests/test_ballrun.py::test_a_missed_frame_is_placed_across_a_short_gap_only_and_runs_pool_their_tests": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_a_path_is_what_the_ball_of_its_tape_was_asked": [
+     0.97
+    ],
+    "tests/test_ballrun.py::test_a_push_is_a_rest_then_past_far_then_a_rest_and_the_start_is_none": [
+     0.04
+    ],
+    "tests/test_ballrun.py::test_a_run_whose_camera_never_saw_the_ball_still_gives_its_report_and_figures": [
+     0.52
+    ],
+    "tests/test_ballrun.py::test_a_simulated_tape_without_camd_meta_keeps_every_frame_and_a_real_one_drops_the_board_streams_empties": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_a_step_starts_at_the_moves_own_time_so_no_frame_of_the_next_target_falls_in_it": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_a_tape_that_kept_no_age_says_none_and_a_law_that_kept_no_bound_is_measured_against_none": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_a_test_that_never_began_is_void_on_its_tape_too": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_only_a_velocity_change_the_plate_could_not_give_is_an_outside_force": [
+     0.01
+    ],
+    "tests/test_ballrun.py::test_the_ball_taken_home_at_the_end_is_known_from_the_put_down": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_the_lag_is_the_age_of_the_command_followed_between_the_first_and_last_frame_against_the_laws_bound": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_the_lags_axis_is_the_measured_lags_and_the_limit_is_on_it_once_the_lag_came_near": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_the_lags_line_is_the_oldest_age_of_each_tenth_of_a_second_and_loses_no_peak": [
+     0.01
+    ],
+    "tests/test_ballrun.py::test_the_levels_of_a_session_are_in_their_order_and_how_precise_f_was_is_one_figure": [
+     0.0
+    ],
+    "tests/test_ballrun.py::test_the_pushes_a_test_made_are_read_from_its_tape": [
+     0.01
+    ],
+    "tests/test_ballrun.py::test_the_video_is_joined_by_the_one_constant_and_another_run_is_refused": [
+     0.05
+    ]
+   }
+  },
+  {
+   "all": "4d25f1056bdcb46b",
+   "file": "tests/test_lash_config.py",
+   "peak": 386,
+   "rc": 0,
+   "red": [],
+   "s": 2.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_lash_config.py::test_config_turns_are_the_boot_read_with_backlash": [
+     0.7
+    ]
+   }
+  },
+  {
+   "all": "9ea77d96b3edf710",
+   "file": "tests/test_rust_gate.py",
+   "peak": 262,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.37
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_rust_gate.py::test_a_failing_fmt_stops_the_gate_before_clippy": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_rust_gate.py::test_cargo_only_in_cargo_home_is_found_and_its_directory_is_put_first_on_the_path": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_rust_gate.py::test_lint_runs_the_gate_script_for_its_rust_stage_and_carries_no_copy_of_its_commands": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_rust_gate.py::test_the_gate_runs_the_two_cargo_commands_in_order_with_the_cargo_it_found": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_rust_gate.py::test_the_rust_lint_task_is_the_gate_script": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_rust_gate.py::test_without_cargo_the_gate_fails_before_any_cargo_command_and_names_the_fix": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "8e1c968ab0864a6c",
+   "file": "tests/test_ship_set.py",
+   "peak": 264,
+   "rc": 0,
+   "red": [],
+   "s": 2.3,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.36
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_ship_set.py::test_a_half_entry_left_by_a_dead_maker_is_replaced": [
+     0.11,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ship_set.py::test_a_set_felix_holds_whole_is_not_sent_again": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ship_set.py::test_a_set_this_mac_could_not_archive_whole_places_nothing": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ship_set.py::test_a_set_without_its_marker_is_not_shipped": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ship_set.py::test_a_transfer_that_dies_places_nothing": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ship_set.py::test_a_whole_set_arrives_whole_and_leaves_no_staging": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ship_set.py::test_build_assets_is_refused_only_where_it_would_build_with_one_process[12-2-False]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ship_set.py::test_build_assets_is_refused_only_where_it_would_build_with_one_process[3-2-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ship_set.py::test_build_assets_is_refused_only_where_it_would_build_with_one_process[4-2-False]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ship_set.py::test_build_assets_is_refused_only_where_it_would_build_with_one_process[8-1-True]": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ship_set.py::test_felix_not_answering_is_69": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ship_set.py::test_on_felix_itself_nothing_is_shipped": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ship_set.py::test_only_the_full_build_is_sized_for_one": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ship_set.py::test_the_deploy_build_task_builds_on_oscar_and_ships": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "6d87672951090dd5",
+   "file": "tests/control_band_slider.test.mjs",
+   "peak": 107,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_band_slider.test.mjs::1 a typed value beyond the track reaches onInput unclamped when no wall holds it": [
+     0.01
+    ],
+    "tests/control_band_slider.test.mjs::2 set() beyond the track is kept: get() and the box show it": [
+     0
+    ],
+    "tests/control_band_slider.test.mjs::3 a wall still clamps a typed value, and the box keeps the text until change": [
+     0
+    ],
+    "tests/control_band_slider.test.mjs::4 a zero-width track builds, re-spans and paints nothing without a throw": [
+     0
+    ],
+    "tests/control_band_slider.test.mjs::5 a refused span (lo above hi) throws and leaves the slider and its band as they were": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "5105eef608d27f06",
+   "file": "tests/control_modeswitch.test.mjs",
+   "peak": 108,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_modeswitch.test.mjs::1 the host's groups, in its order: Position holds Move and Script": [
+     0.01
+    ],
+    "tests/control_modeswitch.test.mjs::2 no modes: an empty row with the same API, and nothing to press": [
+     0
+    ],
+    "tests/control_modeswitch.test.mjs::3 a locked pill says why; unlocked, its own title back; a retitle while locked keeps the reason": [
+     0.01
+    ],
+    "tests/control_modeswitch.test.mjs::4 Pose control shows one template a mode": [
+     0.01
+    ],
+    "tests/control_modeswitch.test.mjs::5 a readiness-locked mode pill has its words on Pose control (rank 4): the first in the host's order, for all 5 modes x 32 lock combinations": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "ecefe3a7e471f3c8",
+   "file": "tests/control_inflight_perask.test.mjs",
+   "peak": 105,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_inflight_perask.test.mjs::1 a refusal of a command with no per-value key is exact, never a prefix: cal.vision does not end cal.vision.measure": [
+     0
+    ],
+    "tests/control_inflight_perask.test.mjs::2 a Run of the name a run already has: only the run that began after the press confirms it (its elapsed fits the time since the press)": [
+     0
+    ],
+    "tests/control_inflight_perask.test.mjs::3 a refusal of a same-name Run still wins: the wait ends refused and the new run does not turn it shown": [
+     0
+    ],
+    "tests/control_inflight_perask.test.mjs::4 endWord reads the last ended command, never one still asking (the asking entry is skipped)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "d5b7368df8675aec",
+   "file": "tests/control_hubswitch.test.mjs",
+   "peak": 61,
+   "rc": 0,
+   "red": [],
+   "s": 2.5,
+   "skipped": [],
+   "tests": {
+    "tests/control_hubswitch.test.mjs::1 a hub says whether it runs, whose tab it is, and an emulator behind the real hub": [
+     0
+    ],
+    "tests/control_hubswitch.test.mjs::2 only a running hub other than this tab is a link": [
+     0.01
+    ],
+    "tests/control_hubswitch.test.mjs::3 a press on a machine of the page's build moves the line, not the page; another build or a modifier loads its page": [
+     0.01
+    ],
+    "tests/control_hubswitch.test.mjs::4 once the line is on the sibling, the page's own hub is the row it was served from (its build as first seen), not the answering hub's `self`": [
+     0
+    ],
+    "tests/control_hubswitch.test.mjs::5 by default the switcher fetches /api/hubs from the hub the line is on": [
+     0
+    ],
+    "tests/control_hubswitch.test.mjs::6 a slow poll landing after a newer one does not repaint or mark stale: only the newest poll speaks (#1701)": [
+     0.01
+    ],
+    "tests/control_hubswitch.test.mjs::7 a failed poll keeps the last paint, marked stale; the next answer clears the mark": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "8e006bc32748acb7",
+   "file": "tests/test_command_age_emu.py",
+   "peak": 1315,
+   "rc": 0,
+   "red": [],
+   "s": 77.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_command_age_emu.py::test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was": [
+     47.73
+    ]
+   }
+  },
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 1721,
+   "rc": 0,
+   "red": [],
+   "s": 90.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_client_records_a_script_into_an_hwc_run_file": [
+     16.3
+    ],
+    "tests/test_real_scripts.py::test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home": [
+     26.96
+    ],
+    "tests/test_real_scripts.py::test_a_run_the_machine_core_did_not_follow_is_recorded_as_off_its_path": [
+     14.71
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
