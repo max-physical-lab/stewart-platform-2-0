@@ -32,7 +32,7 @@ pub fn handshake(
     // before the port opened. Only the next STATUS, decoded after the probe's answer, was surely sent after the open (probe.rs).
     wait_for_status(port, dec, origin, CONNECT_TIMEOUT_S, shutdown, ch, cfg)?;
     let probe = connect_probe(port, dec, probes, origin, shutdown, ch, cfg)?;
-    let judged = wait_for_status(port, dec, origin, CONNECT_TIMEOUT_S, shutdown, ch, cfg)?;
+    let judged = wait_for_status(port, dec, origin, 0.0, shutdown, ch, cfg)?;
     if let Some(want_fw) = cfg.expected_fw
         && judged.fw != want_fw
     {
