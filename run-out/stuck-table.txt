@@ -1,0 +1,148 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== G1/17 {'mark': 'points kept within 10 mm from 1.5 s on', 'why': 'late', 'at_s': 0.0, 'out_mm': 15.8, 'reach_s': 0.606, 'settle_s': None}; base pulls -73,-194; a ball that lies is held by up to 236 mm/s2; points [['stuck', 11.1], ['stuck', 40.0], ['stuck', 57.5], ['late', 2.36], ['ok', 3.9], ['ok', 2.0]]
+  s in the point | ball off | lies drag | level's error | pull believed, true (dent + base) | push most | the tilt's pull, with the base's and the dent's: net on the ball, of it to the target
+ point 0 ['stuck', 11.1]
+   0.40 |  26.7 | 0  128 |  101 |  -116  -225,  -212  -255 |     0   925 |   423, net   225, to the target   218
+   0.91 |   6.4 | 0  119 |   85 |  -347  -130,  -415    34 |     0   719 |   477, net   179, to the target    62
+   1.42 |   0.4 | 0   98 |   88 |  -123  -174,   -64  -222 |     0   625 |   336, net   234, to the target   -85
+   1.93 |   8.3 | 0  132 |   72 |   139  -310,   648  -788 |     0   753 |    71, net  1057, to the target  -948
+   2.45 |  15.7 | 0  125 |  205 |   -15   198,  -555  -149 |     0   824 |   574, net  1120, to the target   999
+   2.96 |  11.1 | 0  290 |  285 |   772  -219,   720   -82 |     0   941 |   630, net   441, to the target   -30
+   3.47 |  10.8 | 0  199 |  205 |   172   -80,   718  -137 |     0   847 |   525, net   431, to the target  -170
+   3.98 |  11.8 | 0  147 |  190 |    -4   -18,   419  -116 |     0   805 |   308, net   161, to the target  -114
+ point 1 ['stuck', 40.0]
+   0.40 |  39.1 | 0  137 |  204 |    42  -644,  -110 -1004 |     0  1031 |  1098, net   191, to the target    60
+   0.91 |  40.8 | 1   29 |  144 |    20  -523,    -1  -591 |   150   935 |   901, net   319, to the target   285
+   1.42 |  40.3 | 0   61 |  121 |    92  -555,    24  -793 |     0   964 |   864, net   112, to the target    44
+   1.93 |  39.9 | 0  176 |  140 |   140  -579,    94  -840 |     0  1075 |   751, net   125, to the target  -118
+   2.45 |  40.0 | 1   29 |  144 |   166  -766,   147  -930 |     0   929 |   972, net    47, to the target    15
+   2.96 |  40.0 | 1   29 |  144 |   166  -766,   147  -930 |     0   929 |   971, net    47, to the target    15
+   3.47 |  40.0 | 1   29 |  144 |   166  -766,   147  -930 |     0   929 |   971, net    47, to the target    15
+   3.98 |  40.0 | 1   29 |  144 |   166  -766,   147  -930 |     0   928 |   972, net    47, to the target    15
+ point 2 ['stuck', 57.5]
+   0.40 |  57.7 | 0  185 |   44 |  -201  -489,  -195  -937 |     0  1204 |   691, net   296, to the target  -133
+   0.91 |  57.6 | 0  149 |   48 |  -156  -434,  -197 -1042 |     0  1166 |   917, net   202, to the target   -21
+   1.42 |  58.3 | 1   54 |   66 |  -255  -654,  -296  -989 |    50  1076 |  1152, net   146, to the target   146
+   1.93 |  57.3 | 0  145 |   40 |  -167  -418,  -295  -867 |     0  1160 |   841, net    75, to the target   -66
+   2.45 |  58.0 | 1   54 |   66 |   -16  -160,  -257  -845 |   525  1073 |   839, net    57, to the target   -16
+   2.96 |  58.5 | 0   13 |   43 |   -81  -325,  -216  -677 |     0  1036 |   723, net    27, to the target    24
+   3.47 |  58.3 | 0    0 |   35 |  -241  -582,  -231  -649 |     0  1021 |   942, net   254, to the target   221
+   3.98 |  55.3 | 0   16 |   44 |   -36  -222,  -400 -1051 |     0  1020 |   922, net   203, to the target  -177
+ point 3 ['late', 2.36]
+   0.40 |  75.3 | 1   38 |   44 |  -226  -763,  -226  -734 |    35  1158 |  1087, net   320, to the target   320
+   0.91 |  74.7 | 0   25 |   39 |   -96  -411,  -375 -1027 |     0  1141 |   825, net   269, to the target  -269
+   1.42 |  75.9 | 1    2 |   35 |  -237  -729,  -343 -1007 |   105  1125 |  1259, net   197, to the target   196
+   1.93 |  53.7 | 0  180 |   43 |   -72  -258,   112  -191 |     0  1173 |   535, net   413, to the target   390
+   2.45 |   6.0 | 0  189 |   35 |  -172  -381,   -45    71 |     0   784 |   117, net   162, to the target   132
+   2.96 |   5.0 | 1  106 |   47 |  -239  -216,  -194  -197 |     0   690 |   290, net    44, to the target    33
+   3.47 |   4.4 | 1  120 |   36 |  -299  -178,  -207  -215 |     0   697 |   333, net   155, to the target   129
+   3.98 |   4.0 | 1  120 |   36 |  -299  -178,  -206  -214 |     0   692 |   331, net   148, to the target   121
+== G1/169 {'mark': 'points kept within 10 mm from 1.5 s on', 'why': 'late', 'at_s': 8.0, 'out_mm': 36.6, 'reach_s': None, 'settle_s': None}; base pulls -12,-212; a ball that lies is held by up to 236 mm/s2; points [['ok', 3.7], ['ok', 2.0], ['stuck', 36.5], ['late', 2.0], ['late', 2.96], ['ok', 2.6]]
+  s in the point | ball off | lies drag | level's error | pull believed, true (dent + base) | push most | the tilt's pull, with the base's and the dent's: net on the ball, of it to the target
+ point 2 ['stuck', 36.5]
+   0.40 |  37.4 | 1  196 |  268 |   442  -360,   172  -726 |   145  1077 |   765, net    19, to the target    15
+   0.91 |  36.7 | 1  196 |  268 |   442  -360,    18  -922 |   835  1071 |  1030, net   120, to the target   118
+   1.42 |  36.5 | 1  196 |  268 |   442  -360,    17  -922 |   845  1070 |  1027, net   118, to the target   117
+   1.93 |  36.5 | 1  196 |  268 |   442  -360,    17  -922 |   845  1070 |  1027, net   118, to the target   117
+   2.45 |  36.5 | 1  196 |  268 |   442  -360,    17  -922 |   845  1070 |  1027, net   118, to the target   117
+   2.96 |  36.5 | 1  196 |  268 |   442  -360,    18  -922 |   845  1070 |  1028, net   118, to the target   117
+   3.47 |  36.5 | 1  196 |  268 |   442  -360,    17  -922 |   845  1070 |  1027, net   118, to the target   117
+   3.98 |  36.5 | 1  196 |  268 |   442  -360,    17  -922 |   845  1070 |  1028, net   118, to the target   117
+ point 3 ['late', 2.0]
+   0.40 |  10.6 | 1  193 |  267 |   265   -81,   128  -313 |    77   840 |   123, net   299, to the target   179
+   0.91 |   9.9 | 1  193 |  267 |    88   -62,  -186   108 |   594   832 |   404, net   188, to the target   188
+   1.42 |   8.9 | 0  195 |  267 |   209   -95,  -150   117 |     0   823 |    37, net   210, to the target  -210
+   1.93 |   9.4 | 1  193 |  267 |   -34    51,    51   -10 |     0   826 |    65, net   108, to the target   108
+   2.45 |   9.2 | 1  193 |  267 |  -292   219,  -195   146 |     0   825 |   333, net    89, to the target    89
+   2.96 |   8.9 | 1  193 |  267 |  -292   219,  -261   197 |     0   821 |   365, net    38, to the target    38
+   3.47 |   8.9 | 1  193 |  267 |  -292   219,  -261   197 |     0   821 |   365, net    38, to the target    38
+   3.98 |   8.9 | 1  193 |  267 |  -292   219,  -261   197 |     0   821 |   365, net    38, to the target    38
+ point 4 ['late', 2.96]
+   0.40 |  42.3 | 1  193 |  267 |   224   -85,  -710  -157 |    74  1109 |   379, net   477, to the target  -369
+   0.91 |  43.9 | 1  185 |  239 |   193   -88,  -491  -423 |    85  1113 |   712, net   105, to the target    84
+   1.42 |  43.1 | 0  185 |  239 |   193   -88,  -362  -274 |     0  1107 |   614, net   167, to the target   166
+   1.93 |  43.6 | 1  260 |  110 |  -592  -263,  -615  -400 |   145  1186 |   921, net   218, to the target   199
+   2.45 |  20.6 | 0  287 |  111 |   119  -173,  -168   313 |     0  1031 |   371, net   675, to the target   295
+   2.96 |  10.9 | 1  221 |  159 |  -479   -85,  -423   -40 |    59   870 |   664, net   267, to the target   258
+   3.47 |   6.6 | 0  204 |  140 |    26  -148,    43  -160 |     0   807 |    37, net   129, to the target    20
+   3.98 |   7.3 | 1  199 |  128 |   103   -98,   122  -120 |     0   809 |   142, net    29, to the target   -17
+== G2/122 {'mark': 'points kept within 10 mm from 1.5 s on', 'why': 'late', 'at_s': 18.0, 'out_mm': 11.9, 'reach_s': 0.75, 'settle_s': 2.993}; base pulls 57,-155; a ball that lies is held by up to 236 mm/s2; points [['ok', 1.3], ['ok', 5.6], ['ok', 5.6], ['ok', 4.9], ['ok', 3.0], ['ok', 1.6], ['late', 2.98], ['ok', 3.5]]
+  s in the point | ball off | lies drag | level's error | pull believed, true (dent + base) | push most | the tilt's pull, with the base's and the dent's: net on the ball, of it to the target
+ point 6 ['late', 2.98]
+   0.40 |  55.7 | 0  124 |   70 |   156  -140,    14  -300 |     0  1129 |   441, net   643, to the target   643
+   0.77 |   8.9 | 0  122 |   59 |    40   -71,   126   263 |     0   750 |   563, net   851, to the target  -270
+   1.14 |  10.1 | 0  110 |   50 |    28  -329,   245   905 |     0   751 |   677, net  1615, to the target  1507
+   1.51 |  12.7 | 0  176 |  195 |  -195   155,   596   794 |     0   845 |   562, net  1552, to the target  1541
+   1.87 |  12.1 | 0  242 |   68 |   439    78,  1107   248 |     0   905 |   576, net  1685, to the target  1591
+   2.24 |  11.2 | 0  218 |   91 |   706    34,   558   669 |     0   871 |   679, net  1541, to the target  1525
+   2.61 |  11.8 | 0  150 |   97 |    46   187,   640   693 |     0   809 |   734, net  1670, to the target  1663
+   2.98 |  11.6 | 0  170 |   67 |   280   147,   772   527 |     0   827 |   675, net  1599, to the target  1593
+== G2/134 {'mark': 'points kept within 10 mm from 1.5 s on', 'why': 'late', 'at_s': 12.0, 'out_mm': 12.1, 'reach_s': 0.558, 'settle_s': None}; base pulls -17,-190; a ball that lies is held by up to 236 mm/s2; points [['ok', 2.3], ['ok', 3.1], ['ok', 6.8], ['ok', 1.7], ['stuck', 10.2], ['stuck', 53.5], ['stuck', 100.3], ['stuck', 54.0]]
+  s in the point | ball off | lies drag | level's error | pull believed, true (dent + base) | push most | the tilt's pull, with the base's and the dent's: net on the ball, of it to the target
+ point 4 ['stuck', 10.2]
+   0.40 |  28.2 | 0  146 |   53 |    -9  -204,    19  -186 |     0   956 |   337, net   268, to the target   267
+   0.77 |   1.8 | 1  147 |   46 |    80  -189,   366  -134 |     0   692 |   248, net   229, to the target  -168
+   1.14 |   5.1 | 0  144 |   43 |   147  -175,   787    -3 |     0   729 |   356, net  1051, to the target  -967
+   1.51 |   4.9 | 0  266 |  147 |   416   -95,   720   -37 |     0   849 |   222, net   703, to the target  -639
+   1.87 |   7.5 | 0  256 |  227 |   640   -89,   736  -136 |     0   869 |   288, net   542, to the target  -536
+   2.24 |  11.8 | 0   23 |   13 |   -45  -247,  -459  -278 |     0   682 |   348, net   720, to the target   720
+   2.61 |  10.3 | 0   79 |   61 |  -328  -310,   152  -307 |     0   722 |   280, net   219, to the target  -214
+   2.98 |   9.7 | 0  131 |   51 |   116  -320,    96  -255 |     0   767 |   332, net    72, to the target   -23
+ point 5 ['stuck', 53.5]
+   0.40 |  51.2 | 0  247 |   64 |  -158  -643,  -250 -1192 |     0  1223 |   959, net   260, to the target  -259
+   0.77 |  53.2 | 1   41 |   39 |  -103  -685,  -168  -768 |   110  1031 |   852, net    77, to the target    66
+   1.14 |  53.4 | 0   36 |   44 |   -53  -230,   -77  -640 |     0  1027 |   957, net   318, to the target   315
+   1.51 |  53.1 | 1  165 |   53 |   -45  -236,  -192 -1122 |   160  1154 |   978, net   163, to the target  -160
+   1.87 |  52.9 | 1  165 |   53 |   -45  -236,  -180 -1087 |   135  1153 |   970, net   138, to the target  -134
+   2.24 |  52.7 | 1  161 |   53 |  -130  -804,  -223  -873 |   145  1148 |  1024, net   146, to the target   122
+   2.61 |  52.4 | 0  161 |   53 |   -46  -238,  -234  -927 |     0  1146 |   688, net   278, to the target  -269
+   2.98 |  54.9 | 0   43 |   29 |    35  -528,   200  -391 |     0  1044 |   900, net   569, to the target   553
+ point 6 ['stuck', 100.3]
+   0.40 |  99.8 | 0  172 |   73 |   139  -545,  -275  -566 |     0  1416 |   695, net   380, to the target   171
+   0.77 | 100.2 | 0  133 |   54 |  -118  -608,    66  -509 |     0  1379 |   795, net   316, to the target   263
+   1.14 |  99.0 | 1  152 |   64 |    25  -239,   -47  -732 |   555  1393 |   791, net    61, to the target    52
+   1.51 |  98.9 | 1  152 |   64 |    25  -239,  -145 -1161 |   430  1392 |   868, net   303, to the target  -287
+   1.87 |  99.7 | 1  152 |   64 |     2  -369,   -72  -903 |   805  1395 |  1087, net   187, to the target   166
+   2.24 | 100.6 | 0  123 |   57 |   -30  -351,   127  -386 |     0  1371 |   622, net   284, to the target   214
+   2.61 |  99.4 | 1  148 |   63 |   -58  -674,  -123 -1198 |   785  1390 |  1382, net   184, to the target   159
+   2.98 | 100.4 | 0   81 |   32 |    34  -273,    83  -608 |     0  1328 |   759, net   275, to the target   102
+ point 7 ['stuck', 54.0]
+   0.40 |  55.0 | 0  171 |   59 |    -8  -873,  -116  -380 |     0  1173 |   913, net   578, to the target   561
+   0.77 |  54.5 | 0  146 |   74 |  -308  -458,   370  -534 |     0  1145 |   889, net   818, to the target   123
+   1.14 |  53.9 | 0   92 |   59 |   -64  -637,  -352  -679 |     0  1086 |   849, net   168, to the target   151
+   1.51 |  53.5 | 1  207 |   58 |   -74  -203,  -236  -733 |   630  1198 |   816, net    95, to the target    78
+   1.87 |  52.7 | 1  207 |   58 |   -74  -203,  -231  -992 |   370  1193 |   767, net   256, to the target  -210
+   2.24 |  53.8 | 1  198 |   61 |   -76  -207,  -173  -958 |   180  1191 |   963, net    17, to the target   -15
+   2.61 |  51.6 | 0  231 |   59 |   -85  -270,  -232 -1213 |     0  1210 |  1084, net   151, to the target  -141
+   2.98 |  53.5 | 0  200 |   62 |   -92  -393,  -254  -824 |     0  1192 |   823, net    86, to the target    -1
+== G2/138 {'mark': 'points kept within 10 mm from 1.5 s on', 'why': 'late', 'at_s': 18.0, 'out_mm': 62.7, 'reach_s': 2.058, 'settle_s': 2.058}; base pulls 32,-124; a ball that lies is held by up to 236 mm/s2; points [['ok', 4.8], ['ok', 4.2], ['ok', 4.7], ['ok', 3.1], ['ok', 5.7], ['ok', 1.6], ['late', 2.05], ['ok', 3.0]]
+  s in the point | ball off | lies drag | level's error | pull believed, true (dent + base) | push most | the tilt's pull, with the base's and the dent's: net on the ball, of it to the target
+ point 6 ['late', 2.05]
+   0.40 |  64.4 | 0  200 |   30 |    46  -127,   226   749 |     0  1259 |   832, net    56, to the target    48
+   0.77 |  66.7 | 0    7 |   35 |    81     3,   194   460 |     0  1079 |   379, net   123, to the target  -123
+   1.14 |  66.7 | 0  229 |   55 |   133   116,   210   488 |     0  1301 |   428, net   110, to the target  -109
+   1.51 |  61.7 | 0  186 |   80 |    52    10,   -11   560 |     0  1228 |   653, net   234, to the target   106
+   1.87 |  31.4 | 0  123 |  125 |    87     3,  -116  -341 |     0   958 |   124, net   340, to the target   339
+   2.24 |   2.1 | 0  112 |   90 |    11  -132,  -211  -402 |     0   660 |   273, net   319, to the target   -81
+   2.61 |   6.2 | 0  143 |   70 |   -40  -237,  -222    75 |     0   741 |   204, net   376, to the target   203
+   2.98 |   6.4 | 0  194 |   71 |  -188  -251,   -95     3 |     0   794 |   360, net   346, to the target   327
+== G2/175 {'mark': 'points kept within 10 mm from 1.5 s on', 'why': 'late', 'at_s': 6.0, 'out_mm': 12.9, 'reach_s': 0.857, 'settle_s': None}; base pulls -55,-137; a ball that lies is held by up to 236 mm/s2; points [['ok', 3.4], ['ok', 3.9], ['stuck', 11.0], ['ok', 2.4], ['ok', 2.1], ['ok', 6.5], ['rocked', 10.7], ['stuck', 20.5]]
+  s in the point | ball off | lies drag | level's error | pull believed, true (dent + base) | push most | the tilt's pull, with the base's and the dent's: net on the ball, of it to the target
+ point 2 ['stuck', 11.0]
+   0.40 |  56.0 | 0  126 |  121 |   -96   -36,   -73  -218 |     0  1134 |   520, net   291, to the target   282
+   0.77 |  14.4 | 0  134 |   94 |   -45   -46,   -84  -357 |     0   820 |   179, net   535, to the target  -534
+   1.14 |   7.8 | 0  135 |   74 |    64  -232,   449  -155 |     0   751 |   458, net   531, to the target    75
+   1.51 |  11.2 | 0  139 |   52 |   299  -168,   366  -324 |     0   791 |   463, net   332, to the target  -160
+   1.87 |  11.0 | 1  119 |   49 |   272  -532,   139  -607 |     0   769 |   715, net   252, to the target   213
+   2.24 |  11.8 | 0  119 |   49 |   -70   -97,   128  -355 |     0   778 |   342, net   115, to the target    18
+   2.61 |  11.7 | 1  118 |   49 |   177  -276,   388  -421 |   242   776 |   604, net    31, to the target    31
+   2.98 |  11.1 | 1  118 |   49 |   298  -360,   403  -453 |    88   769 |   705, net   104, to the target   103
+ point 7 ['stuck', 20.5]
+   0.40 |  49.1 | 1  186 |   16 |  -391   -23,  -422    48 |   119  1149 |   632, net   270, to the target   270
+   0.77 |  47.9 | 0  186 |   16 |  -390   261,  -419   308 |     0  1141 |   774, net   269, to the target   269
+   1.14 |  49.3 | 0  182 |   17 |  -250    98,  -153    46 |     0  1147 |   517, net   380, to the target   380
+   1.51 |  46.6 | 1  185 |   16 |   -70  -143,  -448   420 |   365  1132 |   398, net   223, to the target  -222
+   1.87 |  45.8 | 0  193 |   25 |   -99  -107,  -502   514 |     0  1134 |   769, net    51, to the target    51
+   2.24 |  47.0 | 0  131 |  135 |  -292   183,  -469   449 |     0  1081 |   684, net    35, to the target    35
+   2.61 |  43.1 | 0  140 |  136 |  -365   298,  -371   382 |     0  1063 |   836, net   303, to the target   299
+   2.98 |  11.6 | 0  137 |   74 |  -149  -111,  -295  -159 |     0   795 |   293, net   366, to the target  -247

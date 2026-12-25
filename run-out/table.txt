@@ -1,0 +1,12 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tennis ok 209/240 v0 G90/120 F119/120 rail  1 | rest 3.8/7.1/99 >5 28% >10  2% plate 0.00/0.80 | points 796/840 ok; stuck 13 (13 to 100 mm), late 19 (2.0 s), rocked 12 (11 mm) | F 3.5/38 | H away 0/0 | main
+tennis  main
+    G1 0/1  | rails 0
+    points 2/6 ok; stuck 3 (40 to 58 mm), late 1 (2.4 s), rocked 0 (0 mm)
+    rest mm (median of each: p50/p90/max) 8.32/48.95/57.95; worst of each 28.15/66.38/73.55; >5 mm 67% >10 mm 50%; plate rms deg 0.97/2.61/2.79, most 2.70/6.53/7.79
+    G1/G2 settle s p50/p90 0.78/2.05, never 3/6, later than 1.5: 4
+tennis  main
+    G1 0/1  | rails 0
+    points 5/6 ok; stuck 0 (0 to 0 mm), late 1 (2.9 s), rocked 0 (0 mm)
+    rest mm (median of each: p50/p90/max) 5.99/8.39/9.30; worst of each 6.98/19.39/29.54; >5 mm 50% >10 mm 0%; plate rms deg 0.54/2.58/4.25, most 1.23/5.76/7.64
+    G1/G2 settle s p50/p90 0.98/2.10, never 0/6, later than 1.5: 1
