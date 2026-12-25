@@ -119,7 +119,6 @@ static bool power_enable(fw_t *f, double now, fw_state s, unsigned tripped) {
         return true;
     }
     fw_set_target_all(f); /* resume where it stands */
-    fw_admit_reset(f);
     f->state = f->unproven ? FW_ENABLING : FW_ON;
     f->has_fault = false;
     f->stop_settles = f->relapse = f->trip_only = false; /* (a fault's own bookkeeping goes with it) */
