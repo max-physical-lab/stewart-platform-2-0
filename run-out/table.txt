@@ -1,0 +1,26 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+G1 tennis 101 at 19 ok | void None | fail None | rail 0 | path None None | settle [] | back [] | ended done late% 0.11 late False lean 8.02 tiltv [15.2, 53.3, 64.8] limits None err None
+H2 tennis 101 at 103 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.392, 0.317, 0.433, 0.0] | ended done late% 0.207 late True lean 10.0 tiltv [22.8, 58.2, 64.2] limits None err None
+F2 tennis 101 at 188 void | void the ball did not come to rest at the start within 10 s (last seen 184 mm out) | fail None | rail None | path None None | settle [] | back [] | ended done late% 0.114 late False lean 21.2 tiltv [11.2, 54.1, 59.9] limits None err {'code': 'failed', 'message': 'the trial did not pass: F2 seed 101: void, the ball did not come to rest at the start within 10 s (last seen 184 mm out)'}
+R tennis 101 at 225 -- | void None | fail None | rail None | path None None | settle [] | back [] | ended done late% 0.223 late True lean 0.68 tiltv [0.9, 3.2, 13.2] limits None err None
+G1 tennis 102 at 20 ok | void None | fail None | rail 0 | path None None | settle [] | back [] | ended done late% 0.188 late False lean 8.07 tiltv [16.1, 52.4, 61.6] limits None err None
+H2 tennis 102 at 108 ok | void None | fail None | rail 0 | path None None | settle [] | back [1.208, 0.0, 0.0, 0.0] | ended done late% 0.146 late False lean 10.23 tiltv [25.8, 61.4, 66.9] limits None err None
+F2 tennis 102 at 197 ok | void None | fail None | rail 0 | path 4.3 12.6 | settle [] | back [] | ended done late% 0.133 late False lean 6.77 tiltv [26.2, 55.0, 63.5] limits None err None
+R tennis 102 at 290 -- | void None | fail None | rail None | path None None | settle [] | back [] | ended done late% 0.062 late False lean 5.58 tiltv [5.7, 32.8, 53.8] limits None err None
+G1 rand 201 at 21 ok | void None | fail None | rail 0 | path None None | settle [] | back [] | ended done late% 0.141 late False lean 9.72 tiltv [13.4, 55.0, 62.4] limits None err None
+H2 rand 201 at 107 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.35, 0.0, 0.0, 0.0] | ended done late% 0.196 late False lean 10.81 tiltv [15.4, 53.8, 61.8] limits None err None
+F2 rand 201 at 184 ok | void None | fail None | rail 0 | path 4.8 23.0 | settle [] | back [] | ended done late% 0.156 late False lean 9.5 tiltv [9.3, 39.5, 61.8] limits None err None
+R rand 201 at 274 -- | void None | fail None | rail None | path None None | settle [] | back [] | ended done late% 0.086 late False lean 0.24 tiltv [0.3, 0.9, 6.3] limits None err None
+-- plate and ball (npz): start tilt, end tilt, most; ball first seen at mm, its speed, farthest, last
+today-F2-rand-201 start 0.21 end 0.18 most 9.5 | first 0.1 mm 3 mm/s far 23 last 2.5 n 2882
+today-F2-tennis-101 start 3.79 end 0.68 most 21.2 | first 55.7 mm 183 mm/s far 184 last 184.0 n 64
+today-F2-tennis-102 start 2.27 end 1.71 most 6.8 | first 6.4 mm 4 mm/s far 13 last 1.6 n 2882
+today-G1-rand-201 start 0.00 end 1.04 most 9.7 | first 40.0 mm 7 mm/s far 46 last 3.0 n 2882
+today-G1-tennis-101 start 0.00 end 1.15 most 8.0 | first 39.2 mm 4 mm/s far 45 last 4.6 n 2880
+today-G1-tennis-102 start 0.00 end 2.97 most 8.1 | first 41.4 mm 56 mm/s far 43 last 6.4 n 2883
+today-H2-rand-201 start 1.04 end 0.21 most 10.8 | first 90.0 mm 3 mm/s far 100 last 0.4 n 2883
+today-H2-tennis-101 start 1.15 end 3.79 most 10.0 | first 88.0 mm 40 mm/s far 96 last 5.2 n 2881
+today-H2-tennis-102 start 2.97 end 2.27 most 10.2 | first 92.9 mm 14 mm/s far 101 last 5.3 n 2882
+today-R-rand-201 start 0.18 end 0.22 most 0.2 | first 0.2 mm 2 mm/s far 0 last 0.2 n 2401
+today-R-tennis-101 start 0.68 end 0.22 most 0.7 | first 0.9 mm 2 mm/s far 1 last 0.9 n 2399
+today-R-tennis-102 start 1.71 end 2.49 most 5.6 | first 22.6 mm 12 mm/s far 29 last 4.6 n 2400
