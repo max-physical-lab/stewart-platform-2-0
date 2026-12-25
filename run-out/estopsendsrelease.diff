@@ -1,0 +1,13 @@
+diff --git a/web/control/power.js b/web/control/power.js
+index 37e12157f..385a829e8 100644
+--- a/web/control/power.js
++++ b/web/control/power.js
+@@ -97,7 +97,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
+     if (!inflight.asking('power.release'))
+       twice('release', () => act('release'));
+   }, { title: 'Let go of the plate' }), 'power.release', 'power.release');
+-  const stop = tag(button('E-stop', () => act('stop'), { variant: 'danger', title: 'Stop now and hold' }), 'power.stop', 'power.stop');
++  const stop = tag(button('E-stop', () => act('release'), { variant: 'danger', title: 'Stop now and hold' }), 'power.stop', 'power.stop');
+   const park = bindLock(tag(button('Park', () => {
+     say('');
+     cmd.run(send, 'park', null, {}, refuse);

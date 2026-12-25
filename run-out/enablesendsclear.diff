@@ -1,0 +1,13 @@
+diff --git a/web/control/power.js b/web/control/power.js
+index 37e12157f..d077e906b 100644
+--- a/web/control/power.js
++++ b/web/control/power.js
+@@ -91,7 +91,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
+     }
+   };
+ 
+-  const enable = tag(button('Enable', () => act('enable'), { title: 'Hold here with the motors on. From off, the plate first moves about 3 mm and back' }), 'power.enable', 'power.enable');
++  const enable = tag(button('Enable', () => act('clear'), { title: 'Hold here with the motors on. From off, the plate first moves about 3 mm and back' }), 'power.enable', 'power.enable');
+   const clear = tag(button('Clear', () => act('clear'), { title: 'Clear the safety stop' }), 'power.clear', 'power.clear');
+   const release = tag(button('Release', () => {
+     if (!inflight.asking('power.release'))

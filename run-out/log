@@ -1,0 +1,5 @@
+stoplocked NOT APPLIED
+estopsendsrelease rc=1 red files:       8 tests/control_assertive_once.test.mjs       2 tests/control_busy_commands.test.mjs       2 tests/control_cards.test.mjs       2 tests/control_golden_messages.test.mjs      20 tests/control_power.test.mjs 
+enablesendsclear rc=1 red files:       2 tests/control_assertive_once.test.mjs       4 tests/control_busy_commands.test.mjs       6 tests/control_busy_outcome.test.mjs       2 tests/control_golden_messages.test.mjs       2 tests/control_power.test.mjs       2 tests/control_recovery.test.mjs 
+gatenotold NOT APPLIED
+tablestoprow NOT APPLIED
