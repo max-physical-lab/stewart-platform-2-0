@@ -1,0 +1,675 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-2aa801",
+ "commit": "f885fd225b27c84fce01f05a66f9db9f3c3dbe95",
+ "ended": 1798234385,
+ "parts": [
+  {
+   "all": "c7be80da19949809",
+   "file": "tests/test_ballthrow.py",
+   "peak": 753,
+   "rc": 0,
+   "red": [],
+   "s": 33.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ballthrow.py::test_a_ball_a_hand_held_as_its_run_up_was_ended_is_not_shot_off_as_the_hand_lets_go[0.5]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_ball_a_hand_held_as_its_run_up_was_ended_is_not_shot_off_as_the_hand_lets_go[0.8]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_ball_that_no_lean_moves_from_its_run_up_is_not_pushed_and_the_next_one_is": [
+     0.52
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H1-held and uneven]": [
+     0.21
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H1-held]": [
+     0.42
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H1-uneven]": [
+     0.24
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H2-held and uneven]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H2-held]": [
+     0.21
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H2-uneven]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H4-held and uneven]": [
+     0.19
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H4-held]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H4-uneven]": [
+     0.19
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H6-held and uneven]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H6-held]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H6-uneven]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H1-held and uneven]": [
+     0.21
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H1-held]": [
+     0.21
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H1-uneven]": [
+     0.4
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H2-held and uneven]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H2-held]": [
+     0.21
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H2-uneven]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H4-held and uneven]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H4-held]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H4-uneven]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H6-held and uneven]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H6-held]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[4-H6-uneven]": [
+     0.18
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H1-held and uneven]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H1-held]": [
+     0.21
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H1-uneven]": [
+     0.19
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H2-held and uneven]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H2-held]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H2-uneven]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H4-held and uneven]": [
+     0.19
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H4-held]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H4-uneven]": [
+     0.19
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H6-held and uneven]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H6-held]": [
+     0.22
+    ],
+    "tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[6-H6-uneven]": [
+     0.2
+    ],
+    "tests/test_ballthrow.py::test_the_simulated_machine_lets_go_of_its_ball_at_the_centre_and_logs_the_orders_on_the_runs_own_clock": [
+     19.67
+    ]
+   }
+  },
+  {
+   "all": "5513cdf5292d929f",
+   "file": "tests/test_turn_recovery_emu.py",
+   "peak": 552,
+   "rc": 0,
+   "red": [],
+   "s": 34.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_turn_recovery_emu.py::test_a_leg_that_jumped_under_drive_stays_held_after_another_legs_re_zero_and_a_restart": [
+     31.5
+    ]
+   }
+  },
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 1310,
+   "rc": 0,
+   "red": [],
+   "s": 50.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home": [
+     24.08
+    ],
+    "tests/test_real_scripts.py::test_a_wave_routine_runs_on_the_served_machine_to_a_hold_at_home": [
+     20.0
+    ]
+   }
+  },
+  {
+   "all": "06ed8ed4177bb25a",
+   "file": "tests/test_deploy_info.py",
+   "peak": 935,
+   "rc": 0,
+   "red": [],
+   "s": 16.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_deploy_info.py::test_a_rig_an_older_build_wrote_is_stale_not_a_crash[rig0]": [
+     0.21
+    ],
+    "tests/test_deploy_info.py::test_a_rig_an_older_build_wrote_is_stale_not_a_crash[rig1]": [
+     0.1
+    ],
+    "tests/test_deploy_info.py::test_a_rig_an_older_build_wrote_is_stale_not_a_crash[rig2]": [
+     0.1
+    ],
+    "tests/test_deploy_info.py::test_api_deploy_emu_reports_power_off": [
+     11.92
+    ],
+    "tests/test_deploy_info.py::test_api_deploy_is_access_guarded": [
+     0.01
+    ],
+    "tests/test_deploy_info.py::test_api_deploy_sim_has_no_power": [
+     0.36
+    ],
+    "tests/test_deploy_info.py::test_power_read_from_a_real_session_only": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_real_calibration_fact": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_requests_that_come_first_wait_for_the_one_read": [
+     0.21
+    ],
+    "tests/test_deploy_info.py::test_sha_parsed_from_describe[3ba6e4174bd5-3ba6e4174bd5-False]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_sha_parsed_from_describe[3ba6e4174bd5-dirty-3ba6e4174bd5-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_sha_parsed_from_describe[None-None-False]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_sha_parsed_from_describe[archive/rl-round1/main-docs-742-g3ba6e4174bd5-3ba6e4174bd5-False]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_sha_parsed_from_describe[archive/rl-round1/main-docs-742-g3ba6e4174bd5-dirty-3ba6e4174bd5-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_first_request_after_a_restart_finds_the_facts_read": [
+     0.61
+    ],
+    "tests/test_deploy_info.py::test_the_hold_is_read_at_every_request_not_frozen_at_the_first": [
+     0.01
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[booting-drives7-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[enabling-drives5-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[fault-drives1-False]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[fault-drives2-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[off-drives0-False]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[off-drives6-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[on-drives3-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[stopped-drives4-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_served_sha_and_camds_are_one_parse": [
+     0.04
+    ],
+    "tests/test_deploy_info.py::test_the_stall_window_is_served_only_while_it_runs": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "79a5302de7424fd0",
+   "file": "tests/test_delivery_version.py",
+   "peak": 502,
+   "rc": 0,
+   "red": [],
+   "s": 14.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_delivery_version.py::test_the_closure_holds_the_measuring_machine": [
+     0.04
+    ],
+    "tests/test_delivery_version.py::test_the_delivery_measurement_is_versioned_with_what_it_reads": [
+     11.9
+    ]
+   }
+  },
+  {
+   "all": "317e17308b2eb12a",
+   "file": "tests/control_mode_controller.test.mjs",
+   "peak": 81,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_mode_controller.test.mjs::1 mode: idle \u2192 stream (the page chose it: told the host)": [
+     0
+    ],
+    "tests/control_mode_controller.test.mjs::10 mode: an unknown mode chosen: no row, nothing shown or sent, the mode kept (set returns false)": [
+     0
+    ],
+    "tests/control_mode_controller.test.mjs::11 mode: host rebuilt, stream, leads: the target is told again": [
+     0
+    ],
+    "tests/control_mode_controller.test.mjs::12 mode: host rebuilt, stream, does not lead: the host's target is adopted": [
+     0
+    ],
+    "tests/control_mode_controller.test.mjs::13 mode: host rebuilt, move: nothing (only Stream tells or adopts)": [
+     0
+    ],
+    "tests/control_mode_controller.test.mjs::14 mode: the slider modes are stream and move, nothing else (the target is the sliders')": [
+     0
+    ],
+    "tests/control_mode_controller.test.mjs::2 mode: stream \u2192 move (a slider mode to a slider mode: the Move draft shows)": [
+     0
+    ],
+    "tests/control_mode_controller.test.mjs::3 mode: move \u2192 balance (a non-slider: the target goes idle, the catcher shows)": [
+     0
+    ],
+    "tests/control_mode_controller.test.mjs::4 mode: balance \u2192 balance (the same mode: nothing)": [
+     0
+    ],
+    "tests/control_mode_controller.test.mjs::5 mode: null \u2192 idle, from a hello (the host's mode, sent to nobody)": [
+     0
+    ],
+    "tests/control_mode_controller.test.mjs::6 mode: a hello with the mode shown: set again (cleared first), sent to nobody": [
+     0
+    ],
+    "tests/control_mode_controller.test.mjs::7 mode: stream \u2192 move from a frame (follow: shown, not sent)": [
+     0
+    ],
+    "tests/control_mode_controller.test.mjs::8 mode: a frame names a mode the page does not know: nothing": [
+     0
+    ],
+    "tests/control_mode_controller.test.mjs::9 mode: a frame names the mode shown: nothing": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "67a8442e1e2612b5",
+   "file": "tests/test_real_move.py",
+   "part": true,
+   "peak": 947,
+   "rc": 0,
+   "red": [],
+   "s": 53.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_move.py::test_a_go_pressed_at_once_after_a_stop_script_is_planned_from_where_the_hold_comes_to_rest": [
+     12.38
+    ],
+    "tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[stop-script]": [
+     11.24
+    ],
+    "tests/test_real_move.py::test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there": [
+     16.32
+    ],
+    "tests/test_real_move.py::test_a_stop_from_another_page_while_the_idle_park_waits_for_the_setpoint_ends_that_park": [
+     10.77
+    ]
+   }
+  },
+  {
+   "all": "f9ff613c24a4ff88",
+   "file": "tests/test_emu_record.py",
+   "peak": 213,
+   "rc": 0,
+   "red": [],
+   "s": 4.5,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.31
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_record.py::test_a_kept_world_stays_bounded_while_a_whole_one_grows": [
+     2.72,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_record.py::test_a_record_keeps_every_entry_or_only_the_newest": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_record.py::test_the_long_running_builders_pass_the_bound": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "5c50dd0e02ed5de5",
+   "file": "tests/test_release_hold.py",
+   "peak": 312,
+   "rc": 0,
+   "red": [],
+   "s": 4.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_release_hold.py::test_a_released_platform_is_held_by_its_gearbox[home]": [
+     0.91
+    ],
+    "tests/test_release_hold.py::test_a_released_platform_is_held_by_its_gearbox[yaw+15]": [
+     0.66
+    ],
+    "tests/test_release_hold.py::test_without_the_hold_it_falls": [
+     0.51
+    ]
+   }
+  },
+  {
+   "all": "ae27484e114bdefc",
+   "file": "tests/test_trial_finish.py",
+   "peak": 213,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_trial_finish.py::test_a_ball_tests_verdict_is_the_trials": [
+     0.01
+    ],
+    "tests/test_trial_finish.py::test_an_error_while_the_trial_is_judged_is_said_to_the_page_and_the_trial_still_ends": [
+     0.01
+    ],
+    "tests/test_trial_finish.py::test_the_ball_size_seen_is_there_for_the_next_trial": [
+     0.0
+    ],
+    "tests/test_trial_finish.py::test_the_machines_kind_is_read_under_the_lock": [
+     0.0
+    ],
+    "tests/test_trial_finish.py::test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "dbb859dc666c9f14",
+   "file": "tests/test_hold_finish_thread.py",
+   "peak": 271,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_hold_finish_thread.py::test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_the_holds_own_thread": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "a0c5531f575e5945",
+   "file": "tests/test_envvars.py",
+   "peak": 204,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.3
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_envvars.py::test_entries_are_names_with_one_line_meanings": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_envvars.py::test_every_registered_name_is_used": [
+     0.14,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_envvars.py::test_every_used_name_is_registered": [
+     0.14,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_envvars.py::test_scan_sees_the_tree": [
+     0.15,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_envvars.py::test_selected_by_is_what_is_scanned": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "9c600b97c97d69a6",
+   "file": "tests/control_timeline.test.mjs",
+   "peak": 119,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_timeline.test.mjs::1 before hello the crank cells are unknown; hello's limits without restDeg keep them so; both together give \u03b8": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "218756544922178e",
+   "file": "tests/test_tape_route.py",
+   "peak": 281,
+   "rc": 0,
+   "red": [],
+   "s": 2.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_tape_route.py::test_a_tape_is_served_by_its_name_and_nothing_else_of_the_folder": [
+     0.04
+    ]
+   }
+  },
+  {
+   "all": "9e64126e03d2ef1b",
+   "file": "tests/test_heldout_gate.py",
+   "peak": 192,
+   "rc": 0,
+   "red": [],
+   "s": 1.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_heldout_gate.py::test_a_scene_without_its_ball_or_with_another_balls_radius_is_flagged": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_check_refuses_a_scene_without_its_ball_before_it_scores": [
+     0.01
+    ],
+    "tests/test_heldout_gate.py::test_every_scene_names_the_ball_its_trial_ran_with_at_that_balls_radius": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_groups_takes_only_the_group_lines_of_a_score_run": [
+     0.01
+    ],
+    "tests/test_heldout_gate.py::test_the_clip_checksums_name_exactly_the_scored_clips": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_comparison_names_a_missing_scene_and_a_renamed_one": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_comparison_passes_within_the_tolerance_and_fails_outside_it": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_expected_table_has_one_group_line_per_scene": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_scene_list_is_thirteen_scenes_and_no_tuning_scene": [
+     0.02
+    ],
+    "tests/test_heldout_gate.py::test_the_scorer_is_given_the_ball_each_clip_was_recorded_with": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_scorer_refuses_a_clip_that_names_no_ball": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_source_checksums_cover_every_trial_file": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "f800356967ae0b1a",
+   "file": "tests/control_workspace.test.mjs",
+   "peak": 94,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_workspace.test.mjs::1 a window shows while it is on the desk and its panel wants it; any group mix at once; the choice is remembered": [
+     0
+    ],
+    "tests/control_workspace.test.mjs::2 the palette lists the page's controls by their words and window, filters them, and moves to one (it has no sender)": [
+     0.01
+    ],
+    "tests/control_workspace.test.mjs::3 the palette rows are kit buttons (the control's name on the button), with no listbox or option role on the hand-made list": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3de3cfa37f1e1c5a",
+   "file": "tests/control_layout.test.mjs",
+   "peak": 80,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_layout.test.mjs::1 snap: a view edge, beside another window with the gap, edges aligned; nothing out of reach": [
+     0
+    ],
+    "tests/control_layout.test.mjs::10 end labels: at least the gap apart, in place where they can be, inside the box": [
+     0
+    ],
+    "tests/control_layout.test.mjs::11 cranks: odd legs (limits mirrored) drawn in their own sense, one pair of bands": [
+     0
+    ],
+    "tests/control_layout.test.mjs::12 time scale: the ceiling (min of kMax and the measured rtMax) only marks the track; settles on powers of two up to kMax": [
+     0
+    ],
+    "tests/control_layout.test.mjs::13 keep: a window that fits keeps its bottom M px above the view; one taller keeps its title in view": [
+     0
+    ],
+    "tests/control_layout.test.mjs::14 defaults: a left window that does not fit under the last goes into a second column beside it": [
+     0
+    ],
+    "tests/control_layout.test.mjs::15 clashes: an overlap, or a box below the bottom margin of a view it fits in": [
+     0
+    ],
+    "tests/control_layout.test.mjs::16 nearestFree: the nearest clear place inside the view, beside a window or on the grid": [
+     0
+    ],
+    "tests/control_layout.test.mjs::17 clear: an unsaved window moves off a saved one; saved windows stand; a grown window with no room fails": [
+     0.01
+    ],
+    "tests/control_layout.test.mjs::18 a column never stacks a window over a fixed card, and squeezes a scrolling one into the room left": [
+     0
+    ],
+    "tests/control_layout.test.mjs::19 aside: what a grown window covers moves to a free place, the grown one stays; apart, nothing moves": [
+     0
+    ],
+    "tests/control_layout.test.mjs::2 anchor: kept by the nearest corner, so a resized view keeps a window by its edges": [
+     0
+    ],
+    "tests/control_layout.test.mjs::20 aside: an overlap the user made stays; a pinned window never moves; a place another window holds is not free": [
+     0.01
+    ],
+    "tests/control_layout.test.mjs::21 aside: the larger window takes the nearest place under the pinned one, and the smaller one in that place gives way": [
+     0.01
+    ],
+    "tests/control_layout.test.mjs::3 a size step grows away from the nearest edges; KEEP px always stay in view": [
+     0
+    ],
+    "tests/control_layout.test.mjs::4 the default layout: two columns under the bar, the bottom row filling the room between": [
+     0
+    ],
+    "tests/control_layout.test.mjs::5 the view's measured top (under the bar): keep, snap, the nearest free place and the default layout respect it; no top: TOP": [
+     0
+    ],
+    "tests/control_layout.test.mjs::6 strip: tiles fill rows left to right on the bottom margin; one that does not fit wraps to the next row": [
+     0
+    ],
+    "tests/control_layout.test.mjs::7 the window: 1\u201360 s, log, continuous both ways": [
+     0
+    ],
+    "tests/control_layout.test.mjs::8 history: SPAN_MAX s kept, a time going back starts over; the window found by search": [
+     0
+    ],
+    "tests/control_layout.test.mjs::9 scale: fixed, or automatic in 1-2-5 steps that grow at once and shrink after HOLD s": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e025a7626954bca4",
+   "file": "tests/kin_plate.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 1.7,
+   "skipped": [],
+   "tests": {
+    "tests/kin_plate.test.mjs::1 rotationOf is Rz(yaw)\u00b7Ry(pitch)\u00b7Rx(roll), row-major": [
+     0
+    ],
+    "tests/kin_plate.test.mjs::2 plateEuler turns a vector as rotationOf does": [
+     0
+    ],
+    "tests/kin_plate.test.mjs::3 plateToWorld is poseT about the platform center, on a plate-frame point": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
