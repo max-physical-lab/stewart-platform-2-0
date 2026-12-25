@@ -1,6 +1,6 @@
 """Throw-away (test-value study). Installed into the venv's site-packages with a .pth: every Python of the venv loads it. Idle unless
-TV_LINES (a path prefix: the product lines this process runs are appended to <prefix>.<pid>) or TV_FAULT (a JSON file {file, src}: the module of
-that file is compiled from src) is set."""
+TV_LINES (a path prefix: the product lines this process runs are appended to <prefix>.<pid>) or TV_FAULT (a JSON file {file: source}: the modules
+of those files are compiled from these sources) is set."""
 import os
 import sys
 
@@ -29,10 +29,11 @@ def fault(path):
 
     with open(path) as f:
         d = json.load(f)
-    target, src, get = os.path.join(ROOT, d["file"]), d["src"], SourceFileLoader.get_code
+    changed, get = {os.path.realpath(os.path.join(ROOT, k)): v for k, v in d.items()}, SourceFileLoader.get_code
 
     def get_code(self, name):
-        if os.path.realpath(self.path) == target:
+        src = changed.get(os.path.realpath(self.path))
+        if src is not None:
             return compile(src, self.path, "exec", dont_inherit=True)
         return get(self, name)
 

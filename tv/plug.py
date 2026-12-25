@@ -69,9 +69,13 @@ def bits(ns):
     return bytes(b)
 
 
-def source(f):
-    s = open(os.path.join(ROOT, f["file"]), encoding="utf-8").read()
-    return s[: f["a"]] + f["new"] + s[f["b"]:]
+def sources(f):
+    """{file: its source with the fault in}"""
+    out = {}
+    for e in f["edits"]:  # (the last place in a file first)
+        s = out.get(e["file"]) or open(os.path.join(ROOT, e["file"]), encoding="utf-8").read()
+        out[e["file"]] = s[: e["a"]] + e["new"] + s[e["b"]:]
+    return out
 
 
 def same(a, b):
@@ -120,25 +124,24 @@ def functions():
     return by
 
 
-def install(f, known, file):
+def install(f, known):
     """The fault into this process and, by the environment, into every Python it starts."""
-    src, path = source(f), os.path.join(ROOT, f["file"])
-    old = compile(open(path, encoding="utf-8").read(), path, "exec", dont_inherit=True)
-    new = compile(src, path, "exec", dont_inherit=True)
-    pairs: list = []
-    if not differing(old, new, pairs):
-        raise RuntimeError("the fault is outside functions")
-    n = 0
-    for a, b in pairs:
+    srcs, pairs = sources(f), []
+    for name, src in srcs.items():
+        path = os.path.join(ROOT, name)
+        old = compile(open(path, encoding="utf-8").read(), path, "exec", dont_inherit=True)
+        got: list = []
+        if not differing(old, compile(src, path, "exec", dont_inherit=True), got):
+            raise RuntimeError("the fault is outside functions")
+        pairs += [(path, *p) for p in got]
+    for path, a, b in pairs:
         for fn in known.get((path, a.co_qualname, a.co_firstlineno), []):
             fn.__code__ = b
-            n += 1
     p = os.path.join(WORK, "fault.json")
     with open(p, "w") as h:
-        json.dump({"file": f["file"], "src": src}, h)
+        json.dump(srcs, h)
     os.environ["TV_FAULT"] = p
     tv_hook.fault(p)
-    return n
 
 
 def orphans():
@@ -290,7 +293,8 @@ class Plug:
                 put(last[0] | {"lines": packed(mine), "kids": packed(kids - mine)})
 
             def tell(n, item, v, why, s, last=last, name=name):
-                last.append({"t": name, "r": v, "s": s} | ({"why": why} if why else {}))
+                setup = sum(r.duration for r in self.reports if r.when == "setup")
+                last.append({"t": name, "r": v, "s": s, "su": round(setup, 3)} | ({"why": why} if why else {}))
 
             _, hung = self.fork([item], [JOB.get("limit", 200)], k, before, tell, after)
             if hung:
@@ -317,7 +321,7 @@ class Plug:
 
                 def before(f=f, run=run):
                     if f and not os.environ.get("TV_FAULT"):
-                        install(f, known, run["id"])
+                        install(f, known)
 
                 def tell(n, item, v, why, s, run=run):
                     put({"m": run["id"], "t": item.nodeid.partition("::")[2], "r": v, "s": s} | ({"why": why} if why else {}))

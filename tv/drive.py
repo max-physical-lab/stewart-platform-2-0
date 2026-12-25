@@ -42,9 +42,11 @@ def main():
                 "SP2_NO_JOBDESK": "cloud session: no jobdesk", "PYTHONPATH": str(ROOT / "tv"),
             }
             if u.get("fault"):  # in from the first import on
-                f = json.loads(Path(faults).read_text())[u["fault"]]
-                s = (ROOT / f["file"]).read_text()
-                (d / "fault").write_text(json.dumps({"file": f["file"], "src": s[: f["a"]] + f["new"] + s[f["b"]:]}))
+                srcs = {}
+                for e in json.loads(Path(faults).read_text())[u["fault"]]["edits"]:
+                    s = srcs.get(e["file"]) or (ROOT / e["file"]).read_text()
+                    srcs[e["file"]] = s[: e["a"]] + e["new"] + s[e["b"]:]
+                (d / "fault").write_text(json.dumps(srcs))
                 env["TV_FAULT"] = str(d / "fault")
             cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "plug", "-m", "not timing", u["file"]]
             p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=open(d / "log", "wb"), stderr=subprocess.STDOUT, start_new_session=True)
