@@ -40,7 +40,7 @@ class HubAt:
         self.others: list[subprocess.Popen] = []
 
     def _argv(self, args: tuple[str, ...], who: str) -> list[str]:
-        return [*"uv run python -m host.client --hub".split(), self.url, "--who", who, *args, "--full"]
+        return [sys.executable, "-m", "host.client", "--hub", self.url, "--who", who, *args, "--full"]
 
     def cli(self, *args: str, timeout: float = 300.0) -> dict[str, Any]:
         """The client's closing JSON document ({ok: false, error} when there was none)."""
@@ -90,7 +90,7 @@ class Hub(HubAt):
         self.state_dir = Path(tempfile.mkdtemp(prefix="sp2bench."))
         self.keep = keep
         flags = f"--booted --stage-max S2 --camera emu --scale {scale:g} --log {self.state_dir}/link.jsonl".split()
-        self.argv = [*"uv run python -m evals.agentbench.hub".split(), *flags, *extra, str(port), "127.0.0.1"]
+        self.argv = [sys.executable, "-m", "evals.agentbench.hub", *flags, *extra, str(port), "127.0.0.1"]
         self.proc: subprocess.Popen[str] | None = None
 
     def _said(self) -> str:

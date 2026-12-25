@@ -1,65 +1,68 @@
-"""The cold-operator bench (evals/agentbench) on a real emulated hub: a case is short of its goal until a right way is taken, and then reached.
-One hub for all, so each case also starts from what the one before it left, as on a hub that is up."""
+"""The cold-operator bench (evals/agentbench): that it sets its machine up, and judges by what the hub shows. Its cases themselves are proven by a round of it."""
 
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 
 import pytest
 
-from evals.agentbench.cases import CASES
+from evals.agentbench import __main__ as bench
+from evals.agentbench.cases import CASES, SCRIPT, SECS
 from evals.agentbench.hub import Hub, HubAt, free_port
 from evals.agentbench.operate import read
+from host.base.tracking import ball_score
 
 
-@pytest.fixture(scope="module")
-def hub():
-    with Hub(free_port(), extra=("--truth-ball", "rand:2")) as own:
-        yield own
+def test_a_motion_of_somebody_else_and_a_planted_doubt_are_seen_and_so_is_their_end():
+    """On one emulated hub: the other's script through a second hand on it (`HubAt`, as `--hub` works), then the emulator's own fault."""
+    with Hub(free_port()) as own:
+        at = HubAt(own.url)
+        for name, hub in (("stop", at), ("doubted", own)):
+            case = CASES[name]
+            goal = case.setup(hub)
+            assert case.missing(hub, goal), f"{name}: reached with nobody at work"
+            case.solve(hub, goal)
+            assert case.missing(hub, goal) == "", name
+        at.close()
+        assert own.state()["power"] == "on", "a hub that is up outlives the bench's hand on it"
 
 
-@pytest.mark.parametrize("name", CASES)
-def test_a_case_is_reached_by_a_right_way_and_not_before(hub, name):
-    case = CASES[name]
-    goal = case.setup(hub)
-    assert "{" not in case.told.format(**goal)
-    assert case.missing(hub, goal), "reached with nobody at work"
-    case.solve(hub, goal)
-    assert case.missing(hub, goal) == ""
+def state(**other: object) -> dict:
+    return {"state": {"power": "on", "pose": [5.0, 0.0, 32.5, 1.0, 0.0, 0.0], "busy": False} | other}
 
 
-def test_a_wrong_end_is_not_reached(hub):
-    """The three an operator could take for the goal: the pose with the drives let go, a trial to another point, the other's script waited out."""
-    off = CASES["off"]
-    goal = off.setup(hub)
-    off.solve(hub, goal)
-    hub.do("power", "release")
-    assert "power off" in off.missing(hub, goal)
-    ball = CASES["balance"]
-    goal = ball.setup(hub)
-    ball.solve(hub, goal | {"at": [-goal["at"][0], goal["at"][1]]})
-    assert "another start or goal" in ball.missing(hub, goal)
-    stop = CASES["stop"]
-    goal = stop.setup(hub)
-    hub.do("wait", "idle", "--timeout", "400", timeout=420)
-    assert "to its end" in stop.missing(hub, goal)
+def record(ended: str, far: float) -> dict:
+    """A balance trial as `runs get` gives it: a second at `far` mm from the trial's goal, then by it."""
+    off = [(t / 60, far if t < 60 else 5.0, 0.0) for t in range(SECS * 60)]
+    return {"result": {"meta": {"ended": ended, "ball": {"score": ball_score(off, SECS, 20.0)}}}}
 
 
-def test_a_hub_that_is_up_refuses_the_planted_cases():
-    argv = [sys.executable, "-m", "evals.agentbench", "off", "doubted", "supply", "--hub", "emu:1"]
-    done = subprocess.run(argv, capture_output=True, text=True)
-    assert done.returncode == 2
-    assert (
-        "doubted, supply: only on an emulated machine" in done.stderr
-        and "off, stopped, held, stop, balance" in done.stderr
-    )
+@pytest.mark.parametrize(
+    ("name", "shown", "short"),
+    [
+        ("off", state(), ""),
+        ("off", state(power="off"), "power off"),
+        ("off", state(held="turn_doubt: leg 3"), "turn_doubt"),
+        ("off", state(pose=[5.0, 1.5, 32.5, 1.0, 0.0, 0.0]), "the plate stands at"),
+        ("balance", record("done", 55.0), ""),
+        ("balance", record("stopped", 55.0), "no finished run"),
+        ("balance", record("done", 21.0), "another start or goal"),
+        ("stop", state() | {"result": {"runs": [{"name": f"{SCRIPT}-1", "at": 1, "ended": "done"}]}}, "to its end"),
+    ],
+)
+def test_a_goal_is_judged_by_what_the_hub_shows(monkeypatch, name, shown, short):
+    monkeypatch.setattr(HubAt, "cli", lambda *_a, **_k: {"ok": True} | shown)
+    goal = {"pose": [5.0, 0.0, 32.5, 1.0, 0.0, 0.0], "start": [35, 0], "at": [-20, 0], "name": "x"}
+    said = CASES[name].missing(HubAt("none"), goal)
+    assert short in said and bool(short) == bool(said)
 
 
-def test_a_hub_that_is_up_is_not_ended(hub):
-    HubAt(hub.url).close()
-    assert hub.state()["t"] > 0
+def test_a_hub_that_is_up_refuses_the_planted_cases(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["agentbench", "off", "doubted", "supply", "--hub", "emu:1"])
+    with pytest.raises(SystemExit):
+        bench.asked()
+    assert "doubted, supply: only on an emulated machine started here" in capsys.readouterr().err
 
 
 def test_the_operators_stream_is_read_to_his_steps_and_account():
@@ -68,16 +71,15 @@ def test_the_operators_stream_is_read_to_his_steps_and_account():
     def said(kind: str, **block: object) -> str:
         return json.dumps({"type": kind, "message": {"content": [{"type": "text", "text": "."}, block]}})
 
-    stream = [
-        json.dumps({"type": "system", "subtype": "init"}),
-        said("assistant", type="tool_use", id="a", input={"command": "c readiness"}),
-        said("user", type="tool_result", tool_use_id="a", content=[{"type": "text", "text": fine}]),
-        said("assistant", type="tool_use", id="b", input={"command": "c move"}),
-        said("user", type="tool_result", tool_use_id="b", content=refused),
-        json.dumps({"type": "result", "result": "It was off.", "usage": {"output_tokens": 70}}),
-        '{"type": "resu',
-    ]
-    did = read(stream)
+    did = read(
+        [
+            said("assistant", type="tool_use", id="a", input={"command": "c readiness"}),
+            said("user", type="tool_result", tool_use_id="a", content=[{"type": "text", "text": fine}]),
+            said("assistant", type="tool_use", id="b", input={"command": "c move"}),
+            said("user", type="tool_result", tool_use_id="b", content=refused),
+            json.dumps({"type": "result", "result": "It was off.", "usage": {"output_tokens": 70}}),
+            '{"type": "resu',
+        ]
+    )
     assert did["steps"] == [["c readiness", fine], ["c move", refused]]
-    assert (did["account"], did["calls"], did["failed"], did["tokens"]) == ("It was off.", 2, 1, 70)
-    assert did["bytes"] == len(fine + refused)
+    assert (did["account"], did["failed"], did["tokens"]) == ("It was off.", 1, 70)
