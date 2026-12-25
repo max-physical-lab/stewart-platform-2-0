@@ -811,3 +811,9 @@ er2071 cmd end-rest er2071 uv run python -m evals.balltests G6 --seeds 0-29 --tr
 er2071lint4 cmd end-rest er2071lint4 npm run lint
 er2071end4 cmd end-rest er2071end4 sh tools/test-one.sh tests/test_balance_ending.py
 er2071bf cmd end-rest er2071bf sh tools/test-one.sh tests/test_ballfilter.py
+pl-a-f cmd cloud/plate-law pl-a-f uv run python -m evals.balltests F1 F3 --seeds 0-7 -j 4 --kf uneven=180 > "$OUT/r.jsonl" 2> "$OUT/r.err"
+pl-a3-f cmd cloud/plate-law pl-a3-f uv run python -m evals.balltests F1 F3 --seeds 0-7 -j 4  > "$OUT/r.jsonl" 2> "$OUT/r.err"
+pl-b-f cmd cloud/plate-law pl-b-f uv run python -m evals.balltests F1 F3 --seeds 0-7 -j 4 --ctl e=2.5,v=200,u=300,calm=8 --kf uneven=180 > "$OUT/r.jsonl" 2> "$OUT/r.err"
+pl-c-f cmd cloud/plate-law pl-c-f uv run python -m evals.balltests F1 F3 --seeds 0-7 -j 4 --ctl e=2.9,v=350,u=96,calm=39 --kf uneven=180 > "$OUT/r.jsonl" 2> "$OUT/r.err"
+pl-a-gh cmd cloud/plate-law pl-a-gh uv run python -m evals.balltests G1 G3 H1 H3 --seeds 0-3 -j 4 --kf uneven=180 > "$OUT/r.jsonl" 2> "$OUT/r.err"
+pl-c-gh cmd cloud/plate-law pl-c-gh uv run python -m evals.balltests G1 G3 H1 H3 --seeds 0-3 -j 4 --ctl e=2.9,v=350,u=96,calm=39 --kf uneven=180 > "$OUT/r.jsonl" 2> "$OUT/r.err"
