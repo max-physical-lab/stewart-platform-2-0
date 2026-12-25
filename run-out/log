@@ -1,0 +1,338 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bringing up nodes...
+bringing up nodes...
+
+..............FF.F                                                       [100%]
+=================================== FAILURES ===================================
+______________________ test_explore[calrun.vision.check] _______________________
+[gw3] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+
+name = 'calrun.vision.check'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-197/popen-gw3/test_explore_calrun_vision_che0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fe6bf19bac0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+        b = Bench(monkeypatch, calib.load(path), act.state)
+        b.mp = monkeypatch
+        act.ready(b)
+>       b.send(act.msg)
+
+tests/test_stop_rule.py:122: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/stopbench.py:277: in send
+    self.rest()
+tests/stopbench.py:286: in rest
+    wait_until(over, 20, "the command's jobs end")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function Bench.rest.<locals>.over at 0x7fe6be76ed40>, timeout = 20
+what = "the command's jobs end", clock = None, interval = 0.01
+
+    def wait_until(
+        pred: Callable[[], Any],
+        timeout: float = 5.0,
+        what: str = "the condition",
+        *,
+        clock: Any = None,
+        interval: float = POLL_S,
+    ) -> None:
+        """Return once `pred()` is truthy; raise AssertionError naming `what` if it is not within `timeout` s."""
+        if not holds_within(pred, timeout, clock=clock, interval=interval):
+>           raise AssertionError(f"{what} did not hold within {timeout:g} s")
+E           AssertionError: the command's jobs end did not hold within 20 s
+
+tests/waiting.py:88: AssertionError
+______________________ test_explore[calrun.vision.apply] _______________________
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+
+name = 'calrun.vision.apply'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-197/popen-gw0/test_explore_calrun_vision_app0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f58ad9abbd0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+        b = Bench(monkeypatch, calib.load(path), act.state)
+        b.mp = monkeypatch
+        act.ready(b)
+>       b.send(act.msg)
+
+tests/test_stop_rule.py:122: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/stopbench.py:277: in send
+    self.rest()
+tests/stopbench.py:286: in rest
+    wait_until(over, 20, "the command's jobs end")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function Bench.rest.<locals>.over at 0x7f58ac9faa20>, timeout = 20
+what = "the command's jobs end", clock = None, interval = 0.01
+
+    def wait_until(
+        pred: Callable[[], Any],
+        timeout: float = 5.0,
+        what: str = "the condition",
+        *,
+        clock: Any = None,
+        interval: float = POLL_S,
+    ) -> None:
+        """Return once `pred()` is truthy; raise AssertionError naming `what` if it is not within `timeout` s."""
+        if not holds_within(pred, timeout, clock=clock, interval=interval):
+>           raise AssertionError(f"{what} did not hold within {timeout:g} s")
+E           AssertionError: the command's jobs end did not hold within 20 s
+
+tests/waiting.py:88: AssertionError
+_______________________ test_explore[calrun.recalibrate] _______________________
+[gw3] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+
+name = 'calrun.recalibrate'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-197/popen-gw3/test_explore_calrun_recalibrat0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fe6bf19b8a0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+        b = Bench(monkeypatch, calib.load(path), act.state)
+        b.mp = monkeypatch
+        act.ready(b)
+>       b.send(act.msg)
+
+tests/test_stop_rule.py:122: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/stopbench.py:277: in send
+    self.rest()
+tests/stopbench.py:286: in rest
+    wait_until(over, 20, "the command's jobs end")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function Bench.rest.<locals>.over at 0x7fe6bc3862a0>, timeout = 20
+what = "the command's jobs end", clock = None, interval = 0.01
+
+    def wait_until(
+        pred: Callable[[], Any],
+        timeout: float = 5.0,
+        what: str = "the condition",
+        *,
+        clock: Any = None,
+        interval: float = POLL_S,
+    ) -> None:
+        """Return once `pred()` is truthy; raise AssertionError naming `what` if it is not within `timeout` s."""
+        if not holds_within(pred, timeout, clock=clock, interval=interval):
+>           raise AssertionError(f"{what} did not hold within {timeout:g} s")
+E           AssertionError: the command's jobs end did not hold within 20 s
+
+tests/waiting.py:88: AssertionError
+==================================== PASSES ====================================
+__________________________ test_explore[power.motor] ___________________________
+[gw2] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== power.motor 0.007 s; acts ['power motor on'] sites 3
+   said [{'type': 'power', 'action': 'motor', 'to': 1, 'id': None, 'ok': True, 'data': {'on': True, 'ms': 1, 'dwell_ms': 0}}]
+   words ['q_ref', 'hold', 'mpwr', 'mpwr']
+   result None None None
+    session/powerverb.py:226 < session/powerverb.py:244 < served/realcmd.py:222 < served/realcmd.py:424
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:365 < session/powerverb.py:124
+    rtclient/machine.py:580 < rtclient/machine.py:826 < rtclient/machine.py:858 < session/powerverb.py:231
+__________________________ test_explore[power.reboot] __________________________
+[gw1] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== power.reboot 0.008 s; acts ['power reboot'] sites 8
+   said []
+   words ['q_ref', 'hold', 'powerreboot', 'hold']
+   result None None None
+    session/powerverb.py:277 < session/powerverb.py:256 < served/realcmd.py:222 < served/realcmd.py:424
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:407 < session/powerverb.py:281
+    rtclient/machine.py:405 < rtclient/machine.py:519 < safety/powerview.py:65 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:427 < safety/powerview.py:77 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < safety/powerview.py:84 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < rtclient/machine.py:670 < served/realsession.py:422
+    rtclient/machine.py:580 < rtclient/machine.py:673 < served/realsession.py:422 < session/powerverb.py:283
+    served/reallive.py:651 < session/powerverb.py:210 < session/powerverb.py:263 < served/realcmd.py:222
+______________________________ test_explore[park] ______________________________
+[gw3] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== park 0.009 s; acts [] sites 2
+   said [{'type': 'refused', 'to': 1, 're': 'park', 'message': 'the drives just came on and the host has not taken that in yet: again in a moment (the tick that does would drop a motion)', 'widget': 'power.park'}]
+   words ['q_ref', 'hold']
+   result None None None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:533 < served/realmove.py:156
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:372 < served/realsession.py:496
+__________________________ test_explore[power.enable] __________________________
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== power.enable 0.012 s; acts [] sites 4
+   said [{'type': 'refused', 'to': 1, 're': 'power', 'message': 'enable: the realtime daemon has not confirmed the calibrated zeros (they have just changed): the host tells it by itself, try again in a moment', 'action': 'enable', 'code': 'cal_late', 'widget': 'power.enable'}]
+   words ['q_ref', 'hold']
+   result None None None
+    session/powerverb.py:277 < session/powerverb.py:256 < served/realcmd.py:222 < served/realcmd.py:424
+    rtclient/machine.py:405 < rtclient/machine.py:519 < safety/powerview.py:65 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:427 < safety/powerview.py:77 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < safety/powerview.py:84 < served/realsession.py:408
+__________________________ test_explore[power.inject] __________________________
+[gw1] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== power.inject 0.006 s; acts ['power inject'] sites 7
+   said []
+   words ['q_ref', 'hold', 'powerinject', 'hold']
+   result None None None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < safety/powerview.py:65 < served/realsession.py:408
+    safety/powerview.py:68 < served/realsession.py:408 < served/realsession.py:386 < session/powerverb.py:260
+    rtclient/machine.py:405 < rtclient/machine.py:427 < safety/powerview.py:77 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < safety/powerview.py:84 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < rtclient/machine.py:670 < served/realsession.py:422
+    rtclient/machine.py:580 < rtclient/machine.py:673 < served/realsession.py:422 < served/realsession.py:387
+    served/reallive.py:651 < session/powerverb.py:210 < session/powerverb.py:263 < served/realcmd.py:222
+______________________________ test_explore[mode] ______________________________
+[gw3] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== mode 0.007 s; acts [] sites 2
+   said [{'type': 'refused', 'to': 1, 're': 'mode', 'message': 'the drives just came on and the host has not taken that in yet: again in a moment (the tick that does would drop a motion)', 'widget': 'bar.modes'}]
+   words ['q_ref', 'hold']
+   result None None None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:533 < served/realmodes.py:194
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:372 < served/realsession.py:496
+______________________________ test_explore[move] ______________________________
+[gw2] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== move 0.008 s; acts [] sites 2
+   said [{'type': 'refused', 'to': 1, 're': 'move', 'message': 'the drives just came on and the host has not taken that in yet: again in a moment (the tick that does would drop a motion)', 'widget': 'move.go'}]
+   words ['q_ref', 'hold']
+   result None None None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:533 < served/realmove.py:156
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:372 < served/realsession.py:496
+__________________________ test_explore[power.clear] ___________________________
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== power.clear 0.008 s; acts ['power clear'] sites 7
+   said []
+   words ['q_ref', 'hold', 'powerclear', 'hold']
+   result None None None
+    session/powerverb.py:277 < session/powerverb.py:256 < served/realcmd.py:222 < served/realcmd.py:424
+    rtclient/machine.py:405 < rtclient/machine.py:519 < safety/powerview.py:65 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:427 < safety/powerview.py:77 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < safety/powerview.py:84 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < rtclient/machine.py:670 < served/realsession.py:422
+    rtclient/machine.py:580 < rtclient/machine.py:673 < served/realsession.py:422 < session/powerverb.py:283
+    served/reallive.py:651 < session/powerverb.py:210 < session/powerverb.py:263 < served/realcmd.py:222
+_____________________________ test_explore[stream] _____________________________
+[gw1] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== stream 0.01 s; acts [] sites 3
+   said [{'type': 'refused', 'to': 1, 're': 'stream', 'message': 'the drives just came on and the host has not taken that in yet: again in a moment (the tick that does would drop a motion)', 'widget': 'target.sliders'}]
+   words ['q_ref', 'hold']
+   result None None None
+    session/streamverb.py:38 < served/realcmd.py:392 < served/realcmd.py:424 < served/reallive.py:520
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:533 < session/streamverb.py:52
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:372 < served/realsession.py:496
+______________________ test_explore[calrun.vision.follow] ______________________
+[gw1] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== calrun.vision.follow 0.005 s; acts ['Follow'] sites 0
+   said [{'type': 'refused', 'to': 1, 're': 'calrun', 'message': "AttributeError: 'types.SimpleNamespace' object has no attribute 'reads'", 'action': 'vision.follow'}]
+   words ['q_ref', 'hold']
+   result None None None
+_____________________________ test_explore[script] _____________________________
+[gw2] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== script 0.021 s; acts [] sites 2
+   said [{'type': 'refused', 'to': 1, 're': 'script', 'message': 'the drives just came on and the host has not taken that in yet: again in a moment (the tick that does would drop a motion)', 'widget': 'script.run'}]
+   words ['q_ref', 'hold']
+   result None None None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:533 < served/realscripts.py:116
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:372 < served/realsession.py:496
+________________________ test_explore[calrun.record h5] ________________________
+[gw1] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== calrun.record h5 0.007 s; acts [] sites 6
+   said [{'type': 'refused', 'to': 1, 're': 'calrun', 'message': 'enable: the realtime daemon has not confirmed the calibrated zeros (they have just changed): the host tells it by itself, try again in a moment', 'action': 'record', 'code': 'cal_late'}]
+   words ['q_ref', 'hold']
+   result None None None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:365 < calrun/calrecord.py:171
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:365 < calrun/calrecord.py:175
+    session/powerverb.py:277 < calrun/calrecord.py:176 < calrun/calrecord.py:304 < calrun/calrecord.py:124
+    rtclient/machine.py:405 < rtclient/machine.py:519 < safety/powerview.py:65 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:427 < safety/powerview.py:77 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < safety/powerview.py:84 < served/realsession.py:408
+_________________________ test_explore[calrun.current] _________________________
+[gw2] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== calrun.current 0.009 s; acts ['a write'] sites 5
+   said [{'type': 'calrun', 'action': 'current', 'to': 1, 'id': None, 'ok': True, 'data': 'current [900, 900, 900, 900, 900, 900] mA: sent to the off G474; Enable boots the drives with it'}]
+   words ['q_ref', 'hold', 'config', 'q_ref']
+   result None None None
+    calrun/calcurrent.py:119 < calrun/calcurrent.py:41 < calrun/calhandlers.py:87 < served/realcmd.py:424
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/calcurrent.py:48 < calrun/calcurrent.py:120
+    served/stopadmission.py:213 < calrun/calcurrent.py:149 < calrun/calcurrent.py:41 < calrun/calhandlers.py:87
+    rtclient/machine.py:580 < rtclient/machine.py:761 < calrun/calcurrent.py:60 < calrun/calcurrent.py:142
+    rtclient/machine.py:580 < rtclient/machine.py:725 < rtclient/machine.py:706 < rtclient/machine.py:770
+______________________ test_explore[calrun.record homing] ______________________
+[gw1] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== calrun.record homing 0.005 s; acts [] sites 0
+   said [{'type': 'refused', 'to': 1, 're': 'calrun', 'message': 'calrun.record homing: no camera on the session: the marker recordings need the marker camera (camera emu-marks on the emulator)', 'action': 'record'}]
+   words ['q_ref', 'hold']
+   result None None None
+______________________ test_explore[calrun.current trial] ______________________
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== calrun.current trial 0.034 s; acts ['a write'] sites 5
+   said [{'type': 'calrun', 'action': 'current', 'to': 1, 'id': None, 'ok': True, 'data': 'current [900, 900, 900, 900, 900, 900] mA on trial (not written): Enable boots the drives with it'}]
+   words ['q_ref', 'hold', 'config', 'q_ref']
+   result None None None
+    calrun/calcurrent.py:66 < calrun/calcurrent.py:39 < calrun/calhandlers.py:87 < served/realcmd.py:424
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/calcurrent.py:48 < calrun/calcurrent.py:67
+    served/stopadmission.py:213 < calrun/calcurrent.py:80 < calrun/calcurrent.py:39 < calrun/calhandlers.py:87
+    rtclient/machine.py:580 < rtclient/machine.py:761 < calrun/calcurrent.py:60 < calrun/calcurrent.py:72
+    rtclient/machine.py:580 < rtclient/machine.py:725 < rtclient/machine.py:706 < rtclient/machine.py:770
+=========================== short test summary info ============================
+PASSED tests/test_stop_rule.py::test_explore[power.motor]
+PASSED tests/test_stop_rule.py::test_explore[power.reboot]
+PASSED tests/test_stop_rule.py::test_explore[park]
+PASSED tests/test_stop_rule.py::test_explore[power.enable]
+PASSED tests/test_stop_rule.py::test_explore[power.inject]
+PASSED tests/test_stop_rule.py::test_explore[mode]
+PASSED tests/test_stop_rule.py::test_explore[move]
+PASSED tests/test_stop_rule.py::test_explore[power.clear]
+PASSED tests/test_stop_rule.py::test_explore[stream]
+PASSED tests/test_stop_rule.py::test_explore[calrun.vision.follow]
+PASSED tests/test_stop_rule.py::test_explore[script]
+PASSED tests/test_stop_rule.py::test_explore[calrun.record h5]
+PASSED tests/test_stop_rule.py::test_explore[calrun.current]
+PASSED tests/test_stop_rule.py::test_explore[calrun.record homing]
+PASSED tests/test_stop_rule.py::test_explore[calrun.current trial]
+FAILED tests/test_stop_rule.py::test_explore[calrun.vision.check] - Assertion...
+FAILED tests/test_stop_rule.py::test_explore[calrun.vision.apply] - Assertion...
+FAILED tests/test_stop_rule.py::test_explore[calrun.recalibrate] - AssertionE...
+3 failed, 15 passed in 42.09s
