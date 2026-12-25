@@ -367,10 +367,14 @@ class BallEnv:
             if self._chan.error is not None:
                 raise self._chan.error
             raise RuntimeError(f"{self.test}: the trial ended without the episode ending")
-        if snap["rel"] < self._prev_rel - 1e-9:  # the trial touched itself and was run again from its start (evals/scenarios.py run)
+        if (
+            snap["rel"] < self._prev_rel - 1e-9
+        ):  # the trial touched itself and was run again from its start (evals/scenarios.py run)
             self._active = False
             self._stop()
-            raise RuntimeError(f"{self.test}: the trial restarted itself (its parts touched); the episode is invalid, reset with another seed")
+            raise RuntimeError(
+                f"{self.test}: the trial restarted itself (its parts touched); the episode is invalid, reset with another seed"
+            )
         dt = snap["rel"] - self._prev_rel
         mean_d, contacts = _off(snap["sightings"], self._prev_rel, snap["rel"])
         raw, slow = snap["seg"]
@@ -447,7 +451,12 @@ class BallEnv:
 
     def _info(self, snap: dict, mean_d: float, shake: float, contacts: int, rail_s: float = 0.0) -> dict:
         return {
-            "reward_terms": {"off_mm": float(mean_d), "shake_deg_s": float(shake), "rail": int(contacts), "rail_s": float(rail_s)},
+            "reward_terms": {
+                "off_mm": float(mean_d),
+                "shake_deg_s": float(shake),
+                "rail": int(contacts),
+                "rail_s": float(rail_s),
+            },
             "privileged": np.concatenate([snap["true"], self._machine]).astype(np.float32),
             "drawn": {**self._drawn.numbers, "ball": self._drawn.ball},
             "elapsed_s": float(snap["rel"]),
@@ -508,10 +517,15 @@ def main(argv: list[str] | None = None) -> int:
         pr.enable()
         Machine("tennis", "tennis", "", "").play(a.test, a.seed)
         pr.disable()
-        shares = _categories(pstats.Stats(pr))
+        stats = pstats.Stats(pr)
+        shares = _categories(stats)
         total = sum(shares.values())
         for name, value in sorted(shares.items(), key=lambda kv: -kv[1]):
             print(f"  {name:8s} {value:6.2f} s {value / total:5.1%}")
+        for (file, _line, fn), (_cc, _nc, tot, _cu, _callers) in sorted(stats.stats.items(), key=lambda kv: -kv[1][2])[
+            :10
+        ]:
+            print(f"  top {tot:6.2f} s {fn} ({file.rsplit('/', 1)[-1]})")
     return 0
 
 
