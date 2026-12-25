@@ -1,0 +1,157 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................................ [ 82%]
+.....FFF....FFF                                                          [100%]
+=================================== FAILURES ===================================
+___ test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F9] ____
+
+name = 'F9', bound_law = <control.balancer.Balancer object at 0x7fcfc8158050>
+
+    @pytest.mark.parametrize("name", [f"F{n}" for n in range(1, 18)])
+    def test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound(name, bound_law):
+        """Every level of F, seed 0 (the levels turn about the centre: their rates do not depend on the seed): the jerk the way led asks, over the whole
+        time — grows, changes, stops, kicks and shrink included — stays within the bound at the tilt there; where the way is an average, no point of it
+        is further than the largest distance a followed path may be off the path asked."""
+        p = program(name, 0).path
+        assert p is not None and bound_law.limits is not None
+        bound_law.set_path(p, 0.0)
+        way = bound_law.way
+        assert way is not None and bound_law.path is p and np.array_equal(bound_law.goal(5.0), p.at(5.0)[0])
+        t = np.arange(0.0, p.duration + 0.001, 0.001)
+        r, _, a = way.at(t)
+        jerk = np.gradient(a, 0.001, axis=0)
+        rates = np.array([bound_law.rate_at(float(x), 0.0) for x in np.hypot(a[:, 0], a[:, 1])])
+>       assert (np.hypot(jerk[:, 0], jerk[:, 1]) / rates).max() <= 1.0
+E       AssertionError: assert np.float64(1.2016140800512498) <= 1.0
+E        +  where np.float64(1.2016140800512498) = <built-in method max of numpy.ndarray object at 0x7fcfc82d4930>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7fcfc82d4930> = (array([0.41426263, 0.82742283, 1.6521041 , ..., 0.02486411, 0.00766054,\n       0.00191745], shape=(24001,)) / array([7974.9347132 , 7974.93430963, 7974.93310106, ..., 7974.93469827,\n       7974.93471133, 7974.9347132 ], shape=(24001,))).max
+E        +      where array([0.41426263, 0.82742283, 1.6521041 , ..., 0.02486411, 0.00766054,\n       0.00191745], shape=(24001,)) = <ufunc 'hypot'>(array([ 4.05595504e-01,  8.09368996e-01,  1.61415779e+00, ...,\n       -2.07318904e-02, -6.38737053e-03, -1.59877096e-03], shape=(24001,)), array([0.08429598, 0.17190221, 0.35205479, ..., 0.01372634, 0.0042291 ,\n       0.00105857], shape=(24001,)))
+E        +        where <ufunc 'hypot'> = np.hypot
+
+tests/test_balance_reference.py:454: AssertionError
+___ test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F10] ___
+
+name = 'F10', bound_law = <control.balancer.Balancer object at 0x7fcfc8158050>
+
+    @pytest.mark.parametrize("name", [f"F{n}" for n in range(1, 18)])
+    def test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound(name, bound_law):
+        """Every level of F, seed 0 (the levels turn about the centre: their rates do not depend on the seed): the jerk the way led asks, over the whole
+        time — grows, changes, stops, kicks and shrink included — stays within the bound at the tilt there; where the way is an average, no point of it
+        is further than the largest distance a followed path may be off the path asked."""
+        p = program(name, 0).path
+        assert p is not None and bound_law.limits is not None
+        bound_law.set_path(p, 0.0)
+        way = bound_law.way
+        assert way is not None and bound_law.path is p and np.array_equal(bound_law.goal(5.0), p.at(5.0)[0])
+        t = np.arange(0.0, p.duration + 0.001, 0.001)
+        r, _, a = way.at(t)
+        jerk = np.gradient(a, 0.001, axis=0)
+        rates = np.array([bound_law.rate_at(float(x), 0.0) for x in np.hypot(a[:, 0], a[:, 1])])
+>       assert (np.hypot(jerk[:, 0], jerk[:, 1]) / rates).max() <= 1.0
+E       AssertionError: assert np.float64(1.257253840454407) <= 1.0
+E        +  where np.float64(1.257253840454407) = <built-in method max of numpy.ndarray object at 0x7fcfbfb54930>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7fcfbfb54930> = (array([0.41426215, 0.82742168, 1.65210037, ..., 1.65209916, 0.82742108,\n       0.41426184], shape=(24001,)) / array([7974.9347132 , 7974.93430963, 7974.93310106, ..., 7974.93310106,\n       7974.93430963, 7974.9347132 ], shape=(24001,))).max
+E        +      where array([0.41426215, 0.82742168, 1.65210037, ..., 1.65209916, 0.82742108,\n       0.41426184], shape=(24001,)) = <ufunc 'hypot'>(array([-0.06971544, -0.13582627, -0.26265501, ..., -1.44901055,\n       -0.72778186, -0.36519853], shape=(24001,)), array([-0.40835387, -0.8161972 , -1.63108797, ...,  0.79359944,\n        0.39364859,  0.19555795], shape=(24001,)))
+E        +        where <ufunc 'hypot'> = np.hypot
+
+tests/test_balance_reference.py:454: AssertionError
+___ test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F11] ___
+
+name = 'F11', bound_law = <control.balancer.Balancer object at 0x7fcfc8158050>
+
+    @pytest.mark.parametrize("name", [f"F{n}" for n in range(1, 18)])
+    def test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound(name, bound_law):
+        """Every level of F, seed 0 (the levels turn about the centre: their rates do not depend on the seed): the jerk the way led asks, over the whole
+        time — grows, changes, stops, kicks and shrink included — stays within the bound at the tilt there; where the way is an average, no point of it
+        is further than the largest distance a followed path may be off the path asked."""
+        p = program(name, 0).path
+        assert p is not None and bound_law.limits is not None
+        bound_law.set_path(p, 0.0)
+        way = bound_law.way
+        assert way is not None and bound_law.path is p and np.array_equal(bound_law.goal(5.0), p.at(5.0)[0])
+        t = np.arange(0.0, p.duration + 0.001, 0.001)
+        r, _, a = way.at(t)
+        jerk = np.gradient(a, 0.001, axis=0)
+        rates = np.array([bound_law.rate_at(float(x), 0.0) for x in np.hypot(a[:, 0], a[:, 1])])
+>       assert (np.hypot(jerk[:, 0], jerk[:, 1]) / rates).max() <= 1.0
+E       AssertionError: assert np.float64(1.927024865093172) <= 1.0
+E        +  where np.float64(1.927024865093172) = <built-in method max of numpy.ndarray object at 0x7fcfbfb554d0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7fcfbfb554d0> = (array([0.41426241, 0.82742155, 1.65209493, ..., 1.65209349, 0.82742083,\n       0.41426205], shape=(24001,)) / array([7974.9347132 , 7974.93430963, 7974.93310106, ..., 7974.93310106,\n       7974.93430963, 7974.9347132 ], shape=(24001,))).max
+E        +      where array([0.41426241, 0.82742155, 1.65209493, ..., 1.65209349, 0.82742083,\n       0.41426205], shape=(24001,)) = <ufunc 'hypot'>(array([0.39110563, 0.78211739, 1.56397767, ..., 1.26739773, 0.63242816,\n       0.31570098], shape=(24001,)), array([-0.13656404, -0.27003483, -0.5323453 , ...,  1.05977163,\n        0.53353524,  0.2682274 ], shape=(24001,)))
+E        +        where <ufunc 'hypot'> = np.hypot
+
+tests/test_balance_reference.py:454: AssertionError
+___ test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F16] ___
+
+name = 'F16', bound_law = <control.balancer.Balancer object at 0x7fcfc8158050>
+
+    @pytest.mark.parametrize("name", [f"F{n}" for n in range(1, 18)])
+    def test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound(name, bound_law):
+        """Every level of F, seed 0 (the levels turn about the centre: their rates do not depend on the seed): the jerk the way led asks, over the whole
+        time — grows, changes, stops, kicks and shrink included — stays within the bound at the tilt there; where the way is an average, no point of it
+        is further than the largest distance a followed path may be off the path asked."""
+        p = program(name, 0).path
+        assert p is not None and bound_law.limits is not None
+        bound_law.set_path(p, 0.0)
+        way = bound_law.way
+        assert way is not None and bound_law.path is p and np.array_equal(bound_law.goal(5.0), p.at(5.0)[0])
+        t = np.arange(0.0, p.duration + 0.001, 0.001)
+        r, _, a = way.at(t)
+        jerk = np.gradient(a, 0.001, axis=0)
+        rates = np.array([bound_law.rate_at(float(x), 0.0) for x in np.hypot(a[:, 0], a[:, 1])])
+>       assert (np.hypot(jerk[:, 0], jerk[:, 1]) / rates).max() <= 1.0
+E       AssertionError: assert np.float64(1.2316158891746944) <= 1.0
+E        +  where np.float64(1.2316158891746944) = <built-in method max of numpy.ndarray object at 0x7fcfbfb55dd0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7fcfbfb55dd0> = (array([0.03238587, 0.06472902, 0.1293538 , ..., 0.1293538 , 0.06472902,\n       0.03238587], shape=(24001,)) / array([7974.9347132 , 7974.93468165, 7974.93458708, ..., 7974.93458708,\n       7974.93468165, 7974.9347132 ], shape=(24001,))).max
+E        +      where array([0.03238587, 0.06472902, 0.1293538 , ..., 0.1293538 , 0.06472902,\n       0.03238587], shape=(24001,)) = <ufunc 'hypot'>(array([ 0.02843773,  0.05705283,  0.11454295, ..., -0.11169768,\n       -0.05617677, -0.02821858], shape=(24001,)), array([-0.01549645, -0.03057484, -0.06010257, ...,  0.06523829,\n        0.03215613,  0.01589202], shape=(24001,)))
+E        +        where <ufunc 'hypot'> = np.hypot
+
+tests/test_balance_reference.py:454: AssertionError
+___ test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F17] ___
+
+name = 'F17', bound_law = <control.balancer.Balancer object at 0x7fcfc8158050>
+
+    @pytest.mark.parametrize("name", [f"F{n}" for n in range(1, 18)])
+    def test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound(name, bound_law):
+        """Every level of F, seed 0 (the levels turn about the centre: their rates do not depend on the seed): the jerk the way led asks, over the whole
+        time — grows, changes, stops, kicks and shrink included — stays within the bound at the tilt there; where the way is an average, no point of it
+        is further than the largest distance a followed path may be off the path asked."""
+        p = program(name, 0).path
+        assert p is not None and bound_law.limits is not None
+        bound_law.set_path(p, 0.0)
+        way = bound_law.way
+        assert way is not None and bound_law.path is p and np.array_equal(bound_law.goal(5.0), p.at(5.0)[0])
+        t = np.arange(0.0, p.duration + 0.001, 0.001)
+        r, _, a = way.at(t)
+        jerk = np.gradient(a, 0.001, axis=0)
+        rates = np.array([bound_law.rate_at(float(x), 0.0) for x in np.hypot(a[:, 0], a[:, 1])])
+>       assert (np.hypot(jerk[:, 0], jerk[:, 1]) / rates).max() <= 1.0
+E       AssertionError: assert np.float64(1.8775524731818478) <= 1.0
+E        +  where np.float64(1.8775524731818478) = <built-in method max of numpy.ndarray object at 0x7fcfbfb56c70>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7fcfbfb56c70> = (array([0.03238591, 0.06472922, 0.12935506, ..., 0.12935506, 0.06472922,\n       0.03238591], shape=(24001,)) / array([7974.9347132 , 7974.93468165, 7974.93458708, ..., 7974.93458708,\n       7974.93468165, 7974.9347132 ], shape=(24001,))).max
+E        +      where array([0.03238591, 0.06472922, 0.12935506, ..., 0.12935506, 0.06472922,\n       0.03238591], shape=(24001,)) = <ufunc 'hypot'>(array([-0.01433755, -0.02820507, -0.05523285, ...,  0.12290747,\n        0.06169575,  0.03094326], shape=(24001,)), array([-0.02903932, -0.05826102, -0.11697035, ..., -0.0403297 ,\n       -0.01958332, -0.00955832], shape=(24001,)))
+E        +        where <ufunc 'hypot'> = np.hypot
+
+tests/test_balance_reference.py:454: AssertionError
+____________________ test_the_judge_reads_the_path_as_asked ____________________
+
+bound_law = <control.balancer.Balancer object at 0x7fcfc8158050>
+
+    def test_the_judge_reads_the_path_as_asked(bound_law):
+        """A ball exactly on the way led (the average) is off the path asked by just the average's distance: the judge scores the asked path, not the
+        way led, and a ball on the asked path scores nothing off it."""
+        p = program("F11", 0).path
+        assert p is not None
+        bound_law.set_path(p, 0.0)
+        way = bound_law.way
+>       assert way is not None and way is not p
+E       assert (Path(terms=((1, 75.4356, -26.636),), lap=3.0, ramp=3.0, duration=24.0, changes=(Change(at=5.0, over=0.8, terms=((-1, -...s=((-1, 75.4355, -26.636),), lap=3.0), Change(at=17.0, over=0.8, terms=((1, -60.7852, -52.0111),), lap=3.0)), kicks=()) is not None and Path(terms=((1, 75.4356, -26.636),), lap=3.0, ramp=3.0, duration=24.0, changes=(Change(at=5.0, over=0.8, terms=((-1, -...s=((-1, 75.4355, -26.636),), lap=3.0), Change(at=17.0, over=0.8, terms=((1, -60.7852, -52.0111),), lap=3.0)), kicks=()) is not Path(terms=((1, 75.4356, -26.636),), lap=3.0, ramp=3.0, duration=24.0, changes=(Change(at=5.0, over=0.8, terms=((-1, -...s=((-1, 75.4355, -26.636),), lap=3.0), Change(at=17.0, over=0.8, terms=((1, -60.7852, -52.0111),), lap=3.0)), kicks=()))
+
+tests/test_balance_reference.py:466: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F9]
+FAILED tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F10]
+FAILED tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F11]
+FAILED tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F16]
+FAILED tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F17]
+FAILED tests/test_balance_reference.py::test_the_judge_reads_the_path_as_asked
+6 failed, 81 passed in 17.05s
