@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_the_level_motion_opens_its_own_recording_over_the_automatic_one _____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f77063c0c30>
+
+    def test_the_level_motion_opens_its_own_recording_over_the_automatic_one(monkeypatch):
+        """The automatic session recording (the real machine's default) gives the tap to the motion's own recording."""
+        w = World(monkeypatch, looks=(trusted,), pose=HOME)
+        auto = SimpleNamespace(name="auto-1", meta={"auto": True})
+        w.live.recs.session_rec = auto
+        _loaded, rec, srec = w.job._level_setup(None)
+>       assert rec is not None and rec.name != auto.name and srec is auto
+E       assert (None is not None)
+
+tests/test_recalibrate.py:406: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_the_level_motion_opens_its_own_recording_over_the_automatic_one
+1 failed, 68 deselected in 1.41s
