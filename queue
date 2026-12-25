@@ -839,3 +839,6 @@ er2071h5r cmd end-rest er2071h5r uv run python -m evals.balltests H5 --seeds 0-2
 er2071h6t cmd end-rest er2071h6t uv run python -m evals.balltests H6 --seeds 0-29 --truth tennis -j 4
 er2071h6r cmd end-rest er2071h6r uv run python -m evals.balltests H6 --seeds 0-29 --truth rand -j 4
 er2071mg1t cmd main er2071mg1t uv run python -m evals.balltests G1 --seeds 0-29 --truth tennis -j 4
+er2071mg1r cmd main er2071mg1r uv run python -m evals.balltests G1 --seeds 0-29 --truth rand -j 4
+er2071mg2t cmd main er2071mg2t uv run python -m evals.balltests G2 --seeds 0-29 --truth tennis -j 4
+er2071mg2r cmd main er2071mg2r uv run python -m evals.balltests G2 --seeds 0-29 --truth rand -j 4
