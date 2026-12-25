@@ -69,7 +69,7 @@ def reduced_rig(rig: dict) -> dict:
 def leg_reads(run: RunLog, leg: int, window: tuple[float, float], base: float) -> list:
     """(arrival, read time, crank angle) of the leg's reads that arrived inside `window`, as the engine takes them in: the angle is the host's."""
     trim = np.zeros(6) if run.trim is None else np.asarray(run.trim, float)
-    keep = rd.fresh(run.stamp[:, leg], run.tol)
+    keep = rd.fresh(run.stamp[:, leg])
     arrive, t_read, q = run.tick_t[keep], run.read_t[keep, leg], run.read_q[keep, leg] + trim[leg]
     sel = (arrive >= window[0] - 0.2) & (arrive < window[1])
     return [[a, b, c] for a, b, c in zip(us(arrive[sel] - base), us(t_read[sel] - base), us(q[sel]), strict=True)]
