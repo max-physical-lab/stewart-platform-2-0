@@ -1,0 +1,31 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+inputs 1456
+steps, nothing changed: accepted 2916
+('lifted', 'executed') 11664
+('lifted', 'stale', 'refused by the board') 5832
+('lifted', 'stale', 'refused by the hub') 5832
+('silent', 'executed') 5832
+('silent', 'stale', 'accepted') 5832
+('state', 'executed') 29148
+('state', 'stale', 'refused by the board') 5820
+('state', 'stale', 'refused by the hub') 17880
+('state', 'still offered', 'accepted') 2916
+('state', 'still offered', 'board:supply') 2532
+-- stale steps, by what changed
+lifted  off                          {'board:angle known': 2916}
+lifted  fault                        {'board:angle known': 2916}
+lifted  stopped                      {'hub:state_not_allowed': 2916}
+lifted  on                           {'hub:state_not_allowed': 2916}
+silent  this leg                     {'accepted': 2916}
+silent  every leg                    {'accepted': 2916}
+state   booting                      {'hub:state_not_allowed': 2916}
+state   enabling                     {'hub:state_not_allowed': 2916}
+state   on                           {'hub:state_not_allowed': 2916}
+state   stopped                      {'hub:state_not_allowed': 2916}
+state   clearing                     {'hub:state_not_allowed': 2916}
+state   the leg's drive came on      {'board:not disabled': 2916}
+state   link lost                    {'hub:link_down': 2916}
+state   the leg reads, others wait   {'board:angle known': 2904}
+state   supply off                   {'hub:supply_off': 384}
+STALE ACCEPTED 5832
+rc 1
