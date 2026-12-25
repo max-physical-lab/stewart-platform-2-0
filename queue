@@ -754,6 +754,7 @@ pb-H6-tennis cmd cloud/push-before pb-H6-tennis export SP2_NO_JOBDESK='cloud ses
 lp-a cmd lint-prof lp-a sh lintprof.sh cold1 pyc1 again
 lp-b cmd lint-prof lp-b sh lintprof.sh pyc2 again cold2
 mf-mut1 cmd mac-free-proof mf-mut1 uv run --frozen python mut8.py
+ct-hunt21 cmd chain-turn-search ct-hunt21 sh review/cbm/cbm.sh here hunt chain 230 21
 ct-mut1 cmd chain-turn-search ct-mut1 env SP2_NO_JOBDESK=cloud python3 -I review/chain_mutants.py 1/2
 ct-mut0 cmd chain-turn-search ct-mut0 env SP2_NO_JOBDESK=cloud python3 -I review/chain_mutants.py 0/2
 ct-lint cmd chain-turn ct-lint env SP2_LINT_KEEP_GOING=1 npm run lint
