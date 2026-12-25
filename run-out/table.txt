@@ -1,0 +1,4 @@
+test_handler_registry rc=0 11 passed in 1.02s
+test_balance_stamp rc=0 2 passed in 3.66s
+test_balance_envelope rc=0 5 passed in 18.55s
+test_balance_target rc=0 9 passed in 94.54s (0:01:34)
