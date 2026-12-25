@@ -20,11 +20,14 @@ class Progress:
         self.duration = duration
         self.prog = 0.0
         self.last = None
+        self.stood = 0.0  # s the clock stood still in all: the run is this far behind the time since its start
 
     def advance(self, now: float) -> float:
-        # At most one target's life per pose sent (#1998): time the host spent waiting for the daemon is not streamed, and the daemon
-        # braked the plate in it, so the run goes on from where it stopped instead of cutting to a later point of the path.
-        dt = 0.0 if self.last is None else min(max(0.0, now - self.last), POSE_TTL_S)
+        # At most one target's life per pose sent: past it the daemon has braked the plate, and the run goes on from where it stopped instead of
+        # cutting straight to a later point of the path (#1998).
+        gap = 0.0 if self.last is None else max(0.0, now - self.last)
+        dt = min(gap, POSE_TTL_S)
+        self.stood += gap - dt
         self.last = now
         self.prog = min(self.duration, self.prog + dt)
         return self.prog
@@ -105,10 +108,12 @@ class ScriptRun:
         return self.progress.prog >= self.progress.duration
 
     def outcome(self) -> str:
-        """How a run that reached its end is recorded: `done`, or that the machine left the path it was given, by how much and when."""
+        """How a run that reached its end is recorded: `done`; that the machine left the path it was given, by how much and when; or that the run stood
+        still, so its recording's windows, cut from its start (`script_t0`), are late by that much at its end."""
         f = self.followed
         if f.since is None:
-            return "done"
+            stood = self.progress.stood
+            return "done" if stood <= POSE_TTL_S else f"stood still for {stood:.2f} s in all"
         when = f"{f.since:.1f} s in" if f.since >= 0 else "on the way home"
         return f"off its path by {f.worst:.1f} mm, first {when}"
 

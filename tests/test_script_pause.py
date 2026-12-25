@@ -86,3 +86,16 @@ def test_a_run_whose_command_froze_or_ended_elsewhere_is_not_done():
     assert played(lambda t, asks: np.full(6, np.nan)).outcome() != "done"
     tilted = np.array([0, 0, 0, 1.0, 0, 0])  # (deg: a tilt alone, 150 mm * 1 deg = 2.6 mm at the rim)
     assert played(lambda t, asks: asks[-1] + tilted).outcome().startswith("off its path by 2.6 mm")
+
+
+@pytest.mark.parametrize(("gap", "outcome"), [(0.09, "done"), (0.9, "stood still for 0.85 s in all")])
+def test_a_run_whose_host_waited_goes_on_from_where_it_stood_and_says_so(gap, outcome):
+    """The recording's windows are cut from the run's start: a run late against them is not `done` (host/calrun/calmarks.py collects no such one)."""
+    run, host = ScriptRun("sway", AtHome(np.zeros(6)), 0.0), SimpleNamespace(setpoint=np.zeros(6))
+    t = 0.0
+    while not run.over(t):
+        t += gap if t == 0.0 else 0.005
+        before = run.elapsed(t)
+        host.setpoint = run.pose(t, host)
+        assert run.elapsed(t) - before <= 0.05 + 1e-9
+    assert run.outcome() == outcome
