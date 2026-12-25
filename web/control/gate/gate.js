@@ -23,8 +23,6 @@
 // - an unknown `power` need locks (fail closed).
 // - not verb rows, so not gated here: the playground's
 //   loads (the world's own controls); a card's own switches (a toggle, its state is the host's frame) bind only where they send a verb.
-// - calrun.vision.follow is locked by the pause and the lease (the emulator's admit refuses it while paused), not by the power: the host
-//   stops an on machine itself (visionzero), so its row says power any.
 import { gate as modeReadiness } from '../modebar.js';
 import { BOOTING, CLEARING, ENABLING, FAULT, needKnown, needMet, OFF, stateValue, STOPPED_STATE, UNKNOWN } from './powerstate.js';
 

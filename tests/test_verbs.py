@@ -281,7 +281,7 @@ def test_real_dispatch_has_no_shadowed_branch():
     from host.contract import verbs
 
     assert not hasattr(realcmd, "calrun")
-    for action in ("current", "restore", "vision.apply", "vision.follow"):
+    for action in ("current", "restore", "vision.apply"):
         name = f"calrun.{action}"
         got = verbs.handler_for(realcmd.REAL_HANDLERS, {"type": "calrun", "action": action})
         assert got is calhandlers.REAL[name], name
