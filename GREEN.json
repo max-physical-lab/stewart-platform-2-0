@@ -1,0 +1,685 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-1191d8",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798234983,
+ "parts": [
+  {
+   "all": "c52bacae6bacc9ba",
+   "file": "tests/test_vision_sensor.py",
+   "peak": 475,
+   "rc": 0,
+   "red": [],
+   "s": 21.2,
+   "shared": {
+    "clip": 0.91,
+    "rig_json": 0.2
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_vision_sensor.py::test_a_ball_is_told_only_once_it_has_been_there_frames_in_a_row[script0-told0]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_ball_is_told_only_once_it_has_been_there_frames_in_a_row[script1-told1]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_ball_is_told_only_once_it_has_been_there_frames_in_a_row[script2-told2]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_ball_is_told_only_once_it_has_been_there_frames_in_a_row[script3-told3]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_camera_gap_does_not_carry_the_ball_s_size_on_without_bound": [
+     0.01,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_dead_camera_is_an_error_not_a_ball_never_seen": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_fast_ball_is_read_in_the_middle_of_its_smear_once_its_speed_is_known": [
+     16.74,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_frame_without_a_ball_is_a_frame_without_a_pixel": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_host_clock_that_starts_over_is_followed_not_kept_on_the_old_anchor": [
+     0.01,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_host_that_stops_polling_loses_the_oldest_frames_and_counts_them": [
+     0.02,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_paused_host_clock_costs_the_latency_nothing_when_it_runs_again": [
+     0.02,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[0.0-0.065]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[0.0-0.19]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[0.0-0.1]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[0.0-0.4]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[0.0-0.846]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[160.0-0.065]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[160.0-0.19]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[160.0-0.1]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[160.0-0.4]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[160.0-0.846]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[320.0-0.065]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[320.0-0.19]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[320.0-0.1]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[320.0-0.4]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[320.0-0.846]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[40.0-0.065]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[40.0-0.19]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[40.0-0.1]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[40.0-0.4]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[40.0-0.846]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[80.0-0.065]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[80.0-0.19]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[80.0-0.1]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[80.0-0.4]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_rolling_ball_is_told_however_long_a_search_takes[80.0-0.846]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_second_outline_no_ball_could_have_reached_or_of_another_size_gives_no_line": [
+     0.01,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_slow_frame_does_not_lose_the_ball[gaps0-script0-searched0-told0]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_slow_frame_does_not_lose_the_ball[gaps1-script1-searched1-told1]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_slow_frame_does_not_lose_the_ball[gaps2-script2-searched2-told2]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_slow_frame_does_not_lose_the_ball[gaps3-script3-searched3-told3]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_slow_frame_does_not_lose_the_ball[gaps4-script4-searched4-told4]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_spot_is_forgotten_at_exactly_its_gone_th_look_without_an_outline": [
+     0.05,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_spot_pushed_out_takes_its_miss_count_with_it": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_spot_the_host_names_is_left_out_and_forgotten_once_its_outline_is_gone[Gone-False]": [
+     0.01,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_spot_the_host_names_is_left_out_and_forgotten_once_its_outline_is_gone[Lamp-True]": [
+     0.01,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_a_video_paced_by_a_clock_that_starts_over_does_not_wait_for_it_to_come_back": [
+     0.12,
+     "rig_json",
+     "clip"
+    ],
+    "tests/test_vision_sensor.py::test_all_that_is_counted_of_a_frame_is_written_at_once": [
+     0.19,
+     "rig_json",
+     "clip"
+    ],
+    "tests/test_vision_sensor.py::test_idle_until_says_nothing_is_due_on_the_plants_clock": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_outlines_on_no_line_are_never_a_ball_however_slow_the_frames[0.008333333333333333]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_outlines_on_no_line_are_never_a_ball_however_slow_the_frames[0.1]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_outlines_on_no_line_are_never_a_ball_however_slow_the_frames[0.4]": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_replay_gives_frames_with_the_documented_fields_and_units": [
+     0.12,
+     "rig_json",
+     "clip"
+    ],
+    "tests/test_vision_sensor.py::test_replay_is_deterministic": [
+     0.25,
+     "rig_json",
+     "clip"
+    ],
+    "tests/test_vision_sensor.py::test_stamp_lag_moves_the_exposure_not_the_arrival": [
+     0.04,
+     "rig_json",
+     "clip"
+    ],
+    "tests/test_vision_sensor.py::test_the_camera_option_is_validated_at_start_up": [
+     0.0
+    ],
+    "tests/test_vision_sensor.py::test_the_report_can_be_read_while_the_thread_runs": [
+     0.6,
+     "rig_json"
+    ],
+    "tests/test_vision_sensor.py::test_threads_do_not_outlive_their_sensor": [
+     0.1,
+     "rig_json",
+     "clip"
+    ]
+   }
+  },
+  {
+   "all": "5c757e57270b59e0",
+   "file": "tests/test_multirate.py",
+   "peak": 443,
+   "rc": 0,
+   "red": [],
+   "s": 28.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_multirate.py::test_a_ball_that_is_set_rolling_very_slowly_is_not_held": [
+     11.0
+    ],
+    "tests/test_multirate.py::test_a_command_after_a_rest_moves_at_once_as_a_machine_that_never_rested_does": [
+     2.51
+    ],
+    "tests/test_multirate.py::test_at_rest_the_steps_are_left_out_and_nothing_moves_for_it": [
+     4.48
+    ],
+    "tests/test_multirate.py::test_macro_one_and_an_all_fine_macro_are_the_single_rate_plant": [
+     1.9
+    ],
+    "tests/test_multirate.py::test_snapshot_and_restore": [
+     0.41
+    ],
+    "tests/test_multirate.py::test_the_resting_ball_and_a_drop": [
+     3.82
+    ],
+    "tests/test_multirate.py::test_the_trajectory_does_not_depend_on_the_calls_or_the_reads": [
+     1.27
+    ],
+    "tests/test_multirate.py::test_within_a_macro": [
+     1.56
+    ]
+   }
+  },
+  {
+   "all": "79a5302de7424fd0",
+   "file": "tests/test_delivery_version.py",
+   "peak": 571,
+   "rc": 0,
+   "red": [],
+   "s": 15.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_delivery_version.py::test_the_closure_holds_the_measuring_machine": [
+     0.05
+    ],
+    "tests/test_delivery_version.py::test_the_delivery_measurement_is_versioned_with_what_it_reads": [
+     13.56
+    ]
+   }
+  },
+  {
+   "all": "6f5187f88fa791b7",
+   "file": "tests/test_sim_help.py",
+   "peak": 359,
+   "rc": 0,
+   "red": [],
+   "s": 8.5,
+   "shared": {
+    "world": 3.92
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_help.py::test_a_drop_needs_only_what_differs_from_its_defaults": [
+     0.05,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[drop-fields2-unknown aim]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[drop-fields3-given alone]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[drop-fields4-given alone]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[flick-fields6-takes no keys]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[place-fields0-unknown height]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[place-fields1-off the plate]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[remove-fields5-takes no keys]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_every_sim_verb_has_a_help_that_names_its_fields": [
+     0.02
+    ],
+    "tests/test_sim_help.py::test_place_sets_the_ball_at_rest_where_asked_and_it_stays_there": [
+     1.96,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_the_command_lines_help_says_it": [
+     0.07
+    ]
+   }
+  },
+  {
+   "all": "5a6c5b2a688c69ae",
+   "file": "tests/test_modegate_reads.py",
+   "peak": 318,
+   "rc": 0,
+   "red": [],
+   "s": 2.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_modegate_reads.py::test_a_corrupt_calibration_is_refused_with_its_read_error_and_not_as_power_off": [
+     0.53
+    ],
+    "tests/test_modegate_reads.py::test_a_dead_camera_refuses_balance_with_its_reason": [
+     0.0
+    ],
+    "tests/test_modegate_reads.py::test_a_running_script_and_proven_whole_turns_are_read_off_the_session": [
+     0.0
+    ],
+    "tests/test_modegate_reads.py::test_the_calibration_is_read_once_per_change_of_its_file": [
+     0.0
+    ],
+    "tests/test_modegate_reads.py::test_with_the_link_down_the_supply_switch_is_not_known": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "1239c398df105ab6",
+   "file": "tests/test_zerofix.py",
+   "peak": 494,
+   "rc": 0,
+   "red": [],
+   "s": 5.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zerofix.py::test_setup_error_reaps_the_emulator": [
+     2.23
+    ],
+    "tests/test_zerofix.py::test_setup_failure_closes_session_and_propagates[boot]": [
+     0.0
+    ],
+    "tests/test_zerofix.py::test_setup_failure_closes_session_and_propagates[read]": [
+     0.0
+    ],
+    "tests/test_zerofix.py::test_setup_failure_closes_session_and_propagates[rezero]": [
+     0.0
+    ],
+    "tests/test_zerofix.py::test_setup_failure_closes_session_and_propagates[seed]": [
+     0.0
+    ],
+    "tests/test_zerofix.py::test_success_transfers_session_to_caller": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "983520868a5c25ae",
+   "file": "tests/test_emu_child_imports.py",
+   "peak": 412,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.35
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_child_imports.py::test_the_emulator_child_loads_no_space_module": [
+     0.86,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "1f0bd2ff81908375",
+   "file": "tests/test_session_calib_one_store.py",
+   "peak": 310,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_calib_one_store.py::test_the_link_log_names_each_rev_the_session_takes": [
+     0.05
+    ],
+    "tests/test_session_calib_one_store.py::test_the_sessions_calibration_is_the_machines": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "d43bc5d0ff239b11",
+   "file": "tests/test_rezero_reconcile.py",
+   "peak": 266,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rezero_reconcile.py::test_a_camera_operation_reconciles_trusted": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_a_failed_undo_holds_enable_and_keeps_the_pending": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_a_second_round_updates_the_same_pending": [
+     0.06
+    ],
+    "tests/test_rezero_reconcile.py::test_another_config_is_the_file_authoritative": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_hold_enable_refuses_enable": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_reconcile_waits_for_a_valid_status_then_holds": [
+     0.06
+    ],
+    "tests/test_rezero_reconcile.py::test_the_file_crc_means_the_origin_never_landed": [
+     0.02
+    ],
+    "tests/test_rezero_reconcile.py::test_the_new_crc_with_the_wanted_reads_is_committed": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_the_new_crc_with_wrong_reads_is_undone_on_the_g474": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_the_undo_ends_the_turns_proven_state_before_the_zero_write_back": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "af28b1c870dce7e1",
+   "file": "tests/test_balance_fidelity.py",
+   "peak": 275,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_fidelity.py::test_crossings_of_a_bounce": [
+     0.07
+    ],
+    "tests/test_balance_fidelity.py::test_crossings_without_a_full_contact_raises_instead_of_none[gap0-never touched]": [
+     0.0
+    ],
+    "tests/test_balance_fidelity.py::test_crossings_without_a_full_contact_raises_instead_of_none[gap1-had not ended]": [
+     0.06
+    ]
+   }
+  },
+  {
+   "all": "c93dd2f0f89be6d5",
+   "file": "tests/test_emu_usb_ring.py",
+   "peak": 235,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_usb_ring.py::test_a_busy_endpoint_holds_one_status_and_takes_every_reply": [
+     0.03
+    ],
+    "tests/test_emu_usb_ring.py::test_a_reply_the_ring_cannot_hold_is_the_firmwares_counted_loss": [
+     0.0
+    ],
+    "tests/test_emu_usb_ring.py::test_before_a_host_has_written_the_pty_gets_whole_frames_or_none": [
+     0.05
+    ]
+   }
+  },
+  {
+   "all": "c6853a322fffef2b",
+   "file": "tests/control_host_restart.test.mjs",
+   "peak": 90,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_host_restart.test.mjs::1 a host restart: the old holder is forgotten at the line going away; no claim is sent before the new hello": [
+     0.02
+    ],
+    "tests/control_host_restart.test.mjs::2 the power card: a host restart clears the state the old session showed until the new host's frame says it": [
+     0.03
+    ],
+    "tests/control_host_restart.test.mjs::3 the Script card: a refusal of the old session is forgotten at the restart": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "751eea073f4f3ee9",
+   "file": "tests/desk_saved.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/desk_saved.test.mjs::1 a window the user moved is written under its key and reads back through loadPlan": [
+     0
+    ],
+    "tests/desk_saved.test.mjs::2 a window that is already the user's keeps its anchor when another one moves": [
+     0
+    ],
+    "tests/desk_saved.test.mjs::3 a window that is gone is forgotten; none left is the plan's again (null, the key cleared)": [
+     0
+    ],
+    "tests/desk_saved.test.mjs::4 loadPlan checks what it reads: an entry without an anchor or a size is dropped": [
+     0
+    ],
+    "tests/desk_saved.test.mjs::5 shrinkable: a window the user sized is not stepped down; an unsaved one is": [
+     0
+    ],
+    "tests/desk_saved.test.mjs::6 floor: the smallest size the desk fits a window to is never the folded c": [
+     0
+    ],
+    "tests/desk_saved.test.mjs::7 resolve: a clear that moves a window places it and saves the layout": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "2f3466cf48307eb7",
+   "file": "tests/materials.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "skipped": [],
+   "tests": {
+    "tests/materials.test.mjs::1 part names map to their material category": [
+     0
+    ],
+    "tests/materials.test.mjs::2 lookOf: a category replaces the finish values, a miss keeps them": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b66ae8309c6df528",
+   "file": "tests/test_wiring_emu.py",
+   "peak": 1213,
+   "rc": 0,
+   "red": [],
+   "s": 58.5,
+   "shared": {
+    "runner": 0.38,
+    "sess": 10.58
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_wiring_emu.py::test_a_healthy_emulated_wiring_passes_over_the_link": [
+     1.56,
+     "sess",
+     "runner"
+    ],
+    "tests/test_wiring_emu.py::test_a_muted_drives_read_time_stands_still_while_its_angle_is_still_valid": [
+     9.66,
+     "runner"
+    ],
+    "tests/test_wiring_emu.py::test_a_silent_bus_on_the_emulator_is_one_line_about_its_cable": [
+     1.53,
+     "sess",
+     "runner"
+    ],
+    "tests/test_wiring_emu.py::test_a_silent_drive_on_the_emulator_is_named_by_id_leg_and_bus": [
+     1.64,
+     "sess",
+     "runner"
+    ],
+    "tests/test_wiring_emu.py::test_a_swap_of_two_ids_on_the_emulator_fails_their_last_rest_lines": [
+     29.19,
+     "runner"
+    ],
+    "tests/test_wiring_emu.py::test_the_error_counters_of_the_emulator_reach_the_bus_line": [
+     1.35,
+     "sess",
+     "runner"
+    ]
+   }
+  },
+  {
+   "all": "a02e5997d3bb0102",
+   "file": "tests/test_motor_supply_emu.py",
+   "part": true,
+   "peak": 640,
+   "rc": 0,
+   "red": [],
+   "s": 61.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_motor_supply_emu.py::test_a_drive_with_no_supply_takes_no_enable_zero_or_hold_and_the_power_up_gap_is_the_benchs": [
+     10.54
+    ],
+    "tests/test_motor_supply_emu.py::test_an_off_after_a_drive_said_enabled_and_before_its_power_up_ended_is_recovered_by_the_next_on": [
+     16.69
+    ],
+    "tests/test_motor_supply_emu.py::test_an_off_in_the_middle_of_the_power_up_ends_it": [
+     15.97
+    ],
+    "tests/test_motor_supply_emu.py::test_power_motor_on_makes_a_waiting_session_drivable_and_the_host_sends_no_power_command": [
+     15.35
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
