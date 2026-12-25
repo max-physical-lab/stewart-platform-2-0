@@ -239,11 +239,8 @@ def _needs_saved_frames(rel: str, tree: ast.Module) -> bool:
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
     said = [k.value for n in calls for k in n.keywords if k.arg == "premise"]
     said += [n for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
-    return any(
-        "kept outside the repo" in ast.unparse(v).lower()
-        or "sp2-state/fixtures" in (v.value if isinstance(v, ast.Constant) else ast.unparse(v))
-        for v in said
-    )
+    texts = [ast.unparse(v) for v in said]
+    return any("kept outside the repo" in t.lower() or "sp2-state/fixtures" in t for t in texts)
 
 
 def test_every_test_file_that_needs_saved_frames_runs_on_a_mac():

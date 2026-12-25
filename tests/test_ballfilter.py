@@ -271,7 +271,8 @@ def test_what_a_hand_holds_is_not_pulled_there():
         b.run(0.5, lambda t: np.array([-1500.0, 300.0]), lambda s: pulls.append(np.hypot(*(s["pull"] - s["level"]))))
     s = b.kf.state()
     assert max(pulls) <= PULL_SD * KFSpec().uneven + 1e-6 and s["lies"] and np.hypot(*s["pull"]) < 300.0, s
-    assert not b.kf.x[10:].any(), b.kf.x[10:]  # (#2086: the hand also forgets the slope of the place it learned)
+    x = b.kf.x
+    assert x is not None and not x[10:].any(), x  # (#2086: the hand also forgets the slope of the place it learned)
 
 
 def test_the_drag_is_open_again_after_a_hand():
