@@ -1,0 +1,110 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tests/test_rezero_handshake.py:73:45: B023 Function definition does not bind loop variable `m`
+Found 1 error.
+lint: ruff FAILED (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+   --> host/calrun/rezero.py:250:12
+    |
+249 |         m.origin(floor0, origin=rolling)
+    -     except LinkError as e:  # the rollback's answer was lost: the G474 may hold floor0 or the new frame; the journal stays open
+250 +     except (
+251 +         LinkError
+252 +     ) as e:  # the rollback's answer was lost: the G474 may hold floor0 or the new frame; the journal stays open
+253 |         _hold(m, store, op_id, f"rollback outcome unknown ({type(e).__name__}: {e})", ACTOR, origin)
+--------------------------------------------------------------------------------
+541 |         raise
+    -     except LinkError as e:  # no answer: the G474 may hold the new frame; the journal stays open for reconcile, as after a crash here
+542 +     except (
+543 +         LinkError
+544 +     ) as e:  # no answer: the G474 may hold the new frame; the journal stays open for reconcile, as after a crash here
+545 |         op.unknown = f"origin outcome unknown ({type(e).__name__}: {e})"
+    |
+
+unformatted: File would be reformatted
+   --> tests/test_rezero.py:245:80
+    |
+244 | @pytest.mark.parametrize("took", [True, False])
+    - def test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile(
+    -     s, tmp_path, monkeypatch, took
+    - ):
+245 + def test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile(s, tmp_path, monkeypatch, took):
+246 |     """The ORIGIN's answer never comes (took: the board carried it out, its answer was lost on the way back; not took: it never
+--------------------------------------------------------------------------------
+276 |         pend = doc["pending"]
+    -         new_crc = replace(
+    -             file_calib, turns=tuple(pend["new"]["turns"]), zero=tuple(pend["new"]["zero"])
+    -         ).config().crc
+277 +         new_crc = replace(file_calib, turns=tuple(pend["new"]["turns"]), zero=tuple(pend["new"]["zero"])).config().crc
+278 |         deadline = time.monotonic() + 3.0
+    |
+
+2 files would be reformatted, 1587 files already formatted
+lint: ruff-format FAILED (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (10 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (4 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: depcruise ok (3 s)
+lint: depcruise-agent ok (1 s)
+lint: strict-js ok (6 s)
+lint: tsc ok (6 s)
+lint: knip ok (3 s)
+lint: eslint ok (3 s)
+lint: lizard ok (2 s)
+Diff in /home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon/src/serial_handshake/connect.rs:224:
+                     }
+                     if heard && let Some(state) = after {
+                         seq = seq.wrapping_add(1);
+[31m-                        put(&status(seq, if stops.load(Ordering::Relaxed) > 0 {
+[m[31m-                            BoardState::Stopped
+[m[31m-                        } else {
+[m[31m-                            state
+[m[31m-                        }));
+[m[32m+                        put(&status(
+[m[32m+                            seq,
+[m[32m+                            if stops.load(Ordering::Relaxed) > 0 {
+[m[32m+                                BoardState::Stopped
+[m[32m+                            } else {
+[m[32m+                                state
+[m[32m+                            },
+[m[32m+                        ));
+[m                     }
+                 }
+             })
+Diff in /home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon/src/serial_handshake/connect.rs:262:
+             stops, 1,
+             "the board is On after the probe's answer: the startup stop must be written once"
+         );
+[31m-        assert_eq!(
+[m[31m-            got.expect("the handshake").board_state,
+[m[31m-            BoardState::Stopped
+[m[31m-        );
+[m[32m+        assert_eq!(got.expect("the handshake").board_state, BoardState::Stopped);
+[m         let (stops, got) = old_first_then_after(BoardState::On, Some(BoardState::Stopped));
+         assert_eq!(
+             stops, 0,
+Diff in /home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon/src/serial_handshake/connect.rs:272:
+             "the board is Stopped after the probe's answer: no startup stop"
+         );
+[31m-        assert_eq!(
+[m[31m-            got.expect("the handshake").board_state,
+[m[31m-            BoardState::Stopped
+[m[31m-        );
+[m[32m+        assert_eq!(got.expect("the handshake").board_state, BoardState::Stopped);
+[m         let (_, got) = old_first_then_after(BoardState::Off, None);
+         assert_eq!(
+             got.expect_err("no STATUS after the probe's answer"),
+lint: rust FAILED (1 s)
+lint: failed: ruff ruff-format rust (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 18s  (01-sh-tools-lint-sh.log)
