@@ -102,7 +102,7 @@ def test_with_no_esp_the_daemons_asks_write_no_row_in_the_hubs_log(tmp_path: Pat
     s = crude_session()
     try:
         s.clock.sleep(2.0)
-        with pytest.raises(espaux.NoEsp):
+        with pytest.raises(ValueError, match="no ESP link"):
             s.machine.esp("ping", 0.0)
         before = len(s.log.events())
         s.clock.sleep(5.0)  # (two asks or three, each refused by the G474)
