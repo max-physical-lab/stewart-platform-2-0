@@ -27,6 +27,10 @@ for a while before it is said to lie). After the first they are no surer than th
 miss by as a rule, and passed over; a third such frame in a row is believed (control/kfkernel.py `_odd`). What noise the frames have is the median of what
 they show, so that a few odd ones among them do not raise it. One that a ball just hit would show is acted on until the next, and not remembered (`_hit`).
 
+**A frame's time** may be wrong too: a camera that holds frames back gives several at once, said to be of when they came. The first one after a gap may be as
+old as the gap, but for the time between two frames, and one that comes sooner after another than frames are taken was held back with it. By as much as the
+ball may have gone meanwhile such a frame says less. (Taken at its word, an old one stops the ball, and the right ones after it are odd.)
+
 Frames come `latency` s after their exposure. The filter keeps the state of its last frame and the inputs since; a frame takes that state to its exposure,
 corrects it there, and goes on by the inputs to now. So the estimate the controller reads is for this instant, not for the frame's.
 """
@@ -44,6 +48,7 @@ from core.angle import DEG
 from core.units import G_MM
 
 HISTORY = 0.15  # s a frame may be late (> the camera latency)
+FRAME_S = 1 / 120  # s between two frames (vision/camd_modes.py "ball")
 
 
 @dataclass(frozen=True)
@@ -82,6 +87,7 @@ class BallKF:
         self._hit = False  # whether that is a ball just hit, as one frame has it (kfkernel `_hit`), and not _x taken on
         self.t = 0.0
         self.seen = -np.inf  # exposure time of the last frame with the ball
+        self._late = 0.0  # s: the longest that it may have been held back
         self._at = 0.0  # s: the instant of _x and P
         # as the last frame left them, taken on by the inputs that no later one can come before
         self._x, self.P = np.zeros(kfkernel.N), np.zeros((kfkernel.N, kfkernel.N))
@@ -120,6 +126,12 @@ class BallKF:
                 kfkernel.step(self._x, self.P, a0, a1, end - max(start, self._at), self._s)
             self._at = end
 
+    def _held_back(self, t: float) -> float:
+        """mm²: how much less a frame said to be of t tells than one that was surely taken then (the module docstring)."""
+        gap, x, P = t - self.seen, self._x, self.P
+        self._late = max((gap if gap > FRAME_S / 2 else self._late + gap) - FRAME_S, 0.0)
+        return float(x[2] * x[2] + x[3] * x[3] + P[2, 2] + P[3, 3]) * self._late * self._late / 3
+
     def correct(self, t_meas: float, xy: np.ndarray, blur: float = 0.0) -> None:
         """A frame exposed at t_meas (<= self.t) saw the ball at xy (mm); `blur` (mm²): this one's noise beyond every frame's. One older than the frame before it, or
         than HISTORY, is too late to use. A frame whose position is not finite saw nothing: one such number would stay in the state for good (every later
@@ -134,7 +146,9 @@ class BallKF:
             kfkernel.begin(self._x, self.P, self._m, self._Z, t_meas, z0, z1, blur, self._level, self._s)
             self.x = self._x.copy()
             kfkernel.on(self.x, inputs, t_meas, self._s)
+            self._late = 0.0
         else:
+            blur += self._held_back(t_meas)
             self._hit = kfkernel.seen(
                 self._x, self.P, self._m, self._Z, inputs, self._at, t_meas, z0, z1, blur, self.x, self._s
             )

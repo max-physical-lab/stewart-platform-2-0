@@ -326,6 +326,32 @@ def test_a_ball_that_is_hit_goes_at_its_new_speed_from_its_first_frame_on_and_it
     assert np.hypot(*(s["vel"] - b.v)) < 40.0 and np.hypot(*s["pull"]) < 150.0, s
 
 
+@pytest.mark.parametrize("speed", [100.0, 300.0])
+def test_a_ball_is_followed_through_frames_that_are_held_back(speed):
+    """As a fault of REAL's camera has them (#1999): in each 64 ms there is none for 44, then one from 38 ms before and one from 17 before, and three in time."""
+    b, off = Ball(v=(speed, 0.0)), []
+    b.run(0.5)
+
+    def on(ticks: int) -> None:
+        b.run(
+            ticks * DT, look=lambda s: off.append((abs(s["vel"][0] / speed - 1), math.dist(s["pos"], b.p))), blind=True
+        )
+
+    for _ in range(12):
+        old = b.p
+        on(17)
+        less = b.p
+        on(13)
+        b.kf.correct(b.t, old)
+        on(2)
+        b.kf.correct(b.t, less)
+        for ticks in (2, 6, 6):
+            on(ticks)
+            b.seen()
+        on(5)
+    assert (np.max(off, axis=0) < (0.35, 2.0)).all(), np.max(off, axis=0)
+
+
 def test_a_ball_out_of_sight_for_a_while_is_where_it_has_rolled_to():
     b = Ball(v=(80.0, 20.0))
     b.run(1.0)
