@@ -7,6 +7,34 @@ ln-h5h6-16 cmd cloud/learned-h lnh-h5h6-16-31 uv run python -m evals.simgap sim 
 ln-h1h2-32 cmd cloud/learned-h lnh-h1h2-32-47 uv run python -m evals.simgap sim H1 H2 --truth pingpong --draws 32-47 --learned -j 4 > $OUT/r.jsonl
 ln-h3h4-32 cmd cloud/learned-h lnh-h3h4-32-47 uv run python -m evals.simgap sim H3 H4 --truth pingpong --draws 32-47 --learned -j 4 > $OUT/r.jsonl
 ln-h5h6-32 cmd cloud/learned-h lnh-h5h6-32-47 uv run python -m evals.simgap sim H5 H6 --truth pingpong --draws 32-47 --learned -j 4 > $OUT/r.jsonl
+rf-try cmd cloud/rest-any rf-try uv run python -m evals.simgap sim H1 --truth pingpong --draws 0-3 --learned --kf faint=12 -j 4 > $OUT/r.jsonl
+sgm000 cmd cloud/sim-gap sg2-m-pingpong-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm001 cmd cloud/sim-gap sg2-m-pingpong-g2h2-0-15 uv run python -m evals.simgap sim G2 H2 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm002 cmd cloud/sim-gap sg2-m-pingpong-g3h3-0-15 uv run python -m evals.simgap sim G3 H3 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm003 cmd cloud/sim-gap sg2-m-pingpong-g4h4-0-15 uv run python -m evals.simgap sim G4 H4 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm004 cmd cloud/sim-gap sg2-m-pingpong-g5h5-0-15 uv run python -m evals.simgap sim G5 H5 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm005 cmd cloud/sim-gap sg2-m-pingpong-g6h6-0-15 uv run python -m evals.simgap sim G6 H6 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm006 cmd cloud/sim-gap sg2-m-pingpong-f1f2-0-15 uv run python -m evals.simgap sim F1 F2 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm007 cmd cloud/sim-gap sg2-m-pingpong-f3f4-0-15 uv run python -m evals.simgap sim F3 F4 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm008 cmd cloud/sim-gap sg2-m-pingpong-f5-0-15 uv run python -m evals.simgap sim F5 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm009 cmd cloud/sim-gap sg2-m-tennis-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm010 cmd cloud/sim-gap sg2-m-tennis-g2h2-0-15 uv run python -m evals.simgap sim G2 H2 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm011 cmd cloud/sim-gap sg2-m-tennis-g3h3-0-15 uv run python -m evals.simgap sim G3 H3 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm012 cmd cloud/sim-gap sg2-m-tennis-g4h4-0-15 uv run python -m evals.simgap sim G4 H4 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm013 cmd cloud/sim-gap sg2-m-tennis-g5h5-0-15 uv run python -m evals.simgap sim G5 H5 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm014 cmd cloud/sim-gap sg2-m-tennis-g6h6-0-15 uv run python -m evals.simgap sim G6 H6 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm015 cmd cloud/sim-gap sg2-m-tennis-f1f2-0-15 uv run python -m evals.simgap sim F1 F2 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm016 cmd cloud/sim-gap sg2-m-tennis-f3f4-0-15 uv run python -m evals.simgap sim F3 F4 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm017 cmd cloud/sim-gap sg2-m-tennis-f5-0-15 uv run python -m evals.simgap sim F5 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+fb2089g cmd fw-quiet-bus fb-2089-green make -C firmware/esp32c3-link test
+fb2089m cmd fb-mut-2089 fb-2089-mutant make -C firmware/esp32c3-link test
+fbfwtg cmd fw-quiet-bus fb-fwtest-green make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
+fb1984m cmd fb-mut-1984 fb-1984-mutant make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
+fb2034m cmd fb-mut-2034 fb-2034-mutant make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
+fblint cmd fw-quiet-bus fb-lint npm run lint
+be-test1 cmd ball-env be-ballenv-test sh tools/test-one.sh tests/test_ballenv.py
+be-lint1 cmd ball-env be-ballenv-lint npm run lint
+be-bench1 cmd ball-env be-ballenv-bench uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
 sgw018 cmd cloud/sim-gap sg2-w-pingpong-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-15 --wide -j 4 > $OUT/r.jsonl
 sgw019 cmd cloud/sim-gap sg2-w-pingpong-g2h2-100-115 uv run python -m evals.simgap sim G2 H2 --truth pingpong --draws 100-115 --wide -j 4 > $OUT/r.jsonl
 sgw020 cmd cloud/sim-gap sg2-w-pingpong-g3h3-200-215 uv run python -m evals.simgap sim G3 H3 --truth pingpong --draws 200-215 --wide -j 4 > $OUT/r.jsonl
@@ -61,33 +89,6 @@ sgw068 cmd cloud/sim-gap sg2-w-tennis-g6h6-532-547 uv run python -m evals.simgap
 sgw069 cmd cloud/sim-gap sg2-w-tennis-f1f2-632-647 uv run python -m evals.simgap sim F1 F2 --truth tennis --draws 632-647 --wide -j 4 > $OUT/r.jsonl
 sgw070 cmd cloud/sim-gap sg2-w-tennis-f3f4-732-747 uv run python -m evals.simgap sim F3 F4 --truth tennis --draws 732-747 --wide -j 4 > $OUT/r.jsonl
 sgw071 cmd cloud/sim-gap sg2-w-tennis-f5-832-847 uv run python -m evals.simgap sim F5 --truth tennis --draws 832-847 --wide -j 4 > $OUT/r.jsonl
-sgm000 cmd cloud/sim-gap sg2-m-pingpong-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm001 cmd cloud/sim-gap sg2-m-pingpong-g2h2-0-15 uv run python -m evals.simgap sim G2 H2 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm002 cmd cloud/sim-gap sg2-m-pingpong-g3h3-0-15 uv run python -m evals.simgap sim G3 H3 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm003 cmd cloud/sim-gap sg2-m-pingpong-g4h4-0-15 uv run python -m evals.simgap sim G4 H4 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm004 cmd cloud/sim-gap sg2-m-pingpong-g5h5-0-15 uv run python -m evals.simgap sim G5 H5 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm005 cmd cloud/sim-gap sg2-m-pingpong-g6h6-0-15 uv run python -m evals.simgap sim G6 H6 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm006 cmd cloud/sim-gap sg2-m-pingpong-f1f2-0-15 uv run python -m evals.simgap sim F1 F2 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm007 cmd cloud/sim-gap sg2-m-pingpong-f3f4-0-15 uv run python -m evals.simgap sim F3 F4 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm008 cmd cloud/sim-gap sg2-m-pingpong-f5-0-15 uv run python -m evals.simgap sim F5 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm009 cmd cloud/sim-gap sg2-m-tennis-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm010 cmd cloud/sim-gap sg2-m-tennis-g2h2-0-15 uv run python -m evals.simgap sim G2 H2 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm011 cmd cloud/sim-gap sg2-m-tennis-g3h3-0-15 uv run python -m evals.simgap sim G3 H3 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm012 cmd cloud/sim-gap sg2-m-tennis-g4h4-0-15 uv run python -m evals.simgap sim G4 H4 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm013 cmd cloud/sim-gap sg2-m-tennis-g5h5-0-15 uv run python -m evals.simgap sim G5 H5 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm014 cmd cloud/sim-gap sg2-m-tennis-g6h6-0-15 uv run python -m evals.simgap sim G6 H6 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm015 cmd cloud/sim-gap sg2-m-tennis-f1f2-0-15 uv run python -m evals.simgap sim F1 F2 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm016 cmd cloud/sim-gap sg2-m-tennis-f3f4-0-15 uv run python -m evals.simgap sim F3 F4 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm017 cmd cloud/sim-gap sg2-m-tennis-f5-0-15 uv run python -m evals.simgap sim F5 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
-fb2089g cmd fw-quiet-bus fb-2089-green make -C firmware/esp32c3-link test
-fb2089m cmd fb-mut-2089 fb-2089-mutant make -C firmware/esp32c3-link test
-fbfwtg cmd fw-quiet-bus fb-fwtest-green make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
-fb1984m cmd fb-mut-1984 fb-1984-mutant make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
-fb2034m cmd fb-mut-2034 fb-2034-mutant make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
-fblint cmd fw-quiet-bus fb-lint npm run lint
-be-test1 cmd ball-env be-ballenv-test sh tools/test-one.sh tests/test_ballenv.py
-be-lint1 cmd ball-env be-ballenv-lint npm run lint
-be-bench1 cmd ball-env be-ballenv-bench uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
 tnq3 cmd cloud/gap-draws-turn turn-3 uv run --frozen pytest -q -p no:cacheprovider tests/test_realturn_emu.py
 tnq2 cmd cloud/gap-draws-turn turn-2 uv run --frozen pytest -q -p no:cacheprovider tests/test_realturn_emu.py
 tnq1 cmd cloud/gap-draws-turn turn-1 uv run --frozen pytest -q -p no:cacheprovider tests/test_realturn_emu.py
