@@ -1,0 +1,8 @@
+ballfast taken 469861 blind 287
+== ballfast seeds 0+3000: ticks 4499463 moving 4343990
+tripped 0  lossy-board faults 0  over A_G 0  shortfalls (0, 0) unverified (0, 0) budget_out (0, 0) tube_exits (11, 5) violations (0, 0)
+  OFF what is certified: most 1.870 mm; over 0.75: 267 over 1.0: 15 over 1.5: 4 of 3000
+balljump taken 455323 blind 20135
+== balljump seeds 0+3000: ticks 4267248 moving 4096652
+tripped 0  lossy-board faults 0  over A_G 0  shortfalls (0, 0) unverified (0, 0) budget_out (2, 2) tube_exits (67838, 328) violations (0, 0)
+  OFF what is certified: most 6.078 mm; over 0.75: 1939 over 1.0: 1684 over 1.5: 1396 of 3000
