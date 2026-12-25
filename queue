@@ -26,6 +26,14 @@ gfr-mut1 cmd cloud/read-gfr gfr-mut1 export SP2_NO_JOBDESK='cloud session: no jo
 gfr-mut2 cmd cloud/read-gfr gfr-mut2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run -s delivery >/dev/null 2>&1; uv run python rr/gfr_mut.py 2/2
 gfr-mutfw cmd cloud/read-gfr gfr-mutfw sh rr/gfr_mutfw.sh
 gfr-mutrs cmd cloud/read-gfr gfr-mutrs sh rr/gfr_mutrs.sh
+gfr-table2 cmd cloud/read-gfr gfr-table2 PYTHONPATH=. uv run python rr/gfr_table.py
+gfr-st3 cmd cloud/read-gfr gfr-st3 sh rr/gfr_states.sh cut_cable off_silent window window_mended
+gfr-st4 cmd cloud/read-gfr gfr-st4 sh rr/gfr_states.sh early board_reset2
+gfr-old2 cmd cloud/read-gfr gfr-old2 sh rr/gfr_states.sh old off_silent cut_cable
+gfr-sv1 cmd cloud/read-gfr gfr-sv1 sh rr/gfr_surv.sh builder-can-forgets
+gfr-sv2 cmd cloud/read-gfr gfr-sv2 sh rr/gfr_surv.sh frame-next-forgets
+gfr-sv3 cmd cloud/read-gfr gfr-sv3 sh rr/gfr_surv.sh drive-on-offered-without-a-wait
+gfr-mutrs2 cmd cloud/read-gfr gfr-mutrs2 sh rr/gfr_mutrs2.sh
 sr2-red cmd cloud/sr2-red sr2-red export SP2_NO_JOBDESK="cloud session: no jobdesk"; sh tools/test-one.sh tests/test_jobdesk_rules.py
 sr2-lint cmd study-records sr2-lint uv run ruff format --diff . > "$OUT/format.diff" 2>&1; SP2_LINT_KEEP_GOING=1 SP2_LINT_AT_ONCE=1 npm run lint > "$OUT/lint.txt" 2>&1; rc=$?; tail -60 "$OUT/lint.txt"; exit $rc
 sr2-tests cmd study-records sr2-tests export SP2_NO_JOBDESK="cloud session: no jobdesk"; bad=0; for f in jobdesk_rules kfkernel skip_rules; do sh tools/test-one.sh tests/test_$f.py || bad=1; done; cp .jobdesk.toml /tmp/keep.toml; for n in cpuuse deploy_scripts fw_flash_cut kfkernel lane_place rawlog_golden thread_qos; do sed "/^match = 'tests.test_(cpuuse/s/$n/none_$n/" /tmp/keep.toml > .jobdesk.toml; cmp -s /tmp/keep.toml .jobdesk.toml && echo "MUTANT rule $n NOT PLANTED"; if sh tools/test-one.sh tests/test_jobdesk_rules.py > /tmp/m.txt 2>&1; then echo "MUTANT rule $n LIVES"; bad=1; else echo "mutant rule $n: $(grep ^FAILED /tmp/m.txt | cut -c1-130)"; fi; sed "/^cmd = .*pytest-run/s# tests/test_$n.py##" /tmp/keep.toml > .jobdesk.toml; cmp -s /tmp/keep.toml .jobdesk.toml && echo "MUTANT ci-mac $n NOT PLANTED"; if sh tools/test-one.sh tests/test_jobdesk_rules.py > /tmp/m.txt 2>&1; then echo "MUTANT ci-mac $n LIVES"; bad=1; else echo "mutant ci-mac $n: $(grep ^FAILED /tmp/m.txt | cut -c1-130)"; fi; done; cp /tmp/keep.toml .jobdesk.toml; exit $bad
