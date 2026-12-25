@@ -201,16 +201,22 @@ pub enum IpcCommand {
         id: u64,
         text: String,
     },
+    /// One piece of the path `traj_id`: its samples from `first` on, of the `of` it has. The pieces come in order, the next after the answer to
+    /// this one; the last one's answer says whether the path is staged.
     LoadTrajectory {
         id: u64,
         traj_id: u64,
         dt: f64,
+        first: usize,
+        of: usize,
         poses: Vec<[f64; LEGS]>,
         #[serde(default)]
         recovery: bool,
     },
+    /// Starts the path `traj_id`, refused unless it is the one staged.
     StartTrajectory {
         id: u64,
+        traj_id: u64,
     },
     StartRecovery {
         id: u64,

@@ -43,7 +43,7 @@ use sp2_core::kin::{CrankIK, LashIK};
 use crate::diag::warn;
 use crate::event_tx::EventTx;
 use crate::health_ring::{DropOldestRing, HEALTH_SLOTS};
-use crate::ipc::{IpcChannels, run_ipc_thread};
+use crate::ipc::{IpcChannels, Upload, run_ipc_thread};
 use crate::link_clock::{Floor, LinkClock, LinkTime, monotonic_s};
 use crate::os_rt::HubClass;
 use crate::rawlog::{AnchorLog, QUEUE_BYTES, RawAnchor, RawLog, RawLogConfig};
@@ -267,6 +267,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
             cmd_tx: EventTx::new(cmd_tx, Arc::clone(&events_refused)),
             traj_tx,
             traj_recycle_rx,
+            upload: Upload::None,
             serial_tx: EventTx::new(ipc_to_ser_tx, Arc::clone(&events_refused)),
             telem_rx,
             tape_rx,

@@ -36,7 +36,10 @@ fn trajectories_are_refused_from_held_crank_without_pose_on_a_far_first_point() 
     );
     stage_still_trajectory(&mut eng, 1, stale);
     assert!(
-        !eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+        !eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: eng.traj.id(),
+            start_t: t
+        }),
         "a trajectory starting at the stale pose must be refused"
     );
 }
@@ -86,7 +89,10 @@ fn a_trajectory_starting_at_the_held_crank_pose_is_accepted_without_a_seeded_pos
     );
     stage_still_trajectory(&mut eng, 7, pose_star);
     assert!(
-        eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+        eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: eng.traj.id(),
+            start_t: t
+        }),
         "a first point at the held cranks' pose must be accepted"
     );
     for _ in 0..3 {
@@ -114,12 +120,18 @@ fn a_trajectory_must_start_at_the_commanded_cranks() {
     let (t, _seq, _q) = bring_on(&mut eng, q_zero);
     stage_still_trajectory(&mut eng, 1, [0.0, 0.0, 20.0, 0.0, 0.0, 0.0]);
     assert!(
-        !eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+        !eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: eng.traj.id(),
+            start_t: t
+        }),
         "a first point away from the commanded cranks must be refused"
     );
     stage_still_trajectory(&mut eng, 2, ZERO_POSE);
     assert!(
-        eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+        eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: eng.traj.id(),
+            start_t: t
+        }),
         "a first point at the commanded cranks must be accepted"
     );
 }
@@ -153,12 +165,18 @@ fn a_trajectory_must_start_at_the_sent_cranks_when_the_trim_is_live() {
     );
     stage_still_trajectory(&mut eng, 1, [0.0, 0.0, 20.0, 0.0, 0.0, 0.0]);
     assert!(
-        !eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+        !eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: eng.traj.id(),
+            start_t: t
+        }),
         "a far first point must still be refused with the trim live"
     );
     stage_still_trajectory(&mut eng, 2, ZERO_POSE);
     assert!(
-        eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+        eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: eng.traj.id(),
+            start_t: t
+        }),
         "a first point at the held pose must be accepted with the trim live"
     );
     for _ in 0..3 {
