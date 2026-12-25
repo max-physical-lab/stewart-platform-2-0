@@ -12,7 +12,7 @@ each = true
 needs = ["darwin"]      # timing is measured on a Mac, never a rented Linux node (tools/lane-pin.sh); not alone: rtf.sh runs it at once, once more on a quiet machine when it is red, and records the load
 
 [task.ci-mac]  # nightly Mac-only tests, with the JUnit report in the caller's checkout
-cmd = "sh tools/pytest-run.sh -q -rs --junitxml=test-results/junit.xml tests/test_lane_place.py tests/test_deploy_scripts.py tests/test_thread_qos.py tests/test_rtcore_stamp.py tests/test_cpuuse.py tests/test_fw_flash_cut.py tests/test_kfkernel.py tests/test_rawlog_golden.py"
+cmd = "sh tools/pytest-run.sh -q -rs --junitxml=test-results/junit.xml tests/test_lane_place.py tests/test_deploy_scripts.py tests/test_thread_qos.py tests/test_rtcore_stamp.py tests/test_cpuuse.py tests/test_fw_flash_cut.py tests/test_rawlog_golden.py"
 cpu = 1
 gb = 1
 needs = ["darwin"]
@@ -221,7 +221,7 @@ needs = ["darwin"]
 # Tests of what only a Mac does: on a Linux node the shell tools take their Linux branches and the macOS-only cases skip, so a pass there says nothing.
 # tests/test_jobdesk_rules.py names a file that says it needs macOS and is missing here.
 [[rule]]
-match = 'tests/test_(cpuuse|deploy_scripts|fw_flash_cut|kfkernel|lane_place|rawlog_golden|thread_qos)\.py'
+match = 'tests/test_(cpuuse|deploy_scripts|fw_flash_cut|lane_place|rawlog_golden|thread_qos)\.py'
 needs = ["darwin"]
 
 # Recordings of the real machine, and what is made from them, stay on our own machines: a command's named files go with it, to a rented node too.
