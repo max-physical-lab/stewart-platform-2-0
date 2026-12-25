@@ -488,6 +488,8 @@ def main(argv: list[str] | None = None) -> int:
     env = BallEnv(a.test, truth="tennis", episode_s=a.episode_s)
     t0 = time.perf_counter()
     env.reset(seed=a.seed)
+    reset_s = time.perf_counter() - t0
+    t0 = time.perf_counter()
     steps, sim_s = 0, 0.0
     while True:
         _o, _r, terminated, truncated, info = env.step(np.zeros(2))
@@ -497,7 +499,7 @@ def main(argv: list[str] | None = None) -> int:
             break
     secs = time.perf_counter() - t0
     print(
-        f"{a.test} seed {a.seed}: {steps} steps in {secs:.2f} s ({steps / secs:.1f} steps/s, {sim_s / secs:.2f} s of sim per s)"
+        f"{a.test} seed {a.seed}: {steps} steps in {secs:.2f} s ({steps / secs:.1f} steps/s, {sim_s / secs:.2f} s of sim per s; reset took {reset_s:.2f} s)"
     )
     if a.profile:
         from evals.balltests import Machine
