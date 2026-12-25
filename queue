@@ -44,6 +44,10 @@ rbk-t1 cmd cloud/rollback rbk-t1 sh rb/run.sh "$OUT" B:midway:4 B:intent:2 B:mid
 rbk-t2 cmd cloud/rollback rbk-t2 sh rb/run.sh "$OUT" B:midway:8 B:intent:6 B:end1:6
 rbk-t3 cmd cloud/rollback rbk-t3 sh rb/run.sh "$OUT" B:midway:10 A:midway:6 B:end1:8
 rbk-t4 cmd cloud/rollback rbk-t4 sh rb/run.sh "$OUT" A:midway:8 B:midway:12 B:intent:8
+rbk-u1 cmd cloud/rollback rbk-u1 env RB_LIMIT=285 sh rb/run.sh "$OUT" B:midway:14 B:midway:16 B:end1:10 B:intent:10
+rbk-u2 cmd cloud/rollback rbk-u2 env RB_LIMIT=285 sh rb/run.sh "$OUT" B:midway:18 B:midway:20 B:end1:12 B:none:4
+rbk-u3 cmd cloud/rollback rbk-u3 env RB_LIMIT=285 sh rb/run.sh "$OUT" B:midway:22 B:midway:24 B:end1:14 A:midway:10
+rbk-u4 cmd cloud/rollback rbk-u4 env RB_LIMIT=285 sh rb/run.sh "$OUT" B:midway:26 B:midway:28 A:end1:6 B:intent:12
 m341-c cmd enable-proof-mutants m341-c uv run --frozen python probe4/mut_prove.py c
 m341-e0 cmd enable-proof-mutants m341-e0 uv run --frozen python probe4/mut_prove.py emu 0/2
 m341-e1 cmd enable-proof-mutants m341-e1 uv run --frozen python probe4/mut_prove.py emu 1/2
