@@ -296,6 +296,20 @@ def _odd(x, P, m, Z, t, z0, z1, R, s):
             m[ODD] = 0.0
             return False
     a, b = m[ODDS : ODDS + 3], m[ODDS + 3 : ODDS + 6]
+    if far and n >= 1:
+        span = t - b[0]
+        vx, vy = (z0 - b[1]) / span, (z1 - b[2]) / span
+        ux, uy = vx - x[2], vy - x[3]
+        back = min(max((dx * ux + dy * uy) / max(ux * ux + uy * uy, 1e-9), span), 2.5 * span)  # s ago that the two ways met
+        ex, ey = dx - ux * back, dy - uy * back
+        if ex * ex + ey * ey <= ODD_SD * ODD_SD * R * 5 and ux * ux + uy * uy > 100.0 * 100.0:
+            _keep(x, m, Z, b[0], b[1], b[2])
+            _keep(x, m, Z, t, z0, z1)
+            shows = 2 * R / (span * span)
+            w = s.v0 * s.v0 / (s.v0 * s.v0 + shows)
+            _rolls(x, P, m, (z0, z1, x[2] + w * (vx - x[2]), x[3] + w * (vy - x[3]), 0.0, 4), R, math.sqrt(w * shows))
+            m[ODD] = 0.0
+            return True
     if far and n == 2:
         span = t - a[0]
         vx, vy, w = (z0 - a[1]) / span, (z1 - a[2]) / span, (b[0] - a[0]) / span
