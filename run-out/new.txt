@@ -1,0 +1,21 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.70s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/cb90bfabcccaf5b8/out/sp2_core-cb90bfabcccaf5b8)
+
+running 1 test
+test engine::tick::tests::probe_ipcr2::probe_ipcr2 ... == start 5 mm under the edge, zeros 25.804 deg, retell 0
+ P1 zeros told while on, a Go away at once, then a second Go
+
+thread 'engine::tick::tests::probe_ipcr2::probe_ipcr2' (1448) panicked at crates/sp2-core/src/engine/tick/tests/probe_ipcr2.rs:123:9:
+assertion failed: self.eng.traj.load(id, DT, &poses, &crate::engine::spline_curvature(&poses))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    engine::tick::tests::probe_ipcr2::probe_ipcr2
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 124 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
