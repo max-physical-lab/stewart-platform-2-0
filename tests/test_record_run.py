@@ -38,33 +38,9 @@ def doc():
             setpoint=zeros(6),
             q=q.tolist(),
             setpoint_joints=q.tolist(),
-            ball_pos=zeros(3),
-            ball_quat=[[1.0, 0, 0, 0]] * N,
-            truth=zeros(2),
-            est=[[None, None]] * N,
             meta={"frames": [], "metrics": {}},
         ),
     )
-
-
-def test_a_run_carries_the_settle_band_its_replay_draws():
-    from hw.drop import judge_table
-
-    _, _, d = doc()
-    assert d["meta"]["settle_mm"] == judge_table()["settle"]  # the replay's band (run.meta.settle_mm)
-    rig, q, _ = doc()
-    own = run_doc(
-        rig,
-        name="x",
-        label="x",
-        t=[0.0],
-        pose=[[0.0] * 6],
-        setpoint=[[0.0] * 6],
-        q=q[:1].tolist(),
-        setpoint_joints=q[:1].tolist(),
-        meta={"settle_mm": 2.0},
-    )
-    assert own["meta"]["settle_mm"] == 2.0  # a caller's own band wins
 
 
 def test_q_is_the_wire_order_and_the_file_checks_clean():
@@ -73,14 +49,7 @@ def test_q_is_the_wire_order_and_the_file_checks_clean():
     assert hwcrun.check(d, robot) == []
     assert d["schema"] == "hwc.run/1" and d["scene"] == robotjson.SCENE and d["robot"] == robotjson.ID
     assert d["q"][1].tolist() == q[1].reshape(36).tolist()  # leg 0's six joints, then leg 1's: robot JSON joints order
-    assert d["base"][0] == {"pose": [0.0] * 6} and set(d["extra"]) == {
-        "setpoint",
-        "setpoint_joints",
-        "ball_pos",
-        "ball_quat",
-        "truth",
-        "est",
-    }
+    assert d["base"][0] == {"pose": [0.0] * 6} and set(d["extra"]) == {"setpoint", "setpoint_joints"}
 
 
 def test_the_page_is_told_the_robot_by_the_host():
@@ -129,10 +98,6 @@ def test_meta_has_no_nan_but_q_base_and_extra_stay_strict(tmp_path):
         setpoint=d["extra"]["setpoint"],
         q=q.tolist(),
         setpoint_joints=q.tolist(),
-        ball_pos=d["extra"]["ball_pos"],
-        ball_quat=d["extra"]["ball_quat"],
-        truth=d["extra"]["truth"],
-        est=d["extra"]["est"],
         meta={"frames": [], "metrics": metrics},
     )
     assert d2["meta"]["metrics"] == {"per_hit": [{"est": {"age": None, "vn": 1.0}}], "inf": None}
