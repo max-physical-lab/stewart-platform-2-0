@@ -27,10 +27,9 @@ static void acquire(fw_t *f, int i, bool has_gap, double gap) {
             l->acq_hold = false;
             if (due) {
                 l->acq_t = f->now;
-                int64_t asks = l->asks;
+                l->read_at = gap; /* MUTANT fb-mut3-1984: stamped before the ask, as before the fix */
                 l->read_slot = INFINITY;
                 fw_read(f, 1u << j, -1);
-                if (l->asks > asks) l->read_at = gap; /* (read_at is when a read went out: a refused one must not stagger its partners, #1984) */
             }
         }
     }
@@ -88,12 +87,10 @@ int fw_start_k(const fw_t *f, int i) {
 static bool gap_read(fw_t *f, int i, double tau, int reg) {
     fw_leg *l = &f->leg[i];
     int64_t asks = l->asks;
+    l->read_at = tau; /* MUTANT fb-mut3-1984: stamped before the ask, as before the fix */
     l->read_slot = INFINITY;
     fw_read(f, 1u << i, reg);
-    if (l->asks > asks) { /* (read_at only for a read that went out, #1984) */
-        l->read_at = tau;
-        fw_expect_reply(f, i, tau);
-    }
+    if (l->asks > asks) fw_expect_reply(f, i, tau);
     return l->asks > asks;
 }
 
