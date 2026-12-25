@@ -3,7 +3,6 @@ save, the idle park's pin), and what the pin says of `park` is what the driving 
 
 from __future__ import annotations
 
-import threading
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -14,7 +13,7 @@ from host.base.linkvocab import Status
 from host.served import realhold, realmove, reallive
 from host.session.basicmodes import cut
 from host.session.host import Hold
-from tests.livestub import LeaseStub, real_live, session_stub
+from tests.livestub import LeaseStub, host_stub, real_live, runner_stub, session_stub
 from tests.test_move_jobs import running
 
 
@@ -22,13 +21,8 @@ def _live(monkeypatch, log: list):
     live: Any = real_live(None, lambda m: None)
     go: Any = realmove.Go(SimpleNamespace(T=1.0))
     live.session = session_stub(
-        host=SimpleNamespace(ticks=(), mode=go, setpoint=None, t=1.0, trim=None),
-        runner=SimpleNamespace(
-            lock=threading.RLock(),
-            since=lambda mark: {"overruns": 0, "ticks": 1},
-            mark=lambda: 0,
-            clock=SimpleNamespace(now=lambda: 2.0),
-        ),
+        host=host_stub(mode=go, t=1.0),
+        runner=runner_stub(since=lambda mark: {"overruns": 0, "ticks": 1}, clock=SimpleNamespace(now=lambda: 2.0)),
         mode="move",
         log=SimpleNamespace(add=lambda kind, **f: log.append(kind)),
     )

@@ -20,7 +20,7 @@ import pytest
 
 from host.served import realsensor
 from host.served.realsensor import Hold, RealSensor
-from tests.livestub import real_live, session_stub
+from tests.livestub import host_stub, real_live, runner_stub, session_stub
 from vision import remote
 from vision.detect import DetectorSpec
 from vision.remote import RemoteSensor
@@ -361,8 +361,8 @@ def test_a_hold_that_ends_the_trial_releases_the_camera(monkeypatch):
     freed: list[int] = []
     live: Any = real_live(None, lambda m: None)
     live.session = session_stub(
-        host=SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None),
-        runner=SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0),
+        host=host_stub(t=1.0),
+        runner=runner_stub(since=lambda mark: {"overruns": 0, "ticks": 1}),
         mode="trial",
     )
     live.spec = SimpleNamespace(kind="real")

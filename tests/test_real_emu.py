@@ -15,6 +15,7 @@ import pytest
 from host.base.rate import HOST_HZ
 from host.rtclient.machine import RtMachine
 from tests.emufix import booted_session, cold_fixture
+from tests.livestub import started
 from tests.realws import enable_at_rest
 
 
@@ -125,9 +126,7 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
     with s.runner.lock:
         s.require_on()
     mode = automodes.build(ctx, "balance", s.way_home())
-    with s.runner.lock:
-        automodes.rebase(mode, s.runner.next)
-        s.host.mode = mode
+    started(s.runner, mode, lambda: automodes.rebase(mode, s.runner.next))
     with s.runner.lock:
         assert mode.approach is not None
         approach = mode.approach[0].T

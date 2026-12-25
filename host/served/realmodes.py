@@ -21,7 +21,6 @@ from host.base.refused import is_number
 from host.cal import zerogate
 from host.session import leasing
 from host.session import modegate
-from host.session.basicmodes import cut
 from host.session.policy import CERTIFY_S
 from ..safety.ladder import TOP, Evidence, Ladder, scale_ok, status
 from host.contract.modereg import MODES, TRIAL_MODES
@@ -239,35 +238,11 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
         if (why := s.runner.sensor.wait_ready()) is not None:
             raise ValueError(f"mode {p.request.mode}: camera: {why}: the trial is not run")
         _see_light(p.request.mode, s.runner.sensor.newest)
-    # one section: the check, the install and the trial's bookkeeping (no Stop lands between them); the automatic recording, if on, gives
-    # its tap to the trial's and is saved once the lock is let go (host/served/realsessionrec.py handover)
-    with realsessionrec.handover(live, s) as given, s.runner.lock:
-        live.check_install(s, page, watch.work, since)
-        if (why := zerogate.drive_gate(live, installing=True)) is not None:
-            raise ValueError(f"not run: {why}")
-        if p.request.at is not None:
-            if not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
-                raise ValueError(f"mode {p.request.mode}: at: this mode has no target")
-            mode.policy.set_target(p.request.at)  # (the trial's score reads the target in effect at each frame)
-        automodes.rebase(
-            mode, s.runner.next
-        )  # the way home starts at the next tick after it is installed (building took seconds)
-        refuse_second_tap(live, rec)
-        live.make_way(s, why := f"a {p.request.mode} trial took its place", given)
-        cut(s.host, why)
-        s.host.mode = mode
-        try:
-            realsessionrec.yield_auto(live, rec, given)
-            live.start_trial(page, p, rec, snap.sig, watch.work)
-            live.trials.camera = (
-                hold  # (under the lock the trial was registered in: a hold that ends it takes the camera's with it)
-            )
-        except (
-            Exception
-        ) as e:  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
-            live.make_way(s, f"its start failed: {e}", given)  # (what of the trial was on already)
-            live.hold()
-            raise
+    if p.request.at is not None:
+        if not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
+            raise ValueError(f"mode {p.request.mode}: at: this mode has no target")
+        mode.policy.set_target(p.request.at)  # (the trial's score reads the target in effect at each frame)
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
     s.log.add(
         "mode",
         mode=p.request.mode,
@@ -410,26 +385,19 @@ def _player(live, mode: Balance, tr: Trial, meter: Meter, rig: dict) -> ballplay
     return ballplay.Play(test, mode.policy, start, lambda x, y: log.add("target", x=x, y=y), pushed)
 
 
-def install_trial(live, page, p, rec, sig: str, work: certify.Work) -> None:
-    """A real trial the page `page` started (`start` above, after the session's Balance is installed): its clock from now,
-    its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick.
-    `work`: the start's; over meanwhile (a Stop), none of it starts."""
-    s = live.session
-    req = p.request
-    with s.runner.lock:
-        work.check()
-        h = s.host
-        secs = req.secs if req.test is None else balltests.START_S
-        tr = Trial(req.mode, p.stage, p.scale, h.t, secs, req.record, req.ctl, req.test, asked=req.asked)
-        plant = s.ready()[0]
-        meter = Meter(tr, plant.home, automodes.limits(h.mode).get("cone_deg"))
-        if isinstance(h.mode, Balance):
-            h.mode.on_sight = meter.see
-            if req.test is not None:
-                h.mode.play = _player(live, h.mode, tr, meter, plant.rig)
-        if rec is not None:
-            rec.attach(h, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live), ball=s.ball)
-        live.recs.recording = rec  # (at once: if anything below fails, the caller's hold takes it off the tap)
-        live.trials.trial, live.trials.meter = tr, meter
-        live.trials.sig, live.trials.mark, live.started_by = sig, s.runner.mark(), page
-        live.started_hold = s.machine.motion_hold()  # (as at any install: realhold.broken, SC3 #1199)
+def begin_trial(live, p: Plan, mode: Balance, sig: str, hold) -> None:
+    """What the trial of `mode` has beside it, as the mode takes the machine (host/served/realstart.py, under the runner's lock): its clock and its meter from
+    now, the ball test it plays, and the camera's `hold`, which the hold that ends the trial lets go of."""
+    s, req = live.session, p.request
+    assert p.stage is not None and p.scale is not None  # (balance has both: `plan`)
+    automodes.rebase(mode, s.runner.next)  # (the way home starts at the next tick: building took seconds)
+    secs = req.secs if req.test is None else balltests.START_S
+    tr = Trial(req.mode, p.stage, p.scale, s.host.t, secs, req.record, req.ctl, req.test, asked=req.asked)
+    plant = s.ready()[0]
+    meter = Meter(tr, plant.home, automodes.limits(mode).get("cone_deg"))
+    if isinstance(mode, Balance):
+        mode.on_sight = meter.see
+        if req.test is not None:
+            mode.play = _player(live, mode, tr, meter, plant.rig)
+    live.trials.trial, live.trials.meter, live.trials.camera = tr, meter, hold
+    live.trials.sig, live.trials.mark = sig, s.runner.mark()

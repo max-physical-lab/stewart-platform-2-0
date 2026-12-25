@@ -8,14 +8,13 @@ from typing import Any, cast
 
 import numpy as np
 
-from tests.livestub import live_stub, resting_machine, session_stub, stops_for
+from tests.livestub import live_stub, session_stub, stops_for
 from tests.trim_freeze_support import drive_host, run
 
 from host.calrun import caltrim
 from host.calrun.consistency import CAMERA
 from host.base.linkvocab import Status
 from host.session.host import Hold, Host
-from host.served.realmodes import Plan, Request
 
 
 def _status(t: float, q: np.ndarray) -> Status:
@@ -148,21 +147,6 @@ def test_an_adopt_hold_does_not_freeze_an_unfrozen_trim(rig_json):
     assert h2.trim_frozen is False, "the adopt's hold froze the adopted trim"
 
 
-def test_a_start_trial_that_fails_keeps_the_freeze_it_had_and_creates_none(rig_json):
-    """start_trial's failure leaves the freeze as it was (the re-freeze applies only where a Stop had frozen it). Before the thaw
-    (the last step) nothing changed; a failed start on an unfrozen trim must not create a freeze (realmodes' hold does not either)."""
-    from host.served import reallive
-
-    for before in (False, True):
-        h, _ = drive_host(rig_json, 0.05)
-        h.trim_frozen = before
-        live = _real(h)  # its ready gate raises
-        p = Plan(Request("balance", 1.0, 1.0, None, "home"), "S1", 1.0)
-        with pytest.raises(RuntimeError):
-            reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
-        assert h.trim_frozen is before, f"a failed start changed the freeze (it was {before})"
-
-
 def test_follow_cannot_be_on_while_the_trim_is_frozen(rig_json, monkeypatch):
     """A Follow turned on while the trim is frozen (the daemon's freeze, mirrored in) is refused (calhandlers.vision_follow ->
     RealLive.follow_on, under the admission lock). Once the daemon thaws it (mirrored back), it is allowed."""
@@ -209,22 +193,26 @@ def test_a_frozen_trim_is_kept_when_no_pose_closes_on_its_zero(rig_json, monkeyp
     assert h.trim_frozen is True
 
 
-def test_a_drive_whose_install_fails_before_it_installs_leaves_the_freeze_as_it_was(rig_json):
-    """A drive that fails before it installs leaves the freeze as it was, frozen or not: Python never writes the freeze."""
+@pytest.mark.parametrize("frozen", [True, False])
+@pytest.mark.parametrize("fails", [True, False])
+def test_a_start_leaves_the_freeze_as_it_was(rig_json, frozen, fails):
+    """The freeze is the daemon's, mirrored in: a Stop's stays through a start, also one that fails as it goes in, and none comes of it."""
     h, drive = drive_host(rig_json, 0.05)
-    h.trim_frozen = True
+    h.trim_frozen = frozen
     live = _real(h)
-    live.session.machine = resting_machine()
     live.consistency.look(CAMERA, True)
 
     class Failing:
         def attach(self, *a, **k):
             raise RuntimeError("probe: the recording cannot attach")
 
-    with pytest.raises(RuntimeError, match="probe: the recording cannot attach"):
-        live.drive("page", drive, Failing())
-    assert h.trim_frozen is True, "a drive that failed before its install thawed the trim"
-    assert live.started_by is None and h.mode is not drive, "the failed drive was installed"
+    if fails:
+        with pytest.raises(RuntimeError, match="probe: the recording cannot attach"):
+            live.drive("page", drive, Failing())
+    else:
+        live.drive("page", drive)
+    assert h.trim_frozen is frozen
+    assert (live.started_by, h.mode is drive) == ((None, False) if fails else ("page", True))
 
 
 def test_a_frozen_trim_of_a_driven_machine_stays_when_its_pose_is_lost():

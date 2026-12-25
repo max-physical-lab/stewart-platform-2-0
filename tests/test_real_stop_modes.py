@@ -124,7 +124,7 @@ def test_a_stop_in_the_gap_before_the_install_voids_the_start(monkeypatch, which
     admit_and_serve(live, msg, 1)
     refusals = _refusals_to(said, 1)
     assert refusals and "a Stop came" in refusals[0]["why"], refusals
-    assert live.session.host.mode is None or isinstance(live.session.host.mode, Hold)
+    assert isinstance(live.session.host.mode, Hold)
 
 
 def test_a_stop_holds_a_mode_installed_without_a_trial(monkeypatch):
@@ -153,7 +153,7 @@ def test_a_stop_while_the_balance_mode_is_built_cancels_its_start(monkeypatch):
     assert not _refusals_to(said, 2), "the Stop is a cancel, not refused"
     refusals = _refusals_to(said, 1)
     assert refusals and "a Stop came" in refusals[0]["why"], refusals
-    assert isinstance(live.session.host.mode, (type(None), Hold))
+    assert isinstance(live.session.host.mode, Hold)
 
 
 def test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_stream_runs(monkeypatch):
