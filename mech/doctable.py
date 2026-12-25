@@ -1,6 +1,6 @@
 """The numbers of docs/mechanics.md §3's table, computed from the model (one source), and that table written from them.
 
-`facts()` reads what the model reads (the scene's rig and meshes through twin/massmodel.py, the servo fit in servo JSON, generated in web/assets/),
+`facts()` reads what the model reads (the scene's rig and meshes through twin/massmodel.py, the servo fit in hw/servo.json),
 so a rebuilt or re-identified geometry changes the table by itself; `render()` is the table; `check()` is what tests/test_mechanics_doc.py
 asserts: the doc's block between the markers has the same text with every number within RTOL. `uv run python -m mech.doctable` prints the
 table, `--write` puts it into the doc (#918).
@@ -16,7 +16,7 @@ import sys
 import numpy as np
 
 from core import paths
-from hw.servo import RPM_MAX, RPM as RPM_RAD
+from hw.servo import RPM_MAX, SERVO_JSON, RPM as RPM_RAD
 from mech.dynamics import Dynamics
 from space.scene import load_scene
 from space.tracked_platform import Platform
@@ -33,7 +33,7 @@ AXES = ("x", "y", "z", "roll", "pitch", "yaw")
 
 
 def _servo() -> tuple[dict, dict]:
-    js = json.loads((paths.ASSETS / "servo.json").read_text())
+    js = json.loads(SERVO_JSON.read_text())
     return js["params"], js["fixed"]
 
 

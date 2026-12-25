@@ -69,11 +69,11 @@
 ## 重複與撞名
 
 - **操作面**：`web/control/` 與 `host.client power` 各帶一套 enable／release／stop 安全規則。要收斂時以「一台機器一個擁有者、頁面是客戶端」為準，不是合併檔案。
-- **量不同東西的「延遲／誤差」**：`host/tapes/tapestat.py`（指令→讀回，每次 run 結束都算）、`bench/metrics.py`（擷取檔解碼）、`ident/latency.py`（相機曝光→主機）。
+- **量不同東西的「延遲／誤差」**：`host/tapes/tapestat.py`（指令→讀回，每次 run 結束都算）、`ident/latency.py`（相機曝光→主機）。
 
 ## bench/
 
-只剩擷取與載荷分析：`metrics.py`（擷取檔指標）、`plots.py`／`plot_style.py`（學術格式圖）、`load_inertia.py`／`load_report.py`／`load/`（載荷慣量）、`results/`（歷史結果）。
+`plots.py`／`plot_style.py`（學術格式圖）、`load/`（載荷件的 STEP）、`results/`（歷史結果）。
 
 ## 進入點登錄（service／lab）
 

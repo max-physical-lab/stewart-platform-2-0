@@ -55,7 +55,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - 只有一個 session 類別（`RealLive`）：emu 與 real 共用動詞表（`host/served/realcmd.py`）、frame（`host/served/realframe.py`）與安全。
 - **camd**（`vision/camd.py`）：板上相機的常駐 daemon，在 felix 上由人在 Terminal 啟動一次（macOS 的相機權限只給人允許的行程）。`vision/` 的偵測與 tap 經 camd 的 HTTP 與 socket 提供給主機。主機的相機來源由 `--camera none|emu|emu-marks|usb:<n>|video:<file>|camd` 選（`host/served/realsensor.py`、`vision/cli.py`）；emu 的相機是模擬器行程的 sensor，沒有 camd。
 - **控制模型**：`control/balancer.py`（積分器鏈 LQR，傾斜繞「不拋球」的支點）、`control/estimator.py` + `hw/camera.py` + `host/session/simtrial.py`（觀測與濾波）、`control/envelope.py`（傾斜包絡 → `motion_space.json` 的 `home.balance`）、`kin/crank.py`（姿態 ↔ 曲柄）、`hw/servo.py`（擬合伺服）。
-- **模型建造**：`twin/`（STEP → 資產與 MJCF）、`space/`（資產 → 動作空間與碰撞）、`mech/`（傳動與剛體模型；伺服擬合 `mech/servo_fit.py` → web/assets/servo.json）、`design/motion/`（軌跡研究，唯一留下的 `design/` 內容）。
+- **模型建造**：`twin/`（STEP → 資產與 MJCF）、`space/`（資產 → 動作空間與碰撞）、`mech/`（傳動與剛體模型）、`design/motion/`（軌跡研究，唯一留下的 `design/` 內容）。
 - **仍待使用者決定**：操作誤差 `ERR`（`space/error.py` e 1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差）、任務工作空間大小、CAN 位址與腿的對應（校正流程，見 bringup）。
 
 ## 真相源（SoT）
@@ -73,7 +73,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 | 實作零件 | `cad/arm.step`（hub `主體 125 (2)`、外殼 `主體 206 (1)`）；`twin/arm.py` 依重疊體積判定取代哪個零件 | hub 以旋轉複製到 6 腿；外殼取代 `drive/motor_block`（奇數腿鏡像） |
 | 齒輪箱 | `cad/full_gearbox.step`（使用者設計圖） | 齒數、比、軸、軸承由它量；`rig.json` 的 `gearbox` 與 `legs[i].drive` |
 | 軸承 | `cad/608zz.step`（供應商模型）、`twin/bearings.py` | 座孔由 CAD 量；質量以規格 12 g 核對 |
-| 伺服 | web/assets/servo.json（`npm run servo`，資料來自 `bench/results/`） | `hw/servo.py` 與 `mech/servo_fit.py` 同一組方程（1e-9 測試）；JS 軌跡對照讀凍結檔 `tests/fixtures/js/` |
+| 伺服 | `hw/servo.json`（入庫；資料來自 `bench/results/`，擬合方法見 [`servo42d-model.md`](hardware/servo42d-model.md) §9） | `hw/servo.py` 讀它；JS 軌跡對照讀凍結檔 `tests/fixtures/js/` |
 | 密度、效率 | `twin/materials.json`（唯一讀取者 `twin/materials.py`） | 列印件填充 0.5 是假設值；換量測值見 [`mechanics.md`](mechanics.md) |
 | 轉子慣量 J0 | `servo.json` `fixed.j0` = `twin/massmodel.py` `ASSUMED.rotor_inertia`（測試核對） | 實測範圍 80–165 g·cm² |
 | 關節極限 | web/assets/joint_limits.json（`npm run limits`） | `table` 依腿部 CAD（`space/limits.py` 的 `leg_signature(rig)`，JSON 鍵 `signature`）；`partners` 依頂板、頂座與參與碰撞零件的簽章；不符即拒用 |

@@ -1,6 +1,6 @@
 """SERVO42D position mode (F5) on the motor shaft: the retired JS servo model, in Python.
 
-The model fitted by mech/servo_fit.py (params in servo JSON (generated in web/assets/)).
+The model fitted to the bench's recordings (params in hw/servo.json; docs/hardware/servo42d-model.md §9 names the fit's code).
 Units: rad, rad/s, s. `step` returns the no-load acceleration command α_cmd;
 the motor torque is J0·α_cmd, applied by the caller to the loaded shaft.
 tests/test_balance_parts.py pins this port to the JS model step by step.
@@ -38,21 +38,23 @@ MACHINE_VDC = 24.0  # V: the machine's SERVO42D supply (user, 2026-10-19); the b
 # the supply, less 5 %; tests/test_rpm_cap.py keeps it equal): the live session's F5 speed field,
 # Dynamics.rpm_max's default (host/machine/machine.py, host/rules/plan.py), mech JSON's and the design studies' speed limit
 RPM_MAX = 2500.0
-SERVO_JSON = paths.ASSETS / "servo.json"
+SERVO_JSON = paths.ROOT / "hw" / "servo.json"
 
 
 def load(path: Path = SERVO_JSON) -> tuple[dict, dict]:
     """(fitted params, fixed bench values incl. j0 and the supply the bench
-    implies, bench_vdc) from servo JSON (`npm run servo`)."""
+    implies, bench_vdc) from hw/servo.json."""
     js = json.loads(path.read_text())
     fixed, dq = js["fixed"], js.get("dq")
     if dq is None:
         return js["params"], fixed  # with_vdc refuses it
     if dq.get("kt") != kt_bench(fixed):
-        raise RuntimeError(f"{path.name}: its dq fit is not on the bench's Kt (stale): run `npm run servo`")
+        raise RuntimeError(
+            f"{path.name}: its dq fit is not on the bench's Kt (stale): fit it again (docs/hardware/servo42d-model.md §9)"
+        )
     if dq.get("datasheet") != datasheet():  # R, L, poles, i_max set the ceilings (and bench_vdc, the rpm cap)
         raise RuntimeError(
-            f"{path.name}: its dq fit is on other motor constants than hw/motor_dq.py ({dq.get('datasheet')} vs {datasheet()}): run `npm run servo`"
+            f"{path.name}: its dq fit is on other motor constants than hw/motor_dq.py ({dq.get('datasheet')} vs {datasheet()}): fit it again (docs/hardware/servo42d-model.md §9)"
         )
     return js["params"], {**fixed, "bench_vdc": dq["vdc"]}
 
@@ -89,7 +91,7 @@ def with_vdc(p: dict, fixed: dict, vdc: float) -> dict:
     if not vdc > 0:
         raise ValueError(f"with_vdc: supply {vdc} V")
     if "bench_vdc" not in fixed:
-        raise RuntimeError("with_vdc: servo.json has no dq fit: run `npm run servo`")
+        raise RuntimeError("with_vdc: hw/servo.json has no dq fit")
     w = np.linspace(0.0, DQ_RPM * RPM, DQ_N)
     kt, cap, j0 = kt_bench(fixed), fixed["tau_max"], fixed["j0"]
     acc = _by_rows(lambda x: torque(x, vdc, kt, tau_cap=cap), w) / j0
