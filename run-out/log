@@ -1,0 +1,9 @@
+delay:260 rc=0
+burst:45 rc=0
+burst:55 rc=0
+burst:80 rc=0
+burst:260 rc=0
+burst:240 rc=0
+burst:300 rc=0
+lock:45 rc=0
+lock:80 rc=0
