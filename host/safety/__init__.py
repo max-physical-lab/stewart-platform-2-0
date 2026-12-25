@@ -7,5 +7,5 @@
 - powerrules, powerview: power on every kind and rig, as pure functions of one instant and the view they read.
 - continuity, lastpose: whole-turn continuity of each leg across a stop, and the owner's last-pose file and Enable hold.
 - recover: the way out of a fault that needs no one at the machine.
-- ladder, modegate, trialmeter: the real machine's stages, the readiness document, and a trial's bounded run.
+- ladder, trialmeter: what a balance trial must show, and a trial's bounded run.
 """

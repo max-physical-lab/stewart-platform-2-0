@@ -1,5 +1,5 @@
 """The real machine's trial through the hub (the emu half): `{type: mode, mode: balance, secs, scale}` on the emulator served as
-the hub serves it. Refused without secs and above the ladder's allowance; a 10 s S1 trial ends done. The emulator loads the simulator
+the hub serves it. Refused without secs; a 10 s trial ends done. The emulator loads the simulator
 (lane n = 2) and needs the fresh assets: waits for the stamp."""
 
 import dataclasses
@@ -32,9 +32,10 @@ async def _leader(c, hub):
 
 
 async def _enabled(c, hub, live):
-    """The leader with the machine on: a trial's own limits are checked after the readiness gate (realmodes.plan: power first)."""
+    """The leader with the machine on and its camera live: a trial's own limits are checked after the readiness gate (realmodes.plan: power first)."""
     ws = await _leader(c, hub)
     await enable_on(ws, live, 60)
+    await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
     return ws
 
 
@@ -44,8 +45,7 @@ def test_balance_without_secs_is_refused_and_nothing_starts(tmp_path, monkeypatc
     )  # the balance's readiness reads the calibration file: none of the checkout's
 
     async def go():
-        async with emu_server(booted=True) as (c, hub, live):
-            live.stage_max = "S1"
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
             a = await _enabled(c, hub, live)
             await a.send_str(json.dumps({"type": "mode", "mode": "balance"}))
             assert "secs" in (await next_msg(a, "refused", re="mode"))["message"]
@@ -55,58 +55,26 @@ def test_balance_without_secs_is_refused_and_nothing_starts(tmp_path, monkeypatc
     run(go(), 300)
 
 
-def test_scale_above_the_allowance_is_refused_with_the_allowance(tmp_path, monkeypatch):
-    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-
-    async def go():
-        async with emu_server(booted=True) as (c, hub, live):
-            live.stage_max = "S1"
-            a = await _enabled(c, hub, live)
-            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10, "scale": 0.64}))
-            assert "ladder allows at most 0.25" in (await next_msg(a, "refused", re="mode"))["message"]
-            await a.close()
-
-    run(go(), 300)
-
-
-def test_a_10_s_s1_trial_ends_done_and_its_run_is_written(tmp_path, monkeypatch):
-    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-
-    async def go():
-        async with emu_server(booted=True) as (c, hub, live):
-            live.stage_max = "S1"
-            a = await _enabled(c, hub, live)
-            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10, "record": "t1"}))
-            t = await next_msg(a, "trial", timeout=120)
-            assert t["ended"] == "done" and t["stage"] == "S1"
-            assert (await next_msg(a, "recorded", timeout=180))[
-                "name"
-            ] == "t1"  # the trial's run is written (12-12: REAL's was not, KeyError 'machine')
-            checks = {c["name"]: c for c in t["checks"]}
-            # the loop's overrun is the box's the test runs on, not the emulated machine's (12-01: CI ran it beside the whole suite and
-            # the hub's loop ran late; alone 0.25 % against 0.5 %): every other check is the trial's own and must pass
-            assert all(c["ok"] for n, c in checks.items() if n != "overrun"), checks
-            assert t["ok"] is checks["overrun"]["ok"], (t, checks)
-            await a.close()
-
-    run(go(), 400)
-
-
-def test_a_camera_hub_starts_balance(tmp_path, monkeypatch):
+def test_a_10_s_trial_ends_done_with_its_verdict_and_its_run_is_written(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
 
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, hub, live):
-            live.stage_max = "S2"
             a = await _enabled(c, hub, live)
-            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
             refused = modegate.missing(
                 modegate.snapshot(cast(Any, live)), "balance"
             )  # (RealLive is the hub's live session, as readiness reads it)
             assert not refused, refused
-            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10}))
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10, "record": "t1"}))
             t = await next_msg(a, "trial", timeout=120)
-            assert (t["ended"], t["stage"]) == ("done", "S2"), t
+            assert t["ended"] == "done", t
+            assert (await next_msg(a, "recorded", timeout=180))[
+                "name"
+            ] == "t1"  # the trial's run is written (12-12: REAL's was not, KeyError 'machine')
+            checks = {c["name"]: c["ok"] for c in t["checks"]}
+            assert t["ok"] is all(checks.values()) is False, checks  # (no ball was put on the plate)
+            # the loop's overrun is the box's the test runs on, not the emulated machine's
+            assert all(checks[n] for n in ("ended", "secs", "lost")) and not checks["seen after first sight"], checks
             await a.close()
 
     run(go(), 400)
@@ -133,9 +101,7 @@ def test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so(tmp_path, m
 
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, hub, live):
-            live.stage_max = "S2"
             a = await _enabled(c, hub, live)
-            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": secs}))
             await until(lambda: live.trials.trial is not None, 120)
             s, trial = live.session, live.trials.trial
@@ -159,9 +125,7 @@ def test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended(tmp_pat
 
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, hub, live):
-            live.stage_max = "S2"
             a = await _enabled(c, hub, live)
-            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 4}))
             await until(lambda: live.trials.trial is not None, 120)
             s, trial = live.session, live.trials.trial
@@ -188,9 +152,7 @@ def test_a_trial_in_the_dark_is_refused_saying_how_to_light_it_and_nothing_moves
 
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, hub, live):
-            live.stage_max = "S2"
             a = await _enabled(c, hub, live)
-            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
             before = live.session.host.mode
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10}))
             said = (await next_msg(a, "refused", re="mode", timeout=120))["message"]
@@ -217,8 +179,7 @@ def test_a_stop_while_the_balance_trial_is_built_installs_no_trial(tmp_path, mon
     monkeypatch.setattr(automodes, "build", slow)
 
     async def body():
-        async with emu_server(booted=True) as (c, hub, live):
-            live.stage_max = "S1"
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
             a = await _enabled(c, hub, live)
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10}))
             await until(entered.is_set, 120)
@@ -243,9 +204,7 @@ def test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out
 
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, hub, live):
-            live.stage_max = "S2"
             a = await _enabled(c, hub, live)
-            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
             before = live.session.host.mode
             await a.send_str(
                 json.dumps({"type": "mode", "mode": "balance", "secs": 10, "record": "far", "at": [200, 0]})
@@ -274,8 +233,7 @@ def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_star
     _ball_off(monkeypatch)
 
     async def go():
-        async with emu_server(booted=True) as (c, hub, live):
-            live.stage_max = "S1"
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
             a = await _enabled(c, hub, live)
             start = json.dumps({"type": "mode", "mode": "balance", "secs": 4})
             await a.send_str(start)

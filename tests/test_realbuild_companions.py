@@ -147,26 +147,6 @@ def test_a_platform_hub_doubts_its_zeros_on_three_looks_over_the_threshold_and_r
         _close(live)
 
 
-def test_the_hubs_stage_cap_is_its_openings_and_the_readiness_reads_it():
-    """#453: --stage-max (SP2_STAGE_MAX) is the hub's cap for its lifetime; a hub opened without one has none (modegate refuses every stage mode)."""
-    from host.session import modegate
-
-    for opening, want in ((Opening(stage_max="S2"), "S2"), (Opening(), None)):
-        live = realbuild.absent(
-            REAL,
-            opening,
-            lambda m: None,
-            None,
-            machsel.NoDevice("no USB device with serial 'D6B0C1' is plugged in"),
-            Twin("golf"),
-        )
-        try:
-            as_live: Any = live  # (the readiness protocol's view of it)
-            assert live.stage_max == want and modegate.snapshot(as_live).stage_max == want
-        finally:
-            _close(live)
-
-
 def test_an_adopted_session_runs_with_the_hubs_parts_and_a_demote_and_an_adopt_again_add_none():
     live = _absent_hub()
     try:

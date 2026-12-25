@@ -1527,8 +1527,6 @@
             "type": "object",
             "required": [
               "ok",
-              "stage",
-              "scale",
               "tiltCapDeg",
               "missing"
             ],

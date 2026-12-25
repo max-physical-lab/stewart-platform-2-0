@@ -159,23 +159,6 @@ def test_sp2_host_runs_the_sim_hub_on_the_emulator_with_its_camera(tmp_path):
     ]
 
 
-def test_sp2_host_passes_the_stage_cap_the_env_file_sets_and_none_otherwise(tmp_path):
-    """SP2_STAGE_MAX in the env file is --stage-max (host/session/modegate.py: a hub with none opens no stage mode); an env file without it adds no flag."""
-    up = "echo 'inet 100.118.39.104 netmask 0xffffffff'"
-    for text, want in (("SP2_MACHINE=emu\nSP2_STAGE_MAX=S1\n", ["--stage-max", "S1"]), ("SP2_MACHINE=emu\n", [])):
-        d = tmp_path / ("on" if want else "off")
-        d.mkdir()
-        r = subprocess.run(
-            ["sh", str(DEPLOY / "sp2-host.sh"), "sim"],
-            env=host_env(d, "sim", text, ifconfig=up, uv=UV_RECORD),
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        assert r.returncode == 0, r.stderr
-        assert hub_argv(d, d / "state" / "sim") == ["8730", "100.118.39.104", "--machine", "emu", *want]
-
-
 def test_install_refuses_real_when_gate_fails(tmp_path):
     env = {
         **shims(tmp_path, uv="exit 2", launchctl="exit 0", plutil="exit 0"),
