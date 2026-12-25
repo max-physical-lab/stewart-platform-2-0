@@ -28,7 +28,7 @@ class Reached(Exception):
 
 
 def _machine(state: str):
-    return SimpleNamespace(status=lambda: SimpleNamespace(state=state), zeros_unverified=None, zeros_injected=None)
+    return SimpleNamespace(status=lambda: SimpleNamespace(state=state), zeros_unverified=None)
 
 
 def _accepted(fn, state: str) -> bool:

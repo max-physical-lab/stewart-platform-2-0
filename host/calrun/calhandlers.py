@@ -8,7 +8,7 @@ import logging
 
 from host import jsonlog
 from host.session import leasing
-from host.calrun import calcurrent, calreads, calwrites, zerostate
+from host.calrun import calcurrent, calreads, calwrites
 from host.cal import calib as _calib
 from host.cal.calstore import origin_of
 from host.link.calmodel import CalibrationError
@@ -197,17 +197,6 @@ def tilt_watch(live, page, msg: dict) -> None:
     calreads.answer(live, page, msg, tiltwatch.verb(live, msg))
 
 
-def zeros_inject(live, page, msg: dict) -> None:
-    """calrun.zeros.inject {legs?, reason?}: the zeros doubted by injection (host/calrun/zerostate.py); the answer is what Enable says now."""
-    legs = tuple(calwrites.legs_of(msg["legs"])) if msg.get("legs") is not None else ()
-    calreads.answer(live, page, msg, zerostate.inject(live.session, msg.get("reason") or "", legs))
-
-
-def zeros_clear(live, page, msg: dict) -> None:
-    """calrun.zeros.clear: lifts an injected zeros doubt and nothing else (host/calrun/zerostate.py)."""
-    calreads.answer(live, page, msg, zerostate.clear(live.session))
-
-
 def dismiss(live, page, msg: dict) -> None:
     """calrun.dismiss: the rotation alarm lifted on the operator's word (host/safety/lastpose.py Keeper.dismiss); the answer names what was lifted."""
     keeper = live.session.keeper
@@ -226,8 +215,6 @@ REAL = {
     "calrun.vision.check": vision_check,
     "calrun.vision.apply": vision_apply,
     "calrun.recalibrate": recalibrate,
-    "calrun.zeros.inject": zeros_inject,
-    "calrun.zeros.clear": zeros_clear,
     "calrun.dismiss": dismiss,
     "calrun.vision.follow": vision_follow,
     "calrun.lens.record": lens_record,

@@ -50,59 +50,9 @@ class Kinematics(Protocol):
 
 
 @dataclass(frozen=True)
-class Injection:
-    """A detector-only zero offset per leg (deg of crank angle): the watch's believed zeros differ from the control zeros, for a live test of the
-    watch. It moves the watch's input only; the control, the motion and the zeros state never see it (a fault-injection hook, the coordinator's)."""
-
-    offsets_deg: tuple[float, ...]  # one per leg, legs 0..5
-
-    def __post_init__(self) -> None:
-        if len(self.offsets_deg) != 6 or not all(math.isfinite(x) for x in self.offsets_deg):
-            raise ValueError(f"an injection needs six finite offsets, one per leg; got {self.offsets_deg}")
-
-    @staticmethod
-    def parse(spec: str) -> Injection:
-        """`leg=deg,...` (e.g. `2=10` or `0=10,3=-5`): a leg not named gets 0. ValueError on a bad leg, a repeated leg, or nothing named."""
-        offsets = [0.0] * 6
-        named: set[int] = set()
-        for part in spec.split(","):
-            leg_s, sep, deg_s = part.strip().partition("=")
-            if not sep:
-                raise ValueError(f"an injection is `leg=deg`; got {part.strip()!r}")
-            leg = int(leg_s)
-            if not 0 <= leg < 6 or leg in named:
-                raise ValueError(f"an injection names each leg 0..5 once; got leg {leg}")
-            deg = float(deg_s)
-            if not math.isfinite(deg):
-                raise ValueError(f"an injection's offset is a finite deg; got {deg_s!r}")
-            offsets[leg] = deg
-            named.add(leg)
-        if not named:
-            raise ValueError("an injection names at least one leg")
-        return Injection(tuple(offsets))
-
-    def apply(self, q: NDArray[np.float64]) -> NDArray[np.float64]:
-        """The believed crank angles (rad): the reads plus the offsets, as a new array (the reads are not changed)."""
-        return np.asarray(q, float) + np.radians(np.asarray(self.offsets_deg, float))
-
-
-@dataclass(frozen=True)
 class Watch:
     threshold_deg: float | None = THRESHOLD_DEG
     streak: int = 0
-    inject: Injection | None = (
-        None  # set by a live test only; cleared on restart (the watch is in memory, never persisted)
-    )
-
-
-def label(status: str, w: Watch) -> str:
-    """The status as the watch raises it: prefixed `injected` while an injection is active, so no one reads it as a real doubt."""
-    return f"injected {status}" if w.inject is not None else status
-
-
-def may_doubt(w: Watch) -> bool:
-    """Whether a doubt this watch raises may write doubted zeros: never while an injection is active."""
-    return w.inject is None
 
 
 def step(w: Watch, residual_deg: float) -> tuple[Watch, str]:
@@ -110,10 +60,10 @@ def step(w: Watch, residual_deg: float) -> tuple[Watch, str]:
     if w.threshold_deg is None:
         raise ValueError("the tilt watch has no threshold: THRESHOLD_DEG (#992) is its only setting")
     if math.isinf(residual_deg):
-        return w, label(UNCLOSED, w)
+        return w, UNCLOSED
     streak = w.streak + 1 if residual_deg > w.threshold_deg else 0
     status = DOUBT if streak >= CONFIRM_HOLDS else SUSPECT if streak else OK
-    return replace(w, streak=streak), label(status, w)
+    return replace(w, streak=streak), status
 
 
 def look_residual(
@@ -124,7 +74,6 @@ def look_residual(
     f: NDArray[np.float64],
     *,
     fresh: bool,
-    inject: Injection | None = None,
 ) -> tuple[float, NDArray[np.float64] | None]:
     """One look's tilt residual (deg; inf: the reads close no pose) and its direction: the small rotation (deg, about the plate's x and y) that
     takes the vertical the reads' FK predicts onto the one the accelerometer measures (None when no pose closes). The direction is what tells
@@ -132,8 +81,7 @@ def look_residual(
 
     t (n,) s, increasing, n >= 3; q (n, 6) rad: the crank angles the encoders read; f (n, 3) g: the accelerometer's raw reading in its own
     axes. `fresh` is whether the IMU calibration still stands against the zeros (imucal.stale): a stale calibration is refused, not judged.
-    The lever arm `cal.r_mm` (the IMU's place in the plate frame, mm) is required: it is what the motion term is built from. `inject` (a live
-    test's, `Watch.inject`) moves the believed crank angles only: the reads themselves are not changed."""
+    The lever arm `cal.r_mm` (the IMU's place in the plate frame, mm) is required: it is what the motion term is built from."""
     if not fresh:
         raise ValueError(
             "the IMU calibration is stale (older than the zeros): measure it again (imurec level) before the tilt watch judges"
@@ -149,8 +97,6 @@ def look_residual(
         raise ValueError(
             f"a look needs q (n, 6) and f (n, 3) for its n reads; got {q.shape} and {f.shape} for n = {len(t)}"
         )
-    if inject is not None:
-        q = inject.apply(q)
     tg, qg, fg = _on_grid(t, q, f)
     if len(tg) <= 2 * EDGE:
         raise ValueError(
@@ -188,10 +134,9 @@ def look_residual_deg(
     f: NDArray[np.float64],
     *,
     fresh: bool,
-    inject: Injection | None = None,
 ) -> float:
     """`look_residual`'s angle alone (deg; inf: the reads close no pose)."""
-    return look_residual(cal, ik, t, q, f, fresh=fresh, inject=inject)[0]
+    return look_residual(cal, ik, t, q, f, fresh=fresh)[0]
 
 
 def _on_grid(

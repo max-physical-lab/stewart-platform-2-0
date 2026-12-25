@@ -54,7 +54,6 @@ def world(monkeypatch, rig, esp, q_reported, *, mode="idle", fault="", powered=F
         link=esp,
         esp=esp.esp,
         zeros_unverified=None,
-        zeros_injected=None,
         lost=None,
         motor_supply=lambda: "on" if powered else "off",
     )

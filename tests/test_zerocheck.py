@@ -76,7 +76,7 @@ def test_rezero_leaves_the_zeros_doubted_in_file_and_machine(tmp_path, monkeypat
         assert z.pose_deg is not None  # the truth pose the re-zero made
         assert s.machine.zeros_unverified == z.refusal()
         # a restart reads the same state back from the file
-        m2 = SimpleNamespace(zeros_unverified=None, zeros_injected=None)
+        m2 = SimpleNamespace(zeros_unverified=None)
         zerocheck.restore_flags(m2, lambda: CalStore(path))
         assert m2.zeros_unverified == s.machine.zeros_unverified
     finally:

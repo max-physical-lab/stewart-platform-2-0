@@ -34,7 +34,7 @@ def _tripping(monkeypatch, store, **fields) -> tuple:
     host/calrun/slipguard.py)."""
     monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
     monkeypatch.setattr(FakeStream, "E", (0.1, 0.0, 36.0, 0.2, 0.0, 0.0))
-    machine = resting_machine(zeros_unverified=None, zeros_injected=None)
+    machine = resting_machine(zeros_unverified=None)
     session = session_stub(
         applied=SimpleNamespace(geom=None),
         machine=machine,
@@ -422,7 +422,6 @@ def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_onl
 def test_after_a_trip_a_failed_sticker_calibrate_leaves_enable_refused(tmp_path, monkeypatch):
     """#1183 end to end: the slip guard trips (a leg held, the zeros refused); a Calibrate on the stickers that does not pass (its stills disagree)
     must not trust the zeros nor clear the trip's refusal: Enable stays refused (the old code trusted them after any Calibrate)."""
-    from host.machine.machine import zeros_refusal
     from tests.calfixtures import write_cal_file
 
     store = write_cal_file(
@@ -444,11 +443,7 @@ def test_after_a_trip_a_failed_sticker_calibrate_leaves_enable_refused(tmp_path,
         until(lambda: vc.check is not None)
     finally:
         vc.stop()
-    assert (
-        (vc.check or {}).get("ok") is False
-        and machine.zeros_unverified == refusal
-        and zeros_refusal(refusal, machine.zeros_injected)
-    )
+    assert (vc.check or {}).get("ok") is False and machine.zeros_unverified == refusal
     assert CalStore(store).read().get("zeros", {}).get("state") != "trusted"
 
 

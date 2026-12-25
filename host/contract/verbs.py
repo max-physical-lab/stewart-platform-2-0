@@ -44,7 +44,6 @@ ARG_TYPES = (
     "str",
     "slug",
     "leg",
-    "legs",
     "pose",
     "deg6",
     "ma6",

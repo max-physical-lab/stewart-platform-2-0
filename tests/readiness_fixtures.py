@@ -28,7 +28,7 @@ def readiness_session(
         _twin=(object(),) if built else None,
         status=lambda: SimpleNamespace(state=power),
         machine=SimpleNamespace(
-            zeros_unverified=None, zeros_injected=None, lost=None, motor_supply=lambda: "on"
+            zeros_unverified=None, lost=None, motor_supply=lambda: "on"
         ),  # (the zeros refusal Enable reads: none, the zeros trusted)
     )
 
