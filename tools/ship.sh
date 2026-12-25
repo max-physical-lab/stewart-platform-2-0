@@ -133,6 +133,7 @@ reds=$(awk '
   /^task [0-9]+ rc=/ { if ($3 != "rc=0" && !named) print "unnamed", $2; named = 0 }
   END { for (t in sent) print "unended", t }
 ' "$log" | sort -u)
+errs=$(grep '^E  ' "$log" 2>/dev/null | head -5 || true)  # (the first run's error lines: what the rerun's green must answer for)
 rm -f "$log" "$log.rc"
 failed=$(printf '%s\n' "$reds" | sed -n 's/^red //p')
 empty=$(printf '%s\n' "$reds" | sed -n 's/^empty //p')
@@ -145,7 +146,10 @@ fi
 if [ "$rc" -ne 0 ] && [ -n "$failed" ]; then
   # shellcheck disable=SC2086
   jobdesk test --why "ship gate: one rerun of what failed on $branch" $failed; rc=$?
-  [ "$rc" -ne 0 ] || printf 'ship: red once, green on its rerun (a load-sensitive test: fix it):\n%s\n' "$failed" >&2
+  [ "$rc" -ne 0 ] || {
+    printf 'ship: red once, green on its rerun:\n%s\n' "$failed" >&2
+    [ -z "$errs" ] || printf '%s\n' "$errs" >&2
+  }
 fi
 # The green files are kept whatever refuses this ship (a red file, a timing test, the push): the branch's next ship runs again
 # only what the change since can reach. A run that broke off, or failed without a name, vouches for nothing.
