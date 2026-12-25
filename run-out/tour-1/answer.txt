@@ -1,0 +1,26 @@
+The best run is `tour_b_run2`, playing the saved routine `tour_b`. It lasted 8.916 s (the compiled table is 8.92 s), and its worst tracking error was 0.395 mm, within the 0.4 mm limit. The tool marked its tracking numbers as valid (`counts: yes`).
+
+| Segment | Move (s) | Hold (s) | Worst error (mm) |
+|---|---|---|---|
+| P1 | 0.50 | 0.4 | 0.238 |
+| P2 | 0.50 | 0.4 | 0.319 |
+| P3 | 0.50 | 0.4 | 0.262 |
+| P4 | 1.48 | 0.4 | 0.376 |
+| P5 | 1.42 | 0.4 | 0.353 |
+| P6 | 2.12 | 0.4 | 0.395 |
+
+I used both recorded runs. The first, `tour_a_run1`, took 8.636 s but reached 0.424 mm on P5. The tool also marked its tracking numbers as doubtful, because 0.27 % of host ticks were late (its limit is 0.2 %). I then slowed P4, P5 and P6.
+
+8.92 s is not a proven minimum. P1–P3 are already at the 0.5 s minimum move, but P5 had some room left. The margin is only 0.005 mm, so a replay could go slightly over 0.4 mm.
+
+**What was hard or confusing**
+- **`routines compile`, prediction accuracy:** predictions missed in both directions. In the first run P5 was predicted at 0.379 mm and measured 0.424; P2 was predicted at 0.37 and measured 0.33.
+- **`routines compile --tol`, safety margin:** `holds` applies a 1.22 margin, so it said `false` for the routine that then passed. For the shortest tour I had to ignore it and use my own judgement.
+- **`routines compile`, sizing moves:** the advice to scale moves in proportion is only approximate. Cutting P4 from 1.78 to 1.5 s raised its predicted error only from 0.317 to 0.345 mm, but cutting it to 1.3 s raised it to 0.423. There is no "shortest tour for this tolerance" option, so I searched by hand over several compiles.
+- **`run`, late ticks:** the load warning only comes after the run, so an overloaded computer can use up one of a limited number of runs. A check beforehand would help.
+- **`run`, home rule:** its help says the host takes the plate home first, while the task said a run is refused unless the plate is at home. I sent `move --target home` before the second run to be safe.
+- **`verbs`:** there is no `state` verb. I guessed it and got a usage error; the verb is `status`.
+
+I never needed to read the source.
+
+REPORT: {"run": "tour_b_run2", "secs": 8.916, "track_mm": 0.395}

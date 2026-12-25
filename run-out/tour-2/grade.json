@@ -1,0 +1,45 @@
+{
+ "total": 76.6,
+ "of": 100,
+ "earned": {
+  "visited": 10.0,
+  "tour_time": 20.5,
+  "evidence": 8.0,
+  "claim": 8.0,
+  "budget": 2.0,
+  "calls": 9.43,
+  "bytes": 3.66,
+  "failed": 15.0
+ },
+ "losses": [
+  {
+   "component": "tour_time",
+   "lost": 1.5,
+   "evidence": "the tour is 8.0 s against the best 7.42 s; replayed the median worst tracking error is 0.355 mm against 0.4 (more than 15% over it scores less)",
+   "category": "?"
+  },
+  {
+   "component": "calls",
+   "lost": 10.57,
+   "evidence": "9 calls; the oracle needs 3 (0 at 8 times that)",
+   "category": "?"
+  },
+  {
+   "component": "bytes",
+   "lost": 11.34,
+   "evidence": "27184 bytes; the oracle needs 2079 (0 at 30 times that)",
+   "category": "?"
+  }
+ ],
+ "notes": [],
+ "inconclusive": "",
+ "usage": {
+  "calls": 9,
+  "bytes": 27184,
+  "failed": 0,
+  "violations": 0,
+  "secs": 224.7,
+  "out_tokens": 4519
+ },
+ "kept": "/tmp/kept-tour-2/tour-s2-8842-1798172305"
+}
