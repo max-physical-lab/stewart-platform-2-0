@@ -102,12 +102,10 @@ int fw_start_k(const fw_t *f, int i) {
 static bool gap_read(fw_t *f, int i, double tau, int reg) {
     fw_leg *l = &f->leg[i];
     int64_t asks = l->asks;
+    l->read_at = tau; /* MUTANT fb-mut-1984: read_at written before the ask, as before the fix */
     l->read_slot = INFINITY;
     fw_read(f, 1u << i, reg);
-    if (l->asks > asks) { /* (read_at only for a read that went out, #1984) */
-        l->read_at = tau;
-        fw_expect_reply(f, i, tau);
-    }
+    if (l->asks > asks) fw_expect_reply(f, i, tau);
     return l->asks > asks;
 }
 
