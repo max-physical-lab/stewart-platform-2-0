@@ -1,0 +1,14 @@
+test_ball_legs rc=0 16 passed in 6.06s
+test_camtape rc=0 10 passed in 2.09s
+test_gate_rows rc=0 17 passed in 1.18s
+test_balance_reference rc=0 65 passed in 24.45s
+test_balance_control rc=0 7 passed in 52.65s
+test_pitch rc=0 51 passed in 4.24s
+test_realframe_mode rc=0 2 passed in 1.21s
+test_mjb rc=0 12 passed in 39.43s
+test_sense_ball rc=0 16 passed in 6.68s
+test_ballplay rc=0 77 passed in 80.86s (0:01:20)
+test_camd_uds rc=0 14 passed, 2 warnings in 5.17s
+test_vision_latency rc=0 14 passed in 18.14s
+test_ident_sim rc=0 6 passed in 86.36s (0:01:26)
+test_tickwarm rc=0 2 passed in 46.79s
