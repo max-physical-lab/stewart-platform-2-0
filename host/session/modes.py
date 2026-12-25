@@ -67,6 +67,7 @@ LEVEL_TOL = 0.02  # mm and deg: an ending Balance this close to its base is at r
 END_S = 5.0  # s an ending Balance goes on for the ball to come to rest (from the rail it is home in 2.3 s, REAL 12-24)
 SETTLE_V = 3.0  # mm/s: at rest on the plate it is left on (faster than this, it is rolling there)
 BREAK_MM = 10.0  # mm: having moved this far from where it lay under that plate, the plate does not hold it there
+PULL_S = 2.0  # s a ball must lie still before its pull is taken: that pull is shown only there, and the filter's mean of it is still ~10 mm/s² off after 0.5 s, more than a smooth ball's breakaway
 
 
 def _told(host, t: float) -> np.ndarray:
@@ -168,13 +169,17 @@ class Balance:
         assert end_by is not None  # (`_end_rest` set it)
         if not (math.dist(pos, CENTRE) <= REST_MM and speed <= SETTLE_V):
             self.still = t
-        if t - self.still >= REST_S:
-            self.rest = np.asarray(est["level"] if not self.tried else est["pull"], float).copy()
+        if t - self.still >= (PULL_S if self.tried else REST_S):
+            # (the filter's pull and level are in the units its gain scales the tilt by: the tilt that held
+            # the ball still is the pull over (1 + gain), not the pull itself)
+            src = est["level"] if not self.tried else est["pull"]
+            self.rest = np.asarray(src, float) / (1.0 + est["gain"])
             self.rest_pos, self.rest_still = pos.copy(), t
             return self.rest
         if t >= end_by:
             self.levelling, self.rolling = True, speed > SETTLE_V
-            return np.asarray(est["level"], float)
+            src = est["pull"] if self.tried else est["level"]
+            return np.asarray(src, float) / (1.0 + est["gain"])
         return None
 
     def _rest_trial(self, t: float, pos: np.ndarray, speed: float) -> np.ndarray | None:

@@ -173,7 +173,8 @@ class BallKF:
 
     def state(self) -> dict:
         """Now: `ok`, whether there is a ball; `level` (mm/s²; (2,)), the pull of the plate that the host takes for level. With a ball also its position and
-        velocity (mm, mm/s), whether it `lies`, the `pull` of the place it is at and its `drag` (mm/s²), whether that is known to be enough
+        velocity (mm, mm/s), whether it `lies`, the `pull` of the place it is at, its `gain` (by how much the
+        ball feels a tilt more than one of the host's k) and its `drag` (mm/s²), whether that is known to be enough
         that it `holds` the ball, `bias` (both together: what of its acceleration a
         ball rolling so does not owe to the tilt), `sigma` (1σ of the position) and when it was `seen` last."""
         if (x := self.x) is None:
@@ -184,6 +185,7 @@ class BallKF:
             "vel": x[2:4].copy(),
             "lies": self.lies,
             "pull": x[4:6].copy(),
+            "gain": float(x[9]),
             "drag": float(x[8]),
             "holds": bool(kfkernel.holds(x, self.P)),
             "bias": x[4:6] - x[8] * x[2:4] / math.hypot(x[2], x[3], kfkernel.SLOW),
