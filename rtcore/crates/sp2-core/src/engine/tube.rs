@@ -27,7 +27,8 @@
 //! in those coordinates, so every chord of it is certified, but the filter leaves the chord where its target moves on: roll and pitch then turn at
 //! different times. So of a step toward the target only so much is taken as leaves it a straight stop that ends in the cone (`PoseFilter::straight_stop`,
 //! `crank_check.rs` `check`). That stop is the same path at any spacing, so on the next tick, however late, it is still there to be taken. A target off
-//! the cone, or a filter that cannot stop in it, is aimed along the chain as any stream.
+//! the cone, or a filter that cannot stop in it, is aimed along the chain as any stream. In the cone the filter may go any way at any speed, along the
+//! chain only as fast as it can turn, so a filter that comes out of the cone is held in it until it can turn onto the way to a target past the last one there.
 
 use crate::LEGS;
 use crate::kin::rot::{DEG, rpy_matrix};
@@ -134,7 +135,8 @@ pub struct Tube {
     /// The cone whose coordinates the filter runs in, and whether the stream now aimed is certified for it (`certify`).
     region: Option<TiltRegion>,
     in_force: bool,
-    /// Whether the filter went to the last target free in the region (`in_region`): the chain is then that target alone.
+    /// Whether the region holds the filter: it goes free to its targets there (`in_region`), and the chain is the last of them alone, or it is on its way
+    /// out and cannot turn onto the chain yet (`aim`).
     direct: bool,
     /// The ball metric's mm per radian in the coordinates in use.
     rho: f64,
@@ -365,7 +367,7 @@ impl Tube {
     /// `AIM_MM` of it and would come to rest there (`PoseFilter::straight_stop`). From then on it takes no step after which it would not
     /// (`crank_check.rs` `check`), so it stays free, wherever in the region the targets jump and whatever the spacings are. That is for targets in the
     /// region: one more than `SAME_MM` off it is followed along the chain, which bounds nothing: it aims to keep the filter within `E_MM`, and `observe` counts
-    /// the ticks it does not.
+    /// the ticks it does not. (`aim` says when the region lets the filter go to it.)
     fn in_region(&self, f: &PoseFilter, target: &Pose) -> bool {
         let inside = |region: TiltRegion| {
             let near = |x: &Pose| region.dist(x) <= self.aim_mm;
@@ -392,24 +394,31 @@ impl Tube {
         if self.direct
             && let Some(region) = self.region
         {
-            // out of the region: the chain goes on from the cone where the filter stands to the last target taken in it (a chord of the cone)
-            (self.pts[1], self.rx_s[1]) = (self.pts[0], self.rx_s[0]);
+            // on its way out of the region: the chain goes on from the cone where the filter stands, by way of the last target taken in it (a chord of
+            // the cone). Nobody asked whether the filter can turn onto the way to that one, so the region holds it until it can turn to one past it.
+            if self.len == 1 {
+                (self.pts[1], self.rx_s[1]) = (self.pts[0], self.rx_s[0]);
+                self.len = 2;
+            }
             self.pts[0] = region.nearest(x);
-            self.len = 2;
-            self.direct = false;
         }
         self.push(target, rx_s);
-        self.advance(x);
-        self.rejoin(f, dt);
+        if !self.direct {
+            self.advance(x);
+            self.rejoin(f, dt);
+        }
         let last = self.len - 1;
-        if last < 2 || self.chord_holds(f, dt, last) {
+        let holds = self.chord_holds(f, dt, last);
+        if last < 2 || holds {
+            self.direct &= !holds;
             self.aim_idx = last.max(1);
             self.aimed_rx_s = rx_s;
             return *target;
         }
         // the aim goes on from the vertex it was at (the filter is stopping for it); vertex `lo` is taken as it stands, the ones past it each
         // verified: what is taken is one that held (or the one already aimed at)
-        let (mut lo, mut hi) = (self.aim_idx.clamp(1, last - 1), last);
+        let from = self.aim_idx.clamp(1, last - 1);
+        let (mut lo, mut hi) = (from, last);
         while hi - lo > 1 {
             let mid = (lo + hi) / 2;
             if self.chord_holds(f, dt, mid) {
@@ -418,6 +427,7 @@ impl Tube {
                 hi = mid;
             }
         }
+        self.direct &= lo == from;
         self.aim_idx = lo;
         self.aimed_rx_s = self.rx_s[lo];
         self.pts[lo]
@@ -430,7 +440,9 @@ impl Tube {
             return None;
         }
         let x = &self.coords(pose);
-        self.advance(x);
+        if !self.direct {
+            self.advance(x);
+        }
         let chain = if self.len == 1 {
             ball_dist_at(x, &self.pts[0], self.rho)
         } else {

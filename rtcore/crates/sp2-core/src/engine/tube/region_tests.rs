@@ -171,3 +171,42 @@ fn the_chain_out_of_the_region_starts_on_the_cone() {
     assert!(tube.observe(&at(0.6, 0.0)).is_none());
     assert!(tube.observe(&at(1.1 * E_MM, 0.0)).is_some());
 }
+
+/// A filter that comes out of the region at speed is held in it, aimed at the last target there, for as long as it cannot turn onto the way to a later one,
+/// whatever took it out and wherever the plate is seen on that way; once it can, it is let go.
+#[test]
+fn the_region_holds_a_filter_until_it_can_turn_out() {
+    let cone = |cap| TiltRegion::new([0.0, 0.0, 32.5], [0.0, 0.0, 94.925], cap).unwrap();
+    let region = cone(20.0);
+    let at = |roll: f64, pitch: f64| region.pose(&[0.0, 0.0, 32.5, roll, pitch, 0.0]);
+    let (dt, last, aside) = (1.0 / 800.0, at(6.0, 0.0), at(6.0, 9.0));
+    let mut nudged = aside;
+    nudged[0] += 6.0;
+    let held =
+        |tube: &Tube, f: &PoseFilter| tube.with_map(&Nowhere, |map| map.off_region(&f.x).is_some());
+    let on_the_way = at(6.0, 4.0);
+    for (what, said, target, seen) in [
+        ("a target off it", Some(region), nudged, on_the_way),
+        ("its end", None, aside, on_the_way),
+        ("another cone", Some(cone(10.0)), aside, on_the_way),
+        ("its end, at the last target", None, last, last),
+    ] {
+        let (lo, hi) = crate::tag_grid::filter_spacing_window(800.0);
+        let (mut tube, mut f) = (Tube::new(), PoseFilter::with_spacing_window(lo, hi));
+        tube.enter(&at(0.0, 0.0), Some(region));
+        f.reset(tube.coords(&at(0.0, 0.0)));
+        tube.aim(&f, dt, &last, 0.0);
+        f.v = [0.0, 0.0, 0.0, 0.0, -50.0, 0.0];
+        tube.certify(said);
+        for _ in 0..3 {
+            let aimed = tube.aim(&f, dt, &target, 1.0);
+            assert_eq!(aimed, tube.coords(&last), "{what}: at speed");
+            assert!(held(&tube, &f), "{what}: at speed");
+            assert!(tube.observe(&seen).is_none(), "{what}");
+        }
+        f.reset(tube.coords(&last));
+        assert_eq!(tube.aim(&f, dt, &target, 2.0), tube.coords(&target));
+        assert!(!held(&tube, &f), "{what}: at rest");
+        assert_eq!(tube.aim_age_s(2.0), 0.0, "{what}");
+    }
+}
