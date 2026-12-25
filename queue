@@ -425,3 +425,12 @@ hv3ate4 cmd main hv3ate4 uv run python -m evals.balltests F2 F4 --seeds 0-4 --tr
 hv3ate5 cmd main hv3ate5 uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth tennis -j 4 > $OUT/r.jsonl
 hv3ate6 cmd main hv3ate6 uv run python -m evals.balltests F5 F6 --seeds 0-4 --truth tennis -j 4 > $OUT/r.jsonl
 hv3ate7 cmd main hv3ate7 uv run python -m evals.balltests F5 F6 --seeds 5-9 --truth tennis -j 4 > $OUT/r.jsonl
+fsx01 cmd fine-sway fsx01 uv run python -m evals.finesway even F1 0.15
+fsx02 cmd fine-sway fsx02 uv run python -m evals.finesway fast F1 0.15
+fsx03 cmd fine-sway fsx03 uv run python -m evals.finesway small F1 0.15
+fsx04 cmd fine-sway fsx04 uv run python -m evals.finesway jitter F1 0.15
+fsx05 cmd fine-sway fsx05 uv run python -m evals.finesway wirebuf F1 0.15
+fsx06 cmd fine-sway fsx06 uv run python -m evals.finesway wire F1 0.15
+fsx07 cmd fine-sway fsx07 uv run python -m evals.finesway timeout F1 0.15
+fsx08 cmd fine-sway fsx08 uv run python -m evals.finesway even G1 0.15
+fsx09 cmd fine-sway fsx09 uv run python -m evals.finesway jitter G1 0.15
