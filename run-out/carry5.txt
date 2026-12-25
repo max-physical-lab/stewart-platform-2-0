@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+main only lay      stops    at 40: tennis: rail 0/64 out to 40 p90 42 max 62 tilt 1086 | golfpp: rail 0/16 out to 40 p90 44 max 44 tilt 1091 | rand: rail 0/48 out to 40 p90 40 max 70 tilt 1086
+main only lay      stops    at 60: tennis: rail 1/64 out to 60 p90 62 max 120 tilt 1332 | golfpp: rail 0/16 out to 59 p90 64 max 64 tilt 1335 | rand: rail 0/48 out to 60 p90 60 max 105 tilt 1325
+main only lay      stops    at 80: tennis: rail 3/64 out to 80 p90 82 max 120 tilt 1568 | golfpp: rail 0/16 out to 80 p90 84 max 84 tilt 1575 | rand: rail 1/48 out to 80 p90 80 max 120 tilt 1566
+main only lay      goes on  at 30: tennis: rail 0/64 out to 37 p90 45 max 64 tilt 1203 | golfpp: rail 0/16 out to 39 p90 49 max 60 tilt 1211 | rand: rail 0/48 out to 36 p90 51 max 66 tilt 1223
+main only lay      goes on  at 50: tennis: rail 3/64 out to 58 p90 110 max 120 tilt 1613 | golfpp: rail 3/16 out to 62 p90 120 max 120 tilt 1662 | rand: rail 2/48 out to 55 p90 98 max 120 tilt 1627
+main rolled before stops    at 40: tennis: rail 0/64 out to 41 p90 45 max 96 tilt 1109 | golfpp: rail 0/16 out to 40 p90 40 max 41 tilt 1081 | rand: rail 0/48 out to 40 p90 45 max 74 tilt 1089
+main rolled before stops    at 60: tennis: rail 1/64 out to 61 p90 66 max 120 tilt 1358 | golfpp: rail 0/16 out to 60 p90 60 max 61 tilt 1324 | rand: rail 0/48 out to 60 p90 65 max 117 tilt 1339
+main rolled before stops    at 80: tennis: rail 2/64 out to 81 p90 86 max 120 tilt 1600 | golfpp: rail 0/16 out to 80 p90 82 max 84 tilt 1559 | rand: rail 1/48 out to 80 p90 85 max 120 tilt 1577
+main rolled before goes on  at 30: tennis: rail 0/64 out to 37 p90 48 max 82 tilt 1212 | golfpp: rail 0/16 out to 39 p90 46 max 66 tilt 1194 | rand: rail 0/48 out to 39 p90 49 max 90 tilt 1225
+main rolled before goes on  at 50: tennis: rail 2/64 out to 58 p90 107 max 120 tilt 1612 | golfpp: rail 3/16 out to 62 p90 120 max 120 tilt 1638 | rand: rail 1/48 out to 59 p90 96 max 120 tilt 1606
