@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== base F (287 s)
+tennis ok 120/120 v0 F120/120 rail  0 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 5.0/7 | H away 0/0 | main
+rand   ok 116/120 v0 F116/120 rail  0 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 4.8/15 | H away 0/0 | main
+== base GH (315 s)
+tennis ok  29/32 v0 G13/16 H16/16 rail  0 | rest 3.7/6.5/9 >5 27% >10  0% plate 0.16/1.51 | points 109/112 ok; stuck 0 (0 to 0 mm), late 0 (0.0 s), rocked 3 (11 mm) | F nan/nan | H away 0/64 | main
+rand   ok  28/31 v1 G13/16 H15/15 rail  0 | rest 3.6/7.5/11 >5 35% >10  1% plate 0.06/1.14 | points 108/112 ok; stuck 0 (0 to 0 mm), late 3 (2.4 s), rocked 1 (11 mm) | F nan/nan | H away 1/64 | main
+   off F1 0 rand 53.7 rail 0
+   off F1 29 rand 39.3 rail 0
+   off F1 35 rand 51.5 rail 0
+   off F3 10 rand 40.1 rail 0
+   off F3 31 rand 40.2 rail 0
+   off F5 9 rand 36.9 rail 0
