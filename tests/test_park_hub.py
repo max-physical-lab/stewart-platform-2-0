@@ -36,7 +36,6 @@ async def _on(c, hub):
     return live, say
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_the_idle_parks_move_is_refused_at_install_while_the_bench_is_held(tmp_path, monkeypatch):
     monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
 
@@ -51,7 +50,6 @@ def test_the_idle_parks_move_is_refused_at_install_while_the_bench_is_held(tmp_p
     run(go(), 240)
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_a_hub_stopped_mid_park_leaves_the_drives_holding(monkeypatch):
     kept: dict = {}
 

@@ -8,7 +8,6 @@ import pytest
 from tests.realws import emu_server, next_msg, pumping, run
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_old_raw_verbs_cannot_change_calibration():
     async def go():
         async with emu_server(booted=True) as (client, hub, _):

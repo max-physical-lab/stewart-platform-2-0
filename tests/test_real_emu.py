@@ -54,7 +54,6 @@ def _stop_with_the_drives_off(s) -> None:
     assert st.state == "off" and set(st.drives) == {"off"}, st
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold):
     s = cold
     assert s.wait("off", 60), s.status()  # booting: the G474 finds its origins from its calibration, the drives read
