@@ -54,7 +54,6 @@ REGISTRY: dict[str, str] = {
     "SP2_HELDOUT": "the held-out clips the heldout gate checks, checksummed by bench/heldout/SHA256SUMS (default ~/sp2-state/fixtures/detect-heldout)",
     "SP2_HELDOUT_SOURCE": "the recordings the held-out clips were cut from, checksummed by bench/heldout/SOURCES.sha256 (default ~/sp2-state/heldout-src)",
     "SP2_HOLD": "id of the bench hold this process runs under: the hub lets its commands through while that hold lives",
-    "SP2_IMU_MOTION_SHADOW": "1 runs the opt-in motion probe beside the tilt watch: it observes gyro disagreement during motion and changes no calibration",
     "SP2_JOBDESK": "the jobdesk command the lane hands jobs to (default ~/.local/bin/jobdesk; the lane's tests use a fake one)",
     "SP2_JOBDESK_STATE": "jobdesk records used by the daily report (default ~/.local/state/jobdesk)",
     "SP2_KEPT_BY_JUDGE": "1 lets a deploy build keep a motion-space search the freshness judge accepts, though its search code has since changed",

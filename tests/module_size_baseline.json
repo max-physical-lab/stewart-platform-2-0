@@ -1,7 +1,7 @@
 {
  "firmware/g474/test/ut_follow_diag.c": 529,
  "host/camera/visioncal.py": 454,
- "host/rtclient/machine.py": 725,
+ "host/rtclient/machine.py": 722,
  "rtcore/crates/sp2-core/src/engine/gyro.rs": 581,
  "rtcore/crates/sp2-core/src/engine/modes.rs": 566,
  "rtcore/crates/sp2-core/src/engine/tick.rs": 545,
@@ -12,8 +12,8 @@
  "rtcore/crates/sp2-daemon/src/rt_loop.rs": 1784,
  "rtcore/crates/sp2-daemon/src/serial_handshake.rs": 715,
  "rtcore/crates/sp2-daemon/src/serial_io.rs": 1390,
- "tests/test_imu_stream_share.py": 596,
+ "tests/test_imu_stream_share.py": 440,
  "tests/test_rezero.py": 402,
- "tests/test_rtclient_e2e.py": 1017,
+ "tests/test_rtclient_e2e.py": 981,
  "tests/test_visioncal.py": 402
 }

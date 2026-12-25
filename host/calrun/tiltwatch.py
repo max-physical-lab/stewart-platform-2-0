@@ -14,7 +14,6 @@ from __future__ import annotations
 import json
 import logging
 import math
-import os
 import threading
 import time
 from collections.abc import Callable
@@ -90,7 +89,7 @@ class TiltWatch:
     """The companion: the watch's state, its last look, its log and its thread (start/stop/ended). `doubts` counts the
     doubts this hub raised; the `tilt_doubt` log line per doubt is the field count (doubts per hour)."""
 
-    def __init__(self, live: Any, log_dir: Path | None = None, *, begin_stream=None) -> None:
+    def __init__(self, live: Any, log_dir: Path | None = None) -> None:
         self.live = live
         self.log = (log_dir or paths.board_dir()) / LOG
         self.on = True
@@ -106,33 +105,21 @@ class TiltWatch:
         )
         self._cal_is_stale: bool | None = None
         self._thread = threading.Thread(target=self._run, name="real-tilt", daemon=True)
-        self._motion = None
-        if os.environ.get("SP2_IMU_MOTION_SHADOW") == "1":
-            from host.calrun.motionprobe import (
-                MotionProbe,
-            )  # lazy: SciPy interpolation is used only by the opt-in probe
-
-            self._motion = MotionProbe(live, begin_stream=begin_stream)
 
     def start(self) -> None:
         self._thread.start()
-        if self._motion is not None:
-            self._motion.start()
 
     def stop(self) -> bool:
         """True when the thread has ended."""
         self._stop.set()
         self._wake.set()
-        motion_done = self._motion is None or self._motion.stop()
-        return join_thread(self._thread, "tilt watch") and motion_done
+        return join_thread(self._thread, "tilt watch")
 
     def ended(self) -> bool:
-        return not self._thread.is_alive() and (self._motion is None or self._motion.ended())
+        return not self._thread.is_alive()
 
     def set(self, on: bool) -> None:
         self.on = bool(on)
-        if self._motion is not None:
-            self._motion.set(self.on)
         if not self.on:
             self.watch, self.status = zeroswatch.Watch(), "ok"
 
