@@ -16,7 +16,7 @@ import binascii
 
 from host.base.poseio import as_pose
 from host.base.refused import Refused
-from host.calrun import calhandlers, calrecord, camdctl
+from host.calrun import calhandlers, camdctl
 from host.emu import emureset, emutime, emuworld
 from host.session import leasing, powerverb, scriptverb, settle, streamverb
 from host.contract import verbs
@@ -41,8 +41,6 @@ from host.served import (
     realsessionrec,
     realtarget,
     routinerun,
-    runbundle,
-    runfiles,
 )
 from host.session import modegate
 from host.session.basicmodes import cut
@@ -326,20 +324,11 @@ def record(live, page, msg: dict) -> None:
     realscripts.start(live, page, loaded, rec)
 
 
-# calrun.record's served entries (host/calrun/calrecord.py Hub): the script path above, the balance trial, the recording's tape path, the collect
-RECORD_HUB = calrecord.Hub(
-    script=record,
-    tape_path=runbundle.tape_file,
-    collect=runfiles.collect_tape,
-    capture_homing=realrecord.capture_homing,
-)
-
 # the verbs that record through camd (a board or lens record, a filmed run): the readers' camera subscription is dropped before they run
 # (host/served/realball.py free_camera): a read never holds control up
 CAMERA_VERBS = frozenset(
     {
         ("script", None),
-        ("calrun", "record"),
         ("calrun", "lens.record"),
         ("camd", "record"),
         ("camd", "profile"),
@@ -404,7 +393,6 @@ REAL_HANDLERS = {
     **{f"sim.{a}": emuworld.ball for a in BALL_ACTIONS},  # the hand's, on the emulator's world (host/emu/emuworld.py)
     **{f"sim.{a}": emuworld.disturb for a in DISTURB_ACTIONS},  # the world's disturbances, on the emulator's plant
     **calhandlers.REAL,
-    "calrun.record": calhandlers.record(RECORD_HUB),
 }
 
 
