@@ -264,6 +264,16 @@ tz-om1 cmd cloud/rest-cmp-hb tz-om1 export SP2_NO_JOBDESK='cloud session: no job
 tz-om2 cmd cloud/rest-cmp-hb tz-om2 export SP2_NO_JOBDESK='cloud session: no jobdesk' OPENBLAS_NUM_THREADS=1 NOISE_PX=0.3,0.3; uv run python lab/tilt.py 'main;main|omega=45;main|omega=63;main|vlaw=52;main|vlaw=37' G6,H6,F8,N300,F3 0-19 tennis:relief=0.0203 -j 4 -o $OUT/r.jsonl > $OUT/log.txt 2>&1; uv run python lab/cmp.py $OUT/r.jsonl > $OUT/table.txt
 tz-om3 cmd cloud/rest-cmp-hb tz-om3 export SP2_NO_JOBDESK='cloud session: no jobdesk' OPENBLAS_NUM_THREADS=1 NOISE_PX=0.3,0.3; uv run python lab/tilt.py 'main;main|omega=45;main|omega=63;main|vlaw=52;main|vlaw=37' G1,G2,H1,F1,R,N40 0-19 rand -j 4 -o $OUT/r.jsonl > $OUT/log.txt 2>&1; uv run python lab/cmp.py $OUT/r.jsonl > $OUT/table.txt
 tz-om4 cmd cloud/rest-cmp-hb tz-om4 export SP2_NO_JOBDESK='cloud session: no jobdesk' OPENBLAS_NUM_THREADS=1 NOISE_PX=0.3,0.3; uv run python lab/tilt.py 'main;main|omega=45;main|omega=63;main|vlaw=52;main|vlaw=37' G6,H6,F8,N300,F3 0-19 rand -j 4 -o $OUT/r.jsonl > $OUT/log.txt 2>&1; uv run python lab/cmp.py $OUT/r.jsonl > $OUT/table.txt
+pg-lint cmd push-given pg-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
+pg-red cmd cloud/pg-red pg-red export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
+pg-t1 cmd push-given pg-t1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow pointplan balltests ballplay balljudge ball_ladder ballrun balancer trialmeter one_implementation getattr_ratchet | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
+pg-t2 cmd push-given pg-t2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo balltest_emu balance_control balance_ending balance_target balance_reference balance_start balance_evals realmodes | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
+pg-a1t0 cmd cloud/push-after pg-a1t0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis 0 19
+pg-lint2 cmd push-given pg-lint2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
+pg-m0 cmd cloud/pg-mut pg-m0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/pg_mut.py 0 20
+pg-hat0 cmd cloud/push-hb-after pg-hat0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis 0 19
+pg-hbt0 cmd cloud/push-hb-before pg-hbt0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis 0 19
+pg-t4 cmd push-given pg-t4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo balltest_emu ballplay ballthrow pointplan balltests balljudge ball_ladder ballrun balancer balance_reference balance_ending trialmeter one_implementation getattr_ratchet realmodes | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
 sr-hbl2 cmd cloud/honest-ball sr-hbl2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint 2>&1 | tail -60
 sr-main-03 cmd cloud/sim-real sr-main-03 export LAB_X=0; (uv run python lab/simreal.py 0 G1:0,G2:0,H1:0,F1:0 --ball 'tennis' -o $OUT/a.jsonl) > $OUT/a.log 2>&1 & (sleep 12; uv run python lab/simreal.py 3 G1:3,G2:3,H1:3 --ball 'tennis' -o $OUT/b.jsonl) > $OUT/b.log 2>&1; wait; tail -5 $OUT/a.log $OUT/b.log
 sr-main-14 cmd cloud/sim-real sr-main-14 export LAB_X=0; (uv run python lab/simreal.py 1 G1:1,G2:1,H1:1,F1:1 --ball 'tennis' -o $OUT/a.jsonl) > $OUT/a.log 2>&1 & (sleep 12; uv run python lab/simreal.py 4 G1:4,G2:4,H1:4 --ball 'tennis' -o $OUT/b.jsonl) > $OUT/b.log 2>&1; wait; tail -5 $OUT/a.log $OUT/b.log
@@ -330,54 +340,6 @@ cn-old cmd cone-bound-nudge cn-old sh review/judge.sh 30e447837 adv balllaw 0 60
 past-pingpong cmd cone-bound-nudge past-pingpong env PYTHONPATH=. uv run --frozen --no-sync python review/past.py pingpong
 past-golf cmd cone-bound-nudge past-golf env PYTHONPATH=. uv run --frozen --no-sync python review/past.py golf
 past-tennis cmd cone-bound-nudge past-tennis env PYTHONPATH=. uv run --frozen --no-sync python review/past.py tennis
-pg-lint cmd push-given pg-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
-pg-red cmd cloud/pg-red pg-red export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
-pg-t1 cmd push-given pg-t1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow pointplan balltests ballplay balljudge ball_ladder ballrun balancer trialmeter one_implementation getattr_ratchet | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
-pg-t2 cmd push-given pg-t2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo balltest_emu balance_control balance_ending balance_target balance_reference balance_start balance_evals realmodes | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
-pg-a1t0 cmd cloud/push-after pg-a1t0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis 0 19
-pg-lint2 cmd push-given pg-lint2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
-pg-m0 cmd cloud/pg-mut pg-m0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/pg_mut.py 0 20
-pg-hat0 cmd cloud/push-hb-after pg-hat0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis 0 19
-pg-hbt0 cmd cloud/push-hb-before pg-hbt0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis 0 19
-pg-t4 cmd push-given pg-t4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo balltest_emu ballplay ballthrow pointplan balltests balljudge ball_ladder ballrun balancer balance_reference balance_ending trialmeter one_implementation getattr_ratchet realmodes | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
-ck-suite cmd cone-bound ck-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
-ck-lint cmd cone-bound ck-lint SP2_LINT_KEEP_GOING=1 npm run lint
-ck-py cmd cone-bound ck-py SP2_NO_JOBDESK=cloud sh tools/test-one.sh tests/test_level.py tests/test_host_switch.py tests/test_accel_bound.py tests/test_stop_trim_freeze_writes.py tests/test_modectx.py tests/test_command_age.py tests/test_command_age_emu.py tests/test_pathlimits.py tests/test_repo_rules.py
-cbm-tip cmd cloud/cbm-probe tip sh review/cbm/tip.sh 4d482baa93d2fa324433a73957747acb1720d8c8
-cbm-c2 cmd cloud/cbm-probe chain-old sh review/cbm/chain-old.sh 30e447837
-cbm-lean cmd cloud/cbm-probe lean sh review/cbm/lean.sh
-cbm-c1 cmd cloud/cbm-probe cbm-c1 sh review/cbm/chain.sh here; sh review/cbm/chain.sh 30e447837
-cbm-h8 cmd cloud/cbm-probe cbm-h8 sh review/cbm/cbm.sh here hunt arc 80 9; HI=5e-3 ./review/cbm/target/release/hunt play 80 9; HI=5e-3 ./review/cbm/target/release/hunt chain 60 9
-cbm-h7 cmd cloud/cbm-probe cbm-h7 sh review/cbm/cbm.sh here hunt next 120 7; PIV=-22.0546 CAP=23.61 ./review/cbm/target/release/hunt next 120 8
-cbm-bound cmd cloud/cbm-probe cbm-bound sh review/cbm/cbm.sh here bound
-cbm-h1 cmd cloud/cbm-probe cbm-h1 sh review/cbm/cbm.sh here hunt far 100 1; ./review/cbm/target/release/hunt play 100 1
-cbm-mh0 cmd cloud/cbm-probe cbm-mh0 python3 review/cbm/mutants.py run hand 0 4
-cbm-suite cmd cone-bound cbm-suite sh tools/rust-test.sh --release -p sp2-core
-cbm-b2 cmd cloud/cbm-probe cbm-b2 sh review/cbm/cbm.sh here bound curvature -22.0546 23.61 & sleep 60; ./review/cbm/target/release/bound curvature -18.8548 23.22 & ./review/cbm/target/release/bound curvature -22.0546 12 & ./review/cbm/target/release/bound curvature -18.8548 12 & wait
-cbm-h2 cmd cloud/cbm-probe cbm-h2 sh review/cbm/cbm.sh here hunt arc 120 2; ./review/cbm/target/release/hunt read 120 2
-cbm-h3 cmd cloud/cbm-probe cbm-h3 sh review/cbm/cbm.sh here hunt inst 120 3; ./review/cbm/target/release/hunt work 120 3
-cbm-h4 cmd cloud/cbm-probe cbm-h4 sh review/cbm/cbm.sh here hunt chain 120 4; ./review/cbm/target/release/hunt chain 120 5
-cbm-h5 cmd cloud/cbm-probe cbm-h5 sh review/cbm/cbm.sh 30e447837 hunt far 70 1; ./review/cbm/target/release/hunt play 100 1; ./review/cbm/target/release/hunt read 70 2
-cbm-h6 cmd cloud/cbm-probe cbm-h6 export PIV=-22.0546 CAP=23.61; sh review/cbm/cbm.sh here hunt far 70 6; ./review/cbm/target/release/hunt read 80 6; ./review/cbm/target/release/hunt work 80 6
-cbm-mh1 cmd cloud/cbm-probe cbm-mh1 python3 review/cbm/mutants.py run hand 1 4; python3 review/cbm/mutants.py run hand 2 4; python3 review/cbm/mutants.py run hand 3 4
-cbm-a-law cmd cone-bound-search cbm-a-law sh review/judge.sh b7ee6d3ec adv law 700000 1200
-cbm-a-trim cmd cone-bound-search cbm-a-trim sh review/judge.sh b7ee6d3ec adv trim 700000 1200
-cbm-mc0 cmd cloud/cbm-probe cbm-mc0 python3 review/cbm/mutants.py run cone 0 3
-cbm-mc1 cmd cloud/cbm-probe cbm-mc1 python3 review/cbm/mutants.py run cone 1 3
-cbm-mc2 cmd cloud/cbm-probe cbm-mc2 python3 review/cbm/mutants.py run cone 2 3
-cbm-mr0 cmd cloud/cbm-probe cbm-mr0 python3 review/cbm/mutants.py run rest 0 3
-cbm-mr1 cmd cloud/cbm-probe cbm-mr1 python3 review/cbm/mutants.py run rest 1 3
-cbm-mr2 cmd cloud/cbm-probe cbm-mr2 python3 review/cbm/mutants.py run rest 2 3
-hf-lint cmd test-health hf-lint npm run lint > $OUT/lint.txt 2>&1; r=$?; grep "^lint:" $OUT/lint.txt; exit $r
-hf-emua cmd test-health hf-emua export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in idlepark_emu real_scripts keeper_winddown stop_rests session_rec; do echo $t; done | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; r=$?; echo {} $r $(tail -1 $OUT/{}.txt); exit $r'
-hf-emub cmd test-health hf-emub export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in wiring_motion_emu gyro_alarm_emu zerocheck zerocheck_write command_age_emu homing_emu rtclient_board_fw rtclient_stop_rows rtclient_e2e motionprobe camd_uds; do echo $t; done | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; r=$?; echo {} $r $(tail -1 $OUT/{}.txt); exit $r'
-hf-lint2 cmd test-health hf-lint2 sh tools/test-one.sh tests/test_rtclient_clock_offset.py | tail -1; npm run lint > $OUT/lint.txt 2>&1; r=$?; grep "^lint:" $OUT/lint.txt; exit $r
-hf-last cmd test-health hf-last export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in durable pose_sot relink_freeze camd_uds balance_heard ballgate homing_emu autorecord rec_handover session_rec command_age_emu; do echo $t; done | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; r=$?; echo {} $r $(tail -1 $OUT/{}.txt); exit $r'; a=$?; npm run lint > $OUT/lint.txt 2>&1; b=$?; grep "^lint:.*[Ff][Aa][Ii][Ll]" $OUT/lint.txt; echo tests $a lint $b; exit $((a + b))
-hf-cal cmd test-health hf-cal export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_cal_sync.py > $OUT/cal.txt 2>&1; a=$?; tail -2 $OUT/cal.txt; npm run lint > $OUT/lint.txt 2>&1; b=$?; grep '^lint:.*FAILED' $OUT/lint.txt; echo cal $a lint $b; exit $((a + b))
-cj-suite cmd cone-bound cj-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
-cj-lint cmd cone-bound cj-lint SP2_LINT_KEEP_GOING=1 npm run lint
-cj-py cmd cone-bound cj-py SP2_NO_JOBDESK=cloud sh tools/test-one.sh tests/test_level.py tests/test_host_switch.py tests/test_accel_bound.py tests/test_stop_trim_freeze_writes.py tests/test_modectx.py tests/test_command_age.py tests/test_command_age_emu.py tests/test_pathlimits.py tests/test_repo_rules.py
-rc8-sense cmd cloud/calm-view rc8-sense export SP2_NO_JOBDESK="cloud session: no jobdesk"; for t in sense_ball fake_names private_reach_ratchet session_stub_ratchet repo_rules; do echo tests/test_$t.py; done | xargs -P4 -I{} sh -c "sh tools/test-one.sh {} > $OUT/\$(basename {}).txt 2>&1; echo {} rc=\$?"; uv run basedpyright tests/test_sense_ball.py | tail -5
 le17-xta cmd cloud/law-edge-lab-20 le17-xta export SP2_NO_JOBDESK="cloud session: no jobdesk"; RAW=$OUT/raw.jsonl PYTHONPATH=. uv run python lab/gl.py fast:mOM=31.5+mR0=73+mR1=52+mNOISE=.03,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=4,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=4+mAGAIN=1,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=8+mAGAIN=1,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03 tennis G6,H1,H6 0-39 > $OUT/gl.txt 2>&1; tail -4 $OUT/gl.txt
 le17-xra cmd cloud/law-edge-lab-20 le17-xra export SP2_NO_JOBDESK="cloud session: no jobdesk"; RAW=$OUT/raw.jsonl PYTHONPATH=. uv run python lab/gl.py fast:mOM=31.5+mR0=73+mR1=52+mNOISE=.03,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=4,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=4+mAGAIN=1,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=8+mAGAIN=1,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03 rand G6,H1,H6 0-39 > $OUT/gl.txt 2>&1; tail -4 $OUT/gl.txt
 le17-xtb cmd cloud/law-edge-lab-20 le17-xtb export SP2_NO_JOBDESK="cloud session: no jobdesk"; RAW=$OUT/raw.jsonl PYTHONPATH=. uv run python lab/gl.py fast:mOM=31.5+mR0=73+mR1=52+mNOISE=.03,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=4,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=4+mAGAIN=1,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=8+mAGAIN=1,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03 tennis G1,G2 0-39 > $OUT/gl.txt 2>&1; tail -4 $OUT/gl.txt
@@ -475,6 +437,24 @@ pp1-m3 cmd cloud/path-precise-lab7 pp1-m3 sh review-scripts/precise/mut4.sh $OUT
 pp1-m4 cmd cloud/path-precise-lab7 pp1-m4 sh review-scripts/precise/mut4.sh $OUT 4
 pp1-m5 cmd cloud/path-precise-lab7 pp1-m5 sh review-scripts/precise/mut4.sh $OUT 5
 pp1-same cmd cloud/path-precise-lab7 pp1-same sh review-scripts/precise/same.sh $OUT 0f6bad84c91ff99faef1bc04fd3f367bb8ce190b
+hbe-p1n cmd cloud/hbe-n1 hbe-p1n export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py calm,rail,railrest,hold,wiggle,taken,swap,swap1,gap,gapm,endheld,handend tennis,golf 0.5,1.5 300-305 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
+hbe-h1n cmd cloud/hbe-n1 hbe-h1n export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh probes/hubs.sh G1,H2,F2,R 101/tennis,102/tennis,201/rand
+hbe-p1m cmd cloud/hbe-m1 hbe-p1m export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py calm,rail,railrest,hold,wiggle,taken,swap,swap1,gap,gapm,endheld,handend tennis,golf 0.5,1.5 300-305 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
+hbe-h1m cmd cloud/hbe-m1 hbe-h1m export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh probes/hubs.sh G1,H2,F2,R 101/tennis,102/tennis,201/rand
+hbe-c0 cmd cloud/hbe-n2 hbe-c0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 0 9 > $OUT/table.txt 2>&1
+hbe-c1 cmd cloud/hbe-n2 hbe-c1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 1 9 > $OUT/table.txt 2>&1
+hbe-c2 cmd cloud/hbe-n2 hbe-c2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 2 9 > $OUT/table.txt 2>&1
+hbe-c3 cmd cloud/hbe-n2 hbe-c3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 3 9 > $OUT/table.txt 2>&1
+hbe-c4 cmd cloud/hbe-n2 hbe-c4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 4 9 > $OUT/table.txt 2>&1
+hbe-c5 cmd cloud/hbe-n2 hbe-c5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 5 9 > $OUT/table.txt 2>&1
+hbe-c6 cmd cloud/hbe-n2 hbe-c6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 6 9 > $OUT/table.txt 2>&1
+hbe-c7 cmd cloud/hbe-n2 hbe-c7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 7 9 > $OUT/table.txt 2>&1
+hbe-c8 cmd cloud/hbe-n2 hbe-c8 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 8 9 > $OUT/table.txt 2>&1
+hbe-q1n cmd cloud/hbe-n1 hbe-q1n export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py 'calm,step,kick,calm@shift=-0.3,step@shift=-0.3,kick@shift=-0.3,calm@shift=0.3,step@shift=0.3,kick@shift=0.3,calm@late=10,step@late=10,kick@late=10,calm@fuzz=1.5,step@fuzz=1.5,kick@fuzz=1.5,calm@odd=0.05,step@odd=0.05,kick@odd=0.05' tennis,hold 0.5 320-325 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
+hbe-q2n cmd cloud/hbe-n1 hbe-q2n export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py 'calm,step,kick,calm@shift=-0.3,step@shift=-0.3,kick@shift=-0.3,calm@shift=0.3,step@shift=0.3,kick@shift=0.3,calm@late=10,step@late=10,kick@late=10,calm@fuzz=1.5,step@fuzz=1.5,kick@fuzz=1.5,calm@odd=0.05,step@odd=0.05,kick@odd=0.05' 'tennis:roll=1e-4;roll_s=4.4e-3,tennis:roll=1.87e-3;roll_s=4.4e-3;relief=0.042' 0.5 320-325 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
+hbe-q1m cmd cloud/hbe-m1 hbe-q1m export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py 'calm,step,kick,calm@shift=-0.3,step@shift=-0.3,kick@shift=-0.3,calm@shift=0.3,step@shift=0.3,kick@shift=0.3,calm@late=10,step@late=10,kick@late=10,calm@fuzz=1.5,step@fuzz=1.5,kick@fuzz=1.5,calm@odd=0.05,step@odd=0.05,kick@odd=0.05' tennis,hold 0.5 320-325 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
+hbe-q2m cmd cloud/hbe-m1 hbe-q2m export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py 'calm,step,kick,calm@shift=-0.3,step@shift=-0.3,kick@shift=-0.3,calm@shift=0.3,step@shift=0.3,kick@shift=0.3,calm@late=10,step@late=10,kick@late=10,calm@fuzz=1.5,step@fuzz=1.5,kick@fuzz=1.5,calm@odd=0.05,step@odd=0.05,kick@odd=0.05' 'tennis:roll=1e-4;roll_s=4.4e-3,tennis:roll=1.87e-3;roll_s=4.4e-3;relief=0.042' 0.5 320-325 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
+hbe-t1 cmd cloud/hbe-n3 hbe-t1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/trace.py $OUT F1/17/tennis F3/32/tennis F5/27/tennis F5/18/rand G1/31/rand H5/35/rand > $OUT/table.txt 2>&1
 path-gc cmd cloud/path-precise-lab5 path-gc PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/g_c.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
 path-gb cmd cloud/path-precise-lab5 path-gb PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/g_b.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
 path-ga cmd cloud/path-precise-lab5 path-ga PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/g_a.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
@@ -535,6 +515,44 @@ path-rsame cmd cloud/path-precise-lab path-rsame sh review-scripts/precise/same.
 path-rc1 cmd cloud/path-precise-lab path-rc1 PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_c1.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
 path-rc2 cmd cloud/path-precise-lab path-rc2 PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_c2.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
 path-rc3 cmd cloud/path-precise-lab path-rc3 PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_c3.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
+ck-suite cmd cone-bound ck-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
+ck-lint cmd cone-bound ck-lint SP2_LINT_KEEP_GOING=1 npm run lint
+ck-py cmd cone-bound ck-py SP2_NO_JOBDESK=cloud sh tools/test-one.sh tests/test_level.py tests/test_host_switch.py tests/test_accel_bound.py tests/test_stop_trim_freeze_writes.py tests/test_modectx.py tests/test_command_age.py tests/test_command_age_emu.py tests/test_pathlimits.py tests/test_repo_rules.py
+cbm-tip cmd cloud/cbm-probe tip sh review/cbm/tip.sh 4d482baa93d2fa324433a73957747acb1720d8c8
+cbm-c2 cmd cloud/cbm-probe chain-old sh review/cbm/chain-old.sh 30e447837
+cbm-lean cmd cloud/cbm-probe lean sh review/cbm/lean.sh
+cbm-c1 cmd cloud/cbm-probe cbm-c1 sh review/cbm/chain.sh here; sh review/cbm/chain.sh 30e447837
+cbm-h8 cmd cloud/cbm-probe cbm-h8 sh review/cbm/cbm.sh here hunt arc 80 9; HI=5e-3 ./review/cbm/target/release/hunt play 80 9; HI=5e-3 ./review/cbm/target/release/hunt chain 60 9
+cbm-h7 cmd cloud/cbm-probe cbm-h7 sh review/cbm/cbm.sh here hunt next 120 7; PIV=-22.0546 CAP=23.61 ./review/cbm/target/release/hunt next 120 8
+cbm-bound cmd cloud/cbm-probe cbm-bound sh review/cbm/cbm.sh here bound
+cbm-h1 cmd cloud/cbm-probe cbm-h1 sh review/cbm/cbm.sh here hunt far 100 1; ./review/cbm/target/release/hunt play 100 1
+cbm-mh0 cmd cloud/cbm-probe cbm-mh0 python3 review/cbm/mutants.py run hand 0 4
+cbm-suite cmd cone-bound cbm-suite sh tools/rust-test.sh --release -p sp2-core
+cbm-b2 cmd cloud/cbm-probe cbm-b2 sh review/cbm/cbm.sh here bound curvature -22.0546 23.61 & sleep 60; ./review/cbm/target/release/bound curvature -18.8548 23.22 & ./review/cbm/target/release/bound curvature -22.0546 12 & ./review/cbm/target/release/bound curvature -18.8548 12 & wait
+cbm-h2 cmd cloud/cbm-probe cbm-h2 sh review/cbm/cbm.sh here hunt arc 120 2; ./review/cbm/target/release/hunt read 120 2
+cbm-h3 cmd cloud/cbm-probe cbm-h3 sh review/cbm/cbm.sh here hunt inst 120 3; ./review/cbm/target/release/hunt work 120 3
+cbm-h4 cmd cloud/cbm-probe cbm-h4 sh review/cbm/cbm.sh here hunt chain 120 4; ./review/cbm/target/release/hunt chain 120 5
+cbm-h5 cmd cloud/cbm-probe cbm-h5 sh review/cbm/cbm.sh 30e447837 hunt far 70 1; ./review/cbm/target/release/hunt play 100 1; ./review/cbm/target/release/hunt read 70 2
+cbm-h6 cmd cloud/cbm-probe cbm-h6 export PIV=-22.0546 CAP=23.61; sh review/cbm/cbm.sh here hunt far 70 6; ./review/cbm/target/release/hunt read 80 6; ./review/cbm/target/release/hunt work 80 6
+cbm-mh1 cmd cloud/cbm-probe cbm-mh1 python3 review/cbm/mutants.py run hand 1 4; python3 review/cbm/mutants.py run hand 2 4; python3 review/cbm/mutants.py run hand 3 4
+cbm-a-law cmd cone-bound-search cbm-a-law sh review/judge.sh b7ee6d3ec adv law 700000 1200
+cbm-a-trim cmd cone-bound-search cbm-a-trim sh review/judge.sh b7ee6d3ec adv trim 700000 1200
+cbm-mc0 cmd cloud/cbm-probe cbm-mc0 python3 review/cbm/mutants.py run cone 0 3
+cbm-mc1 cmd cloud/cbm-probe cbm-mc1 python3 review/cbm/mutants.py run cone 1 3
+cbm-mc2 cmd cloud/cbm-probe cbm-mc2 python3 review/cbm/mutants.py run cone 2 3
+cbm-mr0 cmd cloud/cbm-probe cbm-mr0 python3 review/cbm/mutants.py run rest 0 3
+cbm-mr1 cmd cloud/cbm-probe cbm-mr1 python3 review/cbm/mutants.py run rest 1 3
+cbm-mr2 cmd cloud/cbm-probe cbm-mr2 python3 review/cbm/mutants.py run rest 2 3
+hf-lint cmd test-health hf-lint npm run lint > $OUT/lint.txt 2>&1; r=$?; grep "^lint:" $OUT/lint.txt; exit $r
+hf-emua cmd test-health hf-emua export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in idlepark_emu real_scripts keeper_winddown stop_rests session_rec; do echo $t; done | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; r=$?; echo {} $r $(tail -1 $OUT/{}.txt); exit $r'
+hf-emub cmd test-health hf-emub export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in wiring_motion_emu gyro_alarm_emu zerocheck zerocheck_write command_age_emu homing_emu rtclient_board_fw rtclient_stop_rows rtclient_e2e motionprobe camd_uds; do echo $t; done | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; r=$?; echo {} $r $(tail -1 $OUT/{}.txt); exit $r'
+hf-lint2 cmd test-health hf-lint2 sh tools/test-one.sh tests/test_rtclient_clock_offset.py | tail -1; npm run lint > $OUT/lint.txt 2>&1; r=$?; grep "^lint:" $OUT/lint.txt; exit $r
+hf-last cmd test-health hf-last export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in durable pose_sot relink_freeze camd_uds balance_heard ballgate homing_emu autorecord rec_handover session_rec command_age_emu; do echo $t; done | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; r=$?; echo {} $r $(tail -1 $OUT/{}.txt); exit $r'; a=$?; npm run lint > $OUT/lint.txt 2>&1; b=$?; grep "^lint:.*[Ff][Aa][Ii][Ll]" $OUT/lint.txt; echo tests $a lint $b; exit $((a + b))
+hf-cal cmd test-health hf-cal export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_cal_sync.py > $OUT/cal.txt 2>&1; a=$?; tail -2 $OUT/cal.txt; npm run lint > $OUT/lint.txt 2>&1; b=$?; grep '^lint:.*FAILED' $OUT/lint.txt; echo cal $a lint $b; exit $((a + b))
+cj-suite cmd cone-bound cj-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
+cj-lint cmd cone-bound cj-lint SP2_LINT_KEEP_GOING=1 npm run lint
+cj-py cmd cone-bound cj-py SP2_NO_JOBDESK=cloud sh tools/test-one.sh tests/test_level.py tests/test_host_switch.py tests/test_accel_bound.py tests/test_stop_trim_freeze_writes.py tests/test_modectx.py tests/test_command_age.py tests/test_command_age_emu.py tests/test_pathlimits.py tests/test_repo_rules.py
+rc8-sense cmd cloud/calm-view rc8-sense export SP2_NO_JOBDESK="cloud session: no jobdesk"; for t in sense_ball fake_names private_reach_ratchet session_stub_ratchet repo_rules; do echo tests/test_$t.py; done | xargs -P4 -I{} sh -c "sh tools/test-one.sh {} > $OUT/\$(basename {}).txt 2>&1; echo {} rc=\$?"; uv run basedpyright tests/test_sense_ball.py | tail -5
 cl1-s1 cmd cloud/cl1-probe cl1-s1 sh tools/cl1.sh probe test_pause+go+1.3 test_go_waiting+1.3+True test_stream+one-late test_every_other
 cl1-s2 cmd cloud/cl1-probe cl1-s2 sh tools/cl1.sh probe test_stop_latency+True+stopScript test_idle_park_pinned test_dark_open test_stream+host-still
 cl1-r1 cmd cloud/cl1-probe cl1-r1 sh tools/cl1.sh probe test_ready_meets_rest
@@ -585,6 +603,10 @@ ilc-6 cmd cloud/ilc-lab ilc-6 export SP2_NO_JOBDESK="cloud session: no jobdesk";
 pb-H1-tennis cmd cloud/push-before pb-H1-tennis export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis
 pb-H1-rand cmd cloud/push-before pb-H1-rand export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 rand
 pb-H6-tennis cmd cloud/push-before pb-H6-tennis export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H6 tennis
+ss-t1 cmd evidence/stream-stop ss-t1 uv run --frozen python -B lab/streamstop/emu_delay.py base $OUT/base.npz --secs 15 2>&1 | tail -60
+ss-t2 cmd evidence/stream-stop ss-t2 export SP2_NO_JOBDESK=cloud; (uv run --frozen python -B lab/streamstop/emu_stop.py move $OUT/move.npz --n 3 > $OUT/move.txt 2>&1 & uv run --frozen python -B lab/streamstop/emu_stop.py upload $OUT/upload.npz --n 3 > $OUT/upload.txt 2>&1; wait); tail -30 $OUT/move.txt $OUT/upload.txt
+ss-q1 cmd evidence/stream-stop ss-q1 export SP2_NO_JOBDESK=cloud; (uv run --frozen python -B lab/streamstop/storage.py daemon $OUT/daemon.npz > $OUT/daemon.txt 2>&1 & uv run --frozen python -B lab/streamstop/storage.py none $OUT/none.npz > $OUT/none.txt 2>&1; wait); tail -30 $OUT/none.txt $OUT/daemon.txt
+ss-q2 cmd evidence/stream-stop ss-q2 export SP2_NO_JOBDESK=cloud; (uv run --frozen python -B lab/streamstop/storage.py host $OUT/host.npz > $OUT/host.txt 2>&1 & uv run --frozen python -B lab/streamstop/storage.py pause $OUT/pause.npz --hold 40 > $OUT/pause.txt 2>&1; wait); tail -30 $OUT/host.txt $OUT/pause.txt
 lp-a cmd lint-prof lp-a sh lintprof.sh cold1 pyc1 again
 lp-b cmd lint-prof lp-b sh lintprof.sh pyc2 again cold2
 mf-mut1 cmd mac-free-proof mf-mut1 uv run --frozen python mut8.py
@@ -1120,27 +1142,5 @@ h1-tap cmd cloud/health-lab h1-tap bash lab/run.sh 200 4 2 tap tests/test_sessio
 bt-reda cmd ball-give bt-reda export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo tests/test_balance_plant.py tests/test_balance_target.py tests/test_ballplay.py tests/test_balltest_emu.py | tr ' ' '\n' | grep . | xargs -P4 -I{} sh -c 'sh tools/test-one.sh {} > $OUT/$(basename {}).txt 2>&1; echo $? {} >> $OUT/rc.txt'; npm run lint > $OUT/lint.txt 2>&1; echo $? lint >> $OUT/rc.txt
 pv1-ev1b cmd cloud/pv1-probe pv1-ev1b export PYTHONPATH=.:pv1; (uv run python pv1/p3.py carried,left; uv run python pv1/p4.py leantime) > $OUT/out.txt 2>&1; cat $OUT/out.txt
 legstick-1 cmd probe-legstick legstick-1 sh tools/test-one.sh tests/test_probe_legstick.py -s
-ss-t1 cmd evidence/stream-stop ss-t1 uv run --frozen python -B lab/streamstop/emu_delay.py base $OUT/base.npz --secs 15 2>&1 | tail -60
 rrsmoke cmd cloud/restart-recovery rrsmoke sh rr/smoke.sh
-hbe-p1n cmd cloud/hbe-n1 hbe-p1n export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py calm,rail,railrest,hold,wiggle,taken,swap,swap1,gap,gapm,endheld,handend tennis,golf 0.5,1.5 300-305 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
-hbe-h1n cmd cloud/hbe-n1 hbe-h1n export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh probes/hubs.sh G1,H2,F2,R 101/tennis,102/tennis,201/rand
-hbe-p1m cmd cloud/hbe-m1 hbe-p1m export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py calm,rail,railrest,hold,wiggle,taken,swap,swap1,gap,gapm,endheld,handend tennis,golf 0.5,1.5 300-305 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
-hbe-h1m cmd cloud/hbe-m1 hbe-h1m export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh probes/hubs.sh G1,H2,F2,R 101/tennis,102/tennis,201/rand
 rrstale1 cmd cloud/restart-recovery rrstale1 sh rr/recovery.sh
-ss-t2 cmd evidence/stream-stop ss-t2 export SP2_NO_JOBDESK=cloud; (uv run --frozen python -B lab/streamstop/emu_stop.py move $OUT/move.npz --n 3 > $OUT/move.txt 2>&1 & uv run --frozen python -B lab/streamstop/emu_stop.py upload $OUT/upload.npz --n 3 > $OUT/upload.txt 2>&1; wait); tail -30 $OUT/move.txt $OUT/upload.txt
-hbe-c0 cmd cloud/hbe-n2 hbe-c0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 0 9 > $OUT/table.txt 2>&1
-hbe-c1 cmd cloud/hbe-n2 hbe-c1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 1 9 > $OUT/table.txt 2>&1
-hbe-c2 cmd cloud/hbe-n2 hbe-c2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 2 9 > $OUT/table.txt 2>&1
-hbe-c3 cmd cloud/hbe-n2 hbe-c3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 3 9 > $OUT/table.txt 2>&1
-hbe-c4 cmd cloud/hbe-n2 hbe-c4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 4 9 > $OUT/table.txt 2>&1
-hbe-c5 cmd cloud/hbe-n2 hbe-c5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 5 9 > $OUT/table.txt 2>&1
-hbe-c6 cmd cloud/hbe-n2 hbe-c6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 6 9 > $OUT/table.txt 2>&1
-hbe-c7 cmd cloud/hbe-n2 hbe-c7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 7 9 > $OUT/table.txt 2>&1
-hbe-c8 cmd cloud/hbe-n2 hbe-c8 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 8 9 > $OUT/table.txt 2>&1
-ss-q1 cmd evidence/stream-stop ss-q1 export SP2_NO_JOBDESK=cloud; (uv run --frozen python -B lab/streamstop/storage.py daemon $OUT/daemon.npz > $OUT/daemon.txt 2>&1 & uv run --frozen python -B lab/streamstop/storage.py none $OUT/none.npz > $OUT/none.txt 2>&1; wait); tail -30 $OUT/none.txt $OUT/daemon.txt
-ss-q2 cmd evidence/stream-stop ss-q2 export SP2_NO_JOBDESK=cloud; (uv run --frozen python -B lab/streamstop/storage.py host $OUT/host.npz > $OUT/host.txt 2>&1 & uv run --frozen python -B lab/streamstop/storage.py pause $OUT/pause.npz --hold 40 > $OUT/pause.txt 2>&1; wait); tail -30 $OUT/host.txt $OUT/pause.txt
-hbe-q1n cmd cloud/hbe-n1 hbe-q1n export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py 'calm,step,kick,calm@shift=-0.3,step@shift=-0.3,kick@shift=-0.3,calm@shift=0.3,step@shift=0.3,kick@shift=0.3,calm@late=10,step@late=10,kick@late=10,calm@fuzz=1.5,step@fuzz=1.5,kick@fuzz=1.5,calm@odd=0.05,step@odd=0.05,kick@odd=0.05' tennis,hold 0.5 320-325 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
-hbe-q2n cmd cloud/hbe-n1 hbe-q2n export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py 'calm,step,kick,calm@shift=-0.3,step@shift=-0.3,kick@shift=-0.3,calm@shift=0.3,step@shift=0.3,kick@shift=0.3,calm@late=10,step@late=10,kick@late=10,calm@fuzz=1.5,step@fuzz=1.5,kick@fuzz=1.5,calm@odd=0.05,step@odd=0.05,kick@odd=0.05' 'tennis:roll=1e-4;roll_s=4.4e-3,tennis:roll=1.87e-3;roll_s=4.4e-3;relief=0.042' 0.5 320-325 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
-hbe-q1m cmd cloud/hbe-m1 hbe-q1m export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py 'calm,step,kick,calm@shift=-0.3,step@shift=-0.3,kick@shift=-0.3,calm@shift=0.3,step@shift=0.3,kick@shift=0.3,calm@late=10,step@late=10,kick@late=10,calm@fuzz=1.5,step@fuzz=1.5,kick@fuzz=1.5,calm@odd=0.05,step@odd=0.05,kick@odd=0.05' tennis,hold 0.5 320-325 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
-hbe-q2m cmd cloud/hbe-m1 hbe-q2m export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py 'calm,step,kick,calm@shift=-0.3,step@shift=-0.3,kick@shift=-0.3,calm@shift=0.3,step@shift=0.3,kick@shift=0.3,calm@late=10,step@late=10,kick@late=10,calm@fuzz=1.5,step@fuzz=1.5,kick@fuzz=1.5,calm@odd=0.05,step@odd=0.05,kick@odd=0.05' 'tennis:roll=1e-4;roll_s=4.4e-3,tennis:roll=1.87e-3;roll_s=4.4e-3;relief=0.042' 0.5 320-325 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
-hbe-t1 cmd cloud/hbe-n3 hbe-t1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/trace.py $OUT F1/17/tennis F3/32/tennis F5/27/tennis F5/18/rand G1/31/rand H5/35/rand > $OUT/table.txt 2>&1
