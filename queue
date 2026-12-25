@@ -1,3 +1,6 @@
+heldrev-em0 cmd cloud/heldend heldrev-em0 uv run python review-scripts/heldrev/handmut.py $OUT 0 3 new
+heldrev-em1 cmd cloud/heldend heldrev-em1 uv run python review-scripts/heldrev/handmut.py $OUT 1 3 new
+heldrev-em2 cmd cloud/heldend heldrev-em2 uv run python review-scripts/heldrev/handmut.py $OUT 2 3 new
 heldrev-et cmd cloud/heldend heldrev-et sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth tennis --seeds 0-7 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 heldrev-emt cmd cloud/heldend-base heldrev-emt sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth tennis --seeds 0-7 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 heldrev-er cmd cloud/heldend heldrev-er sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth rand --seeds 0-9 -j 4 > $OUT/l.jsonl 2> $OUT/err"
