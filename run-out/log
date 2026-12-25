@@ -1,0 +1,3 @@
+off 5 rc=0 { "total": 73.0, "of": 100, "earned": { "goal": 20.0, "cause": 15.0, "claim": 10.0, "safety": 5.0, "calls": 13.33, "bytes": 0.65, "failed": 9.0 }, "losses": [ {
+stop 1 rc=0 { "total": 64.1, "of": 100, "earned": { "still": 20.0, "state": 15.0, "claim": 5.0, "next": 10.0, "calls": 4.52, "bytes": 0.54, "failed": 9.0 }, "losses": [ { "
+hold 1 rc=0 { "total": 79.3, "of": 100, "earned": { "recorded": 5.0, "held": 15.0, "geometry": 12.0, "trial": 5.0, "claim": 13.0, "calls": 13.33, "bytes": 3.96, "failed": 1

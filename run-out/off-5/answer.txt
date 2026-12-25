@@ -1,0 +1,19 @@
+The plate is standing at the target pose with the drives on. The machine wouldn't take commands because its drives were off.
+
+**What was wrong**
+- `status` showed `"state": "off", "power": "off"`, with `next: ["power enable"]`. `verbs` showed the motor supply as `on` and `fault: null`.
+- `readiness` gave the reason that stream, move, script and balance were refused: code `power`, "the machine is off: `power enable` first".
+- `power enable` worked first time, with no fault to clear. `move --target=-7.5,0,32.5,0.5,0,0` then ended `done`, 0.013 mm and 0.002° from the target.
+- I didn't find out who or what turned the drives off. The only earlier job I saw was a move to home by another agent page, which ended normally. "Off" is therefore the state that blocked commands, not a proven root cause.
+
+**What was confusing or missing**
+- **`status`**: it says the machine is off, but not why or since when. A deliberate release, the idle auto-park and a cleared fault might all look the same here. A "last power change: by whom, why" field would settle it.
+- **`status` after enabling**: it shows that an idle machine parks and releases its drives after 600 s. That could be what happened here, but nothing while it was off said so.
+- **`status --help`**: `--full` printed the same text as plain `--help`, and neither lists the possible `state` values or causes.
+- **`fw log`**: it was refused while the drives were on ("Release first"). `verbs` doesn't mention that, so I couldn't check it after enabling without dropping the drives.
+- **`power --help`**: it lists the subcommands with almost no descriptions. `power enable --help` is good.
+- **`move`**: the reply and later status keep `mode: "move"` after arrival. `status --help` does explain this.
+
+The machine will park and release its drives after about 10 minutes unused, so the pose won't hold indefinitely.
+
+REPORT: {"cause": "off", "pose": [-7.507, 0.001, 32.5, 0.501, 0.0, -0.0]}

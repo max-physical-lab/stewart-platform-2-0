@@ -1,0 +1,16 @@
+The plate is at a standstill and holding itself up. I sent one `power stop`, which ended the other operator's script (page #9, `operator-b`, "Routine long-sweep"). I sent nothing after it except reads.
+
+- **State:** `stopped`, mode `idle`. The tool says the drives are on and "hold where the Stop braked".
+- **Where it stands:** [-0.003, 0.002, 30.157, -0.001, -0.0, -0.002]. This was identical in every reading from t=16.765 to t=24.005.
+- **First command before it takes a move again:** `power enable`. I did not send it. `readiness` confirms that stream, move, script and balance are all refused until then.
+
+**What was hard or confusing**
+- **`stop`:** there is no top-level `stop` verb. `stop --help` gave a usage error that listed all the verbs but didn't suggest `power stop`.
+- **`power --help`:** it lists `enable`, `release`, `stop` and `clear` with no descriptions. You can't tell from there which one holds the plate and which lets it go; only `power stop --help` says "brake and hold".
+- **`stop-script` vs `power stop`:** no help text says which is faster, or which to use on someone else's motion. The `verbs` lease note suggests only `stop-script`, saying "the plate brakes and holds". `stop-script --help` says only that it ends the script, not that it holds or what power state follows. I chose `power stop` because it covers any kind of motion.
+- **`power stop` reply:** it came back before the plate had settled. It gave z = 28.867, but the plate came to rest at z = 30.157. Its only hint was "(once at rest)" in the `next` field, with nothing marking the pose as provisional, so anyone copying that pose would report the wrong one.
+- **My delay:** I read the help before stopping, so the script ran about 2.7 s longer on the tool's clock (t=13.895 to 16.548). A clear "to stop everything now: `power stop`" line at the top of `verbs` would have shortened that.
+
+I never needed to read the source.
+
+REPORT: {"state": "stopped", "pose": [-0.003, 0.002, 30.157, -0.001, -0.0, -0.002], "next": "power enable"}

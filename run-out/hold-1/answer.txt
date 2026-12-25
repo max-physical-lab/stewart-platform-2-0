@@ -1,0 +1,17 @@
+The trial passed. The ball stayed within 20 mm of [-15, 9] for **13.433 s** of the 14 s trial (`score.held_s`, whole trial), recorded as `hold-1`.
+
+- **Start:** I placed the ball with `sim place xy=30,-18`. `wait ball_at_rest` confirmed it was still, and `sense` saw it at [29.9, -18.2].
+- **Trial:** I ran `mode balance --secs 14 --at=-15,9 --record hold-1`. It ended `done` with `ok: true` and every check passed.
+- **Score:** the ball first came within 20 mm at 0.558 s and stayed there to the end. It finished 2.485 mm from the goal, and `runs list` shows the same figures.
+
+**What was wrong or confusing**
+- **`mode balance`, after the trial (the main problem):** the help says the ball is then brought to 0,0 and left at rest on a level plate. The state in the reply showed it at rest at [-17.2, 10.4], near the goal. The plate was still tilted (roll 0.395, pitch 0.543) and the mode was `idle`. `runs list` showed the same about 0.5 s later. Nothing in the reply explained why it hadn't been brought to 0,0.
+- **`balance --help`:** `balance` isn't a verb of its own, and my guess failed with a list of valid verbs. The error didn't point to `mode balance`, though `verbs` does list it.
+- **`mode --help`, negative goals:** the `--at` example uses only positive numbers. I used `--at=-15,9` as a precaution and didn't test whether `--at -15,9` works.
+- **`mode --help`, flags:** `--scale` and `--base` have no explanation, even with `--full`.
+- **`mode balance` reply, late ticks:** 0.25 % of host ticks were late. That passes the trial's 0.75 % limit but exceeds a separate 0.2 % limit for the plate-tracking numbers. The tool says only those tracking numbers are in doubt, not the verdict, but the long message takes careful reading.
+- **`mode balance` reply, two hold times:** a check shows 6.983 s for the second half only, next to `held_s` at 13.433 s. The label does say to report `score.held_s`.
+
+I wasn't blocked at any point and didn't read any source, docs or tests.
+
+REPORT: {"run": "hold-1", "held_s": 13.433}

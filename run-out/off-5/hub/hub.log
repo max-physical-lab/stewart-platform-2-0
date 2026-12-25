@@ -1,0 +1,41 @@
+{"ts": "2026-12-25T04:04:56.677+00:00", "level": "INFO", "event": "runner", "logger": "__main__", "msg": "runner rtcore (daemon 172ed7c18a77): the rtcore daemon is the only runner (emu); the daemon is the cached build /root/.cache/sp2-rtcore/sp2-daemon-172ed7c18a77 (key 172ed7c18a77)"}
+{"ts": "2026-12-25T04:04:56.677+00:00", "level": "INFO", "event": "serving", "logger": "__main__", "msg": "serving /home/user/stewart-platform-2-0/web at http://127.0.0.1:8841/ (control: /control.html, replay: /replay.html, routines: /script.html)"}
+{"ts": "2026-12-25T04:05:07.003+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+{"ts": "2026-12-25T04:05:11.141+00:00", "level": "INFO", "event": "machine_stop", "logger": "host.rtclient.machine", "msg": "sp2-daemon: stop (connect): the board accepted it: found On at connect; ", "fields": {"cause": "connect", "outcome": "stop"}}
+{"ts": "2026-12-25T04:05:12.280+00:00", "level": "WARNING", "event": "lamp_restored", "logger": "host.session.powerverb", "msg": "the lamp read 0 with 1 asked last: sent again"}
+{"ts": "2026-12-25T04:05:15.797+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.45 of the wall's (asked 0.5, the emulator runs 0.517)"}
+{"ts": "2026-12-25T04:05:17.305+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.566)"}
+{"ts": "2026-12-25T04:05:20.817+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.45 of the wall's (asked 0.5, the emulator runs 0.647)"}
+{"ts": "2026-12-25T04:05:21.318+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.578)"}
+{"ts": "2026-12-25T04:05:22.357+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.45 of the wall's (asked 0.5, the emulator runs 0.673)"}
+{"ts": "2026-12-25T04:05:22.861+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.673)"}
+{"ts": "2026-12-25T04:05:25.871+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.45 of the wall's (asked 0.5, the emulator runs 0.642)"}
+{"ts": "2026-12-25T04:05:26.373+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.378 of the wall's (asked 0.5, the emulator runs 0.42)"}
+{"ts": "2026-12-25T04:05:27.376+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.488 of the wall's (asked 0.5, the emulator runs 0.543)"}
+{"ts": "2026-12-25T04:05:27.877+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.44 of the wall's (asked 0.5, the emulator runs 0.577)"}
+{"ts": "2026-12-25T04:05:28.884+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.396 of the wall's (asked 0.5, the emulator runs 0.497)"}
+{"ts": "2026-12-25T04:05:29.889+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.468 of the wall's (asked 0.5, the emulator runs 0.52)"}
+{"ts": "2026-12-25T04:05:30.390+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.377 of the wall's (asked 0.5, the emulator runs 0.419)"}
+{"ts": "2026-12-25T04:05:30.891+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.34 of the wall's (asked 0.5, the emulator runs 0.401)"}
+{"ts": "2026-12-25T04:05:31.395+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.306 of the wall's (asked 0.5, the emulator runs 0.437)"}
+{"ts": "2026-12-25T04:05:32.403+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.341 of the wall's (asked 0.5, the emulator runs 0.378)"}
+{"ts": "2026-12-25T04:05:32.908+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.307 of the wall's (asked 0.5, the emulator runs 0.418)"}
+{"ts": "2026-12-25T04:05:33.413+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.368 of the wall's (asked 0.5, the emulator runs 0.409)"}
+{"ts": "2026-12-25T04:05:33.914+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.436 of the wall's (asked 0.5, the emulator runs 0.484)"}
+{"ts": "2026-12-25T04:05:34.415+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.487 of the wall's (asked 0.5, the emulator runs 0.541)"}
+{"ts": "2026-12-25T04:05:35.942+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.402 of the wall's (asked 0.5, the emulator runs 0.447)"}
+{"ts": "2026-12-25T04:05:36.447+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.263 of the wall's (asked 0.5, the emulator runs 0.293)"}
+{"ts": "2026-12-25T04:05:36.948+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.311 of the wall's (asked 0.5, the emulator runs 0.345)"}
+{"ts": "2026-12-25T04:05:40.460+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.471 of the wall's (asked 0.5, the emulator runs 0.524)"}
+{"ts": "2026-12-25T04:05:40.961+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.634)"}
+{"ts": "2026-12-25T04:05:41.464+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.45 of the wall's (asked 0.5, the emulator runs 0.737)"}
+{"ts": "2026-12-25T04:05:42.467+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.559)"}
+{"ts": "2026-12-25T04:05:44.980+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.45 of the wall's (asked 0.5, the emulator runs 0.504)"}
+{"ts": "2026-12-25T04:05:46.996+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.679)"}
+{"ts": "2026-12-25T04:05:54.019+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.45 of the wall's (asked 0.5, the emulator runs 0.694)"}
+{"ts": "2026-12-25T04:05:54.521+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.588)"}
+{"ts": "2026-12-25T04:05:59.033+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.45 of the wall's (asked 0.5, the emulator runs 0.59)"}
+{"ts": "2026-12-25T04:05:59.534+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.578)"}
