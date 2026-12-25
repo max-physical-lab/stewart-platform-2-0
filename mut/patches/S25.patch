@@ -1,0 +1,11 @@
+--- a/host/safety/certify.py
++++ b/host/safety/certify.py
+@@ -82,7 +82,7 @@
+     @property
+     def over(self) -> tuple[str, str | None] | None:
+         """Why it may not go on, and the refusal's code (host/base/refused.py): a Stop since its admission, else what ended it first; None: it may."""
+-        return (STOP_CAME, None) if self.stops.epoch != self.epoch else self._ended
++        return (STOP_CAME, None) if self.stops.epoch != self.epoch else None
+ 
+     def end(self, why: str, code: str | None = None) -> None:
+         """`why` ends it, unless something has already. The worker call it waits for is cancelled, and nothing it was for is installed."""

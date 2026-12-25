@@ -1,0 +1,19 @@
+--- a/host/calrun/calwrites.py
++++ b/host/calrun/calwrites.py
+@@ -120,6 +120,7 @@
+         raise Refused("camera calibration requires six crank angles")
+     truth = np.radians(np.asarray(truth_deg, float))
+     try:
++        s.runner.lock.acquire()
+         return rezero.rezero(
+             s,
+             truth,
+@@ -136,6 +137,8 @@
+         )
+     except Conflict as e:
+         raise _conflict(e) from e
++    finally:
++        s.runner.lock.release()
+ 
+ 
+ def restore(live, msg: dict, origin: dict | None = None) -> dict:

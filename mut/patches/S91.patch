@@ -1,0 +1,11 @@
+--- a/host/served/realturn.py
++++ b/host/served/realturn.py
+@@ -381,7 +381,7 @@
+         return False
+     before = vc.result
+     try:
+-        vc.calibrate(who="host", epoch=epoch)
++        vc.calibrate(who="host")
+     except ValueError:  # (busy or stopping raced the check above: a later look retries, still nothing pending)
+         return False
+     legs = sorted(turns.bad)

@@ -1,0 +1,21 @@
+--- a/host/served/orders.py
++++ b/host/served/orders.py
+@@ -241,14 +241,15 @@
+                 self._held_at = r.clock.now()
+             elif self._hold.late is not None and self._hold.sent is None:
+                 self._hold.send(client)
+-            mode = r.host.mode
++            mode, target = r.host.mode, None
+             if self._path is not None:
+                 if zeros.recovering(mode):
+                     self._renew(mode, self._path)
+             elif not isinstance(mode, Hold) and r.host.power == "on" and not r.stop_pending() and self.cal_late is None:
+                 pose = [float(x) for x in mode.pose(r.clock.now(), r.host)]
+-                client.send_pose_target(pose, POSE_TTL_S)
+-                heard.ask(r.host.asked, r.clock.now(), pose)
++                target = pose
++        if target is not None:
++            client.send_pose_target(target, POSE_TTL_S)
+ 
+     # ---- a camera recovery's permission (host/cal/zerogate.py arm_home_recovery): the daemon plays its path only while it is renewed ----
+ 

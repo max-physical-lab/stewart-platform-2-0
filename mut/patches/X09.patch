@@ -1,0 +1,11 @@
+--- a/host/session/powerverb.py
++++ b/host/session/powerverb.py
+@@ -84,7 +84,7 @@
+         try:
+             if live.snapshot()[0] is not s:
+                 raise _StopSessionChanged("Stop session changed before host Hold")
+-            end = live.hold_locked(None, True, session=s, spec=sp)
++            end = None
+         finally:
+             live.swap.release()
+     finally:

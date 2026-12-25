@@ -1,0 +1,11 @@
+--- a/host/calrun/caltrim.py
++++ b/host/calrun/caltrim.py
+@@ -55,7 +55,7 @@
+         s.host.cal = cal
+ 
+     live.stops.commit(
+-        epoch, s.runner.lock, write, trim=True
++        None, s.runner.lock, write, trim=True
+     )  # the Stop check and the in-memory write, under the runner's lock (no rollback)
+     if s.calib.rev is None:
+         return f"leg {leg} {deg:+g}° (this session only: no calibration file behind it)"

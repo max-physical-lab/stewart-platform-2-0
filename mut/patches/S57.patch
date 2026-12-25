@@ -1,0 +1,11 @@
+--- a/host/served/idlepark.py
++++ b/host/served/idlepark.py
+@@ -210,7 +210,7 @@
+             # (ended under the lock it was judged under: a resume or a move let in after it would be accepted, then cut)
+             end = live.hold_locked(why, False, session=s, spec=sp) if ends else None
+             # (admitted where `_due` decided: a Stop since voids the park, even one before its thread runs)
+-            work = leasing.begin(live, Work(live.stops, self._stops)) if act and not working else None
++            work = leasing.begin(live, Work(live.stops)) if act and not working else None
+         if ends:
+             live.hold_after(end, why, session=s)
+         if work is None:

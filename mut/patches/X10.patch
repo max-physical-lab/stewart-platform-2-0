@@ -1,0 +1,11 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -207,7 +207,7 @@
+         with writer_lock:
+             with self.lock:
+                 (self.trim_check if trim else self.check)(epoch)
+-            return write()
++                return write()
+ 
+     def follow_on(self, set_follow, who, client, epoch: int | None) -> None:
+         """Vision Follow turned on (calrun.vision.follow): the Stop check and the on in one critical section under `lock`, the lock the Stop's

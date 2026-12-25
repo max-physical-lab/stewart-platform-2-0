@@ -1,0 +1,13 @@
+--- a/host/served/reallive.py
++++ b/host/served/reallive.py
+@@ -523,8 +523,8 @@
+         code: str | None = None
+         job: str | None = None
+         try:
+-            with self.under(msg.pop(leasing.WORK, None)):
+-                realcmd.run(self, page, msg)
++            msg.pop(leasing.WORK, None)
++            realcmd.run(self, page, msg)
+             return None
+         except Refused as e:
+             why, code, job = str(e), e.code, e.job

@@ -1,0 +1,47 @@
+--- a/host/contract/verbtable.py
++++ b/host/contract/verbtable.py
+@@ -142,6 +142,7 @@
+         summary="brake and hold (every page's; refused only with no G474 connected, `no_device`: nothing to brake)",
+     ),
+     _power("clear", summary="clear stall trips"),
++    Verb("home", None, drives=True, power="on", widget="power.home", cli="home", summary="the plate to home, at the usual speed"),
+     Verb(  # an agent's way to rehearse the recovery (#953): no widget: no page draws it
+         "power",
+         "inject",
+--- a/host/served/realcmd.py
++++ b/host/served/realcmd.py
+@@ -259,6 +259,16 @@
+ 
+ def mode_verb(live, page, msg: dict) -> None:
+     mode(live, str(msg.get("mode")), msg, page)
++
++
++def home(live, page, msg: dict) -> None:
++    s = live.session
++    p = s.ready()[0]
++    walks = realmove.certify.planner(p.signature)
++    go = realmove.Go(realmove.ask(walks, "plan_home", s.host.setpoint.copy(), p.home, s.runner.rate, p.rig, 1.0))
++    ready = s.runner.orders.ready(go)
++    with s.runner.lock:
++        s.runner.orders.install(ready, lambda: None)
+ 
+ 
+ def script(live, page, msg: dict) -> None:
+@@ -388,6 +398,7 @@
+     "stopScript": stop_script,
+     "move": move,
+     "park": idlepark.park,
++    "home": home,
+     "job": jobs.verb,
+     "ranges": ranges,
+     "stream": lambda live, page, msg: streamverb.stream(live, page, msg),
+--- a/tests/test_stop_rule.py
++++ b/tests/test_stop_rule.py
+@@ -127,6 +127,7 @@
+     ),
+     "move": Act({"type": "move", "target": POSE}, "a path", ready=after(STOPS["stopScript"]), stops=STARTS),
+     "park": Act({"type": "park"}, "a path", stops=STARTS),
++    "home": Act({"type": "home"}, "a path", stops=STARTS),
+     "park, out of a stream": Act({"type": "park"}, "a path", ready=after(STREAM), stops=STARTS),
+     "mode": Act(BALANCE, "a pose", ready=balance, stops=STARTS),
+     "target": Act({"type": "target", "x": 5, "y": 5}, "the ball's target", ready=after(BALANCE, ready=balance)),

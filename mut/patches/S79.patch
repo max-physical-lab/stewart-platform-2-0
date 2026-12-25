@@ -1,0 +1,11 @@
+--- a/host/camera/visioncal.py
++++ b/host/camera/visioncal.py
+@@ -419,7 +419,7 @@
+         gate's ask) was admitted under: a Stop since voids the check's write."""
+ 
+         def arm() -> None:
+-            self.epoch = epoch
++            pass
+ 
+         self._ask("zerocheck", arm)
+ 

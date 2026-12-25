@@ -1,0 +1,11 @@
+--- a/host/served/reallive.py
++++ b/host/served/reallive.py
+@@ -583,7 +583,7 @@
+         trial: Callable[[], None] | None = None,
+     ) -> None:
+         """A mode the page `page` started, the host's from now under that page's lease (host/served/realstart.py). `work`: this thread's, when none is given."""
+-        realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
++        realstart.start(self, page, mode, recording, since, certify.Work(self.stops), action, rate_deg_s, trial)
+ 
+     def check_install(self, s, page, work: certify.Work, since=None) -> None:
+         """What the start of a move, a script, a stream or a trial by `page` was let through on, looked at again where its mode replaces the hold, under

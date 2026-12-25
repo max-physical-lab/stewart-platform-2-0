@@ -1,0 +1,11 @@
+--- a/host/served/realmodes.py
++++ b/host/served/realmodes.py
+@@ -242,7 +242,7 @@
+         if not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
+             raise ValueError(f"mode {p.request.mode}: at: this mode has no target")
+         mode.policy.set_target(p.request.at)  # (the trial's score reads the target in effect at each frame)
+-    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
++    live.drive(page, mode, rec, since, certify.Work(live.stops), trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
+     s.log.add(
+         "mode",
+         mode=p.request.mode,

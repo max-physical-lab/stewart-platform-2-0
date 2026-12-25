@@ -1,0 +1,11 @@
+--- a/host/calrun/calcurrent.py
++++ b/host/calrun/calcurrent.py
+@@ -146,7 +146,7 @@
+             with lock:
+                 publish()
+         else:
+-            stops.commit(epoch, lock, publish)
++            stops.commit(None, lock, publish)
+     except ValueError as e:  # Stop or failed publication: restore the file; an uncertain machine stays held
+         _roll_back_current(s, m, lock, new, base, origin)
+         raise Refused(str(e)) from e

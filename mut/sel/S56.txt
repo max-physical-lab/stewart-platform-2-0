@@ -1,0 +1,10 @@
+tests/test_stop_rule.py
+tests/test_real_stop_epoch.py
+tests/test_real_stop_modes.py
+tests/test_stop_admission_commit.py
+tests/test_stop_zero_consistency.py
+tests/test_stop_gaps_round7.py
+tests/test_stop_never_lost.py
+tests/test_stop_queue_start.py
+tests/test_stop_lock_order.py
+tests/test_stop_admission_latency.py

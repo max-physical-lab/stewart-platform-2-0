@@ -1,0 +1,11 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -327,7 +327,7 @@
+     Nothing but a Stop ends the Work of a free verb, or of a command that starts nothing and only ends something (verbs.only_ends). The hub gives the
+     page the lease only once the session has answered, and the command thread may be at the command before that."""
+     drives = msg["type"] in live.policy.drives and msg["type"] != "power"  # (an Enable or a Release is not a start)
+-    msg[WORK] = work = Work(live.stops, epoch, page, names_hold(live, page), start=drives)
++    msg[WORK] = work = Work(live.stops, None, page, names_hold(live, page), start=drives)
+     if live.lease is None:
+         return
+     free = live.policy.key(msg) in live.policy.free

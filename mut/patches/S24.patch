@@ -1,0 +1,10 @@
+--- a/host/served/reallive.py
++++ b/host/served/reallive.py
+@@ -590,7 +590,6 @@
+         `s`'s runner lock (ValueError: nothing is installed); it waits for nothing and changes nothing. Its `work` is not over: no Stop first, then
+         nothing else that ended it. Then, with `since`, the setpoint it was certified from: on, the lease still the page's, no script, the setpoint
+         where it was."""
+-        work.check()
+         if since is None:
+             return
+         h = s.host

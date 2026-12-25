@@ -1,0 +1,11 @@
+--- a/host/served/realmove.py
++++ b/host/served/realmove.py
+@@ -210,7 +210,7 @@
+     did not play what it was sent (host/served/realstart.py `_not_taken`). JobRefused: the refusal's words and code, as a command's refusal says them
+     (host/served/reallive.py run_command)."""
+     try:
+-        live.drive(page, go, None, since, work, **gate)
++        live.drive(page, go, None, since, certify.Work(live.stops), **gate)
+     except Exception as e:
+         why = str(e) if isinstance(e, (ValueError, LinkError)) else f"{type(e).__name__}: {e}"
+         live.jobs.refused(go, why)

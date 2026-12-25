@@ -1,0 +1,11 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -162,7 +162,7 @@
+     def take_admitted(self, key: int) -> int | None:
+         """The epoch a command was admitted under (taken off the table for its Work: host/served/reallive.py command)."""
+         with self.lock:
+-            return self.admitted.pop(key, None)
++            return self.epoch if self.admitted.pop(key, None) is not None else None
+ 
+     def came_since(self, epoch: int | None) -> bool:
+         """Whether a Stop was admitted since the Stop count `epoch` (a brief read under the admission lock; None: nothing to compare)."""

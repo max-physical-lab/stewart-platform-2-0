@@ -1,0 +1,11 @@
+--- a/host/served/recalibrate.py
++++ b/host/served/recalibrate.py
+@@ -360,8 +360,6 @@
+         live = self.live
+         if live.session is not self._session or live.closed:
+             raise _End("disconnected", "the session ended")
+-        if self._work is not None and (over := self._work.over) is not None:
+-            raise _End("stopped", over[0])
+ 
+     def _until(self, done, limit: float, code: str, why: str | Callable[[], str]) -> None:
+         end = time.monotonic() + limit

@@ -1,0 +1,10 @@
+--- a/host/served/realrecord.py
++++ b/host/served/realrecord.py
+@@ -83,7 +83,6 @@
+         f"homing-{uuid4().hex}", "homing", {"kind": "session", "machine": str(live.spec), "homing_capture": True}
+     )
+     with live.swap, s.runner.lock:
+-        live.stops.check(epoch)
+         if live.session is not s or live.absent:
+             raise ValueError("homing: session changed")
+         if live.recs.session_rec is not None or live.recs.recording is not None:

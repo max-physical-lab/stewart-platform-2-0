@@ -1,0 +1,11 @@
+--- a/host/served/realpark.py
++++ b/host/served/realpark.py
+@@ -26,7 +26,7 @@
+     admitted before that write voids it: one whose hold is not in yet (`pending`), and one that comes during the reads."""
+     with session.runner.lock:
+         epoch = live.stops.epoch
+-        if session.host.mode is not go or live.stops.pending():
++        if live.stops.pending():
+             return
+         pose, late = session.host.measured(), session.host.t - go.t0 - go.plan.T > SETTLE
+     why = f"not at the park pose (at {[round(float(x), 1) for x in pose]})"
