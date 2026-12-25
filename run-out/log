@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+G1 seed 0: 120 steps in 6.31 s (19.0 steps/s, 0.95 s of sim per s; reset took 13.82 s)
+  other     22.80 s 51.0%
+  host      11.92 s 26.7%
+  plant      6.85 s 15.3%
+  control    2.78 s  6.2%
+  camera     0.32 s  0.7%
+  mujoco     0.00 s  0.0%
+  top  11.28 s <built-in method plant.stepper.steps> (~)
+  top   1.75 s <built-in method mujoco._functions.mj_collision> (~)
+  top   1.31 s run (stepbind.py)
+  top   1.05 s look (apart.py)
+  top   0.63 s pop (applib.py)
+  top   0.62 s run (plant.py)
+  top   0.59 s run (applib.py)
+  top   0.58 s _call (stepbind.py)
+  top   0.56 s status (applib.py)
+  top   0.54 s <built-in method mujoco._functions.mj_ray> (~)
