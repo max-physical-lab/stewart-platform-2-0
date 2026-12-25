@@ -1,0 +1,2522 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..............F......F...F.....................FFFFFFFFFFFFFFFFFFFFFFFFF [ 67%]
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.F                                       [100%]
+=================================== FAILURES ===================================
+_ test_a_heavy_side_pulls_by_its_height_and_no_harder_than_its_weight_over_the_rolling_ball _
+
+    def test_a_heavy_side_pulls_by_its_height_and_no_harder_than_its_weight_over_the_rolling_ball():
+        """h = heavy·(side·up) in the same height as the relief: a ball laid with its heavy side sideways accelerates at
+        g·heavy/(r(1+k)) toward it, and rolling on, ½m(1+k)v² + N·h stays (a force of the place would not keep it)."""
+        for seed in range(50):
+>           b = replace(
+                BALLS["pingpong"],
+                name="heavy",
+                roll=0.0,
+                roll_s=0.0,
+                give=0.0,
+                relief=0.0,
+                heavy=4.4e-4,
+                relief_seed=float(seed),
+            )
+
+tests/test_rolling.py:194: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/local/lib/python3.13/dataclasses.py:1645: in replace
+    return _replace(obj, **changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Ball(name='pingpong', radius=0.02, mass=0.0027, k=0.6535111086926945, restitution=0.87, mu=0.25, ex=0.0, mu_s=0.4, rol...f_seed=0.0, steep=0.0, steep_len=0.0035, steep_share=0.3, spin=0.0001, cd=0.47, tau=0.001, tau_v=8.0, contact_w=2000.0)
+changes = {'name': 'heavy', 'roll': 0.0, 'roll_s': 0.0, 'give': 0.0, ...}
+
+    def _replace(self, /, **changes):
+        # We're going to mutate 'changes', but that's okay because it's a
+        # new dict, even if called with 'replace(self, **my_changes)'.
+    
+        # It's an error to have init=False fields in 'changes'.
+        # If a field is not in 'changes', read its value from the provided 'self'.
+    
+        for f in getattr(self, _FIELDS).values():
+            # Only consider normal fields or InitVars.
+            if f._field_type is _FIELD_CLASSVAR:
+                continue
+    
+            if not f.init:
+                # Error if this field is specified in changes.
+                if f.name in changes:
+                    raise TypeError(f'field {f.name} is declared with '
+                                    f'init=False, it cannot be specified with '
+                                    f'replace()')
+                continue
+    
+            if f.name not in changes:
+                if f._field_type is _FIELD_INITVAR and f.default is MISSING:
+                    raise TypeError(f"InitVar {f.name!r} "
+                                    f'must be specified with replace()')
+                changes[f.name] = getattr(self, f.name)
+    
+        # Create the new object, which calls __init__() and
+        # __post_init__() (if defined), using all of the init fields we've
+        # added and/or left in 'changes'.  If there are values supplied in
+        # changes that aren't fields, this will correctly raise a
+        # TypeError.
+>       return self.__class__(**changes)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: Ball.__init__() got an unexpected keyword argument 'heavy'
+
+/usr/local/lib/python3.13/dataclasses.py:1679: TypeError
+__________ test_every_sampled_ball_is_physical_and_inside_its_ranges ___________
+
+    def test_every_sampled_ball_is_physical_and_inside_its_ranges():
+        for s in SEEDS:
+            b = sample_ball(s)
+            check(b)
+            deg = math.degrees(math.atan(b.roll_s / b.radius))
+            assert RANGES["breakaway_deg"].lo - 1e-9 <= deg <= RANGES["breakaway_deg"].hi + 1e-9
+            assert RANGES["radius"].lo <= b.radius <= RANGES["radius"].hi
+            density = b.mass / (4 / 3 * math.pi * b.radius**3)
+            assert RANGES["density"].lo * (1 - 1e-9) <= density <= RANGES["density"].hi * (1 + 1e-9)
+            assert b.roll <= b.radius * math.tan(math.radians(RANGES["roll_deg"].hi)) * (1 + 1e-9)
+            assert b.roll <= b.roll_s and b.mu <= b.mu_s and 0 < b.restitution < 1 and 0.4 <= b.k <= RANGES["k"].hi + 1e-9
+>           assert RANGES["heavy_mm"].lo <= b.heavy * 1e3 <= RANGES["heavy_mm"].hi
+                   ^^^^^^^^^^^^^^^^^^
+E           KeyError: 'heavy_mm'
+
+tests/test_ballsample.py:32: KeyError
+_____ test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced ______
+
+    def test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced():
+        assert resolve("golf") is BALLS["golf"] and not is_unknown("golf")
+        b = resolve("tennis:roll_s=3e-3,mass=0.05")
+        assert (
+            b.roll_s == 3e-3
+            and b.mass == 0.05
+            and b.radius == BALLS["tennis"].radius
+            and b.name == "tennis:roll_s=3e-3,mass=0.05"
+            and is_unknown(b.name)
+        )
+        for one in ("golf", "pingpong"):  # (without a breakaway of its own: roll_s 0)
+            assert resolve(f"{one}:mass=0.04").breakaway == BALLS[one].roll
+>       heavy = resolve("pingpong:heavy=0.00044")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballsample.py:83: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+hw/ballsample.py:271: in resolve
+    return _override(BALLS[head], spec, rest)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+base = Ball(name='pingpong', radius=0.02, mass=0.0027, k=0.6535111086926945, restitution=0.87, mu=0.25, ex=0.0, mu_s=0.4, rol...f_seed=0.0, steep=0.0, steep_len=0.0035, steep_share=0.3, spin=0.0001, cd=0.47, tau=0.001, tau_v=8.0, contact_w=2000.0)
+spec = 'pingpong:heavy=0.00044', items = 'heavy=0.00044'
+
+    def _override(base: Ball, spec: str, items: str) -> Ball:
+        names = {f.name for f in fields(Ball)} - {"name"} | {"draw"}
+        out: dict[str, float] = {}
+        for item in items.split(","):
+            key, sep, val = item.partition("=")
+            if not sep or key not in names:
+>               raise ValueError(f"ball {spec!r}: {item!r} is not field=value of {sorted(names)}")
+E               ValueError: ball 'pingpong:heavy=0.00044': 'heavy=0.00044' is not field=value of ['cd', 'contact_w', 'draw', 'ex', 'give', 'k', 'mass', 'mu', 'mu_s', 'radius', 'relief', 'relief_len', 'relief_seed', 'restitution', 'roll', 'roll_s', 'spin', 'steep', 'steep_len', 'steep_share', 'tau', 'tau_v']
+
+hw/ballsample.py:246: ValueError
+__ test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[20.0-75.0] ___
+
+speed = 20.0, most = 75.0
+
+    @pytest.mark.parametrize(("speed", "most"), [(20.0, 75.0), (40.0, 95.0), (100.0, 145.0)])
+    def test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls(speed, most):
+        """mm/s² rms. A bias that drifts with time instead (500 mm/s² per √s) is off by 100, 116 and 177; none at all by 128 to 180. Faster than this the
+        frames do not show a pull that turns round every 13 mm, nor does the ball feel it."""
+>       b = Ball(v=(speed, 0.0), drag=DRAG, pull=uneven)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:89: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead46f9550>, p = (0.0, 0.0)
+v = (20.0, 0.0), drag = 113.0, hold = 0.0
+pull = <function uneven at 0x7fead4bc8040>, noise = 0.15, seed = 0, odd = 0.0
+heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+__ test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[40.0-95.0] ___
+
+speed = 40.0, most = 95.0
+
+    @pytest.mark.parametrize(("speed", "most"), [(20.0, 75.0), (40.0, 95.0), (100.0, 145.0)])
+    def test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls(speed, most):
+        """mm/s² rms. A bias that drifts with time instead (500 mm/s² per √s) is off by 100, 116 and 177; none at all by 128 to 180. Faster than this the
+        frames do not show a pull that turns round every 13 mm, nor does the ball feel it."""
+>       b = Ball(v=(speed, 0.0), drag=DRAG, pull=uneven)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:89: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead472d090>, p = (0.0, 0.0)
+v = (40.0, 0.0), drag = 113.0, hold = 0.0
+pull = <function uneven at 0x7fead4bc8040>, noise = 0.15, seed = 0, odd = 0.0
+heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[100.0-145.0] __
+
+speed = 100.0, most = 145.0
+
+    @pytest.mark.parametrize(("speed", "most"), [(20.0, 75.0), (40.0, 95.0), (100.0, 145.0)])
+    def test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls(speed, most):
+        """mm/s² rms. A bias that drifts with time instead (500 mm/s² per √s) is off by 100, 116 and 177; none at all by 128 to 180. Faster than this the
+        frames do not show a pull that turns round every 13 mm, nor does the ball feel it."""
+>       b = Ball(v=(speed, 0.0), drag=DRAG, pull=uneven)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:89: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead472ccd0>, p = (0.0, 0.0)
+v = (100.0, 0.0), drag = 113.0, hold = 0.0
+pull = <function uneven at 0x7fead4bc8040>, noise = 0.15, seed = 0, odd = 0.0
+heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+___________ test_the_drag_turns_with_the_ball_and_the_level_does_not ___________
+
+    def test_the_drag_turns_with_the_ball_and_the_level_does_not():
+        """To and fro on a plate that leans: what is told of the level is the lean, and what brakes the ball is its drag, of any ball."""
+        lean = np.array([120.0, -90.0])
+        for drag in (0.0, DRAG):
+>           b = Ball(v=(100.0, 0.0), drag=drag, pull=lambda p: lean)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:103: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead469f820>, p = (0.0, 0.0)
+v = (100.0, 0.0), drag = 0.0, hold = 0.0
+pull = <function test_the_drag_turns_with_the_ball_and_the_level_does_not.<locals>.<lambda> at 0x7fead4490400>
+noise = 0.15, seed = 0, odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_________ test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under __________
+
+    def test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under():
+        """mm/s² rms. A ball whose centre of mass is off its middle (113 mm/s² of pull, #2123) is told, `_late` ahead as the law
+        compensates it, the pull turned by the way rolled until then; a centred ball learns no heavy side to shake the plate with."""
+        lean = np.array([120.0, -90.0])
+        side = np.array([1.0, 0.4, 0.6])
+        for hv0, most_heavy in [(113.0 * side / np.linalg.norm(side), 45.0), (np.zeros(3), 20.0)]:
+>           b = Ball(v=(120.0, 0.0), drag=10.0, pull=lambda p: lean, heavy=hv0, radius=20.0)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead239c050>, p = (0.0, 0.0)
+v = (120.0, 0.0), drag = 10.0, hold = 0.0
+pull = <function test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under.<locals>.<lambda> at 0x7fead4493920>
+noise = 0.15, seed = 0, odd = 0.0
+heavy = array([91.65510294, 36.66204118, 54.99306176]), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+______________ test_a_ball_that_its_own_drag_stops_tells_it[60.0] ______________
+
+drag = 60.0
+
+    @pytest.mark.parametrize("drag", [60.0, DRAG, 250.0])
+    def test_a_ball_that_its_own_drag_stops_tells_it(drag):
+        """Rolled this way and that and left to come to rest: it stops as a ball in a hand does, but slows down as a ball."""
+>       b = Ball(drag=drag, hold=drag)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:138: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7feaf8bc7d10>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 60.0, hold = 60.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_____________ test_a_ball_that_its_own_drag_stops_tells_it[113.0] ______________
+
+drag = 113.0
+
+    @pytest.mark.parametrize("drag", [60.0, DRAG, 250.0])
+    def test_a_ball_that_its_own_drag_stops_tells_it(drag):
+        """Rolled this way and that and left to come to rest: it stops as a ball in a hand does, but slows down as a ball."""
+>       b = Ball(drag=drag, hold=drag)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:138: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead4b53790>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 113.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_____________ test_a_ball_that_its_own_drag_stops_tells_it[250.0] ______________
+
+drag = 250.0
+
+    @pytest.mark.parametrize("drag", [60.0, DRAG, 250.0])
+    def test_a_ball_that_its_own_drag_stops_tells_it(drag):
+        """Rolled this way and that and left to come to rest: it stops as a ball in a hand does, but slows down as a ball."""
+>       b = Ball(drag=drag, hold=drag)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:138: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead4b53460>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 250.0, hold = 250.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_a_ball_that_is_held_is_known_to_lie_and_the_tilt_it_does_not_follow_is_no_pull[0.05] _
+
+noise = 0.05
+
+    @pytest.mark.parametrize("noise", [0.05, 0.3])
+    def test_a_ball_that_is_held_is_known_to_lie_and_the_tilt_it_does_not_follow_is_no_pull(noise):
+>       b = Ball(v=(60.0, 0.0), drag=DRAG, hold=400.0, noise=noise)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:148: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead2320250>, p = (0.0, 0.0)
+v = (60.0, 0.0), drag = 113.0, hold = 400.0, pull = None, noise = 0.05, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_a_ball_that_is_held_is_known_to_lie_and_the_tilt_it_does_not_follow_is_no_pull[0.3] _
+
+noise = 0.3
+
+    @pytest.mark.parametrize("noise", [0.05, 0.3])
+    def test_a_ball_that_is_held_is_known_to_lie_and_the_tilt_it_does_not_follow_is_no_pull(noise):
+>       b = Ball(v=(60.0, 0.0), drag=DRAG, hold=400.0, noise=noise)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:148: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead2321950>, p = (0.0, 0.0)
+v = (60.0, 0.0), drag = 113.0, hold = 400.0, pull = None, noise = 0.3, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+______ test_a_ball_that_comes_loose_is_rolling_within_a_millimetre_or_two ______
+
+    def test_a_ball_that_comes_loose_is_rolling_within_a_millimetre_or_two():
+>       b = Ball(v=(60.0, 0.0), drag=DRAG, hold=400.0)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:163: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead46d66c0>, p = (0.0, 0.0)
+v = (60.0, 0.0), drag = 113.0, hold = 400.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+________________ test_a_ball_that_turns_round_fast_does_not_lie ________________
+
+    def test_a_ball_that_turns_round_fast_does_not_lie():
+        """Its frames of the last tenth of a second show no speed on the whole, and it is off again."""
+>       b = Ball(v=(60.0, 0.0), drag=DRAG, hold=DRAG)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:179: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead46d57c0>, p = (0.0, 0.0)
+v = (60.0, 0.0), drag = 113.0, hold = 113.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+___________ test_what_friction_is_known_to_hold_a_ball_is_told[4.0] ____________
+
+drag = 4.0
+
+    @pytest.mark.parametrize("drag", [4.0, DRAG])
+    def test_what_friction_is_known_to_hold_a_ball_is_told(drag):
+        """One that rolls almost freely comes to rest on a level plate too: nothing but the plate keeps it there."""
+>       b = Ball(v=(60.0, 0.0), drag=drag)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:189: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7feb02a8ac10>, p = (0.0, 0.0)
+v = (60.0, 0.0), drag = 4.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+__________ test_what_friction_is_known_to_hold_a_ball_is_told[113.0] ___________
+
+drag = 113.0
+
+    @pytest.mark.parametrize("drag", [4.0, DRAG])
+    def test_what_friction_is_known_to_hold_a_ball_is_told(drag):
+        """One that rolls almost freely comes to rest on a level plate too: nothing but the plate keeps it there."""
+>       b = Ball(v=(60.0, 0.0), drag=drag)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:189: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7feb02a8b310>, p = (0.0, 0.0)
+v = (60.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_____________________ test_a_ball_that_creeps_does_not_lie _____________________
+
+    def test_a_ball_that_creeps_does_not_lie():
+        """Slower than a frame's noise, each frame alone says that it lies."""
+>       b = Ball(drag=DRAG)
+            ^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23ad640>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_____________ test_a_ball_that_only_turns_round_does_not_lie[0.0] ______________
+
+drag = 0.0
+
+    @pytest.mark.parametrize("drag", [0.0, 6.0])
+    def test_a_ball_that_only_turns_round_does_not_lie(drag):
+        """One that rolls almost freely is slow for a moment at each end of its swing: held there, the plate would let it go."""
+>       b = Ball(p=(8.0, 0.0), drag=drag)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead478d9d0>, p = (8.0, 0.0)
+v = (0.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_____________ test_a_ball_that_only_turns_round_does_not_lie[6.0] ______________
+
+drag = 6.0
+
+    @pytest.mark.parametrize("drag", [0.0, 6.0])
+    def test_a_ball_that_only_turns_round_does_not_lie(drag):
+        """One that rolls almost freely is slow for a moment at each end of its swing: held there, the plate would let it go."""
+>       b = Ball(p=(8.0, 0.0), drag=drag)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead478c1d0>, p = (8.0, 0.0)
+v = (0.0, 0.0), drag = 6.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[lies-4.0-seen again] _
+
+mm = 4.0, v = 0.0, hidden = 0.0
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+>       was, now = after((0.0, 0.0)), after((mm, 0.0))
+                   ^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballfilter.py:222: in after
+    b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead4952570>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[lies-4.0-hidden] _
+
+mm = 4.0, v = 0.0, hidden = 0.05
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+>       was, now = after((0.0, 0.0)), after((mm, 0.0))
+                   ^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballfilter.py:222: in after
+    b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead4951c80>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[lies-30.0-seen again] _
+
+mm = 30.0, v = 0.0, hidden = 0.0
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+>       was, now = after((0.0, 0.0)), after((mm, 0.0))
+                   ^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballfilter.py:222: in after
+    b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead4493b10>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[lies-30.0-hidden] _
+
+mm = 30.0, v = 0.0, hidden = 0.05
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+>       was, now = after((0.0, 0.0)), after((mm, 0.0))
+                   ^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballfilter.py:222: in after
+    b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead44a8b90>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[lies-100.0-seen again] _
+
+mm = 100.0, v = 0.0, hidden = 0.0
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+>       was, now = after((0.0, 0.0)), after((mm, 0.0))
+                   ^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballfilter.py:222: in after
+    b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23e52e0>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[lies-100.0-hidden] _
+
+mm = 100.0, v = 0.0, hidden = 0.05
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+>       was, now = after((0.0, 0.0)), after((mm, 0.0))
+                   ^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballfilter.py:222: in after
+    b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead4886a50>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-4.0-seen again] _
+
+mm = 4.0, v = 80.0, hidden = 0.0
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+>       was, now = after((0.0, 0.0)), after((mm, 0.0))
+                   ^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballfilter.py:222: in after
+    b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7feaf8c03350>, p = (0.0, 0.0)
+v = (80.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-4.0-hidden] _
+
+mm = 4.0, v = 80.0, hidden = 0.05
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+>       was, now = after((0.0, 0.0)), after((mm, 0.0))
+                   ^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballfilter.py:222: in after
+    b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead46e2740>, p = (0.0, 0.0)
+v = (80.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-30.0-seen again] _
+
+mm = 30.0, v = 80.0, hidden = 0.0
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+>       was, now = after((0.0, 0.0)), after((mm, 0.0))
+                   ^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballfilter.py:222: in after
+    b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead46e2970>, p = (0.0, 0.0)
+v = (80.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-30.0-hidden] _
+
+mm = 30.0, v = 80.0, hidden = 0.05
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+>       was, now = after((0.0, 0.0)), after((mm, 0.0))
+                   ^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballfilter.py:222: in after
+    b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7feaf8c10350>, p = (0.0, 0.0)
+v = (80.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-100.0-seen again] _
+
+mm = 100.0, v = 80.0, hidden = 0.0
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+>       was, now = after((0.0, 0.0)), after((mm, 0.0))
+                   ^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballfilter.py:222: in after
+    b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead4b340b0>, p = (0.0, 0.0)
+v = (80.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-100.0-hidden] _
+
+mm = 100.0, v = 80.0, hidden = 0.05
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+>       was, now = after((0.0, 0.0)), after((mm, 0.0))
+                   ^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballfilter.py:222: in after
+    b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d66c0>, p = (0.0, 0.0)
+v = (80.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.1] _
+
+share = 0.1, v = 0.0
+
+    @pytest.mark.parametrize("share", [0.1, 0.3])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball(share, v):
+        """However many they are, short of most of them. A mean of what they scatter grows without end from one in 16 on, and with it what the filter calls still."""
+>       b, off, noise = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0, odd=share), [], []
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:242: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d6990>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.1, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.3] _
+
+share = 0.3, v = 0.0
+
+    @pytest.mark.parametrize("share", [0.1, 0.3])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball(share, v):
+        """However many they are, short of most of them. A mean of what they scatter grows without end from one in 16 on, and with it what the filter calls still."""
+>       b, off, noise = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0, odd=share), [], []
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:242: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d6850>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.3, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[rolls-0.1] _
+
+share = 0.1, v = 80.0
+
+    @pytest.mark.parametrize("share", [0.1, 0.3])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball(share, v):
+        """However many they are, short of most of them. A mean of what they scatter grows without end from one in 16 on, and with it what the filter calls still."""
+>       b, off, noise = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0, odd=share), [], []
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:242: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d6da0>, p = (0.0, 0.0)
+v = (80.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.1, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[rolls-0.3] _
+
+share = 0.3, v = 80.0
+
+    @pytest.mark.parametrize("share", [0.1, 0.3])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball(share, v):
+        """However many they are, short of most of them. A mean of what they scatter grows without end from one in 16 on, and with it what the filter calls still."""
+>       b, off, noise = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0, odd=share), [], []
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:242: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d7070>, p = (0.0, 0.0)
+v = (80.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.3, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_________ test_a_camera_that_gets_twenty_times_worse_is_followed[lies] _________
+
+v = 0.0
+
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_a_camera_that_gets_twenty_times_worse_is_followed(v):
+        """Its frames are not all odd ones: passed over, the ball would be taken to go on as it did for as long as the camera is bad."""
+>       b, off = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0), []
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:251: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d72f0>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+________ test_a_camera_that_gets_twenty_times_worse_is_followed[rolls] _________
+
+v = 80.0
+
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_a_camera_that_gets_twenty_times_worse_is_followed(v):
+        """Its frames are not all odd ones: passed over, the ball would be taken to go on as it did for as long as the camera is bad."""
+>       b, off = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0), []
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:251: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d75c0>, p = (0.0, 0.0)
+v = (80.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+____ test_two_frames_running_that_saw_the_same_other_thing_are_not_the_ball ____
+
+    def test_two_frames_running_that_saw_the_same_other_thing_are_not_the_ball():
+>       b = Ball(v=(60.0, 0.0), noise=0.02)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:262: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d7840>, p = (0.0, 0.0)
+v = (60.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.02, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_____ test_a_frame_beside_the_ball_is_not_followed_and_a_knock_as_small_is _____
+
+    def test_a_frame_beside_the_ball_is_not_followed_and_a_knock_as_small_is():
+        """REAL's camera finds the ball half a millimetre beside itself in 5 to 20 % of the frames, and back in the next one or two; the rest scatter by 0.02 mm.
+        A knock of 40 mm/s has moved it as far in the second frame, and does not take it back."""
+>       b = Ball(v=(60.0, 0.0), noise=0.02)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d7b60>, p = (0.0, 0.0)
+v = (60.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.02, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_________ test_frames_of_nearly_one_instant_tell_no_speed[lies-1e-06] __________
+
+apart = 1e-06, v = 0.0
+
+    @pytest.mark.parametrize("apart", [1e-6, 1e-4, 1e-3])
+    @pytest.mark.parametrize("v", [0.0, 40.0], ids=["lies", "rolls"])
+    def test_frames_of_nearly_one_instant_tell_no_speed(apart, v):
+        """A stall of the host has several frames arrive at once, their exposures clamped to it: what they are apart is noise, not a speed."""
+>       b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:296: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d7e80>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_________ test_frames_of_nearly_one_instant_tell_no_speed[lies-0.0001] _________
+
+apart = 0.0001, v = 0.0
+
+    @pytest.mark.parametrize("apart", [1e-6, 1e-4, 1e-3])
+    @pytest.mark.parametrize("v", [0.0, 40.0], ids=["lies", "rolls"])
+    def test_frames_of_nearly_one_instant_tell_no_speed(apart, v):
+        """A stall of the host has several frames arrive at once, their exposures clamped to it: what they are apart is noise, not a speed."""
+>       b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:296: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d70c0>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_________ test_frames_of_nearly_one_instant_tell_no_speed[lies-0.001] __________
+
+apart = 0.001, v = 0.0
+
+    @pytest.mark.parametrize("apart", [1e-6, 1e-4, 1e-3])
+    @pytest.mark.parametrize("v", [0.0, 40.0], ids=["lies", "rolls"])
+    def test_frames_of_nearly_one_instant_tell_no_speed(apart, v):
+        """A stall of the host has several frames arrive at once, their exposures clamped to it: what they are apart is noise, not a speed."""
+>       b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:296: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d4370>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_________ test_frames_of_nearly_one_instant_tell_no_speed[rolls-1e-06] _________
+
+apart = 1e-06, v = 40.0
+
+    @pytest.mark.parametrize("apart", [1e-6, 1e-4, 1e-3])
+    @pytest.mark.parametrize("v", [0.0, 40.0], ids=["lies", "rolls"])
+    def test_frames_of_nearly_one_instant_tell_no_speed(apart, v):
+        """A stall of the host has several frames arrive at once, their exposures clamped to it: what they are apart is noise, not a speed."""
+>       b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:296: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d4640>, p = (0.0, 0.0)
+v = (40.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+________ test_frames_of_nearly_one_instant_tell_no_speed[rolls-0.0001] _________
+
+apart = 0.0001, v = 40.0
+
+    @pytest.mark.parametrize("apart", [1e-6, 1e-4, 1e-3])
+    @pytest.mark.parametrize("v", [0.0, 40.0], ids=["lies", "rolls"])
+    def test_frames_of_nearly_one_instant_tell_no_speed(apart, v):
+        """A stall of the host has several frames arrive at once, their exposures clamped to it: what they are apart is noise, not a speed."""
+>       b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:296: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d4e60>, p = (0.0, 0.0)
+v = (40.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_________ test_frames_of_nearly_one_instant_tell_no_speed[rolls-0.001] _________
+
+apart = 0.001, v = 40.0
+
+    @pytest.mark.parametrize("apart", [1e-6, 1e-4, 1e-3])
+    @pytest.mark.parametrize("v", [0.0, 40.0], ids=["lies", "rolls"])
+    def test_frames_of_nearly_one_instant_tell_no_speed(apart, v):
+        """A stall of the host has several frames arrive at once, their exposures clamped to it: what they are apart is noise, not a speed."""
+>       b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:296: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d5180>, p = (0.0, 0.0)
+v = (40.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+__________________ test_what_a_hand_holds_is_not_pulled_there __________________
+
+    def test_what_a_hand_holds_is_not_pulled_there():
+        """A ball in a hand stands under any tilt: that is no pull of the place, and once the hand is gone the plate would lean by it."""
+>       b, pulls = Ball(drag=DRAG, hold=1e9), []
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:307: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d4fa0>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 1000000000.0, pull = None, noise = 0.15
+seed = 0, odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+___________________ test_the_drag_is_open_again_after_a_hand ___________________
+
+    def test_the_drag_is_open_again_after_a_hand():
+        """#2086: when a hand shows itself the drag's certainty is opened again (P[8, 8] to drag_sd²): the ball taken up under a hard tilt
+        and put down with a drag of 250 is told by the way it slows after the hand, where a certainty kept from before it would leave the
+        drag where the first ball taught it."""
+>       b = Ball(v=(100.0, 0.0), drag=DRAG, seed=2)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:322: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d5680>, p = (0.0, 0.0)
+v = (100.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 2
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+__ test_a_ball_that_a_hand_carries_is_not_pulled_by_more_than_any_place_does ___
+
+    def test_a_ball_that_a_hand_carries_is_not_pulled_by_more_than_any_place_does():
+        """It goes at the hand's speed against the tilt."""
+>       b, pulls = Ball(v=(60.0, 0.0), pull=lambda p: np.array([1500.0, 0.0])), []
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:338: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d5950>, p = (0.0, 0.0)
+v = (60.0, 0.0), drag = 0.0, hold = 0.0
+pull = <function test_a_ball_that_a_hand_carries_is_not_pulled_by_more_than_any_place_does.<locals>.<lambda> at 0x7fead44aade0>
+noise = 0.15, seed = 0, odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_______ test_a_ball_that_a_hand_brought_on_shows_the_level_once_it_rolls _______
+
+    def test_a_ball_that_a_hand_brought_on_shows_the_level_once_it_rolls():
+        """The first that is seen of the ball is a hand that carries it 71 mm in and trembles, on a base 2.1 deg off level. A second after it is let go the level is
+        known, to 105 mm/s² on average: what the hand taught before it showed is not held on to."""
+        secs, off = 0.8, []
+        for n, way in enumerate(np.radians([0.0, 70.0, 140.0, 210.0, 280.0] * 2)):
+            out, side = np.array([math.cos(way), math.sin(way)]), np.array([-math.sin(way), math.cos(way)])
+            for lean in 232.0 * np.array([[1.0, 0.0], [-0.5, 0.87], [-0.5, -0.87]]):
+>               b = Ball(p=100.0 * out, drag=DRAG, pull=lambda p, lean=lean: lean, seed=n)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:350: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d5a40>, p = array([100.,   0.])
+v = (0.0, 0.0), drag = 113.0, hold = 0.0
+pull = <function test_a_ball_that_a_hand_brought_on_shows_the_level_once_it_rolls.<locals>.<lambda> at 0x7fead44a9580>
+noise = 0.15, seed = 0, odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_____ test_a_place_tells_the_level_once_however_often_the_ball_stops_there _____
+
+    def test_a_place_tells_the_level_once_however_often_the_ball_stops_there():
+        """mm/s². Nudged 2 mm this way and that where 200 pull it, ten times: that is still one place, and what it says of the level stays as wrong as at first."""
+        off = []
+        for seed, way in enumerate(np.radians([0.0, 100.0, 200.0, 300.0])):
+            there = 200.0 * np.array([math.cos(way), math.sin(way)])
+>           b = Ball(drag=DRAG, hold=DRAG, pull=lambda p, there=there: there, seed=seed)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:366: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d6030>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 113.0
+pull = <function test_a_place_tells_the_level_once_however_often_the_ball_stops_there.<locals>.<lambda> at 0x7fead450a8e0>
+noise = 0.15, seed = 0, odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_a_ball_that_is_hit_goes_at_its_new_speed_from_its_first_frame_on_and_its_pull_is_not_the_hit[lay] _
+
+v = 0.0
+
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lay", "rolled"])
+    def test_a_ball_that_is_hit_goes_at_its_new_speed_from_its_first_frame_on_and_its_pull_is_not_the_hit(v):
+        """Each frame more that the plate waits for costs the ball 3 mm on its way to the rail."""
+>       b, hit = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0), np.array([-300.0, 200.0])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:379: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d6ee0>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_a_ball_that_is_hit_goes_at_its_new_speed_from_its_first_frame_on_and_its_pull_is_not_the_hit[rolled] _
+
+v = 80.0
+
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lay", "rolled"])
+    def test_a_ball_that_is_hit_goes_at_its_new_speed_from_its_first_frame_on_and_its_pull_is_not_the_hit(v):
+        """Each frame more that the plate waits for costs the ball 3 mm on its way to the rail."""
+>       b, hit = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0), np.array([-300.0, 200.0])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:379: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d70c0>, p = (0.0, 0.0)
+v = (80.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_______ test_a_ball_is_followed_through_frames_that_are_held_back[rolls] _______
+
+before = 100.0, speed = 100.0, most = (35.0, 2.0)
+
+    @pytest.mark.parametrize(
+        ("before", "speed", "most"),
+        [(100.0, 100.0, (35.0, 2.0)), (300.0, 300.0, (35.0, 2.0)), (0.0, 60.0, (120.0, 3.5))],
+        ids=["rolls", "rolls fast", "sets off"],
+    )
+    def test_a_ball_is_followed_through_frames_that_are_held_back(before, speed, most):
+        """To within `most` (mm/s, mm). As a fault of REAL's camera has them (#1999): in each 64 ms there is none for 44, then one from 38 ms before and one from 17
+        before, and three in time."""
+>       b, off = Ball(v=(before, 0.0)), []
+                 ^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:399: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d7110>, p = (0.0, 0.0)
+v = (100.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+____ test_a_ball_is_followed_through_frames_that_are_held_back[rolls fast] _____
+
+before = 300.0, speed = 300.0, most = (35.0, 2.0)
+
+    @pytest.mark.parametrize(
+        ("before", "speed", "most"),
+        [(100.0, 100.0, (35.0, 2.0)), (300.0, 300.0, (35.0, 2.0)), (0.0, 60.0, (120.0, 3.5))],
+        ids=["rolls", "rolls fast", "sets off"],
+    )
+    def test_a_ball_is_followed_through_frames_that_are_held_back(before, speed, most):
+        """To within `most` (mm/s, mm). As a fault of REAL's camera has them (#1999): in each 64 ms there is none for 44, then one from 38 ms before and one from 17
+        before, and three in time."""
+>       b, off = Ball(v=(before, 0.0)), []
+                 ^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:399: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead2391f90>, p = (0.0, 0.0)
+v = (300.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_____ test_a_ball_is_followed_through_frames_that_are_held_back[sets off] ______
+
+before = 0.0, speed = 60.0, most = (120.0, 3.5)
+
+    @pytest.mark.parametrize(
+        ("before", "speed", "most"),
+        [(100.0, 100.0, (35.0, 2.0)), (300.0, 300.0, (35.0, 2.0)), (0.0, 60.0, (120.0, 3.5))],
+        ids=["rolls", "rolls fast", "sets off"],
+    )
+    def test_a_ball_is_followed_through_frames_that_are_held_back(before, speed, most):
+        """To within `most` (mm/s, mm). As a fault of REAL's camera has them (#1999): in each 64 ms there is none for 44, then one from 38 ms before and one from 17
+        before, and three in time."""
+>       b, off = Ball(v=(before, 0.0)), []
+                 ^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:399: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23924e0>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+________ test_a_ball_out_of_sight_for_a_while_is_where_it_has_rolled_to ________
+
+    def test_a_ball_out_of_sight_for_a_while_is_where_it_has_rolled_to():
+>       b = Ball(v=(80.0, 20.0))
+            ^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:422: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead23d70c0>, p = (0.0, 0.0)
+v = (80.0, 20.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_a_ball_that_lay_and_was_out_of_sight_is_pulled_as_the_plate_that_holds_it_leans _
+
+    def test_a_ball_that_lay_and_was_out_of_sight_is_pulled_as_the_plate_that_holds_it_leans():
+        tilt = np.array([-500.0, 0.0])
+>       b = Ball(drag=DRAG, hold=DRAG, pull=lambda p: -tilt)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:433: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead2391d60>, p = (0.0, 0.0)
+v = (0.0, 0.0), drag = 113.0, hold = 113.0
+pull = <function test_a_ball_that_lay_and_was_out_of_sight_is_pulled_as_the_plate_that_holds_it_leans.<locals>.<lambda> at 0x7fead450ad40>
+noise = 0.15, seed = 0, odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_ test_a_frame_exposed_within_a_stalled_tick_is_taken_on_by_the_rest_of_it_only _
+
+    def test_a_frame_exposed_within_a_stalled_tick_is_taken_on_by_the_rest_of_it_only():
+>       b = Ball(v=(200.0, 0.0), noise=0.0)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:442: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead2392670>, p = (0.0, 0.0)
+v = (200.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.0, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_______________ test_the_level_outlives_the_ball_that_showed_it ________________
+
+    def test_the_level_outlives_the_ball_that_showed_it():
+        lean = np.array([120.0, -90.0])
+>       b = Ball(v=(100.0, 0.0), pull=lambda p: lean)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:457: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead2392c60>, p = (0.0, 0.0)
+v = (100.0, 0.0), drag = 0.0, hold = 0.0
+pull = <function test_the_level_outlives_the_ball_that_showed_it.<locals>.<lambda> at 0x7fead4508ea0>
+noise = 0.15, seed = 0, odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+_____________ test_the_numbers_a_kernel_is_given_are_all_it_reads ______________
+
+    def test_the_numbers_a_kernel_is_given_are_all_it_reads():
+        """x and P now are those of the last frame and the inputs since: a frame of another time leaves nothing behind."""
+>       b = Ball(v=(50.0, 0.0))
+            ^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:498: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_ballfilter.Ball object at 0x7fead2392ee0>, p = (0.0, 0.0)
+v = (50.0, 0.0), drag = 0.0, hold = 0.0, pull = None, noise = 0.15, seed = 0
+odd = 0.0, heavy = (0.0, 0.0, 0.0), radius = 20.0
+
+    def __init__(
+        self,
+        p=(0.0, 0.0),
+        v=(0.0, 0.0),
+        drag=0.0,
+        hold=0.0,
+        pull: Callable[[Vec], Vec] | None = None,
+        noise=0.15,
+        seed=0,
+        odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
+    ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+>       self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: BallKF.__init__() got an unexpected keyword argument 'radius_mm'
+
+tests/test_ballfilter.py:42: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_rolling.py::test_a_heavy_side_pulls_by_its_height_and_no_harder_than_its_weight_over_the_rolling_ball
+FAILED tests/test_ballsample.py::test_every_sampled_ball_is_physical_and_inside_its_ranges
+FAILED tests/test_ballsample.py::test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced
+FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[20.0-75.0]
+FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[40.0-95.0]
+FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[100.0-145.0]
+FAILED tests/test_ballfilter.py::test_the_drag_turns_with_the_ball_and_the_level_does_not
+FAILED tests/test_ballfilter.py::test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under
+FAILED tests/test_ballfilter.py::test_a_ball_that_its_own_drag_stops_tells_it[60.0]
+FAILED tests/test_ballfilter.py::test_a_ball_that_its_own_drag_stops_tells_it[113.0]
+FAILED tests/test_ballfilter.py::test_a_ball_that_its_own_drag_stops_tells_it[250.0]
+FAILED tests/test_ballfilter.py::test_a_ball_that_is_held_is_known_to_lie_and_the_tilt_it_does_not_follow_is_no_pull[0.05]
+FAILED tests/test_ballfilter.py::test_a_ball_that_is_held_is_known_to_lie_and_the_tilt_it_does_not_follow_is_no_pull[0.3]
+FAILED tests/test_ballfilter.py::test_a_ball_that_comes_loose_is_rolling_within_a_millimetre_or_two
+FAILED tests/test_ballfilter.py::test_a_ball_that_turns_round_fast_does_not_lie
+FAILED tests/test_ballfilter.py::test_what_friction_is_known_to_hold_a_ball_is_told[4.0]
+FAILED tests/test_ballfilter.py::test_what_friction_is_known_to_hold_a_ball_is_told[113.0]
+FAILED tests/test_ballfilter.py::test_a_ball_that_creeps_does_not_lie - TypeE...
+FAILED tests/test_ballfilter.py::test_a_ball_that_only_turns_round_does_not_lie[0.0]
+FAILED tests/test_ballfilter.py::test_a_ball_that_only_turns_round_does_not_lie[6.0]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[lies-4.0-seen again]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[lies-4.0-hidden]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[lies-30.0-seen again]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[lies-30.0-hidden]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[lies-100.0-seen again]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[lies-100.0-hidden]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-4.0-seen again]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-4.0-hidden]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-30.0-seen again]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-30.0-hidden]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-100.0-seen again]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-100.0-hidden]
+FAILED tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.1]
+FAILED tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.3]
+FAILED tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[rolls-0.1]
+FAILED tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[rolls-0.3]
+FAILED tests/test_ballfilter.py::test_a_camera_that_gets_twenty_times_worse_is_followed[lies]
+FAILED tests/test_ballfilter.py::test_a_camera_that_gets_twenty_times_worse_is_followed[rolls]
+FAILED tests/test_ballfilter.py::test_two_frames_running_that_saw_the_same_other_thing_are_not_the_ball
+FAILED tests/test_ballfilter.py::test_a_frame_beside_the_ball_is_not_followed_and_a_knock_as_small_is
+FAILED tests/test_ballfilter.py::test_frames_of_nearly_one_instant_tell_no_speed[lies-1e-06]
+FAILED tests/test_ballfilter.py::test_frames_of_nearly_one_instant_tell_no_speed[lies-0.0001]
+FAILED tests/test_ballfilter.py::test_frames_of_nearly_one_instant_tell_no_speed[lies-0.001]
+FAILED tests/test_ballfilter.py::test_frames_of_nearly_one_instant_tell_no_speed[rolls-1e-06]
+FAILED tests/test_ballfilter.py::test_frames_of_nearly_one_instant_tell_no_speed[rolls-0.0001]
+FAILED tests/test_ballfilter.py::test_frames_of_nearly_one_instant_tell_no_speed[rolls-0.001]
+FAILED tests/test_ballfilter.py::test_what_a_hand_holds_is_not_pulled_there
+FAILED tests/test_ballfilter.py::test_the_drag_is_open_again_after_a_hand - T...
+FAILED tests/test_ballfilter.py::test_a_ball_that_a_hand_carries_is_not_pulled_by_more_than_any_place_does
+FAILED tests/test_ballfilter.py::test_a_ball_that_a_hand_brought_on_shows_the_level_once_it_rolls
+FAILED tests/test_ballfilter.py::test_a_place_tells_the_level_once_however_often_the_ball_stops_there
+FAILED tests/test_ballfilter.py::test_a_ball_that_is_hit_goes_at_its_new_speed_from_its_first_frame_on_and_its_pull_is_not_the_hit[lay]
+FAILED tests/test_ballfilter.py::test_a_ball_that_is_hit_goes_at_its_new_speed_from_its_first_frame_on_and_its_pull_is_not_the_hit[rolled]
+FAILED tests/test_ballfilter.py::test_a_ball_is_followed_through_frames_that_are_held_back[rolls]
+FAILED tests/test_ballfilter.py::test_a_ball_is_followed_through_frames_that_are_held_back[rolls fast]
+FAILED tests/test_ballfilter.py::test_a_ball_is_followed_through_frames_that_are_held_back[sets off]
+FAILED tests/test_ballfilter.py::test_a_ball_out_of_sight_for_a_while_is_where_it_has_rolled_to
+FAILED tests/test_ballfilter.py::test_a_ball_that_lay_and_was_out_of_sight_is_pulled_as_the_plate_that_holds_it_leans
+FAILED tests/test_ballfilter.py::test_a_frame_exposed_within_a_stalled_tick_is_taken_on_by_the_rest_of_it_only
+FAILED tests/test_ballfilter.py::test_the_level_outlives_the_ball_that_showed_it
+FAILED tests/test_ballfilter.py::test_the_numbers_a_kernel_is_given_are_all_it_reads
+61 failed, 45 passed in 73.73s (0:01:13)
