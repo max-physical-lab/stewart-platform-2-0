@@ -1,8 +1,8 @@
 """REAL, after a repair (#1660): is each leg tight between its motor's encoder and the plate?
 
     TAKE THE BALL OFF THE PLATE FIRST. The zeros must be verified first (`cal recalibrate`): a repaired leg stands elsewhere than before.
-    uv run python real-legcheck.py [--hub real] [--secs 90]        from a checkout of the deployed version, on the machine that writes the tapes; about 4 minutes
-    uv run python real-legcheck.py --tapes A.tape.mcap B.tape.mcap ...    moves nothing: the slide between recordings already made (ball tests too)
+    jobdesk real --why "after the repair: is every leg tight (#1660)" --expect 300 -- uv run python real-legcheck.py      from a checkout of the deployed version; about 4 minutes
+    jobdesk run --why W -- sh -c 'SP2_STATE_DIR=~/sp2-state uv run python real-legcheck.py --tapes NAME NAME ...'      moves nothing: the slide between recordings already made
 
 Home, slowly. The camera's reading of each crank against its encoder. Then twice --secs of shaking about home: every crank swings +-2 deg, each at a frequency of its
 own (5.0 to 6.0 Hz), which loads the legs as the hardest ball tests did (speed up to about 75 deg/s, acceleration up to about 2,800 deg/s2). The path is compiled and
@@ -14,7 +14,7 @@ Two things are read from the plate's IMU against the encoders, and one from the 
           (Six springs under the plate, computed: a leg at half its stiffness gives 1.11, and only that leg's own line rises.)
   camera  how far the crank moved against its encoder between the two camera readings: 1.0 deg and more is loose.
 Legs lie in pairs that tilt the plate along nearly one line, so a small slide says "leg 2 or 3"; the camera then says which.
-The last line is PASS, or FAIL with the leg and why. After a FAIL the drives are released. After a PASS the machine holds at home.
+The last line is PASS, or FAIL with the leg and why. After a FAIL the drives are released. After a PASS the machine holds at home (`jobdesk real` then parks it).
 PASS says: no leg slid or was soft under this much shaking. It does not say that a clamp will never slip."""
 
 import argparse, json, os, sys, time
@@ -22,6 +22,8 @@ import argparse, json, os, sys, time
 import numpy as np
 
 sys.path.insert(0, os.getcwd())
+if "--hub" not in sys.argv:  # (REAL's recordings; before core.paths is read)
+    os.environ.setdefault("SP2_STATE_DIR", os.path.expanduser("~/sp2-state"))
 from bench import inputs
 from core import paths
 from host.cal import imucal, imudyn
