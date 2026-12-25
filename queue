@@ -300,6 +300,17 @@ cut2-mut2 cmd cut-2 cut2-mut2 export SP2_NO_JOBDESK='cloud session: no jobdesk';
 c1-lint1 cmd cut-1 c1-lint1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; SP2_LINT_KEEP_GOING=1 npm run lint
 c1-ta1 cmd cut-1 c1-ta1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; printf '%s\n' tests/test_accel_bound.py tests/test_accel_check.py tests/test_accel_guard_golden.py tests/test_analysis.py tests/test_ball_ladder.py tests/test_card.py tests/test_dailycost.py tests/test_dailyops.py tests/test_dailyreport.py tests/test_debtreport.py tests/test_deploy_felix.py tests/test_deploy_gate.py tests/test_deploy_info.py tests/test_deploy_scripts.py tests/test_emu_record.py tests/test_espaux.py tests/test_fake_names.py tests/test_footprint.py tests/test_fwdiag_emu.py tests/test_host_worker.py tests/test_ident_from_tape.py tests/test_imports.py  | xargs -n1 -P4 sh -c 'sh tools/test-one.sh "$1" > "$OUT/$(basename "$1").txt" 2>&1; r=$?; echo "$r $1"; [ $r = 0 ] || tail -40 "$OUT/$(basename "$1").txt"; exit $r' x
 c1-tb1 cmd cut-1 c1-tb1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; printf '%s\n' tests/test_imu_stream_share.py tests/test_imucal.py tests/test_imurest.py tests/test_lane.py tests/test_level.py tests/test_one_implementation.py tests/test_private_reach_ratchet.py tests/test_real_stream.py tests/test_realdiag_emu.py tests/test_realturn.py tests/test_recdrive.py tests/test_restwindow.py tests/test_rtclient_e2e.py tests/test_scriptmath.py tests/test_shadow_events.py tests/test_stages.py tests/test_stream_omega.py tests/test_tapestat.py tests/test_tapestat_perleg.py tests/test_timeout_order.py tests/test_verbs_parity.py  | xargs -n1 -P4 sh -c 'sh tools/test-one.sh "$1" > "$OUT/$(basename "$1").txt" 2>&1; r=$?; echo "$r $1"; [ $r = 0 ] || tail -40 "$OUT/$(basename "$1").txt"; exit $r' x
+c1-lint2 cmd cut-1 c1-lint2 SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/lint.txt 2>&1
+c1-s1 shard cut-1 1 10
+c1-s2 shard cut-1 2 10
+c1-s3 shard cut-1 3 10
+c1-s4 shard cut-1 4 10
+c1-s5 shard cut-1 5 10
+c1-s6 shard cut-1 6 10
+c1-s7 shard cut-1 7 10
+c1-s8 shard cut-1 8 10
+c1-s9 shard cut-1 9 10
+c1-s10 shard cut-1 10 10
 pgr-n1 cmd cloud/pushgr2 pgr-n1 sh pgr/run-r2.sh new
 pgr-o1 cmd cloud/pushgr2 pgr-o1 sh pgr/run-r2.sh old
 pgr-a1 cmd cloud/pushgr2 pgr-a1 sh pgr/run-a.sh
