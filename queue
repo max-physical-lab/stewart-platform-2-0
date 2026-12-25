@@ -32,6 +32,10 @@ bfr-2 cmd bfr-probe bfr-2 sh bfr/line.sh $OUT motion hand rail leg
 bfr-3 cmd bfr-probe bfr-3 sh bfr/line.sh $OUT edge glare prints ring
 bfr-4 cmd bfr-probe bfr-4 sh -c "sh bfr/mutants.sh $OUT & sh bfr/line.sh $OUT mosaic empty; wait"
 bfr-5 cmd bfr-fast bfr-5 sh -c "BUDGET=215 sh bfr/fast.sh $OUT"
+heldrev-xn cmd cloud/heldhand heldrev-xn sh -c "for b in golf pingpong; do SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth $b --seeds 0-3 -j 4 > $OUT/$b.jsonl 2> $OUT/$b.err; done"
+heldrev-xb cmd cloud/heldrev-base heldrev-xb sh -c "for b in golf pingpong; do SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth $b --seeds 0-3 -j 4 > $OUT/$b.jsonl 2> $OUT/$b.err; done"
+heldrev-dn cmd cloud/heldhand heldrev-dn sh -c "PYTHONPATH=.:review-scripts/heldrev uv run python review-scripts/heldrev/doubt.py > $OUT/doubt.txt 2>&1"
+heldrev-db cmd cloud/heldrev-base heldrev-db sh -c "PYTHONPATH=.:review-scripts/heldrev uv run python review-scripts/heldrev/doubt.py > $OUT/doubt.txt 2>&1"
 heldrev-jt cmd cloud/heldhand heldrev-jt sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth tennis --seeds 0-7 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 heldrev-jr cmd cloud/heldhand heldrev-jr sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth rand --seeds 0-9 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 heldrev-jh cmd cloud/heldhand heldrev-jh sh review-scripts/heldrev/hands.sh $OUT few
