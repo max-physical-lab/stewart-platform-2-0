@@ -25,7 +25,7 @@ struct Rig {
 impl Rig {
     fn new(start: [f64; 6]) -> Self {
         let ik = symmetric_ik();
-        let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 16);
+        let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 20_000);
         let q0 = ik.solve(&start, None, None).unwrap();
         let (t, seq, q) = bring_on(&mut eng, q0);
         Self {
@@ -164,7 +164,7 @@ fn probe_ipcr2() {
         println!(" P1 zeros told while on, a Go away at once, then a second Go");
         let mut r = Rig::new(high);
         r.tell(cal);
-        let ok = r.go(1, high, at(0.0), 2.0);
+        let ok = r.go(1, high, at(0.0), 6.0);
         r.say(&format!("after Go 1 (taken {ok})"), &at(0.0));
         for _ in 0..2400 {
             r.step();

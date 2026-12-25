@@ -72,7 +72,7 @@ async def go():
                 say(f"Go z {z}")
             await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
             await off_loop(cl.command, {"type": "sim", "action": "drop", "xy": [0, 0], "height": 0, "v": [0, 0]})
-            await off_loop(cl.command, {"type": "mode", "mode": "balance"})
+            await off_loop(cl.command, {"type": "mode", "mode": "balance", "secs": 20})
             await asyncio.sleep(8)
             say("balance 8 s")
             t = list(live.session.ready()[0].home)
