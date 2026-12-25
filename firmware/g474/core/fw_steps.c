@@ -65,6 +65,18 @@ static void enabled_step(fw_t *f, double until) {
 /* a re-enable's pair is open in enabling, and in stopped or fault after a cut there (#2034) */
 static bool pair_open(const fw_t *f, bool legs) { return legs && (f->state == FW_ENABLING || f->state == FW_STOPPED || f->state == FW_FAULT); }
 
+/* legs of `held` refused the F3 0 (still running): held where they stand and faulted by name; a pair's legs stay follow-faulted, so the next Enable asks again */
+static void released_held(fw_t *f, unsigned held, bool legs) {
+    char m[96], l[24];
+    for (int i = 0; i < FW_N; i++)
+        if (held >> i & 1) f->leg[i].drive = DV_ON;
+    fw_set_target_all(f);
+    fw_legs_str(l, sizeof l, held);
+    snprintf(m, sizeof m, legs ? "enable: legs %s refused F3 0 (still running), not re-enabled" : "release: legs %s refused F3 0 (still running)", l);
+    fw_fail(f, m, false);
+    if (legs) f->follow_mask = held;
+}
+
 static void released(fw_t *f, unsigned mask) {
     if (mask && f->en_mask != mask) return; /* (a step of an Enable that was stopped and released: another Enable has the legs now) */
     bool legs = mask != 0;
@@ -77,16 +89,8 @@ static void released(fw_t *f, unsigned mask) {
     }
     unsigned held = fw_legs_where(f, 2) & mask;
     if (!run) return;
-    char m[96], l[24];
-    if (held) {
-        for (int i = 0; i < FW_N; i++)
-            if (held >> i & 1) f->leg[i].drive = DV_ON;
-        fw_set_target_all(f);
-        fw_legs_str(l, sizeof l, held);
-        snprintf(m, sizeof m, legs ? "enable: legs %s refused F3 0 (still running), not re-enabled" : "release: legs %s refused F3 0 (still running)", l);
-        fw_fail(f, m, false);
-        if (legs) f->follow_mask = held; /* still the legs' follow fault: the next Enable asks again */
-    } else if (legs) {
+    if (held) released_held(f, held, legs);
+    else if (legs) {
         fw_state was = f->state;
         fw_enable_drives(f, f->now, mask);
         f->state = was; /* (enabling, as it was; stopped or fault stands: the enable check finishes the pair there) */
