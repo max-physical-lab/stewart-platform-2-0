@@ -359,7 +359,7 @@ class Detector:
         smear: np.ndarray | None = None,
     ) -> Detection | None:
         """The sphere's outline among the edges over `floor` (grad: the patch at `origin` of a frame of `shape`), around `seed` of diameter `d0`.
-        `smear` (px, how far the ball moves over the exposure; None or under 2 px: read as today): the edge on each ray is
+        `smear` (px, how far the ball moves over the exposure; None or under 2 px: read as a sharp one): the edge on each ray is
         the plateau's centroid, and the fitted outline is the swept ball's, so its middle is the one answer."""
         sp = self.spec
         H, W = shape
