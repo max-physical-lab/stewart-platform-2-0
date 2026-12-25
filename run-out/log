@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+noslip tests/test_prepfit.py rc 0 ['6 passed in 8.07s']
+noslip tests/test_recalibrate.py rc 0 ['3 passed, 49 deselected in 219.05s (0:03:39)']
+nowhy tests/test_prepfit.py rc 0 ['6 passed in 10.30s']
+nowhy tests/test_recalibrate.py rc 0 ['3 passed, 49 deselected in 210.41s (0:03:30)']
