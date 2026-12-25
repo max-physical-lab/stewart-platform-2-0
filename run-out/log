@@ -1,0 +1,35 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....F......................................................
+=================================== FAILURES ===================================
+_ test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty _
+
+    def test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty():
+        """A minute of continuous rolling. At each exposure compare with the covariance at that instant.
+        On the same frames the pull predicted for when the plate answers must beat a filter without the side."""
+        t = np.arange(60 * 120 + 1) / 120
+        p = 100 * np.stack([np.cos(2 * t), np.sin(2 * t)], axis=1)
+        seen = p + np.random.default_rng(0).normal(0, 0.15, p.shape)
+        for error, spin in [(0, 0), (-3, 0), (3, 0), (-8, 0), (8, 0), (0, 0.2)]:
+            radius = 20 * (1 + error / 100)
+            kf = BallKF(0.55, radius_mm=radius)
+            plain = BallKF(0.55, KFSpec(heavy=0.0), radius_mm=radius)
+>           side, future = _circle(t, spin), _circle(t + LATE, spin)
+                           ^^^^^^^^^^^^^^^^
+
+tests/test_ballfilter.py:148: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballfilter.py:135: in _circle
+    return Rotation.from_euler("z", 2 * t).apply(roll.apply(side))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/scipy/spatial/transform/_rotation.py:814: in from_euler
+    quat = backend.from_euler(seq, angles, degrees=degrees)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+>   ???
+E   ValueError: Expected last dimension of `angles` to match number of sequence axes specified, got 7201.
+
+scipy/spatial/transform/_rotation_cy.pyx:454: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_ballfilter.py::test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty
+1 failed, 59 passed in 19.17s
