@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok   the scan does not know the check's fault: rc=1
+     FAILED tests/test_followscan.py::test_scan_counts_the_enables_that_took_a_second_check_stroke_and_the_faults_they_end_in
+     1 failed, 2 passed in 1.08s
+     1 failed, 2 passed in 1.08s
+ok   the in-process machine never checks after its boot: rc=1
+     FAILED tests/test_cmachine.py::test_an_enable_after_the_boot_makes_the_check_stroke
+     1 failed, 6 passed in 39.73s
+     1 failed, 6 passed in 39.73s
+2 cases, not as they must be: 0
