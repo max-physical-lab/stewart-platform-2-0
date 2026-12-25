@@ -1,0 +1,12 @@
+STOPS_V.half   tennis ok  26/29 v3 G13/16 H13/13 rail  0 | rest 4.3/6.7/8 >5 35% >10  0% plate 0.19/1.27 | points 110/112 ok; stuck 0 (0 to 0 mm), late 1 (2.2 s), rocked 1 (10 mm) | F nan/nan | H away 0/64
+rand   ok  25/30 v2 G12/16 H13/14 rail  0 | rest 2.8/6.0/13 >5 15% >10  1% plate 0.20/1.17 | points 108/112 ok; stuck 0 (0 to 0 mm), late 2 (1.5 s), rocked 2 (29 mm) | F nan/nan | H away 0/64
+STOP_MM.double tennis ok  26/31 v1 G11/16 H15/15 rail  0 | rest 5.3/8.0/9 >5 55% >10  0% plate 0.18/1.35 | points 108/112 ok; stuck 0 (0 to 0 mm), late 1 (1.5 s), rocked 3 (11 mm) | F nan/nan | H away 0/64
+rand   ok  26/30 v2 G13/16 H13/14 rail  0 | rest 2.7/6.8/9 >5 18% >10  0% plate 0.18/1.03 | points 107/112 ok; stuck 0 (0 to 0 mm), late 2 (1.5 s), rocked 3 (10 mm) | F nan/nan | H away 0/64
+STOP_MM.half   tennis ok  24/29 v3 G11/16 H13/13 rail  0 | rest 3.6/6.2/9 >5 22% >10  0% plate 0.18/1.82 | points 109/112 ok; stuck 0 (0 to 0 mm), late 1 (1.5 s), rocked 2 (11 mm) | F nan/nan | H away 0/64
+rand   ok  24/30 v2 G11/16 H13/14 rail  0 | rest 2.1/4.8/12 >5 10% >10  1% plate 0.18/1.14 | points 107/112 ok; stuck 0 (0 to 0 mm), late 2 (1.5 s), rocked 3 (10 mm) | F nan/nan | H away 0/64
+STOP_V.double  tennis ok  25/29 v3 G12/16 H13/13 rail  0 | rest 4.1/6.2/9 >5 29% >10  0% plate 0.17/1.51 | points 108/112 ok; stuck 1 (18 to 18 mm), late 2 (2.0 s), rocked 1 (10 mm) | F nan/nan | H away 0/64
+rand   ok  26/30 v2 G13/16 H13/14 rail  0 | rest 2.5/5.4/12 >5 14% >10  1% plate 0.18/1.10 | points 109/112 ok; stuck 0 (0 to 0 mm), late 2 (1.5 s), rocked 1 (10 mm) | F nan/nan | H away 0/64
+STOP_V.half    tennis ok  26/30 v2 G12/16 H14/14 rail  0 | rest 4.1/6.2/8 >5 31% >10  0% plate 0.17/1.50 | points 108/112 ok; stuck 0 (0 to 0 mm), late 0 (0.0 s), rocked 4 (11 mm) | F nan/nan | H away 0/64
+rand   ok  25/30 v2 G12/16 H13/14 rail  0 | rest 2.5/5.3/12 >5 12% >10  1% plate 0.19/1.21 | points 109/112 ok; stuck 0 (0 to 0 mm), late 2 (1.5 s), rocked 1 (10 mm) | F nan/nan | H away 0/64
+UNSURE_V.double tennis ok  26/30 v2 G12/16 H14/14 rail  0 | rest 4.0/6.0/9 >5 26% >10  0% plate 0.17/1.16 | points 108/112 ok; stuck 0 (0 to 0 mm), late 3 (1.9 s), rocked 1 (10 mm) | F nan/nan | H away 0/64
+rand   ok  26/30 v2 G13/16 H13/14 rail  0 | rest 2.5/5.2/12 >5 11% >10  1% plate 0.20/1.24 | points 109/112 ok; stuck 0 (0 to 0 mm), late 2 (1.5 s), rocked 1 (11 mm) | F nan/nan | H away 0/64
