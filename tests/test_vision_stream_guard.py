@@ -1,5 +1,4 @@
-"""Round 7 P7: a voided Follow increment is a counted, dropped estimate (it does not unwind the stream), the stream thread keeps running
-when a row fails, a dead stream thread is replaced when Live is turned on again, and the real VisionCal.set_follow signature is pinned."""
+"""Round 7 P7: the stream thread keeps running when a row fails, and a dead stream thread is replaced when Live is turned on again."""
 
 from __future__ import annotations
 
@@ -9,9 +8,8 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 
-from host.camera import visionstream, visiontrim
+from host.camera import visionstream
 from host.camera.visionstream import VisionStream
-from tests.livestub import session_stub
 
 
 def _stale(dead: threading.Thread) -> VisionStream:
@@ -29,40 +27,6 @@ def _stale(dead: threading.Thread) -> VisionStream:
             self._thread = dead
 
     return _Stale()
-
-
-class _Live:
-    def __init__(self) -> None:
-        from tests.livestub import stops_for  # lazy: the Stop admission of the stub (RealLive.stops)
-
-        self.stops = stops_for(self)
-        self.session = session_stub(host=SimpleNamespace(cal=None, trim_frozen=False))
-
-    def admitted_epoch(self) -> int:
-        return 0
-
-    def check_stop(self, epoch) -> None:
-        self.stops.check(epoch)
-
-
-def test_a_voided_estimate_is_counted_and_dropped_not_raised(monkeypatch):
-    """A Stop admitted after the batch's epoch voids the increment: caltrim's check raises ValueError. The estimate counts it and stops;
-    the error does not leave `_estimate` (it used to unwind the stream thread)."""
-    monkeypatch.setattr(
-        visiontrim.caltrim,
-        "trim",
-        lambda live, leg, deg, origin=None, epoch=None, *, source=None: live.stops.check(epoch),
-    )  # (the trim's Stop check, as caltrim.trim makes it)
-    live = _Live()
-    vt = visiontrim.VisionTrim(cast(Any, live), clock=lambda: 0.0)
-    vt.set_on(True)
-    row = {"t_exp": 1e9, "ok": True, "trusted": True, "e_deg": [3.0, 0, 0, 0, 0, 0]}
-    for _ in range(visiontrim.N - 1):  # the batch's rows, admitted at epoch 0
-        vt.consume(row, source=live.session)
-    live.stops.epoch += 1  # a Stop after the batch's admission
-    vt.consume(row, source=live.session)  # the batch's last row: its estimate runs, and must not raise
-    assert vt.counts["voided"] == 1, "a voided increment was not counted"
-    assert vt.counts["applied"] == 0, "a voided estimate was applied"
 
 
 def test_the_stream_thread_survives_a_failing_row_and_keeps_reading(monkeypatch):

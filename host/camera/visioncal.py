@@ -10,7 +10,7 @@ The stream (host/camera/visionstream.py: every detection paired with the crank a
 hub's start: the slip guard (host/calrun/slipguard.py, #374) reads every row. It asks camd for its full rate only while something needs it
 (`full_rate`), else one detection a second (#491). An emulated machine has no camera of its own (the board camera sees the bench's plate): its
 stream starts with Live only, and the slip guard does not read it. Live keeps the rows (the page draws them as a timeline,
-Follow reads them, the log keeps them); Live off keeps none. Measure (one still, FRAMES frames) and Calibrate (visionzero) stay on this thread.
+the log keeps them); Live off keeps none. Measure (one still, FRAMES frames) and Calibrate (visionzero) stay on this thread.
 Off: a measure() asks for one; a calibrate() runs host/camera/visionzero.py's job (two stills, the re-zero) on the same thread. What the
 thread is doing now is `progress` ({job, step, k, n}: a still's frame k of n, the judge, the re-zero), the last job's outcome `result`. Rows are kept in memory for the page (ROWS) and appended to visionlog.jsonl (the board's dir) for good. Reading
 the camera never drives a motor: the verbs are free (host/contract/verbtable.py cal.vision*).
@@ -45,7 +45,6 @@ from host.calrun.slipguard import SlipGuard
 from host.camera import visionzero
 from host.camera.visionacquire import FRAMES, acquire
 from host.camera.visionstream import VisionStream
-from host.camera.visiontrim import VisionTrim
 from host.camera.visionwork import applied_geom, judge_worker
 from host.link.readhist import machine_feed
 from host.machine import light
@@ -91,7 +90,7 @@ class VisionCal:
         self.live, self.emulated = live, emulated
         self.calibration_light = calibration_light
         self._recovery_settings: tuple[Any, ExitStack] | None = None  # owned exclusively by the vision thread
-        self.issuer: tuple = (None, None)  # (who, client) of the page that asked the last job (set_follow, calibrate)
+        self.issuer: tuple = (None, None)  # (who, client) of the page that asked the last job (calibrate)
         self.epoch: int | None = (
             None  # the Stop count the running calibrate or zero check was admitted under (its write is voided by a Stop since)
         )
@@ -125,9 +124,6 @@ class VisionCal:
         )
         self._job = "measure"  # what the next ask runs: measure | calibrate | zerocheck
         self.rows: deque[dict] = deque(maxlen=ROWS)
-        self.follow = VisionTrim(
-            live
-        )  # Follow: Live's trusted rows corrected into the legs' zeros as they come (host/camera/visiontrim.py)
         self._asked = threading.Event()
         self._stop = threading.Event()
         self._rig, self._worker, self._own_worker = (
@@ -215,7 +211,7 @@ class VisionCal:
             self.stream.start()
 
     def _streamed(self, row: dict) -> None:
-        """A streamed row: the slip guard reads every one; Live on keeps it (the page's rows, Follow, the log). Off, nothing is kept: the
+        """A streamed row: the slip guard reads every one; Live on keeps it (the page's rows, the log). Off, nothing is kept: the
         stream at the camera's rate is ~394 MB/day of log (12-05: 430 B a row, 10.6 rows/s)."""
         source = row.pop("_source", None)
         with self._coverage_lock:
@@ -227,7 +223,7 @@ class VisionCal:
         if not self.slip.current(row):
             return
         if self.on:
-            self.record(row, source)
+            self.record(row)
         elif self.guard(row):
             self._log(row)  # (the trip's row is kept: Live off keeps no other)
         self.coverage_row(row, source)
@@ -353,29 +349,15 @@ class VisionCal:
             return self._coverage_at + max_age_s
 
     def guard(self, row: dict) -> bool:
-        """The slip guard on a row; True: it tripped (the host held) and Follow is off (it would trim the loose crank back: #374). An emulated
-        machine's cranks are not what the camera sees: no row of it is judged."""
-        if self.emulated or not self.slip.consume(row):
-            return False
-        self.follow.set_on(False)
-        return True
+        """The slip guard on a row; True: it tripped (the host held). An emulated machine's cranks are not what the camera sees: no row of it
+        is judged."""
+        return not self.emulated and self.slip.consume(row)
 
     def set_live(self, on: bool) -> None:
-        """Live: the stream's rows kept (the page's timeline, Follow, the log) until it is off; off, the stream runs on for the slip guard."""
+        """Live: the stream's rows kept (the page's timeline, the log) until it is off; off, the stream runs on for the slip guard."""
         if on:
             self._ensure_stream()
-        else:
-            self.follow.set_on(
-                False
-            )  # (Follow corrects from Live's rows: none without it; the stream is not touched, nor made after a stop())
         self.on = bool(on)
-
-    def set_follow(self, on: bool, who: str | None = None, client: str | None = None) -> None:
-        """Follow: Live on, and each estimate of its trusted rows trims the legs it sees off (host/camera/visiontrim.py); off: Live stays as it is.
-        `who`/`client`: the page that asked (every increment records it)."""
-        if on:
-            self.set_live(True)
-        self.follow.set_on(on, who, client)
 
     def camera_pose(self, pose, t_mono: float, source) -> None:
         """A judged still's plate pose (mm, deg) into the served host's camera pose (host/sense/campose.py), at the link's time of the
@@ -462,7 +444,6 @@ class VisionCal:
             "progress": self.progress,
             "result": self.result,
             "check": self.check,
-            "follow": self.follow.snapshot(),
             "slip": self.slip.tripped,
             "tau": {
                 "s": self.tau[0],
@@ -630,11 +611,9 @@ class VisionCal:
             "trusted": float(v["rms_px"]) <= TRUST_PX,
         }
 
-    def record(self, row: dict, source=None) -> None:
+    def record(self, row: dict) -> None:
         self.rows.append(row)
-        self.guard(row)  # (before Follow: a slipped leg is held and Follow turned off, not trimmed after)
-        if source is not None:
-            self.follow.consume(row, source=source)
+        self.guard(row)
         self._log(row)
 
     def _log(self, row: dict) -> None:

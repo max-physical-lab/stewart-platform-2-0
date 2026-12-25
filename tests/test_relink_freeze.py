@@ -44,7 +44,7 @@ def _stop_freezes(live: RealLive) -> None:
 
 def test_a_stop_freeze_survives_a_demote_and_an_adopt(monkeypatch):
     """Round 12 #145: the freeze is the served machine's, not the session's. A Stop, a cable pull (demote: a new absent session) and a re-plug
-    (adopt: the new session) keep it, so the trim still refuses and nothing ramps a leg the Stop held."""
+    (adopt: the new session) keep it, so nothing ramps a leg the Stop held."""
     import host.served.relink as relink_mod2
 
     monkeypatch.setattr(relink_mod2, "Relink", _NoRelink)
@@ -53,12 +53,8 @@ def test_a_stop_freeze_survives_a_demote_and_an_adopt(monkeypatch):
     assert live.session.host.trim_frozen
     live.demote("the cable is pulled")
     assert live.session.host.trim_frozen, "the demote lost the freeze"
-    with pytest.raises(ValueError, match="froze the trim"):
-        live.stops.trim_check(None)
     live.adopt(Session.absent("re-plugged"), REAL)
     assert live.session.host.trim_frozen, "the adopt lost the freeze"
-    with pytest.raises(ValueError, match="froze the trim"):
-        live.stops.trim_check(None)
 
 
 def test_a_session_opened_before_a_stop_shares_the_cell_the_stop_froze():
