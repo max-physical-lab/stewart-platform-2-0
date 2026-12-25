@@ -34,6 +34,7 @@ from host.rtclient.machine import RtMachine  # noqa: E402
 from tests.rtstub import daemon_binary  # noqa: E402
 
 ANSWERS = (wire.Reply, wire.FanState, wire.LightState, wire.MpwrState)
+NO_ANSWER = ("reply timeout", "no reply", "link lost", "link offline", "handshake")  # words of an answer that never came
 DRIVEN = ("on", "enabling")
 
 
@@ -116,12 +117,17 @@ class Bench:
         return bool(pred())
 
     def to(self, want: str, s: float = 12.0) -> float | None:
-        """The ordinary commands to `want`; how long it took, None: not within `s`."""
+        """The ordinary commands to `want`; how long it took, None: not within `s`. The board is given 0.35 s to finish what it carries out."""
         t0, asked = time.monotonic(), 0.0
+        if self.si.state == want and self.m.lost is None:
+            time.sleep(0.05)
         while time.monotonic() - t0 < s:
             m, now = self.m, self.si.state
             if m.lost is None and now == want and m.status().state == want and m.qok == wire.QOK_ALL:
-                return time.monotonic() - t0
+                took = time.monotonic() - t0
+                if took > 0.06:
+                    time.sleep(0.35)
+                return took
             if m.lost is None and time.monotonic() - asked > 0.3:
                 asked = time.monotonic()
                 try:
@@ -155,9 +161,8 @@ def stop_said(b):
 
 
 def origin(b):
-    k = 0
-    turns = {k: int(b.m.calib.turns[k]) + (1 if b.rng.random() < 0.5 else -1)}
-    b.m.origin(turns)
+    b.turns = {0: int(b.m.calib.turns[0]) + (1 if b.rng.random() < 0.5 else -1)}
+    b.m.origin(b.turns)
 
 
 def config(b):
@@ -247,11 +252,11 @@ def ask(b: Bench, fn) -> tuple[str, str]:
         fn(b)
         return "ok", ""
     except Unanswered as e:
-        return "unknown", str(e)
+        return "no answer said", str(e)
     except LinkError as e:
-        return "unknown", str(e)
-    except ValueError as e:
-        return "refused", str(e)
+        return "no answer said", str(e)
+    except ValueError as e:  # (the class a caller reads as the board's refusal, also when no answer came)
+        return ("no answer, as a refusal" if any(w in str(e) for w in NO_ANSWER) else "refused"), str(e)
 
 
 def verdict(said: str, done: bool) -> str:
@@ -259,7 +264,7 @@ def verdict(said: str, done: bool) -> str:
         return "right" if done else "SAID DONE, WAS NOT"
     if said == "refused":
         return "SAID REFUSED, WAS DONE" if done else "right"
-    return f"unknown said, was {'done' if done else 'not done'}"
+    return f"{said}, was {'done' if done else 'not done'}"
 
 
 def trial(b: Bench, command: str, how: str, wayout: bool) -> dict:
@@ -271,19 +276,18 @@ def trial(b: Bench, command: str, how: str, wayout: bool) -> dict:
         b.m.motor_power(wire.MPWR_OFF)
         b.until(lambda: b.si.supply == "off", 2.0)
         time.sleep(1.5)
-    if command == "resume":  # a host silence first: the board holds until a MOTION
-        os.kill(b.m._proc.proc.pid, signal.SIGSTOP)
-        time.sleep(0.035)
-        os.kill(b.m._proc.proc.pid, signal.SIGCONT)
-        time.sleep(0.2)
+    if command == "resume":  # a host silence first (no TARGET for 0.35 s): the board holds until a MOTION
+        b.si.down_rule = lambda msg, raw, t: [] if isinstance(msg, wire.Target) else [(0.0, raw)]
+        time.sleep(0.35)
+        b.si.down_rule = None
+        b.until(lambda: b.m.motion_hold() is not None, 1.0)
     time.sleep(b.rng.uniform(0.0, 0.05))
     t0, rows = time.monotonic(), len(b.m.log.events())
     b.look()
     disorder(b, how, pred)
     said, words = ask(b, fn)
     t1 = time.monotonic()
-    b.until(lambda: not any(pred(m) for t, m, ok in b.si.down if t >= t0) or time.monotonic() - t1 > 0.9, 1.0)
-    time.sleep(max(0.0, t0 + 1.4 - time.monotonic()))
+    time.sleep(max(0.0, t0 + (1.4 if how in ("late700", "cut", "hold600") else 0.7) - time.monotonic()))
     seen = b.looked()
     calm(b)
     sent = [(t, m, ok) for t, m, ok in list(b.si.down) if t >= t0 and pred(m)]
@@ -296,7 +300,7 @@ def trial(b: Bench, command: str, how: str, wayout: bool) -> dict:
     r = {
         "command": command, "disorder": how, "said": said, "words": words[:120], "after_ms": ms(t1 - t0), "done": done, "sent": len(sent),
         "verdict": verdict(said, done) if sent or said != "ok" else "said ok, nothing sent",
-        "end": {"link": up, "said": b.m.status().state, "was": b.si.state, "supply": [b.m.motor_supply(), b.si.supply], "cfg_same": b.m.calib.config().crc == b.si.cfg},
+        "end": {"link": up, "said": b.m.status().state, "was": b.si.state, "supply": [b.m.motor_supply(), b.si.supply], "cfg_same": b.m.calib.config().crc == b.si.cfg, "daemon_holds": b.m.holds(b.si.cfg)},
         **seen,
         "log": [f"{e['kind']}:{e.get('cause') or e.get('action') or ''}:{str(e.get('why') or e.get('text') or e.get('reason') or '')[:70]}" for e in b.m.log.events()[rows:] if e["kind"] in ("stop", "stop_failed", "stop_refused", "reply", "no_reply", "rt_link_state", "lost", "reply_unmatched", "reconnect_failed")][:8],
     }
@@ -340,7 +344,7 @@ def kill_at_enable(b: Bench, a) -> None:
             if b.to("off") is None:
                 print(json.dumps({"case": "kill_at_enable", "how": how, "verdict": "NOT READY", "state": b.si.state})), b.shut()
                 continue
-            old, pid, d = b.si.raw_status, b.m._proc.proc.pid, b.rng.uniform(0.0, 0.006)
+            old, pid, d = b.si.raw_status, b.m._proc.proc.pid, b.rng.uniform(0.0, 0.002)
 
             def gone(msg, t, pid=pid, d=d):
                 if isinstance(msg, wire.PowerCmd) and msg.action == "enable":
@@ -350,6 +354,7 @@ def kill_at_enable(b: Bench, a) -> None:
             b.si.after_down = gone
             t_en = time.monotonic()
             ask(b, lambda b: b.m.power("enable"))
+            b.m._proc.proc.wait(2)  # (dead before its client goes: a client's goodbye would stop the board)
             b.shut()
             b.until(lambda: b.si.state == "on", 2.0)
             time.sleep(0.3)
@@ -397,12 +402,12 @@ def stale_on(b: Bench, a) -> None:
             tries = [str(e.get("why") or e.get("reason")) for e in ev if e["kind"] in ("reconnect_failed", "rt_link_state") and "handshake" in str(e.get("why") or e.get("reason"))]
             stops = [(ms(t - t_lost), ok) for t, m, ok in list(b.si.down) if t > t0 and isinstance(m, wire.PowerCmd) and m.action == "stop"]
             time.sleep(0.1)
-            r = {"case": "stale_on", "old_kept": keeps, "back": back, "lost_to_up_ms": ms(t_up - t_lost), "first": [m.status.state for m in b.si.first if isinstance(m, wire.StatusMsg)][:1], "failed_tries": tries[:3], "stops_ms": stops, "end": [b.m.status().state, b.si.state], **b.looked(),
+            r = {"case": "stale_on", "old_kept": keeps, "link_back": back, "lost_to_up_ms": ms(t_up - t_lost), "opens": sum(t > t0 for t in b.si.opens), "first": [m.status.state for m in b.si.first if isinstance(m, wire.StatusMsg)][:1], "failed_tries": tries[:3], "stops_ms": stops, "end": [b.m.status().state, b.si.state], **b.looked(),
                  "rows": [f"{e['kind']}:{e.get('cause')}:{str(e.get('why'))[:80]}" for e in ev if e["kind"].startswith("stop")]}
             rows.append(r)
             print(json.dumps(r), flush=True)
         b.si.keeps = True
-        up = sorted(r["lost_to_up_ms"] for r in rows if r["back"])
+        up = sorted(r["lost_to_up_ms"] for r in rows if r["link_back"])
         if up:
             print(f"# stale_on old kept {keeps}: n={len(rows)} back {len(up)} lost to up ms median {st.median(up)} max {up[-1]}; with a refused startup stop {sum(any('startup stop' in x for x in r['failed_tries']) for r in rows)}")
 
@@ -451,6 +456,7 @@ def origin_cut(b: Bench, a) -> None:
             disorder(b, "cut", COMMANDS["origin"][2])
             said = ask(b, origin)
             calm(b)
+            b.calib = b.m.calib
             time.sleep(0.2)
             sent = [m for t, m, ok in list(b.si.down) if t >= t0 and isinstance(m, wire.OriginCmd)]
             new_crc = b.si.cfg
@@ -481,11 +487,96 @@ def origin_cut(b: Bench, a) -> None:
                     try:
                         b.open(_adoptable=frozenset({b.si.cfg}))
                         r["adoptable"] = b.until(lambda: b.m.lost is None, 4.0)
+                        r["adopted"] = b.m.adopt(replace(old, turns=tuple(b.turns.get(i, old.turns[i]) for i in range(6))))
                     except LinkError as e:
                         r["adoptable"] = str(e)[:160]
                 r["way_out_s"] = b.to("on") if b.m is not None else None
             print(json.dumps(r), flush=True)
     print("# origin_cut done")
+
+
+def zero_write(b, a) -> None:
+    """The hub's own zero write (host/calrun/rezero.py on a real Session), its ORIGIN's answer lost: what the journal says afterwards, and whether the
+    next session (a restarted hub, given what the journal names, as Session.open gives it) gets the board back."""
+    from host.cal.calstore import CalStore
+    from host.calrun import reconcile, rezero
+    from host.session import machsel
+    from tests.emufix import crude_session, wait_booted
+
+    pred, made = COMMANDS["origin"][2], []
+    real_launch = machsel.launch
+
+    def launched(*x, **k):
+        emu = real_launch(*x, **k)
+        si = StandIn(emu.device)
+        emu.device = si.device
+        made.append(si)
+        return emu
+
+    machsel.launch = launched
+    store_path = os.environ["SP2_CALIBRATION"]
+    for state in ("stopped", "off"):
+        for how in ("none", "lost", "cut", "hold600"):
+            for _ in range(a.n):
+                if os.path.exists(store_path):
+                    os.unlink(store_path)
+                s = crude_session()
+                b.si = si = made[-1]
+                r = {"case": "zero_write", "state": state, "how": how}
+                m2 = None
+                try:
+                    wait_booted(s)
+                    s.calib_path = store_path
+                    b.m = m = s.machine
+                    if state == "stopped":
+                        m.power("enable")
+                        s.wait("on", timeout=10)
+                        m.power("stop")
+                        s.wait("stopped", timeout=10)
+                    time.sleep(0.4)
+                    old_crc, q0 = si.cfg, si.q.copy()
+                    truth = m.status().q + s.calib.zero_error
+                    truth[0] += rezero.TURN + 0.02
+                    n_ev = len(s.log.events())
+                    disorder(b, how, pred)
+                    try:
+                        rezero.rezero(s, truth, [0])
+                        r["said"] = "ok"
+                    except Exception as e:  # noqa: BLE001 the words are the result
+                        r["said"] = f"{type(e).__name__}: {e}"[:160]
+                    calm(b)
+                    time.sleep(0.5)
+                    store = CalStore(store_path, geom=s.geom)
+                    doc = store.read()
+                    r |= {"board_took": si.cfg != old_crc, "journal_open": "pending" in doc, "journal_closed_as": (doc.get("last_abort") or {}).get("why"), "rolled_back": (doc.get("last_abort") or {}).get("rolled_back"),
+                          "enable_held": m.hold_enable, "link": m.lost, "board": si.state, "host_cfg_same": m.calib.config().crc == si.cfg,
+                          "rows": [f"{e['kind']}:{e.get('ok')}:{str(e.get('text'))[:60]}" for e in s.log.events()[n_ev:] if e["kind"] == "reply"]}
+                    # a restarted hub on this board
+                    calib = s.calib
+                    m.close(stop=False)
+                    crcs = reconcile.journal_crcs(store, calib)
+                    clock = Clock()
+                    m2 = RtMachine(si.device, calib, b.binary, clock=clock, log=EventLog(clock=clock), link_timeout=0.5)
+                    m2.adoptable = crcs
+                    m2.open()
+                    r["restart_link"] = b.until(lambda: m2.lost is None, 6.0)
+                    time.sleep(0.4)
+                    r |= {"restart_lost": m2.lost, "restart_board": si.state, "restart_cfg_same": m2.calib.config().crc == si.cfg, "accepts": len(crcs)}
+                    if m2.lost is None and "pending" in store.read():
+                        out = reconcile.reconcile(m2, store, calib)
+                        r["reconciled_cfg_same"] = out.config().crc == si.cfg
+                    r["turns_moved"] = round(float((si.q - q0)[0] / rezero.TURN), 2)
+                except Exception as e:  # noqa: BLE001 the failure is the row
+                    r["error"] = f"{type(e).__name__}: {e}"[:200]
+                finally:
+                    b.m = None
+                    if m2 is not None:
+                        m2.close(stop=False)
+                    s.close()
+                    si.close()
+                r["verdict"] = "error" if "error" in r else "LINK NEVER BACK" if not r["restart_link"] else "back"
+                print(json.dumps(r), flush=True)
+    print("# zero_write done")
 
 
 def diag_eats(b: Bench, a) -> None:
@@ -683,7 +774,7 @@ def stop_moving(b: Bench, a) -> None:
         print(f"# stop_moving {how}: n={len(rows)} {dict(Counter(r['verdict'] for r in rows))}; stopped after ms median {st.median(x) if x else None} max {max(x, default=None)}; moving before deg/s median {st.median([r['deg_s_before'] for r in rows]) if rows else None}")
 
 
-CASES = {f.__name__: f for f in (matrix, kill_at_enable, stale_on, owed_stop, origin_cut, diag_eats, low_seqs, supply_race, shuffle, old_frame, stop_moving)}
+CASES = {f.__name__: f for f in (matrix, kill_at_enable, stale_on, owed_stop, origin_cut, zero_write, diag_eats, low_seqs, supply_race, shuffle, old_frame, stop_moving)}
 
 
 def main() -> None:
@@ -692,6 +783,11 @@ def main() -> None:
     ap.add_argument("--only"), ap.add_argument("--disorder")
     a = ap.parse_args()
     t0 = time.monotonic()
+    if a.case == "zero_write":  # (its machines are its own)
+        b = Bench.__new__(Bench)
+        b.binary, b.rng, b.m, b.watch = daemon_binary(), random.Random(a.seed), None, None
+        zero_write(b, a)
+        return
     b = Bench(a.seed)
     try:
         b.open()

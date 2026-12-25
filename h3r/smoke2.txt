@@ -1,0 +1,10 @@
+zero_write --n 1 --seed 21
+matrix --n 1 --only origin,resume --seed 2
+matrix --n 1 --only supply_off,supply_on --disorder none,lost,twice,cut,forged --seed 3
+matrix --n 1 --only enable,stop --disorder none,cut,hold600 --seed 1
+kill_at_enable --n 4 --seed 4
+stale_on --n 4 --seed 5
+owed_stop --n 3 --seed 6
+origin_cut --n 2 --seed 7
+diag_eats --n 12 --seed 8
+stop_moving --n 2 --seed 13

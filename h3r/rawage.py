@@ -8,21 +8,26 @@ handshake can have judged (read after the open's drain, before the answer to the
 
 import gzip
 import json
+import os
 import statistics as st
 import struct
 import sys
 from pathlib import Path
 
-from host.link import wire
+sys.path.insert(0, os.getcwd())
+
+from host.link import wire  # noqa: E402
 
 HEAD = struct.Struct("<dBI")
 GAP, LOOK = 0.15, 1.0
 
 
-def records(seg):
-    data = seg.read_bytes()
-    if seg.suffix == ".gz":
-        data = gzip.decompress(data)
+def records(seg, most=None):
+    try:
+        with gzip.open(seg) if seg.suffix == ".gz" else open(seg, "rb") as f:
+            data = f.read() if most is None else f.read(most)
+    except (OSError, EOFError):
+        return
     at = 0
     while at + HEAD.size <= len(data):
         t, d, n = HEAD.unpack_from(data, at)
@@ -53,10 +58,8 @@ def judge(recs, gap):
     if len(stat) < 20:
         return None
     probe = next(((t, m) for t, m in down if isinstance(m, wire.MpwrCmd) and m.level == wire.MPWR_QUERY), None)
-    if probe is None:
-        return None
-    ans = next((i for i, (t, m) in enumerate(up) if isinstance(m, wire.MpwrState) and m.seq == probe[1].seq), None)
-    if ans is None:
+    ans = None if probe is None else next((i for i, (t, m) in enumerate(up) if isinstance(m, wire.MpwrState) and m.seq == probe[1].seq), None)
+    if probe is not None and ans is None:
         return None
     offs = [t - m.status.now for t, m in stat]
     base = min(offs[len(offs) // 4 :])
@@ -65,7 +68,7 @@ def judge(recs, gap):
     before = [(t, m) for t, m in up[:ans] if isinstance(m, wire.StatusMsg)]
     held = [x for x in before if x[0] == t_open]
     seen = [x for x in before if x[0] > t_open]
-    after = next(((t, m) for t, m in up[ans:] if isinstance(m, wire.StatusMsg)), None)
+    after = None if ans is None else next(((t, m) for t, m in up[ans:] if isinstance(m, wire.StatusMsg)), None)
     others = [type(m).__name__ for t, m in up[:ans] if t > t_open and not isinstance(m, wire.StatusMsg)]
 
     def row(x):
@@ -74,7 +77,7 @@ def judge(recs, gap):
     stops = [t for t, m in down if isinstance(m, wire.PowerCmd) and m.action == "stop" and t < (after[0] if after else 0) + 0.6]
     return {
         "gap_s": None if gap is None else round(gap, 3),
-        "probe_after_first_ms": round((probe[0] - t_open) * 1e3, 2),
+        "probe": probe is not None,
         "held": len(held),
         "held_oldest": row(held[0]) if held else None,
         "first": row(seen[0]) if seen else None,
@@ -87,24 +90,26 @@ def judge(recs, gap):
 
 
 def main():
-    out, folder = [], Path(sys.argv[1])
-    for log in sorted(folder.glob("*.jsonl")):
-        segs = sorted((p for p in folder.glob(log.name + ".raw.*")), key=lambda p: int(p.name.split(".raw.")[1].split(".")[0]))
-        if not segs:
-            continue
+    out, folders = [], [Path(x) for x in sys.argv[1:]]
+    names = sorted({p.name.split(".raw.")[0] for f in folders for p in f.glob("*.jsonl.raw.*")})
+    for name in names:
+        segs = {}
+        for f in folders:
+            for p in f.glob(name + ".raw.*"):
+                segs.setdefault(int(p.name.split(".raw.")[1].split(".")[0]), p)
+        text = next((f / name).read_text() for f in folders if (f / name).exists()) if any((f / name).exists() for f in folders) else ""
+        ups = sum('"kind": "rt_link_state"' in x and '"up": true' in x or '"kind": "reconnected"' in x or '"kind": "up"' in x for x in text.splitlines())
+        whole = ups > 1  # (a reconnect inside the session: all of it is read; else its first second)
         last, cur, gap, t0 = None, None, None, None
-        n = 0
 
         def end():
-            nonlocal n
             if cur:
                 r = judge(cur, gap)
                 if r is not None:
-                    n += 1
-                    out.append({"log": log.stem[-15:], "t": round(t0, 2), **r})
+                    out.append({"log": name[5:20], "t": round(t0, 2), **r})
 
-        for seg in segs:
-            for t, d, b in records(seg):
+        for k in sorted(segs) if whole else [k for k in (0,) if k in segs]:
+            for t, d, b in records(segs[k], None if whole else 3_000_000):
                 if last is None or t - last > GAP:
                     end()
                     gap, cur, t0 = None if last is None else t - last, [], t
@@ -118,15 +123,23 @@ def main():
         end()
     for r in out:
         print(json.dumps(r))
-    for name, rows in (("a new session's open", [r for r in out if r["gap_s"] is None]), ("a reconnect in a session", [r for r in out if r["gap_s"] is not None])):
-        a = sorted(r["first"][0] for r in rows if r["first"])
-        b = sorted(r["after"][0] for r in rows if r["after"])
-        dif = [r for r in rows if r["first"] and r["after"] and r["first"][1] != r["after"][1]]
-        print(f"# {name}: {len(rows)} connections; none before the answer: {sum(r['first'] is None for r in rows)}")
-        for what, x in (("first STATUS judged", a), ("first STATUS after the probe's answer", b)):
-            if x:
-                print(f"#   age ms, {what}: n {len(x)} min {x[0]} median {st.median(x)} p90 {x[int(len(x) * 0.9)]} max {x[-1]}; over 50 ms: {sum(v > 50 for v in x)}")
-        print(f"#   its state differs from the one after the answer: {len(dif)} {[(r['log'], r['t'], r['first'], r['after']) for r in dif][:12]}")
+    since = "20261219-232500"  # c334a45b5: the first STATUS is taken before the probe (by commit time; a hub of that image starts later)
+    for name, rows in (
+        ("opens with a probe, sessions since 12-19 23:25", [r for r in out if r["probe"] and r["log"] >= since]),
+        ("opens with a probe, before", [r for r in out if r["probe"] and r["log"] < since]),
+        ("opens without a probe (the Python link)", [r for r in out if not r["probe"]]),
+    ):
+        for where, part in (("a new session", [r for r in rows if r["gap_s"] is None]), ("a reconnect", [r for r in rows if r["gap_s"] is not None])):
+            if not part:
+                continue
+            print(f"# {name}; {where}: {len(part)}; with bytes held by the port at the open: {sum(r['held'] > 0 for r in part)}")
+            for what in ("held_oldest", "first", "after"):
+                x = sorted(r[what][0] for r in part if r[what])
+                if x:
+                    print(f"#   age ms, {what}: n {len(x)} median {st.median(x)} p90 {x[int(len(x) * 0.9)]} max {x[-1]}; over 50 ms: {sum(v > 50 for v in x)}; over 1 s: {sum(v > 1000 for v in x)}")
+            dif = [r for r in part if r["first"] and r["after"] and (r["first"][1] != r["after"][1] or r["first"][3] != r["after"][3])]
+            print(f"#   the first one's state or config differs from the one after the answer: {len(dif)} {[(r['log'], r['t'], r['gap_s'], r['first'], r['after'], r['stop'], r['refused']) for r in dif][:12]}")
+            print(f"#   states of the first: { {s: sum(1 for r in part if r['first'] and r['first'][1] == s) for s in {r['first'][1] for r in part if r['first']}} }")
 
 
 main()

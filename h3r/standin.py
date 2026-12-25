@@ -1,15 +1,17 @@
 """A stand-in on the wire between the emulated G474 (the C firmware on a pty) and the host's daemon: it reads what the board sends as a
 PC would, notes every frame with its time (the truth at the board's end of the cable), and hands the frames on late, twice, in another
-order, or not at all, as a case's rule says. Linux only: a closed port is seen as POLLHUP on the pty's master.
+order, or not at all, as a case's rule says. Linux only: the port's opens and closes are told by inotify, none is missed however short.
 
 While the host has the port closed, frames are kept as the G474's USB queue keeps them (firmware/g474/src/usb_cdc.c): the first frame in
 flight, then at most one waiting STATUS within 512 bytes, everything else in order until 2047 bytes are full. They come first at the next open."""
 
 from __future__ import annotations
 
+import ctypes
 import heapq
 import os
 import select
+import struct
 import threading
 import time
 import tty
@@ -17,6 +19,18 @@ import tty
 from host.link import wire
 
 RING, CHUNK = 2047, 512
+IN_OPEN, IN_CLOSE = 0x20, 0x18
+
+
+def decode(raw: bytes):
+    """The frame in `raw` (its zero included), also one that follows console text (the board's LOG! text carries no zero); None: none."""
+    for i in (0, *range(1, len(raw) - 1)):
+        try:
+            return wire.decode(raw[i:-1])
+        except wire.WireError:
+            if len(raw) < 300 and i == 0:  # (a frame alone that does not parse: cut or garbled, no text before it)
+                return None
+    return None
 
 
 class StandIn:
@@ -27,6 +41,10 @@ class StandIn:
         self.device = os.ttyname(s)
         os.close(s)
         os.set_blocking(self.m, False)
+        libc = ctypes.CDLL(None, use_errno=True)
+        self.ino = libc.inotify_init1(os.O_NONBLOCK)
+        if self.ino < 0 or libc.inotify_add_watch(self.ino, self.device.encode(), IN_OPEN | IN_CLOSE) < 0:
+            raise OSError(ctypes.get_errno(), "inotify on the pty")
         self.up: list[tuple[float, object]] = []  # every frame the board sent: (s, message)
         self.down: list[tuple[float, object, bool]] = []  # every frame the host sent: (s, message, passed on to the board)
         self.opens: list[float] = []
@@ -54,7 +72,7 @@ class StandIn:
     def close(self) -> None:
         self._stop.set()
         self._t.join(2.0)
-        os.close(self.bfd), os.close(self.m)
+        os.close(self.bfd), os.close(self.m), os.close(self.ino)
 
     def later(self, s: float, fn) -> None:
         self.at.append((time.monotonic() + s, fn))
@@ -83,10 +101,7 @@ class StandIn:
         while (i := buf.find(0)) >= 0:
             raw = bytes(buf[: i + 1])
             del buf[: i + 1]
-            try:
-                msg = wire.decode(raw[:-1]) if len(raw) > 1 else None
-            except wire.WireError:
-                msg = None
+            msg = decode(raw) if len(raw) > 1 else None
             if msg is not None:
                 self.up.append((t, msg))
                 if isinstance(msg, wire.StatusMsg):
@@ -120,11 +135,19 @@ class StandIn:
             for delay, b in go:
                 self._push(t + delay, 0, b, msg)
 
+    def _opened(self, t: float) -> None:
+        self.is_open = True
+        self.opens.append(t)
+        old = self.old_first if self.old_first is not None else [r for r, _ in self._ring] if self.keeps else []
+        self.old_first, self._ring, self.blocked = None, [], False
+        self.first = [decode(r) for r in old]
+        for r in old:
+            self._hand(r)
+
     def _run(self) -> None:
         board, host = bytearray(), bytearray()
-        pb, pm = select.poll(), select.poll()
+        pb = select.poll()
         pb.register(self.bfd, select.POLLIN)
-        pm.register(self.m, select.POLLIN)
         while not self._stop.is_set():
             pb.poll(1)
             t = time.monotonic()
@@ -132,19 +155,18 @@ class StandIn:
                 board += os.read(self.bfd, 65536)
             except (BlockingIOError, OSError):
                 pass
-            ev = pm.poll(0)
-            hup = bool(ev and ev[0][1] & select.POLLHUP)
-            if self.is_open and hup:
-                self.is_open = False
-                self._out.clear(), host.clear()
-            elif not self.is_open and not hup:
-                self.is_open = True
-                self.opens.append(t)
-                old = self.old_first if self.old_first is not None else [r for r, _ in self._ring] if self.keeps else []
-                self.old_first, self._ring, self.blocked = None, [], False
-                self.first = [wire.decode(r[:-1]) for r in old]
-                for r in old:
-                    self._hand(r)
+            try:
+                told = os.read(self.ino, 4096)
+            except BlockingIOError:
+                told = b""
+            while told:
+                _, mask, _, n = struct.unpack_from("iIII", told)
+                told = told[16 + n :]
+                if mask & IN_OPEN:
+                    self._opened(t)
+                elif self.is_open:
+                    self.is_open = False
+                    self._out.clear(), host.clear()
             if self.is_open:
                 try:
                     host += os.read(self.m, 65536)
