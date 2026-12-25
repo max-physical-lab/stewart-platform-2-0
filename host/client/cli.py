@@ -54,7 +54,7 @@ from .help import (
     unsplit,
     usage_hint,
 )
-from .trials import claim_for, run_script, run_trial, script_clock, timed_trial
+from .trials import claim_for, run_script, run_trial, timed_trial
 
 
 ARG_HELP = {  # what a value is (its unit), by the verb row's type
@@ -441,8 +441,6 @@ def routine_named(x: Ctx) -> dict:
 
 
 def _script(x: Ctx) -> object:
-    if "action" in x.msg:  # pause, resume: of the run under way, which goes on or stands after the command
-        return script_clock(x.c, x.msg, x.timeout)
     return run_script(x.c, routine_named(x), x.timeout)
 
 

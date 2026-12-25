@@ -55,7 +55,6 @@ def test_time_spent_running_another_command_is_not_waiting():
         {"type": "power", "action": "release"},
         {"type": "power", "action": "motor", "state": "off"},
         {"type": "mode", "mode": "idle"},
-        {"type": "script", "action": "pause"},
         {"type": "calrun", "action": "job.stop"},
         {"type": "ping"},
     ],
