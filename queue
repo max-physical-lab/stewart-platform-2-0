@@ -1477,3 +1477,13 @@ r2ep-cal cmd enable-proof-r2 r2ep-cal export SP2_NO_JOBDESK='cloud session: no j
 r2ep-calm cmd enable-proof-r2-main r2ep-calm export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run -s delivery >/dev/null 2>&1; uv run python -m pytest -q -s -p no:cacheprovider tests/test_r2_probe.py -k calibrate_out
 r2ep-mat cmd enable-proof-r2 r2ep-mat export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run -s delivery >/dev/null 2>&1; uv run python -m pytest -q -s -p no:cacheprovider -m '' tests/test_fault_matrix_emu.py
 r2ep-mats cmd enable-proof-r2 r2ep-mats export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run -s delivery >/dev/null 2>&1; uv run python -m pytest -q -s -p no:cacheprovider -m '' tests/test_fault_matrix_supply_emu.py
+r1ep-c1 cmd read1-enable-proof r1ep-c1 sh read1/fuzz.sh signs; sh read1/fuzz.sh gapscan; sh read1/fuzz.sh stopscan; sh read1/fuzz.sh fuzz 1 1200
+r1ep-m1 cmd read1-enable-proof r1ep-m1 uv run --frozen python read1/mut.py c
+r1ep-y0 cmd read1-enable-proof r1ep-y0 uv run --frozen python read1/mut.py py 0/3
+r1ep-y1 cmd read1-enable-proof r1ep-y1 uv run --frozen python read1/mut.py py 1/3
+r1ep-y2 cmd read1-enable-proof r1ep-y2 uv run --frozen python read1/mut.py py 2/3
+r1ep-p1 cmd read1-enable-proof r1ep-p1 uv run --frozen python -m read1.phys poses
+r1ep-p2 cmd read1-enable-proof r1ep-p2 uv run --frozen python -m read1.phys phase
+r1ep-p3 cmd read1-enable-proof r1ep-p3 uv run --frozen python -m read1.phys hand
+r1ep-p4 cmd read1-enable-proof r1ep-p4 uv run --frozen python -m read1.phys events
+r1ep-cl cmd read1-enable-proof r1ep-cl uv run --frozen python -m read1.clear
