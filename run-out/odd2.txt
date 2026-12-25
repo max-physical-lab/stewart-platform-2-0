@@ -1,0 +1,12 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  0 % of frames, at random, off 0 mm tennis: rail runs 0/8, worst    6.2, median   4.2 | golf/pp: rail runs 0/2, worst    3.3, median   3.2 | rand: rail runs 0/14, worst    6.6, median   3.0
+new  5 % of frames, at random, off 3 mm tennis: rail runs 0/8, worst    6.5, median   4.2 | golf/pp: rail runs 0/2, worst    3.9, median   3.3 | rand: rail runs 0/14, worst    8.6, median   3.8
+new  5 % of frames, at random, off 8 mm tennis: rail runs 0/8, worst    6.5, median   4.2 | golf/pp: rail runs 0/2, worst    3.9, median   3.3 | rand: rail runs 0/14, worst    8.6, median   3.7
+new  5 % of frames, at random, off 20 mm tennis: rail runs 0/8, worst    6.5, median   4.2 | golf/pp: rail runs 0/2, worst    3.9, median   3.3 | rand: rail runs 0/14, worst    8.6, median   3.7
+new  10 % of frames, at random, off 3 mm tennis: rail runs 0/8, worst    6.4, median   4.4 | golf/pp: rail runs 0/2, worst    3.7, median   3.5 | rand: rail runs 0/14, worst    9.9, median   3.4
+new  10 % of frames, at random, off 8 mm tennis: rail runs 0/8, worst    6.4, median   4.3 | golf/pp: rail runs 0/2, worst    3.7, median   3.5 | rand: rail runs 0/14, worst    6.6, median   3.7
+new  10 % of frames, at random, off 20 mm tennis: rail runs 0/8, worst    6.4, median   4.3 | golf/pp: rail runs 0/2, worst    3.7, median   3.5 | rand: rail runs 0/14, worst    6.6, median   3.7
+new  20 % of frames, at random, off 8 mm tennis: rail runs 0/8, worst    8.4, median   5.2 | golf/pp: rail runs 0/2, worst    3.6, median   3.2 | rand: rail runs 0/14, worst    9.7, median   2.9
+new  frames' sigma 0.45 mm              tennis: rail runs 0/8, worst    8.2, median   5.8 | golf/pp: rail runs 0/2, worst    9.4, median   7.7 | rand: rail runs 0/14, worst    9.4, median   4.5
+new  frames' sigma 0.8 mm               tennis: rail runs 0/8, worst   27.6, median  13.5 | golf/pp: rail runs 0/2, worst   46.5, median  25.4 | rand: rail runs 0/14, worst   37.0, median  24.2
+new  frames' sigma 1.0 mm               tennis: rail runs 0/8, worst   51.2, median  30.6 | golf/pp: rail runs 0/2, worst   43.2, median  39.0 | rand: rail runs 0/14, worst   61.2, median  41.6

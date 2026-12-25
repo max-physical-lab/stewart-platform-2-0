@@ -1,0 +1,12 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  odd                                tennis: rail runs 0/8, worst    7.4, median   3.8 | golf/pp: rail runs 0/2, worst    3.1, median   2.7 | rand: rail runs 0/14, worst    8.6, median   3.0
+new  odd3                               tennis: rail runs 0/8, worst    7.4, median   3.9 | golf/pp: rail runs 0/2, worst    3.6, median   1.9 | rand: rail runs 0/14, worst    6.4, median   2.7
+new  double                             tennis: rail runs 0/8, worst    6.2, median   3.8 | golf/pp: rail runs 0/2, worst    8.2, median   5.9 | rand: rail runs 0/14, worst    7.9, median   3.1
+new  twinodd                            tennis: rail runs 0/8, worst   10.6, median   4.3 | golf/pp: rail runs 0/2, worst    7.1, median   5.4 | rand: rail runs 0/14, worst    7.4, median   3.4
+new  stall                              tennis: rail runs 0/8, worst   51.5, median   5.1 | golf/pp: rail runs 0/2, worst    3.1, median   2.4 | rand: rail runs 0/14, worst   14.5, median   3.0
+new  stall1                             tennis: rail runs 7/8, worst  119.6, median 114.7 | golf/pp: rail runs 2/2, worst  114.7, median 114.0 | rand: rail runs 9/14, worst  120.0, median 117.3
+new  kick                               tennis: rail runs 0/8, worst   94.1, median  76.2 | golf/pp: rail runs 0/2, worst   84.4, median  81.7 | rand: rail runs 0/14, worst   88.0, median  80.1
+new  jumps                              tennis: rail runs 0/8, worst   76.4, median  70.0 | golf/pp: rail runs 0/2, worst   64.0, median  60.7 | rand: rail runs 0/14, worst   69.6, median  63.1
+new  lean4                              tennis: rail runs 0/8, worst   26.1, median   8.1 | golf/pp: rail runs 0/2, worst    5.4, median   5.2 | rand: rail runs 0/14, worst   60.0, median  35.6
+new  noisy                              tennis: rail runs 0/8, worst   51.2, median  30.6 | golf/pp: rail runs 0/2, worst   43.2, median  39.0 | rand: rail runs 0/14, worst   61.2, median  41.6
+95 s
