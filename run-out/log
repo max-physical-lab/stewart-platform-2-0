@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................................ [ 68%]
+.................F...............                                        [100%]
+=================================== FAILURES ===================================
+_________ test_every_test_file_that_says_it_needs_macos_runs_on_a_mac __________
+
+    def test_every_test_file_that_says_it_needs_macos_runs_on_a_mac():
+        """#2032: on a Linux node such a case is skipped, and the task counts as passed."""
+        needs = {n for n, macos in scan(__file__, TESTS, _needs_macos).items() if macos}
+        missing = sorted(needs - set(sent_to_a_mac()))
+>       assert needs and not missing, f"add to the Mac rule and to [task.ci-mac] in .jobdesk.toml: {missing}"
+E       AssertionError: add to the Mac rule and to [task.ci-mac] in .jobdesk.toml: ['tests/test_cpuuse.py', 'tests/test_fw_flash_cut.py', 'tests/test_kfkernel.py', 'tests/test_rawlog_golden.py']
+E       assert ({'tests/test_cpuuse.py', 'tests/test_fw_flash_cut.py', 'tests/test_kfkernel.py', 'tests/test_rawlog_golden.py', 'tests/test_thread_qos.py'} and not ['tests/test_cpuuse.py', 'tests/test_fw_flash_cut.py', 'tests/test_kfkernel.py', 'tests/test_rawlog_golden.py'])
+
+tests/test_jobdesk_rules.py:232: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_jobdesk_rules.py::test_every_test_file_that_says_it_needs_macos_runs_on_a_mac
+1 failed, 104 passed in 4.33s
