@@ -4,7 +4,7 @@ from host.link import stopnote
 from host.session import powerverb
 from host.session.host import Follow, Hold
 from host.served.realstops import StopQueue
-from tests.livestub import double_live, freeze_ack_client, host_stub, live_stub, session_stub, stops_for
+from tests.livestub import double_live, host_stub, live_stub, session_stub, stops_for
 import threading
 from tests.realws import emu_server, run
 from tests.test_fault_matrix_emu import client, settled, status
@@ -81,7 +81,7 @@ def test_only_a_client_stop_requests_a_board_outcome():
 
 def test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply():
     sent, waiting, release = threading.Event(), threading.Event(), threading.Event()
-    host = host_stub()
+    host = host_stub(power="on")
     old_mode = Follow(lambda t: [0.0] * 6, 1.0)
     host.mode = old_mode
     session = session_stub(host=host)
@@ -109,8 +109,8 @@ def test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply
         assert sent.wait(2) and waiting.wait(2)
         assert isinstance(host.mode, Hold) and host.mode is not old_mode
         assert live.stops.pending()  # (the FreezeTrim goes out only when the run returns, after the board answers)
-        actions = freeze_ack_client(session, host)
-        session.runner.forward_mode()
+        actions = session.runner.machine.client.sent
+        session.runner.orders.step()
         assert "target" not in actions
     finally:
         release.set()
@@ -155,7 +155,7 @@ def test_waiting_stop_does_not_borrow_the_running_stops_board_result():
     live.stops.queue = StopQueue(
         live.stops.run_stop, answer, lambda fn: threading.Thread(target=fn, daemon=True).start()
     )
-    actions = freeze_ack_client(session, host)
+    actions = session.runner.machine.client.sent
     first = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "one")}
     second = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "two")}
     assert live.stops.admit(1, "power.stop", True, first, frozenset({"move"})) is None

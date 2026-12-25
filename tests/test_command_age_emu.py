@@ -14,7 +14,7 @@ from bench import ballrun
 from control.balancer import Balancer
 from control.loopmargin import LoopMargin, loop_margin
 from host.served.cmdage import SWING
-from host.served.rtrun import POSE_TTL_S
+from host.served.orders import POSE_TTL_S
 from host.session.basicmodes import Hold
 from host.session.modes import Balance
 from tests import built

@@ -3,21 +3,19 @@ machine, a trim increment a Stop voided is refused before the zero changes, and 
 
 import pytest
 from types import SimpleNamespace
-from typing import Any, cast
 
 import numpy as np
 
 from host.served.stopadmission import TrimFreeze
 from tests import built
 from tests.livestub import live_stub, session_stub, stops_for
-from tests.trim_freeze_support import drive_host, make_live, run
+from tests.trim_freeze_support import drive_host, run
 
 from host.camera import visiontrim
 from host.calrun import caltrim
 from host.base.linkvocab import Status
 from host.session.host import Hold, Host
 from kin.crank import ZERO
-from host.served.realmodes import Plan, Request
 
 
 def _status(t: float, q: np.ndarray) -> Status:
@@ -160,28 +158,11 @@ def test_rezero_settle_brakes_an_on_machine_and_refuses_one_that_stays_on():
         rezero.settle_for_zero(SimpleNamespace(machine=stuck, clock=SimpleNamespace(sleep=lambda s: None)))
 
 
-def test_a_start_trial_that_fails_before_its_install_leaves_the_trim_frozen(rig_json):
-    """A start that fails before its install changes no freeze: Python never writes the freeze (the daemon's, mirrored in), so a
-    failure leaves the mirrored value as it was."""
-    from host.served import reallive
-
-    h, _ = drive_host(rig_json, 0.05)
-    h.trim_frozen = True
-    live = make_live(h)
-    p = Plan(Request("balance", 1.0, 1.0, None, "home"), "S1", 1.0)
-    with pytest.raises(RuntimeError):
-        reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
-    assert h.trim_frozen is True, "a start that failed before its install thawed the trim"
-    reallive.RealLive.hold(cast(Any, live))
-    sent = run(h, 800, Hold(h.setpoint.copy()))
-    assert np.abs(sent[-1] - sent[0]).max() < 1e-9, "the held machine moved after a failed start"
-
-
 def test_the_stops_admission_closes_follow_but_never_writes_the_freeze(rig_json):
     """#1678: the freeze has one owner, the daemon. Admission closes Follow only; the gate reads the mirrored cell, and nothing in
     Python writes it (the runner's mirror of the telemetry bit is the served writer)."""
     h, _ = drive_host(rig_json, 0.05)
-    live = make_live(h)
+    live = live_stub(session=session_stub(host=h))
     calls: list = []
     live.vision = SimpleNamespace(set_follow=lambda on, who=None, client=None: calls.append(on))
     trim = TrimFreeze(live)

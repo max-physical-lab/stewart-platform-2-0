@@ -214,7 +214,7 @@ def test_a_move_the_machine_dropped_is_looked_at_and_asked_again(monkeypatch):
 
 @pytest.mark.parametrize("why", ["moving", CAL_LATE])
 def test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again(monkeypatch, why):
-    """`cal_late`: the zeros the look just wrote are not yet the daemon's (host/served/rtrun.py)."""
+    """`cal_late`: the zeros the look just wrote are not yet the daemon's (host/served/orders.py)."""
     w = World(monkeypatch)
     w.settling, w.unsettled = 3, why
     assert w.run()["ok"] and w.settling == 0

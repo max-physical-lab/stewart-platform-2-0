@@ -1,5 +1,5 @@
-"""The calibrated zeros the host tells the realtime daemon (host/served/rtrun.py `cal_late`, #1961). A `set_cal_zero` the daemon did not answer in
-time is said once and sent again; until it is taken no motion reaches the daemon, a new one and an Enable are refused, and a hold still goes out. The
+"""The calibrated zeros the host tells the realtime daemon (host/served/orders.py `cal_late`, #1961). A `set_cal_zero` the daemon did not answer in
+time is said once and sent again; until it is taken a stream pauses, a new motion and an Enable are refused, and a hold still goes out. The
 second in a row is the host's death, as two lost holds are (tests/test_stop_rests.py). An Enable is refused as well while a calibration is on its way
 (`enable_late`): zeros that arrive on a machine that is on turn its cranks."""
 
@@ -9,13 +9,11 @@ import signal
 import threading
 import time
 from types import SimpleNamespace
-from typing import Any, cast
 
 import numpy as np
 import psutil
 import pytest
 
-from host.base.clock import Clock
 from host.base.refused import CAL_LATE, Refused, refused_for
 from host.cal import zerogate
 from host.cal.calibrate import HOME
@@ -25,9 +23,11 @@ from host.served.realmove import Go
 from host.served.rtrun import RtRunner
 from host.session.host import Follow, Hold
 from kin.lash import LashIK
-from tests.livestub import host_stub, live_stub, resting_machine, session_stub
+from tests.livestub import host_stub, live_stub, resting_machine, rt_runner_stub, session_stub, started
+from tests.machinestub import Answer, DaemonStub
 from tests.realws import claimed_ws, emu_server, enable_on, home_on, next_msg, run, until
 from tests.rtstub import sp2_daemon_binary
+from tests.test_real_stop_epoch import plan_stub
 from tests.waiting import wait_until
 
 LATE = RtError("IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s")
@@ -36,204 +36,153 @@ ZERO, NEW = 0.01, 0.02  # rad, leg 0
 BACKLASH = np.radians([0.8, 2.3, 1.1, 1.6, 0.9, 2.0])  # rad, one a leg: the size the real drives' has
 
 
-class _Daemon:
-    """The daemon's client as the runner drives it: `sent`, what it was sent, in order, a zero as its leg 0. `zeros`: what its zeros meet in turn, a
-    call that raises or returns (then each one is taken); `holds`: the same of its holds."""
-
-    connected = True
-
-    def __init__(self, *zeros: Any) -> None:
-        self.sent: list[str | float] = []
-        self.zeros, self.holds = list(zeros), []
-
-    def rpc(self, cmd: str, params: dict | None = None, timeout_s: float = 2.0) -> str:
-        if cmd in ("hold", "set_cal_zero"):
-            assert timeout_s == 1.0  # (as long as a Stop's hold may have to wait for the loop)
-        if cmd != "set_cal_zero":
-            self.sent.append(cmd)
-            if cmd == "hold" and self.holds:
-                self.holds.pop(0)()
-            return "ok"
-        assert params is not None
-        self.sent.append(round(params["cal"][0], 6))
-        if self.zeros:
-            self.zeros.pop(0)()
-        return "ok"
-
-    def begin_rpc(self, cmd: str, params: dict | None = None, timeout_s: float = 2.0) -> Any:
-        self.sent.append(cmd)
-        return SimpleNamespace(wait=lambda: "ok")
-
-    def load_trajectory(self, *a: Any, **kw: Any) -> None:
-        self.sent.append("load_trajectory")
-
-    def send_pose_target(self, *a: Any) -> None:
-        self.sent.append("pose")
-
-
-def _raises(e: Exception) -> Any:
-    def call() -> None:
-        raise e
-
-    return call
-
-
-class _Plan:
-    T, end = 0.05, np.zeros(6)
-
-    def __call__(self, t: float) -> np.ndarray:
-        return self.end
-
-
 def _recovery_home() -> Go:
     """A Home bound to the camera's whole-turn proof (host/cal/zerogate.py arm_home_recovery), with the evidence at hand."""
-    go = Go(_Plan())
+    go = Go(plan_stub())
     go.recovery_epoch, go.recovery_check = 0, lambda: None
     go.recovery_deadline = lambda: time.monotonic() + 60.0
     return go
 
 
-@pytest.fixture
-def driven():
-    """`driven(mode, *zeros)`: a runner whose host has a zero the daemon was not told yet and runs `mode`, its loop started; stopped at the end.
-    `holds`: as `_Daemon` has them."""
-    runners: list[RtRunner] = []
+def _stream() -> Follow:
+    return Follow(lambda t: np.zeros(6))
 
-    def start(mode: Any, *zeros: Any, holds: tuple = ()) -> tuple[RtRunner, _Daemon, list]:
-        rows: list = []
-        machine, client = resting_machine(turns_proven=True, turns_epoch=0), _Daemon(*zeros)
-        client.holds = list(holds)
-        machine.client, machine.resume_motion = client, lambda cone=None: None
-        host = host_stub(power="on", mode=mode, cal=np.full(6, ZERO))
-        runner = RtRunner(host, machine, cast(Clock, SimpleNamespace(now=lambda: 0.0)), 400.0)
-        runner.log = SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
-        runners.append(runner)
-        runner.start()
-        return runner, client, rows
 
-    yield start
-    for runner in runners:
-        runner.stop()
+def _runner(*zeros: Answer, **answers: list[Answer]) -> tuple[RtRunner, DaemonStub, list]:
+    """(a runner that holds, its host's calibration ZERO not told yet; its daemon, which answers the zeros it is told by `zeros` in turn; the rows it
+    logs)."""
+    rows: list = []
+    runner = rt_runner_stub(
+        host=host_stub(power="on", cal=np.full(6, ZERO)),
+        log=SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields))),
+    )
+    runner.machine.client = daemon = DaemonStub(lambda cmd: None, set_cal_zero=list(zeros), **answers)
+    runner.machine.turns_proven, runner.machine.turns_epoch = True, 0
+    return runner, daemon, rows
+
+
+def _passes(runner: RtRunner, n: int = 2) -> None:
+    """Rounds of the runner's loop. Two: what has changed is told, and its answer looked at."""
+    for _ in range(n):
+        runner.orders.step()
+
+
+def _sent(daemon: DaemonStub) -> list[str | float]:
+    """What the daemon was sent, in order, a zero as its leg 0."""
+    return [
+        round(what["cal"][0], 6) if cmd == "set_cal_zero" else cmd
+        for cmd, what in zip(daemon.sent, daemon.params, strict=True)
+    ]
+
+
+def _told(daemon: DaemonStub) -> list[float]:
+    return [what["cal"][0] for what in daemon.of("set_cal_zero")]
+
+
+def _slow() -> tuple[Answer, threading.Event]:
+    """An answer that comes when its event is set."""
+    comes = threading.Event()
+    return Answer(comes=comes), comes
 
 
 @pytest.mark.parametrize("error", [LATE, FULL], ids=["timed out", "queue full"])
 @pytest.mark.parametrize(
-    ("mode", "first"),
+    ("mode", "begins"),
     [
-        (lambda: Go(_Plan()), "load_trajectory"),
-        (_recovery_home, "load_trajectory"),
-        (lambda: Follow(lambda t: np.zeros(6)), "pose"),
+        (lambda: Go(plan_stub()), "start_trajectory"),
+        (_recovery_home, "start_recovery"),
+        (_stream, "target"),
     ],
     ids=["a move", "a recovery home", "a stream"],
 )
-def test_no_motion_reaches_the_daemon_before_it_took_the_zeros(driven, mode, first, error):
-    runner, daemon, rows = driven(mode(), _raises(error))
-    wait_until(lambda: first in daemon.sent or runner.failed, 5.0, "the motion")
-    assert runner.failed is None and runner.cal_late is None
-    assert daemon.sent[:3] == [ZERO, ZERO, first]
+def test_no_motion_begins_before_the_daemon_took_the_zeros(mode, begins, error):
+    """A start is refused until then, and the same one goes a moment later (`PASSING`)."""
+    runner, daemon, rows = _runner(Answer(error))
+    with pytest.raises(Refused, match="not confirmed") as e:
+        started(runner, mode())
+    assert e.value.code == CAL_LATE and isinstance(runner.host.mode, Hold)
+    _passes(runner)
+    started(runner, mode())
+    _passes(runner, 1)
+    assert [x for x in _sent(daemon) if x != "load_trajectory"][:3] == [ZERO, ZERO, begins]
     assert rows == [("cal_sync_late", {"why": str(error)})]
+    assert daemon.within["set_cal_zero"] == 1.0  # (a second one lost ends the host: not sooner)
 
 
-def test_a_move_under_way_when_an_answer_is_lost_is_not_started_again(driven):
-    runner, daemon, _rows = driven(Go(_Plan()), lambda: None, _raises(LATE))
-    wait_until(lambda: "start_trajectory" in daemon.sent or runner.failed, 5.0, "the move's start")
-    for zero, times in ((NEW, 2), (ZERO, 2)):  # (the second one: the loop has gone round with the zeros taken)
+def test_a_move_under_way_when_an_answer_is_lost_is_not_started_again():
+    runner, daemon, _rows = _runner(Answer(), Answer(LATE))
+    started(runner, Go(plan_stub()))
+    for zero in (NEW, ZERO):
         runner.host.cal = np.full(6, zero)
-        wait_until(lambda z=zero, n=times: daemon.sent.count(z) == n or runner.failed, 5.0, "the zeros")
-    assert runner.failed is None
-    assert daemon.sent == [ZERO, "load_trajectory", "start_trajectory", NEW, NEW, ZERO]
+        _passes(runner, 3)
+    assert _sent(daemon) == [ZERO, "load_trajectory", "start_trajectory", NEW, NEW, ZERO]
 
 
-def test_a_stream_under_way_pauses_until_the_daemon_took_the_zeros(driven):
-    runner, daemon, _rows = driven(Follow(lambda t: np.zeros(6)), lambda: None, _raises(LATE))
-    wait_until(lambda: "pose" in daemon.sent or runner.failed, 5.0, "the stream")
+def test_a_stream_under_way_pauses_when_an_answer_is_lost_until_the_daemon_took_the_zeros():
+    runner, daemon, _rows = _runner(Answer(), Answer(LATE))
+    started(runner, _stream())
+    _passes(runner, 1)
     runner.host.cal = np.full(6, NEW)
-    wait_until(
-        lambda: daemon.sent.count(NEW) == 2 and daemon.sent[-1] == "pose" or runner.failed, 5.0, "the stream again"
-    )
-    first = daemon.sent.index(NEW)
-    assert runner.failed is None and daemon.sent[first : first + 3] == [NEW, NEW, "pose"]
+    _passes(runner, 3)
+    assert _sent(daemon) == [ZERO, "target", NEW, "target", NEW, "target"]  # (the second round sent no target)
 
 
-def test_a_lost_hold_and_lost_zeros_are_two_first_ones(driven):
-    runner, daemon, rows = driven(Hold(np.zeros(6), "idle"), _raises(LATE), holds=(_raises(LATE),))
-    wait_until(lambda: daemon.sent.count("hold") == 2 or runner.failed, 5.0, "both sent again")
-    assert runner.failed is None and daemon.sent == [ZERO, "hold", ZERO, "hold"]
-    assert [kind for kind, _ in rows] == ["cal_sync_late", "hold_unanswered"]
+def test_a_lost_hold_and_lost_zeros_are_two_first_ones_and_neither_waits_for_the_other():
+    runner, daemon, rows = _runner(Answer(LATE), hold=[Answer(LATE)])
+    with runner.lock:
+        runner.orders.hold()
+    _passes(runner, 4)
+    assert _sent(daemon) == ["hold", ZERO, "hold", ZERO]
+    assert [kind for kind, _ in rows] == ["hold_unanswered", "cal_sync_late"]
 
 
-def test_a_hold_does_not_wait_for_the_zeros(driven):
-    runner, daemon, _rows = driven(Hold(np.zeros(6), "idle"), _raises(LATE))
-    wait_until(lambda: len(daemon.sent) >= 3 or runner.failed, 5.0, "the zeros sent again")
-    assert runner.failed is None and daemon.sent == [ZERO, "hold", ZERO]
-
-
-def test_the_second_in_a_row_ends_the_host(driven):
-    runner, daemon, rows = driven(Go(_Plan()), _raises(LATE), _raises(LATE))
-    wait_until(lambda: "stop" in daemon.sent, 5.0, "the stop to the drives")
-    assert daemon.sent == [ZERO, ZERO, "stop"] and str(LATE) in str(runner.failed)
+def test_the_second_in_a_row_ends_the_host():
+    runner, daemon, rows = _runner(Answer(LATE), Answer(LATE))
+    runner.start()
+    try:
+        wait_until(lambda: "stop" in daemon.sent, 5.0, "the stop to the drives")
+    finally:
+        runner.stop()
+    assert _sent(daemon) == ["hold", ZERO, ZERO, "stop"] and str(LATE) in str(runner.failed)
     assert [kind for kind, _ in rows][:2] == ["cal_sync_late", "host_died"]
 
 
-def test_a_zero_that_was_taken_between_two_lost_ones_starts_the_count_over(driven):
-    taken = threading.Event()
-    runner, daemon, rows = driven(Hold(np.zeros(6), "idle"), _raises(LATE), taken.set, _raises(LATE))
-    assert taken.wait(5.0)
+def test_a_zero_that_was_taken_between_two_lost_ones_starts_the_count_over():
+    runner, daemon, rows = _runner(Answer(LATE), Answer(), Answer(LATE))
+    _passes(runner, 3)
     runner.host.cal = np.full(6, NEW)
-    wait_until(lambda: daemon.sent.count(NEW) == 2 or runner.failed, 5.0, "the new zeros sent again")
-    assert runner.failed is None and [kind for kind, _ in rows] == ["cal_sync_late"] * 2
+    _passes(runner, 3)
+    assert _sent(daemon) == [ZERO, ZERO, NEW, NEW] and [kind for kind, _ in rows] == ["cal_sync_late"] * 2
 
 
-def test_a_zero_back_at_what_the_daemon_last_took_is_sent_after_a_lost_one(driven):
+def test_a_zero_back_at_what_the_daemon_last_took_is_sent_after_a_lost_one():
     """A lost answer does not say whether the daemon took the zero: what it holds is known again only once it takes another."""
-
-    def lost() -> None:
-        runner.host.cal = np.full(6, ZERO)
-        raise LATE
-
-    taken = threading.Event()
-    runner, daemon, _rows = driven(Hold(np.zeros(6), "idle"), taken.set, lost)
-    assert taken.wait(5.0)
+    runner, daemon, _rows = _runner(Answer(), Answer(LATE))
+    _passes(runner)
     runner.host.cal = np.full(6, NEW)
-    wait_until(lambda: daemon.sent.count(ZERO) == 2 or runner.failed, 5.0, "the zeros sent again")
-    assert runner.failed is None and [x for x in daemon.sent if x != "hold"] == [ZERO, NEW, ZERO]
+    _passes(runner, 1)
+    runner.host.cal = np.full(6, ZERO)
+    _passes(runner)
+    assert _sent(daemon) == [ZERO, NEW, ZERO]
 
 
-def test_nothing_starts_and_no_drive_is_enabled_while_the_zeros_are_not_confirmed(driven):
-    asked, answer = threading.Event(), threading.Event()
-
-    def slow() -> None:
-        asked.set()
-        assert answer.wait(10.0)
-
-    runner, _daemon, _rows = driven(Hold(np.zeros(6), "idle"), _raises(LATE), slow)
+def test_nothing_starts_and_no_drive_is_enabled_while_the_zeros_are_not_confirmed():
+    slow, comes = _slow()
+    runner, _daemon, _rows = _runner(Answer(LATE), slow)
     session = session_stub(host=runner.host, runner=runner, machine=resting_machine())
     live = live_stub(session=session, spec=SimpleNamespace(kind="emu"))
-    assert asked.wait(5.0)
-    try:
-        for action in ("move", "move_home"):
-            for installing in (False, True):
-                why = zerogate.drive_gate(live, installing=installing, action=action)
-                assert why is not None and "not confirmed" in why and refused_for(action, why).code == CAL_LATE
-        with pytest.raises(Refused, match="enable: .*not confirmed") as e:
-            session.power_rules("enable")
-        assert e.value.code == CAL_LATE
-        assert session.power_rules("stop") is False and session.power_rules("release") is True  # (off already)
-    finally:
-        answer.set()
-    wait_until(lambda: runner.cal_late is None, 5.0, "the zeros taken")
+    _passes(runner)
+    for action in ("move", "move_home"):
+        for installing in (False, True):
+            why = zerogate.drive_gate(live, installing=installing, action=action)
+            assert why is not None and "not confirmed" in why and refused_for(action, why).code == CAL_LATE
+    with pytest.raises(Refused, match="enable: .*not confirmed") as e:
+        session.power_rules("enable")
+    assert e.value.code == CAL_LATE
+    assert session.power_rules("stop") is False and session.power_rules("release") is True  # (off already)
+    comes.set()
+    _passes(runner, 1)
     assert zerogate.drive_gate(live) is None and session.power_rules("enable") is False
-
-
-class _Slow:
-    """The daemon's answer to one `set_cal_zero`, that comes when the test says so."""
-
-    def __init__(self) -> None:
-        self.asked, self.answer = threading.Event(), threading.Event()
-
-    def __call__(self) -> None:
-        self.asked.set()
-        assert self.answer.wait(10.0)
 
 
 def _enable(runner: RtRunner) -> str | None:
@@ -245,100 +194,86 @@ def _enable(runner: RtRunner) -> str | None:
     return None
 
 
-def test_no_drive_is_enabled_on_a_calibration_that_is_still_on_its_way(driven):
-    slow = [_Slow(), _Slow(), _Slow()]
-    runner, daemon, _rows = driven(Hold(np.zeros(6), "idle"), *slow)
-    try:
-        assert slow[0].asked.wait(5.0) and _enable(runner) == CAL_LATE  # (the session's first one)
-        slow[0].answer.set()
-        wait_until(lambda: _enable(runner) is None, 5.0, "the zeros taken")
-        runner.host.cal = np.full(6, NEW)
-        assert _enable(runner) == CAL_LATE  # (no round of the loop has seen it, or its answer is awaited)
-        assert slow[1].asked.wait(5.0) and _enable(runner) == CAL_LATE
-        runner.host.cal = np.full(6, ZERO)  # what the daemon took before, with NEW on its way
-        assert _enable(runner) == CAL_LATE and runner.cal_late is None
-        slow[1].answer.set()  # (it has taken NEW, which is not the host's any more)
-        assert slow[2].asked.wait(5.0) and _enable(runner) == CAL_LATE
-    finally:
-        for one in slow:
-            one.answer.set()
-    wait_until(lambda: _enable(runner) is None or runner.failed, 5.0, "the zeros taken")
-    assert runner.failed is None and [x for x in daemon.sent if x != "hold"] == [ZERO, NEW, ZERO]
+def test_no_drive_is_enabled_on_a_calibration_that_is_still_on_its_way():
+    (first, first_comes), (second, second_comes), (third, third_comes) = _slow(), _slow(), _slow()
+    runner, daemon, _rows = _runner(first, second, third)
+    assert _enable(runner) == CAL_LATE  # (the session's first one, not told yet)
+    _passes(runner)
+    assert _enable(runner) == CAL_LATE
+    first_comes.set()
+    _passes(runner, 1)
+    assert _enable(runner) is None
+    runner.host.cal = np.full(6, NEW)
+    assert _enable(runner) == CAL_LATE  # (no round of the loop has seen it)
+    _passes(runner)
+    assert _enable(runner) == CAL_LATE
+    runner.host.cal = np.full(6, ZERO)  # what the daemon took before, with NEW on its way
+    _passes(runner)
+    assert _enable(runner) == CAL_LATE and runner.orders.cal_late is None
+    second_comes.set()  # (it has taken NEW, which is not the host's any more)
+    _passes(runner)
+    assert _enable(runner) == CAL_LATE
+    third_comes.set()
+    _passes(runner, 1)
+    assert _enable(runner) is None and _sent(daemon) == [ZERO, NEW, ZERO]
 
 
-def test_an_enable_does_not_wait_for_the_trim_of_the_backlash(driven):
+def test_an_enable_does_not_wait_for_the_trim_of_the_backlash():
     """With the drives off that trim changes with each count of the encoders: the calibration is the daemon's already."""
-    slow = _Slow()
-    runner, daemon, _rows = driven(Hold(np.zeros(6), "idle"), lambda: None, slow)
-    wait_until(lambda: _enable(runner) is None, 5.0, "the zeros taken")
+    runner, daemon, _rows = _runner(Answer(), _slow()[0])
+    _passes(runner)
     trim = runner.host.trim_target
     runner.host.trim_target = lambda: trim() + 1e-4
-    try:
-        assert slow.asked.wait(5.0) and _enable(runner) is None
-    finally:
-        slow.answer.set()
-    wait_until(lambda: "hold" in daemon.sent, 5.0, "the hold")
-    assert runner.failed is None
+    _passes(runner)
+    assert len(_told(daemon)) == 2 and _enable(runner) is None
 
 
-def test_a_calibration_that_leaves_the_zeros_as_they_were_told_is_the_daemons(driven):
+def test_a_calibration_that_leaves_the_zeros_as_they_were_told_is_the_daemons():
     """One changed by less than the sum with the trim can show: nothing is sent for it."""
-    runner, daemon, _rows = driven(Hold(np.zeros(6), "idle"))
-    wait_until(lambda: _enable(runner) is None, 5.0, "the zeros taken")
+    runner, daemon, _rows = _runner()
+    _passes(runner)
     runner.host.trim_target = lambda: np.full(6, ZERO)
     runner.host.cal = np.full(6, NEW)
-    wait_until(lambda: _enable(runner) is None or runner.failed, 5.0, "the Enable")
-    assert runner.failed is None and [x for x in daemon.sent if x != "hold"] == [ZERO]
+    _passes(runner)
+    assert _enable(runner) is None and _sent(daemon) == [ZERO]
 
 
-def _told(daemon: _Daemon) -> list[float]:
-    return [x for x in daemon.sent if isinstance(x, float)]
-
-
-def test_a_plate_in_motion_does_not_tell_the_daemon_its_zeros_again(driven):
+def test_a_plate_in_motion_does_not_tell_the_daemon_its_zeros_again():
     """#2035: the backlash's offset comes out with other last bits at each setpoint. It was told each time, 50 times a second on a moving plate, and
     no target went out before the daemon had answered."""
-    runner, daemon, _rows = driven(Follow(lambda t: np.zeros(6)))
-
-    def rounds() -> None:
-        n = daemon.sent.count("pose") + 2  # (the first may be of the round under way)
-        wait_until(lambda: daemon.sent.count("pose") >= n or runner.failed, 5.0, "two more targets")
-
-    rounds()
+    runner, daemon, _rows = _runner()
+    started(runner, _stream())
     runner.host.lash = LashIK(runner.host.ik, BACKLASH)
-    rounds()
-    told, offsets = len(_told(daemon)), set()
+    _passes(runner)
+    offsets = set()
     for i in range(30):
-        with runner.lock:
-            runner.host.setpoint = np.array([2 * np.sin(i), np.cos(i), 0.0, 4 * np.sin(i / 3), 3 * np.cos(i / 5), 0.0])
-            offsets.add(runner.host.trim_target().tobytes())
-        rounds()
-    assert runner.failed is None and len(offsets) == 30  # (the premise: no two are bit for bit the same)
-    assert len(_told(daemon)) == told == 2  # (the calibration, and with the backlash)
+        runner.host.setpoint = np.array([2 * np.sin(i), np.cos(i), 0.0, 4 * np.sin(i / 3), 3 * np.cos(i / 5), 0.0])
+        offsets.add(runner.host.trim_target().tobytes())
+        _passes(runner)
+    assert len(offsets) == 30  # (the premise: no two are bit for bit the same)
+    assert len(_told(daemon)) == 2  # (the calibration, and with the backlash)
 
 
-def test_zeros_that_creep_are_told_before_they_are_a_count_off(driven):
-    runner, daemon, _rows = driven(Hold(np.zeros(6), "idle"))
-    wait_until(lambda: _enable(runner) is None, 5.0, "the zeros taken")
+def test_zeros_that_creep_are_told_before_they_are_a_count_off():
+    runner, daemon, _rows = _runner()
+    _passes(runner)
     for i in range(1, 13):
         runner.host.cal = np.full(6, ZERO + i * COUNT / 5)
-        wait_until(lambda: _enable(runner) is None or runner.failed, 5.0, "the loop's look at them")
-        assert abs(_told(daemon)[-1] - runner.host.cal[0]) <= COUNT / 2 + 1e-6  # (`sent` has six decimals)
-    assert runner.failed is None and len(_told(daemon)) == 5  # (each third step is 0.6 of a count on)
+        _passes(runner)
+        assert _enable(runner) is None and abs(_told(daemon)[-1] - runner.host.cal[0]) <= COUNT / 2 + 1e-9
+    assert len(_told(daemon)) == 5  # (each third step is 0.6 of a count on)
 
 
-def test_a_calibration_a_single_count_away_is_told_and_waited_for(driven):
-    slow = _Slow()
-    runner, daemon, _rows = driven(Follow(lambda t: np.zeros(6)), lambda: None, slow)
-    wait_until(lambda: "pose" in daemon.sent or runner.failed, 5.0, "the stream")
+def test_a_calibration_a_single_count_away_is_told_and_an_enable_waits_for_it():
+    slow, comes = _slow()
+    runner, daemon, _rows = _runner(Answer(), slow)
+    _passes(runner)
     runner.host.cal = np.full(6, ZERO + COUNT)
-    try:
-        assert slow.asked.wait(5.0) and _enable(runner) == CAL_LATE
-        assert daemon.sent[-1] == round(ZERO + COUNT, 6)  # (no target after it)
-    finally:
-        slow.answer.set()
-    wait_until(lambda: daemon.sent[-1] == "pose" or runner.failed, 5.0, "the stream again")
-    assert runner.failed is None and _enable(runner) is None and len(_told(daemon)) == 2
+    _passes(runner)
+    assert len(_told(daemon)) == 2 and _enable(runner) == CAL_LATE
+    comes.set()
+    _passes(runner, 1)
+    assert _enable(runner) is None
 
 
 @pytest.mark.parametrize(
@@ -384,7 +319,7 @@ def test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub(
                 os.kill(daemon, signal.SIGCONT)
             assert s.runner.failed is None, s.runner.failed
             await until(lambda: s.machine.lost is None and s.status().state == "stopped", 60)
-            await until(lambda: s.runner.cal_late is None, 10)
+            await until(lambda: s.runner.orders.cal_late is None, 10)
             assert s.runner.failed is None and not live.fatal and s.log.events("host_died") == []
             await enable_on(a, live, 60)
             await home_on(a, live)
