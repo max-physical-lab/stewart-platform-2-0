@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+G3 tennis 107 at 52 ok | void None | fail None | rail 0 | path None None | settle [] | back [] | ended done late% 0.166 late False lean 8.61 tiltv [20.7, 53.2, 62.0] limits None err None
+F5 tennis 107 at 199 ok | void None | fail None | rail 0 | path 4.3 12.0 | settle [] | back [] | ended done late% 0.151 late False lean 7.96 tiltv [23.6, 55.3, 61.4] limits None err None
+H4 tennis 107 at 344 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.5, 0.525, 0.642, 0.542] | ended done late% 0.137 late False lean 11.06 tiltv [23.3, 59.7, 62.9] limits None err None
+G3 rand 205 at 50 ok | void None | fail None | rail 0 | path None None | settle [] | back [] | ended done late% 0.228 late True lean 8.53 tiltv [17.2, 50.4, 60.0] limits None err None
+F5 rand 205 at 206 ok | void None | fail None | rail 0 | path 3.9 21.3 | settle [] | back [] | ended done late% 0.269 late True lean 8.48 tiltv [16.7, 39.2, 58.4] limits None err None
+H4 rand 205 at 343 void | void push 4 was not made: the ball did not rest where it was to start | fail None | rail 0 | path None None | settle [] | back [0.608, 0.592, 0.558] | ended done late% 0.213 late True lean 10.83 tiltv [17.5, 56.8, 62.9] limits None err {'code': 'failed', 'message': 'the trial did not pass: H4 seed 205: void, push 4 was not made: the ball did not rest where it was to start'}
+G3 rand 206 at 47 ok | void None | fail None | rail 0 | path None None | settle [] | back [] | ended done late% 0.243 late True lean 9.84 tiltv [18.6, 49.7, 55.5] limits None err None
+F5 rand 206 at 215 ok | void None | fail None | rail 0 | path 6.7 18.6 | settle [] | back [] | ended done late% 0.166 late False lean 10.4 tiltv [23.9, 52.9, 105.6] limits None err None
+H4 rand 206 at 385 void | void push 1 was not made: the ball did not rest where it was to start | fail None | rail 0 | path None None | settle [] | back [] | ended done late% 0.159 late False lean 8.54 tiltv [3.7, 19.1, 37.0] limits None err {'code': 'failed', 'message': 'the trial did not pass: H4 seed 206: void, push 1 was not made: the ball did not rest where it was to start'}
+-- plate and ball (npz): start tilt, end tilt, most; ball first seen at mm, its speed, farthest, last
+today-F5-rand-205 start 0.09 end 0.12 most 8.5 | first 0.0 mm 2 mm/s far 21 last 0.6 n 2881
+today-F5-rand-206 start 0.15 end 0.01 most 10.4 | first 0.2 mm 4 mm/s far 19 last 4.8 n 2882
+today-F5-tennis-107 start 0.05 end 0.11 most 8.0 | first 0.1 mm 6 mm/s far 12 last 2.0 n 2881
+today-G3-rand-205 start 0.00 end 0.09 most 8.5 | first 45.8 mm 6 mm/s far 79 last 1.6 n 2883
+today-G3-rand-206 start 0.00 end 0.15 most 9.8 | first 50.1 mm 3 mm/s far 78 last 3.3 n 2883
+today-G3-tennis-107 start 0.00 end 0.05 most 8.6 | first 66.4 mm 6 mm/s far 72 last 5.1 n 2882
+today-H4-rand-205 start 0.12 end 0.19 most 10.8 | first 90.1 mm 5 mm/s far 93 last 90.6 n 2882
+today-H4-rand-206 start 0.01 end 0.02 most 8.5 | first 90.0 mm 4 mm/s far 90 last 89.7 n 2880
+today-H4-tennis-107 start 0.11 end 0.09 most 11.1 | first 90.0 mm 3 mm/s far 92 last 3.3 n 2881
