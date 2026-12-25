@@ -88,7 +88,6 @@ paths = ["tests"]
 id = "A8"
 name = "技術債"
 summary = "全區掃債、每日報告"
-paths = ["bench/card"]
 
 [[owner]]
 id = "A9"

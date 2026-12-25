@@ -139,7 +139,9 @@ def test_a_simulated_ladder_is_climbed_with_the_hosts_ball_and_with_unknown_ones
     bt.main(["G1", "--seeds", "0", *words.split()])
     assert [json.loads(x)["truth"] for x in capsys.readouterr().out.splitlines()] == balls
     bt.main(["G", "--to", "1", "--runs", "1", "-o", str(tmp_path), *words.split()])
-    ladders = json.loads((tmp_path / "balltests.json").read_text())["ladders"]
+    doc = json.loads((tmp_path / "balltests.json").read_text())
+    ladders = doc["ladders"]
+    assert doc["commit"] == bt.commit() is not None, "what a seed is run again on"
     assert [x["levels"][0]["verdicts"][0]["truth"] for x in ladders] == balls
     assert [x["truth"] for x in ladders] == [b.partition(":")[0] for b in balls]
 
@@ -158,11 +160,11 @@ def test_a_levels_steps_are_pooled_over_its_runs_and_a_hubs_are_not_made_up():
 def test_a_part_of_a_level_is_those_seeds_and_no_others_a_line_of_json_each(capsys):
     made: list[tuple[str, int, int]] = []
     raw = runs(lambda test, s, _: "rail" if s == 5 else "ok", made)
-    bt.part(["G4"], bt.seeds("4-6"), lambda *x: ({**v, "trial": {"t": [0.0] * 9}} for v in raw(*x)))
+    bt.part(["G4"], bt.seeds("4-6"), raw)
     lines = [json.loads(x) for x in capsys.readouterr().out.splitlines()]
     assert made == [("G4", 4, 0), ("G4", 5, 0), ("G4", 6, 0)], "a failure does not end it: the other parts run on too"
     assert [(v["seed"], v["ok"]) for v in lines] == [(4, True), (5, False), (6, True)]
-    assert not any("trial" in v for v in lines) and lines[1]["fail"]["why"] == "rail"
+    assert lines[1]["fail"]["why"] == "rail"
 
 
 @pytest.mark.parametrize(
@@ -199,22 +201,6 @@ def test_how_precise_f_was_is_one_figure_over_its_levels_and_the_other_modes_hav
     ]
     assert bt.line([out], 1) == "F2\nF: rms off the path under 5 mm up to 48 mm/s, under 10 mm up to 81 mm/s"
     assert climb(lambda *_: "ok")[0]["precision"] == []
-
-
-def test_the_raw_record_is_of_points_to_rest_at_and_a_path_has_none():
-    t = np.arange(0.0, 26.0, 0.01)
-    log = log_of(np.zeros_like(t), t, t < 99.0)
-    meta = {
-        "source": "sim",
-        "variant": "default",
-        "seed": 0,
-        "case": "G4",
-        "ball": {},
-        "group": "tennis",
-        "swap": False,
-    }
-    records = {test: bt.raw(program(test, 0), log, meta) for test in ("G4", "F1")}
-    assert records["G4"] is not None and records["F1"] is None
 
 
 def test_a_hubs_run_is_the_clis_command_and_a_refusal_ends_the_ladder(monkeypatch):
@@ -277,16 +263,6 @@ def test_a_ball_that_left_the_plate_unseen_has_failed_where_the_plant_knows_it()
     )
 
 
-def test_the_scorecards_record_of_a_push_run_has_the_targets_the_law_was_told():
-    t = np.arange(0.0, 26.0, 0.01)
-    p = program("H3", 0)
-    (when, x, y), (at, *_) = p.targets[0], p.pushes[0]
-    log = {**log_of(np.zeros_like(t), t, t >= 0), "told": [(1.0 + when, x, y), (1.0 + at + 0.1, 0.0, 0.0)]}
-    kept = bt.raw(p, log, {})
-    assert kept is not None and len(kept["marks"]) == 2
-    assert kept["marks"][0] == pytest.approx(p.targets[0]) and kept["marks"][1] == pytest.approx([1.9, 0.0, 0.0])
-
-
 def test_a_simulated_run_draws_its_level_error_and_camera_from_its_seed():
     assert bt.draw(3) == bt.draw(3) and bt.draw(3) != bt.draw(4) and bt.draw(3) != bt.draw(3, 1)
 
@@ -300,7 +276,7 @@ def test_a_simulated_run_is_given_the_ball_the_camera_and_the_lean_measured_on_r
         raise StopIteration  # (what it was given is all that is asked)
 
     monkeypatch.setattr(bt, "run", run)
-    sim = bt.Machine("tennis", "tennis", "", "", {})
+    sim = bt.Machine("tennis", "tennis", "", "")
     for seed in range(20):
         with pytest.raises(StopIteration):
             sim.run("G1", 0, seed)

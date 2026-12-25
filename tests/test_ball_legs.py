@@ -88,6 +88,7 @@ class Hub:
 def on(monkeypatch: pytest.MonkeyPatch):
     def put(hub: Hub) -> Hub:
         monkeypatch.setattr(subprocess, "run", hub.run)
+        monkeypatch.setattr(bt, "commit", lambda: None)  # it asks git through the same subprocess.run
         monkeypatch.setattr(legs, "Client", lambda url, who: nullcontext(hub))
         return hub
 
