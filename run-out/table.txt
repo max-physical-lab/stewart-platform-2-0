@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/vary.py", line 34, in <module>
+    d = tree(name)
+  File "/home/user/stewart-platform-2-0/lab/vary.py", line 19, in tree
+    shutil.copy(f, d / f.relative_to(ROOT))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/shutil.py", line 428, in copy
+    copyfile(src, dst, follow_symlinks=follow_symlinks)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/shutil.py", line 240, in copyfile
+    raise SameFileError("{!r} and {!r} are the same file".format(src, dst))
+shutil.SameFileError: PosixPath('/home/user/stewart-platform-2-0/lab/machine.pkl') and PosixPath('/tmp/v-offforget-ln0km_r_/lab/machine.pkl') are the same file
