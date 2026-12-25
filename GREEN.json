@@ -1,0 +1,1178 @@
+{
+ "base": "2117201a77857c8d6ab1599fe88cfb8b0ddd0ca6",
+ "by": "vm-27f7fa",
+ "commit": "e8e50c4cd90023bd2c45cdc2c6ade005052963aa",
+ "ended": 1798227884,
+ "parts": [
+  {
+   "all": "355a856efeb92f5d",
+   "file": "tests/test_espota.py",
+   "peak": 713,
+   "rc": 0,
+   "red": [],
+   "s": 31.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_espota.py::test_a_buffer_that_never_drains_fails_the_update_instead_of_waiting_forever": [
+     0.08
+    ],
+    "tests/test_espota.py::test_a_data_line_is_one_line_body": [
+     0.0
+    ],
+    "tests/test_espota.py::test_a_link_lost_mid_update_comes_back_and_the_update_goes_on_from_the_last_k": [
+     0.5
+    ],
+    "tests/test_espota.py::test_a_lost_line_is_sent_again_from_the_last_k": [
+     0.51
+    ],
+    "tests/test_espota.py::test_an_image_that_does_not_come_up_is_not_confirmed": [
+     0.5
+    ],
+    "tests/test_espota.py::test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream": [
+     22.9
+    ],
+    "tests/test_espota.py::test_many_lost_lines_far_apart_do_not_end_the_update_while_the_esp_keeps_advancing": [
+     0.54
+    ],
+    "tests/test_espota.py::test_nothing_is_sent_while_the_esp_writes_a_sector": [
+     0.5
+    ],
+    "tests/test_espota.py::test_rtmachine_carries_the_update_through_the_daemon_and_logs_it": [
+     0.51
+    ],
+    "tests/test_espota.py::test_the_esp_flash_verb_runs_on_an_rtmachine_and_logs_the_update": [
+     0.52
+    ],
+    "tests/test_espota.py::test_the_whole_image_arrives_in_order_and_the_new_image_is_confirmed": [
+     0.51
+    ],
+    "tests/test_espota.py::test_what_is_not_an_esp_image_is_refused_before_anything_is_sent": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "a4b112332cdbbe3d",
+   "file": "tests/test_enable_proof_emu.py",
+   "peak": 590,
+   "rc": 0,
+   "red": [],
+   "s": 32.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_enable_proof_emu.py::test_a_leg_that_comes_up_with_one_phase_is_enabled_again_and_the_machine_is_on": [
+     9.53
+    ],
+    "tests/test_enable_proof_emu.py::test_a_leg_that_never_comes_up_right_ends_the_enable_in_a_fault_that_names_it": [
+     12.35
+    ],
+    "tests/test_enable_proof_emu.py::test_a_sound_machine_moves_by_the_stroke_and_comes_back": [
+     8.26
+    ],
+    "tests/test_enable_proof_emu.py::test_the_words_say_how_far_the_plate_goes": [
+     0.05
+    ]
+   }
+  },
+  {
+   "all": "47751768112b5ab3",
+   "file": "tests/test_lamp_restore.py",
+   "peak": 595,
+   "rc": 0,
+   "red": [],
+   "s": 8.7,
+   "shared": {
+    "emu": 5.26
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_lamp_restore.py::test_a_lamp_record_the_session_never_got_sends_nothing": [
+     0.0
+    ],
+    "tests/test_lamp_restore.py::test_a_reset_lamp_is_resent_at_the_asked_level_by_the_companions_look": [
+     0.02
+    ],
+    "tests/test_lamp_restore.py::test_a_restored_lamp_is_told_to_every_page": [
+     0.0
+    ],
+    "tests/test_lamp_restore.py::test_an_unreadable_record_restores_nothing": [
+     0.0
+    ],
+    "tests/test_lamp_restore.py::test_asked_zero_stays_zero_across_a_reset": [
+     0.0
+    ],
+    "tests/test_lamp_restore.py::test_no_record_sends_the_level_the_camera_needs": [
+     0.0
+    ],
+    "tests/test_lamp_restore.py::test_the_emulator_restores_the_lamp_the_same_way": [
+     0.44,
+     "emu"
+    ],
+    "tests/test_lamp_restore.py::test_the_record_survives_a_new_hub": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "79a5302de7424fd0",
+   "file": "tests/test_delivery_version.py",
+   "peak": 351,
+   "rc": 0,
+   "red": [],
+   "s": 10.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_delivery_version.py::test_the_closure_holds_the_measuring_machine": [
+     0.05
+    ],
+    "tests/test_delivery_version.py::test_the_delivery_measurement_is_versioned_with_what_it_reads": [
+     8.47
+    ]
+   }
+  },
+  {
+   "all": "2f8b2355a9c793be",
+   "file": "tests/test_real_modes_emu.py",
+   "part": true,
+   "peak": 1094,
+   "rc": 0,
+   "red": [],
+   "s": 41.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_modes_emu.py::test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended": [
+     20.81
+    ],
+    "tests/test_real_modes_emu.py::test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so": [
+     18.22
+    ]
+   }
+  },
+  {
+   "all": "0cd8a10d6fd8782b",
+   "file": "tests/test_keeper_winddown.py",
+   "part": true,
+   "peak": 1084,
+   "rc": 0,
+   "red": [],
+   "s": 43.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_keeper_winddown.py::test_the_keeper_says_that_it_winds_down_only_once_the_hub_has_taken_it[False]": [
+     21.77
+    ],
+    "tests/test_keeper_winddown.py::test_the_keeper_says_that_it_winds_down_only_once_the_hub_has_taken_it[True]": [
+     18.42
+    ]
+   }
+  },
+  {
+   "all": "16abbc312dda179e",
+   "file": "tests/test_vendor_three.py",
+   "peak": 228,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_vendor_three.py::test_every_three_addon_the_pages_and_hwc_import_is_vendored": [
+     0.11,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vendor_three.py::test_package_pin_is_the_vendored_revision": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vendor_three.py::test_page_loads_three_from_the_repo_not_a_cdn[agent.html]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vendor_three.py::test_page_loads_three_from_the_repo_not_a_cdn[control.html]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vendor_three.py::test_page_loads_three_from_the_repo_not_a_cdn[replay.html]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vendor_three.py::test_sums_cover_exactly_the_vendored_files_and_match_their_bytes": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vendor_three.py::test_vendored_modules_import_only_vendored_files": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "fdf98b1bfb6f7d12",
+   "file": "tests/test_move_jobs.py",
+   "peak": 338,
+   "rc": 0,
+   "red": [],
+   "s": 4.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_move_jobs.py::test_a_dry_move_is_no_job": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_a_job_whose_session_was_swapped_out_ends_stale": [
+     0.01
+    ],
+    "tests/test_move_jobs.py::test_a_line_with_a_bad_byte_is_left_out_and_every_other_row_is_read": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_a_lookup_is_a_free_read_on_every_kind": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_a_move_refused_at_its_install_for_its_setpoint_keeps_that_code_beside_its_job": [
+     0.02
+    ],
+    "tests/test_move_jobs.py::test_a_move_that_ran_its_length_says_no_reason": [
+     0.01
+    ],
+    "tests/test_move_jobs.py::test_a_not_found_says_that_the_earlier_rows_were_not_read_and_why[0]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_a_not_found_says_that_the_earlier_rows_were_not_read_and_why[1]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_a_park_is_done_by_its_own_release_and_the_watchdog_skips_one_still_running[False-short]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_a_park_is_done_by_its_own_release_and_the_watchdog_skips_one_still_running[True-done]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_a_release_or_mode_idle_queued_while_the_intent_is_saved_refuses_the_move[msg0-release]": [
+     0.02
+    ],
+    "tests/test_move_jobs.py::test_a_release_or_mode_idle_queued_while_the_intent_is_saved_refuses_the_move[msg1-mode idle]": [
+     0.02
+    ],
+    "tests/test_move_jobs.py::test_a_release_refused_while_the_cranks_move_holds_the_move_and_its_outcome_says_so": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_a_row_a_full_disk_refused_is_saved_with_the_next_one_in_order": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_a_row_written_but_not_synced_is_written_again_and_shown_once": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_a_torn_last_line_is_left_out_and_the_next_row_starts_its_own": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_a_wedged_disk_holds_the_shutdown_no_longer_than_its_bound_and_is_said": [
+     0.11
+    ],
+    "tests/test_move_jobs.py::test_a_wedged_disk_refuses_within_the_bound_and_its_late_intent_never_reads_as_sent": [
+     0.06
+    ],
+    "tests/test_move_jobs.py::test_an_earlier_boots_intent_stays_unknown_after_a_later_move_to_the_same_target_ends_done": [
+     0.01
+    ],
+    "tests/test_move_jobs.py::test_an_end_told_just_before_the_shutdown_is_on_disk_when_it_returns": [
+     0.2
+    ],
+    "tests/test_move_jobs.py::test_an_intent_the_journal_cannot_save_refuses_the_move_before_its_install_naming_the_journal": [
+     0.01
+    ],
+    "tests/test_move_jobs.py::test_an_orderly_shutdown_ends_every_open_job_with_its_reason_and_its_rows_are_on_disk": [
+     0.21
+    ],
+    "tests/test_move_jobs.py::test_an_unknown_id_is_not_found_with_the_journals_coverage_never_a_guess": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_power_rows_are_listed_newest_first_beside_the_jobs": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_rows_are_json_lines_with_the_contracts_fields": [
+     0.01
+    ],
+    "tests/test_move_jobs.py::test_the_command_line[argv0-msg0]": [
+     0.01
+    ],
+    "tests/test_move_jobs.py::test_the_command_line[argv1-msg1]": [
+     0.01
+    ],
+    "tests/test_move_jobs.py::test_the_command_line[argv2-msg2]": [
+     0.01
+    ],
+    "tests/test_move_jobs.py::test_the_command_line[argv3-msg3]": [
+     0.01
+    ],
+    "tests/test_move_jobs.py::test_the_four_statuses": [
+     0.01
+    ],
+    "tests/test_move_jobs.py::test_the_hold_writes_the_outcome_with_stopped_and_the_frames_moved_names_the_job": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_the_intent_is_fsynced_before_the_go_is_installed_and_the_reply_names_the_job": [
+     0.28
+    ],
+    "tests/test_move_jobs.py::test_the_list_is_newest_first_and_bounded": [
+     0.01
+    ],
+    "tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[False-a guard trip]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[False-a stream]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[False-mode idle]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[False-mode move]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[False-motor power off]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[False-power release]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[True-a guard trip]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[True-a stream]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[True-mode idle]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[True-mode move]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[True-motor power off]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[True-power release]": [
+     0.0
+    ],
+    "tests/test_move_jobs.py::test_the_refusal_of_a_journaled_move_carries_its_job": [
+     0.02
+    ],
+    "tests/test_move_jobs.py::test_the_verb_answers_its_page_and_refuses_both_an_id_and_a_list": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "b05eb37912434e24",
+   "file": "tests/test_stop_never_lost.py",
+   "peak": 311,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_never_lost.py::test_a_stop_fallback_submits_the_stop_before_it_answers_the_page": [
+     0.0
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_token": [
+     0.0
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_admission_raises_still_stops_and_is_reported": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_returns": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_inbox_put_raises_still_stops_and_is_reported": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_back": [
+     0.0
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_thread_cannot_start_still_stops": [
+     0.0
+    ],
+    "tests/test_stop_never_lost.py::test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told_stop": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "f8ca72d23639d0bd",
+   "file": "tests/test_realbuild_judge.py",
+   "peak": 312,
+   "rc": 0,
+   "red": [],
+   "s": 3.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realbuild_judge.py::test_a_companion_that_raises_does_not_skip_the_others": [
+     0.0
+    ],
+    "tests/test_realbuild_judge.py::test_a_failed_attach_closes_the_judge_it_made": [
+     0.0
+    ],
+    "tests/test_realbuild_judge.py::test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim": [
+     0.57
+    ],
+    "tests/test_realbuild_judge.py::test_shutdown_closes_the_shared_judge_last_and_once": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "dcb60047a78248bf",
+   "file": "tests/test_daemon_dropped.py",
+   "peak": 335,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_daemon_dropped.py::test_a_dropped_trajectory_ends_its_move_dropped_with_the_daemons_reason": [
+     0.01
+    ],
+    "tests/test_daemon_dropped.py::test_no_run_ends_for_an_abandon_that_is_not_its_trajectory[None-None-go]": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_no_run_ends_for_an_abandon_that_is_not_its_trajectory[PoseStream-None-go]": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_no_run_ends_for_an_abandon_that_is_not_its_trajectory[PoseStream-None-unloaded]": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_no_run_ends_for_an_abandon_that_is_not_its_trajectory[Trajectory-1-go]": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_no_run_ends_for_an_abandon_that_is_not_its_trajectory[Trajectory-2-mode3]": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_one_abandon_is_read_once": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_only_the_run_in_hand_has_a_path_and_its_id_is_the_one_the_daemon_was_given": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_the_watchdog_ends_a_move_the_daemon_dropped_once_with_its_reason[another move takes its place]": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_the_watchdog_ends_a_move_the_daemon_dropped_once_with_its_reason[nothing else comes]": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "82a27e44b5e29fde",
+   "file": "tests/test_stub_conformance.py",
+   "peak": 320,
+   "rc": 0,
+   "red": [],
+   "s": 7.7,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.35
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_stub_conformance.py::test_a_drifted_signature_is_seen": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_a_machine_doubles_methods_take_the_product_methods_arguments": [
+     1.6,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_a_removed_name_is_seen": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_a_stand_in_has_every_field_of_a_new_object": [
+     0.51,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_a_stand_in_is_built_by_its_class": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_every_shared_stand_in_is_mapped_to_its_class": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_no_machine_double_is_written_from_nothing": [
+     1.63,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_no_stand_in_carries_a_name_its_class_does_not_have": [
+     1.61,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_the_machine_stub_answers_every_fact_a_real_machine_reads_from_its_link": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_the_session_end_overrides_name_its_methods": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "3878448bcbe3fce7",
+   "file": "tests/test_stop_admission_latency.py",
+   "peak": 309,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_admission_latency.py::test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile": [
+     0.54
+    ]
+   }
+  },
+  {
+   "all": "ae27484e114bdefc",
+   "file": "tests/test_trial_finish.py",
+   "peak": 307,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_trial_finish.py::test_a_ball_tests_verdict_is_the_trials": [
+     0.02
+    ],
+    "tests/test_trial_finish.py::test_an_error_while_the_trial_is_judged_is_said_to_the_page_and_the_trial_still_ends": [
+     0.01
+    ],
+    "tests/test_trial_finish.py::test_the_ball_size_seen_is_there_for_the_next_trial": [
+     0.0
+    ],
+    "tests/test_trial_finish.py::test_the_machines_kind_is_read_under_the_lock": [
+     0.0
+    ],
+    "tests/test_trial_finish.py::test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "06940244d76c6e3e",
+   "file": "tests/control_stop_set.test.mjs",
+   "peak": 88,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_stop_set.test.mjs::1 the host marks its Stops, and the page's isStop agrees row by row": [
+     0
+    ],
+    "tests/control_stop_set.test.mjs::2 the confirm table's Stops are the host's Stops (one set, derived from the host)": [
+     0
+    ],
+    "tests/control_stop_set.test.mjs::3 each page Stop is confirmed like power.stop: asked, re-armed on a repeat, its own timeout": [
+     0
+    ],
+    "tests/control_stop_set.test.mjs::4 no host Stop is ever locked: a paused or unlinked page still lets each through (DV8)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "8b94437137472ba6",
+   "file": "tests/disturb_gesture_scenarios.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture_scenarios.test.mjs::1 30 scripted presses send and show what the golden records": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "574eb09b5a8587ee",
+   "file": "tests/control_recovery.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_recovery.test.mjs::1 an unverified zero says the leg it lost in the alarm line and marks that leg cell lost": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::10 a press the machine never answers says so on the window (Enable, past the ask wait)": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::11 the keyboard stays on the calibration: the button it pressed gives its focus to the one that takes its place": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::12 with the line down the window says it once: the word is offline, no reason line repeats it, and the buttons still say why": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::13 Calibrate is not offered where no camera sees the machine (a simulated one): the host says null": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::2 a lost position is no alarm while the motor supply is off: motors with no power give no angles": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::3 Calibrate is one press and sends calrun recalibrate; while it runs Stop takes its place and sends calrun job.stop": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::4 the running calibration says its step in words: Taking photo, Going home, Finishing": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::5 a failed run says its plain words and its button says Try again; a stopped run shows no failure; a finished run says Calibrated": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::6 no text of the host reaches the window: a refused command and a failed run show the page's words, the host's reason stays out": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::7 a leg folded past its toggle, and a tilt the camera disputes, are alarms that Calibrate answers": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::8 the window is pinned: it holds the page's one E-stop and hears every refusal no window owns": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::9 why Enable waits is on the window, not only in its title; a reason another line gives already is not said twice": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "03b78a70277da74e",
+   "file": "tests/test_modereg.py",
+   "peak": 170,
+   "rc": 0,
+   "red": [],
+   "s": 1.9,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.31
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_modereg.py::test_a_spec_is_frozen_and_homing_is_off_by_default": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_modereg.py::test_each_label_is_the_mode_name_capitalised": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_modereg.py::test_every_code_a_mode_needs_is_a_code_of_the_readiness_table": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_modereg.py::test_groups_and_needs": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_modereg.py::test_only_balance_homes_first": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_modereg.py::test_the_readiness_codes_have_no_ext": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_modereg.py::test_the_registry_names_every_mode_the_host_runs": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "c39a69690f7a798f",
+   "file": "tests/disturb_gpacer.test.mjs",
+   "peak": 99,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gpacer.test.mjs::1 the first vector goes at once; a vector pushed inside the send gap waits for its time, and the newest one is the one sent": [
+     0.08
+    ],
+    "tests/disturb_gpacer.test.mjs::2 stop() ends the queued vector: nothing waiting is sent after it": [
+     0.07
+    ],
+    "tests/disturb_gpacer.test.mjs::3 stop() ends the beat: a beat set before stop never fires after it": [
+     0.26
+    ]
+   }
+  },
+  {
+   "all": "ce224919983a86ea",
+   "file": "tests/control_assertive_once.test.mjs",
+   "peak": 78,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_assertive_once.test.mjs::1 E-stop: not sent (link down) is said once, by its cue": [
+     0.02
+    ],
+    "tests/control_assertive_once.test.mjs::10 Enable: a host refusal is said once": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::11 Clear: not sent (link down) is said once": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::12 Clear: a host refusal is said once": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::13 Release: not sent (link down) is said once": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::14 Release: a host refusal is said once": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::15 Calibrate: not sent (link down) is said once": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::16 Calibrate: a host refusal is said once": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::17 Run: not sent (link down) is said once": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::18 Run: a host refusal is said once": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::19 Move and mode: a refusal is said once (a move and a mode are sent by the page, not by a card button)": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::2 E-stop: a host refusal is said once, by its cue": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::20 a non-Stop refusal never creates a stop cue: a host refusal of Enable, Run, Move and a mode leave the cue list empty": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::21 the count: an empty alert and a polite line are not announcements": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::3 E-stop: a lapsed wait is said once, by its cue": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::4 E-stop: a dropped ask is said once, by its cue": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::5 Stop: not sent (link down) is said once, by its cue": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::6 Stop: a host refusal is said once, by its cue": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::7 Stop: a lapsed wait is said once, by its cue": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::8 Stop: a dropped ask is said once, by its cue": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::9 Enable: not sent (link down) is said once": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "3b6eb9c7bf503fc6",
+   "file": "tests/desk_dispose.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/desk_dispose.test.mjs::1 dispose removes every listener the desk added (window resize, the phone and the narrow view), and the late font relayout is dropped": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "a8e07b8cdd2b5ec5",
+   "file": "tests/control_busy_announce.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_busy_announce.test.mjs::1 busyAnnounce: the start is said once with its first text, updates are not, the end is said once": [
+     0
+    ],
+    "tests/control_busy_announce.test.mjs::2 the lease take announces its wait through the page region: the start once, the end once (shown)": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "8c01fdd0e1657a4c",
+   "file": "tests/control_drives_meter.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_drives_meter.test.mjs::1 before any frame: an empty fill and the dash in the value cell": [
+     0.01
+    ],
+    "tests/control_drives_meter.test.mjs::2 an unknown load (NaN, Infinity, -Infinity, null frame) is an empty fill and the dash, never NaN%": [
+     0
+    ],
+    "tests/control_drives_meter.test.mjs::3 a known load: its width and percent text; past the share the fill is the alarm tone, not the ones below": [
+     0.01
+    ],
+    "tests/control_drives_meter.test.mjs::4 the share is the kit tick: shown from the first frame, at torqueShare": [
+     0
+    ],
+    "tests/control_drives_meter.test.mjs::5 configure moves the tick to the new share, in every meter": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b92b800ab810b4f3",
+   "file": "tests/control_lease.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_lease.test.mjs::1 the chip: nobody, you, an agent live (its lead names it), a lapsed holder reads nobody": [
+     0
+    ],
+    "tests/control_lease.test.mjs::2 a hold on the bench: an agent has the machine whoever leads, this page too, and two presses take it (#1886)": [
+     0.01
+    ],
+    "tests/control_lease.test.mjs::3 Take control: two presses within ARM_MS hand it over; one press claims a lapsed lease": [
+     0
+    ],
+    "tests/control_lease.test.mjs::4 the renewal: a claim each leaseRenewS while this page drives and is visible; none hidden, free, another's or down": [
+     0
+    ],
+    "tests/control_lease.test.mjs::5 no arming: the chip has no Arm agents button, whatever a hello says (user 11-30: agents drive under the lease, the user is told aloud)": [
+     0
+    ],
+    "tests/control_lease.test.mjs::6 the renewal is due each leaseRenewS and at most a quarter late: a claim just before its due time does not wait a whole interval": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "184ff9b851ba5119",
+   "file": "tests/control_pose.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_pose.test.mjs::1 the target starts at the host home, and the sliders read 0 there (not pose 0)": [
+     0.03
+    ],
+    "tests/control_pose.test.mjs::10 a sure target the host refuses after all goes back to the last it closed, settled and walled there": [
+     0.02
+    ],
+    "tests/control_pose.test.mjs::11 a reconnect (hello: home, then the mode set again) forgets the host's answers": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::12 a slider released before its answer settles, and asks for walls, at the target it lands on": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::13 entering a slider mode redraws the target: a pose still awaiting its answer no longer counts": [
+     0
+    ],
+    "tests/control_pose.test.mjs::2 a slider moves the target from home; Home puts it back": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::3 an adopted target is shown from home and marked the host's (not sent), once": [
+     0.02
+    ],
+    "tests/control_pose.test.mjs::4 a new home keeps the target where it is and reads it from the new home": [
+     0
+    ],
+    "tests/control_pose.test.mjs::5 each track spans the machine's reach from home (hello.space), not a constant; a new reach respans it": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::6 a refused target: the host's own rest is outside the space (its way out), the user's is past the wall": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::7 a slider's band holds only while the other five axes are where it was computed": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::8 inside the dragged slider's fresh wall the target moves at once; the host checks it after": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::9 a pose the host refuses leaves the target at the last it closed, and says so": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "3de3cfa37f1e1c5a",
+   "file": "tests/control_layout.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_layout.test.mjs::1 snap: a view edge, beside another window with the gap, edges aligned; nothing out of reach": [
+     0
+    ],
+    "tests/control_layout.test.mjs::10 end labels: at least the gap apart, in place where they can be, inside the box": [
+     0
+    ],
+    "tests/control_layout.test.mjs::11 cranks: odd legs (limits mirrored) drawn in their own sense, one pair of bands": [
+     0
+    ],
+    "tests/control_layout.test.mjs::12 time scale: the ceiling (min of kMax and the measured rtMax) only marks the track; settles on powers of two up to kMax": [
+     0
+    ],
+    "tests/control_layout.test.mjs::13 keep: a window that fits keeps its bottom M px above the view; one taller keeps its title in view": [
+     0
+    ],
+    "tests/control_layout.test.mjs::14 defaults: a left window that does not fit under the last goes into a second column beside it": [
+     0
+    ],
+    "tests/control_layout.test.mjs::15 clashes: an overlap, or a box below the bottom margin of a view it fits in": [
+     0
+    ],
+    "tests/control_layout.test.mjs::16 nearestFree: the nearest clear place inside the view, beside a window or on the grid": [
+     0
+    ],
+    "tests/control_layout.test.mjs::17 clear: an unsaved window moves off a saved one; saved windows stand; a grown window with no room fails": [
+     0.01
+    ],
+    "tests/control_layout.test.mjs::18 a column never stacks a window over a fixed card, and squeezes a scrolling one into the room left": [
+     0
+    ],
+    "tests/control_layout.test.mjs::19 aside: what a grown window covers moves to a free place, the grown one stays; apart, nothing moves": [
+     0.01
+    ],
+    "tests/control_layout.test.mjs::2 anchor: kept by the nearest corner, so a resized view keeps a window by its edges": [
+     0
+    ],
+    "tests/control_layout.test.mjs::20 aside: an overlap the user made stays; a pinned window never moves; a place another window holds is not free": [
+     0.01
+    ],
+    "tests/control_layout.test.mjs::21 aside: the larger window takes the nearest place under the pinned one, and the smaller one in that place gives way": [
+     0
+    ],
+    "tests/control_layout.test.mjs::3 a size step grows away from the nearest edges; KEEP px always stay in view": [
+     0
+    ],
+    "tests/control_layout.test.mjs::4 the default layout: two columns under the bar, the bottom row filling the room between": [
+     0
+    ],
+    "tests/control_layout.test.mjs::5 the view's measured top (under the bar): keep, snap, the nearest free place and the default layout respect it; no top: TOP": [
+     0
+    ],
+    "tests/control_layout.test.mjs::6 strip: tiles fill rows left to right on the bottom margin; one that does not fit wraps to the next row": [
+     0
+    ],
+    "tests/control_layout.test.mjs::7 the window: 1\u201360 s, log, continuous both ways": [
+     0
+    ],
+    "tests/control_layout.test.mjs::8 history: SPAN_MAX s kept, a time going back starts over; the window found by search": [
+     0
+    ],
+    "tests/control_layout.test.mjs::9 scale: fixed, or automatic in 1-2-5 steps that grow at once and shrink after HOLD s": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "71a907925ce91ab6",
+   "file": "tests/disturb_card_refusal.test.mjs",
+   "peak": 90,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_card_refusal.test.mjs::1 a hand's message that its row refuses goes to refused, and nothing is sent (the handler does not throw)": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::2 sendBuilt: a refusal is handed on and the message is not sent; a built message is sent once; a link that answers false is a refusal": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::3 a refused hand counts the failure and reports it to the card without sending": [
+     0.01
+    ],
+    "tests/disturb_card_refusal.test.mjs::4 no disturb module sends a built message bare: a builder is always the argument of sendBuilt, and its refusal channel is wired": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::5 a refusal says itself on the card status; a new hello clears it, so a restarted host shows no old error (#241)": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "bb90c55eb3a77279",
+   "file": "tests/catch_range.test.mjs",
+   "peak": 80,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/catch_range.test.mjs::1 fmt: the dash for a non-number; whole mm below a metre; metres with 2 decimals (1 from 10 m); the tie is Math.round": [
+     0
+    ],
+    "tests/catch_range.test.mjs::2 a row without a range is hidden; with one it is shown and its set value is kept": [
+     0.01
+    ],
+    "tests/catch_range.test.mjs::3 #1224: switching from a sim range back to null (REAL) and calling set() does not throw": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e955f8dba92b2df2",
+   "file": "tests/control_reason_slot.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_reason_slot.test.mjs::1 a window with four locked cards has one reason line in the DOM; the top-most lock says it": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::2 unlock the top: the next lock (in card order) says it; unlock all: the line is empty": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::3 a lane that repeats its own reason does not move the line; a lower lane never overrides a higher one": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::4 the Target window: Go (rank 1) and Run (rank 2) lock together; the one line says the Go words, and neither card keeps a line": [
+     0.02
+    ],
+    "tests/control_reason_slot.test.mjs::5 a lane holding only an absent reason adds no line; a real reason on a lower lane still shows": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::6 reasonSlot: the line shows the top-most lane that is on show AND locked (mode x lock table)": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::7 Auto lane: its words are cleared on select(), so a stale Auto reason does not come back with the mode": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::8 reasonSlot: two lanes on show and locked: the higher (lower rank) says the line, whatever the order they were made in": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f4d76945aad50582",
+   "file": "tests/web_imports.test.mjs",
+   "peak": 113,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/web_imports.test.mjs::1 every web module imports": [
+     0.26
+    ]
+   }
+  },
+  {
+   "all": "24aac652c6494b7a",
+   "file": "tests/control_pagestate.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_pagestate.test.mjs::1 a subscriber hears its selector only when the value changes (not on an equal set)": [
+     0
+    ],
+    "tests/control_pagestate.test.mjs::2 a selector that returns an object is compared field by field (a fresh equal object is no change)": [
+     0
+    ],
+    "tests/control_pagestate.test.mjs::3 session counts the hellos: a subscriber on it hears every session, equal or not": [
+     0
+    ],
+    "tests/control_pagestate.test.mjs::4 the named setters write one field each and nothing else": [
+     0
+    ],
+    "tests/control_pagestate.test.mjs::5 fields are the declared set, and the store reads no other": [
+     0
+    ],
+    "tests/control_pagestate.test.mjs::6 an unsubscribed callback is not called again": [
+     0
+    ],
+    "tests/control_pagestate.test.mjs::7 the gate subscriber hears a fact change, a session, and nothing else": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "88caea9379848230",
+   "file": "tests/disturb_gesture.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture.test.mjs::1 a drag\u2019s magnitude: its length over the plate\u2019s radius on the screen, held to the cap": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::2 a hit: the impulse is linear in the charge, to the cap at CHARGE_S, never zero": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::3 the stream and its end are the host verb, rounded for the wire": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::4 each action is a host command: a drag or a rotate starts a stream, a hit is one impulse": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::5 a drag: its direction is the hand\u2019s, its level the magnitude times the cap, saturated at the cap": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::6 a rotate: the angle swept about the centre, signed, a quarter turn the full cap": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f8852b597867b6ff",
+   "file": "tests/unveil.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 1.5,
+   "skipped": [],
+   "tests": {
+    "tests/unveil.test.mjs::1 the canvas is hidden until place() has drawn a pose, and the call goes through": [
+     0
+    ],
+    "tests/unveil.test.mjs::2 the canvas is hidden until show() has drawn a pose, and the call goes through": [
+     0
+    ],
+    "tests/unveil.test.mjs::3 a pose that cannot be drawn leaves the canvas hidden": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
