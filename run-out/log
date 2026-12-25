@@ -1,0 +1,24 @@
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.30s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 1 test
+test rt_loop::frames::tests::a_ticks_telemetry_carries_the_trim_drops_and_whether_it_drives_without_it ... FAILED
+
+failures:
+
+---- rt_loop::frames::tests::a_ticks_telemetry_carries_the_trim_drops_and_whether_it_drives_without_it stdout ----
+
+thread 'rt_loop::frames::tests::a_ticks_telemetry_carries_the_trim_drops_and_whether_it_drives_without_it' (16000) panicked at crates/sp2-daemon/src/rt_loop/frames.rs:184:9:
+assertion `left == right` failed
+  left: (0, 1)
+ right: (2, 1)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    rt_loop::frames::tests::a_ticks_telemetry_carries_the_trim_drops_and_whether_it_drives_without_it
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 208 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`
