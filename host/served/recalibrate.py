@@ -113,7 +113,7 @@ class Recalibrate:
         result = self.result
         if result is None and not self.running and (journ := getattr(self.live, "jobs", None)) is not None:
             last = journ.last_calibration()
-            if last is not None and (said := last.get("result")) and not said.get("ok"):
+            if last is not None and (said := last.get("result")) and said.get("ok"):
                 result = said
         return {"running": self.running, "step": self.step, "result": result}
 
