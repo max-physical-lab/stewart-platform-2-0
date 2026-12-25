@@ -351,7 +351,7 @@ class Recalibrate:
         tries `_check` ends the job at once on a Stop or its cancel, as it does everywhere."""
         end = time.monotonic() + bound_s
         while True:
-            self._check()
+            pass  # mutant: no check between tries
             try:
                 attempt()
                 return
