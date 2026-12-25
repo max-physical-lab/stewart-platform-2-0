@@ -1757,3 +1757,5 @@ ps-2a cmd cloud/platespeed ps-2a sh evals/simspeed_cases.sh 2 a
 ps-0b cmd cloud/platespeed ps-0b sh evals/simspeed_cases.sh 0 b
 ps-1b cmd cloud/platespeed ps-1b sh evals/simspeed_cases.sh 1 b
 ps-2b cmd cloud/platespeed ps-2b sh evals/simspeed_cases.sh 2 b
+hbe-5B cmd cloud/hbe-y5 hbe-5B export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py brought@dwell=0,brought@dwell=0.3,brought@dwell=1,brought@dwell=3,again,wiggle 'tennis,golf,tennis:roll=3e-4;roll_s=1.5e-3' 0.5,1.5 700-729 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
+hbe-yw cmd cloud/hbe-y hbe-yw export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py calm@shift=0.3,calm@shift=-0.3,calm@late=10,calm@fuzz=1.5,calm@odd=0.05,step@shift=0.3,step@shift=-0.3,step@late=10,step@fuzz=1.5,step@odd=0.05,kick@shift=0.3,kick@shift=-0.3,kick@late=10,kick@fuzz=1.5,kick@odd=0.05 'tennis,hold,tennis:roll=1e-4;roll_s=4.4e-3,tennis:roll=1.87e-3;roll_s=4.4e-3;relief=0.042' 0.5 320-325 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
