@@ -375,3 +375,5 @@ fsq200 cmd fine-sway fsq200 uv run python -m evals.finesway quick F1 0 --rate 20
 fss800 cmd fine-sway fss800 uv run python -m evals.finesway served F1 0 --scale 1
 fsq120b cmd fine-sway fsq120b uv run python -m evals.finesway quick F1 0 --rate 120
 fsq200b cmd fine-sway fsq200b uv run python -m evals.finesway quick F1 0 --rate 200
+fss120 cmd fine-sway fss120 uv run python -m evals.finesway served F1 0 --scale 1
+fss121 cmd fine-sway fss121 uv run python -m evals.finesway served F1 1 --scale 1
