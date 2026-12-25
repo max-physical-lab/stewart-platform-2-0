@@ -1,0 +1,1 @@
+rrserv2 cmd cloud/restart-recovery e032f2d0dc463a82122da297463e3397d555dac8 rc=0 ready_s=29 run_s=175 host=vm ended=02:41:19Z cpu_s=351 cores=2.01 mem_mb=1238
