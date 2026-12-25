@@ -1,4 +1,4 @@
-"""host/tools/deploygate.py (hwc.ops.deploygate with this project's `camd` rule): may a service be (re)started now? Real is refused only with its drives known on; a power state that is
+"""host/tools/deploygate.py (hwc.ops.deploygate over this repo's table): may a service be (re)started now? Real is refused only with its drives known on; a power state that is
 not known (no answer, a failed launchd query, an answer without `energized`) passes under its own code; a person overrides only with a reason."""
 
 import json
@@ -56,8 +56,7 @@ NONE = (NOT_LOADED, None)
             "unknown_power",
         ),  # no `energized`: not known, passes under its code
         ("real", {}, NONE, True, "unknown_power"),
-        ("camd", None, None, True, "ok"),
-        ("camd", {"camera_in_use": True}, None, False, "camera_in_use"),
+        ("camd", None, None, False, "no_rule"),  # it runs from Terminal: never deployed, never in launchd
         ("nope", None, None, False, "unknown_service"),
     ],
 )
@@ -146,8 +145,7 @@ def test_the_gate_names_are_the_names_the_ops_table_gives_the_shell():
 
 
 def test_every_gated_name_has_a_rule():
-    for svc in paths.deployable():
-        assert verdict(None, svc, None, None)[1] != "no_rule", svc
+    assert {s for s in paths.deployable() if verdict(None, s, None, None)[1] == "no_rule"} == {"camd"}
 
 
 def test_a_name_outside_the_table_is_refused_by_argparse():
