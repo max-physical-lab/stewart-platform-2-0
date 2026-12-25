@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CASE no wait off off ('off', 'off', 'off', 'off', 'off', 'off') (0,) (0,) named [] taken [0] ['power motor on']
+CASE wait off off ('off', 'off', 'off', 'off', 'off', 'off') (0,) (0,) named [] taken [0] ['power motor on']
+CASE no wait off off ('off', 'off', 'off', 'off', 'off', 'off') (0,) (0, 1) named [] taken [0] ['power motor on']
+CASE wait off off ('off', 'off', 'off', 'off', 'off', 'off') (0,) (0, 1) named [] taken [0] ['power motor on']
+CASE no wait off off ('off', 'off', 'off', 'off', 'off', 'off') (0,) (0, 2) named [] taken [0] ['power motor on']
+CASE wait off off ('off', 'off', 'off', 'off', 'off', 'off') (0,) (0, 2) named [] taken [0] ['power motor on']
+CASE no wait off off ('off', 'off', 'off', 'off', 'off', 'off') (0,) (0, 1, 2) named [] taken [0] ['power motor on']
+CASE wait off off ('off', 'off', 'off', 'off', 'off', 'off') (0,) (0, 1, 2) named [] taken [0] ['power motor on']
+{'no wait': 148590, 'wait': 148590} mismatches {('no wait', 'next != taken', 'motor', 'off'): 6732, ('wait', 'next != taken', 'motor', 'off'): 6608}
