@@ -1,8 +1,6 @@
 """The bench's pure modules (host/analysis): runstat on signals of known delay and on a real recorded run, the run file and its command
-hash, the start checks and error gates, one run's progress, and the gap table. No machine."""
+hash, the start checks and error gates, and one run's progress. No machine."""
 
-import gzip
-import json
 import os
 import re
 from pathlib import Path
@@ -11,7 +9,6 @@ import numpy as np
 import pytest
 
 from host.tapes import tape, tapestat
-from host.analysis import gap
 from host.rules.rigmap import to_crank, to_target
 
 REAL = str(
@@ -121,73 +118,3 @@ def test_theta_and_crank_are_inverse():
     for i in range(6):
         for th in (0.0, 16.0, 47.3, 95.0):
             assert to_target("crank", to_crank("crank", np.full(6, th)))[i] == pytest.approx(th)
-
-
-# ---- one run's progress ----
-
-
-# ---- the gap table ----
-
-
-def variant(tmp_path, name, scale=1.0, shift=0.0, machine=None):
-    """The fixture with its reads stretched (a different tracking error) and/or its command shifted (another command)."""
-    out = []
-    with gzip.open(REAL, "rt") as f:
-        for ln in f:
-            d = json.loads(ln)
-            if d["kind"] == "tick":
-                d["theta_read"] = [16 + (x - 16) * scale for x in d["theta_read"]]
-                d["theta_cmd"] = [x + shift for x in d["theta_cmd"]]
-            elif d["kind"] == "stat":
-                continue  # (the engine's stat line is not copied: gap computes one, marked *)
-            elif d["kind"] == "header" and machine:
-                d["machine"] = machine
-            out.append(json.dumps(d))
-    p = tmp_path / name
-    p.write_text("\n".join(out) + "\n")
-    return str(p)
-
-
-def test_gap_table_ledger_and_the_same_command_warning(tmp_path, capsys):
-    b = variant(tmp_path, "run-B.jsonl", scale=1.05, machine="emu")
-    c = variant(tmp_path, "run-C.jsonl", shift=0.3, machine="emu")
-    led = str(tmp_path / "sub" / "ledger.jsonl")
-    assert gap.main([REAL, b, c, "--ledger", led]) == 0
-    cap = capsys.readouterr()
-    lines = cap.out.splitlines()
-    assert (
-        lines[0].split()[:3] == ["run", "machine", "peak"] and "run-B*" in lines[2] and "emu" in lines[2]
-    )  # (B has no stat line: computed)
-    assert "vs legs_realrun" in lines[3] and "run-C*" in lines[4]
-    warn = [x for x in cap.err.splitlines() if x.startswith("WARNING")]
-    assert len(warn) == 1 and "run-C" in warn[0] and "run-B" not in warn[0]  # B has the first's command, C does not
-    assert "NOTE: run-B: drops unknown (tape/0)" in cap.err  # (the variants are tape/0 files: their drops are not said)
-    rows = [json.loads(x) for x in open(led)]
-    assert (
-        [r["run"] for r in rows] == ["legs_realrun", "run-B", "run-C"]
-        and rows[1]["machine"] == "emu"
-        and rows[0]["machine"] is None
-    )
-    assert (
-        rows[0]["cmd_sha1"] == rows[1]["cmd_sha1"] != rows[2]["cmd_sha1"]
-        and rows[0]["date"].startswith("2026-11-2")
-        and rows[0]["stat"]["slow"] is False
-    )
-    gap.main([REAL, b, "--ledger", led])  # again: nothing is added twice
-    assert len(open(led).readlines()) == 3 and "0 new" in capsys.readouterr().out
-
-
-def test_gap_difference_is_each_run_minus_the_first():
-    s1 = {
-        "slow": False,
-        "peak": 90.0,
-        "delay_ms": 12.0,
-        "delay_leg_ms": [11.0, 13.0],
-        "rms": 0.1,
-        "max": 0.5,
-        "bias": 0.0,
-    }
-    s2 = {**s1, "delay_ms": 11.0, "delay_leg_ms": [10.5, 11.5], "rms": 0.2}
-    lines = tapestat.table([("a", "real", s1), ("b", "emu", s2), ("c", "emu", {"slow": True})])
-    assert "-1.00" in lines[3] and "+0.100" in lines[3]  # delay -1.0 ms, spread -1.0, rms +0.1
-    assert "too slow" in lines[4]

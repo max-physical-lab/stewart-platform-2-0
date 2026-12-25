@@ -55,7 +55,6 @@ class VisionWork:
         self.rig = rig  # (the rig's dict: the worker's args are pickled to the child)
         self._key: str | None = None
         self._model: _Geom | None = None
-        self.kind: str | None = None  # "geom" once a model is built (camtrack's report)
 
     def _model_of(self, geom: dict | None) -> _Geom:
         if geom is None:
@@ -70,7 +69,7 @@ class VisionWork:
             key != self._key or self._model is None
         ):  # a new identification (a new session's legs, a restore): rebuilt once
             self._model = _Geom.from_store(geom, self.rig)
-            self._key, self.kind = key, "geom"
+            self._key = key
         return self._model
 
     def judge(self, call, still: dict, geom: dict | None = None) -> dict:
