@@ -92,13 +92,9 @@ impl SourceSwitch {
                 }
             }
             let taken = max_d <= SWITCH_MAX;
-            if taken {
-                self.off = Some(d);
-                self.v = None;
-            } else {
-                self.off = None;
-                self.v = None;
-            }
+            self.off = taken.then_some(d);
+            // An offset still on its way out keeps the speed it has: dropped, the cranks would lose it in one tick (#2010).
+            self.v = self.v.filter(|_| taken);
             let mut d_deg = [0.0; LEGS];
             for i in 0..LEGS {
                 d_deg[i] = d[i].to_degrees();
