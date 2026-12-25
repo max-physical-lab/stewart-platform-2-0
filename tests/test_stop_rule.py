@@ -91,7 +91,7 @@ def after(*msgs: dict, ready: Callable[[Bench], None] = nothing) -> Callable[[Be
 @dataclass
 class Act:
     """A command, what it does when no Stop comes, the state of the drives it is sent in, and what must be there first. `doubted`: the file doubts its
-    zeros; `zero`: how far they are off (rad); `stops`: the Stops it is tried with (tests/stopbench.py STOPS); `may`: what it may still do; `again`: its
+    zeros; `zero`: how far they are off (rad); `stops`: the Stops it is tried with (tests/stopbench.py STOPS); `again`: its
     power word may follow a Stop, which is then said again behind it."""
 
     msg: dict
@@ -102,7 +102,6 @@ class Act:
     zero: tuple[float, ...] = (0.0,) * 6
     stops: tuple[str, ...] = ("stop",)
     again: bool = False
-    may: str = ""
 
 
 EARLY = (("admitted",), ("stamped",), ("queued",))  # (the moments before it runs)
@@ -112,6 +111,9 @@ BALANCE = {"type": "mode", "mode": "balance", "secs": 1.0}
 SCRIPT = {"type": "script", "name": "routine", "routine": "still"}
 STREAM = {"type": "stream", "target": POSE}
 CURRENT = {"type": "calrun", "action": "current", "ma": 900}
+# `does`, in the bench's words: a word to the daemon that energizes ("power enable", "power clear", "power reboot", "power motor on") or moves
+# ("a path", "a pose"), what was asked of the ball's policy or the stream's wall ("the ball's target", "a stream target"), "a still" (the camera), "a write"
+# (the calibration file).
 ACTS = {
     "power.enable": Act({"type": "power", "action": "enable"}, "power enable", "off", after(STOPS["stop"])),
     "power.clear": Act({"type": "power", "action": "clear"}, "power clear", "fault"),
@@ -214,7 +216,7 @@ def test_nothing_a_command_does_comes_after_a_stop(name, machine):
     for how in act.stops:
         for moment in alone.sites:
             b = machine(act, alone.done, moment, how)
-            did = [d for d in b.did if d != act.may] if b.stopped else "the command did not come by here again"
+            did = b.did if b.stopped else "the command did not come by here again"
             if did:
                 after_it.append(f"{how}, just before {moment[:4]}: {did}")
     assert not after_it, "after a Stop\n" + "\n".join(after_it)
