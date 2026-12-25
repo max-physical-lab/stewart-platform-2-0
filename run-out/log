@@ -1,0 +1,62 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_through_the_hub_a_stop_in_the_level_motion_holds_where_it_stopped ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4ad21b0d60>
+
+    def test_through_the_hub_a_stop_in_the_level_motion_holds_where_it_stopped(monkeypatch):
+        async def go():
+            out = await _level_run(monkeypatch, stop_midway=True)
+            assert out["result"]["code"] == "stopped", out["result"]
+            assert out["state"] == "stopped"  # (braked and holding, not released)
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:649: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        out = await _level_run(monkeypatch, stop_midway=True)
+>       assert out["result"]["code"] == "stopped", out["result"]
+E       AssertionError: {'ok': True, 'code': 'done', 'at': 1798226289.6554844, 'why': 'calibrated, holding at home'}
+E       assert 'done' == 'stopped'
+E         
+E         - stopped
+E         + done
+
+tests/test_recalibrate.py:646: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T19:17:37.985+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_stop_in_the_level_motion_holds_where_it_stopped
+1 failed, 51 deselected in 39.76s
