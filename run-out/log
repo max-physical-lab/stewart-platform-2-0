@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+base: 272 s
+base~1: 267 s
+base~2: 268 s
+base~3: 270 s
+base~4: 290 s
+base~5: 287 s
+base~6: 287 s
+cut:tie_speeds: 298 s
+cut:tie_sigmas: 277 s
+cut:tie_says: 273 s
+cut:tie_near: 261 s
+cut:lag26: 278 s
