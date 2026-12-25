@@ -1,0 +1,100 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cut:says_min: 334 s
+cut:off_twice: 367 s
+cut:off_last: 321 s
+cut:off_line: 335 s
+cut:off_v_sd: 327 s
+cut:creep_sd: 316 s
+cut:still_sd: 326 s
+cut:beside: 303 s
+cut:miss: 269 s
+cut:noise: 266 s
+cut:hand: 272 s
+ex0.5: 3 s FAILED
+~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/dispatcher.py", line 441, in _compile_for_args
+    raise e
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/dispatcher.py", line 374, in _compile_for_args
+    return_val = self.compile(tuple(argtypes))
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/dispatcher.py", line 900, in compile
+    cres = self._cache.load_overload(sig, self.targetctx)
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 750, in load_overload
+    return self._load_overload(sig, target_context)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 757, in _load_overload
+    data = self._cache_file.load(key)
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 600, in load
+    overloads = self._load_index()
+  File "/tmp/tune-6670v04p/source/jitcache.py", line 122, in _touching_load
+    overloads = _load(self)
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 626, in _load_index
+    stamp, overloads = pickle.loads(data)
+                       ~~~~~~~~~~~~^^^^^^
+ModuleNotFoundError: No module named 'tests'
+
+ex2: 2 s FAILED
+~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/dispatcher.py", line 441, in _compile_for_args
+    raise e
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/dispatcher.py", line 374, in _compile_for_args
+    return_val = self.compile(tuple(argtypes))
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/dispatcher.py", line 900, in compile
+    cres = self._cache.load_overload(sig, self.targetctx)
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 750, in load_overload
+    return self._load_overload(sig, target_context)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 757, in _load_overload
+    data = self._cache_file.load(key)
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 600, in load
+    overloads = self._load_index()
+  File "/tmp/tune-zm5it5yp/source/jitcache.py", line 122, in _touching_load
+    overloads = _load(self)
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 626, in _load_index
+    stamp, overloads = pickle.loads(data)
+                       ~~~~~~~~~~~~^^^^^^
+ModuleNotFoundError: No module named 'tests'
+
+vx0.5: 3 s FAILED
+~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/dispatcher.py", line 441, in _compile_for_args
+    raise e
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/dispatcher.py", line 374, in _compile_for_args
+    return_val = self.compile(tuple(argtypes))
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/dispatcher.py", line 900, in compile
+    cres = self._cache.load_overload(sig, self.targetctx)
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 750, in load_overload
+    return self._load_overload(sig, target_context)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 757, in _load_overload
+    data = self._cache_file.load(key)
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 600, in load
+    overloads = self._load_index()
+  File "/tmp/tune-y_wfvk8u/source/jitcache.py", line 122, in _touching_load
+    overloads = _load(self)
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 626, in _load_index
+    stamp, overloads = pickle.loads(data)
+                       ~~~~~~~~~~~~^^^^^^
+ModuleNotFoundError: No module named 'tests'
+
+vx2: 3 s FAILED
+~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/dispatcher.py", line 441, in _compile_for_args
+    raise e
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/dispatcher.py", line 374, in _compile_for_args
+    return_val = self.compile(tuple(argtypes))
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/dispatcher.py", line 900, in compile
+    cres = self._cache.load_overload(sig, self.targetctx)
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 750, in load_overload
+    return self._load_overload(sig, target_context)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 757, in _load_overload
+    data = self._cache_file.load(key)
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 600, in load
+    overloads = self._load_index()
+  File "/tmp/tune-nomr2ca1/source/jitcache.py", line 122, in _touching_load
+    overloads = _load(self)
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numba/core/caching.py", line 626, in _load_index
+    stamp, overloads = pickle.loads(data)
+                       ~~~~~~~~~~~~^^^^^^
+ModuleNotFoundError: No module named 'tests'
+
