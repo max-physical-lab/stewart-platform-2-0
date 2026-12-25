@@ -1,0 +1,164 @@
+== none left (10 s)
+F
+=================================== FAILURES ===================================
+__________________________________ test_left ___________________________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_left(rig_json):
+        for deg in (1.0, 1.5, 2.1):
+            out, bad = [], 0
+            for way in range(0, 360, 20):
+                lean, w = 6327.0 * math.sin(math.radians(deg)), math.radians(way)
+                b = Bench(rig_json, xy=(60.0, 0.0), lean=(lean * math.cos(w), lean * math.sin(w)), drag=113.0)
+>               b.run(2.0); b.end(); b.run(4.0)
+                ^^^^^^^^^^
+
+tests/test_zz_left.py:12: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballplay.py:83: in run
+    self.step()
+tests/test_ballplay.py:62: in step
+    self.host.setpoint = self.bal.pose(self.t, self.host)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/session/modes.py:180: in pose
+    pose = self.base + np.asarray(self.policy(t, state), float)  # a translation: tilts add as they are
+                                  ^^^^^^^^^^^^^^^^^^^^^
+control/balancer.py:394: in __call__
+    u, rate = (self._want(t, dt, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
+                                                             ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <control.balancer.Balancer object at 0x7f8dfab0a660>
+est = {'ok': False, 'bias': array([0., 0.])}
+
+    def _rest(self, est: dict) -> NDArray[np.float64]:
+        """The tilt of a plate with no ball to balance: the one that holds a ball still by the `level` in `est` (inside the cap's disk)."""
+>       return _clip(-est["level"], self.a_cap)
+                      ^^^^^^^^^^^^
+E       KeyError: 'level'
+
+control/balancer.py:279: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_zz_left.py::test_left - KeyError: 'level'
+1 failed in 6.97s
+
+== none tests (86 s)
+ERROR: file or directory not found: tests/test_held_ball.py
+== none G1,G2 (99 s)
+/lab/fast.py", line 154, in fly
+    law(t, st)
+    ~~~^^^^^^^
+  File "/tmp/v-gnnrd88b/control/balancer.py", line 394, in __call__
+    u, rate = (self._want(t, dt, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
+               ~~~~~~~~~~^^^^^^^^^^^^
+  File "/tmp/v-gnnrd88b/control/balancer.py", line 362, in _want
+    self._way(t, est)
+    ~~~~~~~~~^^^^^^^^
+  File "/tmp/v-gnnrd88b/control/balancer.py", line 291, in _way
+    self._planned(t, est)
+    ~~~~~~~~~~~~~^^^^^^^^
+  File "/tmp/v-gnnrd88b/control/balancer.py", line 314, in _planned
+    on = on and onward(_kept_up(on.at(tau), est["pos"]), self.r, a_max, j_max, self.spec.plan_v)
+                ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: onward() missing 1 required positional argument: 'v_max'
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/tmp/v-gnnrd88b/lab/fast.py", line 316, in <module>
+    main()
+    ~~~~^^
+  File "/tmp/v-gnnrd88b/lab/fast.py", line 243, in main
+    for v in ex.imap(job, jobs, chunksize=4):
+             ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/multiprocessing/pool.py", line 423, in <genexpr>
+    return (item for chunk in result for item in chunk)
+                              ^^^^^^
+  File "/usr/local/lib/python3.13/multiprocessing/pool.py", line 873, in next
+    raise value
+TypeError: onward() missing 1 required positional argument: 'v_max'
+
+== openown left (117 s)
+F
+=================================== FAILURES ===================================
+__________________________________ test_left ___________________________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_left(rig_json):
+        for deg in (1.0, 1.5, 2.1):
+            out, bad = [], 0
+            for way in range(0, 360, 20):
+                lean, w = 6327.0 * math.sin(math.radians(deg)), math.radians(way)
+                b = Bench(rig_json, xy=(60.0, 0.0), lean=(lean * math.cos(w), lean * math.sin(w)), drag=113.0)
+>               b.run(2.0); b.end(); b.run(4.0)
+                ^^^^^^^^^^
+
+tests/test_zz_left.py:12: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballplay.py:83: in run
+    self.step()
+tests/test_ballplay.py:62: in step
+    self.host.setpoint = self.bal.pose(self.t, self.host)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/session/modes.py:180: in pose
+    pose = self.base + np.asarray(self.policy(t, state), float)  # a translation: tilts add as they are
+                                  ^^^^^^^^^^^^^^^^^^^^^
+control/balancer.py:394: in __call__
+    u, rate = (self._want(t, dt, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
+                                                             ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <control.balancer.Balancer object at 0x7f5242c1ba10>
+est = {'ok': False, 'bias': array([0., 0.])}
+
+    def _rest(self, est: dict) -> NDArray[np.float64]:
+        """The tilt of a plate with no ball to balance: the one that holds a ball still by the `level` in `est` (inside the cap's disk)."""
+>       return _clip(-est["level"], self.a_cap)
+                      ^^^^^^^^^^^^
+E       KeyError: 'level'
+
+control/balancer.py:279: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_zz_left.py::test_left - KeyError: 'level'
+1 failed in 13.78s
+
+== openown tests (211 s)
+ERROR: file or directory not found: tests/test_held_ball.py
+== openown G1,G2 (224 s)
+/lab/fast.py", line 154, in fly
+    law(t, st)
+    ~~~^^^^^^^
+  File "/tmp/v-blp4lagw/control/balancer.py", line 394, in __call__
+    u, rate = (self._want(t, dt, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
+               ~~~~~~~~~~^^^^^^^^^^^^
+  File "/tmp/v-blp4lagw/control/balancer.py", line 362, in _want
+    self._way(t, est)
+    ~~~~~~~~~^^^^^^^^
+  File "/tmp/v-blp4lagw/control/balancer.py", line 291, in _way
+    self._planned(t, est)
+    ~~~~~~~~~~~~~^^^^^^^^
+  File "/tmp/v-blp4lagw/control/balancer.py", line 314, in _planned
+    on = on and onward(_kept_up(on.at(tau), est["pos"]), self.r, a_max, j_max, self.spec.plan_v)
+                ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: onward() missing 1 required positional argument: 'v_max'
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/tmp/v-blp4lagw/lab/fast.py", line 316, in <module>
+    main()
+    ~~~~^^
+  File "/tmp/v-blp4lagw/lab/fast.py", line 243, in main
+    for v in ex.imap(job, jobs, chunksize=4):
+             ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/multiprocessing/pool.py", line 423, in <genexpr>
+    return (item for chunk in result for item in chunk)
+                              ^^^^^^
+  File "/usr/local/lib/python3.13/multiprocessing/pool.py", line 873, in next
+    raise value
+TypeError: onward() missing 1 required positional argument: 'v_max'
+
