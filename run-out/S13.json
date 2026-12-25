@@ -1,0 +1,1 @@
+{"id": "S13", "rc": 1, "secs": 15.0, "n": 98, "red": ["tests/test_stop_admission_latency.py::test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile"], "again": ["tests/test_stop_admission_latency.py::test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile"]}

@@ -1,0 +1,1 @@
+{"id": "NONE", "regen": "warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n", "rc": 0, "secs": 13.6, "n": 98, "red": []}
