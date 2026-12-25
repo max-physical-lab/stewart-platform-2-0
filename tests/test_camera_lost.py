@@ -12,15 +12,14 @@ from typing import Any, cast
 
 import pytest
 
-from host.served import realhold, realmodes, realsensor
+from host.served import realhold, realmodes, realsensor, rtrun
 from host.served.realsensor import RealSensor
 from host.served.reallive import WATCH_HZ
-from host.served.rtrun import SYNC_HZ
 from host.session.host import Hold as HoldMode
 from host.session.modes import LOST
-from tests.livestub import host_stub, real_live, runner_stub, session_stub
+from tests.livestub import host_stub, real_live, rt_runner_stub, runner_stub, session_stub
 from tests.manualclock import ManualClock
-from tests.test_camera_hold import Camd, lazy, ticked, until
+from tests.test_camera_hold import WAIT_S, Camd, lazy, ticked, until
 from tests.waiting import holds_within
 from vision import remote
 from vision.camd_uds import HB_S
@@ -222,10 +221,41 @@ def test_a_camera_that_breaks_before_its_first_frame_says_why_at_once(run):
     rs.close()
 
 
+def test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning(monkeypatch):
+    """The hub's own loop, which would sleep for the whole test were it not for the frames."""
+    monkeypatch.setattr(rtrun, "FRAME_S", 10 * WAIT_S)
+    camd, balance, passes = Camd(), Balancing(), []
+    rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+    host = host_stub(mode=balance, setpoint=None)
+    host.frame = lambda f: host.mode.frame and host.mode.frame(f, host)
+    runner = rt_runner_stub(host=host, sensor=rs)
+    poll = rs.poll
+    monkeypatch.setattr(rs, "poll", lambda: passes.append(1) or poll())
+    hold = rs.hold()
+    runner.start()
+    try:
+        host.mode = balance
+        assert until(lambda: balance.seen > 20)
+        assert balance.seen <= len(passes) + 5, "the frames were read in lumps, not each as it came"
+        monkeypatch.setattr(rtrun, "FRAME_S", 0.001)
+        monkeypatch.setattr(rtrun, "SYNC_HZ", 1 / (10 * WAIT_S))
+        seen = balance.seen
+        assert until(lambda: balance.seen > seen + 1)  # (its longest sleep is over)
+        camd.drop()
+        assert until(lambda: isinstance(host.mode, HoldMode))  # (the pass that found it broken)
+        at = len(passes)
+        time.sleep(0.2)
+        assert len(passes) == at
+    finally:
+        hold.release()
+        runner.stop()
+        rs.close()
+
+
 def test_a_silent_camera_ends_its_trial_within_the_life_of_the_filters_estimate():
     """The law steers on the estimate alone from camd's last line on: the client's timeout, a pass of the tick that reads it and one of the watchdog that
     ends the trial. One heartbeat lost is not a dead camd."""
-    assert remote.DEAD_AFTER_S + 1 / SYNC_HZ + 1 / WATCH_HZ <= LOST + 0.1
+    assert remote.DEAD_AFTER_S + rtrun.FRAME_S + 1 / WATCH_HZ <= LOST + 0.1
     assert 2 * HB_S < remote.DEAD_AFTER_S
 
 
@@ -288,7 +318,7 @@ class Breaks:
     def __init__(self) -> None:
         self.error: str | None = None
         self.open_error: str | None = None
-        self.phase, self.frames = "live", ["one"]
+        self.phase, self.frames, self.came = "live", ["one"], threading.Event()
 
     def acquire(self) -> None: ...
 
