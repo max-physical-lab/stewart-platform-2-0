@@ -18,8 +18,9 @@ balancer turns the plate about the point where its rotation leaves the ball alon
 its hold for a pull. It is said to lie once its frames show no speed (control/kfkernel.py `_stands`), and that is the one time it tells of its pull: nothing
 pulls it then, to within about its drag. From there on x stands still until a frame shows it elsewhere, or all of them together that it creeps.
 
-**A ball in a hand** is held or carried by what the model does not have. No place of a ball pulls it more than PULL_SD of `uneven` off the level: what would
-need more is the hand's, and g is not told of it.
+**A ball in a hand** is held or carried by what the model does not have, and what it does there teaches nothing of the plate or of the ball: d, f and c go back
+to what they were before it. The hand shows where a ball goes as no place pulls one (more than PULL_SD of `uneven` off the level) and where it stops (it stood
+for a while before it is said to lie).
 
 **Frames that do not show the ball** (a glint, a hand, the camera's own hops) are told by how far they are off where the ball should be, against what frames
 miss by as a rule, and passed over; a third such frame in a row is believed (control/kfkernel.py `_odd`). What noise the frames have is the median of what
@@ -82,7 +83,7 @@ class BallKF:
         self._at = 0.0  # s: the instant of _x and P
         # as the last frame left them, taken on by the inputs that no later one can come before
         self._x, self.P = np.zeros(kfkernel.N), np.zeros((kfkernel.N, kfkernel.N))
-        self._m, self._Z = np.zeros(kfkernel.M), np.zeros((kfkernel.FRAMES, 3))
+        self._m, self._Z = np.zeros(kfkernel.M), np.zeros((kfkernel.FRAMES, 7))
         self._m[kfkernel.NOISE] = (spec.meas_mm / spec.adapt_scale) ** 2  # (the gain starts at meas_mm's)
         self._in: deque[tuple[float, float, float, float]] = deque()  # (from, to, input) of each step since then
         self._level = np.array([0.0, 0.0, spec.level0**2])  # mm/s², and its variance: the plate's, of any ball
