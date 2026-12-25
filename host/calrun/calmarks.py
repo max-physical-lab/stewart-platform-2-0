@@ -36,7 +36,8 @@ def holds(frame_t, frame_px, t0: float, poses, dwell: float, move: float) -> tup
 def collect_holds(tape: str, dest) -> str:
     """The recorded waypoints routine `tape` (host/tapes/tape.py; host/calrun/calroutine.py holds) as camera_holds.npz at
     `dest`: each pose absolute (the routine's poses about home plus `home`), its dwell's corner pixels and its frame count. The poses and the dwell and move come
-    from the saved routine's recipe (the run's meta names it by id). ValueError: the tape is not such a run, has no script time 0, or its routine is gone."""
+    from the saved routine's recipe (the run's meta names it by id). ValueError: the tape is not such a run, has no script time 0, or its routine is gone,
+    or it did not end `done` (its poses are not where, or not when, the windows say)."""
     from core import paths  # lazy: importing source installs its recorder
     from host.cal.calibrate import HOME  # lazy: defers numba
     from host.routines import store  # lazy: scipy
@@ -50,6 +51,8 @@ def collect_holds(tape: str, dest) -> str:
         raise ValueError(
             f"collect {tape}: not a routine recording with its script time 0 (its header: {sorted(rec.header)})"
         )
+    if (ended := (rec.end or {}).get("ended")) != "done":
+        raise ValueError(f"collect {tape}: its run did not end done ({ended})")
     try:
         doc = store.meta(paths.routines_dir(), played["name"])
     except FileNotFoundError as e:
