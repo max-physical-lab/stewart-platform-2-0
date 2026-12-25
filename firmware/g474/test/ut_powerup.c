@@ -180,6 +180,34 @@ static void a_supply_switched_off_in_the_wait_and_on_again_starts_every_wait_ane
     for (int i = 0; i < FW_N; i++) CHECK(!pu_b.d[i].enabled && pu_sent(i, 0xF3) == 1 && pu_sent(i, 0x92) == 1);
 }
 
+/* the supply switch closes only a diagnosis that is open (fw_run.c fw_supply): with none open the last
+ * diagnosis' record (what the host reads by FDIAG) stands untouched, at both edges of the switch */
+static void a_supply_switch_with_no_diagnosis_open_leaves_the_last_record_alone(void) {
+    pu_unpowered();
+    pu_staggered();
+    pu_switch_on();
+    pu_run(pu_t_on + pu_last_en() + BOOTED);
+    CHECK(pu_w.f.state == FW_OFF);
+    pu_w.f.dg.done = 12345.678;
+    pu_w.f.dg.end = DE_COMPLETE;
+    fw_supply(&pu_w.f, pu_w.now, false);
+    CHECK(pu_w.f.dg.done == 12345.678 && pu_w.f.dg.end == DE_COMPLETE);
+    fw_supply(&pu_w.f, pu_w.now, true);
+    CHECK(pu_w.f.dg.done == 12345.678 && pu_w.f.dg.end == DE_COMPLETE);
+}
+
+static void a_supply_switch_closes_an_open_diagnosis_at_the_switchs_time(void) {
+    pu_unpowered();
+    pu_staggered();
+    pu_switch_on();
+    pu_run(pu_t_on + pu_last_en() + BOOTED);
+    CHECK(pu_w.f.state == FW_OFF);
+    pu_w.f.leg[3].diag = 1; /* a follow diagnosis open on leg 3 */
+    double t = pu_w.now + 5.0;
+    fw_supply(&pu_w.f, t, false);
+    CHECK(pu_w.f.dg.done == t && pu_w.f.dg.end == DE_SUPPLY_OFF && pu_w.f.leg[3].diag == 0);
+}
+
 void ut_powerup(void) {
     the_switch_on_boots_every_leg_whatever_order_the_drives_come_up_in_and_the_host_sends_nothing();
     a_drive_that_comes_up_enabled_in_the_middle_of_another_legs_boot_changes_nothing_for_that_leg();
@@ -190,4 +218,6 @@ void ut_powerup(void) {
     a_drive_that_misses_a_question_late_in_its_power_up_is_still_waited_out();
     with_the_switch_off_nothing_is_asked_of_a_drive_and_no_power_command_but_stop_is_taken();
     a_supply_switched_off_in_the_wait_and_on_again_starts_every_wait_anew();
+    a_supply_switch_with_no_diagnosis_open_leaves_the_last_record_alone();
+    a_supply_switch_closes_an_open_diagnosis_at_the_switchs_time();
 }
