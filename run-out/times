@@ -1,0 +1,1 @@
+gfmain3 cmd cloud/restart-recovery-main 5aefd3ec71ab98f3b436409d3fb954ad44b7e878 rc=0 ready_s=34 run_s=184 host=vm ended=02:50:05Z cpu_s=480 cores=2.61 mem_mb=2326

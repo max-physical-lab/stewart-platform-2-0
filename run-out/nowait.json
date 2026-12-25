@@ -1,0 +1,140 @@
+[
+ {
+  "sent": "power reboot 2",
+  "when": "silent, no turn wait",
+  "named": false,
+  "ok": false,
+  "error": {
+   "code": "refused",
+   "message": "reboot: leg 2's drive does not answer (no motor power, its CAN cable, or its last reboot still under way): a reboot would change nothing. The G474 asks it twice a second, and `next` names its reboot once it answers",
+   "re": "power",
+   "cause": "no_motor_power"
+  },
+  "result": null,
+  "board got": [],
+  "before": {
+   "what": "before: silent, no turn wait",
+   "power": "fault",
+   "next": [
+    "power release"
+   ],
+   "waiting": false,
+   "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+   "board": {
+    "state": "fault",
+    "reads": false,
+    "answers": false
+   }
+  }
+ },
+ {
+  "what": "3 s after it",
+  "power": "fault",
+  "next": [
+   "power release"
+  ],
+  "waiting": false,
+  "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+  "board": {
+   "state": "fault",
+   "reads": false,
+   "answers": false
+  }
+ },
+ {
+  "what": "the drive answers",
+  "power": "fault",
+  "next": [
+   "power reboot 2",
+   "power release"
+  ],
+  "waiting": false,
+  "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+  "board": {
+   "state": "fault",
+   "reads": false,
+   "answers": true
+  }
+ },
+ {
+  "what": "on by `next`",
+  "power": "on",
+  "next": [],
+  "waiting": false,
+  "fault": null,
+  "board": {
+   "state": "on",
+   "reads": true,
+   "answers": false
+  }
+ },
+ {
+  "sent": "power reboot 2",
+  "when": "silent, no turn wait",
+  "named": false,
+  "ok": false,
+  "error": {
+   "code": "refused",
+   "message": "reboot: leg 2's drive does not answer (no motor power, its CAN cable, or its last reboot still under way): a reboot would change nothing. The G474 asks it twice a second, and `next` names its reboot once it answers",
+   "re": "power",
+   "cause": "no_motor_power"
+  },
+  "result": null,
+  "board got": [],
+  "before": {
+   "what": "before: silent, no turn wait",
+   "power": "fault",
+   "next": [
+    "power release"
+   ],
+   "waiting": false,
+   "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+   "board": {
+    "state": "fault",
+    "reads": false,
+    "answers": false
+   }
+  }
+ },
+ {
+  "what": "3 s after it",
+  "power": "fault",
+  "next": [
+   "power release"
+  ],
+  "waiting": false,
+  "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+  "board": {
+   "state": "fault",
+   "reads": false,
+   "answers": false
+  }
+ },
+ {
+  "what": "the drive answers",
+  "power": "fault",
+  "next": [
+   "power reboot 2",
+   "power release"
+  ],
+  "waiting": false,
+  "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+  "board": {
+   "state": "fault",
+   "reads": false,
+   "answers": true
+  }
+ },
+ {
+  "what": "on by `next`",
+  "power": "on",
+  "next": [],
+  "waiting": false,
+  "fault": null,
+  "board": {
+   "state": "on",
+   "reads": true,
+   "answers": false
+  }
+ }
+]
