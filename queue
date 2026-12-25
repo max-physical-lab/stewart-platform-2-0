@@ -1,6 +1,9 @@
 heldrev-oh0 cmd cloud/heldrev-oh heldrev-oh0 uv run python review-scripts/heldrev/ohmut.py $OUT 0 3
 heldrev-oh1 cmd cloud/heldrev-oh heldrev-oh1 uv run python review-scripts/heldrev/ohmut.py $OUT 1 3
 heldrev-oh2 cmd cloud/heldrev-oh heldrev-oh2 uv run python review-scripts/heldrev/ohmut.py $OUT 2 3
+hbe-h41 cmd cloud/hbe-h4 hbe-h41 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:review-scripts/heldrev; uv run python review-scripts/heldrev/warm2.py > $OUT/warm.txt 2>&1; uv run python review-scripts/heldrev/creep.py > $OUT/creep.txt 2>&1; uv run python review-scripts/heldrev/hide.py > $OUT/table.txt 2>&1
+hbe-h42 cmd cloud/hbe-h4 hbe-h42 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:review-scripts/heldrev; uv run python review-scripts/heldrev/planted_law.py none 'never forgotten' 'forgotten, not taken on' 'ten times as long' 'a hit ball that lay lies' 'no hit at all' 'a hit as fast as it looks' > $OUT/table.txt 2>&1
+hbe-h43 cmd cloud/hbe-h4 hbe-h43 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:review-scripts/heldrev; uv run python review-scripts/heldrev/planted_law.py 'creep without the blur' 'no tilt before the oldest input' 'as old as it can be' 'taken at its word' 'no less said' 'a run-up leads a held ball' 'nothing leads a held ball' > $OUT/table.txt 2>&1
 hbe-c3t cmd cloud/hbe-c4 hbe-c3t export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/planted3b.py wiring readiness none > $OUT/table.txt 2>&1
 hbe-a3s cmd cloud/hbe-a3 hbe-a3s export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/states3a.py > $OUT/table.txt 2>&1
 hbe-a3b cmd cloud/hbe-a3b hbe-a3b export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/states3a.py > $OUT/table.txt 2>&1
