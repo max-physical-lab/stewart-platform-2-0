@@ -1,0 +1,71 @@
+{
+ "said": {
+  "test": "G3",
+  "seed": 1,
+  "ok": true,
+  "void": null,
+  "secs": 24.0,
+  "seen_pct": 100.0,
+  "out_mm": 74.8,
+  "rail": {
+   "contacts": 0,
+   "secs": 0.0,
+   "first_s": null
+  },
+  "steps": {
+   "tol_mm": 10.0,
+   "n": 12,
+   "settled": 12,
+   "settle_s": {
+    "median": 0.707,
+    "p90": 0.738,
+    "max": 0.74
+   },
+   "overshoot_mm": {
+    "median": 2.1,
+    "max": 2.5
+   },
+   "final_mm": {
+    "median": 2.1,
+    "max": 2.5
+   },
+   "exits": 0
+  },
+  "start_s": 0.567,
+  "said": "G3 seed 1: passed"
+ },
+ "row": {
+  "code": "now",
+  "run": "ct2-G3-1",
+  "verdict": true,
+  "void": null,
+  "why": null,
+  "into_cone": 1,
+  "out_of_cone": [],
+  "ended": "done",
+  "rms_mm": 31.561,
+  "max_mm": 74.767,
+  "tilt_deg": 8.7,
+  "sway_deg": 7.25,
+  "exits": 0,
+  "over": 0,
+  "late_pct": 0.005,
+  "late": false,
+  "turn_p99": 51.6,
+  "turn_max": 62.4,
+  "go_max_mm_s": 103.2,
+  "x_out_mm": 13.75,
+  "age_p50": 0.0,
+  "age_p99": 1.3,
+  "age_max": 2.6,
+  "ticks_over_30ms": 0,
+  "ticks": 19772,
+  "whats": [
+   "ball_test",
+   "health",
+   "mode",
+   "put_down",
+   "target"
+  ]
+ }
+}
