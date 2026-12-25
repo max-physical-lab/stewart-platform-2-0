@@ -600,7 +600,7 @@ class RtMachine:
             # name the action, config, origin or motion), so the form is the daemon's alone. Only the board's own answer is its refusal.
             if text == "reply timeout":
                 raise Unanswered(text) from e
-            if text.startswith("link lost:") or text.startswith("refused:"):
+            if text.startswith("link lost:") or text == "refused: link offline":
                 raise LinkError(text) from e
             raise board_refusal(text) from e
         except RtError as e:
