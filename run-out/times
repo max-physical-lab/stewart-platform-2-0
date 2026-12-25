@@ -1,0 +1,1 @@
+tsw-lc3 cmd cloud/probe-legcheck 561abff535f88d4fe1d36bef9add4a0489cc2a12 rc=0 ready_s=27 run_s=508 host=vm ended=00:38:14Z cpu_s=644 cores=1.27 mem_mb=757
