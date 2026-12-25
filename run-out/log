@@ -1,0 +1,41 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (1 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (2 s)
+lint: imports ok (0 s)
+lint: lizard ok (0 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 271B  cpu 2s  writing  (idle 0s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 185 listed paths unchanged since their pass, not checked
+strict: host/safety/continuity.py is listed but not strict-clean (7):
+  109: Type of parameter "d" is partially unknown (reportUnknownParameterType)
+  109: Expected type arguments for generic class "dict" (reportMissingTypeArgument)
+  111: Type of "why" is partially unknown (reportUnknownVariableType)
+  111: Type of "at" is partially unknown (reportUnknownVariableType)
+  111: Type of "get" is partially unknown (reportUnknownMemberType)
+strict: host/served/reallive.py has type errors (3):
+  143: Cannot assign to attribute "journal" for class "Session" (reportAttributeAccessIssue)
+  244: Cannot assign to attribute "journal" for class "Session" (reportAttributeAccessIssue)
+  314: Cannot assign to attribute "journal" for class "Session" (reportAttributeAccessIssue)
+strict: tests/test_recalibrate.py has type errors (1):
+  349: Object of type "None" is not subscriptable (reportOptionalSubscript)
+strict: 185 listed paths, 2 of 22 candidates checked (failed)
+lint: basedpyright FAILED (29 s)
+lint: vulture ok (6 s)
+lint: rules ok (24 s)
+lint: write-guard ok (11 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (4 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 55s  (01-sh-tools-lint-sh.log)
