@@ -1,0 +1,8 @@
+delay:0:cut60 rc=1
+delay:45:cut60 rc=1
+delay:80:cut60 rc=0
+delay:55:cut60 rc=0
+delay:300:cut60 rc=0
+lock:80:cut60 rc=0
+burst:80:cut60 rc=0
+cut:45:cut60 rc=0

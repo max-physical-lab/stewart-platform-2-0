@@ -1,0 +1,1 @@
+{"case": "delay:0:cut60", "failed": "AssertionError: no hello  within 120 s; the event loop's longest stall: 0.4 s"}
