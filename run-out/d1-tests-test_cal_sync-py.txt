@@ -1,0 +1,232 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.........................F                                               [100%]
+=================================== FAILURES ===================================
+_ test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub __
+
+    def test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub():
+        """REAL 2026-12-24 (`quiet-daemon`): the daemon's process stopped for longer than the host waits for its answer, with the zeros to be told. Meanwhile
+        the hub says so, and serves no `on` from the last frame (#2003). The daemon takes its own pause for a lost link and tells the board to stop; the
+        same hub enables again and moves."""
+    
+        async def body():
+            async with emu_server(booted=True) as (c, hub, live):
+                a, _me = await claimed_ws(c, hub)
+                await enable_on(a, live, 30)
+                await home_on(a, live)
+                await until(lambda: isinstance(live.session.host.mode, Hold), 60)
+                s = live.session
+                path = str(sp2_daemon_binary())
+                (daemon,) = [p.pid for p in psutil.Process().children(recursive=True) if p.cmdline()[:1] == [path]]
+                up = [*map(float, HOME[:2]), float(HOME[2]) + 12.0, *map(float, HOME[3:])]
+                await a.send_str(json.dumps({"type": "move", "target": up, "speed": 0.05}))
+                await next_msg(a, "planned", timeout=90)
+                go = s.host.mode
+                assert isinstance(go, Go)
+                await until(lambda: go.t0 is not None, 60)
+                os.kill(daemon, signal.SIGSTOP)
+                try:
+                    with s.runner.lock:
+                        s.host.cal = np.full(6, 1e-3) + (0.0 if s.host.cal is None else np.asarray(s.host.cal, float))
+                    await until(lambda: s.runner.failed or s.log.events("cal_sync_late"), 10)
+                    assert (
+                        "sp2-daemon has said nothing" in str(s.machine.lost) and s.status().state == s.host.power == "fault"
+                    )
+                    assert isinstance(s.host.mode, Hold) and s.log.events("daemon_silent")[-1]["why"] == s.machine.lost
+                finally:
+                    os.kill(daemon, signal.SIGCONT)
+                assert s.runner.failed is None, s.runner.failed
+                await until(lambda: s.machine.lost is None and s.status().state == "stopped", 60)
+                await until(lambda: s.runner.orders.cal_late is None, 10)
+                assert s.runner.failed is None and not live.fatal and s.log.events("host_died") == []
+                await enable_on(a, live, 60)
+                await home_on(a, live)
+                await until(lambda: isinstance(s.host.mode, Hold) and (live.idle.moved or {}).get("outcome") == "done", 60)
+                assert s.runner.failed is None and s.status().state == "on", live.idle.moved
+                await a.close()
+    
+>       run(body(), 300)
+
+tests/test_cal_sync.py:358: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def body():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, _me = await claimed_ws(c, hub)
+            await enable_on(a, live, 30)
+            await home_on(a, live)
+            await until(lambda: isinstance(live.session.host.mode, Hold), 60)
+            s = live.session
+            path = str(sp2_daemon_binary())
+            (daemon,) = [p.pid for p in psutil.Process().children(recursive=True) if p.cmdline()[:1] == [path]]
+            up = [*map(float, HOME[:2]), float(HOME[2]) + 12.0, *map(float, HOME[3:])]
+            await a.send_str(json.dumps({"type": "move", "target": up, "speed": 0.05}))
+            await next_msg(a, "planned", timeout=90)
+            go = s.host.mode
+            assert isinstance(go, Go)
+            await until(lambda: go.t0 is not None, 60)
+            os.kill(daemon, signal.SIGSTOP)
+            try:
+                with s.runner.lock:
+                    s.host.cal = np.full(6, 1e-3) + (0.0 if s.host.cal is None else np.asarray(s.host.cal, float))
+                await until(lambda: s.runner.failed or s.log.events("cal_sync_late"), 10)
+>               assert (
+                    "sp2-daemon has said nothing" in str(s.machine.lost) and s.status().state == s.host.power == "fault"
+                )
+E               AssertionError: assert ('sp2-daemon has said nothing' in 'None')
+E                +  where 'None' = str(None)
+E                +    where None = <host.rtclient.machine.RtMachine object at 0x7f48f02967b0>.lost
+E                +      where <host.rtclient.machine.RtMachine object at 0x7f48f02967b0> = <host.served.realsession.Session object at 0x7f48f0296e40>.machine
+
+tests/test_cal_sync.py:342: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T08:18:30.847+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (ValueError: refused: STATUS too old to drive); it is tried again
+=============================== warnings summary ===============================
+tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 253, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 239, in step
+      self._tell_zeros(client)
+      ~~~~~~~~~~~~~~~~^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 296, in _tell_zeros
+      if self._zeros.taken(r.log):
+         ~~~~~~~~~~~~~~~~~^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+  host.rtclient.conn.RtError: IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_cal_sync.py::test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub
+1 failed, 25 passed, 1 warning in 15.65s
