@@ -1,0 +1,942 @@
+{
+ "base": "ec756386eadac8614904e5f9b6d599746f319986",
+ "by": "vm-0a4add",
+ "commit": "6ae49085d898e5daba06f9ae6c4a0b675aa8514b",
+ "ended": 1798171222,
+ "parts": [
+  {
+   "all": "9a88f12cb2c1323a",
+   "file": "tests/test_shadow_engine.py",
+   "part": true,
+   "peak": 459,
+   "rc": 0,
+   "red": [],
+   "s": 92.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_shadow_engine.py::test_a_feed_call_reaches_its_newest_record_however_long_it_takes": [
+     10.78
+    ],
+    "tests/test_shadow_engine.py::test_a_later_calibration_applies_at_its_link_time": [
+     10.4
+    ],
+    "tests/test_shadow_engine.py::test_a_status_with_no_leg_read_is_taken_quietly": [
+     9.03
+    ],
+    "tests/test_shadow_engine.py::test_pull_converges[settled]": [
+     10.71
+    ],
+    "tests/test_shadow_engine.py::test_sign_of_zero": [
+     26.02
+    ],
+    "tests/test_shadow_engine.py::test_single_pass_replay_matches_precomputed_clock": [
+     17.71
+    ]
+   }
+  },
+  {
+   "all": "a02e5997d3bb0102",
+   "file": "tests/test_motor_supply_emu.py",
+   "part": true,
+   "peak": 1262,
+   "rc": 0,
+   "red": [],
+   "s": 107.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_motor_supply_emu.py::test_a_dark_drive_on_a_bus_another_drive_acknowledges_keeps_no_setting": [
+     4.06
+    ],
+    "tests/test_motor_supply_emu.py::test_an_emulated_machine_nobody_asked_anything_of_is_fed_by_the_hub_and_a_deliberate_off_stays": [
+     14.23
+    ],
+    "tests/test_motor_supply_emu.py::test_an_off_after_a_drive_said_enabled_and_before_its_power_up_ended_is_recovered_by_the_next_on": [
+     13.0
+    ],
+    "tests/test_motor_supply_emu.py::test_an_off_in_the_middle_of_the_power_up_ends_it": [
+     16.39
+    ],
+    "tests/test_motor_supply_emu.py::test_an_off_under_enabled_drives_is_taken_and_the_next_on_boots_them": [
+     11.54
+    ],
+    "tests/test_motor_supply_emu.py::test_the_origins_of_a_power_up_stand_and_the_machine_enables": [
+     17.93
+    ]
+   }
+  },
+  {
+   "all": "1a5adbe7262905bb",
+   "file": "tests/test_fault_matrix_emu.py",
+   "part": true,
+   "peak": 1097,
+   "rc": 0,
+   "red": [],
+   "s": 119.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_fault_matrix_emu.py::test_an_agent_that_follows_next_gets_the_machine_back[drive_restart]": [
+     27.24
+    ],
+    "tests/test_fault_matrix_emu.py::test_an_agent_that_follows_next_gets_the_machine_back[trip]": [
+     61.99
+    ]
+   }
+  },
+  {
+   "all": "47eebfa4e7cc58dc",
+   "file": "tests/test_fault_matrix_supply_emu.py",
+   "part": true,
+   "peak": 1099,
+   "rc": 0,
+   "red": [],
+   "s": 127.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_fault_matrix_supply_emu.py::test_an_agent_that_follows_next_gets_the_whole_machine_back[dark_start]": [
+     42.8
+    ],
+    "tests/test_fault_matrix_supply_emu.py::test_an_agent_that_follows_next_gets_the_whole_machine_back[mute_one_bus]": [
+     53.51
+    ]
+   }
+  },
+  {
+   "all": "a992367ee021283a",
+   "file": "tests/test_emu_fifo.py",
+   "peak": 286,
+   "rc": 0,
+   "red": [],
+   "s": 21.3,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_fifo.py::test_the_core_as_built_never_starves_a_read_and_the_fifo_is_modelled": [
+     19.44,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "eef2200d5e53212a",
+   "file": "tests/test_session_freed_emu.py",
+   "peak": 828,
+   "rc": 0,
+   "red": [],
+   "s": 31.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_freed_emu.py::test_a_closed_session_leaves_nothing_alive": [
+     3.6
+    ],
+    "tests/test_session_freed_emu.py::test_failed_opens_leave_nothing_alive": [
+     10.97
+    ],
+    "tests/test_session_freed_emu.py::test_failed_opens_on_the_hubs_twin_build_it_once_and_leave_nothing_else_alive": [
+     13.73
+    ]
+   }
+  },
+  {
+   "all": "40f9bbb439829160",
+   "file": "tests/test_replug.py",
+   "peak": 634,
+   "rc": 0,
+   "red": [],
+   "s": 6.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_replug.py::test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes": [
+     2.84
+    ],
+    "tests/test_replug.py::test_a_link_down_whose_serial_resolves_to_another_port_is_taken_down_as_a_missing_device": [
+     0.01
+    ],
+    "tests/test_replug.py::test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_held": [
+     0.03
+    ],
+    "tests/test_replug.py::test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "a1c34e4393f367f4",
+   "file": "tests/test_balance_ending_emu.py",
+   "part": true,
+   "peak": 1088,
+   "rc": 0,
+   "red": [],
+   "s": 69.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_ending_emu.py::test_a_target_told_in_the_ending_does_not_send_the_ball_away_again": [
+     65.3
+    ]
+   }
+  },
+  {
+   "all": "cf6dc2e702376f55",
+   "file": "tests/test_usb.py",
+   "peak": 393,
+   "rc": 0,
+   "red": [],
+   "s": 14.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_usb.py::test_a_pipe_keeps_order_and_is_late_or_loses_a_frame_now_and_then": [
+     1.31
+    ],
+    "tests/test_usb.py::test_the_pcs_tick_jitters_about_its_schedule_and_now_and_then_runs_late": [
+     0.27
+    ],
+    "tests/test_usb.py::test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before": [
+     9.95
+    ]
+   }
+  },
+  {
+   "all": "5be4b94991bd8eb1",
+   "file": "tests/test_cite_guard_docs.py",
+   "peak": 299,
+   "rc": 0,
+   "red": [],
+   "s": 7.1,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.35
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_cite_guard_docs.py::test_a_backticked_doc_path_that_is_gone_is_flagged": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cite_guard_docs.py::test_a_doc_path_resolves_from_the_root_the_citing_dir_or_the_hwc_package": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cite_guard_docs.py::test_a_member_its_class_lost_is_flagged": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cite_guard_docs.py::test_docs_name_members_the_classes_have": [
+     5.28,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cite_guard_docs.py::test_only_one_word_backticked_paths_are_cites": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "89eafbb17193bef1",
+   "file": "tests/test_camera_authority.py",
+   "peak": 315,
+   "rc": 0,
+   "red": [],
+   "s": 3.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camera_authority.py::test_camera_apply_remains_a_registered_command": [
+     0.01
+    ],
+    "tests/test_camera_authority.py::test_camera_writer_has_no_client_source_override": [
+     0.0
+    ],
+    "tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[trim-None]": [
+     0.0
+    ],
+    "tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-imu]": [
+     0.0
+    ],
+    "tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-landing]": [
+     0.0
+    ],
+    "tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-manual]": [
+     0.03
+    ],
+    "tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-slip]": [
+     0.0
+    ],
+    "tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-vision]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "711bdfe881a41dc4",
+   "file": "tests/test_g474c_provision.py",
+   "peak": 252,
+   "rc": 0,
+   "red": [],
+   "s": 4.3,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.38
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_g474c_provision.py::test_a_drive_that_keeps_its_settings_is_not_written_again": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_provision.py::test_a_drive_that_refuses_a_setting_is_a_fault_naming_it_not_an_off_machine": [
+     1.14,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_provision.py::test_the_hardened_boot_provisions_before_anything_moves_a_drive_and_no_frame_is_unasked_after": [
+     0.21,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "66991c654340fb00",
+   "file": "tests/test_relink_freeze.py",
+   "peak": 315,
+   "rc": 0,
+   "red": [],
+   "s": 3.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_detach_raises_saves_it_and_tells_the_page": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_finish_raises_still_closes_and_lets_the_port_go": [
+     0.02
+    ],
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_log_add_and_detach_both_raise_still_saves_and_tells_the_page": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_log_add_raises_saves_it_and_tells_the_page": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_rec_start_whose_device_is_demoted_meanwhile_is_refused_and_records_nothing": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_session_opened_before_a_stop_shares_the_cell_the_stop_froze": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_stop_freeze_survives_a_demote_and_an_adopt": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "d70e083c86ab5027",
+   "file": "tests/test_one_implementation.py",
+   "peak": 244,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.4
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_one_implementation.py::test_camd_control_is_posted_only_by_camdctl": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[ACTIONS]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[ASSETS]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[ASSUMED_D]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[AT_HOME_DEG]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[AT_ZERO]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[BOARD_DT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[BUILTINS]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[CALIB_VERSION]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[CAN_BIT_RATE]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[CERTIFY_S]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[CLOCK_CHUNK_S]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[COUNT_DEG]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[CRANK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[DEFAULT_MOVE_PEAK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[DEG]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[DRIVE_TICK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[EASE]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[ENABLE_TIMEOUT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[FINE_STEP]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[FIRST_SCALE]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[FW_G474]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[FW_TICK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[G_MM]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[G_M]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[HOLD_ERR]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[HOME]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[HOME_TIMEOUT_S]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[HOME_TOL]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[J_B_DOC]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[J_COIN_DOC]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[MIN_PEAK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[MM]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[MOVE_PEAK_MAX]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[NONE_TEXT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[PEAK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[PLATFORM]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[QOK_ALL]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[RAMP_ERR]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[RATE]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[RATE_INT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[READ_HZ]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[RECORD_NAME]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[REPLAY_DT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[REPLY_LATE]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[REPLY_TIMEOUT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[REST]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[REST_HOLD_S]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[RUN_PEAK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[SAMPLE_HZ]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[SOLVER_DT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TH_MAX]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TH_MIN]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TICK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TRAJ_DT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TRAJ_MIN_N]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TRAJ_START_TOL]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TRAJ_TH_MAX]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TRIM_PEAK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TURN]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TURN_DEG]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[WAY_OUT_S]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[ZERO]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_one_power_handler": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_pose_control_enters_only_by_stream_balance_move_and_script": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_reexport_is_gone[evals/scenarios.py-DROP]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_reexport_is_gone[evals/scenarios.py-DROP_V]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_reexport_is_gone[host/calrun/boardcal.py-MIN_IDS]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_reexport_is_gone[host/calrun/boardcal.py-STILL_DEG]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_reexport_is_gone[host/calrun/boardcal.py-STILL_PX]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_reexport_is_gone[host/calrun/boardcal.py-STILL_S]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_reexport_is_gone[twin/proxies.py-pieces_fatness]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[calib-writer]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[crankik]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[drive-ceiling]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[is-number]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[min-jerk]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[move-planner]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[one-engine]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[page-ranges]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[pose-rotation]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[refused]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[rig-map]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[rodrigues]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[rpy-convention]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[run-format]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[script-runner]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[serial-opener]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[smoothstep]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[stream-filter]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[tape-format]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[wrap]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_the_angle_wrap_is_inline_only_in_the_allow_listed_kernels": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_the_recorded_run_classes_name_what_they_hold": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_the_supported_control_modules_remain": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "99c7ccd0388a28b1",
+   "file": "tests/test_silence_hold_watchdog.py",
+   "peak": 310,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_silence_hold_watchdog.py::test_no_run_is_nothing_to_abandon": [
+     0.0
+    ],
+    "tests/test_silence_hold_watchdog.py::test_the_hold_abandons_a_run_from_before_it_and_leaves_one_asked_for_during_it[1-1-mode2-False]": [
+     0.0
+    ],
+    "tests/test_silence_hold_watchdog.py::test_the_hold_abandons_a_run_from_before_it_and_leaves_one_asked_for_during_it[1-1-mode3-True]": [
+     0.0
+    ],
+    "tests/test_silence_hold_watchdog.py::test_the_hold_abandons_a_run_from_before_it_and_leaves_one_asked_for_during_it[1-2-mode1-True]": [
+     0.0
+    ],
+    "tests/test_silence_hold_watchdog.py::test_the_hold_abandons_a_run_from_before_it_and_leaves_one_asked_for_during_it[None-1-mode0-True]": [
+     0.05
+    ],
+    "tests/test_silence_hold_watchdog.py::test_the_hold_abandons_a_run_from_before_it_and_leaves_one_asked_for_during_it[None-None-mode4-False]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "b2f459b4f61bb642",
+   "file": "tests/control_window_api.test.mjs",
+   "peak": 105,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_window_api.test.mjs::1 SNAPSHOT: every object build() leaves in a top-level name, and the nested objects main.js reaches, with their members": [
+     0
+    ],
+    "tests/control_window_api.test.mjs::2 API: the object build() returns has the keys start.js calls, and only those": [
+     0
+    ],
+    "tests/control_window_api.test.mjs::3 UNITS: build()'s units are these, in this order (bus.add registrations in the order the page registers them)": [
+     0
+    ],
+    "tests/control_window_api.test.mjs::4 every call of build()'s units resolves to a function on the page's objects (a window member, an import, a global)": [
+     0
+    ],
+    "tests/control_window_api.test.mjs::5 every top-level name build() declares is a snapshot object, a data name or a local unit, and the test can read it": [
+     0.02
+    ],
+    "tests/control_window_api.test.mjs::6 desk and desk.tabs: the members the page has are the members declared; every use of desk.tabs in a module names a declared one": [
+     0.01
+    ],
+    "tests/control_window_api.test.mjs::7 desk.add takes its body as an array (desk.add spreads it); a single node is not iterable, so it fails loudly": [
+     0
+    ],
+    "tests/control_window_api.test.mjs::8 desk windows (the desk's add): the members the window has": [
+     0
+    ],
+    "tests/control_window_api.test.mjs::9 event listeners: the page registers exactly these event types (a misspelt type is a new one)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 1728,
+   "rc": 0,
+   "red": [],
+   "s": 62.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_run_starts_where_the_plate_stands_and_a_stop_on_its_way_home_ends_it_all": [
+     22.75
+    ],
+    "tests/test_real_scripts.py::test_a_wave_routine_runs_on_the_served_machine_to_a_hold_at_home": [
+     26.83
+    ],
+    "tests/test_real_scripts.py::test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline": [
+     5.95
+    ],
+    "tests/test_real_scripts.py::test_record_name_refused_if_either_file_exists": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "4551b0146d1597c2",
+   "file": "tests/test_frame_builders.py",
+   "peak": 284,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.41
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_frame_builders.py::test_only_hostframe_calls_the_wire_builders": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_frame_builders.py::test_the_envelope_is_the_one_frame_shape": [
+     0.32,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_frame_builders.py::test_the_page_reads_q_and_base_pose_only": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "52c26f04e77826a7",
+   "file": "tests/control_camera_panel.test.mjs",
+   "peak": 111,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_camera_panel.test.mjs::1 a real machine shows the camera stream and builds no model view": [
+     0.01
+    ],
+    "tests/control_camera_panel.test.mjs::2 the sim and the emulator show the model view": [
+     0.01
+    ],
+    "tests/control_camera_panel.test.mjs::3 the real stream is held only while the panel is open and on screen": [
+     0
+    ],
+    "tests/control_camera_panel.test.mjs::4 a line moved to another machine shows that machine's picture, and the old stream is freed at once": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "fda7423962966e8c",
+   "file": "tests/test_accel_rule_single_source.py",
+   "peak": 164,
+   "rc": 0,
+   "red": [],
+   "s": 7.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.35
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_accel_rule_single_source.py::test_no_module_writes_the_5000_literal_next_to_an_acceleration": [
+     0.11,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_accel_rule_single_source.py::test_the_cap_names_are_assigned_only_in_safety_accel": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "9c600b97c97d69a6",
+   "file": "tests/control_timeline.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 6.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_timeline.test.mjs::1 before hello the crank cells are unknown; hello's limits without restDeg keep them so; both together give \u03b8": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "240b82acb49cb7ae",
+   "file": "tests/fresh.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 6.2,
+   "skipped": [],
+   "tests": {
+    "tests/fresh.test.mjs::1 the same build stays; a restart that does not answer is asked again; the new build is loaded, once": [
+     0
+    ],
+    "tests/fresh.test.mjs::2 a host older than this page (it names no build) is another build": [
+     0
+    ],
+    "tests/fresh.test.mjs::3 a page with no stamp asks nothing": [
+     0
+    ],
+    "tests/fresh.test.mjs::4 the build that counts is that of the hub the line is on; an answer from the hub it just left is dropped": [
+     0
+    ],
+    "tests/fresh.test.mjs::5 the other hub's page is this address there, without ?hub=, the rest kept": [
+     0
+    ],
+    "tests/fresh.test.mjs::6 the stamp is read off the page": [
+     0
+    ],
+    "tests/fresh.test.mjs::7 every page follows, by a script of its own ahead of its code": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
