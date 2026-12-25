@@ -598,7 +598,7 @@ class RtMachine:
             # command), its link to the board was lost, or it was offline and wrote nothing. Only the board's own answer is its refusal.
             if text == "reply timeout":
                 raise Unanswered(text) from e
-            if text.startswith("link lost:") or text == "refused: link offline":
+            if text.startswith("link lost;") or text == "refused: link offline":
                 raise LinkError(text) from e
             raise board_refusal(text) from e
         except RtError as e:
