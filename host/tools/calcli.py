@@ -5,7 +5,6 @@
     uv run python -m host.tools.calcli [--path P] diff A B
     uv run python -m host.tools.calcli [--path P] restore REV --by NAME --reason R --expect-rev N
     uv run python -m host.tools.calcli [--path P] [--rig R] restamp --by NAME
-    uv run python -m host.tools.calcli [--path P] trim-discard --by NAME
     uv run python -m host.tools.calcli [--path P] adopt --by NAME
     uv run python -m host.tools.calcli [--path P] bench [-n 200]
     uv run python -m host.tools.calcli [--path P] [--rig R] show      the identified legs the store's accepted fit gives (the simulated machine's), or CAD
@@ -96,11 +95,6 @@ def cmd_status(st: CalStore, rig: dict | None) -> int:
     if "pending" in doc:
         p = doc["pending"]
         print(f"  pending  {p.get('op')} {p.get('id')} by {p.get('actor')} ({p.get('state')}, round {p.get('round')})")
-    if doc.get("trim_pending"):
-        legs = doc["trim_pending"].get("legs", [])
-        print(
-            f"  trim_pending  zero of legs {legs} is past MAX_ZERO: re-zero from the truth, or `calcli trim-discard --by NAME`"
-        )
     if "last_abort" in doc:
         a = doc["last_abort"]
         print(f"  last_abort  {a.get('id')} at {a.get('at')}: {a.get('why')} (rolled back: {a.get('rolled_back')})")
@@ -158,15 +152,6 @@ def cmd_restamp(st: CalStore, rig: dict | None, by: str) -> int:
     return 0
 
 
-def cmd_trim_discard(st: CalStore, by: str) -> int:
-    if not st.read().get("trim_pending"):
-        print("no trim_pending: nothing to discard")
-        return 0
-    doc = st.update("cal:trim-discard", f"discard trim_pending (by {by})", lambda d: d.pop("trim_pending", None))
-    print(f"discarded trim_pending at rev {doc['rev']}")
-    return 0
-
-
 def cmd_adopt(st: CalStore, by: str) -> int:
     doc, dig = (
         st.read_with_digest()
@@ -201,13 +186,9 @@ def cmd_bench(st: CalStore, n: int) -> int:
         copy = Path(tmp) / st.path.name
         shutil.copy2(st.path, copy)
         scratch = CalStore(copy)
-
-        def mark(d: dict, i: int) -> None:
-            d["trim_pending"] = {"bench": i}
-
         for i in range(n):
             t0 = time.perf_counter()
-            scratch.update("cal:trim-discard", "bench", lambda d, i=i: mark(d, i))
+            scratch.update("host:current", "bench", lambda d, i=i: d.update(current_ma=[1000 + i % 2] * 6))
             times.append((time.perf_counter() - t0) * 1e3)
     times.sort()
     print(f"update() on a copy, {n} writes: p50 {times[n // 2]:.2f} ms  p99 {times[min(n - 1, int(n * 0.99))]:.2f} ms")
@@ -260,7 +241,6 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument(
         "--expect-rev", type=int, required=True, help="the rev `status` showed: refused if the file has moved on since"
     )
-    _by(sub.add_parser("trim-discard"))
     _by(sub.add_parser("adopt"))
     sub.add_parser("bench").add_argument("-n", type=int, default=200)
     sub.add_parser("show")
@@ -283,8 +263,6 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_diff(st, x.a, x.b)
         if x.cmd == "restore":
             return cmd_restore(st, x.rev, x.by, x.reason, x.expect_rev)
-        if x.cmd == "trim-discard":
-            return cmd_trim_discard(st, x.by)
         if x.cmd == "adopt":
             return cmd_adopt(st, x.by)
         return cmd_bench(st, x.n)

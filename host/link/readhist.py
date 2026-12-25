@@ -186,7 +186,7 @@ class ReadFeed:
 
 
 def running_zero(s) -> np.ndarray:
-    """Radians added to the raw reads. A trim reaches the host before the file."""
+    """Radians added to the raw reads: the zero the host runs."""
     cal = s.host.cal
     return np.zeros(len(s.calib.zero_error)) if cal is None else np.asarray(cal, float)
 

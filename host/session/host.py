@@ -320,8 +320,8 @@ class Host:
         try:  # the angles sent, the calibrated zero put back (the plate's model as it is, the ramp's remainder in it) must close on a pose.
             # (rule: docs/pitfalls.md#trim-freeze-rule)
             # How far that pose is from the setpoint is not judged: a trim is a repair (user 11-30: in any mode except while the trim is
-            # frozen (trim_frozen: the daemon's freeze, mirrored here, thawed by the daemon on the next motion), Follow's vision increments
-            # too), and while it ramps the plate is off by what is left of it, at RAMP's speed, coming back (judged, a knocked leg's
+            # frozen (trim_frozen: the daemon's freeze, mirrored here, thawed by the daemon on the next motion)),
+            # and while it ramps the plate is off by what is left of it, at RAMP's speed, coming back (judged, a knocked leg's
             # correction dropped the whole calibration halfway).
             # A held machine sends the same bits tick after tick: ik.forward is a function of its inputs (kin/crank.py), so the bits that
             # closed last time close again and the Newton FK is not run (a 800 Hz tick, ~25 µs of it, in every hold with a trim).

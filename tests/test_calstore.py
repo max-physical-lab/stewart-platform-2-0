@@ -59,8 +59,8 @@ def test_host_save_keeps_every_section_it_does_not_own(tmp_path):
 
 def test_actor_cannot_write_keys_it_does_not_own(tmp_path):
     path, _ = written(tmp_path)
-    with pytest.raises(ValueError, match="host:trim"):
-        store(path).update("host:trim", "x", lambda d: d.__setitem__("current_ma", [500] * 6))
+    with pytest.raises(ValueError, match="host:rezero"):
+        store(path).update("host:rezero", "x", lambda d: d.__setitem__("current_ma", [500] * 6))
     with pytest.raises(ValueError, match="unknown calibration actor"):
         store(path).update("nobody", "x", lambda d: None)
     assert calib.load(path).current_ma == (1000,) * 6
@@ -69,10 +69,10 @@ def test_actor_cannot_write_keys_it_does_not_own(tmp_path):
 def test_guarded_conflict_names_the_writer(tmp_path):
     path, c = written(tmp_path)
     assert c.rev == 1
-    store(path).update("host:trim", "other", lambda d: d.__setitem__("zero", [0.02] * 6))  # rev 2
-    with pytest.raises(Conflict, match="host:trim") as e:
+    store(path).update("host:reconcile", "other", lambda d: d.__setitem__("zero", [0.02] * 6))  # rev 2
+    with pytest.raises(Conflict, match="host:reconcile") as e:
         calib.write_host(replace(c, zero=(0.0,) * 6), ("zero",), "host:rezero", "mine", path)
-    assert (e.value.kind, e.value.have_rev, e.value.want_rev, e.value.by) == ("rev", 2, 1, "host:trim")
+    assert (e.value.kind, e.value.have_rev, e.value.want_rev, e.value.by) == ("rev", 2, 1, "host:reconcile")
     got = calib.write_host(
         replace(c, current_ma=(900,) * 6), ("current_ma",), "host:current", "mine", path
     )  # (current_ma was not touched)
@@ -85,10 +85,10 @@ def test_history_has_one_snapshot_per_rev_and_rev0_adopts_a_legacy_file(tmp_path
     original = path.read_bytes()
     c = calib.load(path)
     assert c.rev == 0
-    calib.write_host(replace(c, zero=(0.05,) * 6), ("zero",), "host:trim", "trim", path)
+    calib.write_host(replace(c, zero=(0.05,) * 6), ("zero",), "host:rezero", "re-zero", path)
     s = store(path)
     h = s.history()
-    assert [(e.rev, e.actor) for e in h] == [(0, "adopt"), (1, "host:trim")]
+    assert [(e.rev, e.actor) for e in h] == [(0, "adopt"), (1, "host:rezero")]
     assert gzip.decompress(h[0].file.read_bytes()) == original and s.snapshot(0) == FELIX
     assert h[1].keys == ("zero",) and h[1].sha256 == calstore.sha(path)
     assert s.diff(0, 1).keys() >= {"zero", "rev", "write", "host_writes"}
@@ -97,7 +97,7 @@ def test_history_has_one_snapshot_per_rev_and_rev0_adopts_a_legacy_file(tmp_path
 def test_restore_writes_a_new_rev(tmp_path):
     path, c = written(tmp_path)
     s = store(path)
-    s.update("host:trim", "t", lambda d: d.__setitem__("zero", [0.02] * 6))
+    s.update("host:rezero", "t", lambda d: d.__setitem__("zero", [0.02] * 6))
     s.update("host:current", "c", lambda d: d.__setitem__("current_ma", [800] * 6))
     assert s.rev() == 3
     doc = s.restore(1, "cal:restore", "back", expect_rev=3)  # rev 3 was read
@@ -189,7 +189,7 @@ def test_a_lock_with_no_room_for_its_tag_keeps_a_second_writer_out(tmp_path, mon
 def test_crash_between_snapshot_and_replace_leaves_old_live_file(tmp_path, monkeypatch):
     path, c = written(tmp_path)
     s = store(path)
-    s.update("host:trim", "t", lambda d: d.__setitem__("zero", [0.02] * 6))
+    s.update("host:rezero", "t", lambda d: d.__setitem__("zero", [0.02] * 6))
     before = path.read_bytes()
 
     real_replace = calstore.os.replace
@@ -201,12 +201,12 @@ def test_crash_between_snapshot_and_replace_leaves_old_live_file(tmp_path, monke
 
     monkeypatch.setattr(calstore.os, "replace", boom)
     with pytest.raises(OSError):
-        s.update("host:trim", "t", lambda d: d.__setitem__("zero", [0.03] * 6))
+        s.update("host:rezero", "t", lambda d: d.__setitem__("zero", [0.03] * 6))
     monkeypatch.undo()
     assert path.read_bytes() == before and not [p for p in tmp_path.iterdir() if p.name.endswith(".tmp")]
     assert list(tmp_path.glob("c.history/000003-*"))  # (the orphan is on disk ...)
     assert [e.rev for e in s.history()] == [1, 2]  # (... and not in the history)
-    s.update("host:trim", "t", lambda d: d.__setitem__("zero", [0.04] * 6))
+    s.update("host:rezero", "t", lambda d: d.__setitem__("zero", [0.04] * 6))
     assert [e.rev for e in s.history()] == [1, 2, 3] and len(
         list(tmp_path.glob("c.history/000003-*"))
     ) == 1  # (the retry replaced it)
@@ -215,32 +215,32 @@ def test_crash_between_snapshot_and_replace_leaves_old_live_file(tmp_path, monke
 def test_foreign_write_detected(tmp_path):
     path, c = written(tmp_path)
     s = store(path)
-    s.update("host:trim", "t", lambda d: d.__setitem__("zero", [0.02] * 6))
-    s.update("host:trim", "t", lambda d: d.__setitem__("zero", [0.03] * 6))
+    s.update("host:rezero", "t", lambda d: d.__setitem__("zero", [0.02] * 6))
+    s.update("host:rezero", "t", lambda d: d.__setitem__("zero", [0.03] * 6))
     path.write_text(json.dumps({**FELIX, "zero": [0.5, 0, 0, 0, 0, 0]}))  # (an old program saving its 7 keys)
     with pytest.raises(ForeignWrite, match="adopt"):
-        s.update("host:trim", "t", lambda d: d.__setitem__("zero", [0.04] * 6))
+        s.update("host:rezero", "t", lambda d: d.__setitem__("zero", [0.04] * 6))
 
 
 def test_write_host_creates_file_when_absent(tmp_path):
     path = tmp_path / "sub" / "c.json"
     c = calmodel.validate(GOOD)
-    got = calib.write_host(c, ("zero",), "host:trim", "first", path)
+    got = calib.write_host(c, ("zero",), "host:rezero", "first", path)
     doc = json.loads(path.read_text())
     assert got.rev == 1 and doc["version"] == 1 and doc["meta"] == {"by": "test"} and all(k in doc for k in HOST_KEYS)
     assert calib.load(path) == c
     with pytest.raises(calmodel.CalibrationError, match="no calibration"):
-        store(tmp_path / "other.json").update("host:trim", "x", lambda d: None)
+        store(tmp_path / "other.json").update("host:rezero", "x", lambda d: None)
 
 
 def test_unloaded_calib_writes_unguarded_but_logged(tmp_path):
     path, c = written(tmp_path)
-    store(path).update("host:trim", "other", lambda d: d.__setitem__("zero", [0.02] * 6))
+    store(path).update("host:rezero", "other", lambda d: d.__setitem__("zero", [0.02] * 6))
     unloaded = calmodel.validate(GOOD)
     assert unloaded.rev is None
-    got = calib.write_host(replace(unloaded, zero=(0.07,) * 6), ("zero",), "host:trim", "from code", path)
+    got = calib.write_host(replace(unloaded, zero=(0.07,) * 6), ("zero",), "host:rezero", "from code", path)
     w = store(path).read()["write"]
-    assert got.rev == 3 and (w["actor"], w["reason"], w["keys"]) == ("host:trim", "from code", ["zero"])
+    assert got.rev == 3 and (w["actor"], w["reason"], w["keys"]) == ("host:rezero", "from code", ["zero"])
 
 
 @pytest.mark.timing  # a latency claim: a held lock is refused at its own timeout, not waited on (a speed; oscar's clock)
@@ -263,13 +263,13 @@ def test_lock_timeout_raises_locked_fast(tmp_path):
         assert holder.stdout is not None and holder.stdout.readline().strip() == "held"  # (another process holds it)
         t = time.monotonic()
         with pytest.raises(Conflict) as e:
-            s.update("host:trim", "t", lambda d: None)
+            s.update("host:rezero", "t", lambda d: None)
         assert (
             e.value.kind == "locked" and time.monotonic() - t < 10 * lock_timeout
         )  # refused after its own timeout, with a 10x margin
     finally:
         holder.communicate()  # (stdin closed: it exits and the lock is free)
-    s.update("host:trim", "t", lambda d: None)  # (and it works again once the lock is free)
+    s.update("host:rezero", "t", lambda d: None)  # (and it works again once the lock is free)
 
 
 def test_an_older_copy_put_back_is_foreign_not_a_rewrite_of_history(tmp_path):
@@ -277,11 +277,11 @@ def test_an_older_copy_put_back_is_foreign_not_a_rewrite_of_history(tmp_path):
     s = store(path)
     old = path.read_bytes()  # rev 1
     for z in (0.02, 0.03):
-        s.update("host:trim", "t", lambda d, z=z: d.__setitem__("zero", [z] * 6))
+        s.update("host:rezero", "t", lambda d, z=z: d.__setitem__("zero", [z] * 6))
     path.write_bytes(old)  # an operator copies the rev-1 backup back
     snaps = sorted(p.name for p in s.history_dir.glob("*.json.gz"))
     with pytest.raises(ForeignWrite) as e:
-        s.update("host:trim", "t", lambda d: d.__setitem__("zero", [0.04] * 6))
+        s.update("host:rezero", "t", lambda d: d.__setitem__("zero", [0.04] * 6))
     assert (
         e.value.kind == "foreign" and sorted(p.name for p in s.history_dir.glob("*.json.gz")) == snaps
     )  # (no snapshot was destroyed)
@@ -289,14 +289,14 @@ def test_an_older_copy_put_back_is_foreign_not_a_rewrite_of_history(tmp_path):
 
 def test_restamp_changes_geom_and_other_actors_cannot(tmp_path):
     path, _ = written(tmp_path)
-    store(path, geom={"v": 1}).update("host:trim", "t", lambda d: d.__setitem__("zero", [0.02] * 6))
+    store(path, geom={"v": 1}).update("host:rezero", "t", lambda d: d.__setitem__("zero", [0.02] * 6))
     assert s_geom(path) == {"v": 1}
     got = store(path, geom={"v": 2}).update("cal:restamp", "re", lambda d: None)
     assert got["geom"] == {"v": 2} and got["write"]["keys"] == ["geom"]
     got = store(path).update("cal:restamp", "re", lambda d: d.__setitem__("geom", {"v": 3}))
     assert got["geom"] == {"v": 3}
     with pytest.raises(ValueError):
-        store(path).update("host:trim", "t", lambda d: d.__setitem__("geom", {"v": 4}))
+        store(path).update("host:rezero", "t", lambda d: d.__setitem__("geom", {"v": 4}))
 
 
 def s_geom(path):

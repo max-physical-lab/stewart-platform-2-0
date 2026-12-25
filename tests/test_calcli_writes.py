@@ -62,9 +62,8 @@ def _hub_holds_the_port(path, pid: int | None = None) -> None:
     )
 
 
-def _with_trim_pending(path) -> None:
-    """Adds a pending trim (rev + 1): trim-discard is a no-op without one, so the write it makes is what a refusal must stop."""
-    CalStore(path).update("host:trim", "a trim waits", lambda d: d.update(trim_pending={"legs": [0]}))
+# a write at rev 1: rev 2 when it lands
+RESTORE = ("restore", "1", "--by", "agent", "--reason", "back", "--expect-rev", "1")
 
 
 def test_restore_refuses_a_rev_the_caller_did_not_read(tmp_path, capsys):
@@ -116,20 +115,18 @@ def test_restore_does_not_reinstate_old_camera_verification(tmp_path, change_tur
 def test_every_calcli_write_is_refused_while_a_hub_holds_the_port(tmp_path, capsys):
     path = tmp_path / "cal.json"
     seed_cal(calmodel.validate(GOOD), path)  # rev 1
-    _with_trim_pending(path)  # rev 2: each verb below has a write to make
     _hub_holds_the_port(path)
     rig = str(paths.ROOT / "web/assets/rig.json")  # the built rig: restamp takes its geometry
     for argv in (
         ["--rig", rig, "restamp", "--by", "agent"],
-        ["restore", "1", "--by", "agent", "--reason", "r", "--expect-rev", "2"],
-        ["trim-discard", "--by", "agent"],
+        RESTORE,
     ):
         assert calcli.main(["--path", str(path), *argv]) == 2, argv
     foreign = {**GOOD, "turns": [0, 1, -2, 0, 0, 4]}  # a program without the store rewrote it (no rev)
     path.write_text(json.dumps(foreign), encoding="utf-8")
     assert calcli.main(["--path", str(path), "adopt", "--by", "agent"]) == 2
     err = capsys.readouterr().err
-    assert err.count("calibration write refused") == 4 and "the serial port is held by host.server real:/dev/x" in err
+    assert err.count("calibration write refused") == 3 and "the serial port is held by host.server real:/dev/x" in err
     assert (
         json.loads(path.read_text(encoding="utf-8")) == foreign
     )  # adopt did not take the foreign file in: the bytes are untouched
@@ -139,10 +136,9 @@ def test_every_calcli_write_is_refused_while_a_hub_holds_the_port(tmp_path, caps
 def test_a_dead_owner_note_does_not_block_a_write(tmp_path):
     path = tmp_path / "cal.json"
     seed_cal(calmodel.validate(GOOD), path)
-    _with_trim_pending(path)
     _hub_holds_the_port(path, pid=2**22 + 7)  # a marker whose hub is gone
-    assert calcli.main(["--path", str(path), "trim-discard", "--by", "agent"]) == 0
-    assert "trim_pending" not in CalStore(path).read()
+    assert calcli.main(["--path", str(path), *RESTORE]) == 0
+    assert CalStore(path).read()["rev"] == 2
 
 
 def test_adopt_takes_in_the_foreign_file_the_operator_reviewed(tmp_path):
@@ -225,11 +221,10 @@ def _calcli_in_another_process(path, *argv, env: dict | None = None) -> subproce
 def test_a_calcli_write_during_the_hubs_session_open_is_refused_and_the_claim_is_released(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     seed_cal(calmodel.validate(GOOD), path)  # rev 1
-    _with_trim_pending(path)  # rev 2: the write the operator tries has something to clear
     seen: dict = {}
 
     def open_refuses(cls, spec, *a, **kw):  # Session.open: the gate has read the calibration, the port is not open yet
-        seen["calcli"] = _calcli_in_another_process(path, "trim-discard", "--by", "agent")
+        seen["calcli"] = _calcli_in_another_process(path, *RESTORE)
         seen["note"] = owner.read()
         raise machsel.MachineRefused("no calibration for this rig")
 
@@ -252,15 +247,12 @@ def test_a_calcli_write_during_the_hubs_session_open_is_refused_and_the_claim_is
     assert seen["note"] is not None and seen["note"]["pid"] == os.getpid()  # the hub's own claim, taken before the open
     assert claims == ["/dev/cu.usbmodem9"]  # claimed once, before the open
     assert owner.read() is None  # the failed open let the port go
-    assert (
-        _calcli_in_another_process(path, "trim-discard", "--by", "agent").returncode == 0
-    )  # the write is allowed again
+    assert _calcli_in_another_process(path, *RESTORE).returncode == 0  # the write is allowed again
 
 
 def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     seed_cal(calmodel.validate(GOOD), path)  # rev 1
-    _with_trim_pending(path)  # rev 2
     fresh = SimpleNamespace(
         log=SimpleNamespace(add=lambda *a, **k: None),
         host=None,
@@ -270,7 +262,7 @@ def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path,
     refused: list = []
 
     def open_then_ready(cls, spec, *a, **kw):  # the first try is refused, the second opens
-        refused.append(_calcli_in_another_process(path, "trim-discard", "--by", "agent").returncode)
+        refused.append(_calcli_in_another_process(path, *RESTORE).returncode)
         if len(refused) == 1:
             raise machsel.MachineRefused("the G474 is not ready")
         return fresh
@@ -442,14 +434,11 @@ def test_a_job_the_hub_started_may_write_and_nothing_else_may(tmp_path):
     """SP2_CAL_HUB is the hub's pid (caljobs.Job.start): a job it started writes; another value (not the note's pid) is refused."""
     path = tmp_path / "cal.json"
     seed_cal(calmodel.validate(GOOD), path)  # rev 1
-    _with_trim_pending(path)  # rev 2
     _hub_holds_the_port(path)  # the note's pid is the parent process
-    assert (
-        _calcli_in_another_process(path, "trim-discard", "--by", "job", env={"SP2_CAL_HUB": "1"}).returncode == 2
-    )  # not the hub
-    job = _calcli_in_another_process(path, "trim-discard", "--by", "job", env={"SP2_CAL_HUB": str(os.getppid())})
+    assert _calcli_in_another_process(path, *RESTORE, env={"SP2_CAL_HUB": "1"}).returncode == 2  # not the hub
+    job = _calcli_in_another_process(path, *RESTORE, env={"SP2_CAL_HUB": str(os.getppid())})
     assert job.returncode == 0, job.stderr
-    assert "trim_pending" not in CalStore(path).read() and CalStore(path).rev() == 3
+    assert CalStore(path).rev() == 2
 
 
 def test_only_the_file_the_hub_marks_is_guarded(tmp_path):
@@ -461,7 +450,7 @@ def test_only_the_file_the_hub_marks_is_guarded(tmp_path):
     assert calcli.main(["--path", str(path), "bench", "-n", "3"]) == 0
     other = tmp_path / "sim" / "calibration.json"
     seed_cal(calmodel.validate(GOOD), other)  # rev 1
-    CalStore(other).update("host:trim", "the sim's own", lambda d: d.update(trim_pending={"legs": [0]}))
+    CalStore(other).update("host:rezero", "the sim's own", lambda d: d.update(turns=[0, 1, -2, 0, 0, 4]))
     assert CalStore(other).rev() == 2
     assert CalStore(path).rev() == 1  # the hub's file was not touched
 
@@ -483,16 +472,14 @@ def test_the_guard_does_not_depend_on_the_writers_environment(tmp_path):
     is refused there, and a different file with no marker passes."""
     path = tmp_path / "cal.json"
     seed_cal(calmodel.validate(GOOD), path)  # rev 1
-    _with_trim_pending(path)  # rev 2
     token = CalStore(path).claim_serial("/dev/x", "host.server real:/dev/x")  # the hub: its marker names this process
     other = tmp_path / "sim" / "calibration.json"
     seed_cal(calmodel.validate(GOOD), other)  # rev 1
-    _with_trim_pending(other)  # rev 2
     bare = {k: v for k, v in os.environ.items() if k not in ("SP2_STATE_DIR", "SP2_CALIBRATION")}
 
-    def calcli_trim(p) -> subprocess.CompletedProcess:
+    def calcli_restore(p) -> subprocess.CompletedProcess:
         return subprocess.run(
-            [sys.executable, "-m", "host.tools.calcli", "--path", str(p), "trim-discard", "--by", "agent"],
+            [sys.executable, "-m", "host.tools.calcli", "--path", str(p), *RESTORE],
             cwd=paths.ROOT,
             capture_output=True,
             text=True,
@@ -501,11 +488,10 @@ def test_the_guard_does_not_depend_on_the_writers_environment(tmp_path):
         )
 
     try:
-        refused = calcli_trim(path)
+        refused = calcli_restore(path)
         assert refused.returncode == 2 and "held by host.server real:/dev/x" in refused.stderr
-        assert "trim_pending" in CalStore(path).read() and CalStore(path).rev() == 2  # nothing landed on the hub's file
-        assert calcli_trim(other).returncode == 0
-        assert "trim_pending" not in CalStore(other).read()
+        assert CalStore(path).rev() == 1  # nothing landed on the hub's file
+        assert calcli_restore(other).returncode == 0 and CalStore(other).rev() == 2
     finally:
         CalStore(path).release_serial(token)
 

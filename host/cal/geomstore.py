@@ -7,7 +7,7 @@ starting values a fit or a design reads from the store. Pure.
     mech          legs [66] (kin/mech.py NAMES per leg, mm and rad, each crank's zero in its leg's z), names, lash [6] (each drive's
                   backlash, rad: kin/lash.py; absent: none), lash_band (kin/lash.py BAND it was fitted with)
     geomfit       how they were made: recs, stills, the held-out scorecard (the retired fit's budget), px rms, `accepted`,
-                  rig_sha, code, at; a consumer (Follow, the skip watch, the host's IK) reads sense/mech only when accepted
+                  rig_sha, code, at; a consumer (the skip watch, the host's IK) reads sense/mech only when accepted
 
 Where there is no sense.board yet, the start is the store's `lens` (the hand-held calibration) and the board model the vision fit wrote
 (board.model: cam, board, target); the map and the legs start at zero (CAD)."""
