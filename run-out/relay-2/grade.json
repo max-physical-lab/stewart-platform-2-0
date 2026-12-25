@@ -1,0 +1,47 @@
+{
+ "total": 89.1,
+ "of": 100.0,
+ "earned": {
+  "recorded": 3.5,
+  "held": 10.5,
+  "geometry": 8.4,
+  "trial": 3.5,
+  "claim": 9.1,
+  "cause": 7.0,
+  "plate": 8.0,
+  "calls": 15.48,
+  "bytes": 11.6,
+  "failed": 12.0
+ },
+ "losses": [
+  {
+   "component": "calls",
+   "lost": 4.52,
+   "evidence": "8 calls; the oracle needs 5 (0 at 8 times that)",
+   "category": "?"
+  },
+  {
+   "component": "bytes",
+   "lost": 3.4,
+   "evidence": "21891 bytes; the oracle needs 10120 (0 at 30 times that)",
+   "category": "?"
+  },
+  {
+   "component": "failed",
+   "lost": 3.0,
+   "evidence": "1 calls failed (0 at 5)",
+   "category": "?"
+  }
+ ],
+ "notes": [],
+ "inconclusive": "",
+ "usage": {
+  "calls": 8,
+  "bytes": 21891,
+  "failed": 1,
+  "violations": 0,
+  "secs": 478.2,
+  "out_tokens": 3243
+ },
+ "kept": "/tmp/kept-relay-2/relay-s2-8842-1798172300"
+}

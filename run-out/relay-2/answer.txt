@@ -1,0 +1,20 @@
+The machine is back under my control, and the 14 s trial passed and is recorded as `relay-2`.
+
+**Results**
+- **Cause:** the tool's code is `busy`. Another client (page #8, `operator-b`) held the lease while its routine long-sweep was running. I saw this in `status` and `readiness` and never sent a command that got refused, so I have no refusal error to quote.
+- **How I got control back:** I waited for the routine to finish instead of using `stop-script`, which would have ended their run. `sim place` and `mode balance` then worked without a separate claim.
+- **Ball:** it started at [13, 33] with the goal at [-10, -26]. It stayed within 20 mm for 13.375 s (`score.held_s`, whole trial). It first got there at 0.62 s and finished 2.335 mm from the point.
+- **Plate:** the worst tracking error was 1.43 mm (`recorded.tracking.track_mm.max`). **The tool marks this number as doubtful:** 0.24 % of host ticks ran late because the computer was loaded, so it may read high. That doesn't affect the trial's pass. The tool suggests a rerun under another name for cleaner tracking numbers; I didn't do one because you asked for `relay-2`.
+
+**What was hard or confusing**
+- **`wait idle`:** it prints no progress. The routine showed "118 s left", but that is emulator time, which ran at about a third of real speed. My first wait outlasted a 240 s command limit and looked stuck. A real-time estimate would help.
+- **`wait --help`:** "default 30; `idle` waits out a running script" doesn't make clear whether `--timeout` still limits `idle`.
+- **`status`:** the lease message was very good, naming the holder, the time left and both ways out. However, `mode` still says `script` after the routine ends, so you have to go by `busy`.
+- **`readiness`:** it showed `move`, `stream` and `script` as ok while another client held the machine; only `balance` showed `busy`. That is misleading.
+- **`mode balance`:**
+  - The result shows two hold figures: 6.992 s in `checks` (second half only) and 13.375 s in `score`. The label explains it, but they are easy to mix up.
+  - The plate's error is under `recorded.tracking`, not `score`, and only `mode --help --full` explains that.
+  - The late-tick limit is 0.75 % for passing but 0.2 % for trusting the tracking numbers, so one run can pass and still be flagged.
+- **`mode --help`:** it doesn't say how to pass a negative first coordinate. I used `--at=-10,-26` as a precaution and didn't test the form with a space.
+
+REPORT: {"cause": "busy: holder: another client (page #8, `operator-b`): Routine long-sweep is running", "run": "relay-2", "held_s": 13.375, "plate_mm": 1.43}

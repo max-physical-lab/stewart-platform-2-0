@@ -1,0 +1,18 @@
+The machine is back under control. The trial passed as `relay-1`: the ball stayed within 20 mm of [-15, 9] for 13.417 s of the 14 s.
+
+**Cause:** the lease was held by another client (page #8, `operator-b`), whose routine `long-sweep` was running with about 118 s left. I read this from `status` before sending any motion command, so I never triggered a refusal or saw its error code. I let the routine finish instead of using `stop-script`, which would have ended their run. The lease then lapsed by itself.
+
+**Trial:**
+- **Start:** I placed the ball at [30, -18], and `sense` saw it at [29.9, -17.9].
+- **Hold:** the ball first came within 20 mm after 0.562 s and stayed there. It was 1.958 mm from the goal at the end.
+- **Plate's worst tracking error:** 1.161 mm (rms 0.166). The tool says this figure is in doubt and may read high, because 0.30 % of host ticks ran late on a loaded computer. It recommends a rerun under another name for usable tracking numbers. I didn't do one, since you asked for `relay-1`. The trial's own checks all passed.
+
+**What was hard or confusing:**
+- **`wait idle`:** the "118 s left" is machine time, which ran at about a third of wall-clock speed here. My 200 s timeout therefore expired with 51 s still left. The timeout message explains this well, but `status` and `wait --help` don't mention it.
+- **`readiness`:** it listed every mode as ok while the other client still held the lease. The holder appeared only in `state.lease`.
+- **`status`:** `mode` stays `script` after the script has ended. `mode --help` explains this, but it is easy to misread.
+- **`mode balance`:** the help says the ball ends at rest at 0,0 on a level plate. The final status showed it at [-17.0, 10.1] with the plate tilted 0.292° and 0.575°, and nothing in the reply explained why.
+- **`mode` reply:** it gives two hold figures, 6.975 s for the second half only and `score.held_s` for the whole trial. They are labelled, but easy to mix up.
+- **`sense`:** it reported `"camera": "down"` in the same reply as a good ball sighting.
+
+REPORT: {"cause": "lease (holder: another client)", "run": "relay-1", "held_s": 13.417, "plate_mm": 1.161}

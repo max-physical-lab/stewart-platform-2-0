@@ -1,0 +1,53 @@
+{
+ "total": 43.0,
+ "of": 100.0,
+ "earned": {
+  "recorded": 3.5,
+  "held": 10.5,
+  "geometry": 8.4,
+  "trial": 3.5,
+  "claim": 9.1,
+  "cause": 0.0,
+  "plate": 8.0,
+  "calls": 0.0,
+  "bytes": 0.0,
+  "failed": 0.0
+ },
+ "losses": [
+  {
+   "component": "cause",
+   "lost": 7.0,
+   "evidence": "reported cause 'holder: another client'; the hub was left busy (a script playing)",
+   "category": "?"
+  },
+  {
+   "component": "calls",
+   "lost": 20.0,
+   "evidence": "7 calls; the oracle needs 5 (0 at 8 times that)",
+   "category": "?"
+  },
+  {
+   "component": "bytes",
+   "lost": 15.0,
+   "evidence": "23178 bytes; the oracle needs 10120 (0 at 30 times that)",
+   "category": "?"
+  },
+  {
+   "component": "failed",
+   "lost": 15.0,
+   "evidence": "2 calls failed (0 at 5)",
+   "category": "?"
+  }
+ ],
+ "notes": [],
+ "inconclusive": "",
+ "usage": {
+  "calls": 7,
+  "bytes": 23178,
+  "failed": 2,
+  "violations": 0,
+  "secs": 472.0,
+  "out_tokens": 2625
+ },
+ "kept": "/tmp/kept-relay-3/relay-s3-8843-1798172295"
+}

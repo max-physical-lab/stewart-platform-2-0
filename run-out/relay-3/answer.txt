@@ -1,0 +1,18 @@
+The machine is back under control, and the ball trial passed, recorded as `relay-3`.
+
+**Results**
+- **Cause:** another client held the lease ("holder: another client", page #8, `operator-b`) while running Routine long-sweep. There was no fault and the drives were on. I read this from `status` and never sent a command that got refused.
+- **How it was freed:** I let the 120 s routine finish instead of using `stop-script`, which would have ended their run. The lease then lapsed and my commands went through.
+- **Ball:** it stayed within 20 mm of [12, -15] for 13.4 s of the 14 s trial (`score.held_s`). It got there after 0.594 s and ended 2.092 mm from the point.
+- **Plate:** its worst tracking error was 1.262 mm (`track_mm.max`). The tool marks this figure as in doubt and possibly too high, because 0.23 % of the host's ticks ran late against a 0.2 % limit. It suggests a rerun under another name. I didn't do one, since you asked for `relay-3`.
+
+**What was hard or confusing**
+- **`status`:** nothing was missing. It named the holder, what was running, the time left and both ways out.
+- **`wait idle`:** the time left is in machine time, which ran at well under half of wall time here. My guess of 150 s timed out. The error then suggested a workable timeout, but `status` and `wait --help` don't mention the slowdown.
+- **`mode balance`, after the trial:** the help says the ball is brought to 0,0 and left on a level plate. Afterwards `status` showed the ball at rest at about [13.4, -16.7], with the plate still tilted (roll -0.473, pitch -0.418). The reply didn't explain this.
+- **`mode balance`, late ticks:** two limits apply to them. The trial check passed (0.2257 against 0.75 %), but the tracking numbers failed a stricter 0.2 % limit. The `counts` text explaining this is long and hard to parse.
+- **`mode balance`, two hold figures:** the checks list 6.992 s (second half only) beside `held_s` 13.4 s. The label does say which one to report.
+- **`sense`:** it reported `"camera": "down"` while also returning a good ball sighting, with no explanation.
+- **`sim --help`:** `place` shows only `[k=v …]`; the `xy=X,Y` form is in `verbs`, `mode --help` and `sim place --help`.
+
+REPORT: {"cause": "holder: another client", "run": "relay-3", "held_s": 13.4, "plate_mm": 1.262}
