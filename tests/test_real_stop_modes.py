@@ -15,7 +15,7 @@ from host.rules import streambudget
 from host.session import streamverb
 from host.session.host import Hold
 from tests.test_real_stop_epoch import GO, admit_and_serve, balance_fakes, make_live, stop_and_wait
-from host.served.realmodes import Plan, Request
+from host.served.realmodes import Request
 
 BALANCE = {"type": "mode", "mode": "balance", "secs": 1.0}
 STREAM = {"type": "stream", "target": [0.0] * 6}
@@ -29,7 +29,7 @@ def _setup(monkeypatch, which):
         monkeypatch.setattr(
             realmodes,
             "plan",
-            lambda snap, msg: Plan(Request("balance", 1.0, 0.25, None, "home"), "S1", 0.25),
+            lambda snap, msg: Request("balance", 1.0, 0.25, None, "home"),
         )
         live.spec = SimpleNamespace(kind="emu")
         msg = BALANCE

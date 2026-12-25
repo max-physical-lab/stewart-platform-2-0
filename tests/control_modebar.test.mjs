@@ -14,7 +14,7 @@ const { modeSwitch } = await import('../web/control/modeswitch.js');
 const HELLO = { modes: [{ name: 'idle', label: 'Idle', group: 'Manual', summary: 'the host holds where it is' },
   { name: 'move', label: 'Move', group: 'Manual', summary: 'set a target, then Go' },
   { name: 'balance', label: 'Balance', group: 'Auto', summary: 'the host keeps a ball on the plate' }] };
-const MISS = [{ code: 'stage_max', why: 'not on the real machine yet', hint: null }, { code: 'camera', why: 'no camera', hint: null }];
+const MISS = [{ code: 'camera', why: 'this hub has no camera', hint: null }, { code: 'planner', why: 'not warm', hint: null }];
 const READY = { rev: 1, modes: { idle: { ok: true, missing: [] }, move: { ok: true, missing: [] }, balance: { ok: false, missing: MISS } } };
 const bar = () => modeSwitch({ modes: modeList(HELLO), onMode() {} });
 const pills = (b) => b.root.querySelectorAll('button').filter((p) => p.hasAttribute('data-mode'));
@@ -30,7 +30,7 @@ test('modeList: the host\'s modes, in its order, as the bar takes them', () => {
 
 test('gate: ok, or the missing words joined; a mode the document lacks may not run', () => {
   assert.deepEqual(gate(READY, 'move'), { ok: true, missing: [], why: null });
-  assert.equal(gate(READY, 'balance').why, 'Turned off on this machine');
+  assert.equal(gate(READY, 'balance').why, 'Camera offline');
   assert.equal(gate(READY, 'nosuch').ok, false);
   const cold = { modes: { move: { ok: false, missing: [{ code: 'power' }] } } };
   assert.equal(gate(cold, 'move', 'off').why, 'Enable first');
@@ -45,7 +45,7 @@ test('a mode not ready is disabled with the host\'s words; the gate\'s reason co
   const byReadiness = (readiness, row = null) => (key) => row ?? gate(readiness, key.slice('mode:'.length)).why;
   lockModes(b, byReadiness(READY));
   assert.deepEqual([locked(idle), locked(move), locked(balance)], [false, false, true]);
-  assert.equal(balance.title, 'Turned off on this machine');
+  assert.equal(balance.title, 'Camera offline');
   assert.equal(move.title, 'manual: set a target, then Go');
   lockModes(b, byReadiness(READY, 'Paused: Resume first'));
   assert.ok([idle, move, balance].every((p) => locked(p) && p.title === 'Paused: Resume first'));

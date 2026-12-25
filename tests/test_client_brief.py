@@ -162,8 +162,8 @@ def test_a_move_and_a_readiness_lose_what_no_next_step_needs():
     }
     assert _said(move)["result"] == {"T": 0.2244, "outcome": "done"}
     assert _said({**move, "dry": True})["result"]["binding"] == {"kind": "accel"}
-    mode = {"ok": False, "stage": None, "scale": None, "missing": [{"code": "power", "why": "off", "hint": None}]}
-    ready = _said({"modes": {"move": mode, "idle": {"ok": True, "stage": None, "missing": []}}})["result"]["modes"]
+    mode = {"ok": False, "tiltCapDeg": None, "missing": [{"code": "power", "why": "off", "hint": None}]}
+    ready = _said({"modes": {"move": mode, "idle": {"ok": True, "tiltCapDeg": None, "missing": []}}})["result"]["modes"]
     assert ready == {"move": {"ok": False, "missing": [{"code": "power", "why": "off"}]}, "idle": {"ok": True}}
 
 

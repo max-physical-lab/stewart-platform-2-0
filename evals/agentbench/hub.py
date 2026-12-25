@@ -89,7 +89,7 @@ class Hub(HubAt):
         super().__init__(f"emu:{port}")
         self.state_dir = Path(tempfile.mkdtemp(prefix="sp2bench."))
         self.keep = keep
-        flags = f"--booted --stage-max S2 --camera emu --scale {scale:g} --log {self.state_dir}/link.jsonl".split()
+        flags = f"--booted --camera emu --scale {scale:g} --log {self.state_dir}/link.jsonl".split()
         self.argv = [*"uv run python -m evals.agentbench.hub".split(), *flags, *extra, str(port), "127.0.0.1"]
         self.proc: subprocess.Popen[str] | None = None
 

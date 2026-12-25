@@ -25,9 +25,7 @@ def _live(emitted: list, since=None) -> Any:
     )
     live: Any = real_live(None, emitted.append)
     live.session = session_stub(host=host, runner=runner, mode="trial")
-    live.trials.trial = SimpleNamespace(
-        over=lambda t: False, stage="S1", mode="balance", record=None, ctl="", asked=None
-    )
+    live.trials.trial = SimpleNamespace(over=lambda t: False, mode="balance", record=None, ctl="", asked=None)
     live.trials.meter, live.trials.mark = None, 0
     live.recs.recording, live.started_by = None, None
     live.spec = SimpleNamespace(kind="real")
@@ -67,7 +65,7 @@ def test_a_finish_still_running_at_the_shutdown_is_joined_within_the_bound(monke
 def test_the_ball_size_seen_is_there_for_the_next_trial(monkeypatch, tmp_path):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     assert seenball.load("real") is None
-    tr = SimpleNamespace(stage="S1", mode="balance", record=None, ctl="", asked=None)
+    tr = SimpleNamespace(mode="balance", record=None, ctl="", asked=None)
     realmodes.finish_trial(_live([]), tr, None, "stopped", "real", 0.0, 42.4)
     assert seenball.load("real") == 42.4 and seenball.load("emu") is None  # (the emulator's ball is not the machine's)
 
@@ -79,7 +77,7 @@ def test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate():
     live.session.host.mode = mode
     live.session.ready = lambda: [SimpleNamespace(home=np.zeros(6), rig={"camera": {"fps": 90}})]
     req = realmodes.Request("balance", 10.0, 1.0, None, "home", test=program("G4", 2))
-    realmodes.install_trial(live, "page", realmodes.Plan(req, "S2", 1.0), None)
+    realmodes.install_trial(live, "page", req, None)
     assert mode.play is not None
     mode.play.start(12.5)
     assert live.trials.meter.fps == 90.0 and mode.on_sight == live.trials.meter.see
@@ -87,7 +85,7 @@ def test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate():
 
 def test_a_ball_tests_verdict_is_the_trials():
     p = program("G4", 2)
-    tr = Trial("balance", "S2", 1.0, 10.0, START_S, "t", test=p, asked="cli-8").begin(12.5)
+    tr = Trial("balance", 1.0, 10.0, START_S, "t", test=p, asked="cli-8").begin(12.5)
     mt = Meter(tr, np.zeros(6), 12.0)
     for t in np.arange(0.0, p.secs, 0.02):
         mt.see(12.5 + t, (125.0 if t > 8.0 else 0.0, 0.0))
