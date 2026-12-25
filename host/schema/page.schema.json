@@ -1483,7 +1483,7 @@
           "const": "readiness"
         },
         "zero": {
-          "description": "where the encoders' zero came from (host/session/modegate.py zero_fact): the calibration store's rev it was written at, the writer (host_writes: host:rezero, host:trim, ...) and when; null: no host writer has written it",
+          "description": "where the encoders' zero came from (host/session/modegate.py zero_fact): the calibration store's rev it was written at, the writer (host_writes: host:rezero, ...) and when; null: no host writer has written it",
           "type": [
             "object",
             "null"

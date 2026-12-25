@@ -44,7 +44,7 @@ def test_a_writer_with_no_rig_drops_the_stamp(tmp_path):
     )
     assert CalStore(path).read()["geom"] == GEOM_A
     calib.write_host(
-        replace(calib.load(path), zero=(0.0,) * 6), ("zero",), "host:trim", "no rig", path
+        replace(calib.load(path), zero=(0.0,) * 6), ("zero",), "host:rezero", "no rig", path
     )  # (the stamp would now lie)
     doc = CalStore(path).read()
     assert "geom" not in doc and doc["zero"] == [0.0] * 6
