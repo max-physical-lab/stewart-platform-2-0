@@ -9,8 +9,8 @@ from typing import Any, cast
 import pytest
 
 from control.balltests import REST_MM
-from control.estimator import BallKF
 from host import client as hc
+from host.session import modes
 from host.session.host import Hold
 from host.session.modes import Balance
 
@@ -29,9 +29,8 @@ def _here(monkeypatch, tmp_path):
 
 @pytest.fixture
 def restless(monkeypatch):
-    """A ball that never comes to rest, to the law: the ending lasts its whole END_S, so what comes in it comes in it."""
-    state = BallKF.state
-    monkeypatch.setattr(BallKF, "state", lambda self: {**state(self), "lies": False, "holds": True})
+    """No ball is slow enough to lie still: the ending lasts its whole END_S, so what comes in it comes in it."""
+    monkeypatch.setattr(modes, "SETTLE_V", -1.0)
 
 
 @contextlib.asynccontextmanager
@@ -111,7 +110,7 @@ def test_a_page_that_leaves_in_the_ending_does_not_undo_a_finished_trial():
             await until(lambda: mode.ending, 200)
             await off_loop(a.close)
             told = await verdict(live, b)
-            assert told["ended"] == "done", told
+            assert told["ended"] == "still rolling", told
 
     run(go(), 500)
 

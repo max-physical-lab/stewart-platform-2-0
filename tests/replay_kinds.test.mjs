@@ -61,7 +61,7 @@ test('a real machine is called real: its board\'s serial stays in the file', () 
 
 test('how a run ended, from the host\'s own words: a fault is never told as a run that stopped early', () => {
   const said = {
-    done: 'Finished', stopped: 'Stopped', limit: null, ended: null, off: null,
+    done: 'Finished', 'still rolling': 'Finished, ball still rolling', stopped: 'Stopped', limit: null, ended: null, off: null,
     'because the machine left `on`: fault': 'Fault', 'because the machine left `on`: stopped': 'Stopped',
     'guard trip: leg 2 current': 'Fault', 'the G474 holds after a host silence (hold 3): the motion is abandoned, and a new motion ends the hold': 'Fault',
     'the camera stopped: camd closed the socket': 'Fault',
