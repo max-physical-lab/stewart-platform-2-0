@@ -10,12 +10,14 @@ from hwc.serve.access import ALLOW
 
 from host.base.refused import HOLD_ENDED, HOST_STALLED, PASSING, SETPOINT_MOVED, START_UNDER_WAY, Reason, Refused
 from host.cal import calhist, zerogate
+from host.rtclient.conn import RtRpcRefused
 from host.safety import certify
 from host.served import jobs, realhold, realpark
 from host.served.realmove import Go
 from host.session import holding, leasing
 from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
+from tests.machinestub import Answer
 from tests.test_move_jobs import flushed, mover, refused_move, status_of
 
 RELEASE = {"type": "power", "action": "release"}
@@ -183,7 +185,7 @@ def test_an_idle_park_under_a_hold_that_came_and_was_let_go_is_tried_again_not_p
 def test_a_drive_gate_that_closes_while_the_intent_is_saved_refuses_the_move(monkeypatch, tmp_path):
     shut: list[str] = []
     live, told = _hub(monkeypatch, tmp_path, lambda live: shut.append("the zeros are doubted"))
-    monkeypatch.setattr("host.served.reallive.zerogate.drive_gate", lambda *a, **k: shut[0] if shut else None)
+    monkeypatch.setattr("host.served.realstart.zerogate.drive_gate", lambda *a, **k: shut[0] if shut else None)
     held = live.session.host.mode
     refused = refused_move(live, told)
     assert live.session.host.mode is held and "the zeros are doubted" in refused["message"]
@@ -250,13 +252,19 @@ def test_a_move_asked_while_one_runs_is_refused_with_no_job_and_the_first_ones_r
     assert status_of(live.jobs, first.job) == "running"
 
 
-def test_an_error_after_the_install_leaves_the_job_running_with_its_go(monkeypatch, tmp_path):
-    """`_install`: the Go is the host's, so its job is not refused; the watchdog ends it when the Go leaves the host."""
-    live, _ = _hub(monkeypatch, tmp_path)
-    monkeypatch.setattr(live.session.machine, "motion_hold", _raises("unreadable"), raising=False)
-    assert "unreadable" in str(_sent(live))
-    go = live.session.host.mode
-    assert isinstance(go, Go) and go.job is not None and status_of(live.jobs, go.job) == "running"
+@pytest.mark.parametrize(
+    ("refused_at", "status", "outcome"),
+    [("load_trajectory", "not_sent", None), ("start_trajectory", "ended", "dropped")],
+)
+def test_a_move_the_daemon_refuses_is_told_to_its_page_with_its_job_and_no_job_is_left_running(
+    monkeypatch, tmp_path, refused_at, status, outcome
+):
+    live, told = _hub(monkeypatch, tmp_path)
+    live.session.runner.machine.client.answers[refused_at] = [Answer(RtRpcRefused("the pose is lost"))]
+    refused = refused_move(live, told)
+    assert "the pose is lost" in refused["message"] and isinstance(live.session.host.mode, Hold)
+    record = live.jobs.record(refused["job"])
+    assert (record["status"], record.get("outcome")) == (status, outcome)
 
 
 def _park_refused(live) -> ValueError:

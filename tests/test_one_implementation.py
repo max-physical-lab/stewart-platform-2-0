@@ -30,45 +30,29 @@ PKGS = (
     "mech",
     "tools",
 )
-CALLED = ("drive", "start_run")  # the attribute calls `_calls` may ask about
+CALLED = ("drive", "install", "start_run")  # the attribute calls `_calls` may ask about
 
 
 def _callee(f: ast.expr) -> str | None:
     return f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else None
 
 
-def _mode_values(tree: ast.Module) -> list[str | None]:
-    """What the file assigns to a host's `mode` (`host.mode`, `s.host.mode`, `h.mode`; the Host's own `self.mode` is not one): the callee of
-    each value that is a call, else None."""
-    out: list[str | None] = []
-    for n in (x for x in ast.walk(tree) if isinstance(x, ast.Assign)):
-        for t in n.targets:
-            pairs = (
-                list(
-                    zip(
-                        t.elts,
-                        n.value.elts if isinstance(n.value, ast.Tuple) else [n.value] * len(t.elts),
-                        strict=False,
-                    )
-                )  # (a starred target takes several)
-                if isinstance(t, ast.Tuple)
-                else [(t, n.value)]
-            )
-            out += [
-                _callee(value.func) if isinstance(value, ast.Call) else None
-                for target, value in pairs
-                if isinstance(target, ast.Attribute)
-                and target.attr == "mode"
-                and _callee(target.value) in ("host", "h")
-            ]
-    return out
+def _writes_a_mode(tree: ast.Module) -> bool:
+    """Whether the file assigns to a host's `mode` (`host.mode`, `s.host.mode`, `h.mode`; the Host's own `self.mode` is not one)."""
+    return any(
+        isinstance(n, ast.Attribute)
+        and isinstance(n.ctx, ast.Store)
+        and n.attr == "mode"
+        and _callee(n.value) in ("host", "h")
+        for n in ast.walk(tree)
+    )
 
 
 def _file_facts(rel: str, tree: ast.Module) -> dict[str, Any]:
     """Everything the rules below ask of one production file, from its text alone (tests/scanfacts.py caches it by the file's content)."""
     return {
         "power": any(isinstance(n, ast.FunctionDef) and n.name == "power" for n in tree.body),
-        "modes": _mode_values(tree),
+        "modes": _writes_a_mode(tree),
         "calls": sorted(
             {
                 n.func.attr
@@ -82,9 +66,9 @@ def _file_facts(rel: str, tree: ast.Module) -> dict[str, Any]:
 RULE_DATA = (  # what only the rules read: an edit to these keeps the cached facts
     "SELECTED_BY",
     "PKGS",
-    "MOTION_INSTALLS",
+    "SERVED",
+    "STARTS",
     "DRIVERS",
-    "STOPS",
     "SIMULATED",
 )
 
@@ -104,23 +88,15 @@ def test_one_power_handler():
 
 
 # Pose control enters three ways only (CLAUDE.md 鐵律 10): real time (stream, balance), move (move, park), script (a compiled trajectory).
-# A new way to move the machine is a new verb of one of the three, installed here; never a script or a job writing the host's mode itself.
-MOTION_INSTALLS = {
-    "host/served/reallive.py": "Live.drive: stream, move, park, script",
-    "host/served/realmodes.py": "the balance trial",
-}
+# A new way to move the machine is a new verb of one of the three, started here; never a script or a job writing the host's mode itself.
+SERVED = {"host/served/orders.py"}  # what tells the daemon, and the host's mode with it (Orders)
+STARTS = {"host/served/realstart.py"}  # RealLive.drive: the checks every start passes
 DRIVERS = {
     "host/session/streamverb.py",
     "host/served/realmove.py",
+    "host/served/realmodes.py",
     "host/served/realscripts.py",
-}  # the callers of Live.drive: the three kinds
-STOPS = {
-    "host/served/realhold.py",
-    "host/served/rtrun.py",  # _abandon (#1199, #1416): a refused MOTION or trajectory installs Hold(measured, "idle") only, as realrun._board_hold
-    "host/served/realsensor.py",  # poll_sensor (A2): a camera fault installs stop_mode only
-    "host/served/realsession.py",
-    "host/served/realwall.py",
-}  # a Hold or a brake only
+}  # the callers of RealLive.drive: the three kinds
 SIMULATED = {
     "evals/validate.py",
     "host/session/simulate.py",
@@ -132,20 +108,15 @@ SIMULATED = {
 }
 
 
-def _mode_installs() -> dict[str, list[str | None]]:
-    """file -> what it assigns to a host's `mode` (`_mode_values`)."""
-    return {rel: facts["modes"] for rel, facts in _facts().items() if facts["modes"]}
-
-
 def _calls(attr: str) -> set[str]:
     assert attr in CALLED, f"{attr!r}: add it to CALLED (each is a fact of every file)"
     return {rel for rel, facts in _facts().items() if attr in facts["calls"]}
 
 
 def test_pose_control_enters_only_by_stream_balance_move_and_script():
-    found = _mode_installs()
-    assert set(found) == set(MOTION_INSTALLS) | STOPS | SIMULATED, sorted(found)
-    for rel in STOPS:
-        assert set(found[rel]) <= {"Hold", "stop_mode"}, f"{rel}: a stop installs a motion"
+    writers = {rel for rel, facts in _facts().items() if facts["modes"]}
+    assert writers == SERVED | SIMULATED, sorted(writers)
+    starts = {rel for rel in _calls("install") if rel.startswith("host/served/")}
+    assert starts == STARTS, sorted(starts)
     assert _calls("drive") == DRIVERS, sorted(_calls("drive"))
     assert _calls("start_run") == set(), sorted(_calls("start_run"))
