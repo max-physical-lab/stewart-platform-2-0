@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.warning
+: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+seed 0 rand:0 goal [6, -28] ok=True tilt 0.20 deg | +0.0s 1mm 2.2mm/s | +1.2s 1mm 2.1mm/s | +2.3s 1mm 0.4mm/s | +3.5s 1mm 2.1mm/s | +4.6s 1mm 2.2mm/s | +5.8s 1mm 2.6mm/s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+seed 1 rand:1 goal [-12, -8] ok=True tilt 1.07 deg | +0.0s 22mm 0.7mm/s | +0.6s 22mm 0.4mm/s | +1.2s 22mm 0.2mm/s | +1.8s 22mm 0.7mm/s | +2.4s 22mm 0.9mm/s | +3.0s 22mm 0.8mm/s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+seed 2 rand:2 goal [-20, 17] ok=True tilt 0.54 deg | +0.0s 41mm 52.0mm/s | +0.8s 90mm 69.9mm/s | +1.4s 133mm 82.6mm/s | +1.7s 196mm 1917.4mm/s | +3.0s no ball {'ago_s': 1.22, 'at': [170.0, -119.7, -51.5], 'why': 'left the plate and reached the table'} | +4.8s no ball {'ago_s': 3.024, 'at': [170.0, -119.7, -51.5], 'why': 'left the plate and reached the table'}
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+seed 3 rand:3 goal [3, -13] ok=True tilt 0.51 deg | +0.0s 13mm 0.0mm/s | +1.5s 13mm 0.0mm/s | +3.4s 13mm 0.0mm/s | +5.3s 13mm 0.0mm/s | +7.3s 13mm 0.0mm/s | +9.2s 13mm 0.0mm/s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+seed 4 rand:4 goal [-17, 2] ok=True tilt 0.78 deg | +0.0s 6mm 0.0mm/s | +1.0s 6mm 0.0mm/s | +2.2s 6mm 0.0mm/s | +3.3s 6mm 0.0mm/s | +4.3s 6mm 0.0mm/s | +5.4s 6mm 0.0mm/s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+seed 5 rand:5 goal [22, -16] ok=True tilt 0.87 deg | +0.0s 68mm 62.7mm/s | +0.8s 127mm 83.3mm/s | +1.2s 189mm 1324.1mm/s | +1.5s no ball {'ago_s': 0.036, 'at': [-357.7, 42.2, -44.4], 'why': 'left the plate and reached the table'} | +3.0s no ball {'ago_s': 1.505, 'at': [-357.7, 42.2, -44.4], 'why': 'left the plate and reached the table'} | +4.9s no ball {'ago_s': 3.342, 'at': [-357.7, 42.2, -44.4], 'why': 'left the plate and reached the table'}
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+seed 7 rand:7 goal [-10, -6] ok=True tilt 1.98 deg | +0.0s 12mm 0.0mm/s | +1.0s 12mm 0.0mm/s | +2.3s 12mm 0.0mm/s | +4.2s 12mm 0.0mm/s | +6.1s 12mm 0.0mm/s | +7.9s 12mm 0.0mm/s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+seed 6 rand:6 goal [17, 15] ok=True tilt 0.73 deg | +0.0s 11mm 0.0mm/s | +0.6s 11mm 0.0mm/s | +1.2s 11mm 0.0mm/s | +1.8s 11mm 0.0mm/s | +2.4s 11mm 0.0mm/s | +3.0s 11mm 0.0mm/s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+seed 8 rand:8 goal [25, -6] ok=True tilt 0.99 deg | +0.0s 48mm 54.1mm/s | +0.7s 91mm 62.9mm/s | +1.2s 124mm 68.9mm/s | +1.6s 157mm 245.5mm/s | +2.0s no ball {'ago_s': 0.032, 'at': [-410.0, 99.8, -41.1], 'why': 'left the plate and reached the table'} | +3.5s no ball {'ago_s': 1.535, 'at': [-410.0, 99.8, -41.1], 'why': 'left the plate and reached the table'}
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+seed 9 rand:9 goal [20, -4] ok=True tilt 0.25 deg | +0.0s 4mm 0.5mm/s | +0.9s 4mm 0.9mm/s | +1.7s 4mm 0.7mm/s | +2.5s 4mm 0.7mm/s | +3.3s 4mm 0.7mm/s | +4.1s 4mm 0.9mm/s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+seed 10 rand:10 goal [9, -24] ok=True tilt 0.19 deg | +0.0s 2mm 0.0mm/s | +1.1s 2mm 0.0mm/s | +2.3s 2mm 0.0mm/s | +3.7s 2mm 0.0mm/s | +5.2s 2mm 0.0mm/s | +6.7s 2mm 0.0mm/s
+seed 11 rand:11 goal [11, 22] ok=True tilt 0.50 deg | +0.0s 19mm 26.1mm/s | +0.8s 45mm 40.9mm/s | +1.6s 85mm 56.5mm/s | +2.3s 126mm 69.0mm/s | +2.7s 184mm 1300.4mm/s | +3.8s no ball {'ago_s': 0.922, 'at': [115.1, -177.8, -49.1], 'why': 'left the plate and reached the table'}
