@@ -65,10 +65,8 @@ Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 LOST = 0.5  # s without a sighting
 LEVEL_TOL = 0.02  # mm and deg: an ending Balance this close to its base is at rest (a policy that cannot say so itself)
 END_S = 5.0  # s an ending Balance goes on for the ball to come to rest (from the rail it is home in 2.3 s, REAL 12-24)
-END_V = 10.0  # mm/s: a ball that nothing holds is no stiller than this under the law
 SETTLE_V = 3.0  # mm/s: at rest on the plate it is left on (faster than this, it is rolling there)
-SETTLE_MM = 5.0  # mm: having moved this far from where it lay on that plate, it is not at rest there
-BREAK_MM = 10.0  # mm: having moved this far from there under that plate, the plate does not hold it there
+BREAK_MM = 10.0  # mm: having moved this far from where it lay under that plate, the plate does not hold it there
 
 
 def _told(host, t: float) -> np.ndarray:
@@ -160,29 +158,41 @@ class Balance:
             return est["level"] if self.rest is None else self.rest
         pos, speed = np.asarray(est["pos"], float), math.hypot(*est["vel"])
         if self.rest is None or self.rest_pos is None:
-            if not (math.dist(pos, CENTRE) <= REST_MM and speed <= SETTLE_V):
-                self.still = t
-            if t - self.still >= REST_S:
-                self.rest = np.asarray(est["level"] if not self.tried else est["pull"], float).copy()
-                self.rest_pos, self.rest_still = pos.copy(), t
-                return self.rest
-            if t >= self.end_by:
-                self.levelling, self.rolling = True, speed > SETTLE_V
-                return np.asarray(est["level"], float)
-            return None
+            return self._capture_rest(t, est, pos, speed)
+        return self._rest_trial(t, pos, speed)
+
+    def _capture_rest(self, t: float, est: dict, pos: np.ndarray, speed: float) -> np.ndarray | None:
+        """Take `rest` once the ball has lain still by CENTRE for REST_S (the filter's level, or its pull once
+        that did not hold it); at `end_by` without it, rest at the level anyway and say if the ball is rolling."""
+        if not (math.dist(pos, CENTRE) <= REST_MM and speed <= SETTLE_V):
+            self.still = t
+        if t - self.still >= REST_S:
+            self.rest = np.asarray(est["level"] if not self.tried else est["pull"], float).copy()
+            self.rest_pos, self.rest_still = pos.copy(), t
+            return self.rest
+        if t >= self.end_by:
+            self.levelling, self.rolling = True, speed > SETTLE_V
+            return np.asarray(est["level"], float)
+        return None
+
+    def _rest_trial(self, t: float, pos: np.ndarray, speed: float) -> np.ndarray | None:
+        """Try `rest`: rested at (`levelling`) once the ball has lain still on it for REST_S, within BREAK_MM
+        of where it lay when taken (it may roll to a stop there); farther than that the plate does not hold
+        it there, and feedback takes it back (`tried`). At `end_by`: rested anyway, `rolling` as it stands."""
+        assert self.rest is not None and self.rest_pos is not None
         drift = math.dist(pos, self.rest_pos)
         if t >= self.end_by:
             self.levelling = True
             self.rolling = speed > SETTLE_V or drift > BREAK_MM
             return self.rest
         on = self.policy.rests({"ok": False, "level": self.rest})
-        if on and speed <= SETTLE_V and drift <= SETTLE_MM:
+        if on and speed <= SETTLE_V and drift <= BREAK_MM:
             if t - self.rest_still >= REST_S:
                 self.levelling = True
                 return self.rest
         else:
             self.rest_still = t
-        if drift > BREAK_MM or speed > END_V:
+        if drift > BREAK_MM:
             self.rest = self.rest_pos = None
             self.tried = True
             self.still = self.rest_still = t
