@@ -1,0 +1,1 @@
+nc_n2 cmd cloud/fw-new 47dab67434ddb821bfcb7fefb2079b146eec5835 rc=0 ready_s=7 run_s=217 host=vm ended=23:27:47Z cpu_s=219 cores=1.01 mem_mb=106
