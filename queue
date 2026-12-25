@@ -709,7 +709,6 @@ abench-h cmd agentbench-1225 abench-h sh run1225/line.sh 3 8840 forensic:1 foren
 abench-i cmd agentbench-1225 abench-i sh run1225/line.sh 2 8840 tour:1 tour:2
 abench-j cmd agentbench-1225 abench-j sh run1225/line.sh 2 8840 tour:3 limit:1
 abench-end cmd agentbench-1225 abench-end i=0; for s in 0 1 2 3 4 5 6 7 8 9 10 11; do echo "$s $((8900+s))"; done | xargs -P2 -L1 uv run python -m run1225.ballend
-abench-tour3 cmd agentbench-1225 abench-tour3 sh run1225/line.sh 1 8840 tour:3 limit:2 limit:3
 rbk-d1 cmd cloud/rollback rbk-d1 sh rb/run.sh "$OUT" A:midway:1 B:midway:2 A:end1:2 B:intent:1
 rbk-d2 cmd cloud/rollback rbk-d2 sh rb/run.sh "$OUT" A:midway:2 B:lost:1 B:resend:2 A:none:1
 rbk-r1 cmd cloud/rollback rbk-r1 sh rb/run.sh "$OUT" A:intent:1 B:intent:1 A:midway:1 B:midway:1
