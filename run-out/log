@@ -1,0 +1,25 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+--------------- Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+______________ test_every_tracked_code_file_is_in_a_codemap_zone _______________
+[gw2] linux -- Python 3.13.18 /root/.cache/uv/builds-v0/.tmpvuQm4u/bin/python
+
+    def test_every_tracked_code_file_is_in_a_codemap_zone() -> None:
+        config = tomllib.loads(CONFIG.read_text())
+        assert {f"*{e}" for e in config["extensions"]} == set(SELECTED_BY), "SELECTED_BY names the globs codemap reads"
+        files = tracked(*config["extensions"])
+        assert files, "no tracked code files found: the check would pass vacuously"
+>       assert outside_every_zone(files, config) == [], "add these to a [[zone]] in .github/codemap.toml"
+E       AssertionError: add these to a [[zone]] in .github/codemap.toml
+E       assert ['mut/base.py... 'mut/run.py'] == []
+E         
+E         Left contains 4 more items, first extra item: 'mut/base.py'
+E         Use -v to get more diff
+
+tests/test_codemap_zones.py:40: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False]
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True]
+FAILED tests/test_codemap_zones.py::test_every_tracked_code_file_is_in_a_codemap_zone
+3 failed, 401 passed in 243.48s (0:04:03)
+
