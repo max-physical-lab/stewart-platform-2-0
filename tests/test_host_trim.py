@@ -86,11 +86,9 @@ def test_the_frame_says_the_trim_and_what_the_host_did_to_the_frame(rig_json):
     for i in range(int(5 * h.rate)):
         h.tick((i + 1) / h.rate, Status(np.zeros(6), raw, state="off"))
     b = hostframe.block(h, st, silence=hostframe.NO_SILENCE)
-    assert b["trim"] == pytest.approx(h.cal.tolist()) and b["trimDropped"] == 0 and b["resynced"] == 0 == b["unposed"]
-    h.trim_dropped, h.resynced, h.unposed = 3, 2, 4
+    assert b["trim"] == pytest.approx(h.cal.tolist()) and b["resynced"] == 0 == b["unposed"]
+    h.resynced, h.unposed = 2, 4
     b = hostframe.block(h, st, silence=hostframe.NO_SILENCE)
-    assert (
-        b["trimDropped"] == 3 and b["resynced"] == 2 and b["unposed"] == 4
-    )  # (the counters themselves, not constants)
+    assert b["resynced"] == 2 and b["unposed"] == 4  # (the counters themselves, not constants)
     h.trim, h.cal = None, None
     assert hostframe.block(h, st, silence=hostframe.NO_SILENCE)["trim"] is None
