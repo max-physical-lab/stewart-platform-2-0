@@ -70,10 +70,10 @@
 
 ## 伺服器、預覽、CAD 更新
 
-- `npm run serve` — host/server.py：web/ + /ws（即時模擬機器，control 頁用）+ /api/（頁面的碰撞報告、單關節、agent 頁的模擬：host/tools/inspect.py、host/session/simulate.py）+ /runs/（錄製）。`-- --machine emu|real:<dev>`（預設 emu）見 CLAUDE.md；這個行程擁有機器（host/served/reallive.py）。
+- `npm run serve` — host/server.py：web/ + /ws（即時模擬機器，control 頁用）+ /api/（頁面的碰撞報告、單關節：host/tools/inspect.py）+ /runs/（錄製）。`-- --machine emu|real:<dev>`（預設 emu）見 CLAUDE.md；這個行程擁有機器（host/served/reallive.py）。
 - **即時 twin**：felix 的 `com.stewart2.sim`（:8730，見 [`entrypoints.md`](entrypoints.md)）；`hwc.serve.access` 放行 loopback 與 `SP2_ALLOW`，其他裝置否則 403。
 - **預覽**：預覽伺服器：`uv run python -m host.server 8710 --camera emu`（port 8710），驗完就停。伺服器啟動就建好即時 session；沒頁面或使用者按 Pause 時停住（~0 CPU，`hwc.serve.gate`）；重啟一律冷開機。web/ 送 `Cache-Control: no-cache`，改完 JS 重新整理即生效；改了 `host/`、`space/`、`plant/` 的 Python 要重啟伺服器。使用者頁在 `/control.html`，錄製的模擬在 `/replay.html`。
-- 內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。`twin.setPose`／`twin.inspect` 問主機，要 `await`（答完才畫）。Viewer 平時沒有 rAF 迴圈，每次 API 呼叫完會自己 render；只有模擬播放（`twin.simulate`、`?sim=`）時跑 rAF，`twin.stopSim()` 停止。
+- 內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。`twin.setPose`／`twin.inspect` 問主機，要 `await`（答完才畫）。Viewer 平時沒有 rAF 迴圈，每次 API 呼叫完會自己 render。
 - **辨識零件**：`twin.colorize('legs/leg_0', 0.15)` 給每個零件不同色並回傳 legend，搭配 `twin.view(az, el, dist, [x,y,z])` 對準關節近拍。
 - **CAD 更新時**：使用者重新匯出到 `cad/simplified.step` → build → space（關節表、動作空間、MJCF 極限都依 CAD）。如果分類規則失敗（體積指紋或子組件名變了），先渲染確認新零件是什麼，再改 `twin/catalog.py` 的規則表，最後跑測試並截圖存檔。
 - 相機（或其他配件）更新時：使用者連同一個主 CAD body（目前是 center_ring）重新匯出到 `cad/camera.step`；對位檢查不過就是座標系不同，請使用者重匯，不要在程式裡補偏移。
