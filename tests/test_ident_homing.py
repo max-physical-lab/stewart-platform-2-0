@@ -45,26 +45,3 @@ def test_cal_round_trips(ik, tmp_path):
     cal.save(tmp_path / "c.json")
     back = C.Cal.load(tmp_path / "c.json")
     assert back.zero == pytest.approx(cal.zero) and back.n == 5
-
-
-def test_a_run_round_trips_through_a_file(tmp_path):
-    from host.tapes.runlog import Health, RunLog
-
-    n = 5
-    run = RunLog(
-        np.arange(n) * 1e-3,
-        np.zeros((n, 6)),
-        np.zeros((n, 6)),
-        np.ones((n, 6)),
-        np.zeros(n),
-        np.ones((n, 6)),
-        np.arange(3) * 8e-3,
-        [np.ones((5, 2)), None, np.ones((5, 2)) * 2],
-        Health.absent(),
-        frame_truth_t=np.arange(3) * 8e-3 - 0.02,
-        meta={"latency": 0.02},
-    )
-    run.save(tmp_path / "r.npz")
-    back = RunLog.load(tmp_path / "r.npz")
-    assert back.frame_px[1] is None and back.frame_px[2] == pytest.approx(run.frame_px[2])
-    assert back.meta == {"latency": 0.02} and back.reads(0)[0] == pytest.approx(run.reads(0)[0])

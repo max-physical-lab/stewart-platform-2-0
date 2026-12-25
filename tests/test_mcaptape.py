@@ -131,15 +131,12 @@ def test_a_conversion_replaces_nothing(tmp_path):
         write_run(made, LEGACY_HEADER, served_run(10), trim=None, loop=None, ended="done")
 
 
-def test_the_age_of_the_command_followed_is_kept_through_the_tape_the_array_file_and_a_cut_and_an_older_one_has_none(
+def test_the_age_of_the_command_followed_is_kept_through_the_tape_and_a_cut_and_an_older_one_has_none(
     tmp_path,
 ):
     run, _ = RunLog.read_tape(_a_tape(tmp_path))
     assert run.aim_age_ms is not None and np.isnan(run.aim_age_ms[:100]).all()
     np.testing.assert_array_equal(run.aim_age_ms[100:], np.arange(100, 300) * 0.5)
-    run.save(tmp_path / "a.npz")
-    kept = RunLog.load(tmp_path / "a.npz").aim_age_ms
-    assert kept is not None and kept.tobytes() == run.aim_age_ms.tobytes()
     cut = run.between(run.tick_t[150], run.tick_t[160])
     assert cut.aim_age_ms is not None and len(cut.aim_age_ms) == len(cut.tick_t) and cut.aim_age_ms[0] == 75.0
 
@@ -147,5 +144,4 @@ def test_the_age_of_the_command_followed_is_kept_through_the_tape_the_array_file
     assert all("aim_age_ms" not in line for line in lineio.lines(older))
     before, _ = RunLog.read_tape(older)
     assert before.aim_age_ms is None
-    before.save(tmp_path / "old.npz")
-    assert RunLog.load(tmp_path / "old.npz").aim_age_ms is None and before.between(50.0, 50.02).aim_age_ms is None
+    assert before.between(50.0, 50.02).aim_age_ms is None

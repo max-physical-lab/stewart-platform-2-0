@@ -2,7 +2,7 @@
 
 The real board's run (felix, 2026-11-25, 100 s of the servo stream, firmware's old read rotation): 74 % of its ticks looked like a
 new read to `diff(read_t) > 0`, because `read_t = stamp − theta` and the clock fit's theta moves with every STATUS; the reads were 59.5 Hz,
-the interval alternating 11 / 23 ms. `data/run100_slice6s.npz` is 6 s of it (a legacy file: it kept only read_t)."""
+the interval alternating 11 / 23 ms."""
 
 import re
 
@@ -13,7 +13,6 @@ from host.base import fwcfg
 from host.link import reads
 from host.tapes.runlog import Health, RunLog
 
-SLICE = "tests/data/run100_slice6s.npz"
 TICK = 1 / 800
 
 
@@ -51,49 +50,11 @@ def test_cadence_is_the_boards_59hz_with_its_11_23_ms_pair():
     assert set(np.unique(np.round(synthetic().intervals_ms(0)))) == {11.0, 23.0}
 
 
-def test_the_boards_recorded_run_reads_59hz_alternating_11_23():
-    run = RunLog.load(SLICE)
-    assert not run.exact  # a legacy file: only stamp − theta
-    d = np.concatenate(run.cadence())
-    c = reads.cadence(d)
-    assert 58.0 < c["hz"] < 61.0
-    assert c["alternating"] > 0.9
-    near = (np.abs(d - 11) < 2) | (np.abs(d - 23) < 3)
-    assert near.mean() > 0.9
-    assert sum(np.sum(np.diff(run.read_t[:, i]) > 0) for i in range(6)) > 4 * len(
-        d
-    )  # what `diff(read_t) > 0` counted as reads
-
-
 def test_co_simulation_and_recorded_run_are_one_function():
     """A co-simulation's per-tick stamps go through the function a Run's intervals go through."""
     run = synthetic()
-    got = reads.intervals_ms(run.stamp[:, 0], 0.0, run.tick_t > run.tick_t[0] + 1.0)
+    got = reads.intervals_ms(run.stamp[:, 0], run.tick_t > run.tick_t[0] + 1.0)
     assert np.array_equal(got, run.intervals_ms(0))
-
-
-def test_old_files_roundtrip(tmp_path):
-    run = synthetic()
-    run.save(tmp_path / "new.npz")
-    back = RunLog.load(tmp_path / "new.npz")
-    assert (
-        back.exact and np.array_equal(back.stamp, run.stamp, equal_nan=True) and np.array_equal(back.theta, run.theta)
-    )
-    np.savez_compressed(
-        tmp_path / "old.npz",
-        tick_t=run.tick_t,
-        sent=run.sent,
-        setpoint=run.setpoint,
-        read_t=run.read_t,
-        read_q=run.read_q,
-        frame_t=run.frame_t,
-        frame_px=np.zeros((0, 1, 2)),
-        frame_truth_t=np.zeros(0),
-        meta="{}",
-    )
-    old = RunLog.load(tmp_path / "old.npz")
-    assert not old.exact
-    assert [len(old.reads(i)[0]) for i in range(2)] == [len(back.reads(i)[0]) for i in range(2)]
 
 
 def test_age_of_the_newest_read_is_the_gap_at_most():
@@ -170,15 +131,13 @@ def test_the_headers_constants_are_read_as_c_reads_them_and_the_rest_refused(tmp
             fwcfg.const(bad, cfg)
 
 
-def test_a_run_with_no_interval_does_not_crash(tmp_path):
+def test_a_run_with_no_interval_does_not_crash():
     """607 ticks (lk_a1.npz): after the first second left out there is no interval: the cadence says so, it does not fail."""
     run = synthetic(n_s=0.76)
     assert len(run.tick_t) == 608 and all(len(x) == 0 for x in run.cadence())
     c = reads.cadence(np.zeros(0))
     assert c["n"] == 0 and np.isnan(c["hz"])
     assert "n     0" in reads.line("leg 0", np.zeros(0))
-    run.save(tmp_path / "short.npz")
-    assert all(len(x) == 0 for x in RunLog.load(tmp_path / "short.npz").cadence())
 
 
 def test_a_g474_restart_is_a_new_read_with_no_negative_interval():

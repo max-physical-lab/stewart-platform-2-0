@@ -1,5 +1,5 @@
 """A Run written as a tape (host/tapes/tapeout.py write_run) and read back (host/tapes/runlog.py RunLog.from_tape) is the Run it was written from: the
-same arrays as the npz it is the successor of (RunLog.save / RunLog.load), NaN and absent frames and HEALTH included."""
+same arrays, NaN and absent frames and HEALTH included."""
 
 import hashlib
 
@@ -41,7 +41,6 @@ def make_run(health_present=True, truth=None) -> RunLog:
         h,  # board corners at their ids, NaN unseen (a3ff067c)
         frame_truth_t=truth if truth is not None else np.zeros(0),
         meta={"a": 1},
-        exact=True,
     )
 
 
@@ -59,14 +58,12 @@ def _same(a: RunLog, b: RunLog) -> None:
         assert np.array_equal(a.health.leg[f], b.health.leg[f])
 
 
-def test_run_roundtrips_like_npz(tmp_path):
+def test_run_roundtrips(tmp_path):
     run = make_run(truth=np.array([100.05, 100.25, 100.45]))  # sim: the exposure times too
     p = write_run(tmp_path / "r.tape.mcap", HDR, run, trim=None, loop=None, ended="done")
     back = RunLog.from_tape(p)
-    run.save(tmp_path / "r.npz")
-    _same(back, RunLog.load(tmp_path / "r.npz"))
     _same(back, run)
-    assert back.exact and back.meta["machine"] == "emu"
+    assert back.meta["machine"] == "emu"
 
 
 def test_health_absent_roundtrip(tmp_path):
@@ -76,15 +73,6 @@ def test_health_absent_roundtrip(tmp_path):
     )
     assert not back.health.present and len(back.health.t) == 0
     _same(back, run)
-
-
-def test_npz_without_frame_truth_loads(tmp_path):
-    run = make_run()
-    run.save(tmp_path / "old.npz")
-    d = dict(np.load(tmp_path / "old.npz"))
-    d.pop("frame_truth_t")  # a file from before the exposure times were kept
-    np.savez_compressed(tmp_path / "old2.npz", **d)
-    assert RunLog.load(tmp_path / "old2.npz").frame_truth_t.size == 0
 
 
 def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monkeypatch):
@@ -117,7 +105,6 @@ def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monke
         Health.absent(),
         frame_truth_t=np.zeros(0),
         meta={},
-        exact=True,
     )
     meta = {
         "script": "excite",
