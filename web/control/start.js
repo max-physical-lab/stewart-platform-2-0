@@ -14,7 +14,7 @@ import { errorWords } from './plain.js';
 // panels are built on its hello, and the page is up once the first frame is drawn.
 export async function start(build) {
   codeLoaded();
-  askAt(() => hubTarget.origin()); // the geometry questions (place, simulate, ...) go to the hub the line is on, not the one that served the page
+  askAt(() => hubTarget.origin()); // the geometry questions (place, report, ...) go to the hub the line is on, not the one that served the page
   freshAt(() => hubTarget.origin()); // and the build this page must be is that hub's (web/shared/fresh.js)
   // held: the latest frame before the panels; alarms: the session's errors before them (shown by them)
   let hello = null, ui = null, early = [], drawn = false, held = null;
