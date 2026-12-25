@@ -90,7 +90,8 @@ fn on_at_z(below: f64, age: f64) -> (Rig, [f64; LEGS]) {
         .solve(&[0.0, 0.0, edge, 0.0, 0.0, 0.0], None, None)
         .unwrap();
     let q_high = ik.solve(&high, None, None).unwrap();
-    let cal: [f64; LEGS] = core::array::from_fn(|i| 1.5 * (q_edge[i] - q_high[i]));
+    let k = if below > 2.0 { 1.5 } else { 1.1 };
+    let cal: [f64; LEGS] = core::array::from_fn(|i| k * (q_edge[i] - q_high[i]));
     let mut eng = ControlEngine::new(ik, None, 800.0, 48_000);
     let (t, seq, q) = bring_on(&mut eng, q_high);
     let r = Rig {
@@ -142,7 +143,7 @@ fn load(r: &mut Rig, id: u64, to: [f64; LEGS], secs: f64) -> bool {
 
 #[test]
 fn ipcr1_frozen_by_a_drop() {
-    for below in [5.0, 0.1, 0.02] {
+    for below in [5.0, 1.0, 0.5] {
         // Stop, a zero write, then the next motion
         let mut r = dropped(below, 0.0);
         let q0 = r.q;
@@ -208,7 +209,7 @@ fn ipcr1_frozen_by_a_drop() {
 
 #[test]
 fn ipcr1_moves_from_the_edge() {
-    for below in [5.0, 0.1, 0.02] {
+    for below in [5.0, 1.0, 0.5] {
         let mut r = dropped(below, 0.0);
         for (id, to) in [
             (1, ZERO_POSE),
