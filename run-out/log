@@ -1,0 +1,247 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..FFF.FFFF................                                               [100%]
+=================================== FAILURES ===================================
+_ test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw0-before its end] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f112b5948d0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-66/test_a_level_motion_that_did_n0')
+kw = {'over': False}, why = 'before its end'
+
+    @pytest.mark.parametrize(
+        ("kw", "why"),
+        [
+            ({"over": False}, "before its end"),
+            ({"off_path": True}, "off its path"),
+            ({"swap_rec": True}, "its session recording ended"),
+            ({"state_after": "fault"}, "the machine is fault"),
+        ],
+    )
+    def test_a_level_motion_that_did_not_run_to_done_stores_nothing(monkeypatch, tmp_path, kw, why):
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), **kw)
+        got = w.run()
+>       assert got["code"] == "failed" and why in got["why"], got
+E       AssertionError: {'ok': True, 'code': 'done', 'at': 1798230614.7172365, 'why': 'calibrated, holding at home, level +0.40° -0.30°'}
+E       assert ('done' == 'failed'
+E         
+E         - failed
+E         + done)
+
+tests/test_recalibrate.py:343: AssertionError
+_ test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw1-off its path] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f11183779b0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-66/test_a_level_motion_that_did_n1')
+kw = {'off_path': True}, why = 'off its path'
+
+    @pytest.mark.parametrize(
+        ("kw", "why"),
+        [
+            ({"over": False}, "before its end"),
+            ({"off_path": True}, "off its path"),
+            ({"swap_rec": True}, "its session recording ended"),
+            ({"state_after": "fault"}, "the machine is fault"),
+        ],
+    )
+    def test_a_level_motion_that_did_not_run_to_done_stores_nothing(monkeypatch, tmp_path, kw, why):
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), **kw)
+        got = w.run()
+>       assert got["code"] == "failed" and why in got["why"], got
+E       AssertionError: {'ok': True, 'code': 'done', 'at': 1798230615.065771, 'why': 'calibrated, holding at home, level +0.40° -0.30°'}
+E       assert ('done' == 'failed'
+E         
+E         - failed
+E         + done)
+
+tests/test_recalibrate.py:343: AssertionError
+_ test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw2-its session recording ended] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1115f70850>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-66/test_a_level_motion_that_did_n2')
+kw = {'swap_rec': True}, why = 'its session recording ended'
+
+    @pytest.mark.parametrize(
+        ("kw", "why"),
+        [
+            ({"over": False}, "before its end"),
+            ({"off_path": True}, "off its path"),
+            ({"swap_rec": True}, "its session recording ended"),
+            ({"state_after": "fault"}, "the machine is fault"),
+        ],
+    )
+    def test_a_level_motion_that_did_not_run_to_done_stores_nothing(monkeypatch, tmp_path, kw, why):
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), **kw)
+        got = w.run()
+>       assert got["code"] == "failed" and why in got["why"], got
+E       AssertionError: {'ok': True, 'code': 'done', 'at': 1798230615.3996952, 'why': 'calibrated, holding at home, level +0.40° -0.30°'}
+E       assert ('done' == 'failed'
+E         
+E         - failed
+E         + done)
+
+tests/test_recalibrate.py:343: AssertionError
+_____________ test_a_job_ended_during_the_level_fit_stores_nothing _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1115fdb3e0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-66/test_a_job_ended_during_the_le0')
+
+    def test_a_job_ended_during_the_level_fit_stores_nothing(monkeypatch, tmp_path):
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), end_in_fit=True)
+        got = w.run()
+>       assert got["code"] == "stopped", got
+E       AssertionError: {'ok': True, 'code': 'done', 'at': 1798230616.0168073, 'why': 'calibrated, holding at home, level +0.40° -0.30°'}
+E       assert 'done' == 'stopped'
+E         
+E         - stopped
+E         + done
+
+tests/test_recalibrate.py:350: AssertionError
+_________ test_a_script_start_refuses_with_the_gates_code[look_stale] __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1115fdb4d0>
+code = 'look_stale'
+
+    @pytest.mark.parametrize("code", [LOOK_STALE, HOST_STALLED, CAL_LATE])
+    def test_a_script_start_refuses_with_the_gates_code(monkeypatch, code):
+        """The gate's coded reason reaches the caller as its code (host/served/realscripts.py), so a passer-by (`_again`) can ask again."""
+        from host.cal import zerogate
+        from tests.livestub import host_stub, live_stub, session_stub
+    
+        live = live_stub(session=session_stub(host=host_stub(mode=None, lost=None)))
+        live.session.require_on = lambda **_k: None
+        live.stops = SimpleNamespace(epoch=3)
+        monkeypatch.setattr(zerogate, "drive_gate", lambda _live: Reason("the gate says no", code))
+        loaded = SimpleNamespace(script=lambda: SimpleNamespace(label="prep"))
+        with pytest.raises(Refused) as e:
+>           realscripts.start(live, PAGE, cast(Any, loaded), None)
+
+tests/test_recalibrate.py:396: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+live = <tests.livestub.LiveDouble object at 0x7f1118386ba0>, page = 7
+loaded = namespace(script=<function test_a_script_start_refuses_with_the_gates_code.<locals>.<lambda> at 0x7f1115fd7740>)
+recording = None
+
+    def start(live, page, loaded: routinerun.Loaded, recording) -> None:
+        """A routine's start, refused (ValueError) before anything changes: the machine on, its zeros checked, nothing running, the routine's
+        verdict on this machine a pass (never slowed: routinerun.refuse), the way home certified when the plate is not there. Then it is
+        the host's from the next tick, under `page`'s lease, and `recording` (a routine is always recorded: host/served/realcmd.py record makes it; None only
+        while a session recording is on, whose tape holds the run) taps the host. From home, with a verdict that stands, nothing here waits for a worker;
+        else the frames say `certifying` meanwhile and a Stop cancels it.
+        `loaded` is read once by the command (routinerun.resolve)."""
+        refuse_running(live)
+        s = live.session
+        script = loaded.script()
+        work = live.work  # (over once a Stop comes after this command, even after an Enable: `drive`)
+        watch = certify.Watch(work, {"kind": "script", "name": script.label, "mode": "script"})
+        with certify.certifying(live, watch):
+            s.require_on(settle=True, still=watch)
+            if (
+                why := zerogate.drive_gate(live)
+            ) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
+>               raise ValueError(f"script: {why}")
+E               ValueError: script: the gate says no
+
+host/served/realscripts.py:121: ValueError
+________ test_a_script_start_refuses_with_the_gates_code[host_stalled] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1115fe66d0>
+code = 'host_stalled'
+
+    @pytest.mark.parametrize("code", [LOOK_STALE, HOST_STALLED, CAL_LATE])
+    def test_a_script_start_refuses_with_the_gates_code(monkeypatch, code):
+        """The gate's coded reason reaches the caller as its code (host/served/realscripts.py), so a passer-by (`_again`) can ask again."""
+        from host.cal import zerogate
+        from tests.livestub import host_stub, live_stub, session_stub
+    
+        live = live_stub(session=session_stub(host=host_stub(mode=None, lost=None)))
+        live.session.require_on = lambda **_k: None
+        live.stops = SimpleNamespace(epoch=3)
+        monkeypatch.setattr(zerogate, "drive_gate", lambda _live: Reason("the gate says no", code))
+        loaded = SimpleNamespace(script=lambda: SimpleNamespace(label="prep"))
+        with pytest.raises(Refused) as e:
+>           realscripts.start(live, PAGE, cast(Any, loaded), None)
+
+tests/test_recalibrate.py:396: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+live = <tests.livestub.LiveDouble object at 0x7f1118386660>, page = 7
+loaded = namespace(script=<function test_a_script_start_refuses_with_the_gates_code.<locals>.<lambda> at 0x7f1115fd4860>)
+recording = None
+
+    def start(live, page, loaded: routinerun.Loaded, recording) -> None:
+        """A routine's start, refused (ValueError) before anything changes: the machine on, its zeros checked, nothing running, the routine's
+        verdict on this machine a pass (never slowed: routinerun.refuse), the way home certified when the plate is not there. Then it is
+        the host's from the next tick, under `page`'s lease, and `recording` (a routine is always recorded: host/served/realcmd.py record makes it; None only
+        while a session recording is on, whose tape holds the run) taps the host. From home, with a verdict that stands, nothing here waits for a worker;
+        else the frames say `certifying` meanwhile and a Stop cancels it.
+        `loaded` is read once by the command (routinerun.resolve)."""
+        refuse_running(live)
+        s = live.session
+        script = loaded.script()
+        work = live.work  # (over once a Stop comes after this command, even after an Enable: `drive`)
+        watch = certify.Watch(work, {"kind": "script", "name": script.label, "mode": "script"})
+        with certify.certifying(live, watch):
+            s.require_on(settle=True, still=watch)
+            if (
+                why := zerogate.drive_gate(live)
+            ) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
+>               raise ValueError(f"script: {why}")
+E               ValueError: script: the gate says no
+
+host/served/realscripts.py:121: ValueError
+__________ test_a_script_start_refuses_with_the_gates_code[cal_late] ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1115fe7850>
+code = 'cal_late'
+
+    @pytest.mark.parametrize("code", [LOOK_STALE, HOST_STALLED, CAL_LATE])
+    def test_a_script_start_refuses_with_the_gates_code(monkeypatch, code):
+        """The gate's coded reason reaches the caller as its code (host/served/realscripts.py), so a passer-by (`_again`) can ask again."""
+        from host.cal import zerogate
+        from tests.livestub import host_stub, live_stub, session_stub
+    
+        live = live_stub(session=session_stub(host=host_stub(mode=None, lost=None)))
+        live.session.require_on = lambda **_k: None
+        live.stops = SimpleNamespace(epoch=3)
+        monkeypatch.setattr(zerogate, "drive_gate", lambda _live: Reason("the gate says no", code))
+        loaded = SimpleNamespace(script=lambda: SimpleNamespace(label="prep"))
+        with pytest.raises(Refused) as e:
+>           realscripts.start(live, PAGE, cast(Any, loaded), None)
+
+tests/test_recalibrate.py:396: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+live = <tests.livestub.LiveDouble object at 0x7f1118386120>, page = 7
+loaded = namespace(script=<function test_a_script_start_refuses_with_the_gates_code.<locals>.<lambda> at 0x7f1114640cc0>)
+recording = None
+
+    def start(live, page, loaded: routinerun.Loaded, recording) -> None:
+        """A routine's start, refused (ValueError) before anything changes: the machine on, its zeros checked, nothing running, the routine's
+        verdict on this machine a pass (never slowed: routinerun.refuse), the way home certified when the plate is not there. Then it is
+        the host's from the next tick, under `page`'s lease, and `recording` (a routine is always recorded: host/served/realcmd.py record makes it; None only
+        while a session recording is on, whose tape holds the run) taps the host. From home, with a verdict that stands, nothing here waits for a worker;
+        else the frames say `certifying` meanwhile and a Stop cancels it.
+        `loaded` is read once by the command (routinerun.resolve)."""
+        refuse_running(live)
+        s = live.session
+        script = loaded.script()
+        work = live.work  # (over once a Stop comes after this command, even after an Enable: `drive`)
+        watch = certify.Watch(work, {"kind": "script", "name": script.label, "mode": "script"})
+        with certify.certifying(live, watch):
+            s.require_on(settle=True, still=watch)
+            if (
+                why := zerogate.drive_gate(live)
+            ) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
+>               raise ValueError(f"script: {why}")
+E               ValueError: script: the gate says no
+
+host/served/realscripts.py:121: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw0-before its end]
+FAILED tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw1-off its path]
+FAILED tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw2-its session recording ended]
+FAILED tests/test_recalibrate.py::test_a_job_ended_during_the_level_fit_stores_nothing
+FAILED tests/test_recalibrate.py::test_a_script_start_refuses_with_the_gates_code[look_stale]
+FAILED tests/test_recalibrate.py::test_a_script_start_refuses_with_the_gates_code[host_stalled]
+FAILED tests/test_recalibrate.py::test_a_script_start_refuses_with_the_gates_code[cal_late]
+7 failed, 19 passed, 43 deselected in 5.29s
