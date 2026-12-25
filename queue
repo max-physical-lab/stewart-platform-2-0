@@ -616,3 +616,5 @@ ck-m4-a cmd clock-m4 ckm4a sh tools/test-one.sh tests/test_cal_sync.py
 ck-m5-a cmd clock-m5 ckm5a sh tools/test-one.sh tests/test_cal_sync.py
 ck-m6-a cmd clock-m6 ckm6a sh tools/test-one.sh tests/test_cal_sync.py
 ck-final-e2e cmd clock ckfe2e sh tools/test-one.sh tests/test_rtclient_e2e.py
+rc-f-lint6 cmd records rc-f-lint6 npm run lint
+rc-f-recal2 cmd records rc-f-recal2 sh tools/test-one.sh tests/test_recalibrate.py
