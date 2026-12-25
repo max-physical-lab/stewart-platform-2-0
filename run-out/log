@@ -1,0 +1,44 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S05 50 failed, 80 passed, 3 warnings in 13.01s
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_hold_ran_out-the hold on the bench 
+test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_hold_ran_out-the hold on the ben
+test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_hold_ran_out-the hold on the ben
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[script-at its last certification]
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[script-while the daemon is made rea
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[move-at its last certification]
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[move-while the daemon is made ready
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[stream-at its last certification]
+== S07 3 failed, 127 passed, 2 warnings in 15.39s
+LOGgrep E   AssertionError: [('stop', '_stop_now'), ('enable', 'send_power')]
+LOGgrep E   AssertionError: no inline stop from the helper: [('enable', 'send_power'), ('stop', '_stop_now')]
+LOGgrep E   IndexError: list index out of range
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_stop_after_the_check_leaves_the_drives_stopped_with_the_inline_stop_under_the_lock
+test_a_stop_after_the_write_is_stopped_inline_and_the_command_loop_is_not_needed
+test_the_command_path_stop_inside_the_enable_window_is_answered_inline
+== S08 5 failed, 125 passed, 2 warnings in 12.93s
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match="Stop came"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+test_a_stop_admitted_during_the_write_is_linearized_after_it_and_the_write_completes
+test_a_stop_admitted_during_the_round_discards_the_zero_and_leaves_consistent_state
+test_repro_207_a_stop_voiding_a_committed_zero_restores_host_cal_and_zeros
+test_the_admission_lock_is_never_held_over_another_lock
+test_a_restore_admitted_before_a_stop_writes_nothing
+== S09 1 failed, 129 passed, 2 warnings in 13.51s
+LOGgrep E   AssertionError: the runner lock was not taken before S: []
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_the_admission_lock_is_never_held_over_another_lock
