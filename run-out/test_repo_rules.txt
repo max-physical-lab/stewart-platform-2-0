@@ -1,0 +1,27 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F......................                                                  [100%]
+=================================== FAILURES ===================================
+________________________ test_module_sizes_only_shrink _________________________
+
+    def test_module_sizes_only_shrink() -> None:
+        """Rule 2's ratchet: no module is newly over its limit (400 AST statements for .py, 500 code lines otherwise),
+        none grows past its baseline count, and a baselined counting that lowered (or a module that dropped under the
+        limit, or vanished) fails until its baseline entry follows the code down. Success prints nothing."""
+        suffixes = (".py", ".js", ".mjs", ".c", ".h", ".rs", ".sh")
+        files = tracked(*suffixes)
+        assert {s for f in files for s in suffixes if f.endswith(s)} == set(suffixes), (
+            "git ls-files found no file of some kind"
+        )
+        over = {f: size for f in files if (size := _module_size(f))[0] > size[1]}
+        baseline = json.loads(SIZE_BASELINE.read_text())
+        grew, shrank, stale = _size_ratchet(over, baseline)
+>       assert not grew, "large modules (split by responsibility, rule 2; never a class into mixins to fit): " + "; ".join(
+            grew
+        )
+E       AssertionError: large modules (split by responsibility, rule 2; never a class into mixins to fit): tests/test_ballplay.py (401>400, baseline none): split by responsibility (rule 2)
+E       assert not ['tests/test_ballplay.py (401>400, baseline none): split by responsibility (rule 2)']
+
+tests/test_repo_rules.py:99: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_repo_rules.py::test_module_sizes_only_shrink - AssertionErr...
+1 failed, 22 passed in 7.44s
