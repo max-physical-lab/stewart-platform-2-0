@@ -1,5 +1,5 @@
 """CLAUDE.md rule 7 (STEP files are never hand-edited; #1277): a commit that changes a STEP file under cad/ must say where it came from with a
-`Shapr3D-export:` or `Vendor-model:` trailer. Like tools/regression_test_check.py, it judges each pushed range, in CI (lint.yml).
+`Shapr3D-export:` or `Vendor-model:` trailer. It judges each pushed range, in CI (lint.yml).
 
     uv run python -I tools/step_trailer_check.py <base> <head>   # exit 0 ok; 1 a commit lacks the trailer (named); 2 usage or git failure
 """
