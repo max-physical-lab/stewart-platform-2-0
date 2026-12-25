@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] margin 1.5 err {'e': 1.5, 'rho': 150}
+pingpong 0.0 mm past the cap (23.22 deg), nudge 0.0 mm: of 72 poses, outside with the error ball 0; nominal: least gap over the margin, touching 0, joints past by at most 0.00 deg, legs too short 0; []
+pingpong 0.75 mm past the cap (23.41 deg), nudge 0.0 mm: of 72 poses, outside with the error ball 0; nominal: least gap over the margin, touching 0, joints past by at most 0.00 deg, legs too short 0; []
+pingpong 1.5 mm past the cap (23.60 deg), nudge 0.0 mm: of 72 poses, outside with the error ball 0; nominal: least gap over the margin, touching 0, joints past by at most 0.00 deg, legs too short 0; []
+pingpong 3.0 mm past the cap (23.98 deg), nudge 0.0 mm: of 72 poses, outside with the error ball 0; nominal: least gap over the margin, touching 0, joints past by at most 0.00 deg, legs too short 0; []
+pingpong 4.5 mm past the cap (24.36 deg), nudge 0.0 mm: of 72 poses, outside with the error ball 0; nominal: least gap over the margin, touching 0, joints past by at most 0.00 deg, legs too short 0; []
+pingpong 6.4 mm past the cap (24.84 deg), nudge 0.0 mm: of 72 poses, outside with the error ball 3; nominal: least gap over the margin, touching 0, joints past by at most 0.00 deg, legs too short 0; []
+pingpong 8.1 mm past the cap (25.27 deg), nudge 0.0 mm: of 72 poses, outside with the error ball 3; nominal: least gap 1.50 mm, touching 0, joints past by at most 0.00 deg, legs too short 0; [('legs/leg_2/rod_yoke/clamp_b~legs/leg_3/rod_yoke/clamp_b', 1), ('legs/leg_4/rod_yoke/clamp_b~legs/leg_5/rod_yoke/clamp_b', 1), ('legs/leg_0/rod_yoke/clamp_b~legs/leg_1/rod_yoke/clamp_b', 1)]
+pingpong 0.0 mm past the cap (23.22 deg), nudge 6.0 mm: of 72 poses, outside with the error ball 0; nominal: least gap over the margin, touching 0, joints past by at most 0.00 deg, legs too short 0; []
+pingpong 6.4 mm past the cap (24.84 deg), nudge 6.0 mm: of 72 poses, outside with the error ball 4; nominal: least gap 1.44 mm, touching 0, joints past by at most 0.00 deg, legs too short 0; [('legs/leg_4/rod_yoke/clamp_b~legs/leg_5/rod_yoke/clamp_b', 2)]
