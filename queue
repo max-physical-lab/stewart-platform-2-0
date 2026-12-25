@@ -770,3 +770,9 @@ fb2065red1 cmd cloud/fb-base2065 fb2065red1 export SP2_NO_JOBDESK="fb cloud"; sh
 er2071lint cmd end-rest er2071lint npm run lint
 er2071end cmd end-rest er2071end sh tools/test-one.sh tests/test_balance_ending.py
 er2071play cmd end-rest er2071play sh tools/test-one.sh tests/test_ballplay.py
+fb2063red1 cmd cloud/fb-base2063 fb2063red1 export SP2_NO_JOBDESK="fb cloud"; sh tools/test-one.sh tests/test_vision_detect.py -k smeared
+fbdetect1 cmd fast-ball fbdetect1 export SP2_NO_JOBDESK="fb cloud"; sh tools/test-one.sh tests/test_vision_detect.py
+fbsensor1 cmd fast-ball fbsensor1 export SP2_NO_JOBDESK="fb cloud"; sh tools/test-one.sh tests/test_vision_sensor.py
+fbapplied1 cmd fast-ball fbapplied1 export SP2_NO_JOBDESK="fb cloud"; sh tools/test-one.sh tests/test_applied.py
+fbremote1 cmd fast-ball fbremote1 export SP2_NO_JOBDESK="fb cloud"; sh tools/test-one.sh tests/test_remote_sensor.py
+fblint1 cmd fast-ball fblint1 npm run lint
