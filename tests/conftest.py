@@ -115,22 +115,6 @@ def single_rate():
         yield
 
 
-PATIENT_HANG_S = 3600.0  # wall s: longer than any pause a lane gives a job
-
-
-@pytest.fixture
-def patient_emulator(monkeypatch):
-    """The emulated link waits for its emulator through a pause: the stopped-emulator bounds (host/base/clock.py EMU_HANG, HOLD_MAX: past them
-    the link is judged lost) are lifted for the test, so a SIGSTOP of the whole process tree (jobdesk's memory guard stops a job for 30 s
-    and more) holds the link clock, as the cap does for a short one, and the test resumes where it stopped (#411). A test that kills the emulator
-    and waits for the loss, or one of a stop past the bound (tests/test_emu_stall.py), does not use it."""
-    from host.base import clock
-
-    for mod in (clock,):
-        monkeypatch.setattr(mod, "EMU_HANG", PATIENT_HANG_S)
-        monkeypatch.setattr(mod, "HOLD_MAX", PATIENT_HANG_S)
-
-
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_makereport(item, call):
     rep = yield

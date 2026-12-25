@@ -17,7 +17,6 @@ async def say(ws, **msg):
     await ws.send_str(json.dumps(msg))
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_only_the_holder_drives_and_an_ended_hold_leaves_the_drives_holding(tmp_path, monkeypatch):
     monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
 
@@ -72,7 +71,6 @@ def test_only_the_holder_drives_and_an_ended_hold_leaves_the_drives_holding(tmp_
     run(go(), 240)
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_the_keeper_holds_while_its_command_runs_and_lets_go_after(tmp_path, monkeypatch):
     monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
     monkeypatch.delenv(holding.ENV, raising=False)
@@ -104,7 +102,6 @@ def test_the_keeper_holds_while_its_command_runs_and_lets_go_after(tmp_path, mon
     run(go(), 240)
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_a_hold_that_ends_while_the_machine_is_faulted_leaves_the_drives_holding(tmp_path, monkeypatch):
     """#998: a fault holds power where it stands when the hold on the bench ends; only an explicit release lets it go."""
     monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
@@ -138,7 +135,6 @@ def test_a_hold_that_ends_while_the_machine_is_faulted_leaves_the_drives_holding
     run(go(), 240)
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_a_motion_scope_hold_refuses_what_powers_down_and_the_refusal_is_a_result(tmp_path, monkeypatch):
     monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
 

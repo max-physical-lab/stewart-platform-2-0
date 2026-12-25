@@ -480,7 +480,6 @@ def test_the_verb_drives_and_wants_the_lease():
     assert v is not None and v.drives and v.lease and not v.stop
 
 
-@pytest.mark.usefixtures("patient_emulator")
 @pytest.mark.parametrize("hung", [False, True])
 def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, monkeypatch, hung):
     """`hung`: from the fault of an Enable whose leg 4 did not follow the check stroke (#341, #2030)."""

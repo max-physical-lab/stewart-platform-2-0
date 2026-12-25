@@ -62,7 +62,6 @@ def test_the_length_limit_is_what_the_memory_holds():
     )
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
 
@@ -355,7 +354,6 @@ def _no_tick_between(tmp_path, at: dict[str, int], pairs) -> None:
         assert ta[-1] < tb[0], (a, b)
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_the_powered_time_records_itself_rolls_on_and_gives_the_tap_to_a_recording_asked_for(tmp_path, monkeypatch):
     """#1004 on the emulated served machine (AUTO_MACHINES widened to it): the drives on start the automatic recording; `rec end` does not
     end it; it ends once the machine is still, and rolls on at MAX_S with no tick lost or held twice between its segments; a routine run without `record` gets its own recording
@@ -542,7 +540,6 @@ async def _faults_mid_move_then_parks(cl, live, auto_name: str, hold_link_s: flo
     return await off_loop(cl.wait_recorded, auto_name, 240.0)
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_the_automatic_recording_holds_through_a_fault_until_park(tmp_path, monkeypatch):
     """#1696 on the emulated served machine (AUTO_MACHINES widened to it): a follow fault mid-move leaves the
     machine powered at the fault pose. The automatic recording of the move holds the fault, its diagnosis rows and TAIL_S after the last

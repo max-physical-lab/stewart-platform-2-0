@@ -256,7 +256,6 @@ def realrecord_rig() -> dict:
     return rig_of()
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_a_wave_routine_runs_on_the_served_machine_to_a_hold_at_home():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):

@@ -132,7 +132,6 @@ async def watched(hub, secs: float, each=None) -> list:
     return rows
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_a_takeover_ends_the_job_for_good_and_the_person_keeps_control(tmp_path, monkeypatch):
     released = []
     real_power = powerverb.power
@@ -208,7 +207,6 @@ async def job_that_overslept(c, tmp_path, while_asleep):
     return k
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_a_hold_that_lapses_with_nobody_taking_over_is_taken_again_and_the_job_goes_on(tmp_path):
     async def go():
         async with emu_server(booted=True) as (c, _, _live):
@@ -227,7 +225,6 @@ def test_a_hold_that_lapses_with_nobody_taking_over_is_taken_again_and_the_job_g
     run(go(), 400)
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_a_job_that_wakes_to_a_person_at_the_machine_has_lost_it(tmp_path):
     """The hold ran out and nobody led, so the page took the lease with a plain claim, no `claim.take`."""
 

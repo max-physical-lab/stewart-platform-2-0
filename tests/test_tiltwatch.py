@@ -344,7 +344,6 @@ def test_the_verb_arms_and_disarms(monkeypatch, rig, tmp_path):
         tiltwatch.verb(live_stub(tilt=None), {"on": True})
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_the_watch_looks_at_the_plate_a_finished_move_holds(monkeypatch, tmp_path):
     """#1084 (REAL acceptance of 6791582f4): 0 looks in a tour and the 75 s powered still after it, `skipped: busy: move`. A finished move leaves a
     Hold labelled `move` and holding is how work ends, so the watch looks at it. The hub's own session and host; only the IMU's reads are made here."""
