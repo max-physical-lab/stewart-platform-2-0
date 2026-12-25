@@ -1,0 +1,420 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............................                                                                       [100%]
+2 passed in 25.60s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...                                               [100%]
+=============================== warnings summary ===============================
+tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 250, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 238, in step
+      self._tell_zeros(client)
+      ~~~~~~~~~~~~~~~~^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 295, in _tell_zeros
+      if self._zeros.taken(r.log):
+         ~~~~~~~~~~~~~~~~~^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+  host.rtclient.conn.RtError: IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+26 passed, 1 warning in 19.57s
+.warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......                                                                      [100%]
+3 passed in 44.04s
+Fwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................                                           [100%]
+=================================== FAILURES ===================================
+_ test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion __
+
+    def test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion() -> None:
+        """SC3 (#1199), the watchdog (host/served/realhold.py `broken`) on the daemon's RtMachine.motion_hold: a run installed before the hold
+        began is abandoned; one installed during it (`since`: the hold RtMachine said was live at the install) is left to its MOTION, unless
+        that was refused (the host in Hold); the MOTION ends the hold and nothing is abandoned. tests/test_silence_hold_watchdog.py: the cases."""
+    
+        bin_path = sp2_daemon_binary()
+        q0 = CrankIK(rig_of()).solve(np.zeros(6))
+        board = FakeG474Pty(
+            q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma), health=True
+        )
+        try:
+            machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
+            s, run = SimpleNamespace(machine=machine), object()
+            try:
+                assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+                machine.power("enable")
+                assert wait_until(lambda: machine.status().state == "on", 2.0)
+                assert machine.motion_hold() is None
+                since = machine.motion_hold()  # (a run installed now, before any hold)
+                board.hold()
+                assert wait_until(lambda: machine.motion_hold() is not None, 1.0), "the daemon never said the board holds"
+                held = machine.motion_hold()
+>               assert broken(s, None, False, by=1, since=since, mode=run) is not None  # the run from before: abandoned
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               TypeError: broken() got an unexpected keyword argument 'mode'
+
+tests/test_rtclient_e2e.py:505: TypeError
+----------------------------- Captured stderr call -----------------------------
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial: 964 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_e2e.py::test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion
+1 failed, 29 passed in 16.95s
+.                                                                       [100%]
+2 passed in 39.31s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......................                                                   [100%]
+22 passed in 1.23s
+............warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                                                        [100%]
+1 passed in 1.41s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                                                       [100%]
+2 passed, 2 deselected in 45.69s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...                                                                      [100%]
+3 passed in 2.17s
+....                                                         [100%]
+16 passed in 19.55s
+F.F.F...                                                                    [100%]
+=================================== FAILURES ===================================
+_________ test_what_takes_a_trials_place_ends_it_and_its_tape_says_so __________
+
+    def test_what_takes_a_trials_place_ends_it_and_its_tape_says_so():
+        async def go():
+            async with emu_server(booted=True) as (c, _, live):
+                cl = await _leader(c, live)
+                try:
+                    await _trial(cl, live, "one")
+                    home = live.session.ready()[0].home.tolist()
+                    await off_loop(cl.command, {"type": "move", "target": home, "legs": None})
+                    await _ended(cl, "one", "a move took its place")
+                    await until(lambda: isinstance(live.session.host.mode, Hold), 60)
+                    await _trial(cl, live, "two")
+                    await _trial(cl, live, "three")
+                    await _ended(cl, "two", "a balance trial took its place")
+                    await off_loop(cl.command, {"type": "park"})
+                    await _ended(cl, "three", "a park took its place")
+                    assert live.trials.trial is None and live.recs.recording is None
+                finally:
+                    await off_loop(cl.close)
+    
+>       run(go(), 900)
+
+tests/test_run_replaced_emu.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_run_replaced_emu.py:74: in go
+    await _ended(cl, "two", "a balance trial took its place")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cl = <host.client.api.Client object at 0x7fea9311a3c0>, name = 'two'
+why = 'a balance trial took its place'
+
+    async def _ended(cl, name: str, why: str) -> None:
+        got = await off_loop(cl.wait_recorded, name, 180.0)
+>       assert got["ended"] == why, got
+E       AssertionError: {'name': 'two', 'type': 'recorded', 'path': '/tmp/pytest-of-root/pytest-98/test_what_takes_a_trials_place0/runs/two.json', 'samples': 599, ...}
+E       assert 'a balance took its place' == 'a balance tr...ook its place'
+E         
+E         - a balance trial took its place
+E         ?           ------
+E         + a balance took its place
+
+tests/test_run_replaced_emu.py:56: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:56:04.111+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+_ test_the_client_of_the_second_trial_gets_its_own_verdict_and_keeps_the_lease_until_then _
+
+    def test_the_client_of_the_second_trial_gets_its_own_verdict_and_keeps_the_lease_until_then():
+        async def go():
+            async with emu_server(booted=True) as (c, _, live):
+                cl = await _leader(c, live)
+                try:
+                    await _trial(cl, live, "one")
+                    msg = {"type": "mode", "mode": "balance", "secs": 10, "record": "two"}
+                    try:
+                        got = await off_loop(run_trial, cl, msg, 60.0)
+                    except Fail as e:  # (S1 has no check of a ball: whether it passes is up to this node's overruns)
+                        got = cast(dict, e.result)
+                    assert (got["trial"]["run"], got["trial"]["ended"]) == ("two", "done")
+                    assert got["recorded"]["name"] == "two" and got["recorded"]["ended"] == "done"
+                    await _ended(cl, "one", "a balance trial took its place")
+                finally:
+                    await off_loop(cl.close)
+    
+>       run(go(), 900)
+
+tests/test_run_replaced_emu.py:101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_run_replaced_emu.py:97: in go
+    await _ended(cl, "one", "a balance trial took its place")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cl = <host.client.api.Client object at 0x7fea81a91310>, name = 'one'
+why = 'a balance trial took its place'
+
+    async def _ended(cl, name: str, why: str) -> None:
+        got = await off_loop(cl.wait_recorded, name, 180.0)
+>       assert got["ended"] == why, got
+E       AssertionError: {'name': 'one', 'type': 'recorded', 'path': '/tmp/pytest-of-root/pytest-98/test_the_client_of_the_second_0/runs/one.json', 'samples': 609, ...}
+E       assert 'a balance took its place' == 'a balance tr...ook its place'
+E         
+E         - a balance trial took its place
+E         ?           ------
+E         + a balance took its place
+
+tests/test_run_replaced_emu.py:56: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:56:31.022+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+_ test_a_start_that_fails_half_way_leaves_no_recording_on_and_the_next_one_starts _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fea7b1e6e00>
+
+    def test_a_start_that_fails_half_way_leaves_no_recording_on_and_the_next_one_starts(monkeypatch):
+        attach = realrecord.ServedRecording.attach
+    
+        def fails(self, *a, **k) -> None:
+            if self.name == "fails":
+                raise RuntimeError("no tap")
+            attach(self, *a, **k)
+    
+        monkeypatch.setattr(realrecord.ServedRecording, "attach", fails)
+    
+        async def go():
+            async with emu_server(booted=True) as (c, _, live):
+                cl = await _leader(c, live)
+                try:
+                    await _trial(cl, live, "one")
+                    with pytest.raises(hc.Refused, match="no tap"):
+                        await _trial(cl, live, "fails")
+                    await _ended(cl, "one", "a balance trial took its place")
+                    assert isinstance(live.session.host.mode, Hold) and live.trials.trial is None
+                    await _trial(cl, live, "two")
+                    await off_loop(cl.command, {"type": "mode", "mode": "idle"})
+                    await _ended(cl, "two", "stopped")
+                finally:
+                    await off_loop(cl.close)
+    
+>       run(go(), 900)
+
+tests/test_run_replaced_emu.py:129: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_run_replaced_emu.py:121: in go
+    await _ended(cl, "one", "a balance trial took its place")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cl = <host.client.api.Client object at 0x7fea68c179d0>, name = 'one'
+why = 'a balance trial took its place'
+
+    async def _ended(cl, name: str, why: str) -> None:
+        got = await off_loop(cl.wait_recorded, name, 180.0)
+>       assert got["ended"] == why, got
+E       AssertionError: {'name': 'one', 'type': 'recorded', 'path': '/tmp/pytest-of-root/pytest-98/test_a_start_that_fails_half_w0/runs/one.json', 'samples': 599, ...}
+E       assert 'a balance took its place' == 'a balance tr...ook its place'
+E         
+E         - a balance trial took its place
+E         ?           ------
+E         + a balance took its place
+
+tests/test_run_replaced_emu.py:56: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:56:57.023+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced_emu.py::test_what_takes_a_trials_place_ends_it_and_its_tape_says_so
+FAILED tests/test_run_replaced_emu.py::test_the_client_of_the_second_trial_gets_its_own_verdict_and_keeps_the_lease_until_then
+FAILED tests/test_run_replaced_emu.py::test_a_start_that_fails_half_way_leaves_no_recording_on_and_the_next_one_starts
+3 failed, 2 passed in 107.83s (0:01:47)
+......                                                                [100%]
+9 passed in 261.12s (0:04:21)
