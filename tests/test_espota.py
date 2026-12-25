@@ -5,17 +5,24 @@ that is full is waited out, and an image that does not come up is reported, not 
 
 import base64
 import hashlib
+import math
+import subprocess
 import threading
 from collections import deque
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
 
+from host.emu import emulator, espwire
 from host.link import wire
 from host.machine.machine import AuxLink
 from host.machine import espota, espaux
 from host.rtclient.machine import RtMachine
 from host.served import realcmd
+from host.served.realsession import Session
+from host.session import machsel
+from tests.emufix import SCALE, powered
 from tests.livestub import double_live, session_stub
 from tests.rtstub import AuxRtMachine
 
@@ -116,7 +123,7 @@ class _Esp:
 
     def on_ota_end(self) -> str:
         ok = self.got == self.want and hashlib.md5(self.buf).hexdigest() == self.md5
-        self.flashed = bytes(self.buf) if ok else None
+        self.flashed, self.active = bytes(self.buf) if ok else None, False
         return "ota done (reboot to run it)" if ok else "ota err end: MD5 Check Failed"
 
     def on_reboot(self) -> str:
@@ -277,3 +284,63 @@ def test_the_esp_flash_verb_runs_on_an_rtmachine_and_logs_the_update():
     )
     assert {c for c, _ in m.sent} == {"aux"}
     assert [r[0] for r in log.rows if r[0] == "esp_flash"] == ["esp_flash"]
+
+
+def test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream(tmp_path, monkeypatch):
+    """The real daemon asks every 2 s while no sample comes (rtcore imu_range.rs), and the ESP takes none during an update: nothing goes again for it."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+    popen, mine = subprocess.Popen, {"host.emu.emulator": "tests.test_espota"}  # (run as the emulator: _emulator)
+    monkeypatch.setattr(subprocess, "Popen", lambda cmd, **kw: popen([mine.get(x, x) for x in cmd], **kw))
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
+    try:
+        link, img = s.machine.link, _image(60_000)
+        got = espota.flash(link, img)
+        said = [m.text for _, m in link.aux_rx]
+        k = [i for i, x in enumerate(said) if x.startswith("K")]
+        assert "ok imu rate=200" in said[k[0] : k[-1]], "no ask came during the update"
+        assert got["resent"] == 0 and got["elf"] == img[176:180].hex()
+        s.clock.sleep(3.0)
+        assert espaux.flowing(s.machine), "the new image's stream was not asked for"
+    finally:
+        s.close()
+
+
+def _emulator() -> None:
+    """The emulator's process with `_Esp`'s end of the update on its ESP. As in the firmware an `imu cfg` holds the ESP for 30 ms (imu.cpp wake),
+    an update takes no sample (main.cpp), and a restart takes a second, in which it hears nothing, and ends the stream (its `boot` line: lost here)."""
+
+    class Wire(espwire.EspWire):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            clock = SimpleNamespace(now=lambda: self.t)
+            self.end, self.busy, self.up = _Esp(SimpleNamespace(clock=clock, aux_rx=[])), 0.0, 0.0
+
+        def next_event(self) -> float:
+            return max(super().next_event(), self.busy, self.up)
+
+        def pump(self) -> None:
+            if self.t < self.up:
+                self.board.app.aux_out()
+            elif self.t < self.busy:
+                self.rx += self.board.app.aux_out()
+            else:
+                super().pump()
+
+        def answer(self, c: str) -> str:
+            if c.startswith("imu"):
+                said = super().answer(c)
+                self.busy = self.t + 0.03 if "cfg" in c else self.busy
+            else:
+                self.end.put(None, c)
+                said = self.end.link.aux_rx.pop()[1].text
+            if c == "reboot":
+                self.rate, self.up = 0, self.t + 1.0
+            self.next_sample = math.inf if self.end.active else min(self.next_sample, self.t + 0.005)
+            return said
+
+    espwire.EspWire = Wire  # type: ignore[misc]
+    emulator.main()
+
+
+if __name__ == "__main__":
+    _emulator()
