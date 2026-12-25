@@ -868,3 +868,4 @@ er2071f7t cmd end-rest er2071f7t uv run python -m evals.balltests F7 --seeds 0-2
 er2071f7r cmd end-rest er2071f7r uv run python -m evals.balltests F7 --seeds 0-29 --truth rand -j 4
 er2071f8t cmd end-rest er2071f8t uv run python -m evals.balltests F8 --seeds 0-29 --truth tennis -j 4
 er2071f8r cmd end-rest er2071f8r uv run python -m evals.balltests F8 --seeds 0-29 --truth rand -j 4
+er2071mh1t cmd main er2071mh1t uv run python -m evals.balltests H1 --seeds 0-29 --truth tennis -j 4
