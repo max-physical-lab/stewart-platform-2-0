@@ -126,6 +126,7 @@ def test_a_script_runs_about_where_its_move_home_ends():
     home = home_pose()
     plan = Plan(start=np.zeros(6), end=home, T=0.4, Tmin=0.4, binding=None)
     run, still = ScriptRun("tilt", plan, t0=1.0), SimpleNamespace(setpoint=np.zeros(6))
-    assert np.allclose(run.pose(1.2, still), plan(0.2))
+    asked = {k: run.pose(k / 100, still) for k in range(100, 341)}  # (as the host's loop asks)
+    assert np.allclose(asked[120], plan(0.2))
     for s in (0.1, 0.5, 0.8, 2.0):
-        assert np.allclose(run.pose(1.4 + s, still), home + SCENARIOS["tilt"].trajectory(min(s, 0.8)))
+        assert np.allclose(asked[140 + round(100 * s)], home + SCENARIOS["tilt"].trajectory(min(s, 0.8)))
