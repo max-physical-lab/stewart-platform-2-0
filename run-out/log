@@ -1,0 +1,97 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: 89 of the 711 parts of the 664 files direct-ask reaches, 4 at a time: 334 s
+ok  tests/test_idlepark_emu.py 71.7 s 1375 MB
+ok  tests/test_sim_restart_enable_emu.py 72.9 s 839 MB
+RED tests/test_balance_target.py 73.5 s 893 MB
+ok  tests/test_calrecord_emu.py 114.2 s 1225 MB
+ok  tests/test_real_move.py 64.8 s 1086 MB
+ok  tests/test_zerocheck.py 69.3 s 545 MB
+ok  tests/test_move_job_emu.py 72.0 s 1555 MB
+ok  tests/test_hold_hub.py 46.6 s 1292 MB
+ok  tests/test_run_fault_emu.py 45.4 s 1543 MB
+ok  tests/test_cloudgreen.py 53.8 s 490 MB
+ok  tests/test_crashreport.py 43.7 s 255 MB
+ok  tests/test_balltest_emu.py 84.9 s 1341 MB
+ok  tests/test_turns_away_from_home_emu.py 39.5 s 1077 MB
+ok  tests/test_trip_doubt_daemon_emu.py 24.5 s 627 MB
+ok  tests/test_turn_recovery_emu.py 33.6 s 622 MB
+ok  tests/test_calrecord_emu.py 15.8 s 1219 MB
+ok  tests/test_realpowerup_emu.py 21.0 s 544 MB
+ok  tests/test_camd_life.py 30.9 s 574 MB
+ok  tests/test_playground_emu.py 27.3 s 1075 MB
+ok  tests/test_emuworld.py 20.0 s 596 MB
+ok  tests/test_emureset.py 14.4 s 1056 MB
+ok  tests/test_move_verdict.py 19.8 s 1070 MB
+ok  tests/test_g474c_app.py 21.3 s 288 MB
+ok  tests/test_real_hub_routes.py 15.4 s 834 MB
+ok  tests/catch_range.test.mjs 1.0 s 99 MB
+ok  tests/test_real_live.py 12.8 s 1059 MB
+ok  tests/test_home_rate_bound.py 11.9 s 531 MB
+ok  tests/test_client_digest.py 2.4 s 253 MB
+ok  tests/test_waiting_report.py 9.3 s 685 MB
+ok  tests/test_imurec_hops.py 2.0 s 291 MB
+ok  tests/test_test_weaken_check.py 5.9 s 276 MB
+ok  tests/test_rtclient_stop_rows.py 5.7 s 338 MB
+ok  tests/test_real_stream.py 4.9 s 351 MB
+ok  tests/test_lamp_restore.py 7.3 s 594 MB
+ok  tests/test_deploy_gate.py 1.8 s 282 MB
+ok  tests/test_turn_apply.py 2.6 s 283 MB
+ok  tests/test_rtclient_link_counts.py 3.6 s 339 MB
+ok  tests/test_pitch.py 5.5 s 341 MB
+ok  tests/test_applied.py 6.1 s 675 MB
+ok  tests/control_notice_live.test.mjs 0.8 s 90 MB
+ok  tests/test_routine_generators.py 4.3 s 309 MB
+ok  tests/test_camtape.py 3.3 s 307 MB
+ok  tests/control_props.test.mjs 0.8 s 90 MB
+ok  tests/test_zero_writes_end_the_state.py 4.1 s 286 MB
+ok  tests/desk_size_words.test.mjs 0.8 s 101 MB
+ok  tests/test_balance_start.py 3.7 s 336 MB
+ok  tests/test_paths.py 5.7 s 705 MB
+ok  tests/test_slipguard.py 2.8 s 313 MB
+ok  tests/test_drive_label.py 2.8 s 315 MB
+ok  tests/test_stop_trim_freeze_writes.py 3.0 s 339 MB
+ok  tests/test_imutape.py 2.6 s 204 MB
+ok  tests/test_recovery_held_emu.py 3.0 s 317 MB
+RED tests/test_ball_lag.py 3.0 s 307 MB
+ok  tests/test_lastpose_rest.py 3.2 s 312 MB
+ok  tests/test_emu_state_dir.py 2.2 s 304 MB
+ok  tests/test_client_stir.py 2.9 s 281 MB
+ok  tests/test_machine_link_states.py 2.6 s 311 MB
+ok  tests/test_rtclient_telemetry_golden.py 2.6 s 239 MB
+ok  tests/test_verbs_parity.py 2.8 s 252 MB
+ok  tests/test_camera_authority.py 2.6 s 263 MB
+RED tests/test_hold_finish_thread.py 2.8 s 264 MB
+ok  tests/test_platform_zero_stop.py 2.6 s 280 MB
+ok  tests/test_relink_backoff.py 2.8 s 280 MB
+ok  tests/test_host_cut_motion.py 2.0 s 248 MB
+ok  tests/test_calrun_step.py 2.4 s 279 MB
+ok  tests/test_imurec_speed.py 2.2 s 261 MB
+ok  tests/replay_compare.test.mjs 0.6 s 88 MB
+ok  tests/test_machine_view.py 2.3 s 239 MB
+RED tests/test_silence_hold_watchdog.py 2.9 s 342 MB
+ok  tests/test_score_tapes.py 2.2 s 284 MB
+ok  tests/test_mcaptape.py 2.0 s 272 MB
+ok  tests/test_client_lease.py 1.8 s 184 MB
+ok  tests/test_rtclient_kv.py 1.4 s 166 MB
+ok  tests/test_agentbench_rules.py 1.4 s 167 MB
+ok  tests/replay_kinds.test.mjs 1.0 s 89 MB
+ok  tests/control_follow.test.mjs 0.8 s 79 MB
+ok  tests/test_hello_rows.py 1.8 s 281 MB
+ok  tests/test_machsel_sn.py 1.4 s 236 MB
+ok  tests/script_rundata.test.mjs 0.8 s 76 MB
+ok  tests/control_notice.test.mjs 0.8 s 79 MB
+ok  tests/viewcube.test.mjs 1.1 s 122 MB
+ok  tests/control_busy_announce.test.mjs 0.9 s 108 MB
+ok  tests/control_kit_inputs.test.mjs 0.8 s 78 MB
+ok  tests/control_stale_refusal.test.mjs 0.8 s 80 MB
+ok  tests/agent_pose_error.test.mjs 0.6 s 79 MB
+ok  tests/catch.test.mjs 0.6 s 92 MB
+ok  tests/control_gate_absent.test.mjs 0.6 s 87 MB
+ok  tests/control_status.test.mjs 0.6 s 76 MB
+ok  tests/inspect_report.test.mjs 0.4 s 113 MB
+RED tests/test_balance_target.py 66.4 s 894 MB (again)
+RED tests/test_ball_lag.py 3.0 s 330 MB (again)
+RED tests/test_hold_finish_thread.py 2.6 s 240 MB (again)
+RED tests/test_silence_hold_watchdog.py 3.0 s 284 MB (again)
+cloudgreen: 89 parts, 4 red ['tests/test_balance_target.py', 'tests/test_ball_lag.py', 'tests/test_hold_finish_thread.py', 'tests/test_silence_hold_watchdog.py']: last part ended at 0 s, pushed at 3 s: cloud/green-direct-ask-af594bde9-2of8
+cloudgreen: the cores were 79 % busy, memory peaked at 2.6 GB
