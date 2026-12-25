@@ -1,0 +1,1 @@
+{"id": "S86", "rc": 1, "secs": 17.1, "n": 98, "red": ["tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]"], "again": ["tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]"]}
