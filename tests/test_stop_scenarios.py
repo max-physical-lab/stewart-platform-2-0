@@ -27,16 +27,6 @@ def _stop(live) -> None:
     live.stops.give_token()
 
 
-def test_a_stop_freezes_the_trim_and_its_finished_run_leaves_it_frozen():
-    live = _live()
-    _stop(live)
-    assert live.session.host.trim_frozen is False, "the admission wrote the freeze itself"
-    live.session.host.trim_frozen = True  # the daemon's freeze, mirrored in from its telemetry
-    assert live.stops.tokens == 0
-    with pytest.raises(ValueError, match="froze the trim"):
-        live.stops.trim_check(live.stops.epoch)
-
-
 def test_a_drive_admitted_before_a_stop_is_voided_by_it():
     live = _live()
     assert live.stops.admit("drive", "move", False, {"type": "move"}, DRIVE) is None
@@ -50,11 +40,3 @@ def test_a_drive_is_refused_while_a_stop_is_still_pending():
     live = _live()
     assert live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset()) is None
     assert live.stops.admit("drive", "move", False, {"type": "move"}, DRIVE) == PENDING_WHY
-
-
-def test_a_trim_admitted_before_a_stop_is_refused_after_it():
-    live = _live()
-    epoch = live.stops.epoch
-    _stop(live)
-    with pytest.raises(ValueError):
-        live.stops.trim_check(epoch)

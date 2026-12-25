@@ -27,12 +27,6 @@ class _Trim:
     def __init__(self, events, fail=False):
         self.events, self.fail = events, fail
 
-    def close_follow(self) -> None:
-        self.events.append("close_follow")
-
-    def frozen(self) -> bool:
-        return False
-
     def freeze_trim(self) -> None:
         self.events.append("freeze_trim")
         if self.fail:
@@ -64,7 +58,7 @@ def test_a_stop_tells_the_daemon_to_freeze_the_trim_before_it_returns():
 
 def test_a_stop_whose_run_raises_still_tells_the_daemon_to_freeze():
     """A stopScript with nothing running is refused by its run, but it was admitted as a Stop
-    (its epoch bumped, Follow closed): the freeze it establishes is still sent, and the refusal
+    (its epoch bumped): the freeze it establishes is still sent, and the refusal
     still reaches the queue."""
     events: list = []
 

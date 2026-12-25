@@ -1,5 +1,5 @@
 """The write-path guard (rounds 16-18). Every function under host/ that writes the calibration file or a machine state (a store write, a zero,
-a current, a restore, a trim) is one of: guarded (it calls `.commit(` on the Stop admission, which is the one Stop check, or hands an entry point
+a current, a restore) is one of: guarded (it calls `.commit(` on the Stop admission, which is the one Stop check, or hands an entry point
 that is itself guarded `epoch=`), or listed in EXEMPT with the reason it need not be. The list is exact both ways: a new unguarded writer fails,
 and so does an exemption that no longer applies.
 
@@ -29,13 +29,11 @@ PRIMITIVES = {
     "set_calib",
     "zero_from_truth",
     "zero_apply",
-    "trim",
     "rezero",
     "fold_zero_apply",
     "platform_zero",
     "write_lens",
     "write_host",
-    "save_snapshot",
     "persist_zero",  # an injected writer (Engine.persist_zero, the fold's relabel): called through an attribute, so it is named here (#214)
 }
 STORE_METHODS = {"update", "commit", "begin", "restore"}  # a write only on a store receiver (dict.update is not one)
@@ -49,18 +47,6 @@ GUARD_CALLS = {"commit"}
 EXEMPT = {
     ("host/cal/fwpin.py", "pin"): "offline firmware pin CLI",
     ("host/cal/fwpin.py", "main"): "offline firmware pin CLI",
-    (
-        "host/calrun/caltrim.py",
-        "save_snapshot",
-    ): "persists the zero in two steps (round 19 #217): the store write runs OUTSIDE the runner lock (through update_with_retry), then a compare-and-publish under it re-publishes if the running zero changed; a Stop's hold waits for the lock, and the write is the zero the machine held at its snapshot, so no Stop check is needed",
-    (
-        "host/calrun/caltrim.py",
-        "update_with_retry",
-    ): "the optimistic store write of save_snapshot, called WITHOUT the runner lock (round 19 #217). Known crash window (#232): between this write and the compare-and-publish the file holds the stale zero while host.cal holds the committed one, so a crash there restarts on the stale zero; no test covers it",
-    (
-        "host/calrun/caltrim.py",
-        "_drain",
-    ): "the caltrim worker's loop: it runs save_snapshot (exempt above), and nothing else",
     (
         "host/calrun/rezero.py",
         "_undo_failed",
@@ -128,7 +114,7 @@ EXEMPT = {
     (
         "host/calrun/caladopt.py",
         "adopt",
-    ): "stores a measurement (the camera's stamp lag, the plate IMU's section): no zero, current or trim of the drives moves and nothing is sent to the machine",
+    ): "stores a measurement (the camera's stamp lag, the plate IMU's section): no zero or current of the drives moves and nothing is sent to the machine",
     (
         "host/calrun/rezero.py",
         "_revert_published",
@@ -150,9 +136,6 @@ PROVEN = {
         "mark_unsafe",
     ): "publish",  # its callers (SlipGuard.consume, owe) set the session's refusal under a lock, then write the marker
     ("host/calrun/zerocheck.py", "owe"): "delegates",  # its one write is mark_unsafe (above)
-    ("host/calrun/caltrim.py", "update_with_retry"): "publish",
-    ("host/calrun/caltrim.py", "save_snapshot"): "delegates",
-    ("host/calrun/caltrim.py", "_drain"): "delegates",
     ("host/calrun/rezero.py", "_undo_failed"): "guarded",
     ("host/calrun/calcurrent.py", "_roll_back_current"): "guarded",
     ("host/calrun/rezero.py", "_revert_published"): "guarded",
@@ -265,7 +248,7 @@ def writers_by_unit() -> dict[tuple[str, str], bool]:
                 prim, guard = closed(name, facts, frozenset(), guarded_names)
                 if (
                     prim or name in PRIMITIVES
-                ):  # (a unit that IS a primitive writes by definition, whatever its body calls: caltrim.trim, #214)
+                ):  # (a unit that IS a primitive writes by definition, whatever its body calls: the backend's set_calib, #214)
                     found[(rel, name)] = guard
         names = frozenset(n for (_, n), g in found.items() if g)
         if names == guarded_names:
@@ -402,13 +385,26 @@ def test_every_writer_goes_through_the_admission_helper_or_says_why_not():
     )
 
 
+def test_each_backend_requires_both_admitted_calibration_callers():
+    from tests import guard_proof
+
+    restore = {("host/calrun/calwrites.py", "restore")}
+    publish = {("host/calrun/calcurrent.py", "_publish")}
+    for backend in ("host/rtclient/machine.py",):
+        key = (backend, "set_calib")
+        kind = PROVEN[key]
+        assert guard_proof.proven(kind, *key, restore, publish)
+        assert not guard_proof.proven(kind, *key, set(), publish)
+        assert not guard_proof.proven(kind, *key, restore, set())
+
+
 def test_the_calibration_writers_the_verb_table_names_reach_a_guarded_function():
     """Every exposed calibration writer retains its guarded implementation."""
     rows = json.loads((ROOT / "tests/verb_rows.json").read_text())
     writers = {
         r["action"]
         for r in rows
-        if r.get("type") == "calrun" and r.get("action") in {"zero.apply", "trim", "restore", "current", "vision.apply"}
+        if r.get("type") == "calrun" and r.get("action") in {"zero.apply", "restore", "current", "vision.apply"}
     }
     assert writers == {"restore", "current", "vision.apply"}, writers
     src = (ROOT / "host/calrun/calhandlers.py").read_text()
@@ -416,7 +412,6 @@ def test_the_calibration_writers_the_verb_table_names_reach_a_guarded_function()
         assert f'"calrun.{action}"' in src
     found = writers_by_unit()
     assert found[("host/calrun/calwrites.py", "restore")] is True
-    assert found[("host/calrun/caltrim.py", "trim")] is True
     assert found[("host/calrun/calwrites.py", "zero_from_truth")] is True
 
 

@@ -1,5 +1,5 @@
-"""A Stop holds everything, the trim ramp and Vision Follow included (round 5). Pinned here: a frozen trim does not move a held
-machine, a trim increment a Stop voided is refused before the zero changes, and Follow's estimate is dropped once Follow is off."""
+"""A Stop holds everything, the trim ramp included (round 5): who may change the freeze (only a Stop, and only the daemon writes it), and what a
+frozen trim keeps."""
 
 import pytest
 import threading
@@ -8,10 +8,9 @@ from typing import Any, cast
 
 import numpy as np
 
-from tests.livestub import live_stub, resting_machine, session_stub, stops_for
+from tests.livestub import resting_machine, session_stub
 from tests.trim_freeze_support import drive_host, run
 
-from host.calrun import caltrim
 from host.calrun.consistency import CAMERA
 from host.base.linkvocab import Status
 from host.session.host import Hold, Host
@@ -22,50 +21,8 @@ def _status(t: float, q: np.ndarray) -> Status:
     return Status(t=np.full(6, t), q=q, state="on", drives=("on",) * 6, fault=None, now=t)
 
 
-def test_a_stop_admitted_during_an_increments_write_is_admitted_at_once_and_the_write_completes():
-    """Round 7 P3, round 17 #203, round 18 (no rollback): a Stop admitted while the zero is written is admitted at once (the admission lock is
-    never held over the write), and the write completes: the increment is linearized before the Stop's hold."""
-    seen: dict = {}
-    done = threading.Event()
-
-    class Host:
-        trim_frozen = False
-
-        def __init__(self):
-            self._cal = None
-
-        @property
-        def cal(self):
-            return self._cal
-
-        @cal.setter
-        def cal(self, value):
-            if self.__dict__.get("armed") is None and value is not None:  # (the write's own set, once)
-                self.armed = True
-
-                def stop_admission():
-                    live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())
-                    done.set()
-
-                threading.Thread(target=stop_admission, daemon=True).start()
-                done.wait(0.3)
-                seen["admitted_during_write"] = done.is_set()
-            self._cal = value
-
-    host = Host()
-    live = live_stub(session=session_stub(host=host, calib=SimpleNamespace(rev=None)), vision=None)
-    live.stops = stops_for(live)
-    caltrim.trim(live, 0, 2.0, epoch=live.stops.epoch)
-    assert seen["admitted_during_write"] is True, (
-        "a Stop waited for the increment's write: the admission lock was held over the write"
-    )
-    assert host.cal is not None, "the increment was not kept although it was linearized before the Stop's hold"
-    assert done.wait(5), "the Stop was never admitted"
-
-
 def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_lock_is_held(monkeypatch):
-    """Round 10 BLOCK (rewrite of round 9 nit 5, which took the runner's lock in admit): a Stop's Follow close, epoch bump and token are
-    written under the admission lock (`_stops`) alone, so a Stop is admitted at once while an install or a zero holds the runner's lock."""
+    """Round 10 BLOCK (rewrite of round 9 nit 5, which took the runner's lock in admit): a Stop's epoch bump and token are written under the admission lock (`_stops`) alone, so a Stop is admitted at once while an install or a zero holds the runner's lock."""
 
     from host.served import reallive
     from host.served.realstops import StopQueue

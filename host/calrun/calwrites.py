@@ -32,12 +32,12 @@ def _no_file() -> Refused:
     )
 
 
-def _precheck(stops, epoch: int | None, *, trim: bool = False) -> None:
+def _precheck(stops, epoch: int | None) -> None:
     """Reject writes voided by Stop before a durable write."""
     if stops is None:
         return
     try:
-        stops.precheck(epoch, trim=trim)
+        stops.precheck(epoch)
     except ValueError as e:
         raise Refused(str(e)) from e
 
@@ -131,9 +131,7 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
     if int(msg["expect_rev"]) != s.rev():
         raise ValueError(f"calibration rev {s.rev()}, the page has {msg['expect_rev']}: reload")
 
-    def write() -> (
-        dict
-    ):  # (under the runner's lock: the file's new rev is adopted with the write, so the background trim saves at this rev, #210)
+    def write() -> dict:  # (under the runner's lock: the file's new rev is adopted with the write, #210)
         doc = s.restore(
             int(msg["rev"]),
             "cal:restore",
