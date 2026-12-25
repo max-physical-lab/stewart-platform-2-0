@@ -53,6 +53,7 @@ da-e1 cmd direct-ask da-e1 printf '%s\n' tests/test_brake_emu.py tests/test_cal_
 da-e2 cmd direct-ask da-e2 printf '%s\n' tests/test_brake_jump.py tests/test_calrecord_emu.py tests/test_follow_diag_record.py tests/test_move_jobs_emu.py tests/test_require_on_settle.py tests/test_run_replaced.py tests/test_stop_rests.py tests/test_rtclient_health.py tests/test_rtclient_telemetry_golden.py tests/test_watch_session_swap.py tests/test_move_job_control_emu.py tests/test_recalibrate.py  | xargs -P4 -n1 sh tools/test-one.sh
 da-sc1 cmd cloud/da-sc da-sc1 uv run --frozen python -B sc.py $OUT/new.npz --n 60 --states idle,upload && uv run --frozen python -B sc.py $OUT/late.npz --n 15 --states upload --late 20
 da-sc0 cmd cloud/da-sc-base da-sc0 uv run --frozen python -B sc.py $OUT/old.npz --n 60 --states idle,upload
+da-t1 cmd direct-ask sh tools/run.sh python -m pytest -q -p no:cacheprovider tests/test_rtclient_conn.py tests/test_home_sends_end_with_the_state.py tests/test_cal_sync.py
 shp-m9 cmd cloud/sharp-mut shp-m9 uv run python mut/run.py W67 W68 W69 W70 W71 W72 W73 W74 W75 W76 W77 W78 W79
 shp-m10 cmd cloud/sharp-mut shp-m10 uv run python mut/run.py W80 W81 W82 W83 W84 W85 W86 W87 W88 W89 W90 W91 W92 W93 W94 W95
 shp-m11 cmd cloud/sharp-mut shp-m11 uv run python mut/run.py W96 W97 W98 W99 W100 W101 W102 W103 W104 W105 W106 W107 W108 W109 W110 W120
