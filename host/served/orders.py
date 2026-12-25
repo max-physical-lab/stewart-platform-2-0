@@ -99,7 +99,7 @@ class Owed:
             while self._late_at and now - self._late_at[0] > LATE_WINDOW_S:
                 self._late_at.popleft()
             self._late_at.append(now)
-            if self.late is not None:  # (`sent` stays, so whoever looks first, the loop hears it too)
+            if False:  # mutant m6
                 raise
             if len(self._late_at) >= LATE_MAX:  # (the count in its words, as the death that follows is told)
                 raise RtError(
