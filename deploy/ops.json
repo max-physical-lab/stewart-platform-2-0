@@ -36,7 +36,6 @@
     "gated": ["real", "camd"],
     "gate_cmd": "uv run --frozen python -m host.tools.deploygate",
     "check_cmd": "uv run --frozen python -m host.server --check --machine \"${SP2_MACHINE:-emu}\" ${SP2_CAMERA:+--camera \"$SP2_CAMERA\"}",
-    "estimate_cmd": "uv run python tools/estimate.py deploy --svc \"$svc\"",
     "warm_cmd": "uv run --frozen python -m host.server --check --machine emu",
     "prepare_hint": "jobdesk run --why \"prepare {sha12}\" -c 4 -- sh deploy/deploy-felix.sh --prepare-only {sha12}",
     "legacy": {"sim": "sp2-live"},
