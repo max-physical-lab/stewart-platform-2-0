@@ -58,6 +58,14 @@ def test_a_caller_under_the_lock_is_refused_while_the_host_has_not_taken_the_dri
     assert now[0] == 0.0  # (refused at once: it cannot wait, the tick that would take it in needs the lock it holds)
 
 
+@pytest.mark.parametrize(("state", "then"), [("enabling", "it is coming on"), ("off", "Enable it first")])
+def test_a_machine_that_is_coming_on_is_not_told_to_be_enabled(state, then):
+    s, _ = session(host_sees_on_after=0.0)
+    s.machine.status = lambda: SimpleNamespace(state=state)
+    with pytest.raises(ValueError, match=f"the machine is {state}: {then}"):
+        Session.require_on(cast(Any, s), settle=True)
+
+
 def test_a_caller_outside_the_lock_settles_until_the_host_has_taken_them_in():
     s, now = session(host_sees_on_after=0.3)
     Session.require_on(cast(Any, s), settle=True)

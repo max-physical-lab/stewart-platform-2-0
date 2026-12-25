@@ -268,8 +268,9 @@ class Host:
         # (`enable_until`), not at the machine's word: the host's newest STATUS may still say off while the board is enabling or on (its
         # reader behind under load, or the window, 24-51 ms in job 33730, between two ticks), and a board on admits the targets before
         # the host hears it. The switch into on is a continuity of its own (`admitting`, switch.py), from this constant to the first read on.
-        # The reported pose is the constant too, measured at that first tick, for the 25-50 ms of it (2 s at most: `enable_until`): the
-        # drives are not driven yet, so nothing is judged on it. (The daemon sends nothing until on: enable_continuity.rs.)
+        # The reported pose is the constant too, measured at that first tick, while the board makes its check stroke (firmware/g474/core/fw_prove.c:
+        # about 3 mm out and back to this same pose; 1.6 s, longer when it enables a leg again): nothing here drives or is judged meanwhile. (The daemon
+        # sends nothing until on: enable_continuity.rs.)
         if self.energizing:
             if self._enabling is None:
                 self._enabling = held.copy()

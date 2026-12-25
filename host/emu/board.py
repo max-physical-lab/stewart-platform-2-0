@@ -230,11 +230,13 @@ def bring_up(board: Board) -> Ghost:
         configure(board)
         app.up_bytes()  # (no host was there: the switch's and the CONFIG's answers are nobody's, as in bring_up)
     run_to(board, w.p.t + 0.5)  # (the drives answered; the platform at rest: Enable refuses while it moves)
+    app.prove(False)  # (the start is a machine left on: its Enable was made, check stroke and all, before)
     app.rx(w.p.t, wire.encode(wire.PowerCmd(2, "enable", None)))
     w.emit()
     start = w.p.cranks() + board.err  # (in the firmware's own coordinates: what its q says)
     ghost = Ghost(board, start)
     _wait(board, "on", 10, ghost)
+    app.prove(True)
     t0, walk = w.p.t, float(np.abs(start - board.err).max() / WALK_RATE)
     while w.p.t < t0 + walk + 1.0:
         ghost.q = board.err + (start - board.err) * max(0.0, 1.0 - (w.p.t - t0) / walk)

@@ -32,6 +32,7 @@ sl_fw *sl_fw_new(const double *c, double now) {
     cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7];
     for (int i = 0; i < FW_N; i++) cfg.sign[i] = c[8 + i];
     cfg.f5n = (int)c[8 + FW_N];
+    cfg.prove = false; /* (the bare core's scenarios begin at `on`; the check stroke of an Enable is firmware/g474/test/ut_prove.c's and the app's, sa_set_prove) */
     fw_port p = {s, port_tx, port_report, NULL};
     fw_init(&s->fw, &cfg, &p, now);
     return s;

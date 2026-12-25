@@ -18,6 +18,7 @@ import numpy as np
 import pytest
 
 from core.profile import along
+from host.base.fwcfg import const
 from host.emu.cmachine import CMachine
 from host.link.calmodel import TURN
 from host.safety import continuity as cont
@@ -77,7 +78,7 @@ def _cmachine_move(rig) -> tuple[tuple, np.ndarray]:
     run = Runner(host, m)
     run.advance(m.plant.t + 0.3)
     m.power("enable")
-    run.advance(m.plant.t + 0.5)
+    run.advance(m.plant.t + const("PROVE_T") + 0.5)  # (on after the check stroke of the Enable: #341)
     _minjerk(host)
     run.advance(m.plant.t + MOVE_S + HOLD_S)
     return _view(m), m.plant.pose().copy()
