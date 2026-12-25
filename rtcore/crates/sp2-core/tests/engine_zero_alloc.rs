@@ -160,7 +160,10 @@ fn hot_path_80000_ticks_with_lash_trim_and_lost_pose_zero_alloc() {
         })
         .collect();
     assert!(eng.traj.load(42, dt, &samples, &spline_curvature(&samples)));
-    assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t + dt }));
+    assert!(eng.apply_cmd(EngineCmd::StartTrajectory {
+        id: 42,
+        start_t: t + dt
+    }));
 
     ALLOC_COUNT.store(0, Ordering::SeqCst);
     COUNTING.with(|c| c.set(true));
@@ -334,7 +337,10 @@ fn non_finite_commands_and_ticks_are_rejected_without_panic() {
         pose: ZERO_POSE,
         expires_at: f64::INFINITY,
     }));
-    assert!(!eng.apply_cmd(EngineCmd::StartTrajectory { start_t: f64::NAN }));
+    assert!(!eng.apply_cmd(EngineCmd::StartTrajectory {
+        id: 42,
+        start_t: f64::NAN
+    }));
     assert!(!eng.apply_cmd(EngineCmd::SetCalZero(Some([f64::NAN; LEGS]))));
 
     let bad_tick = eng.step(TickInput {
