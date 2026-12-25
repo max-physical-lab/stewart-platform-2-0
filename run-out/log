@@ -1,0 +1,86 @@
+warningwarning::  The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F...................................                                         [100%]                                                                    [100%]
+32 passed in 0.72s
+
+=================================== FAILURES ===================================
+______________________ test_every_used_name_is_registered ______________________
+
+    def test_every_used_name_is_registered() -> None:
+        missing = {n: sorted(fs) for n, fs in used().items() if n not in REGISTRY}
+>       assert not missing, f"unregistered SP2_* names (add them to core/envvars.py with their meaning): {missing}"
+E       AssertionError: unregistered SP2_* names (add them to core/envvars.py with their meaning): {'SP2_PLAT_FOOT_FILE': ['hwc/ops/sh/plat.sh']}
+E       assert not {'SP2_PLAT_FOOT_FILE': ['hwc/ops/sh/plat.sh']}
+
+tests/test_envvars.py:76: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_envvars.py::test_every_used_name_is_registered - AssertionE...
+1 failed, 4 passed in 1.03s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...................                                                               [100%]
+10 passed in 1.76s
+............warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.........                                                                [100%]
+9 passed in 1.08s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..................                                                                      [100%]
+3 passed in 1.45s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..                                                                 [100%]
+8 passed in 4.57s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...                                                                      [100%]
+3 passed in 1.19s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...........F.....                                              [100%]
+=================================== FAILURES ===================================
+________________ test_a_hub_never_reads_the_table_of_processes _________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f6124598850>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-102/test_a_hub_never_reads_the_tab0')
+
+    def test_a_hub_never_reads_the_table_of_processes(monkeypatch, tmp_path):
+        """#2055: psutil holds the interpreter lock while the kernel answers, and on a busy machine it answers for seconds: every thread of the hub, the one
+        that sends to the plate too, stood still that long. Every way psutil has to list processes goes through `pids`."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        reads, pids = [], psutil.pids
+        monkeypatch.setattr(psutil, "pids", lambda: reads.append(threading.current_thread().name) or pids())
+        psutil.Process().children()
+>       assert reads.pop() == "MainThread" and reads == []  # (a read is seen)
+               ^^^^^^^^^^^
+E       IndexError: pop from empty list
+
+tests/test_deploy_info.py:173: IndexError
+=========================== short test summary info ============================
+FAILED tests/test_deploy_info.py::test_a_hub_never_reads_the_table_of_processes
+1 failed, 26 passed in 13.40s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....                                                                        [100%].
+1 passed in 0.99s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..............                                                               [100%]
+10 passed in 21.18s
+...warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....                                                                       [100%]
+2 passed in 3.99s
+.warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..........                                                                       [100%]
+2 passed in 0.93s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                           [100%]
+30 passed in 24.71s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....                                                           [100%]
+14 passed in 18.38s
+...........                                                              [100%]
+11 passed in 1.11s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..........                                                                     [100%]
+4 passed in 29.78s
+.                                                                        [100%].
+1 passed in 0.54s
+...........                                                  [100%]
+23 passed in 3.49s
