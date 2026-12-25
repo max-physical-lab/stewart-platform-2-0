@@ -1,0 +1,169 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.............F...............                                            [100%]
+=================================== FAILURES ===================================
+_ test_a_trim_drop_the_daemon_tells_is_logged_once_shown_and_the_zeros_count_as_late_until_taken_again _
+
+    def test_a_trim_drop_the_daemon_tells_is_logged_once_shown_and_the_zeros_count_as_late_until_taken_again():
+        """#1995: the daemon dropped its trim and said so in the telemetry. The rise is logged once, the frame shows the count, and
+        the zeros count as late (the refusal does not say a Stop froze the trim) until the daemon has taken them again: the host
+        tells them though its own value never changed."""
+        from host.rtclient.protocol import FLAG_LINK_UP, TELEMETRY_BYTES, decode_telemetry
+        from host.session import hostframe
+    
+        runner, daemon, rows = _runner()
+        runner.host.measured = lambda: np.zeros(
+            6
+        )  # (the stub's sync reads no local time: the frame here says the trim count)
+        runner.host.read_age_ms = lambda: None
+        _passes(runner)
+        assert runner.orders.cal_late is None and len(_told(daemon)) == 1
+        snap = decode_telemetry(bytes(TELEMETRY_BYTES))._replace(
+            ticks=1,
+            trim_drops=1,
+            trim_without=True,
+            flags=FLAG_LINK_UP,
+            state="on",
+            qok=0x3F,
+            drives=("on",) * 6,
+            t_read=(0.0,) * 6,
+            q_read=(0.0,) * 6,
+            pose=(0.0,) * 6,
+            q_cmd=(0.0,) * 6,
+        )
+        runner.on_telemetry(snap)
+        runner.mirror_host()
+        assert rows == [("trim_dropped", {"drops": 1})]
+        late = runner.orders.cal_late
+        assert late is not None and "dropped the calibrated zeros 1 times" in str(late) and "Stop" not in str(late)
+>       assert hostframe.block(runner.host, runner.machine.status(), silence=hostframe.NO_SILENCE)["trimDropped"] == 1
+E       assert 0 == 1
+
+tests/test_cal_sync.py:276: AssertionError
+=============================== warnings summary ===============================
+tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 255, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 259, in step
+      self._tell_zeros(client)
+      ~~~~~~~~~~~~~~~~^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 316, in _tell_zeros
+      if self._zeros.taken(r.log):
+         ~~~~~~~~~~~~~~~~~^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 173, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 173, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 173, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+  host.rtclient.conn.RtError: IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_cal_sync.py::test_a_trim_drop_the_daemon_tells_is_logged_once_shown_and_the_zeros_count_as_late_until_taken_again
+1 failed, 28 passed, 1 warning in 18.39s
