@@ -40,7 +40,9 @@ LOOK_S = 90.0  # s: one calibration on the vision thread (two stills, each at mo
 POWER_S = 15.0  # s: a stop or an enable to show in the board's state
 BOOT_S = 15.0  # s for the drives that were booted again to give their angles (a boot takes about 3)
 MOVE_S = 180.0  # s past which a move home has not ended (the recovery speed from the park pose takes about 60)
-PASSING_S = max(consistency.FRESH_S, zerogate.STALL_HOLD_S)  # s: a move refused for a passing reason is asked again this long at most (the longest such refusal's own bound: a host stall's hold)
+PASSING_S = max(
+    consistency.FRESH_S, zerogate.STALL_HOLD_S
+)  # s: a move refused for a passing reason is asked again this long at most (the longest such refusal's own bound: a host stall's hold)
 POLL_S = 0.05
 
 CODES = {  # code -> what ended the job, in the fewest words (the CLI's; the page has its own)
@@ -56,7 +58,11 @@ CODES = {  # code -> what ended the job, in the fewest words (the CLI's; the pag
     "failed": "calibration failed",
 }
 PASSING = ("enabling", "clearing")  # the board's states on the way out of a fault
-SELF_BY = {"page": None, "role": "host", "who": "recalibrate"}  # the job's own power rows in the journal (host/served/jobs.py)
+SELF_BY = {
+    "page": None,
+    "role": "host",
+    "who": "recalibrate",
+}  # the job's own power rows in the journal (host/served/jobs.py)
 FAULT_OUT = {"tripped": "clear", "drives_off": "release"}  # an Enable a fault refuses -> what lets its drives go first
 
 
@@ -81,7 +87,10 @@ class Recalibrate:
         self._lock = threading.Lock()  # start's check and set
         self._page = None
         self._issuer: tuple = (None, None)
-        self._by: dict = {"page": None, "role": "host"}  # who asked, as a Move's `by` (host/served/jobs.py), for the journal row of the end
+        self._by: dict = {
+            "page": None,
+            "role": "host",
+        }  # who asked, as a Move's `by` (host/served/jobs.py), for the journal row of the end
         self._work: Work | None = None  # the command's that started it (RealLive.work)
         self._session: Any = None  # the session the job was started on (host/served/realsession.py Session)
         self._near = False
@@ -162,7 +171,9 @@ class Recalibrate:
         self.result = {"ok": code == "done", "code": code, "at": time.time(), "why": why}
         self.step, self.running = None, False
         if (journ := getattr(self.live, "jobs", None)) is not None:
-            journ.calibration(self.result, self._by)  # (the journal's thread writes it: never this job's, nor a Stop's, path)
+            journ.calibration(
+                self.result, self._by
+            )  # (the journal's thread writes it: never this job's, nor a Stop's, path)
         jsonlog.event(
             logging.getLogger(__name__),
             logging.INFO if code == "done" else logging.WARNING,
@@ -196,7 +207,9 @@ class Recalibrate:
         if not self._at_home():
             self._move()
             if self._move_outcome is not None:
-                if self._move_outcome != "done":  # (its job record, as host/served/realmove.py judges an end: `stale` is not home)
+                if (
+                    self._move_outcome != "done"
+                ):  # (its job record, as host/served/realmove.py judges an end: `stale` is not home)
                     raise _End("not_settled", f"the move home ended {self._move_outcome}")
             elif not self._at_home():
                 raise _End("not_settled", f"the move home ended {self.live.idle.moved}")

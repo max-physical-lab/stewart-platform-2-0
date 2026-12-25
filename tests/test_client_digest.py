@@ -264,7 +264,11 @@ def test_drives_are_said_only_when_they_differ_and_what_holds_or_blocks_is_said_
 
 def test_a_digest_says_the_last_calibrations_failure_until_a_later_one_succeeds():
     """#2045: the frame's `recalibrate.result` is the journal's last end after a restart, not only this hub's memory."""
-    failed = {"running": False, "step": None, "result": {"ok": False, "code": "failed", "why": "move: no look", "at": 42.0}}
+    failed = {
+        "running": False,
+        "step": None,
+        "result": {"ok": False, "code": "failed", "why": "move: no look", "at": 42.0},
+    }
     d = digest(_frame(recalibrate=failed))
     assert d["calibration_failed"] == {"code": "failed", "why": "move: no look", "at": 42.0}
     done = {"running": False, "step": None, "result": {"ok": True, "code": "done", "why": "calibrated", "at": 43.0}}
