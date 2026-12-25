@@ -320,7 +320,7 @@ def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
             q_peak = ik.solve(np.array([0.0, 0.0, 2.0, 0.0, 0.0, 0.0]))
             assert machine.client is not None
             machine.client.load_trajectory(1, dt, poses)
-            machine.client.rpc("start_trajectory")
+            machine.client.rpc("start_trajectory", {"traj_id": 1})
             time.sleep(0.18)
 
             assert board.error is None and runner.failed is None
@@ -364,7 +364,7 @@ def test_recovery_camera_deadline_holds_at_the_fake_boards_measured_pose() -> No
             poses = [[0.0, 0.0, (i * dt) ** 2, 0.0, 0.0, 0.0] for i in range(600)]
             client.load_trajectory(24, dt, poses, recovery=True)
             with pytest.raises(RtRpcRefused):
-                client.rpc("start_trajectory")
+                client.rpc("start_trajectory", {"traj_id": 24})
             client.rpc("start_recovery", {"traj_id": 24, "expires_at": time.monotonic() + 0.16})
 
             def read_abandon() -> bool:
@@ -444,7 +444,7 @@ def test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never
             slow = [[0.0, 0.0, 2.0 * k / 799.0, 0.0, 0.0, 0.0] for k in range(800)]  # 2 s
             client.rpc("resume_motion")  # no hold: answered, nothing written
             client.load_trajectory(1, dt, slow)
-            client.rpc("start_trajectory")
+            client.rpc("start_trajectory", {"traj_id": 1})
             assert wait_until(lambda: board.targets_seen > 20, 1.0)
             assert board.motions == []
 
@@ -467,7 +467,9 @@ def test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never
                 board.motions == [(3, True)] and board.quiet[1] == 0
             )  # (the frame's two earlier silences, then this one)
             client.load_trajectory(3, dt, slow[:40])
-            client.rpc("start_trajectory")
+            with pytest.raises(RtRpcRefused, match="another trajectory is staged"):
+                client.rpc("start_trajectory", {"traj_id": 1})
+            client.rpc("start_trajectory", {"traj_id": 3})
             assert wait_until(lambda: board.targets_seen > seen + 20, 1.0), "the new trajectory did not run"
             client.rpc("resume_motion")  # the hold is over: nothing written
             assert board.motions == [(3, True)] and board.error is None
@@ -1196,7 +1198,7 @@ class _DaemonRuns:
         self.client.load_trajectory(
             traj_id, 1.0 / 400.0, [[0.0, 0.0, 2.0 * k / 799.0, 0.0, 0.0, 0.0] for k in range(800)]
         )  # 2 s
-        self.client.rpc("start_trajectory")
+        self.client.rpc("start_trajectory", {"traj_id": traj_id})
         self.loaded = {id(go): traj_id}
 
     def unreadable_clock(self) -> None:

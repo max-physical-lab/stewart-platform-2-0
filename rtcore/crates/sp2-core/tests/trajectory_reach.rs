@@ -81,7 +81,7 @@ fn a_spline_that_leaves_reach_between_reachable_samples_is_refused() {
     let mut store = TrajectoryStore::with_capacity(samples.len());
     assert!(store.load(1, DT, &samples, &spline_curvature(&samples)));
     let (t, near) = store
-        .first_unreachable_tick(&ik, RATE_HZ)
+        .first_unreachable_tick(&ik, RATE_HZ, 0..store.ticks(RATE_HZ))
         .expect("the spline leaves reach between the samples");
     assert_eq!(near, (t / DT).round() as usize, "the nearest sample");
     assert!(t > 0.0 && t < DT * (samples.len() - 1) as f64);
@@ -93,5 +93,8 @@ fn a_spline_that_stays_in_reach_is_not_refused() {
     let samples = vec![ZERO_POSE; 12];
     let mut store = TrajectoryStore::with_capacity(samples.len());
     assert!(store.load(1, DT, &samples, &spline_curvature(&samples)));
-    assert_eq!(store.first_unreachable_tick(&ik, RATE_HZ), None);
+    assert_eq!(
+        store.first_unreachable_tick(&ik, RATE_HZ, 0..store.ticks(RATE_HZ)),
+        None
+    );
 }
