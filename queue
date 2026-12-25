@@ -233,6 +233,21 @@ hb-c1h-4 cmd cloud/law-held-b-c1h hb-c1h-4 export SP2_NO_JOBDESK='cloud session:
 hb-c1-r-1 cmd cloud/law-held-b-c1 hb-c1-r-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 0-19 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-c1-r-2 cmd cloud/law-held-b-c1 hb-c1-r-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 20-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-c1-r-3 cmd cloud/law-held-b-c1 hb-c1-r-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F 0-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+omg-05-1 cmd cloud/omg omg-05-1 sh lab/omg.sh 0.05 'main' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
+omg-05-2 cmd cloud/omg omg-05-2 sh lab/omg.sh 0.05 'main|omega=18.5' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
+omg-05-3 cmd cloud/omg omg-05-3 sh lab/omg.sh 0.05 'main|omega=22' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
+omg-05-4 cmd cloud/omg omg-05-4 sh lab/omg.sh 0.05 'main|omega=26' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
+omg-05-5 cmd cloud/omg omg-05-5 sh lab/omg.sh 0.05 'main|omega=37' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
+omg-05-6 cmd cloud/omg omg-05-6 sh lab/omg.sh 0.05 'main|omega=37:rate=0.863' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
+omg-05-7 cmd cloud/omg omg-05-7 sh lab/omg.sh 0.05 'main|omega=45' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
+omg-12-1 cmd cloud/omg omg-12-1 sh lab/omg.sh 0.12 'main' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
+omg-12-2 cmd cloud/omg omg-12-2 sh lab/omg.sh 0.12 'main|omega=18.5' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
+omg-12-3 cmd cloud/omg omg-12-3 sh lab/omg.sh 0.12 'main|omega=22' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
+omg-12-4 cmd cloud/omg omg-12-4 sh lab/omg.sh 0.12 'main|omega=26' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
+omg-12-5 cmd cloud/omg omg-12-5 sh lab/omg.sh 0.12 'main|omega=37' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
+omg-12-6 cmd cloud/omg omg-12-6 sh lab/omg.sh 0.12 'main|omega=37:rate=0.863' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
+omg-12-7 cmd cloud/omg omg-12-7 sh lab/omg.sh 0.12 'main|omega=45' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
+omg-05-8 cmd cloud/omg omg-05-8 sh lab/omg.sh 0.05 'main|lead=10,main|lead=20,main|omega=37:lead=20' G2,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
 m341-c cmd enable-proof-mutants m341-c uv run --frozen python probe4/mut_prove.py c
 m341-e0 cmd enable-proof-mutants m341-e0 uv run --frozen python probe4/mut_prove.py emu 0/2
 m341-e1 cmd enable-proof-mutants m341-e1 uv run --frozen python probe4/mut_prove.py emu 1/2
