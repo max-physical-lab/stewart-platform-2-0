@@ -498,3 +498,4 @@ t7f5-rolling cmd tests7 t7f5-rolling sh tools/test-one.sh tests/test_rolling.py
 t7f5-cloudwork cmd tests7 t7f5-cloudwork sh tools/test-one.sh tests/test_cloudwork.py
 t7f5-rust cmd tests7 t7f5-rust sh tools/rust-test.sh -p sp2-core
 rc-2073 cmd records rc-2073 sh tools/test-one.sh tests/test_recalibrate.py
+rc-2073r cmd records-red2073b rc-2073r sh tools/test-one.sh tests/test_recalibrate.py
