@@ -1,0 +1,30 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S10 3 failed, 127 passed, 5 warnings in 12.53s
+LOGgrep     raise ValueError(f"not run: {STOP_CAME}")
+LOGgrep E   ValueError: not run: a Stop came after it was asked for
+LOGgrep     raise ValueError(f"not run: {STOP_CAME}")
+LOGgrep E   ValueError: not run: a Stop came after it was asked for
+LOGgrep     assert store == {"a": 0, "b": 0}, "a refused write left a step"
+test_a_stop_admitted_during_the_write_is_linearized_after_it_and_the_write_completes
+test_no_write_is_torn_by_a_stop_in_200_iterations
+test_a_restore_admitted_before_a_stop_writes_nothing
+== S11 1 failed, 129 passed, 2 warnings in 13.28s
+LOGgrep E   AssertionError: a current a Stop voided was written
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_current_admitted_before_a_stop_writes_nothing
+== S13 2 failed, 128 passed, 2 warnings in 14.60s
+LOGgrep _ test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile _
+LOGgrep tests/test_stop_admission_latency.py:38: in test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile
+LOGgrep E   AssertionError: a drive was admitted while the stopScript's state was pending
+LOGgrep ____________ test_a_drive_is_refused_while_a_stop_is_still_pending _____________
+LOGgrep tests/test_stop_scenarios.py:42: in test_a_drive_is_refused_while_a_stop_is_still_pending
+test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile
+test_a_drive_is_refused_while_a_stop_is_still_pending
+== S19 3 failed, 127 passed, 2 warnings in 13.59s
+LOGgrep E   AssertionError: assert ['load_trajec...tory', 'hold'] == ['load_trajec...'freeze_trim']
+LOGgrep E   AssertionError: assert ['hold'] == ['hold', 'freeze_trim']
+LOGgrep E   AssertionError: the Stop's hold and its FreezeTrim did not reach the daemon
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_stop_in_a_starts_last_window_holds_what_was_started[a move]
+test_a_stop_in_a_starts_last_window_holds_what_was_started[a stream]
+test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance
