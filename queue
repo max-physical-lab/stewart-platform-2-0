@@ -281,6 +281,12 @@ heldrev-m1 cmd cloud/heldrev heldrev-m1 uv run python review-scripts/heldrev/mut
 heldrev-m2 cmd cloud/heldrev heldrev-m2 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 2/3
 heldrev-m3 cmd cloud/heldrev heldrev-m3 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 3/3
 heldrev-emu cmd cloud/heldrev heldrev-emu for f in still_emu ending_emu; do sh tools/test-one.sh tests/test_balance_$f.py > $OUT/$f.txt 2>&1; echo $f rc $?; done; sh tools/test-one.sh tests/test_unknown_ball_emu.py > $OUT/unknown.txt 2>&1; echo unknown rc $?
+heldrev-n1 cmd cloud/heldrev heldrev-n1 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 1/3
+heldrev-n2 cmd cloud/heldrev heldrev-n2 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 2/3
+heldrev-n3 cmd cloud/heldrev heldrev-n3 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 3/3
+heldrev-ne1 cmd cloud/heldrev heldrev-ne1 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 1/2 --emu
+heldrev-ne2 cmd cloud/heldrev heldrev-ne2 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 2/2 --emu
+heldrev-all cmd cloud/heldrev heldrev-all sh review-scripts/heldrev/all.sh $OUT
 hbe-p1n cmd cloud/hbe-n1 hbe-p1n export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py calm,rail,railrest,hold,wiggle,taken,swap,swap1,gap,gapm,endheld,handend tennis,golf 0.5,1.5 300-305 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
 hbe-h1n cmd cloud/hbe-n1 hbe-h1n export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh probes/hubs.sh G1,H2,F2,R 101/tennis,102/tennis,201/rand
 hbe-p1m cmd cloud/hbe-m1 hbe-p1m export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py calm,rail,railrest,hold,wiggle,taken,swap,swap1,gap,gapm,endheld,handend tennis,golf 0.5,1.5 300-305 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
