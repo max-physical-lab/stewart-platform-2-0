@@ -288,3 +288,4 @@ hs-rust1 cmd handshake hs-rust1 sh tools/rust-test.sh -p sp2-daemon serial_hands
 hs-rustred cmd hs-base2081 hs-rustred sh tools/rust-test.sh -p sp2-daemon the_handshake_judges_the_board_only_after_the_answer_to_its_own_probe
 hs-rust2 cmd handshake hs-rust2 sh tools/rust-test.sh -p sp2-daemon serial_handshake::connect::tests
 hs-rustred2 cmd hs-base2081 hs-rustred2 sh tools/rust-test.sh -p sp2-daemon the_handshake_judges_the_board_only_after_the_answer_to_its_own_probe
+t7-cloudwork2 cmd tests7 t7-cloudwork2 sh tools/test-one.sh tests/test_cloudwork.py
