@@ -1,0 +1,12 @@
+asked     ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli none list not listed | page none list not listed | client had been told: id False, moved None | [] | 206.9 s
+intent    ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 214.0 s
+sent      ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 220.7 s
+sent1     ok   board 1 [0.0018] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 221.2 s
+midway    ok   board 1 [0.0515] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 93.7 s
+asked     ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli none list not listed | page none list not listed | client had been told: id False, moved None | [] | 89.8 s
+intent    ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 96.7 s
+end       ok   board 1 [0.2839] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 102.3 s
+sent      ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 88.6 s
+sent1     ok   board 1 [0.003] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 85.5 s
+midway    ok   board 1 [0.0496] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 86.8 s
+end       ok   board 1 [0.2839] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 88.1 s

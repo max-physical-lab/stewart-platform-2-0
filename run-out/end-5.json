@@ -1,0 +1,733 @@
+{
+ "point": "end",
+ "root": "end-5",
+ "before": 0,
+ "killed": -9,
+ "kill_wall": 1798160814.0387857,
+ "mark": {
+  "point": "before the outcome row",
+  "wall": 1798160814.002049
+ },
+ "page_saw": {
+  "move": {
+   "progress": 0.9967137172312726,
+   "T": 3.476333385969027,
+   "to": [
+    0.0,
+    0.0,
+    42.5,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "moved": null
+ },
+ "planned_told": [],
+ "after_kill": {
+  "children_gone_after_s": 1.09,
+  "children_left": 0
+ },
+ "cli_said": {
+  "ok": false,
+  "verb": "move",
+  "error": {
+   "code": "connection",
+   "message": "ConnectionError: the connection closed while waiting for a frame"
+  },
+  "state": {
+   "t": 16.092,
+   "state": "running",
+   "power": "on",
+   "mode": "move",
+   "busy": true,
+   "pose": [
+    -0.009,
+    0.001,
+    42.503,
+    -0.001,
+    0.001,
+    0.0
+   ],
+   "driver": 5,
+   "busy_why": "a move is under way",
+   "home": [
+    0.0,
+    0.0,
+    32.5,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "level": [
+    0.0,
+    0.0
+   ],
+   "motor": "on",
+   "fault": null,
+   "next": [],
+   "move": {
+    "progress": 0.9967137172312726,
+    "T": 3.476333385969027,
+    "to": [
+     0.0,
+     0.0,
+     42.5,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "gyro": "watching"
+  },
+  "rc": 4
+ },
+ "journal_after_kill": [
+  {
+   "job": "6b2dc1a0d18a91-1",
+   "event": "intent",
+   "outcome": null,
+   "target": [
+    0.0,
+    0.0,
+    42.5,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "id_client_was_told": null,
+ "moves_until_restart": [
+  {
+   "w0": 1798160790.188,
+   "w1": 1798160813.722,
+   "s": 7.78,
+   "turn": 0.2839,
+   "n": 2387,
+   "q1": [
+    -0.3882,
+    0.351,
+    -0.3358,
+    0.102,
+    -0.1644,
+    0.4481
+   ]
+  }
+ ],
+ "back": {
+  "power": {
+   "state": "stopped",
+   "drives": [
+    "on",
+    "on",
+    "on",
+    "on",
+    "on",
+    "on"
+   ],
+   "fault": null,
+   "clearable": false,
+   "held": null,
+   "doubted": [],
+   "motor": "on",
+   "quiet": false,
+   "why": null,
+   "next": [
+    "power enable"
+   ],
+   "waiting": null
+  },
+  "moved": null,
+  "move": null
+ },
+ "found": {
+  "id": "6b2dc1a0d18a91-1",
+  "cli_list": [
+   {
+    "job": "6b2dc1a0d18a91-1",
+    "status": "unknown",
+    "by": {
+     "page": 5,
+     "role": "agent",
+     "who": "mover"
+    },
+    "t": 1798160800.54,
+    "target": [
+     0.0,
+     0.0,
+     42.5,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "evidence": [
+     {
+      "boot": "6b2dc1a0d18a91",
+      "by": {
+       "page": 5,
+       "role": "agent",
+       "who": "mover"
+      },
+      "digest": "fe83f030ebd6344a1e8e7fd0ed3bcbca033e4684ada29940f37a3953ed04bd64",
+      "event": "intent",
+      "job": "6b2dc1a0d18a91-1",
+      "kind": "move",
+      "t": 1798160800.54,
+      "target": [
+       0.0,
+       0.0,
+       42.5,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  ],
+  "page_list": [
+   {
+    "job": "6b2dc1a0d18a91-1",
+    "status": "unknown",
+    "by": {
+     "page": 5,
+     "role": "agent",
+     "who": "mover"
+    },
+    "t": 1798160800.54,
+    "target": [
+     0.0,
+     0.0,
+     42.5,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "evidence": [
+     {
+      "boot": "6b2dc1a0d18a91",
+      "by": {
+       "page": 5,
+       "role": "agent",
+       "who": "mover"
+      },
+      "digest": "fe83f030ebd6344a1e8e7fd0ed3bcbca033e4684ada29940f37a3953ed04bd64",
+      "event": "intent",
+      "job": "6b2dc1a0d18a91-1",
+      "kind": "move",
+      "t": 1798160800.54,
+      "target": [
+       0.0,
+       0.0,
+       42.5,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  ],
+  "cli": {
+   "job": "6b2dc1a0d18a91-1",
+   "status": "unknown",
+   "by": {
+    "page": 5,
+    "role": "agent",
+    "who": "mover"
+   },
+   "t": 1798160800.54,
+   "target": [
+    0.0,
+    0.0,
+    42.5,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "evidence": [
+    {
+     "boot": "6b2dc1a0d18a91",
+     "by": {
+      "page": 5,
+      "role": "agent",
+      "who": "mover"
+     },
+     "digest": "fe83f030ebd6344a1e8e7fd0ed3bcbca033e4684ada29940f37a3953ed04bd64",
+     "event": "intent",
+     "job": "6b2dc1a0d18a91-1",
+     "kind": "move",
+     "t": 1798160800.54,
+     "target": [
+      0.0,
+      0.0,
+      42.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "page": {
+   "job": "6b2dc1a0d18a91-1",
+   "status": "unknown",
+   "by": {
+    "page": 5,
+    "role": "agent",
+    "who": "mover"
+   },
+   "t": 1798160800.54,
+   "target": [
+    0.0,
+    0.0,
+    42.5,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "evidence": [
+    {
+     "boot": "6b2dc1a0d18a91",
+     "by": {
+      "page": 5,
+      "role": "agent",
+      "who": "mover"
+     },
+     "digest": "fe83f030ebd6344a1e8e7fd0ed3bcbca033e4684ada29940f37a3953ed04bd64",
+     "event": "intent",
+     "job": "6b2dc1a0d18a91-1",
+     "kind": "move",
+     "t": 1798160800.54,
+     "target": [
+      0.0,
+      0.0,
+      42.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "page_frame": {
+   "move": null,
+   "moved": null
+  }
+ },
+ "moves_after_restart": 1,
+ "found_on": {
+  "id": "6b2dc1a0d18a91-1",
+  "cli_list": [
+   {
+    "job": "6b2dc1a0d18a91-1",
+    "status": "unknown",
+    "by": {
+     "page": 5,
+     "role": "agent",
+     "who": "mover"
+    },
+    "t": 1798160800.54,
+    "target": [
+     0.0,
+     0.0,
+     42.5,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "evidence": [
+     {
+      "boot": "6b2dc1a0d18a91",
+      "by": {
+       "page": 5,
+       "role": "agent",
+       "who": "mover"
+      },
+      "digest": "fe83f030ebd6344a1e8e7fd0ed3bcbca033e4684ada29940f37a3953ed04bd64",
+      "event": "intent",
+      "job": "6b2dc1a0d18a91-1",
+      "kind": "move",
+      "t": 1798160800.54,
+      "target": [
+       0.0,
+       0.0,
+       42.5,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  ],
+  "page_list": [
+   {
+    "job": "6b2dc1a0d18a91-1",
+    "status": "unknown",
+    "by": {
+     "page": 5,
+     "role": "agent",
+     "who": "mover"
+    },
+    "t": 1798160800.54,
+    "target": [
+     0.0,
+     0.0,
+     42.5,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "evidence": [
+     {
+      "boot": "6b2dc1a0d18a91",
+      "by": {
+       "page": 5,
+       "role": "agent",
+       "who": "mover"
+      },
+      "digest": "fe83f030ebd6344a1e8e7fd0ed3bcbca033e4684ada29940f37a3953ed04bd64",
+      "event": "intent",
+      "job": "6b2dc1a0d18a91-1",
+      "kind": "move",
+      "t": 1798160800.54,
+      "target": [
+       0.0,
+       0.0,
+       42.5,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  ],
+  "cli": {
+   "job": "6b2dc1a0d18a91-1",
+   "status": "unknown",
+   "by": {
+    "page": 5,
+    "role": "agent",
+    "who": "mover"
+   },
+   "t": 1798160800.54,
+   "target": [
+    0.0,
+    0.0,
+    42.5,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "evidence": [
+    {
+     "boot": "6b2dc1a0d18a91",
+     "by": {
+      "page": 5,
+      "role": "agent",
+      "who": "mover"
+     },
+     "digest": "fe83f030ebd6344a1e8e7fd0ed3bcbca033e4684ada29940f37a3953ed04bd64",
+     "event": "intent",
+     "job": "6b2dc1a0d18a91-1",
+     "kind": "move",
+     "t": 1798160800.54,
+     "target": [
+      0.0,
+      0.0,
+      42.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "page": {
+   "job": "6b2dc1a0d18a91-1",
+   "status": "unknown",
+   "by": {
+    "page": 5,
+    "role": "agent",
+    "who": "mover"
+   },
+   "t": 1798160800.54,
+   "target": [
+    0.0,
+    0.0,
+    42.5,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "evidence": [
+    {
+     "boot": "6b2dc1a0d18a91",
+     "by": {
+      "page": 5,
+      "role": "agent",
+      "who": "mover"
+     },
+     "digest": "fe83f030ebd6344a1e8e7fd0ed3bcbca033e4684ada29940f37a3953ed04bd64",
+     "event": "intent",
+     "job": "6b2dc1a0d18a91-1",
+     "kind": "move",
+     "t": 1798160800.54,
+     "target": [
+      0.0,
+      0.0,
+      42.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "page_frame": {
+   "move": null,
+   "moved": null
+  }
+ },
+ "moves_after_enable": 1,
+ "plant_turned_after_restart": 0.0,
+ "next_move": {
+  "ok": true,
+  "error": null,
+  "result": "6b2dc1d6652243-1"
+ },
+ "found_end": {
+  "id": "6b2dc1a0d18a91-1",
+  "cli_list": [
+   {
+    "job": "6b2dc1a0d18a91-1",
+    "status": "unknown",
+    "by": {
+     "page": 5,
+     "role": "agent",
+     "who": "mover"
+    },
+    "t": 1798160800.54,
+    "target": [
+     0.0,
+     0.0,
+     42.5,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "evidence": [
+     {
+      "boot": "6b2dc1a0d18a91",
+      "by": {
+       "page": 5,
+       "role": "agent",
+       "who": "mover"
+      },
+      "digest": "fe83f030ebd6344a1e8e7fd0ed3bcbca033e4684ada29940f37a3953ed04bd64",
+      "event": "intent",
+      "job": "6b2dc1a0d18a91-1",
+      "kind": "move",
+      "t": 1798160800.54,
+      "target": [
+       0.0,
+       0.0,
+       42.5,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  ],
+  "page_list": [
+   {
+    "job": "6b2dc1a0d18a91-1",
+    "status": "unknown",
+    "by": {
+     "page": 5,
+     "role": "agent",
+     "who": "mover"
+    },
+    "t": 1798160800.54,
+    "target": [
+     0.0,
+     0.0,
+     42.5,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "evidence": [
+     {
+      "boot": "6b2dc1a0d18a91",
+      "by": {
+       "page": 5,
+       "role": "agent",
+       "who": "mover"
+      },
+      "digest": "fe83f030ebd6344a1e8e7fd0ed3bcbca033e4684ada29940f37a3953ed04bd64",
+      "event": "intent",
+      "job": "6b2dc1a0d18a91-1",
+      "kind": "move",
+      "t": 1798160800.54,
+      "target": [
+       0.0,
+       0.0,
+       42.5,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  ],
+  "cli": {
+   "job": "6b2dc1a0d18a91-1",
+   "status": "unknown",
+   "by": {
+    "page": 5,
+    "role": "agent",
+    "who": "mover"
+   },
+   "t": 1798160800.54,
+   "target": [
+    0.0,
+    0.0,
+    42.5,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "evidence": [
+    {
+     "boot": "6b2dc1a0d18a91",
+     "by": {
+      "page": 5,
+      "role": "agent",
+      "who": "mover"
+     },
+     "digest": "fe83f030ebd6344a1e8e7fd0ed3bcbca033e4684ada29940f37a3953ed04bd64",
+     "event": "intent",
+     "job": "6b2dc1a0d18a91-1",
+     "kind": "move",
+     "t": 1798160800.54,
+     "target": [
+      0.0,
+      0.0,
+      42.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "page": {
+   "job": "6b2dc1a0d18a91-1",
+   "status": "unknown",
+   "by": {
+    "page": 5,
+    "role": "agent",
+    "who": "mover"
+   },
+   "t": 1798160800.54,
+   "target": [
+    0.0,
+    0.0,
+    42.5,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "evidence": [
+    {
+     "boot": "6b2dc1a0d18a91",
+     "by": {
+      "page": 5,
+      "role": "agent",
+      "who": "mover"
+     },
+     "digest": "fe83f030ebd6344a1e8e7fd0ed3bcbca033e4684ada29940f37a3953ed04bd64",
+     "event": "intent",
+     "job": "6b2dc1a0d18a91-1",
+     "kind": "move",
+     "t": 1798160800.54,
+     "target": [
+      0.0,
+      0.0,
+      42.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "page_frame": {
+   "move": null,
+   "moved": {
+    "outcome": "done",
+    "t": 23.455124,
+    "job": "6b2dc1d6652243-1"
+   }
+  }
+ },
+ "episodes": [
+  {
+   "w0": 1798160790.188,
+   "w1": 1798160813.722,
+   "s": 7.78,
+   "turn": 0.2839,
+   "n": 2387,
+   "q1": [
+    -0.3882,
+    0.351,
+    -0.3358,
+    0.102,
+    -0.1644,
+    0.4481
+   ]
+  },
+  {
+   "w0": 1798160842.493,
+   "w1": 1798160856.97,
+   "s": 9.42,
+   "turn": 0.0388,
+   "n": 824,
+   "q1": [
+    -0.3489,
+    0.3117,
+    -0.2965,
+    0.0627,
+    -0.125,
+    0.4087
+   ]
+  }
+ ],
+ "moves_after_next": 2,
+ "new_holds": [
+  {
+   "n": 2,
+   "turn": 0.0006,
+   "w": 1798160842.493
+  }
+ ],
+ "power_rows": [
+  "PowerCmd(seq=6, action='enable', leg=None)",
+  "PowerCmd(seq=56, action='stop', leg=None)",
+  "PowerCmd(seq=57, action='stop', leg=None)",
+  "PowerCmd(seq=29, action='enable', leg=None)"
+ ],
+ "judge": {
+  "ok": true,
+  "why": []
+ },
+ "took_s": 88.1,
+ "sha": "e80b216a6fe709e415d256ad3472314c98681f94"
+}
