@@ -4,6 +4,7 @@ Each field moves the TRUTH (or the host's calibration) off the nominal the host 
 balancer's sensitivity to knowing it wrong (evals/scenarios.py `run(perturb=…)`, the calibration list in docs/balance-limits.md):
 
   kp kv td j0    × the servo's gains, delay and rotor inertia (the plant; the host's lag and model keep the nominal)
+  side tilt ring × the springs the plate stands on past the encoders (plant/sway.py): sideways, tilt, and the damping of both
   ball_k         × the ball's inertia ratio k (the host's balancer keeps the nominal), ball_mass × its mass, roll × its rolling resistance
   cam_mm cam_deg the host's camera calibration: its eye shifted along the plate's x (mm), its axis tilted about its right axis (deg)
   stamp_ms       the camera's exposure stamps off by this much (the host's clock against the camera's)
@@ -32,6 +33,9 @@ class Perturb:
     kv: float = 1.0
     td: float = 1.0
     j0: float = 1.0
+    side: float = 1.0
+    tilt: float = 1.0
+    ring: float = 1.0
     ball_k: float = 1.0
     ball_mass: float = 1.0
     roll: float = 1.0
@@ -87,12 +91,14 @@ def plant_kwargs(pt: Perturb) -> dict:
 
 def apply_plant(plant, pt: Perturb) -> None:
     """The drives the plant has (at rest at pose 0)."""
-    from plant.whatif import set_servo  # lazy: defers mujoco/numba
+    from plant.whatif import set_servo, set_sway  # lazy: defers mujoco/numba
 
     if (pt.kp, pt.kv, pt.td) != (1.0, 1.0, 1.0):
         set_servo(plant, pt.kp, pt.kv, pt.td)
     if pt.j0 != 1.0:
         plant.set_j0(plant.j0 * pt.j0)
+    if (pt.side, pt.tilt, pt.ring) != (1.0, 1.0, 1.0):
+        set_sway(plant, pt.side, pt.tilt, pt.ring)
 
 
 def host_camera(cam: Camera, pt: Perturb) -> Camera:

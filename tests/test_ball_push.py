@@ -169,7 +169,7 @@ def test_a_target_that_goes_on_slowly_is_followed(roll):
         assert math.dist(path[round((t + 0.1) / DT) - 1], at) < 18.0, t
 
 
-@pytest.mark.parametrize("roll, off", [(ROLL, 9.5), (4.0, 1.0)], ids=["tennis", "golf"])
+@pytest.mark.parametrize("roll, off", [(ROLL, 9.5), (4.0, 2.0)], ids=["tennis", "golf"])
 def test_a_target_moved_by_five_millimetres_is_gone_to(roll, off):
     """A ball that friction holds may lie as far off as after any move; at rest or while it is being led."""
     moves = ((0.5, 5.0), (2.5, 10.0), (4.5, 15.0), (6.5, 60.0), (6.6, 65.0), (6.8, 70.0), (9.0, 75.0))

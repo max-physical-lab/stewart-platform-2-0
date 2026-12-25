@@ -59,10 +59,11 @@ class Coned(Protocol):
 
 @runtime_checkable
 class StateFeedback(Protocol):
-    """A policy that is a linear feedback law (control/balancer.py Balancer): its gains (None: not bound yet), the shaper's corner (rad/s) and the
-    drives' lag (s), which say how late its command may reach the plate (control/loopmargin.py)."""
+    """A policy that is a linear feedback law (control/balancer.py Balancer): its gains (None: not bound yet), the corners of the
+    feedback's own stage and of the shaper (rad/s) and the drives' lag (s), which say how late its command may reach the plate (control/loopmargin.py)."""
 
     K: Any
+    calm: float
     omega: float
     lag: float
 

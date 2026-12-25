@@ -59,7 +59,7 @@ def test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_p
             margin, mode = _margin(live), s.host.mode
             law = mode.policy if isinstance(mode, Balance) else None
             assert margin is not None and isinstance(law, Balancer) and law.K is not None and law.limits is not None
-            assert margin == loop_margin(law.K, law.limits.omega, law.lag), (
+            assert margin == loop_margin(law.K, law.limits.omega, law.spec.calm, law.lag), (
                 "the margin is of another law than the one that runs"
             )
             margins.append(margin)

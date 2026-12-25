@@ -14,8 +14,8 @@ A frame that carries a ball keeps its ball pixel (one row); it gets the pose onl
 field), whatever its pixels are. The model used is in the tape's `meta.camera`. It runs in the certify worker (host/served/realrecord.py make), not
 on the tick: 120 frames a second of 137 corners is no work for the tick's GIL.
 
-Gaps, said once (docs/simulation.md "SIM 與 REAL 的相機欄位"): no lens distortion beyond the calibration's, no motion blur or exposure time, no pixel noise, no
-occlusion by the plate's mounts, and no 18-23 Hz plate vibration (#421: the twin's plate is as stiff as its model).
+Gaps, said once (docs/simulation.md "SIM 與 REAL 的相機欄位"): no lens distortion beyond the calibration's, no motion blur or exposure time, no pixel noise, and no
+occlusion by the plate's mounts. The plate's sway on its legs (plant/sway.py) is in the ball's path, not in these poses: they are the encoders'.
 """
 
 from __future__ import annotations

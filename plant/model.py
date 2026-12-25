@@ -27,10 +27,12 @@ from plant import mjb
 from plant.ballbody import add_ball
 from plant.ballworld import add_world
 from plant.identified import overlay
-from plant import visual
+from plant import sway, visual
 
 
-def inputs(xml: Path, dt: float, drive: dict, ball: Ball | None, rig: dict | None) -> dict:
+def inputs(
+    xml: Path, dt: float, drive: dict, ball: Ball | None, rig: dict | None, give: sway.Sway | None = None
+) -> dict:
     """What the specs depend on (besides the assets and this code), as plain JSON."""
     return {
         "xml": str(Path(xml).resolve()),
@@ -38,6 +40,7 @@ def inputs(xml: Path, dt: float, drive: dict, ball: Ball | None, rig: dict | Non
         "drive": {k: float(drive[k]) for k in ("inertia", "efficiency", "ratio")},
         "ball": None if ball is None else dataclasses.asdict(ball),
         "rig": None if rig is None else json.loads(json.dumps(rig, default=_plain)),
+        "sway": None if give is None else list(give),
     }
 
 
@@ -72,6 +75,8 @@ def specs(i: dict) -> mujoco.MjSpec:
         overlay(
             spec, i["rig"]
         )  # the identified legs' bodies, joints and bolt sites (before the CAD's visuals are split off)
+    if i["sway"] is not None:
+        sway.add(spec, sway.Sway(*i["sway"]))
     if i["ball"] is not None:
         add_ball(spec, Ball(**i["ball"]))
         add_world(spec)  # the parts and the table it can hit

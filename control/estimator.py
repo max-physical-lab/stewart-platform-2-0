@@ -175,7 +175,7 @@ class BallKF:
         """Now: `ok`, whether there is a ball; `level` (mm/s²; (2,)), the pull of the plate that the host takes for level. With a ball also its position and
         velocity (mm, mm/s), whether it `lies`, the `pull` of the place it is at and its `drag` (mm/s²), whether that is known to be enough
         that it `holds` the ball, `bias` (both together: what of its acceleration a
-        ball rolling so does not owe to the tilt), `sigma` (1σ of the position) and when it was `seen` last."""
+        ball rolling so does not owe to the tilt), how fast it rolls out of that place's pull (`fades`, 1/s), `sigma` (1σ of the position) and when it was `seen` last."""
         if (x := self.x) is None:
             return {"ok": False, "level": self._level[:2].copy()}
         return {
@@ -188,6 +188,7 @@ class BallKF:
             "holds": bool(kfkernel.holds(x, self.P)),
             "bias": x[4:6] - x[8] * x[2:4] / math.hypot(x[2], x[3], kfkernel.SLOW),
             "level": x[6:8].copy(),
+            "fades": 0.0 if self.lies else math.hypot(x[2], x[3]) / self.spec.uneven_mm,
             "sigma": math.sqrt(self.P[0, 0]),
             "seen": self.seen,
         }
