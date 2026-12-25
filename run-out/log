@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+level0.half 46.13054156303406
+meas_mm.double 79.23438167572021
+meas_mm.half 114.2454001903534
+uneven.double 149.16600036621094
+uneven.half 181.71790266036987
+uneven_mm.double 213.3478124141693
