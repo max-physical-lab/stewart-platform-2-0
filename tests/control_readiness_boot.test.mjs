@@ -58,11 +58,11 @@ test('the newest of several boot-window pushes is the one applied; an older one 
   const r = readinessRouter();
   const ui = panels();
   r.hello();
-  r.push({ rev: 3, modes: { balance: { ok: false, missing: [{ code: 'lease', why: 'lease' }] } } });
+  r.push({ rev: 3, modes: { balance: { ok: false, missing: [{ code: 'busy', why: 'busy' }] } } });
   r.push(pushedOn); // rev 2 after rev 3: older
   ui.hello(helloOff);
   r.built(ui);
-  assert.equal(ui.lockOf(), 'Someone else has control');
+  assert.equal(ui.lockOf(), 'Still moving');
 });
 
 test('a new session\'s hello drops the old session\'s kept push (a stale page never replays it)', () => {
@@ -119,7 +119,7 @@ test('start.js: the pushes of the boot window, a refusal, a lost line and its re
     const redialled = () => { line().onclose(); mock.timers.tick(1000); line().open(); };
     line().open();
     line().say(hello(ready(1, 'power')));
-    line().say(push(ready(9, 'lease'))); // the first session's
+    line().say(push(ready(9, 'busy'))); // the first session's
     redialled();
     line().say(hello(ready(1, 'power')));
     line().say(push(ready(2))); // the second session's, while the model still loads
@@ -128,8 +128,8 @@ test('start.js: the pushes of the boot window, a refusal, a lost line and its re
     assert.equal(waits(BALANCE), null, 'the newest push of this session is applied: not its hello\'s word, nor the first session\'s');
     assert.equal(waits(PARK), null);
 
-    line().say(push(ready(9, 'lease')));
-    assert.equal(waits(BALANCE), 'Someone else has control', 'a push with the panels up');
+    line().say(push(ready(9, 'busy')));
+    assert.equal(waits(BALANCE), 'Still moving', 'a push with the panels up');
     line().say({ type: 'refused', re: 'park', action: null, message: 'the host\'s own words' });
     assert.ok(alerts().includes('Couldn\'t park'), `the refused press is said: ${JSON.stringify(alerts())}`);
 
