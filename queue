@@ -408,3 +408,11 @@ ss2o03 cmd ss-mut ss-o03 sh mutx/runold.sh mutx/old10 B08 B09 B10 B11
 ss2o04 cmd ss-mut ss-o04 sh mutx/runold.sh mutx/old10 N1 N1r N2 N3
 ss2o05 cmd ss-mut ss-o05 sh mutx/runold.sh mutx/old10 S01 S02 S03 S04
 ss2o06 cmd ss-mut ss-o06 sh mutx/runold.sh mutx/old10 S05 S07 S08 S09
+hs-m1 cmd handshake-m1 hsM1 sh tools/rust-test.sh -p sp2-daemon serial_handshake::connect::tests
+hs-m2 cmd handshake-m2 hsM2 sh tools/rust-test.sh -p sp2-daemon serial_handshake::connect::tests
+hs-m3 cmd handshake-m3 hsM3 sh tools/test-one.sh tests/test_rtclient_origin_row.py
+hs-m4 cmd handshake-m4 hsM4 sh tools/test-one.sh tests/test_rtclient_origin_row.py
+hs-m5 cmd handshake-m5 hsM5 sh tools/test-one.sh tests/test_rtclient_origin_row.py
+hs-m6 cmd handshake-m6 hsM6 sh tools/test-one.sh tests/test_rezero.py -k was_lost
+hs-m7 cmd handshake-m7 hsM7 sh tools/test-one.sh tests/test_realpowerup.py
+hs-m8 cmd handshake-m8 hsM8 sh tools/test-one.sh tests/test_rezero_settle.py
