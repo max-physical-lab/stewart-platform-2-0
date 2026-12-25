@@ -269,12 +269,14 @@ async def emu_server(
     scale: float = SCALE,
     dark: bool = False,
     hello_s: float = 120.0,
+    truth: str | None = None,
 ):
     """(client, hub, the RealLive once built) of the server on `--machine emu`, through its own app. `booted`: the emulated machine starts
     on at home (host/emu/emulator.py --booted): a cold one rests on its blocks, outside the motion space, where a script has no way home.
     `addr`: the drive ID of each leg (the emulator's --addr: a wiring the firmware's CONFIG does not know). `dark`: the motor supply is off at
-    the start, as the bench's is (#511). `hello_s`: how long the first page may wait for the build."""
-    app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(scale))
+    the start, as the bench's is (#511). `hello_s`: how long the first page may wait for the build. `truth`: its ball, where it is not the
+    one the host believes it has (hw/ballsample.py)."""
+    app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(scale, truth=truth))
     real = Session.open.__func__
     extra: dict = {
         "emu": {"booted": True, "seed": 3} if booted else {} if dark else powered({})

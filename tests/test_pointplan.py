@@ -13,6 +13,7 @@ from control.balancer import ON_WAY_MM, Balancer, ControlSpec
 from control.pointplan import OUT_MM, THROW_JERK, onward, plan, throw
 from control.reference import path
 from host.base.tracking import RAIL_MM
+from tests.estimates import ball_at, no_ball
 from tests.test_balancer import K_BALL, PIVOT, RATE, adversarial
 
 A_MAX, J_MAX, V_MAX = 800.0, 9000.0, 1000.0
@@ -86,7 +87,7 @@ def test_a_throw_from_too_near_ends_past_the_point_and_never_backs_up() -> None:
 
 
 def test_the_point_of_a_throw_told_again_on_the_way_is_one_to_stop_at() -> None:
-    law, est = _bench_law(), {"ok": True, "pos": np.array([-90.0, 0.0]), "vel": np.zeros(2), "bias": np.zeros(2)}
+    law, est = _bench_law(), ball_at((-90.0, 0.0))
     law.throw((0.0, 0.0), (200.0, 0.0))  # (the ball on the line: the way's own end is the point)
     law(0.0, est)
     assert law.way is not None and law.way.thrown
@@ -107,9 +108,7 @@ def _planned(pos, vel, a, bias, target):
     law = _bench_law()
     law.set_target(target)
     law.a = np.asarray(a, float)
-    law(
-        0.0, {"ok": True, "pos": np.asarray(pos, float), "vel": np.asarray(vel, float), "bias": np.asarray(bias, float)}
-    )
+    law(0.0, ball_at(pos, vel, bias))
     assert law.way is not None
     return law.way
 
@@ -160,7 +159,7 @@ def test_whatever_the_ball_and_the_plate_do_the_way_never_leaves_its_segment() -
 def _tell(law: Balancer, t: float, target, pos, vel=(0.0, 0.0)):
     """`law` told `target`, then its tick at `t` with the ball at `pos` and `vel`: the way it walks from there."""
     law.set_target(target)
-    law(t, {"ok": True, "pos": np.asarray(pos, float), "vel": np.asarray(vel, float), "bias": np.zeros(2)})
+    law(t, ball_at(pos, vel))
     assert law.way is not None
     return law.way
 
@@ -235,7 +234,7 @@ def test_at_every_angle_a_way_onward_has_the_whole_bounds_and_no_more() -> None:
     for deg in range(0, 360, 5):
         target = 90.0 * np.array([math.cos(math.radians(deg)), math.sin(math.radians(deg))])
         way, straight = (
-            onward(at_rest, 0.0, target, A_MAX, J_MAX, V_MAX),
+            onward(at_rest.at(0.0), target, A_MAX, J_MAX, V_MAX),
             plan((0, 0), (0, 0), target, A_MAX, J_MAX, V_MAX),
         )
         assert way is not None and straight is not None
@@ -272,7 +271,7 @@ def test_told_to_and_fro_across_the_reach_the_ball_stays_off_the_rail(target, ev
         told, tick = divmod(k, round(every / h))
         if tick == 0 and told < 8:
             law.set_target(np.multiply(target, (-1) ** told))
-        law(k * h, {"ok": True, "pos": p.copy(), "vel": v.copy(), "bias": np.zeros(2)})
+        law(k * h, ball_at(p, v))
         streamed.append(law.a.copy())
         v = v + h * streamed.pop(0)
         p = p + h * v
@@ -325,19 +324,19 @@ def test_a_way_goes_on_as_far_out_as_its_own_start_or_target_is(start, target) -
 
 def test_a_ball_lost_on_the_way_is_planned_for_from_where_it_is_found() -> None:
     law, way = _halfway()
-    law(0.35, {"ok": False})
+    law(0.35, no_ball())
     ball = way.at(0.36)[0] + (5, 5)  # (near where the way would have it)
     for target in ((80.0, 0.0), (-40.0, 60.0)):
         anew = _tell(law, 0.36, target, ball)
         assert np.allclose(anew.at(0.0)[0], ball) and np.allclose(anew.at(0.0)[2], 0)
-        law(0.36, {"ok": False})
+        law(0.36, no_ball())
 
 
 def _walked(target=(80.0, 0.0)) -> tuple[Balancer, float]:
     """The law one tick past its way from the centre to `target`, and the time."""
     law, way = _halfway(target)
     t = way.duration + 0.001
-    law(t, {"ok": True, "pos": np.array(target), "vel": np.zeros(2), "bias": np.zeros(2)})
+    law(t, ball_at(target))
     assert law.way is None
     return law, t
 
@@ -359,14 +358,14 @@ def test_what_ends_a_walked_way(ends: str) -> None:
     if ends == "a push":
         ball = np.array([80.0, ON_WAY_MM + 0.5])
     elif ends == "the ball lost":
-        law(t + 0.01, {"ok": False})
+        law(t + 0.01, no_ball())
     elif ends == "a path":
         law.set_path(path("circle", 40.0, 4.0, 4.0, 12.0), t)
     elif ends == "a reset":
         law.reset(t)
     else:  # (one is due and none found, the ball on its target; then the ball where the walked way began, were its clock begun again)
         law.set_target((-60.0, 0.0))
-        law(t + 0.01, {"ok": True, "pos": np.array([-60.0, 0.0]), "vel": np.zeros(2), "bias": np.zeros(2)})
+        law(t + 0.01, ball_at((-60.0, 0.0)))
         assert law.way is None
         ball = np.array([5.0, 5.0])
     on = _tell(law, t + 0.02, (-40.0, 60.0), ball)
@@ -376,7 +375,7 @@ def test_what_ends_a_walked_way(ends: str) -> None:
 def test_the_balancer_walks_the_way_and_the_score_still_reads_the_target() -> None:
     law = Balancer(K_BALL, PIVOT, 12.0, ControlSpec(plan=0.5))
     law.shape(15.0, RATE)
-    est = {"ok": True, "pos": np.zeros(2), "vel": np.zeros(2), "bias": np.zeros(2)}
+    est = ball_at()
     law.set_target((60.0, 0.0))
     law(0.0, est)
     law(0.001, est)
@@ -388,7 +387,7 @@ def test_the_balancer_walks_the_way_and_the_score_still_reads_the_target() -> No
     assert peak <= 0.5 * law.a_cap * (1 + 1e-6)
     law(0.002 + law.way.duration, est)
     assert law.way is None  # walked: the fixed-target law (and its rest zone) again
-    law(0.01 + law.way_t0 + 1.0, {"ok": False})
+    law(0.01 + law.way_t0 + 1.0, no_ball())
     assert law.way_due  # a ball lost is planned for anew where it is found
 
 
@@ -410,7 +409,7 @@ def test_a_target_told_with_the_ball_far_off_its_way_is_a_new_way_from_the_ball_
     _tell(law, 500.0, (60.0, 0.0), (0.0, 0.0))
     pos, vel, target = np.array([40.0, 30.0]), np.array([-30.0, 50.0]), np.array([-60.0, 40.0])
     law.set_target(target)
-    law(500.3, {"ok": True, "pos": pos, "vel": vel, "bias": np.array([300.0, -200.0])})
+    law(500.3, ball_at(pos, vel, (300.0, -200.0)))
     way = law.way
     assert way is not None
     _, p, v, a = _walk(way)
@@ -444,7 +443,7 @@ def test_no_way_found_is_a_step_not_an_exception(error: type[Exception], monkeyp
 
     law = Balancer(K_BALL, PIVOT, 12.0)
     law.shape(15.0, RATE)
-    est = {"ok": True, "pos": np.zeros(2), "vel": np.zeros(2), "bias": np.zeros(2)}
+    est = ball_at()
     law.set_target((-60.0, 0.0))
     law(0.0, est)
     assert law.way is not None
