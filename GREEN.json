@@ -1,0 +1,1024 @@
+{
+ "base": "ec756386eadac8614904e5f9b6d599746f319986",
+ "by": "vm-3c36aa",
+ "commit": "6ae49085d898e5daba06f9ae6c4a0b675aa8514b",
+ "ended": 1798171261,
+ "parts": [
+  {
+   "all": "a24de8318cf58cd0",
+   "file": "tests/test_config_ref_reboot_emu.py",
+   "peak": 918,
+   "rc": 0,
+   "red": [],
+   "s": 43.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_config_ref_reboot_emu.py::test_a_drives_off_relabel_is_never_taken_as_the_reference_across_reboots_and_a_hub_restart_daemon": [
+     14.72
+    ],
+    "tests/test_config_ref_reboot_emu.py::test_after_a_rezero_a_clean_g474_reboot_brings_every_leg_back_to_its_angle": [
+     20.33
+    ]
+   }
+  },
+  {
+   "all": "408b716ca150d17b",
+   "file": "tests/test_balltest_emu.py",
+   "part": true,
+   "peak": 1320,
+   "rc": 0,
+   "red": [],
+   "s": 64.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balltest_emu.py::test_a_page_that_leaves_in_the_middle_leaves_the_ball_at_rest": [
+     38.09
+    ]
+   }
+  },
+  {
+   "all": "2f005ea1e0fe97a4",
+   "file": "tests/test_ballfilter.py",
+   "peak": 276,
+   "rc": 0,
+   "red": [],
+   "s": 5.1,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_ballfilter.py::test_a_ball_out_of_sight_for_a_while_is_where_it_has_rolled_to": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_ball_that_a_hand_carries_is_not_pulled_by_more_than_any_place_does": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_ball_that_comes_loose_is_rolling_within_a_millimetre_or_two": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_ball_that_creeps_does_not_lie": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_ball_that_is_held_is_known_to_lie_and_the_tilt_it_does_not_follow_is_no_pull[0.05]": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_ball_that_is_held_is_known_to_lie_and_the_tilt_it_does_not_follow_is_no_pull[0.3]": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_ball_that_is_hit_goes_at_its_new_speed_and_its_pull_is_not_the_hit[lay]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_ball_that_is_hit_goes_at_its_new_speed_and_its_pull_is_not_the_hit[rolled]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_ball_that_its_own_drag_stops_tells_it[113.0]": [
+     0.11,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_ball_that_its_own_drag_stops_tells_it[250.0]": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_ball_that_its_own_drag_stops_tells_it[60.0]": [
+     0.19,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_ball_that_only_turns_round_does_not_lie[0.0]": [
+     0.08,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_ball_that_only_turns_round_does_not_lie[6.0]": [
+     0.08,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_ball_that_turns_round_fast_does_not_lie": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_camera_that_gets_twenty_times_worse_is_followed[lies]": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_camera_that_gets_twenty_times_worse_is_followed[rolls]": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_frame_beside_the_ball_is_not_followed_and_a_knock_as_small_is": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_a_frame_exposed_within_a_stalled_tick_is_taken_on_by_the_rest_of_it_only": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_frames_of_nearly_one_instant_tell_no_speed[lies-0.0001]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_frames_of_nearly_one_instant_tell_no_speed[lies-0.001]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_frames_of_nearly_one_instant_tell_no_speed[lies-1e-06]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_frames_of_nearly_one_instant_tell_no_speed[rolls-0.0001]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_frames_of_nearly_one_instant_tell_no_speed[rolls-0.001]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_frames_of_nearly_one_instant_tell_no_speed[rolls-1e-06]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.1]": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.3]": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[rolls-0.1]": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[rolls-0.3]": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_one_frame_that_saw_something_else_changes_nothing[lies-100.0]": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_one_frame_that_saw_something_else_changes_nothing[lies-30.0]": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_one_frame_that_saw_something_else_changes_nothing[lies-4.0]": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_one_frame_that_saw_something_else_changes_nothing[rolls-100.0]": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_one_frame_that_saw_something_else_changes_nothing[rolls-30.0]": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_one_frame_that_saw_something_else_changes_nothing[rolls-4.0]": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_the_covariance_stays_one_through_whatever_happens": [
+     0.42,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_the_drag_turns_with_the_ball_and_the_level_does_not": [
+     0.3,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_the_level_outlives_the_ball_that_showed_it": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_the_numbers_a_kernel_is_given_are_all_it_reads": [
+     0.15,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_two_frames_running_that_saw_the_same_other_thing_are_not_the_ball": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_what_a_hand_holds_is_not_pulled_there": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_what_friction_is_known_to_hold_a_ball_is_told[113.0]": [
+     0.18,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_what_friction_is_known_to_hold_a_ball_is_told[4.0]": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[100.0-145.0]": [
+     0.11,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[20.0-75.0]": [
+     0.15,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[40.0-95.0]": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "8b5d4a3471b4d7d6",
+   "file": "tests/test_continuity_emu.py",
+   "peak": 547,
+   "rc": 0,
+   "red": [],
+   "s": 29.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_continuity_emu.py::test_a_rezero_transaction_seeds_the_reference_and_enable_runs": [
+     4.68
+    ],
+    "tests/test_continuity_emu.py::test_ambiguous_reference_holds_without_a_suggestion": [
+     4.0
+    ],
+    "tests/test_continuity_emu.py::test_mcu_reset_off_landing_flips_and_zero_apply_fixes": [
+     6.55
+    ],
+    "tests/test_continuity_emu.py::test_no_last_q_fails_closed_then_seeds": [
+     5.55
+    ],
+    "tests/test_continuity_emu.py::test_silence_restart_forgets_qok_and_reboot_recovers": [
+     6.06
+    ]
+   }
+  },
+  {
+   "all": "3d9d4b2562197b54",
+   "file": "tests/replay_compare.test.mjs",
+   "peak": 112,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/replay_compare.test.mjs::1 ?vs= is the second run, a plain name; anything else is no comparison": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::2 B is sampled at the time shown: linear between its samples, held at both ends, nested rows too": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::3 the statistics differ as B less A; a run too slow for a delay has no difference": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::4 a run whose stat failed has no difference, on either side": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::5 two runs of one command root are the same command; different roots warn; a sim run has no identity to compare": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::6 B is read and checked: a read failure or an unplayable file is reported, not played": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::7 without an injected reader, B is read through the one HTTP wrapper (fetch.js), so its refusal is quoted the host way": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "47eebfa4e7cc58dc",
+   "file": "tests/test_fault_matrix_supply_emu.py",
+   "part": true,
+   "peak": 1080,
+   "rc": 0,
+   "red": [],
+   "s": 77.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_fault_matrix_supply_emu.py::test_an_agent_that_follows_next_gets_the_whole_machine_back[supply_left_off]": [
+     50.68
+    ]
+   }
+  },
+  {
+   "all": "3470a6a797a61c14",
+   "file": "tests/test_balltests.py",
+   "peak": 246,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.35
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_balltests.py::test_a_handled_path_is_handled_every_4_s_once_it_is_at_its_size": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F10]": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F11]": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F12]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F13]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F14]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F15]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F16]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F17]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F1]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F2]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F3]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F4]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F5]": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F6]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F7]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F8]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path[F9]": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_that_is_not_handled_goes_round_once_a_lap[F13]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_that_is_not_handled_goes_round_once_a_lap[F14]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_that_is_not_handled_goes_round_once_a_lap[F15]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_that_is_not_handled_goes_round_once_a_lap[F16]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_that_is_not_handled_goes_round_once_a_lap[F17]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_that_is_not_handled_goes_round_once_a_lap[F1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_that_is_not_handled_goes_round_once_a_lap[F2]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_that_is_not_handled_goes_round_once_a_lap[F3]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_that_is_not_handled_goes_round_once_a_lap[F4]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_that_is_not_handled_goes_round_once_a_lap[F5]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_that_is_not_handled_goes_round_once_a_lap[F6]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_that_is_not_handled_goes_round_once_a_lap[F7]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_path_that_is_not_handled_goes_round_once_a_lap[F8]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_program_asks_the_levels_steps_at_its_rate_inside_the_reach[G1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_program_asks_the_levels_steps_at_its_rate_inside_the_reach[G2]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_program_asks_the_levels_steps_at_its_rate_inside_the_reach[G3]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_program_asks_the_levels_steps_at_its_rate_inside_the_reach[G4]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_program_asks_the_levels_steps_at_its_rate_inside_the_reach[G5]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_program_asks_the_levels_steps_at_its_rate_inside_the_reach[G6]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_program_kept_before_there_were_pushes_is_read_back": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_program_kept_in_a_tape_is_read_back_whole": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_push_goes_through_the_centre_from_its_run_up_and_the_ball_is_home_before_the_next[H1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_push_goes_through_the_centre_from_its_run_up_and_the_ball_is_home_before_the_next[H2]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_push_goes_through_the_centre_from_its_run_up_and_the_ball_is_home_before_the_next[H3]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_push_goes_through_the_centre_from_its_run_up_and_the_ball_is_home_before_the_next[H4]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_push_goes_through_the_centre_from_its_run_up_and_the_ball_is_home_before_the_next[H5]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_push_goes_through_the_centre_from_its_run_up_and_the_ball_is_home_before_the_next[H6]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_push_off_the_path_has_the_levels_speed_on_a_bearing_of_the_seeds": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_a_seed_is_one_program_and_another_seed_another": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_each_plain_level_of_f_is_faster_than_the_one_before_and_the_first_six_ask_more_tilt": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_the_irregular_path_is_one_path_on_every_machine": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_the_last_level_goes_from_side_to_side": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_the_levels_that_find_the_limit_ask_most_of_the_plate_in_their_full_laps[F14]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_the_levels_that_find_the_limit_ask_most_of_the_plate_in_their_full_laps[F15]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_the_levels_that_find_the_limit_ask_most_of_the_plate_in_their_full_laps[F16]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_the_levels_that_find_the_limit_ask_most_of_the_plate_in_their_full_laps[F17]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_the_plate_can_give_every_level_of_f_and_the_last_takes_all_but_the_whole_cone": [
+     1.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_the_speed_of_a_circle_is_known_and_no_other_level_has_one": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_the_third_level_calls_the_ball_home_after_its_1_2_s": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_what_is_no_test_or_no_seed_is_refused[bad0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_what_is_no_test_or_no_seed_is_refused[bad1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_what_is_no_test_or_no_seed_is_refused[bad2]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_what_is_no_test_or_no_seed_is_refused[bad3]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_what_is_no_test_or_no_seed_is_refused[bad4]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_what_is_no_test_or_no_seed_is_refused[bad5]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_balltests.py::test_what_is_no_test_or_no_seed_is_refused[bad6]": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "af4ee1ecd172b030",
+   "file": "tests/test_move_end_verdict.py",
+   "peak": 311,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_move_end_verdict.py::test_a_move_that_ran_its_length_gives_no_reason": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold[AssertionError]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold[OSError]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold[RuntimeError]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold[ValueError]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared[G474 hold]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared[fault]": [
+     0.01
+    ],
+    "tests/test_move_end_verdict.py::test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared[guard trip]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared[leader left]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_the_reason_a_command_gave_stands_over_the_hold_that_follows_it": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_what_the_pin_says_of_park_is_what_the_gate_refuses": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "e118c34b83af43a0",
+   "file": "tests/test_visual.py",
+   "peak": 1857,
+   "rc": 0,
+   "red": [],
+   "s": 10.7,
+   "shared": {
+    "plants": 2.54
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_visual.py::test_a_step_is_the_same_bits": [
+     0.15,
+     "plants"
+    ],
+    "tests/test_visual.py::test_the_camera_sees_no_ball_the_meshes_hide": [
+     4.23,
+     "plants"
+    ],
+    "tests/test_visual.py::test_the_running_model_has_no_visual_mesh": [
+     0.08,
+     "plants"
+    ],
+    "tests/test_visual.py::test_the_table_stands_where_the_full_models_world_puts_it": [
+     1.93,
+     "plants"
+    ]
+   }
+  },
+  {
+   "all": "4554e0317b578c3e",
+   "file": "tests/test_calib.py",
+   "peak": 250,
+   "rc": 0,
+   "red": [],
+   "s": 3.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calib.py::test_a_good_calibration_validates_and_round_trips_through_a_file": [
+     0.01
+    ],
+    "tests/test_calib.py::test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused[1000]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused[None]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused[bad0]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused[bad1]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused[bad2]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused[bad3]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused[bad4]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[legmap-bad0-\\xa71]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[legmap-bad1-permutation]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[legmap-bad2-list of 6]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[sign-bad3-\\\\+1 or -1]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[sign-bad4-\\\\+1 or -1]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[turns-bad5-\\xa71.1]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[turns-bad6-whole numbers]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[zero-None-\\xa72]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[zero-bad7-wrong turn]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[zero-bad8-finite]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_parse_takes_emu_and_real_with_a_device_only": [
+     0.0
+    ],
+    "tests/test_calib.py::test_replace_keeps_rev_until_store_write": [
+     0.0
+    ],
+    "tests/test_calib.py::test_save_is_atomic_a_failed_write_leaves_the_old_file_and_no_temporary": [
+     0.01
+    ],
+    "tests/test_calib.py::test_the_expected_firmware_hash_in_meta_is_an_int_or_a_hex_string": [
+     0.0
+    ],
+    "tests/test_calib.py::test_the_gate_lets_a_valid_calibration_and_the_emulator_and_the_simulator_through": [
+     0.0
+    ],
+    "tests/test_calib.py::test_the_real_machine_is_refused_without_a_calibration_and_the_message_names_the_steps": [
+     0.0
+    ],
+    "tests/test_calib.py::test_the_server_command_line_keeps_its_positional_port_and_addr": [
+     0.0
+    ],
+    "tests/test_calib.py::test_the_server_passes_log_and_scale_through_to_the_real_session": [
+     0.0
+    ],
+    "tests/test_calib.py::test_the_working_current_defaults_to_3000_travels_in_the_config_and_changes_its_crc": [
+     0.0
+    ],
+    "tests/test_calib.py::test_turn_single_source": [
+     1.76
+    ],
+    "tests/test_calib.py::test_wrong_version_missing_field_and_not_an_object_are_refused": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "7e097559d18b5746",
+   "file": "tests/test_enable_on_fault_text.py",
+   "peak": 313,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_enable_on_fault_text.py::test_a_fault_is_given_up_with_its_text": [
+     0.0
+    ],
+    "tests/test_enable_on_fault_text.py::test_a_state_that_is_not_a_fault_is_given_up_with_the_state_only": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "bfd30f93541a1c56",
+   "file": "tests/test_rtrun_trip_doubt.py",
+   "peak": 307,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtrun_trip_doubt.py::test_a_daemon_trip_calls_the_seam_once_on_its_rising_edge": [
+     0.0
+    ],
+    "tests/test_rtrun_trip_doubt.py::test_a_trip_doubts_every_leg_and_marks_the_file": [
+     0.0
+    ],
+    "tests/test_rtrun_trip_doubt.py::test_a_trip_under_rtcore_leaves_the_pose_doubted_through_the_real_wiring": [
+     0.04
+    ],
+    "tests/test_rtrun_trip_doubt.py::test_the_kind_of_a_trip_is_the_frames_own_never_an_older_reasons": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "02602bc483486f49",
+   "file": "tests/control_palette_filter.test.mjs",
+   "peak": 131,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_palette_filter.test.mjs::1 typing filters the controls and resets the selection to the first hit (an input event)": [
+     0.01
+    ],
+    "tests/control_palette_filter.test.mjs::10 the rows are the controls on show, by their own words and window; a hidden one is not there, and a pick only moves to it": [
+     0.01
+    ],
+    "tests/control_palette_filter.test.mjs::11 a group is its controls, not one row of their words run together; an icon and a list go by their label": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::12 a control in a window that is off the desk is found, and picking it opens the window; what the window itself hides, or a window that waits for its mode, is not": [
+     0.01
+    ],
+    "tests/control_palette_filter.test.mjs::13 the light goes by itself, at once at a press or a key, and there is one at a time": [
+     1.31
+    ],
+    "tests/control_palette_filter.test.mjs::14 the Enter that picks, held or not, never reaches the control it moved to; the next press does": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::15 picking a control leaves what has the page to itself (a recording playing) before it lights the control; opening and closing the palette does not": [
+     0.01
+    ],
+    "tests/control_palette_filter.test.mjs::16 what is typed is a control's own name before its window's": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::2 the rows are out of the tab order: the input is the palette's only tab stop": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::3 a press on a row keeps the focus in the input (its mousedown is prevented), and the click still picks it": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::4 the highlighted row carries aria-current=\"true\" and no other row does; the arrows move it": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::5 Tab and Shift+Tab in the input are prevented: the palette stays open and the focus stays on the input (a modal)": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::6 while an IME composes (isComposing), the input keys are not the palette's: no preventDefault, no move, no pick": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::7 closing the palette gives the focus back to the element that had it when it opened": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::8 with no element of its own (the body had the focus), closing puts the focus back on the body": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::9 an opener that has left the page is not focused on close": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "43eb352ddd73d7f6",
+   "file": "tests/test_fw_pin_fail_closed.py",
+   "peak": 173,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_fw_pin_fail_closed.py::test_a_real_open_with_meta_fw_passes_the_gate": [
+     0.04
+    ],
+    "tests/test_fw_pin_fail_closed.py::test_a_real_open_without_meta_fw_is_refused_before_any_link[meta0]": [
+     0.0
+    ],
+    "tests/test_fw_pin_fail_closed.py::test_a_real_open_without_meta_fw_is_refused_before_any_link[meta1]": [
+     0.0
+    ],
+    "tests/test_fw_pin_fail_closed.py::test_a_real_open_without_meta_fw_is_refused_before_any_link[meta2]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "f800356967ae0b1a",
+   "file": "tests/control_workspace.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_workspace.test.mjs::1 a window shows while it is on the desk and its panel wants it; any group mix at once; the choice is remembered": [
+     0
+    ],
+    "tests/control_workspace.test.mjs::2 the palette lists the page's controls by their words and window, filters them, and moves to one (it has no sender)": [
+     0.01
+    ],
+    "tests/control_workspace.test.mjs::3 the palette rows are kit buttons (the control's name on the button), with no listbox or option role on the hand-made list": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "70f009a4171695e3",
+   "file": "tests/test_complexity_cache.py",
+   "peak": 264,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.34
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_complexity_cache.py::test_a_warm_measure_is_the_cold_measure_and_runs_radon_on_no_file": [
+     0.12,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_complexity_cache.py::test_an_edited_file_is_measured_again_and_the_answer_is_the_cold_one": [
+     0.3,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "7c7fb2aeae1f104d",
+   "file": "tests/dom.test.mjs",
+   "peak": 80,
+   "rc": 0,
+   "red": [],
+   "s": 1.7,
+   "skipped": [],
+   "tests": {
+    "tests/dom.test.mjs::1 a range clamps its value to [min, max] when it is read": [
+     0
+    ],
+    "tests/dom.test.mjs::10 focus() does nothing on a hidden node (or one below a hidden node) or a natively disabled one; aria-disabled stays focusable": [
+     0
+    ],
+    "tests/dom.test.mjs::11 textContent = null (and undefined) empties the node, as a browser does: no \"null\" text node": [
+     0
+    ],
+    "tests/dom.test.mjs::12 lastChild is the last child node, null when none": [
+     0
+    ],
+    "tests/dom.test.mjs::13 a listener that throws makes dispatchEvent throw (errorCapture disabled: a failing handler fails the test, as a browser call would)": [
+     0
+    ],
+    "tests/dom.test.mjs::14 removeEventListener drops the listener from the record: a removed handler is no longer registered": [
+     0
+    ],
+    "tests/dom.test.mjs::2 a range snaps its value to the step from min, when step is a number (absent: 1)": [
+     0
+    ],
+    "tests/dom.test.mjs::3 the attributes may come in any order: a range reads its clamp from its min and max as they are now": [
+     0
+    ],
+    "tests/dom.test.mjs::4 a fresh select with options has its first option selected; with none, selectedIndex is -1": [
+     0
+    ],
+    "tests/dom.test.mjs::5 a select set to a value it does not list selects none: value is empty and selectedIndex -1": [
+     0
+    ],
+    "tests/dom.test.mjs::6 removeAttribute(\"hidden\") clears .hidden": [
+     0
+    ],
+    "tests/dom.test.mjs::7 options appended to a select with no selection select its first option, as a browser does on insertion": [
+     0
+    ],
+    "tests/dom.test.mjs::8 insertBefore with a reference that is not a child throws and moves nothing; a null reference appends": [
+     0
+    ],
+    "tests/dom.test.mjs::9 a node that leaves the page takes the focus with it: the body has it then": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e93d5d19597dcd98",
+   "file": "tests/viewmenu_close.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 1.7,
+   "skipped": [],
+   "tests": {
+    "tests/viewmenu_close.test.mjs::1 View \u25be aria-expanded is \"false\" after Escape closes it": [
+     0.01
+    ],
+    "tests/viewmenu_close.test.mjs::2 View \u25be aria-expanded is \"false\" after a press outside the popover and button closes it": [
+     0
+    ],
+    "tests/viewmenu_close.test.mjs::3 a press on the View \u25be button itself is the toggle, not an outside press": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b7c6e4b267d19333",
+   "file": "tests/test_real_move.py",
+   "part": true,
+   "peak": 1095,
+   "rc": 0,
+   "red": [],
+   "s": 89.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[release]": [
+     10.31
+    ],
+    "tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[stop-script]": [
+     10.12
+    ],
+    "tests/test_real_move.py::test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there": [
+     16.74
+    ],
+    "tests/test_real_move.py::test_a_stop_during_park_does_not_release": [
+     13.08
+    ],
+    "tests/test_real_move.py::test_park_moves_to_the_park_pose_then_releases_also_when_its_page_has_left": [
+     12.77
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
