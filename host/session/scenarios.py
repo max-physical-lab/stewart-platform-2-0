@@ -5,7 +5,7 @@ The host streams the trajectory as it is (no shaping, no gate: the scenarios are
 tests/test_space.py pins them to (frozen: tests/fixtures/js/scenarios.json); tests/test_space_assets.py walks them); a push is the simulated
 world's (plant/plant.py `wrench`), not the host's. push*: hold home and take a hand-sized push (10 N sideways / 0.5 N·m tilt) for 0.5 s, then let go.
 
-They are not what the served machine runs: that is a saved routine (host/routines, host/served/routinerun.py). ident/suite.py streams them too.
+They are not what the served machine runs: that is a saved routine (host/routines, host/served/routinerun.py).
 """
 
 from __future__ import annotations

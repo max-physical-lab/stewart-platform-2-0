@@ -1,8 +1,7 @@
-"""cal.status names the calibration parts the real machine's start needs and the file lacks, the bring-up step that makes each, and what
+"""cal.status names the calibration parts the real machine's start needs and the file lacks, what makes each, and what
 that blocks (#688). Pure: the store is a stand-in, so no file is read or written."""
 
 from host.calrun import calreads
-from host.cal.bringup_steps import BY_ID, STEPS
 from host.link import calmodel
 
 
@@ -29,20 +28,21 @@ def full() -> dict:
     }
 
 
-def test_every_required_part_names_the_step_that_makes_it() -> None:
-    got = {m["part"]: m["step"] for m in calreads.missing({})}
-    assert got == {"legmap": "legmap", "sign": "legmap", "turns": "homing", "zero": "zero"}
-    assert set(got.values()) <= {s.id for s in STEPS}
+def test_every_required_part_names_what_makes_it() -> None:
+    got = {m["part"]: m["made_by"] for m in calreads.missing({})}
+    assert list(got) == ["legmap", "sign", "turns", "zero"]
+    assert all(got[p].startswith("hand ") for p in ("legmap", "sign"))
+    assert all("cal recalibrate" in got[p] for p in ("turns", "zero"))
 
 
 def test_a_file_with_every_part_lacks_nothing() -> None:
     assert calreads.missing(full()) == []
 
 
-def test_a_part_absent_is_named_with_its_step_and_title() -> None:
+def test_an_absent_part_alone_is_named() -> None:
     doc = full()
     del doc["turns"]
-    assert calreads.missing(doc) == [{"part": "turns", "step": "homing", "title": BY_ID["homing"].title}]
+    assert calreads.missing(doc) == [{"part": "turns", "made_by": calmodel.FIELDS["turns"]}]
 
 
 def test_status_says_what_is_missing_and_what_it_blocks(monkeypatch) -> None:

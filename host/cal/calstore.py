@@ -1,7 +1,7 @@
 """CalStore: the one writer of the calibration file (stdlib only; host.cal.calib is imported inside functions, never at module level).
 
 Every write is read -> change the keys the actor owns -> write back, under an flock, as a new `rev` with a gzip snapshot (host/cal/calhist.py), so a
-section somebody else wrote (bring-up's `can`, `homing`, ...) is never lost, a stale writer is told who changed what (`Conflict`), and any rev
+section somebody else wrote (the vision fits' `board`, `lens`, ...) is never lost, a stale writer is told who changed what (`Conflict`), and any rev
 can be read back or restored. Reading (`read`, `history`, ...) creates nothing: the lock file and the history directory appear on the first write."""
 
 from __future__ import annotations
@@ -81,7 +81,7 @@ def _error(msg: str) -> Exception:
 
 def origin_of(source: str, verb: str | None = None, who: str | None = None, client: str | None = None, **extra) -> dict:
     """Who wrote a calibration version, recorded on it (`write.origin`, the history index row, a journal entry): `source` is what the
-    write is for (manual, landing, vision, trim, skip, fold, restore, reconcile, rollback, or an actor for the bring-up's writers); `verb` the
+    write is for (manual, landing, vision, trim, skip, fold, restore, reconcile, rollback, or an actor); `verb` the
     page's verb when a page asked; `who` the lease holder's name and `client` its page (None when nothing asked, as a job's own write)."""
     return {"source": source, "verb": verb, "who": who, "client": client, **extra}
 
