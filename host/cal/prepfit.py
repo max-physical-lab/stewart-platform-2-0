@@ -57,7 +57,7 @@ def stills(run, stamp, arrive, f, w, ik, trim) -> dict:
         ta, tb = float(run.tick_t[a]), float(run.tick_t[min(b, len(mv) - 1)])
         if tb - ta <= STILL_MIN_S:
             continue
-        lo = max(ta + STILL_SKIP_S, tb - 1.0)  # (the dwell's tail, past the settling head)
+        lo = ta  # (the dwell's tail, past the settling head)
         m = (t > lo) & (t < tb)
         if m.sum() < 10:
             continue
