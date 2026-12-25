@@ -180,6 +180,7 @@ strict = [
     "host/tools/__init__.py",
     "host/world/__init__.py",
     "host/world/actions.py",
+    "hw/beat.py",
     "hw/__init__.py",
     "hw/ball.py",
     "hw/ballsample.py",

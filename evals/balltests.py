@@ -51,6 +51,7 @@ from host.base.steady import travel
 from host.base.tracking import path_totals, rail_score, step_totals
 from hw.ball import BALLS, BENCH, Ball
 from hw.ballsample import RAND, Range, is_unknown, of_run, resolve
+from hw.beat import WIRE_S
 from hw.camera import CameraSpec
 from source.provenance import commit
 from space.cores import count, workers
@@ -109,7 +110,7 @@ def draw(seed: int, attempt: int = 0) -> tuple[list[float], CameraSpec, Perturb]
     level = [round(m["roll_deg"], 3), round(m["pitch_deg"], 3)]
     return (
         level,
-        CameraSpec(latency=m["latency_ms"] / 1000, noise_px=m["noise_px"]),
+        CameraSpec(latency=m["latency_ms"] / 1000, noise_px=m["noise_px"], wire=WIRE_S),
         Perturb(**{name: round(r.draw(rng), 3) for name, r in BUILD.items()}),
     )
 
