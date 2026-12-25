@@ -723,10 +723,6 @@ rbk-t2 cmd cloud/rollback rbk-t2 sh rb/run.sh "$OUT" B:midway:8 B:intent:6 B:end
 rbk-t3 cmd cloud/rollback rbk-t3 sh rb/run.sh "$OUT" B:midway:10 A:midway:6 B:end1:8
 rbk-t4 cmd cloud/rollback rbk-t4 sh rb/run.sh "$OUT" A:midway:8 B:midway:12 B:intent:8
 rbk-v1 cmd cloud/rollback rbk-v1 env RB_C=e99f4ccc9 RB_LIMIT=230 sh rb/run.sh "$OUT" C:midway:2 C:midway:4 C:end1:2 C:intent:2
-cvprobe1 cmd cloud/client-versions cvprobe1 sh cv/probe.sh
-cvcli1 cmd cloud/client-versions cvcli1 sh cv/cells.sh new:new old:new plan:new new:plan
-cvcli2 cmd cloud/client-versions cvcli2 sh cv/cells.sh old:old plan:plan old:plan plan:old
-cvswap1 cmd cloud/client-versions cvswap1 S=swap sh cv/cells.sh new:new:old new:old:new old:old:new old:new:old
 h5c-1 cmd cloud/h5-compare h5c-1 OUT=$OUT sh h5/run.sh "q1 a" "q1 b" "q1 c" "q3" "q4 gate" "q4 disk" "q2 2" "q2 4"
 h5c-2 cmd cloud/h5-compare h5c-2 OUT=$OUT sh h5/run.sh "BREAK=qrow q3" "BREAK=qlease q3" "BREAK=qsend q3" "BREAK=swallow q4 gate" "BREAK=stopwaits q4 gate" "BREAK=other q1 c" "BREAK=fill q2 2" "BREAK=near q2 1"
 h5c-3 cmd cloud/h5-compare h5c-3 OUT=$OUT sh h5/run.sh "q2 1" "q2 3" "q2 2" "q2 4" "q1 b" "q1 c"
