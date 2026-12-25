@@ -1,0 +1,609 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-040fe2",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798234991,
+ "parts": [
+  {
+   "all": "c48e3c4e204a5848",
+   "file": "tests/test_waiting_report.py",
+   "peak": 677,
+   "rc": 0,
+   "red": [],
+   "s": 8.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_waiting_report.py::test_a_leg_waiting_on_the_camera_is_named_with_the_way_out_and_a_waiting_leg_with_a_pose_needs_no_command": [
+     0.0
+    ],
+    "tests/test_waiting_report.py::test_a_reason_the_wait_already_says_is_not_said_again_per_leg": [
+     0.0
+    ],
+    "tests/test_waiting_report.py::test_a_rezero_from_the_camera_is_named_only_while_the_camera_has_a_pose": [
+     0.0
+    ],
+    "tests/test_waiting_report.py::test_a_session_that_waits_for_nothing_says_nothing": [
+     0.0
+    ],
+    "tests/test_waiting_report.py::test_ambiguous_legs_with_no_camera_say_the_reason_and_the_command_that_gives_the_host_its_evidence": [
+     0.06
+    ],
+    "tests/test_waiting_report.py::test_an_emulated_session_with_no_motor_power_says_it_waits_in_its_report_and_its_frame": [
+     6.06
+    ],
+    "tests/test_waiting_report.py::test_legs_named_in_a_health_that_is_no_longer_current_are_still_ambiguous_with_no_delta": [
+     0.0
+    ],
+    "tests/test_waiting_report.py::test_the_agents_status_carries_the_waiting_block_and_its_commands": [
+     0.0
+    ],
+    "tests/test_waiting_report.py::test_the_waits_way_out_leads_a_reboot_that_would_be_refused_again": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "8e8513f74f836f23",
+   "file": "tests/test_real_server.py",
+   "peak": 1072,
+   "rc": 0,
+   "red": [],
+   "s": 15.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_server.py::test_a_host_that_died_is_not_rebuilt_by_the_next_page": [
+     3.09
+    ],
+    "tests/test_real_server.py::test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_hold": [
+     9.5
+    ]
+   }
+  },
+  {
+   "all": "462efb5fd8ef646a",
+   "file": "tests/test_emureset.py",
+   "part": true,
+   "peak": 314,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emureset.py::test_an_unknown_ball_or_an_emulator_still_starting_is_refused_and_nothing_is_opened": [
+     0.0
+    ],
+    "tests/test_emureset.py::test_kind_opens_a_new_emulator_with_the_ball_booted_as_the_machine_was_at_the_pages_speed": [
+     0.0
+    ],
+    "tests/test_emureset.py::test_reset_is_power_cycled_cold_with_the_same_ball": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "9ab87d176cdd0b6b",
+   "file": "tests/test_write_path_guard.py",
+   "peak": 499,
+   "rc": 0,
+   "red": [],
+   "s": 13.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.29
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_write_path_guard.py::test_each_backend_requires_both_admitted_calibration_callers": [
+     2.64,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_write_path_guard.py::test_every_exemption_has_a_machine_checked_reason_or_is_pending": [
+     3.95,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_write_path_guard.py::test_every_writer_goes_through_the_admission_helper_or_says_why_not": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_write_path_guard.py::test_fwpin_has_no_host_entrypoints": [
+     1.86,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_write_path_guard.py::test_the_calibration_writers_the_verb_table_names_reach_a_guarded_function": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "7b4850e61f19e3db",
+   "file": "tests/control_number_text.test.mjs",
+   "peak": 116,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_number_text.test.mjs::1 sigValue is the number the old toPrecision text read back to, for every finite value": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::2 sigText: the text of sigValue; a non-finite value is the dash, never NaN or Infinity": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::3 the text sites: a non-finite value shows the dash (the chart tick, the HUD live line)": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::4 a non-finite value never reaches the Balance status: the words are the phase's, never NaN": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::5 rateText and spanText: a non-finite value is the dash; a negative zero prints as zero": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::6 the pitcher readout: a non-finite distance is the dash; a tie rounds toward +infinity (Math.round)": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::7 the Calibrate and Stop buttons carry their titles": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "8e14abcdd0877f8f",
+   "file": "tests/test_held_ball.py",
+   "peak": 241,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_held_ball.py::test_a_ball_held_far_from_its_target_gets_there_and_not_past_it[1000.0]": [
+     0.4
+    ],
+    "tests/test_held_ball.py::test_a_ball_held_far_from_its_target_gets_there_and_not_past_it[1300.0]": [
+     0.1
+    ],
+    "tests/test_held_ball.py::test_a_held_ball_is_pushed_off_at_the_speed_asked_for": [
+     0.13
+    ]
+   }
+  },
+  {
+   "all": "e84d2ecaa00dc709",
+   "file": "tests/test_board_view.py",
+   "peak": 304,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_board_view.py::test_a_fresh_detection_with_enough_corners_is_the_board_in_view": [
+     0.0
+    ],
+    "tests/test_board_view.py::test_a_stale_detection_is_not_the_board_in_view_now": [
+     0.04
+    ],
+    "tests/test_board_view.py::test_no_camera_and_no_detection_say_so_and_claim_nothing": [
+     0.02
+    ],
+    "tests/test_board_view.py::test_too_few_corners_is_not_in_view": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "952838b49939e34b",
+   "file": "tests/test_calib.py",
+   "peak": 271,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calib.py::test_a_crank_turn_is_the_rigs_gearbox": [
+     0.04
+    ],
+    "tests/test_calib.py::test_a_good_calibration_validates_and_round_trips_through_a_file": [
+     0.01
+    ],
+    "tests/test_calib.py::test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused[1000]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused[None]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused[bad0]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused[bad1]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused[bad2]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused[bad3]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused[bad4]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[legmap-bad0-\\xa71]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[legmap-bad1-permutation]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[legmap-bad2-list of 6]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[sign-bad3-\\\\+1 or -1]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[sign-bad4-\\\\+1 or -1]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[turns-bad5-\\xa71.1]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[turns-bad6-whole numbers]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[zero-None-\\xa72]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[zero-bad7-wrong turn]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[zero-bad8-finite]": [
+     0.0
+    ],
+    "tests/test_calib.py::test_parse_takes_emu_and_real_with_a_device_only": [
+     0.0
+    ],
+    "tests/test_calib.py::test_replace_keeps_rev_until_store_write": [
+     0.01
+    ],
+    "tests/test_calib.py::test_save_is_atomic_a_failed_write_leaves_the_old_file_and_no_temporary": [
+     0.01
+    ],
+    "tests/test_calib.py::test_the_expected_firmware_hash_in_meta_is_an_int_or_a_hex_string": [
+     0.0
+    ],
+    "tests/test_calib.py::test_the_gate_lets_a_valid_calibration_and_the_emulator_and_the_simulator_through": [
+     0.0
+    ],
+    "tests/test_calib.py::test_the_real_machine_is_refused_without_a_calibration_and_the_message_says_how_to_make_it": [
+     0.0
+    ],
+    "tests/test_calib.py::test_the_server_command_line_keeps_its_positional_port_and_addr": [
+     0.0
+    ],
+    "tests/test_calib.py::test_the_server_passes_log_and_scale_through_to_the_real_session": [
+     0.0
+    ],
+    "tests/test_calib.py::test_the_working_current_defaults_to_3000_travels_in_the_config_and_changes_its_crc": [
+     0.0
+    ],
+    "tests/test_calib.py::test_wrong_version_missing_field_and_not_an_object_are_refused": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "1a6b86f80cfc85e5",
+   "file": "tests/test_vision_still.py",
+   "peak": 269,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at0-51.925000000000004]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at0-None]": [
+     0.06
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at1-51.925000000000004]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at1-None]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at2-51.925000000000004]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at2-None]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_that_rolls_while_the_plate_moves_under_it_is_never_taken_for_the_rooms[golf]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_that_rolls_while_the_plate_moves_under_it_is_never_taken_for_the_rooms[pingpong]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_that_rolls_while_the_plate_moves_under_it_is_never_taken_for_the_rooms[tennis]": [
+     0.03
+    ],
+    "tests/test_vision_still.py::test_a_gap_between_looks_starts_the_wait_over": [
+     0.0
+    ],
+    "tests/test_vision_still.py::test_a_jump_of_the_pose_belief_or_a_lost_sighting_proves_nothing": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_spot_waits_for_the_outline_to_have_stood_still_for_STILL_S": [
+     0.0
+    ],
+    "tests/test_vision_still.py::test_a_tilted_plate_that_does_not_move_proves_nothing": [
+     0.0
+    ],
+    "tests/test_vision_still.py::test_an_outline_is_the_rooms_at_exactly_still_s_and_not_a_moment_before": [
+     0.0
+    ],
+    "tests/test_vision_still.py::test_an_outline_that_stayed_while_the_plate_tilted_is_the_rooms[51.925000000000004]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_an_outline_that_stayed_while_the_plate_tilted_is_the_rooms[None]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_jitter_inside_STILL_PX_is_still_and_a_step_past_it_starts_over": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_the_sensor_is_told_the_spot_once_it_is_proven": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "3c5737336b1670a5",
+   "file": "tests/control_power.test.mjs",
+   "peak": 134,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_power.test.mjs::1 what may run is the host's: a code disables its button and titles it with the host's words": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::10 silent-dead socket: a Stop on the script card is said after the ask wait (no busy label)": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::11 E-stop: a stopped frame cannot confirm it; its own board reply confirms it": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::12 E-stop: the timeout cue stays through a stopped frame until its matching reply": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::13 E-stop: a frame received before the press confirms nothing (its stamp is not after the press); the dead socket still shows the cue": [
+     0
+    ],
+    "tests/control_power.test.mjs::14 Stop on the script card: a frame showing nothing running and nothing certifying confirms it (no cue); a dead socket is said in its own assertive node": [
+     0
+    ],
+    "tests/control_power.test.mjs::15 Stop during planning: a frame still showing the cancelled certification keeps the Stop waiting (no cue at the ask wait); the frame with the certification gone confirms it": [
+     0
+    ],
+    "tests/control_power.test.mjs::16 Stop during planning that never clears: the cue shows at the planning wait, not at the ask wait": [
+     0
+    ],
+    "tests/control_power.test.mjs::17 Calibrate is locked by the gate while another page has control, and sends nothing; the machine being on does not lock it (it recovers from any pose)": [
+     0
+    ],
+    "tests/control_power.test.mjs::18 Stop on the script card: the dead-socket cue clears when a frame shows the script gone after the lapse (a late confirmation)": [
+     0
+    ],
+    "tests/control_power.test.mjs::19 reconnect during an unanswered E-stop keeps the cue through a stopped frame": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::2 Release: the first press arms, a second within ARM_MS sends once; a late second arms again": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::20 E-stop: timeout then re-press keeps the cue until that press receives its board reply": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::21 B1 script card: a Stop unanswered past its wait, then a re-press: the cue stays; a shown Stop clears it": [
+     0
+    ],
+    "tests/control_power.test.mjs::22 stop cues: one store keyed by stop kind; a Script-mode Stop cue survives a mode switch and a confirmed answer clears it": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::3 Release stays locked through the instants a routine rests as it turns round, and opens once the cranks have rested": [
+     0
+    ],
+    "tests/control_power.test.mjs::4 no Force\u2026 on the card: a release has no pose guard to force": [
+     0
+    ],
+    "tests/control_power.test.mjs::5 E-stop with the link down: pressable, the refusal is shown where it is pressed, nothing is queued (DV8)": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::6 E-stop is never disabled: no frame, any state, any code, any gate": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::7 the page's power, lease and script messages are the ones tests/test_playground_emu.py sends the emulated hub": [
+     0.02
+    ],
+    "tests/control_power.test.mjs::8 a lock is never an empty reason: a host word that is empty gives the fixed one (Enable, Release)": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::9 silent-dead socket: the E-stop is sent (the send says true), nothing answers: the cue shows after the ask wait; a re-press after 250 ms is sent again": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "3c5aed830ab79d66",
+   "file": "tests/control_card_skeleton.test.mjs",
+   "peak": 90,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_card_skeleton.test.mjs::1 the two cards: the desk.add fields and the DOM after a fixed sequence match the record": [
+     0.02
+    ],
+    "tests/control_card_skeleton.test.mjs::2 a refused preview clears the arc (onPreview(null)); a refused command does not": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "c696f90a70fd8be1",
+   "file": "tests/control_readiness_fresh.test.mjs",
+   "peak": 88,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_readiness_fresh.test.mjs::1 hello with the power off locks Balance with the host's words (the page's own gate is open)": [
+     0
+    ],
+    "tests/control_readiness_fresh.test.mjs::2 a pushed readiness after the power comes on unlocks Balance, with no reload": [
+     0
+    ],
+    "tests/control_readiness_fresh.test.mjs::3 an older document never replaces a newer one; an equal revision (a repeat) is taken": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "85379269dcc91806",
+   "file": "tests/test_balance_crank.py",
+   "part": true,
+   "peak": 809,
+   "rc": 0,
+   "red": [],
+   "s": 35.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_crank.py::test_a_fast_shaper_left_unbound_breaks_the_cap": [
+     4.96
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[flick]": [
+     16.18
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[level]": [
+     7.58
+    ]
+   }
+  },
+  {
+   "all": "b19c5a991a1ec693",
+   "file": "tests/control_readiness_boot.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 2.1,
+   "skipped": [],
+   "tests": {
+    "tests/control_readiness_boot.test.mjs::1 a push that comes in the boot window is applied once the panels exist: Balance unlocks with no reload": [
+     0
+    ],
+    "tests/control_readiness_boot.test.mjs::2 with the panels up a push goes straight to them": [
+     0
+    ],
+    "tests/control_readiness_boot.test.mjs::3 the newest of several boot-window pushes is the one applied; an older one never wins": [
+     0
+    ],
+    "tests/control_readiness_boot.test.mjs::4 a new session's hello drops the old session's kept push (a stale page never replays it)": [
+     0
+    ],
+    "tests/control_readiness_boot.test.mjs::5 after a reconnect a hello with a lower rev replaces the stale document (adoptHello; newer keeps the stale one)": [
+     0
+    ],
+    "tests/control_readiness_boot.test.mjs::6 start.js: the pushes of the boot window, a refusal, a lost line and its return all reach the page": [
+     0.23
+    ]
+   }
+  },
+  {
+   "all": "d59ad9f149f02871",
+   "file": "tests/test_wiring.py",
+   "peak": 396,
+   "rc": 0,
+   "red": [],
+   "s": 46.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.25,
+    "healthy": 3.89
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_wiring.py::test_a_cold_machine_at_its_last_rest_passes_every_leg": [
+     2.14,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wiring.py::test_a_healthy_wiring_passes_and_says_what_it_could_not_see": [
+     0.0,
+     "_a_launched_daemon_is_built",
+     "healthy"
+    ],
+    "tests/test_wiring.py::test_a_last_pose_that_cannot_be_judged_is_a_warning_with_its_reason_not_a_swap": [
+     2.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wiring.py::test_a_leg_a_whole_turn_or_a_residue_off_its_last_rest_fails_and_a_hair_passes": [
+     1.69,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wiring.py::test_a_silent_drive_fails_its_line_with_its_id_leg_and_bus": [
+     4.89,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wiring.py::test_a_whole_silent_bus_is_one_line_about_its_cable_and_its_error_counter_says_no_ack": [
+     4.97,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wiring.py::test_each_way_the_check_hears_a_drive_fails_its_line_alone[misses-unanswered: misses]": [
+     3.15,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wiring.py::test_each_way_the_check_hears_a_drive_fails_its_line_alone[qok-its q is not valid]": [
+     2.96,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wiring.py::test_each_way_the_check_hears_a_drive_fails_its_line_alone[read time-silent: no encoder read]": [
+     3.14,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wiring.py::test_error_counters_alone_fail_their_bus_line": [
+     3.4,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wiring.py::test_rest_reference_reads_the_file_and_says_why_it_cannot": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wiring.py::test_the_bus_names_come_from_board_h": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wiring.py::test_the_check_writes_nothing": [
+     3.74,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wiring.py::test_the_esp_link_line_warns_when_absent_or_silent_and_passes_with_its_rate_when_fresh": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wiring.py::test_two_swapped_addresses_are_seen_as_motion_not_as_a_silent_drive": [
+     4.39,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wiring.py::test_two_swapped_drives_fail_their_last_rest_lines_by_id": [
+     4.07,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
