@@ -328,7 +328,7 @@ fn the_deep_brake_step_is_verified_at_a_g() {
         let (x, _) = c.brake_scaled(DT, 1.0);
         let q = degrees(map.cranks(&x).unwrap());
         let q0 = degrees(map.cranks(&roll(10.0)).unwrap());
-        let v0 = degrees(map.cranks(&roll(30.0)).unwrap());
+        let v0 = degrees(map.cranks(&roll(-30.0)).unwrap());
         let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - q0[i]);
         guard_reading(&dq, DT, &v0, DT)
             .iter()
@@ -336,7 +336,7 @@ fn the_deep_brake_step_is_verified_at_a_g() {
             .reduce(f64::max)
             .unwrap()
     };
-    let base = in_motion(roll(10.0), roll(30.0), &cranks(1.0));
+    let base = in_motion(roll(10.0), roll(-30.0), &cranks(1.0));
     let mut found = None;
     for k in 1..=4000u32 {
         let steep = 0.005 * f64::from(k);
@@ -348,10 +348,11 @@ fn the_deep_brake_step_is_verified_at_a_g() {
     }
     let (steep, hardest) = found.expect("a steepness whose hardest step reads just over A_G");
     let map = cranks(steep);
-    let mut f = in_motion(roll(10.0), roll(30.0), &map);
+    let mut f = in_motion(roll(10.0), roll(-30.0), &map);
+    f.tgt = roll(0.0);
     f.plan_tgt = Some(roll(0.0));
     let q0 = degrees(map.cranks(&roll(10.0)).unwrap());
-    let v0 = degrees(map.cranks(&roll(30.0)).unwrap());
+    let v0 = degrees(map.cranks(&roll(-30.0)).unwrap());
     let (to, _) = f.brake_with(DT, &map);
     let q = degrees(map.cranks(&to).unwrap());
     let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - q0[i]);
