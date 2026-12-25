@@ -124,13 +124,22 @@ def served(test: str, seed: int, scale: float) -> dict:
         )
         out["ticks"] = spaced(np.asarray(run.tick_t[win], float))
         if run.aim_age_ms is not None:
+            tick = np.asarray(run.tick_t[win], float)
             age = np.asarray(run.aim_age_ms[win], float)
-            age = age[np.isfinite(age)]
+            ok = np.isfinite(age)
+            tick, age = tick[ok], age[ok]
             if len(age):
+                at = np.flatnonzero(np.diff(age) < -0.1) + 1  # a newer target was taken at these ticks
+                every = np.diff(tick[at]) * 1e3 if len(at) > 1 else np.zeros(0)
                 out["aim_age_ms"] = {
+                    "p25": round(float(np.percentile(age, 25)), 3),
                     "med": round(float(np.median(age)), 3),
+                    "p75": round(float(np.percentile(age, 75)), 3),
                     "p95": round(float(np.percentile(age, 95)), 3),
                     "max": round(float(age.max()), 3),
+                    "zero_pct": round(float(np.mean(age < 0.05) * 100), 2),
+                    "target_every_med_ms": round(float(np.median(every)), 3) if len(every) else None,
+                    "target_every_p95_ms": round(float(np.percentile(every, 95)), 3) if len(every) else None,
                 }
         try:
             from host.safety.ladder import loop_health
