@@ -3,8 +3,8 @@ library (`math.sqrt` is IEEE's), so their results are the same bits on every pla
 
     x (13,)          the ball: place 0:2, speed 2:4, pull 4:6, level 6:8, drag 8, gain 9, slope of the pull 10:13 (xx, xy, yy)
     P (13, 13)       its covariance
-    m (13,)          what else is known of it: LIES, AT (2), NOISE, COUNT, SINCE, ODD, ODDS (2 × 3)
-    Z (FRAMES, 3)    its last frames, a ring: (t, x, y); without the odd ones
+    m (14,)          what else is known of it: LIES, AT (2), NOISE, COUNT, SINCE, MISS, ODD, ODDS (2 × 3)
+    Z (FRAMES, 3)    its last frames, a ring: (t, x, y); the odd ones are not among them
     s                KFSpec's numbers by name
 """
 
@@ -20,22 +20,23 @@ from source.jitcache import fresh
 fresh(__file__)
 
 N = 13
-# m: 1 while it lies; where (mm); the frames' noise (mm²); how many; since when it lies; how many frames in a row (2 at most) had the ball where it
-# cannot be, and the last two of those: (t, x, y) each, the older first
-LIES, AT, NOISE, COUNT, SINCE, ODD, ODDS, MISS, M = 0, 1, 3, 4, 5, 6, 7, 13, 14
+# m: 1 while it lies; where (mm); the frames' noise (mm²); how many; since when it lies; what the frames miss its forecast by, as a share of the variance that is
+# expected of it; how many odd ones came in a row (2 at most), and the last two of them: (t, x, y) each, the older first
+LIES, AT, NOISE, COUNT, SINCE, MISS, ODD, ODDS, M = 0, 1, 3, 4, 5, 6, 7, 8, 14
 FRAMES = 64  # kept: CREEP_S of them at 200 a second
 
 SLOW = 8.0  # mm/s: the speed about which the drag turns round with the ball
 # mm/s² and a share: no ball rolls worse, none feels a tilt more differently from the one the host takes it for
 DRAG_MAX, GAIN_MAX = 1000.0, 0.3
-PULL_SD = 2.0  # σ: no place pulls a ball more than so many `uneven` off the plate's level: what a ball seems pulled by more is a hand that holds it
+# × `uneven`: no place pulls a ball farther than this off the plate's level: what seems to is a hand that holds the ball, or carries it
+PULL_SD = 2.0
 LEVEL_WALK, DRAG_WALK = 20.0, 10.0  # mm/s² per √s
 
 NOISE_GAP = 0.06  # s: four frames within this long tell the noise; over a gap they do not
-HALF = math.log(2.0)  # × σ²: half of the frames of a Gaussian noise miss by less, mean of the two axes
+HALF = math.log(2.0)  # × σ²: the mean square over the two axes that half of the frames of a Gaussian noise are within
 
-MISS_MIN = 0.01  # σ²: 
 ODD_SD = 5.0  # σ: a frame this far from where the ball should be did not see it there
+MISS_MIN = 0.01  # the least that MISS is taken for: 0.04 mm of 0.36, a camera's best
 
 STILL_S, STILL_V = 0.1, 8.0  # s, mm/s: a ball whose frames of so long show no more speed than this lies
 FAINT = 50.0  # mm/s²: a ball with less drag than this is held by nothing: it shows no speed only while it turns round
@@ -205,7 +206,7 @@ def begin(x, P, m, Z, t, z0, z1, blur, level, s):
         P[4 + i, 6 + i] = P[6 + i, 4 + i] = level[2]
         P[10 + 2 * i, 10 + 2 * i] = uneven2 / (s.uneven_mm * s.uneven_mm)
     P[8, 8], P[9, 9], P[11, 11] = s.drag_sd * s.drag_sd, s.gain_sd * s.gain_sd, P[10, 10] / 2
-    m[LIES], m[ODD], m[COUNT], m[MISS] = 0.0, 0.0, 0.0, 1.0
+    m[LIES], m[COUNT], m[MISS], m[ODD] = 0.0, 0.0, 1.0, 0.0
     _keep(m, Z, t, z0, z1)
 
 
@@ -277,10 +278,10 @@ def _lay(x, P, m, Z, t, z0, z1, blur, a0, a1, R, s):
 
 @numba.njit(cache=True)
 def _odd(x, P, m, Z, t, z0, z1, R, s):
-    """Whether a frame says nothing of the ball: it has it farther from the forecast than ODD_SD of what the frames before missed theirs by (a ball that lay: than
-    ODD_SD of what is known). The camera finds a ball beside itself now and then, and back a frame or two later; so the third such frame in a row is taken.
-    One where nothing that is known of the ball can have brought it is never taken; but where three of those lie on one line (two always do) the ball was hit:
-    it is where they say, and as fast as the time they span can tell, against `v0`."""
+    """Whether a frame is passed over. The camera finds a ball beside itself in some frames, and back in the next one or two: one that misses a rolling ball's
+    forecast by more than ODD_SD of what the frames before missed it by is odd, and only the third odd one in a row is believed. Where nothing that is known of
+    the ball can have brought it there (`far`; for a ball that lay the one way to be odd) that one is not believed either, but where the three lie on one line,
+    as two always do: then the ball was hit. It is where they say, and as fast as the time they span can tell, against `v0`."""
     dx, dy, n = z0 - x[0], z1 - x[1], m[ODD]
     miss = (dx * dx + dy * dy) / ((P[0, 0] + P[1, 1]) / 2 + R)
     far = miss > ODD_SD * ODD_SD
@@ -332,7 +333,7 @@ def _stands(x, P, m, Z, t):
 
 @numba.njit(cache=True)
 def _bounded(x, s):
-    """x with the pull no farther from the level than any place's is."""
+    """x, its pull no farther from the level than any place's is."""
     ex, ey, most = x[4] - x[6], x[5] - x[7], PULL_SD * s.uneven
     far = math.sqrt(ex * ex + ey * ey)
     if far > most:
@@ -362,7 +363,7 @@ def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
         m[LIES], m[AT], m[AT + 1], m[SINCE] = 1.0, px, py, t
         x[0], x[1], x[2], x[3] = px, py, 0.0, 0.0
         zx, zy, most = -(1 + x[9]) * a0, -(1 + x[9]) * a1, PULL_SD * s.uneven
-        if (zx - x[6]) ** 2 + (zy - x[7]) ** 2 > most * most:
+        if (zx - x[6]) ** 2 + (zy - x[7]) ** 2 > most * most:  # (held by something else, it says nothing)
             x[4], x[5] = x[6], x[7]
             return
         sd = max(SAYS * x[8], SAYS_MIN)
