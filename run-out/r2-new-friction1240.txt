@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+## friction1240 new: run-ups over before the order 36
+   nothing  cells  21, rail   0; farthest 94 mm (353 mm/s) H6/1 at 0.45, 94 mm (353 mm/s) H6/1 at 0.25, 94 mm (353 mm/s) H6/1 at 0.1; fastest 353 mm/s H6/1 at 0.45
+   end      cells  21, rail   0; farthest 92 mm (319 mm/s) H3/1 at 0.1, 92 mm (295 mm/s) H3/1 at 0.25, 92 mm (327 mm/s) H6/1 at 0.25; fastest 331 mm/s H6/1 at 0.45
+   side     cells  21, rail   2; farthest 121 mm (318 mm/s) H1/1 at 0.1, 121 mm (314 mm/s) H1/1 at 0.25, 116 mm (342 mm/s) H6/1 at 0.1; fastest 342 mm/s H6/1 at 0.1
+   back     cells  21, rail   3; farthest 135 mm (410 mm/s) H5/1 at 0.45, 135 mm (399 mm/s) H6/1 at 0.45, 131 mm (348 mm/s) H4/1 at 0.45; fastest 410 mm/s H5/1 at 0.45

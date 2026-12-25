@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+## free new: run-ups over before the order 36
+   nothing  cells  21, rail   0; farthest 92 mm (162 mm/s) H3/1 at 0.1, 92 mm (329 mm/s) H6/1 at 0.1, 92 mm (220 mm/s) H4/1 at 0.1; fastest 329 mm/s H6/1 at 0.1
+   end      cells  21, rail   0; farthest 92 mm (190 mm/s) H3/1 at 0.1, 92 mm (189 mm/s) H6/1 at 0.1, 92 mm (190 mm/s) H4/1 at 0.1; fastest 328 mm/s H6/1 at 0.45
+   side     cells  21, rail   0; farthest 92 mm (200 mm/s) H3/1 at 0.1, 92 mm (206 mm/s) H6/1 at 0.1, 92 mm (200 mm/s) H4/1 at 0.1; fastest 331 mm/s H6/1 at 0.45
+   back     cells  21, rail   1; farthest 135 mm (424 mm/s) H6/1 at 0.45, 94 mm (255 mm/s) H6/1 at 0.25, 94 mm (255 mm/s) H5/1 at 0.25; fastest 424 mm/s H6/1 at 0.45

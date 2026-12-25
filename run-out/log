@@ -1,0 +1,48 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+## ahead new: run-ups over before the order 40
+   nothing  cells  20, rail   5; farthest 135 mm (490 mm/s) H5/1 at 0.25, 135 mm (578 mm/s) H6/1 at 0.45, 135 mm (527 mm/s) H5/1 at 0.45; fastest 578 mm/s H6/1 at 0.45
+   end      cells  20, rail   5; farthest 135 mm (578 mm/s) H6/1 at 0.45, 135 mm (527 mm/s) H5/1 at 0.45, 135 mm (490 mm/s) H5/1 at 0.25; fastest 578 mm/s H6/1 at 0.45
+   side     cells  20, rail   5; farthest 135 mm (453 mm/s) H4/1 at 0.25, 135 mm (527 mm/s) H5/1 at 0.45, 135 mm (504 mm/s) H6/1 at 0.25; fastest 579 mm/s H6/1 at 0.45
+   back     cells  20, rail   6; farthest 135 mm (539 mm/s) H6/1 at 0.25, 135 mm (578 mm/s) H6/1 at 0.45, 135 mm (538 mm/s) H5/1 at 0.25; fastest 578 mm/s H6/1 at 0.45
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+## free new: run-ups over before the order 36
+   nothing  cells  21, rail   0; farthest 92 mm (162 mm/s) H3/1 at 0.1, 92 mm (329 mm/s) H6/1 at 0.1, 92 mm (220 mm/s) H4/1 at 0.1; fastest 329 mm/s H6/1 at 0.1
+   end      cells  21, rail   0; farthest 92 mm (190 mm/s) H3/1 at 0.1, 92 mm (189 mm/s) H6/1 at 0.1, 92 mm (190 mm/s) H4/1 at 0.1; fastest 328 mm/s H6/1 at 0.45
+   side     cells  21, rail   0; farthest 92 mm (200 mm/s) H3/1 at 0.1, 92 mm (206 mm/s) H6/1 at 0.1, 92 mm (200 mm/s) H4/1 at 0.1; fastest 331 mm/s H6/1 at 0.45
+   back     cells  21, rail   1; farthest 135 mm (424 mm/s) H6/1 at 0.45, 94 mm (255 mm/s) H6/1 at 0.25, 94 mm (255 mm/s) H5/1 at 0.25; fastest 424 mm/s H6/1 at 0.45
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+## friction1240 new: run-ups over before the order 36
+   nothing  cells  21, rail   0; farthest 94 mm (353 mm/s) H6/1 at 0.45, 94 mm (353 mm/s) H6/1 at 0.25, 94 mm (353 mm/s) H6/1 at 0.1; fastest 353 mm/s H6/1 at 0.45
+   end      cells  21, rail   0; farthest 92 mm (319 mm/s) H3/1 at 0.1, 92 mm (295 mm/s) H3/1 at 0.25, 92 mm (327 mm/s) H6/1 at 0.25; fastest 331 mm/s H6/1 at 0.45
+   side     cells  21, rail   2; farthest 121 mm (318 mm/s) H1/1 at 0.1, 121 mm (314 mm/s) H1/1 at 0.25, 116 mm (342 mm/s) H6/1 at 0.1; fastest 342 mm/s H6/1 at 0.1
+   back     cells  21, rail   3; farthest 135 mm (410 mm/s) H5/1 at 0.45, 135 mm (399 mm/s) H6/1 at 0.45, 131 mm (348 mm/s) H4/1 at 0.45; fastest 410 mm/s H5/1 at 0.45
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+## friction900 new: run-ups over before the order 40
+   nothing  cells  20, rail   0; farthest 96 mm (355 mm/s) H6/1 at 0.45, 96 mm (355 mm/s) H6/1 at 0.25, 96 mm (355 mm/s) H6/1 at 0.1; fastest 355 mm/s H6/1 at 0.45
+   end      cells  20, rail   0; farthest 92 mm (291 mm/s) H3/1 at 0.1, 92 mm (291 mm/s) H6/1 at 0.1, 92 mm (291 mm/s) H4/1 at 0.1; fastest 354 mm/s H6/1 at 0.45
+   side     cells  20, rail   0; farthest 100 mm (285 mm/s) H1/1 at 0.1, 97 mm (305 mm/s) H4/1 at 0.1, 95 mm (273 mm/s) H1/1 at 0.25; fastest 355 mm/s H6/1 at 0.45
+   back     cells  20, rail   1; farthest 123 mm (331 mm/s) H6/1 at 0.25, 102 mm (215 mm/s) H2/1 at 0.45, 94 mm (287 mm/s) H4/1 at 0.45; fastest 354 mm/s H6/1 at 0.45
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+## hand new: run-ups over before the order 16
+   nothing  cells  26, rail   0; farthest 97 mm (356 mm/s) H6/1 at 0.25, 96 mm (357 mm/s) H6/1 at 0.45, 96 mm (357 mm/s) H6/1 at 0.8; fastest 357 mm/s H6/1 at 0.45
+   end      cells  26, rail   0; farthest 92 mm (274 mm/s) H3/1 at 0.25, 92 mm (268 mm/s) H3/1 at 0.8, 92 mm (246 mm/s) H3/1 at 0.45; fastest 309 mm/s H5/1 at 0.25
+   side     cells  26, rail   0; farthest 92 mm (268 mm/s) H3/1 at 0.25, 92 mm (253 mm/s) H3/1 at 0.8, 92 mm (234 mm/s) H3/1 at 0.45; fastest 320 mm/s H6/1 at 0.25
+   back     cells  26, rail   0; farthest 95 mm (159 mm/s) H5/1 at 0.45, 94 mm (309 mm/s) H6/1 at 0.25, 94 mm (309 mm/s) H5/1 at 0.25; fastest 309 mm/s H5/1 at 0.25
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+## hidden new: run-ups over before the order 16
+   nothing  cells  26, rail   0; farthest 92 mm (344 mm/s) H6/1 at 0.45, 92 mm (177 mm/s) H3/1 at 0.45, 92 mm (170 mm/s) H3/1 at 0.25; fastest 344 mm/s H6/1 at 0.45
+   end      cells  26, rail   3; farthest 135 mm (436 mm/s) H6/1 at 0.25, 135 mm (491 mm/s) H6/1 at 0.45, 135 mm (442 mm/s) H5/1 at 0.25; fastest 491 mm/s H6/1 at 0.45
+   side     cells  26, rail   3; farthest 135 mm (492 mm/s) H6/1 at 0.45, 135 mm (437 mm/s) H6/1 at 0.25, 135 mm (422 mm/s) H5/1 at 0.45; fastest 492 mm/s H6/1 at 0.45
+   back     cells  26, rail   7; farthest 135 mm (498 mm/s) H5/1 at 0.45, 135 mm (491 mm/s) H6/1 at 0.45, 135 mm (444 mm/s) H4/1 at 0.25; fastest 498 mm/s H5/1 at 0.45
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+## side new: run-ups over before the order 36
+   nothing  cells  21, rail   1; farthest 120 mm (383 mm/s) H6/1 at 0.45, 102 mm (340 mm/s) H6/1 at 0.25, 101 mm (352 mm/s) H6/1 at 0.1; fastest 383 mm/s H6/1 at 0.45
+   end      cells  21, rail   0; farthest 108 mm (382 mm/s) H6/1 at 0.45, 100 mm (276 mm/s) H4/1 at 0.25, 93 mm (191 mm/s) H4/1 at 0.1; fastest 382 mm/s H6/1 at 0.45
+   side     cells  21, rail   0; farthest 118 mm (383 mm/s) H6/1 at 0.45, 105 mm (294 mm/s) H4/1 at 0.45, 100 mm (276 mm/s) H4/1 at 0.25; fastest 383 mm/s H6/1 at 0.45
+   back     cells  21, rail   4; farthest 135 mm (475 mm/s) H6/1 at 0.45, 135 mm (401 mm/s) H5/1 at 0.45, 135 mm (401 mm/s) H6/1 at 0.25; fastest 475 mm/s H6/1 at 0.45
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+## uneven new: run-ups over before the order 36
+   nothing  cells  21, rail   0; farthest 111 mm (356 mm/s) H6/1 at 0.45, 111 mm (356 mm/s) H6/1 at 0.25, 111 mm (356 mm/s) H6/1 at 0.1; fastest 356 mm/s H6/1 at 0.45
+   end      cells  21, rail   0; farthest 96 mm (189 mm/s) H4/1 at 0.1, 90 mm (252 mm/s) H4/1 at 0.25, 90 mm (335 mm/s) H6/1 at 0.45; fastest 335 mm/s H6/1 at 0.45
+   side     cells  21, rail   5; farthest 135 mm (376 mm/s) H2/1 at 0.1, 135 mm (351 mm/s) H3/1 at 0.1, 135 mm (323 mm/s) H1/1 at 0.25; fastest 376 mm/s H2/1 at 0.1
+   back     cells  21, rail   1; farthest 135 mm (327 mm/s) H4/1 at 0.45, 105 mm (324 mm/s) H5/1 at 0.25, 99 mm (263 mm/s) H4/1 at 0.25; fastest 334 mm/s H6/1 at 0.45
