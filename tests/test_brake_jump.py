@@ -2,13 +2,13 @@
 Hold has none: when the runner puts it in Hold at the measured pose (rtcore/crates/sp2-daemon/src/rt_loop.rs), its next tick steps the setpoint
 from the command to that pose, and a stop then (the watchdog's, host/served/realhold.py) read the step as a velocity and braked along it: a
 3 mm step braked 72 mm on (27.6 deg of crank), and on EMU the setpoint went to z -31.35 mm on a move from z -0.08 to +5.9 (job 32834,
-the runner's hold first). Two ticks close in time at a move's pace (the other candidate) brake no further than the pace allows. The daemon
-runner sends no hold's target (host/served/rtrun.py _step_hold): the daemon is told to hold, and stays where its own command stopped."""
+the runner's hold first). Two ticks close in time at a move's pace (the other candidate) brake no further than the pace allows. No hold's
+target is sent to the daemon (host/served/orders.py): it is told to hold, and stays where its own command stopped."""
 
 from __future__ import annotations
 
 from collections import deque
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import pytest
@@ -17,12 +17,8 @@ from core.rig import rig_of
 from host.rules.dynamics import model_for
 from host.safety.accel import A_LIM
 from host.served.realmove import Go
-from host.served.rtrun import RtRunner
 from host.session.brake import BRAKE_SHARE, Brake, stop_mode
 from host.session.host import Hold, Host
-from tests.machinestub import MachineStub
-from tests.manualclock import ManualClock
-from tests.waiting import wait_until
 
 DT = 1.0 / 400.0  # s: one host tick
 STEP = 3.0  # mm: a one-tick step of the setpoint (the measured pose behind the command after a hold)
@@ -91,41 +87,3 @@ def test_a_host_put_in_hold_at_a_pose_one_tick_away_is_held_there() -> None:
     m = stop_mode(h, "move")
     assert not isinstance(m, Brake), (m.target, m.u0, m.T)
     assert np.array_equal(m.target, held.target) and m.label == "move"
-
-
-class _Client:
-    """The daemon's client as RtRunner._forward_mode drives it: what it sent."""
-
-    connected = True
-
-    def __init__(self) -> None:
-        self.poses: list[list[float]] = []
-        self.rpcs: list[str] = []
-
-    def send_pose_target(self, pose: list[float], ttl: float) -> None:
-        self.poses.append(pose)
-
-    def rpc(self, name: str, *args: Any, **kw: Any) -> None:
-        self.rpcs.append(name)
-
-
-def test_the_daemon_runner_sends_a_stopped_hold_as_a_hold_and_no_pose() -> None:
-    """The daemon path: the runner held the host at the measured pose, one tick STEP mm from the command; the watchdog then stops the run
-    (realhold.py: stop_mode(host, label)). The daemon is told to hold, once, and never sent a pose (rtrun.py _step_hold): neither the step's
-    brake nor the measured pose can move the plate from where the command stands."""
-    h = _host(STEP, DT, Hold(np.zeros(6), "idle"))
-    h.power = "on"
-    machine = MachineStub()
-    client = _Client()
-    machine.client = cast(Any, client)
-    runner = RtRunner(h, cast(Any, machine), ManualClock(), rate=400.0)
-    with runner.lock:
-        h.mode = stop_mode(h, "move")
-    runner.start()  # (its sync loop forwards the host's mode to the daemon client)
-    try:
-        wait_until(lambda: "hold" in client.rpcs, 2.0, "the daemon's hold")
-        passes = runner.beat_at
-        wait_until(lambda: runner.beat_at != passes, 2.0, "another pass of the runner's loop")
-    finally:
-        runner.stop()
-    assert client.rpcs.count("hold") == 1 and client.poses == [], (client.rpcs, client.poses)

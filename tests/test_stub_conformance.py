@@ -30,7 +30,7 @@ OTHERS = {
     "admitted",
     "snapshot_of",
     "stops_for",
-    "freeze_ack_client",
+    "started",
     "LeaseStub",
 }  # no product class of this repo behind them (LeaseStub: hwc's Lease)
 RECORDS = {

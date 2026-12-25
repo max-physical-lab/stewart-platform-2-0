@@ -11,7 +11,9 @@ import pytest
 
 from host.served import jobs, realhold, realmodes, realmove
 from host.served.realsensor import RealSensor
+from host.session.host import Hold
 from tests.certify_support import CTX, TWIN_RIG, balance_live
+from tests.test_real_stop_epoch import plan_stub
 
 
 def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeypatch):
@@ -25,22 +27,22 @@ def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeyp
         "the way home ends where the Balance works: home made level, on the certified cone"
     )
     assert {f["kind"] for f in frames} == {"balance"} and {f["mode"] for f in frames} == {"balance"}
-    assert live.planning is None and s.host.mode is not None and s.host.mode[0] == "built"
+    assert live.planning is None and s.host.mode.label == "balance"
 
 
 def test_a_move_a_balance_replaces_keeps_that_as_its_reason(monkeypatch):
     """A Go whose time is up is the host's until its plate has settled: a trial may be installed over it."""
     live, _ = balance_live(monkeypatch, [])
-    s, go = live.session, realmove.Go(SimpleNamespace(T=1.0))
+    s, go = live.session, realmove.Go(plan_stub())
     s.host.mode = go
     realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
-    assert live.session.host.mode[0] == "built" and go.cut == "a balance trial took its place"
+    assert live.session.host.mode.label == "balance" and go.cut == "a balance trial took its place"
 
 
 def _over_a_move(monkeypatch, tmp_path):
     """(a stub hub whose host still has a Move's Go, its job's id, `start`): the Balance start that finds it."""
     live, _ = balance_live(monkeypatch, [])
-    live.jobs, go = jobs.Journal(tmp_path / "jobs.jsonl"), realmove.Go(SimpleNamespace(T=1.0))
+    live.jobs, go = jobs.Journal(tmp_path / "jobs.jsonl"), realmove.Go(plan_stub())
     job = live.jobs.intent(go, {"page": "page", "role": "agent"}, [0.0] * 6, "d", False)
     live.jobs.placed(go, live.session)
     live.session.host.mode = go
@@ -60,7 +62,6 @@ def _refuse(why: str):
         ("the install's look", "not on"),
         ("the drive gate", "doubted"),
         ("a target", "this mode has no target"),
-        ("the way home's rebase", "no next tick"),
     ],
 )
 def test_a_balance_refused_at_its_last_checks_leaves_the_move_running_with_no_reason(monkeypatch, tmp_path, last, why):
@@ -73,25 +74,22 @@ def test_a_balance_refused_at_its_last_checks_leaves_the_move_running_with_no_re
         monkeypatch.setattr(
             realmodes.zerogate, "drive_gate", lambda live, installing=False, **k: "doubted" if installing else None
         )
-    elif last == "a target":
+    else:
         p = realmodes.Request("balance", 20.0, 1.0, None, "home", at=(1.0, 2.0))
         monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
         monkeypatch.setattr(realmodes, "check_reach", lambda *a: None)  # (the stub plant has no plate)
-    else:
-        monkeypatch.setattr("host.session.automodes.rebase", _refuse("no next tick"))
     with pytest.raises(ValueError, match=why):
         realmodes.start(live, "page", msg)
     realhold.ended_unjudged(live)
     assert live.session.host.mode is go and go.cut is None and live.jobs.record(job)["status"] == "running"
 
 
-def test_a_balance_that_fails_just_after_its_install_leaves_no_move_running_in_the_journal(monkeypatch, tmp_path):
+def test_a_balance_that_fails_as_it_goes_in_leaves_no_move_running_in_the_journal(monkeypatch, tmp_path):
     live, go, job = _over_a_move(monkeypatch, tmp_path)
-    live.start_trial = _refuse("a Stop came")
-    live.hold = lambda *a, **k: setattr(live.session.host, "mode", "held")
-    with pytest.raises(ValueError, match="a Stop came"):
+    monkeypatch.setattr("host.session.automodes.rebase", _refuse("no next tick"))
+    with pytest.raises(ValueError, match="no next tick"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
-    assert live.session.host.mode == "held", "a Balance with no trial drove on"
+    assert isinstance(live.session.host.mode, Hold), "a Balance with no trial drove on"
     realhold.ended_unjudged(live)
     record = live.jobs.record(job)
     assert record["status"] == "ended" and record["evidence"][-1]["why"] == "a balance trial took its place"
@@ -110,10 +108,10 @@ def test_a_balance_is_not_installed_when_the_drives_were_taken_in_only_after_the
             raise ValueError("the drives just came on and the host has not taken that in yet")
 
     s.require_on = require_on
-    live.start_trial = lambda *a, **k: pytest.fail("a trial must not start")
+    monkeypatch.setattr(realmodes, "begin_trial", lambda *a: pytest.fail("a trial must not start"))
     with pytest.raises(ValueError, match="has not taken that in yet"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
-    assert calls == [True, False] and s.host.mode is None
+    assert calls == [True, False] and isinstance(s.host.mode, Hold)
 
 
 def test_a_calibration_file_that_cannot_be_read_is_refused_before_the_balance_is_installed(monkeypatch):
@@ -127,10 +125,10 @@ def test_a_calibration_file_that_cannot_be_read_is_refused_before_the_balance_is
         raise ValueError("the calibration cannot be read")
 
     monkeypatch.setattr(modectx, "level_why", broken)
-    live.start_trial = lambda *a, **k: pytest.fail("a trial must not start")
+    monkeypatch.setattr(realmodes, "begin_trial", lambda *a: pytest.fail("a trial must not start"))
     with pytest.raises(ValueError, match="cannot be read"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
-    assert s.host.mode is None and live.planning is None
+    assert isinstance(s.host.mode, Hold) and live.planning is None
 
 
 def test_the_balance_is_logged_with_the_level_why_read_before_it_was_installed(monkeypatch):
@@ -195,51 +193,45 @@ def test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_f
 
 def test_a_camera_that_does_not_open_refuses_the_trial_and_lets_go(monkeypatch):
     live, cam = _with_camera(monkeypatch, why="camd refused the subscription: recording")
-    live.start_trial = lambda *a, **k: pytest.fail("a trial must not start")
+    monkeypatch.setattr(realmodes, "begin_trial", lambda *a: pytest.fail("a trial must not start"))
     with pytest.raises(ValueError, match="camera: camd refused the subscription: recording: the trial is not run"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
-    assert cam.events[-1] == "release" and live.trials.camera is None and live.session.host.mode is None
+    assert cam.events[-1] == "release" and live.trials.camera is None and isinstance(live.session.host.mode, Hold)
 
 
 def test_a_camera_lost_while_the_way_home_is_certified_refuses_the_trial_and_the_next_one_runs(monkeypatch):
     """#1970: a camera that broke is this start's to refuse, with its reason, and no later one's."""
     live, cam = _with_camera(monkeypatch)
-    plan, install, started = live.session.way_home, live.start_trial, []
+    plan = live.session.way_home
 
     def lost(f=None):
         cam.sensor.error = "no line from camd for 0.5 s"
         return plan(f)
 
     live.session.way_home = lost
-    live.start_trial = lambda *a, **k: (started.append(1), install(*a, **k))[1]
     with pytest.raises(ValueError, match="camera: no line from camd for 0.5 s: the trial is not run$"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
-    assert cam.events[-1] == "release" and live.trials.camera is None and live.session.host.mode is None
-    assert not started and cam.state == "idle"
+    assert cam.events[-1] == "release" and live.trials.camera is None and isinstance(live.session.host.mode, Hold)
+    assert live.trials.trial is None and cam.state == "idle"
 
     live.session.way_home = plan
     realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
-    assert started and live.trials.camera is not None
+    assert live.trials.trial is not None and live.trials.camera is not None
 
 
 def test_a_dark_picture_refuses_the_trial_and_lets_go(monkeypatch):
     live, cam = _with_camera(monkeypatch)
     cam.newest = cast(Any, SimpleNamespace(det={"lum": 5.0}))  # (the newest frame the tick took in)
-    live.start_trial = lambda *a, **k: pytest.fail("a trial must not start")
+    monkeypatch.setattr(realmodes, "begin_trial", lambda *a: pytest.fail("a trial must not start"))
     with pytest.raises(ValueError, match="the camera's picture is dark"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
-    assert cam.events[-1] == "release" and live.trials.camera is None and live.session.host.mode is None
+    assert cam.events[-1] == "release" and live.trials.camera is None and isinstance(live.session.host.mode, Hold)
 
 
 def test_a_trial_that_fails_to_install_lets_the_camera_go(monkeypatch):
     live, cam = _with_camera(monkeypatch)
-
-    def refuse(*a, **k):
-        raise ValueError("a Stop landed")
-
-    live.start_trial = refuse
-    live.hold = lambda *a, **k: None
-    with pytest.raises(ValueError, match="a Stop landed"):
+    monkeypatch.setattr("host.session.automodes.rebase", _refuse("no next tick"))
+    with pytest.raises(ValueError, match="no next tick"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     assert cam.events.count("release") == 1 and live.trials.camera is None
 
@@ -250,7 +242,7 @@ def test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera(monk
     live.session.log.add = _refuse("the disk is full")
     with pytest.raises(ValueError, match="the disk is full"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
-    assert live.session.host.mode is not None and live.trials.camera is not None and "release" not in cam.events
+    assert live.session.host.mode.label == "balance" and live.trials.camera is not None and "release" not in cam.events
 
 
 def test_a_session_without_a_camera_holds_none(monkeypatch):

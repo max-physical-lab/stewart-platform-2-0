@@ -2,17 +2,15 @@
 
 import pytest
 from types import SimpleNamespace
-from typing import Any, cast
 
 import numpy as np
 
 from tests import built
-from tests.trim_freeze_support import drive_host, make_live, run
+from tests.trim_freeze_support import drive_host, run
 
 from host.base.linkvocab import Status
-from host.session.host import Hold, Host
+from host.session.host import Host
 from kin.crank import ZERO
-from host.served.realmodes import Request
 
 
 def _status(t: float, q: np.ndarray) -> Status:
@@ -75,20 +73,3 @@ def test_rezero_settle_brakes_an_on_machine_and_refuses_one_that_stays_on():
     stuck = SimpleNamespace(status=lambda: SimpleNamespace(state="on"), power=lambda a: None)
     with pytest.raises(ValueError, match="not while on"):
         rezero.settle_for_zero(SimpleNamespace(machine=stuck, clock=SimpleNamespace(sleep=lambda s: None)))
-
-
-def test_a_start_trial_that_fails_before_its_install_leaves_the_trim_frozen(rig_json):
-    """A start that fails before its install changes no freeze: Python never writes the freeze (the daemon's, mirrored in), so a
-    failure leaves the mirrored value as it was."""
-    from host.served import reallive
-
-    h, _ = drive_host(rig_json, 0.05)
-    h.trim_frozen = True
-    live = make_live(h)
-    p = Request("balance", 1.0, 1.0, None, "home")
-    with pytest.raises(RuntimeError):
-        reallive.RealLive.start_trial(cast(Any, live), "page", p, None, None)
-    assert h.trim_frozen is True, "a start that failed before its install thawed the trim"
-    reallive.RealLive.hold(cast(Any, live))
-    sent = run(h, 800, Hold(h.setpoint.copy()))
-    assert np.abs(sent[-1] - sent[0]).max() < 1e-9, "the held machine moved after a failed start"

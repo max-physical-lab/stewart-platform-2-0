@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from control.estimator import BallKF
+from host.served import realmodes
 from host.session import automodes, modegate
 from host.session.host import Hold
 from host.session.modes import Balance

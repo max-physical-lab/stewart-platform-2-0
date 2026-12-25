@@ -2,10 +2,11 @@
 a Stop establishes the freeze (docs/pitfalls.md#trim-freeze-rule), and the daemon is its one
 owner, so a Python Stop (a power Stop, a stopScript) asks the daemon to freeze (`FreezeTrim`)
 from its run, after the stop itself went out and under no lock. A freeze that cannot be sent
-never refuses the Stop: the Stop still stops, and the failure is recorded on the runner and
+never refuses the Stop: the Stop still stops, and the failure is recorded (host/served/orders.py) and
 logged (rule 13), never silent."""
 
 import contextlib
+import threading
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -13,12 +14,12 @@ import pytest
 
 import numpy as np
 
-from host.base.clock import Clock
 from host.rtclient.conn import RtError, RtRpcRefused
 from host.served.rtrun import RtRunner
 from host.served.stopadmission import StopAdmission, TrimFreeze
-from host.session.host import FreezeCell, Hold
-from tests.livestub import host_stub, live_stub, resting_machine, session_stub
+from host.session.host import Follow
+from tests.livestub import host_stub, live_stub, rt_runner_stub, session_stub, started
+from tests.machinestub import Answer, DaemonStub
 
 
 class _Trim:
@@ -83,76 +84,69 @@ def test_a_failed_trim_freeze_never_refuses_the_stop():
     assert stops.pending() is False
 
 
-def _runner(rpc, rows):
-    machine = resting_machine()
-    machine.client = SimpleNamespace(connected=True, rpc=rpc)
-    log = SimpleNamespace(add=lambda kind, **kw: rows.append((kind, kw)))
-    return RtRunner(None, machine, cast(Clock, SimpleNamespace(now=lambda: 0.0)), 400.0, log)
+def _runner(rows: list, *freezes: Exception, **fields: Any) -> RtRunner:
+    """A runner whose daemon answers its trim freezes with `freezes` in turn (then takes each)."""
+    runner = rt_runner_stub(log=SimpleNamespace(add=lambda kind, **kw: rows.append((kind, kw))), **fields)
+    runner.machine.client = DaemonStub(freeze_trim=[Answer(e) for e in freezes])
+    return runner
 
 
 def test_the_runner_sends_freeze_trim_to_the_daemon():
-    sent: list = []
-    runner = _runner(lambda cmd, timeout_s=None: sent.append((cmd, timeout_s)) or "trim frozen", [])
-    runner.freeze_trim()
-    assert sent == [("freeze_trim", 1.0)]
-    assert runner.trim_freeze_failed is None
+    runner = _runner([])
+    runner.orders.freeze_trim()
+    client = cast(DaemonStub, runner.machine.client)
+    assert client.sent == ["freeze_trim"] and client.within["freeze_trim"] == 1.0
+    assert runner.orders.trim_freeze_failed is None
 
 
 def test_a_freeze_the_daemon_refuses_is_recorded_and_logged_not_silent():
     rows: list = []
-
-    def rpc(cmd, timeout_s=None):
-        raise RtRpcRefused("cmd queue full")
-
-    runner = _runner(rpc, rows)
+    runner = _runner(rows, RtRpcRefused("cmd queue full"))
     with pytest.raises(RtError, match="cmd queue full"):
-        runner.freeze_trim()
-    assert runner.trim_freeze_failed is not None and "cmd queue full" in runner.trim_freeze_failed
+        runner.orders.freeze_trim()
+    assert runner.orders.trim_freeze_failed is not None and "cmd queue full" in runner.orders.trim_freeze_failed
     assert [k for k, _ in rows] == ["trim_freeze_failed"], "the freeze failure was not logged"
 
 
-def _streaming(rpc) -> tuple[RtRunner, list]:
-    """A runner whose host streams a pose each pass, and the pose targets it sent."""
-    host = host_stub(
-        power="on", freeze=FreezeCell(), mode=SimpleNamespace(label="stream", pose=lambda t, host: np.zeros(6))
-    )
-    sent: list = []
-    machine = resting_machine(resume_motion=lambda cone=None: None)
-    machine.client = SimpleNamespace(connected=True, rpc=rpc, send_pose_target=lambda vec, ttl: sent.append(vec))
-    return RtRunner(host, machine, cast(Clock, SimpleNamespace(now=lambda: 0.0)), 400.0), sent
+@pytest.mark.parametrize(
+    "failure",
+    [None, RtError("IPC RPC 'freeze_trim' (id=1) timed out after 1.00 s"), RtRpcRefused("cmd queue full")],
+    ids=["taken", "timed out", "refused"],
+)
+def test_no_pose_target_follows_a_stops_hold_and_its_freeze(failure):
+    """The daemon thaws its trim at a pose target. The Stop's run comes on another thread, at the worst moment: a pass of the runner's loop has seen no Stop and
+    is about to send a stream's target."""
+    runner = _runner([], *([] if failure is None else [failure]), host=host_stub(power="on"))
 
-
-def _stop_after_the_decision(runner: RtRunner) -> None:
-    """A Stop's run on another thread lands between a forward pass's decision and its send: its hold, then its freeze."""
-    decide = runner.decide_forward_mode
-
-    def racing():
-        decided = decide()
-        runner.host.mode = Hold(np.zeros(6), "stream")
+    def stop() -> None:
+        with runner.lock:
+            runner.orders.hold()
         with contextlib.suppress(RtError):  # (what a freeze that failed raises is the Stop's to record: run_stop)
-            runner.freeze_trim()
-        return decided
+            runner.orders.freeze_trim()
 
-    runner.decide_forward_mode = racing
+    run = threading.Thread(target=stop, daemon=True)
 
+    def at(cmd: str) -> None:
+        if cmd == "target" and run.ident is None:
+            run.start()
+            run.join(0.2)
 
-def test_a_hold_sends_no_pose_target_that_would_thaw_a_frozen_trim():
-    """The daemon thaws its trim on an accepted pose target, so a hold sends none, whether the freeze is mirrored yet or not."""
-    runner, sent = _streaming(lambda cmd, timeout_s=None: "ok")
-    runner.forward_mode()
-    assert len(sent) == 1, "control: a stream sends its pose"
-    runner.host.mode = Hold(np.ones(6), "stream")
-    for frozen in (False, True, False):
+    client = cast(DaemonStub, runner.machine.client)
+    client.on = at
+    started(runner, Follow(lambda t: np.zeros(6)))
+    runner.orders.step()
+    run.join(5.0)
+    for frozen in (False, True):  # (whether the freeze is mirrored yet or not)
         runner.host.freeze.value = frozen
-        runner.forward_mode()
-    assert len(sent) == 1, "a hold sent a pose target"
+        runner.orders.step()
+    assert client.sent == ["target", "hold", "freeze_trim"]
 
 
 def test_a_stop_through_the_real_trim_tells_the_runner_and_a_dead_daemon_still_stops():
     """TrimFreeze.freeze_trim reaches the session's runner; with no daemon client the send
     fails loudly on the runner (recorded), and the Stop it rode on still stops."""
     rows: list = []
-    runner = _runner(lambda cmd, timeout_s=None: "trim frozen", rows)
+    runner = _runner(rows)
     live = live_stub(session=session_stub(runner=runner), vision=None)
     stops = StopAdmission(
         TrimFreeze(live),
@@ -162,38 +156,9 @@ def test_a_stop_through_the_real_trim_tells_the_runner_and_a_dead_daemon_still_s
     )
     stops.tokens = 1
     assert stops.run_stop({"type": "stopScript"}) == "stopped"
-    assert runner.trim_freeze_failed is None
+    assert runner.orders.trim_freeze_failed is None
 
     cast(Any, runner.machine).client = None
     stops.tokens = 1
     assert stops.run_stop({"type": "stopScript"}) == "stopped", "a dead daemon refused the Stop"
-    assert runner.trim_freeze_failed is not None and "trim_freeze_failed" in [k for k, _ in rows]
-
-
-def test_a_pose_target_decided_before_a_freeze_never_lands_after_it():
-    """The forward pass decides under the lock, then sends after it: a freeze that lands in between must stop that send, or the pose target
-    thaws the trim the Stop just froze."""
-    runner, sent = _streaming(lambda cmd, timeout_s=None: "trim frozen")
-    _stop_after_the_decision(runner)
-    runner.forward_mode()
-    assert sent == [], "a pose target decided before the freeze landed after it"
-
-
-@pytest.mark.parametrize(
-    ("failure", "targets"),
-    [(RtError("IPC RPC 'freeze_trim' (id=1) timed out after 1.00 s"), 0), (RtRpcRefused("cmd queue full"), 1)],
-    ids=["timed out", "refused"],
-)
-def test_only_an_answered_refusal_lets_a_pose_target_follow_a_failed_freeze(failure, targets):
-    """A timeout after the FreezeTrim went out is ambiguous: the daemon may have applied it, so the latch stays up and a pose target decided
-    before it is not sent. A refusal the daemon answered proves no freeze was applied, so it puts the latch down."""
-
-    def rpc(cmd, timeout_s=None):
-        if cmd == "freeze_trim":
-            raise failure
-
-    runner, sent = _streaming(rpc)
-    _stop_after_the_decision(runner)
-    runner.forward_mode()
-    assert runner.trim_freeze_failed is not None
-    assert len(sent) == targets
+    assert runner.orders.trim_freeze_failed is not None and "trim_freeze_failed" in [k for k, _ in rows]
