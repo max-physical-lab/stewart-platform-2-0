@@ -6,7 +6,7 @@ slabs the filters assume (`Camera.ray_of`, `_shift`), so what the detector is ju
 center" simplification (hw/camera.py), not a drawing shortcut. Around it, what the real image will have and the
 detector must survive: the plate's printed markers are drawn ON TOP of the ball (the plate is between the lens and
 the ball, the ink is opaque), a bright glare blob (the lens' reflection in the cover), a lamp-lit ceiling gradient with texture, the
-lens' PSF, motion blur over the exposure, shot and read noise, 8-bit quantisation. Pixel convention: pixel i covers
+lens' PSF, motion blur over the exposure, the camera's own sharpening, shot and read noise, 8-bit quantisation. Pixel convention: pixel i covers
 [i, i+1) in the model's (u, v) (its center is i + 0.5; the optical center is (w/2, h/2)).
 
 Two lightings (`Imaging.polarity`): "bright" the ball lit from the camera's side against a dim ceiling (Lambert light
@@ -39,6 +39,18 @@ class Imaging:
     markers: bool = True
     glare: bool = True
     seed: int = 0  # the ceiling's texture
+    sharpen: float = 0.0  # the camera's own sharpening (`_sharpened`), 1.05 as measured on REAL; 0: none
+
+
+SHARPEN_RING = np.abs(np.hypot(*np.mgrid[-3:4, -3:4]) - 3.0) < 0.45  # the pixels about 3 px away
+
+
+def _sharpened(img: np.ndarray, amount: float) -> np.ndarray:
+    """What the camera makes of its picture: each pixel moved away from the mean of those about 3 px off, a dark one much more than a bright one.
+    Fitted to the tennis ball's edge in 60 full-size REAL pictures (2026-12-25): for 2 px outside the ball it is darker than the background by
+    0.24 of the step, 3.5 px out no more, inside brighter by 0.05; the way back is an edge of 0.15-0.26 of the ball's own (here 0.17-0.20)."""
+    detail = img - cv2.filter2D(img, -1, (SHARPEN_RING / SHARPEN_RING.sum()).astype(np.float32))
+    return img + amount * np.where(detail < 0, detail, 0.15 * detail)
 
 
 @functools.cache
@@ -132,6 +144,8 @@ def render(
         _markers(cam, R, np.asarray(x_mm, float), img, 0.03)
     if im.blur_px > 0:
         img = cv2.GaussianBlur(img, (0, 0), im.blur_px)
+    if im.sharpen > 0:
+        img = _sharpened(img, im.sharpen)
     g = np.clip(img, 0, 1.0) * 255
     if rng is not None:
         g = g + rng.normal(0, 1, g.shape) * np.sqrt(im.read_noise**2 + im.shot_gain * g)
