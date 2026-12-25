@@ -442,3 +442,4 @@ t7f-test_current_trial_hub cmd tests7 t7f-test_current_trial_hub sh tools/test-o
 t7f-test_hold_hub cmd tests7 t7f-test_hold_hub sh tools/test-one.sh tests/test_hold_hub.py
 t7f-test_hold_takeover cmd tests7 t7f-test_hold_takeover sh tools/test-one.sh tests/test_hold_takeover.py
 t7f-test_idlepark_emu cmd tests7 t7f-test_idlepark_emu sh tools/test-one.sh tests/test_idlepark_emu.py
+ss4d1 cmd ss-mut ss-dbg1 V=1 sh mutx/run.sh mutx/kept10 NONE
