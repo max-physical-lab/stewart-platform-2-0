@@ -1,0 +1,55 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== G1/17 {'mark': 'points kept within 10 mm from 1.5 s on', 'why': 'late', 'at_s': 0.0, 'out_mm': 15.8, 'reach_s': 0.606, 'settle_s': None}; base pulls -73,-194; a ball that lies is held by up to 236 mm/s2; points [['stuck', 11.1], ['stuck', 40.0], ['stuck', 57.5], ['late', 2.36], ['ok', 3.9], ['ok', 2.0]]
+  s in the point | ball off | lies drag | level's error | pull believed, true (dent + base) | push most | the tilt's pull, with the base's and the dent's: net on the ball, of it to the target
+ point 0 ['stuck', 11.1]
+  from 1.5 s on: it comes to lie 3 times (1.2 a second), lies 7 % of the time, moves within 10.7 x 6.7 mm; push most 211, at its bound (within 30) 5 % of the time; the bound 662 to 947; tilt and base pull it to the target by 479, at most 802; the dent holds against it with 511, at most 963, and its friction 236 more; drag believed 0 to 297
+   0.40 |  26.7 | 0  128 |  101 |  -116  -225,  -212  -255 |     0   925 |   423, net   225, to the target   218
+   0.91 |   6.4 | 0  119 |   85 |  -347  -130,  -415    34 |     0   719 |   477, net   179, to the target    62
+   1.42 |   0.4 | 0   98 |   88 |  -123  -174,   -64  -222 |     0   625 |   336, net   234, to the target   -85
+   1.93 |   8.3 | 0  132 |   72 |   139  -310,   648  -788 |     0   753 |    71, net  1057, to the target  -948
+   2.45 |  15.7 | 0  125 |  205 |   -15   198,  -555  -149 |     0   824 |   574, net  1120, to the target   999
+   2.96 |  11.1 | 0  290 |  285 |   772  -219,   720   -82 |     0   941 |   630, net   441, to the target   -30
+   3.47 |  10.8 | 0  199 |  205 |   172   -80,   718  -137 |     0   847 |   525, net   431, to the target  -170
+   3.98 |  11.8 | 0  147 |  190 |    -4   -18,   419  -116 |     0   805 |   308, net   161, to the target  -114
+ point 1 ['stuck', 40.0]
+  from 1.5 s on: it comes to lie 1 times (0.4 a second), lies 81 % of the time, moves within 0.4 x 0.9 mm; push most 0, at its bound (within 30) 0 % of the time; the bound 921 to 1134; tilt and base pull it to the target by 691, at most 710; the dent holds against it with 676, at most 752, and its friction 236 more; drag believed 26 to 232
+   0.40 |  39.1 | 0  137 |  204 |    42  -644,  -110 -1004 |     0  1031 |  1098, net   191, to the target    60
+   0.91 |  40.8 | 1   29 |  144 |    20  -523,    -1  -591 |   150   935 |   901, net   319, to the target   285
+   1.42 |  40.3 | 0   61 |  121 |    92  -555,    24  -793 |     0   964 |   864, net   112, to the target    44
+   1.93 |  39.9 | 0  176 |  140 |   140  -579,    94  -840 |     0  1075 |   751, net   125, to the target  -118
+   2.45 |  40.0 | 1   29 |  144 |   166  -766,   147  -930 |     0   929 |   972, net    47, to the target    15
+   2.96 |  40.0 | 1   29 |  144 |   166  -766,   147  -930 |     0   929 |   971, net    47, to the target    15
+   3.47 |  40.0 | 1   29 |  144 |   166  -766,   147  -930 |     0   929 |   971, net    47, to the target    15
+   3.98 |  40.0 | 1   29 |  144 |   166  -766,   147  -930 |     0   928 |   972, net    47, to the target    15
+ point 2 ['stuck', 57.5]
+  from 1.5 s on: it comes to lie 3 times (1.2 a second), lies 24 % of the time, moves within 1.6 x 3.0 mm; push most 860, at its bound (within 30) 0 % of the time; the bound 1015 to 1271; tilt and base pull it to the target by 592, at most 838; the dent holds against it with 610, at most 793, and its friction 236 more; drag believed 0 to 261
+   0.40 |  57.7 | 0  185 |   44 |  -201  -489,  -195  -937 |     0  1204 |   691, net   296, to the target  -133
+   0.91 |  57.6 | 0  149 |   48 |  -156  -434,  -197 -1042 |     0  1166 |   917, net   202, to the target   -21
+   1.42 |  58.3 | 1   54 |   66 |  -255  -654,  -296  -989 |    50  1076 |  1152, net   146, to the target   146
+   1.93 |  57.3 | 0  145 |   40 |  -167  -418,  -295  -867 |     0  1160 |   841, net    75, to the target   -66
+   2.45 |  58.0 | 1   54 |   66 |   -16  -160,  -257  -845 |   525  1073 |   839, net    57, to the target   -16
+   2.96 |  58.5 | 0   13 |   43 |   -81  -325,  -216  -677 |     0  1036 |   723, net    27, to the target    24
+   3.47 |  58.3 | 0    0 |   35 |  -241  -582,  -231  -649 |     0  1021 |   942, net   254, to the target   221
+   3.98 |  55.3 | 0   16 |   44 |   -36  -222,  -400 -1051 |     0  1020 |   922, net   203, to the target  -177
+ point 3 ['late', 2.36]
+  from 1.5 s on: it comes to lie 2 times (0.8 a second), lies 34 % of the time, moves within 27.1 x 75.1 mm; push most 0, at its bound (within 30) 0 % of the time; the bound 685 to 1286; tilt and base pull it to the target by 130, at most 970; the dent holds against it with 5, at most 888, and its friction 236 more; drag believed 2 to 189
+   0.40 |  75.3 | 1   38 |   44 |  -226  -763,  -226  -734 |    35  1158 |  1087, net   320, to the target   320
+   0.91 |  74.7 | 0   25 |   39 |   -96  -411,  -375 -1027 |     0  1141 |   825, net   269, to the target  -269
+   1.42 |  75.9 | 1    2 |   35 |  -237  -729,  -343 -1007 |   105  1125 |  1259, net   197, to the target   196
+   1.93 |  53.7 | 0  180 |   43 |   -72  -258,   112  -191 |     0  1173 |   535, net   413, to the target   390
+   2.45 |   6.0 | 0  189 |   35 |  -172  -381,   -45    71 |     0   784 |   117, net   162, to the target   132
+   2.96 |   5.0 | 1  106 |   47 |  -239  -216,  -194  -197 |     0   690 |   290, net    44, to the target    33
+   3.47 |   4.4 | 1  120 |   36 |  -299  -178,  -207  -215 |     0   697 |   333, net   155, to the target   129
+   3.98 |   4.0 | 1  120 |   36 |  -299  -178,  -206  -214 |     0   692 |   331, net   148, to the target   121
+== G1/23 {'mark': 'points kept within 10 mm from 1.5 s on', 'why': 'late', 'at_s': 8.0, 'out_mm': 29.6, 'reach_s': 2.409, 'settle_s': 2.866}; base pulls -8,-204; a ball that lies is held by up to 236 mm/s2; points [['ok', 1.6], ['ok', 7.3], ['late', 2.86], ['ok', 7.5], ['ok', 4.7], ['ok', 3.7]]
+  s in the point | ball off | lies drag | level's error | pull believed, true (dent + base) | push most | the tilt's pull, with the base's and the dent's: net on the ball, of it to the target
+ point 2 ['late', 2.86]
+  from 1.5 s on: it comes to lie 2 times (0.8 a second), lies 32 % of the time, moves within 38.8 x 10.6 mm; push most 165, at its bound (within 30) 2 % of the time; the bound 591 to 946; tilt and base pull it to the target by 209, at most 1053; the dent holds against it with 67, at most 735, and its friction 236 more; drag believed 0 to 143
+   0.40 |  30.5 | 1  138 |    8 |   210    -8,   208    10 |     3   966 |   406, net   201, to the target   200
+   0.91 |  28.1 | 1  138 |    8 |   557    48,   689    31 |     0   947 |   794, net   125, to the target   116
+   1.42 |  27.8 | 0   88 |   95 |   270  -143,   628   -48 |     0   894 |   369, net   273, to the target  -269
+   1.93 |  27.4 | 0   59 |  212 |   483   -71,   694   -19 |     0   862 |   676, net    24, to the target   -12
+   2.45 |   3.5 | 0   30 |  197 |   194  -121,   105  -171 |     0   596 |   284, net   303, to the target  -265
+   2.96 |   9.1 | 0   97 |  151 |    47  -107,    45   -81 |     0   727 |   159, net   139, to the target   134
+   3.47 |   4.2 | 0   99 |  127 |  -126  -136,   -28  -133 |     0   673 |   214, net   141, to the target   140
+   3.98 |   3.3 | 1  102 |  128 |  -155  -129,   -93  -180 |     0   666 |   250, net   129, to the target   114

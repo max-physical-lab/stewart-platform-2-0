@@ -1,0 +1,37 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== G1/120, 19626 ticks: us a tick on average 44
+  Balancer.__call__    calls  19626  mean   31.1  p99   97.7  most  4082.6  of a tick   31.1
+  Balancer._way        calls  19601  mean    0.5  p99    0.8  most   113.8  of a tick    0.5
+  Balancer._led        calls  19601  mean    9.6  p99   64.5  most  4007.3  of a tick    9.6
+  Balancer._most       calls   1204  mean    6.0  p99    8.8  most    28.4  of a tick    0.4
+  Balancer._stays      calls  15329  mean    0.8  p99    3.2  most    43.4  of a tick    0.6
+  BallKF.predict       calls  19626  mean    2.1  p99    5.9  most    98.7  of a tick    2.1
+  BallKF.correct       calls   2941  mean   23.1  p99   52.7  most    80.5  of a tick    3.5
+  BallKF.state         calls  19626  mean    7.1  p99   13.0  most    69.1  of a tick    7.1
+== G2/134, 19625 ticks: us a tick on average 68
+  Balancer.__call__    calls  19625  mean   53.1  p99  111.8  most  1517.7  of a tick   53.1
+  Balancer._way        calls  19601  mean    0.7  p99    0.9  most  1382.9  of a tick    0.7
+  Balancer._led        calls  19601  mean   23.2  p99   68.8  most   775.9  of a tick   23.1
+  Balancer._most       calls   5584  mean    6.1  p99   10.6  most    66.1  of a tick    1.7
+  Balancer._stays      calls   8551  mean    0.8  p99    3.4  most    26.4  of a tick    0.4
+  BallKF.predict       calls  19625  mean    3.2  p99    7.0  most    78.8  of a tick    3.2
+  BallKF.correct       calls   2941  mean   26.8  p99   59.2  most    87.8  of a tick    4.0
+  BallKF.state         calls  19625  mean    7.4  p99   27.0  most    60.5  of a tick    7.4
+== H6/120, 19626 ticks: us a tick on average 49
+  Balancer.__call__    calls  19626  mean   34.8  p99   97.1  most  2169.1  of a tick   34.8
+  Balancer._way        calls  19601  mean    1.1  p99    6.7  most    99.1  of a tick    1.1
+  Balancer._led        calls  19601  mean   10.3  p99   62.7  most  2097.0  of a tick   10.3
+  Balancer._most       calls    842  mean    6.2  p99   10.7  most    38.1  of a tick    0.3
+  Balancer._stays      calls  14039  mean    1.3  p99    3.7  most    43.1  of a tick    1.0
+  BallKF.predict       calls  19626  mean    2.9  p99    6.3  most    44.8  of a tick    2.9
+  BallKF.correct       calls   2941  mean   27.2  p99   61.8  most   107.6  of a tick    4.1
+  BallKF.state         calls  19626  mean    7.3  p99   14.5  most    59.0  of a tick    7.3
+== F6/120, 19626 ticks: us a tick on average 150
+  Balancer.__call__    calls  19626  mean  131.8  p99  207.7  most  1836.9  of a tick  131.8
+  Balancer._way        calls  19601  mean    0.7  p99    1.0  most    66.2  of a tick    0.7
+  Balancer._led        calls  19601  mean  102.4  p99  163.9  most  1796.8  of a tick  102.3
+  Balancer._most       calls   1188  mean    6.2  p99    9.2  most    32.4  of a tick    0.4
+  Balancer._stays      calls    324  mean    0.2  p99    0.4  most     1.1  of a tick    0.0
+  BallKF.predict       calls  19626  mean    5.2  p99   10.4  most    76.9  of a tick    5.2
+  BallKF.correct       calls   2941  mean   37.4  p99   75.8  most   174.3  of a tick    5.6
+  BallKF.state         calls  19626  mean    7.9  p99   29.0  most    82.2  of a tick    7.9
