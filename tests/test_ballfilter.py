@@ -326,6 +326,36 @@ def test_a_ball_that_is_hit_goes_at_its_new_speed_from_its_first_frame_on_and_it
     assert np.hypot(*(s["vel"] - b.v)) < 40.0 and np.hypot(*s["pull"]) < 150.0, s
 
 
+@pytest.mark.parametrize(
+    ("before", "speed", "most"),
+    [(100.0, 100.0, (35.0, 2.0)), (300.0, 300.0, (35.0, 2.0)), (0.0, 60.0, (120.0, 3.5))],
+    ids=["rolls", "rolls fast", "sets off"],
+)
+def test_a_ball_is_followed_through_frames_that_are_held_back(before, speed, most):
+    """To within `most` (mm/s, mm). As a fault of REAL's camera has them (#1999): in each 64 ms there is none for 44, then one from 38 ms before and one from 17
+    before, and three in time."""
+    b, off = Ball(v=(before, 0.0)), []
+    b.run(0.5)
+    b.v = np.array([speed, 0.0])
+
+    def on(ticks: int) -> None:
+        b.run(ticks * DT, look=lambda s: off.append((math.dist(s["vel"], b.v), math.dist(s["pos"], b.p))), blind=True)
+
+    for _ in range(12):
+        old = b.p
+        on(17)
+        less = b.p
+        on(13)
+        b.kf.correct(b.t, old)
+        on(2)
+        b.kf.correct(b.t, less)
+        for ticks in (2, 6, 6):
+            on(ticks)
+            b.seen()
+        on(5)
+    assert (np.max(off, axis=0) < most).all(), np.max(off, axis=0)
+
+
 def test_a_ball_out_of_sight_for_a_while_is_where_it_has_rolled_to():
     b = Ball(v=(80.0, 20.0))
     b.run(1.0)
@@ -393,8 +423,9 @@ def test_the_numbers_a_kernel_is_given_are_all_it_reads():
     """x and P now are those of the last frame and the inputs since: a frame of another time leaves nothing behind."""
     b = Ball(v=(50.0, 0.0))
     b.run(0.5)
-    x = b.kf.state()["pos"].copy()
-    late = b.kf.seen - 1e-3
-    b.kf.correct(late, np.array([9.0, 9.0]))
-    b.kf.correct(b.t - HISTORY - 0.01, np.array([9.0, 9.0]))
-    assert np.array_equal(b.kf.state()["pos"], x) and b.kf.seen > late
+    b.run(0.05, blind=True)
+    for first, late in ((b.seen, 1e-3), (lambda: b.run(2 * HISTORY, blind=True), HISTORY + 1e-3)):
+        first()
+        x = b.kf.state()["pos"].copy()
+        b.kf.correct(b.t - late, b.p + 3.0)
+        assert np.array_equal(b.kf.state()["pos"], x)

@@ -331,16 +331,16 @@ def _odd(x, P, m, Z, t, z0, z1, R, s):
 
 
 @numba.njit(cache=True)
-def _hit(x, P, m, Z, t, z0, z1, R, now, s):
+def _hit(x, P, m, Z, said, z0, z1, R, now, s):
     """Whether a frame that `_odd` passed over is what a ball would show that was hit: far off for a frame of its noise, but near enough to have seen the ball
-    (BESIDE). `now` is then the ball there, as fast as it must have gone since the last frame that was kept (as far as they can tell, against `v0`), until the
-    next frame. The third one decides what is remembered; a plate that waits for it lets the ball go on for as long. A frame that is taken for a hit by
-    mistake turns the plate for one frame's time, at no more than its rate bound."""
+    (BESIDE). `now` is then the ball there, as fast as it must have gone since the last frame that was kept (as far as they can tell, against `v0`; the frame
+    is no younger than it is `said` to be), until the next frame. The third one decides what is remembered; a plate that waits for it lets the ball go on for
+    as long. A frame that is taken for a hit by mistake turns the plate for one frame's time, at no more than its rate bound."""
     dx, dy = z0 - x[0], z1 - x[1]
     off = dx * dx + dy * dy
     if not ODD_SD * ODD_SD * ((P[0, 0] + P[1, 1]) / 2 + R) < off < BESIDE * BESIDE:
         return False
-    gap = t - Z[(int(m[COUNT]) - 1) % FRAMES, 0]
+    gap = said - Z[(int(m[COUNT]) - 1) % FRAMES, 0]
     w = s.v0 * s.v0 / (s.v0 * s.v0 + 2 * R / (gap * gap))
     now[0], now[1], now[2], now[3] = z0, z1, x[2] + w * dx / gap, x[3] + w * dy / gap
     return True
@@ -439,9 +439,9 @@ def on(x, A, t, s):
 
 
 @numba.njit(cache=True)
-def seen(x, P, m, Z, A, at, t, z0, z1, blur, now, s):
-    """A frame exposed at t (`frame`): x and P from their instant `at` to it by the inputs A (`on`), corrected by it; and on to the end of A, into `now`.
-    Whether `now` is a ball just hit (`_hit`)."""
+def seen(x, P, m, Z, A, at, t, said, z0, z1, blur, now, s):
+    """A frame exposed at t (`frame`; at `said` by the camera, see BallKF._taken): x and P from their instant `at` to it by the inputs A (`on`), corrected by it;
+    and on to the end of A, into `now`. Whether `now` is a ball just hit (`_hit`)."""
     a0 = a1 = 0.0
     for i in range(len(A)):
         if A[i, 0] >= t:
@@ -453,7 +453,7 @@ def seen(x, P, m, Z, A, at, t, z0, z1, blur, now, s):
     R, kept = max(s.meas_mm * s.meas_mm, s.adapt_scale * s.adapt_scale * m[NOISE]) + blur, m[COUNT]
     frame(x, P, m, Z, t, z0, z1, R, blur, a0, a1, s)
     now[:] = x
-    hit = m[COUNT] == kept and _hit(x, P, m, Z, t, z0, z1, R, now, s)
+    hit = m[COUNT] == kept and _hit(x, P, m, Z, said, z0, z1, R, now, s)
     if hit or m[LIES] == 0:
         on(now, A, t, s)
     return hit
