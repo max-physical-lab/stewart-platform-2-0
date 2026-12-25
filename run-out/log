@@ -1,0 +1,164 @@
+bce57d57266377e95daa522bf75dfa38204abdd2
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T23:37:58.700+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+False 0.5 1.0 0 True 9.289814 ('off', None, 63, 0.0008461800001242636)
+False 3.0 1.0 0 True 11.794569 ('off', None, 63, 0.00014618000012589505)
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-25T23:38:13.758+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+True 0.5 1.0 0 True 9.297191 ('no_motor_power', 'no_motor_power', 0, 0.9758659699996342)
+True 3.0 1.0 0 True 11.819618 ('no_motor_power', 'no_motor_power', 0, 0.9755450499997673)
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F{"ts": "2026-12-25T23:38:27.377+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+because the machine left `on`: link lost: STATUS too old to drive (the G474 last said on) 1 stopped idle
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+=================================== FAILURES ===================================
+_________ test_off_drives_still_read_and_enable_after_a_stall[skipped] _________
+
+expired = True
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-28/test_off_drives_still_read_and1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fe16e979fd0>
+
+    @pytest.mark.parametrize("expired", [False, True], ids=["held", "skipped"])
+    def test_off_drives_still_read_and_enable_after_a_stall(expired, tmp_path, monkeypatch):
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    
+        async def go():
+            async with emu_server(scale=1.0) as (c, hub, live):
+                ws, _ = await claimed_ws(c, hub)
+                s = live.session
+                next(x for x in live.companions if isinstance(x, RateGovernor)).stop()
+                s.clock.set_scale(1.0)
+                assert (await frame_where(ws, rested()))["board"]["state"] == "off"
+                latest = s.machine.client.latest_telemetry
+                start = latest()
+                assert start.link_up and start.qok == QOK_ALL
+                resume = s.clock.now()
+                for _ in range(5):
+                    await _stall(s, expired)
+                    resume = s.clock.now()
+                    await until(lambda: latest().link_up and latest().link_s > resume + 0.2, 60)
+                samples = []
+                last = start
+                for seconds in (0.5, 3.0):
+                    await until(lambda: s.clock.now() > resume + seconds, 60)
+                    since = time.perf_counter()
+                    frame = await frame_where(ws, lambda m: fresh(m, since))
+                    snap = latest()
+                    assert snap.link_up and snap.board_state == "off"
+                    assert all(map(math.isfinite, snap.q_read + snap.t_read))
+                    assert min(snap.t_read) > last.board_now_s
+                    last = snap
+                    lag = (snap.link_s - start.link_s) - (snap.board_now_s - start.board_now_s)
+                    samples.append((frame["board"]["state"], frame["power_can"]["enable"], snap.qok, lag))
+                    print(
+                        expired,
+                        seconds,
+                        s.clock.scale,
+                        s.machine.stats["losses"],
+                        snap.link_up,
+                        min(snap.t_read),
+                        samples[-1],
+                    )
+                assert s.machine.stats["losses"] == 0
+                assert all(
+                    (state, why, qok) == ("off", None, QOK_ALL) and abs(lag) < const("READ_FRESH")
+                    for state, why, qok, lag in samples
+                ), samples
+                await enable_on(ws, live)
+    
+>       run(go())
+
+tests/test_emu_stall.py:127: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(scale=1.0) as (c, hub, live):
+            ws, _ = await claimed_ws(c, hub)
+            s = live.session
+            next(x for x in live.companions if isinstance(x, RateGovernor)).stop()
+            s.clock.set_scale(1.0)
+            assert (await frame_where(ws, rested()))["board"]["state"] == "off"
+            latest = s.machine.client.latest_telemetry
+            start = latest()
+            assert start.link_up and start.qok == QOK_ALL
+            resume = s.clock.now()
+            for _ in range(5):
+                await _stall(s, expired)
+                resume = s.clock.now()
+                await until(lambda: latest().link_up and latest().link_s > resume + 0.2, 60)
+            samples = []
+            last = start
+            for seconds in (0.5, 3.0):
+                await until(lambda: s.clock.now() > resume + seconds, 60)
+                since = time.perf_counter()
+                frame = await frame_where(ws, lambda m: fresh(m, since))
+                snap = latest()
+                assert snap.link_up and snap.board_state == "off"
+                assert all(map(math.isfinite, snap.q_read + snap.t_read))
+                assert min(snap.t_read) > last.board_now_s
+                last = snap
+                lag = (snap.link_s - start.link_s) - (snap.board_now_s - start.board_now_s)
+                samples.append((frame["board"]["state"], frame["power_can"]["enable"], snap.qok, lag))
+                print(
+                    expired,
+                    seconds,
+                    s.clock.scale,
+                    s.machine.stats["losses"],
+                    snap.link_up,
+                    min(snap.t_read),
+                    samples[-1],
+                )
+            assert s.machine.stats["losses"] == 0
+>           assert all(
+                (state, why, qok) == ("off", None, QOK_ALL) and abs(lag) < const("READ_FRESH")
+                for state, why, qok, lag in samples
+            ), samples
+E           AssertionError: [('no_motor_power', 'no_motor_power', 0, 0.9758659699996342), ('no_motor_power', 'no_motor_power', 0, 0.9755450499997673)]
+E           assert False
+E            +  where False = all(<generator object test_off_drives_still_read_and_enable_after_a_stall.<locals>.go.<locals>.<genexpr> at 0x7fe15a3b4b80>)
+
+tests/test_emu_stall.py:121: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+=========================== short test summary info ============================
+FAILED tests/test_emu_stall.py::test_off_drives_still_read_and_enable_after_a_stall[skipped]
+1 failed, 2 passed, 2 deselected in 44.22s
