@@ -1,0 +1,696 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-5fef2e",
+ "commit": "f885fd225b27c84fce01f05a66f9db9f3c3dbe95",
+ "ended": 1798234322,
+ "parts": [
+  {
+   "all": "67a8442e1e2612b5",
+   "file": "tests/test_real_move.py",
+   "part": true,
+   "peak": 1077,
+   "rc": 0,
+   "red": [],
+   "s": 47.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[mode-idle]": [
+     16.89
+    ],
+    "tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[release]": [
+     12.47
+    ],
+    "tests/test_real_move.py::test_a_stop_during_park_does_not_release": [
+     14.41
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a Stop just before]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a Stop over the release]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a Stop]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a move, short of the pose]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a move]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[nothing, short of the pose]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[nothing]": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "b144cd9aa2e9d625",
+   "file": "tests/test_cmachine.py",
+   "part": true,
+   "peak": 618,
+   "rc": 0,
+   "red": [],
+   "s": 30.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_cmachine.py::test_a_hidden_zero_error_reads_as_the_encoders_do": [
+     4.96
+    ],
+    "tests/test_cmachine.py::test_a_refused_power_command_is_the_firmwares_words": [
+     4.35
+    ],
+    "tests/test_cmachine.py::test_an_enable_after_the_boot_makes_the_check_stroke": [
+     11.07
+    ],
+    "tests/test_cmachine.py::test_the_c_machine_boots_on_at_pose_0_and_holds_it": [
+     7.46
+    ]
+   }
+  },
+  {
+   "all": "a1c34e4393f367f4",
+   "file": "tests/test_balance_ending_emu.py",
+   "part": true,
+   "peak": 1080,
+   "rc": 0,
+   "red": [],
+   "s": 78.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_ending_emu.py::test_a_target_told_in_the_ending_does_not_send_the_ball_away_again": [
+     74.77
+    ]
+   }
+  },
+  {
+   "all": "5c757e57270b59e0",
+   "file": "tests/test_multirate.py",
+   "peak": 439,
+   "rc": 0,
+   "red": [],
+   "s": 35.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_multirate.py::test_a_ball_that_is_set_rolling_very_slowly_is_not_held": [
+     9.15
+    ],
+    "tests/test_multirate.py::test_a_command_after_a_rest_moves_at_once_as_a_machine_that_never_rested_does": [
+     1.81
+    ],
+    "tests/test_multirate.py::test_at_rest_the_steps_are_left_out_and_nothing_moves_for_it": [
+     6.67
+    ],
+    "tests/test_multirate.py::test_macro_one_and_an_all_fine_macro_are_the_single_rate_plant": [
+     2.0
+    ],
+    "tests/test_multirate.py::test_snapshot_and_restore": [
+     0.59
+    ],
+    "tests/test_multirate.py::test_the_resting_ball_and_a_drop": [
+     6.47
+    ],
+    "tests/test_multirate.py::test_the_trajectory_does_not_depend_on_the_calls_or_the_reads": [
+     1.28
+    ],
+    "tests/test_multirate.py::test_within_a_macro": [
+     1.85
+    ]
+   }
+  },
+  {
+   "all": "25df687967477352",
+   "file": "tests/test_real_camera_fault_emu.py",
+   "peak": 833,
+   "rc": 0,
+   "red": [],
+   "s": 15.2,
+   "shared": {
+    "cam": 9.91
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_real_camera_fault_emu.py::test_a_failing_camera_holds_the_platform_and_the_session_lives": [
+     1.4,
+     "cam"
+    ],
+    "tests/test_real_camera_fault_emu.py::test_balance_is_refused_while_the_camera_is_down": [
+     0.41,
+     "cam"
+    ],
+    "tests/test_real_camera_fault_emu.py::test_frames_arrive_on_the_tick_from_the_emulators_camera": [
+     0.01,
+     "cam"
+    ]
+   }
+  },
+  {
+   "all": "d82e5aa62aa4b809",
+   "file": "tests/test_affected.py",
+   "peak": 271,
+   "rc": 0,
+   "red": [],
+   "s": 7.3,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_affected.py::test_a_change_to_hwc_alone_selects_the_tests_that_import_it_or_run_web_code": [
+     0.11,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[deploy/rtcore-inputs.txt-picked2]": [
+     0.22,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[firmware/g474/core/fw_cfg.h-picked4]": [
+     0.21,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[firmware/g474/core/fw_reads.c-picked3]": [
+     0.26,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[firmware/g474/src/main.c-picked7]": [
+     0.28,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[firmware/g474/test/ut_reads.c-picked6]": [
+     0.23,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[rtcore/crates/sp2-core/src/lib.rs-picked0]": [
+     0.22,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[rtcore/crates/sp2-core/tests/tube.rs-picked5]": [
+     0.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_change_to_the_daemon_or_the_c_core_selects_the_tests_that_run_it[rust-toolchain.toml-picked1]": [
+     0.22,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_conftest_fixture_change_selects_its_takers_alone": [
+     0.19,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_deleted_module_selects_its_importers": [
+     0.11,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_dependency_that_changed_selects_the_tests_that_import_it_and_the_ones_importing_its_users": [
+     0.83,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_fixture_named_in_a_string_is_taken_and_a_docstring_reads_nothing": [
+     0.11,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_fixture_reads_for_the_test_that_takes_it": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_named_build_product_and_a_module_run_by_name": [
+     0.12,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_node_script_with_what_it_imports_is_one_step": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_process_reads_the_tests_once_for_all_the_diffs_it_asks_about": [
+     0.15,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_rebuilt_product_is_changed_until_a_passing_run_stamps_it": [
+     0.17,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_test_that_asks_what_a_process_imported_is_one_step_from_all_of_it": [
+     0.16,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_a_web_control_change_selects_a_test_that_declares_it": [
+     0.23,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_c_units_cli_exit_codes_are_selected_not_selected_and_error": [
+     0.27,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_declared_globs_and_the_global_files": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_heavy_cli_exit_codes_are_heavy_light_and_error": [
+     0.3,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_heavy_is_what_the_process_imports": [
+     0.12,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_lint_settings_select_the_smoke_set_and_pytests_own_settings_every_test": [
+     0.15,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_the_c_unit_tests_run_when_the_g474_firmware_changes": [
+     0.23,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_the_gate_reaches_the_importers_of_importers": [
+     0.14,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_the_modules_a_build_is_run_through_are_there": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_affected.py::test_the_page_contract_declares_the_control_page_scripts": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "5a6c5b2a688c69ae",
+   "file": "tests/test_modegate_reads.py",
+   "peak": 308,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_modegate_reads.py::test_a_corrupt_calibration_is_refused_with_its_read_error_and_not_as_power_off": [
+     0.45
+    ],
+    "tests/test_modegate_reads.py::test_a_dead_camera_refuses_balance_with_its_reason": [
+     0.0
+    ],
+    "tests/test_modegate_reads.py::test_a_running_script_and_proven_whole_turns_are_read_off_the_session": [
+     0.0
+    ],
+    "tests/test_modegate_reads.py::test_the_calibration_is_read_once_per_change_of_its_file": [
+     0.0
+    ],
+    "tests/test_modegate_reads.py::test_with_the_link_down_the_supply_switch_is_not_known": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "7cdbb0a84a89f136",
+   "file": "tests/test_pathlimits.py",
+   "peak": 353,
+   "rc": 0,
+   "red": [],
+   "s": 4.3,
+   "shared": {
+    "bench": 1.92
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_pathlimits.py::test_a_lap_at_a_bound_uses_all_of_it_and_a_quicker_one_more": [
+     0.11,
+     "bench"
+    ],
+    "tests/test_pathlimits.py::test_our_own_bounds_end_a_circle_before_the_machine_does": [
+     0.1,
+     "bench"
+    ],
+    "tests/test_pathlimits.py::test_the_cone_ends_a_circle_where_its_acceleration_is_all_the_cone_gives": [
+     0.15,
+     "bench"
+    ],
+    "tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons": [
+     0.04
+    ],
+    "tests/test_pathlimits.py::test_the_tilt_rate_that_ends_a_circle_is_the_one_the_law_keeps_to_at_its_tilt": [
+     0.1,
+     "bench"
+    ]
+   }
+  },
+  {
+   "all": "48f74aee604a4593",
+   "file": "tests/disturb_dock.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_dock.test.mjs::1 the dock offers exactly three actions, Drag, Rotate and Hit, and the More tool: nothing else to press": [
+     0.02
+    ],
+    "tests/disturb_dock.test.mjs::10 the result line reads in plain words: at rest after, not at rest, peak kept": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::2 the dock's labels are attributes, not JS expandos (aria-label is what readers and selectors see)": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::3 Move: the actions are off, More stays on, and the dock says why; its title is the reason and goes back when unlocked": [
+     0.01
+    ],
+    "tests/disturb_dock.test.mjs::4 paused: the actions are off and the note says Resume; More stays on; back to Disturb, all on again": [
+     0.01
+    ],
+    "tests/disturb_dock.test.mjs::5 the lit action is the one the model holds: a press asks the model, and a refused press puts the model's back": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::6 the live number is the badge of the lit action: the impulse while a hit charges, nothing otherwise": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::7 the CSS blocks no dock or tools row in Move: the kit locks the controls, the title shows the reason": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::8 the card has one size and no head control; the open state sets the width": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::9 the dock's width: the card's when open, the content's (max-content) when closed": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "1f0bd2ff81908375",
+   "file": "tests/test_session_calib_one_store.py",
+   "peak": 233,
+   "rc": 0,
+   "red": [],
+   "s": 2.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_calib_one_store.py::test_the_link_log_names_each_rev_the_session_takes": [
+     0.04
+    ],
+    "tests/test_session_calib_one_store.py::test_the_sessions_calibration_is_the_machines": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "3a7de8d09057f266",
+   "file": "tests/pointer.test.mjs",
+   "peak": 94,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "skipped": [],
+   "tests": {
+    "tests/pointer.test.mjs::1 a press has one owner: the highest priority of the tool gets it, the others never hear of it": [
+     0
+    ],
+    "tests/pointer.test.mjs::10 an owned press leaves the rest of the page to hear it: only the orbit is switched off": [
+     0
+    ],
+    "tests/pointer.test.mjs::11 a press nobody owns is the orbit's: not stopped, controls on; a click is a tap, a drag is not": [
+     0
+    ],
+    "tests/pointer.test.mjs::12 an owned press that only clicked is a tap too when its session says so": [
+     0
+    ],
+    "tests/pointer.test.mjs::13 the orbit is off while a session lives and on after it, however it ends": [
+     0
+    ],
+    "tests/pointer.test.mjs::14 Escape cancels the live session once; what the pointer does after is nobody's": [
+     0
+    ],
+    "tests/pointer.test.mjs::15 only the owner's pointer moves it; a second finger is the owner's, and ends it when it says so": [
+     0
+    ],
+    "tests/pointer.test.mjs::16 the tool cannot change under a live press: not by the switch, not by a key": [
+     0
+    ],
+    "tests/pointer.test.mjs::17 M and D pick the tool; a held key is borrowed and goes back, a tapped one stays; typing in a field is not a key": [
+     0.38
+    ],
+    "tests/pointer.test.mjs::18 the default follows what can be done: Move where the plate can be dragged, else Disturb; a pick the user made holds through a mode change": [
+     0
+    ],
+    "tests/pointer.test.mjs::19 hover is the tool's: the cursor comes from its owners only, and leaves when the tool or the pointer goes": [
+     0.06
+    ],
+    "tests/pointer.test.mjs::2 a higher owner that declines passes the press down; the tool decides which owners are asked at all": [
+     0
+    ],
+    "tests/pointer.test.mjs::20 remove(name) takes the named owner out: its press goes to the owner left, or to the orbit when none is left": [
+     0
+    ],
+    "tests/pointer.test.mjs::3 a throwing Escape handler does not stop a later one: the walk goes on past a broken dismissal": [
+     0
+    ],
+    "tests/pointer.test.mjs::4 the window losing the keyboard or the pointer cancels the live press and frees the orbit and the tool": [
+     0
+    ],
+    "tests/pointer.test.mjs::5 a held key lost to a blur goes back; a tapped one stays": [
+     0.38
+    ],
+    "tests/pointer.test.mjs::6 the context menu is kept away while a press is live, not otherwise": [
+     0
+    ],
+    "tests/pointer.test.mjs::7 a right or middle button mid-press neither ends it nor starts another": [
+     0
+    ],
+    "tests/pointer.test.mjs::8 a mode, power or link change mid-press moves nothing until the press ends": [
+     0
+    ],
+    "tests/pointer.test.mjs::9 M held, then D: the tool goes back to the one before M; shift or ctrl is not a tool key": [
+     0.38
+    ]
+   }
+  },
+  {
+   "all": "5a44b58fcb00ee4d",
+   "file": "tests/disturb_gesture_dispose.test.mjs",
+   "peak": 88,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture_dispose.test.mjs::1 dispose takes the hands out of the router: no owner is left, and a press no longer reaches the gesture": [
+     0
+    ],
+    "tests/disturb_gesture_dispose.test.mjs::2 dispose takes the Escape step out too: Escape no longer sends the tool back to Move (the step is the gesture\u2019s only while attached)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "1bf0dbc7261f29f2",
+   "file": "tests/test_assets_pair.py",
+   "peak": 321,
+   "rc": 0,
+   "red": [],
+   "s": 6.7,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.3
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_assets_pair.py::test_a_matched_pair_closes_at_home": [
+     1.75,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_a_mixed_pair_names_the_gap_and_the_command": [
+     1.43,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_a_pair_that_does_not_load_is_a_fault_not_a_crash": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_cli_repairable_passes_what_a_repair_remedies_and_never_a_mixed_pair": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_exit_2_is_a_crash_not_a_stale_product": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_exit_contract_fresh_or_stale[refusals0-0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_exit_contract_fresh_or_stale[refusals1-1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_the_judge_stays_a_leaf_in_a_fresh_process": [
+     0.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_the_leaf_judge_does_not_load_the_pair": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_the_pair_command_refuses_a_mixed_pair_and_names_it": [
+     1.4,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_assets_pair.py::test_the_pair_is_judged_only_when_both_members_are_here": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "230d6db02010639a",
+   "file": "tests/test_machsel_serial.py",
+   "peak": 228,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_machsel_serial.py::test_a_device_path_is_not_looked_up_by_serial": [
+     0.05
+    ],
+    "tests/test_machsel_serial.py::test_a_renamed_port_with_the_same_serial_is_the_one_that_opens": [
+     0.0
+    ],
+    "tests/test_machsel_serial.py::test_the_old_name_is_not_needed_and_another_device_is_never_taken": [
+     0.0
+    ],
+    "tests/test_machsel_serial.py::test_the_spec_names_the_g474_by_its_serial_not_a_path": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "5105eef608d27f06",
+   "file": "tests/control_modeswitch.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_modeswitch.test.mjs::1 the host's groups, in its order: Position holds Move and Script": [
+     0.01
+    ],
+    "tests/control_modeswitch.test.mjs::2 no modes: an empty row with the same API, and nothing to press": [
+     0
+    ],
+    "tests/control_modeswitch.test.mjs::3 a locked pill says why; unlocked, its own title back; a retitle while locked keeps the reason": [
+     0
+    ],
+    "tests/control_modeswitch.test.mjs::4 Pose control shows one template a mode": [
+     0
+    ],
+    "tests/control_modeswitch.test.mjs::5 a readiness-locked mode pill has its words on Pose control (rank 4): the first in the host's order, for all 5 modes x 32 lock combinations": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "456e4b3646f3dec7",
+   "file": "tests/control_move.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 4.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_move.test.mjs::1 Go sends the target at once: whether the way is clear is the host's to say, and its refusal is on the line": [
+     0.01
+    ],
+    "tests/control_move.test.mjs::10 the speed slider carries its tooltip (retitle) from the start and through a drag; the readout follows the drag": [
+     0
+    ],
+    "tests/control_move.test.mjs::2 not connected is said, not sent": [
+     0
+    ],
+    "tests/control_move.test.mjs::3 this page's Go: planned, moving N %, then its record is asked for and said (a move shorter than a frame too)": [
+     0
+    ],
+    "tests/control_move.test.mjs::4 another page's move is shown while it moves and nothing is asked or said when it ends": [
+     0
+    ],
+    "tests/control_move.test.mjs::5 a hub that gives no job id is said to be unable to say how the move ends": [
+     0
+    ],
+    "tests/control_move.test.mjs::6 a move being certified and planned is shown by stage, and its end does not read as an arrival": [
+     0
+    ],
+    "tests/control_move.test.mjs::7 a Go refused, a mode change: the line and the plan are cleared": [
+     0
+    ],
+    "tests/control_move.test.mjs::8 Go before the sliders' latest pose is decided waits for it and goes to it, not to the target before it": [
+     0
+    ],
+    "tests/control_move.test.mjs::9 Escape drops a Go waiting for the sliders' decision": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f4d76945aad50582",
+   "file": "tests/web_imports.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "skipped": [],
+   "tests": {
+    "tests/web_imports.test.mjs::1 every web module imports": [
+     0.22
+    ]
+   }
+  },
+  {
+   "all": "1dab1b964fb55002",
+   "file": "tests/control_status.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_status.test.mjs::1 a refused setpoint outranks everything": [
+     0
+    ],
+    "tests/control_status.test.mjs::10 a move or a way in being planned is said as such": [
+     0
+    ],
+    "tests/control_status.test.mjs::2 a machine still booting has no reads yet: starting, not a pose lost": [
+     0
+    ],
+    "tests/control_status.test.mjs::3 stream and move: moving, at target, ready, following": [
+     0
+    ],
+    "tests/control_status.test.mjs::4 script: ready, going home, running, done": [
+     0
+    ],
+    "tests/control_status.test.mjs::5 balance: no ball, looking for the ball, balancing, balanced; a real machine has no world to ask": [
+     0
+    ],
+    "tests/control_status.test.mjs::6 balance from a real hello: instruments maps it through balanceInputs, so r < hello.judge.settle is balanced": [
+     0
+    ],
+    "tests/control_status.test.mjs::7 progress: a move, a script past its move home, else none": [
+     0
+    ],
+    "tests/control_status.test.mjs::8 a mode asked for is shown until the host carries it, or until it gives up": [
+     0
+    ],
+    "tests/control_status.test.mjs::9 a page draws its own sliders while the host says the target is its": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
