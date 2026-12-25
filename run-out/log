@@ -1,0 +1,3 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+HEAVY_RAD=1e+18 hv=113 ahead=32.9 ahead_forgetexp=32.9 heavy=31.0 sigma_h=63.9
+HEAVY_RAD=1e+18 hv=0 ahead=13.2 ahead_forgetexp=13.2 heavy=3.6 sigma_h=62.6
