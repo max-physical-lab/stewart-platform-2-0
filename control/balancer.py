@@ -322,9 +322,10 @@ class Balancer:
         self, on: PointPlan | RunUp | Path | None, tau: float, est: dict
     ) -> tuple[NDArray[np.float64], ...] | None:
         """What a new way goes on from: the way `on` at `tau` (`_kept_up`). None, from where the ball is now: there is no such way, or the ball lies and is
-        not being led nearer to the target."""
+        not being led nearer to the target (by a run-up it never is: that is where the ball itself was a tick ago)."""
         at = None if on is None else _kept_up(on, tau, est["pos"])
-        nearer = at is not None and on is self.way and math.dist(at[0], self.r) < math.dist(est["pos"], self.r)
+        led = on is self.way and not isinstance(on, RunUp)
+        nearer = at is not None and led and math.dist(at[0], self.r) < math.dist(est["pos"], self.r)
         if est["lies"] and not nearer:
             at, self.push = None, 0.0  # (what leads and pushes it does so toward another place)
         return at

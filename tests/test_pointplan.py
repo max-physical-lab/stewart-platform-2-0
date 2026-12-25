@@ -181,15 +181,25 @@ def test_a_ball_that_does_not_get_to_the_point_is_not_thrown() -> None:
     assert law.walked is None and tuple(law.r) == (0.0, 0.0)
 
 
-def test_the_point_of_a_throw_told_again_on_the_way_is_one_to_stop_at() -> None:
+@pytest.mark.parametrize(
+    ("at", "vel", "lies"),
+    [((-74.0, 3.0), (60.0, -20.0), False), ((-74.0, 0.0), (0.0, 0.0), True)],
+    ids=["rolls", "lies"],
+)
+def test_the_point_of_a_throw_told_again_on_the_way_is_one_to_stop_at(at, vel, lies) -> None:
+    """And the ball goes there as it goes itself, whatever the throw asked of it: what rolls from its own speed and the plate's lean, what lies from rest."""
     law, est = _bench_law(), ball_at((-90.0, 0.0))
     law.throw((0.0, 0.0), (200.0, 0.0))
     law(0.0, est)
-    assert law.way is not None and law.way.thrown
-    law(0.25, {**est, "pos": np.array([-75.0, 0.0]), "vel": law.way.at(0.25)[1]})
+    run_up = law.way
+    assert run_up is not None and run_up.thrown
+    law(0.25, {**est, "pos": np.array(at), "vel": np.array(vel), "lies": lies})
     law.set_target((0.0, 0.0))
-    law(0.26, {**est, "pos": np.array([-74.0, 0.0]), "vel": law.way.at(0.26)[1]})
+    law(0.26, {**est, "pos": np.add(at, (-0.01, 0.0)), "vel": np.array(vel), "lies": lies})
     assert law.way is not None and not law.way.thrown and np.allclose(law.way.at(9.0)[0], 0, atol=1e-6)
+    r, v, a = law.way.at(0.0)
+    assert np.allclose(r, at, atol=0.02) and np.allclose(v, vel, atol=1e-6)
+    assert np.allclose(a, 0.0 if lies else run_up.at(0.26)[2], atol=1e-6) and math.hypot(*run_up.at(0.26)[2]) > 100
 
 
 def _bench_law() -> Balancer:
