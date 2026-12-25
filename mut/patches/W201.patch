@@ -1,0 +1,11 @@
+--- a/host/session/settle.py
++++ b/host/session/settle.py
+@@ -43,7 +43,7 @@
+             out["why"] = "no last-pose keeper in this session"
+             return out
+         if (
+-            st.state not in IDLE_STATES or "on" in st.drives
++            True
+         ):  # (off, or booting with no drive on: nothing holds, so there is nothing to release; a sag still in progress is waited for below)
+             release()
+             out["released"] = True

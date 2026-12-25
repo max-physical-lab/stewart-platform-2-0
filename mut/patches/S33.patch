@@ -1,0 +1,8 @@
+--- a/host/session/powerverb.py
++++ b/host/session/powerverb.py
+@@ -281,5 +281,3 @@
+         s.power_rules(action, leg)  # I/O: every read comes before the final check
+         live.stops.check(epoch)  # the final check; from here to the write, no I/O
+         s.send_power(action, leg)  # the write
+-        if live.stops.came_since(epoch):  # (a brief admission-lock read: no I/O)
+-            s.machine.power("stop")  # the bound on the ON window: one serial write (docs/pitfalls.md)

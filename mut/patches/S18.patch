@@ -1,0 +1,11 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -151,7 +151,7 @@
+                 return PENDING_WHY
+             if is_stop:
+                 try:
+-                    self._trim.close_follow()
++                    pass
+                 finally:
+                     self.epoch += 1
+                     self.tokens += 1

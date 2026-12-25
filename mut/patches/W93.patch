@@ -1,0 +1,11 @@
+--- a/host/served/realhold.py
++++ b/host/served/realhold.py
+@@ -323,7 +323,7 @@
+     """Why what runs in `mode` ends in this pass, and not as it was to: the daemon dropped it, its commands came late, its camera stopped. All three are
+     asked in every pass: the first two are told once. None: none. Under the runner's lock."""
+     dropped, late = daemon_dropped(s.machine, s.runner, mode), s.runner.command_age.take(mode)
+-    return dropped or late or camera_lost(live, s)
++    return dropped or camera_lost(live, s)
+ 
+ 
+ def go_over(live, s, go: realmove.Go, by, lost: bool, trial_over: bool) -> None:

@@ -1,0 +1,13 @@
+--- a/host/served/realhold.py
++++ b/host/served/realhold.py
+@@ -350,9 +350,7 @@
+         why = f"recovery guard failed: {type(e).__name__}: {e}"
+     if why is None:
+         return None, None
+-    zeros.end_turns_proven(s.machine)
+-    mode.dropped = why
+-    return live.hold_locked(why, False, session=s, spec=sp), why
++    return None, None
+ 
+ 
+ def watch(live) -> None:

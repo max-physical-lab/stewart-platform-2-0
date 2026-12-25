@@ -1,0 +1,11 @@
+--- a/host/safety/supplywant.py
++++ b/host/safety/supplywant.py
+@@ -31,7 +31,7 @@
+     except FileNotFoundError:
+         return default if path.parent.is_dir() else None
+     except (OSError, ValueError, KeyError, TypeError):  # (unreadable, or not written by this code)
+-        return None
++        return default
+ 
+ 
+ def save_value(path: Path, key: str, value: object) -> None:

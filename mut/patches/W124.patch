@@ -1,0 +1,11 @@
+--- a/host/session/host.py
++++ b/host/session/host.py
+@@ -333,7 +333,7 @@
+         except (
+             ValueError
+         ):  # no pose: a zero error no machine could have (the calibrated zero too is dropped: left, the ramp would take
+-            if self.trim_frozen:  # the trim is frozen: kept where it is (dropped, the held machine moves by its whole trim one tick later: round 9 nit 9)
++            if False:  # the trim is frozen: kept where it is (dropped, the held machine moves by its whole trim one tick later: round 9 nit 9)
+                 return sent
+             self.trim, self.cal, self.trim_v, self.trim_dropped = (
+                 None,

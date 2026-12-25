@@ -1,0 +1,7 @@
+--- a/host/served/reallive.py
++++ b/host/served/reallive.py
+@@ -661,4 +661,3 @@
+     def watchdog(self) -> None:
+         while not self._stop.wait(1 / WATCH_HZ):
+             realhold.watch(self)
+-            leasing.watch_hold(self)

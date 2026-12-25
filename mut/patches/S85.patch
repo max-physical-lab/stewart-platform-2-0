@@ -1,0 +1,11 @@
+--- a/host/served/recalibrate.py
++++ b/host/served/recalibrate.py
+@@ -326,7 +326,7 @@
+         self._check()
+         # (the asking page's lease while it holds it; a page that left leaves the job its own, refused once somebody else has the machine)
+         page = self._page if live.lease is not None and live.lease.holder == self._page else None
+-        realmove.start(live, page, {"target": s.ready()[0].home.tolist()}, epoch=self._epoch)
++        realmove.start(live, page, {"target": s.ready()[0].home.tolist()})
+         self._until(lambda: not isinstance(s.host.mode, realmove.Go), MOVE_S, "failed", "the move home did not end")
+ 
+     def _at_home(self) -> bool:

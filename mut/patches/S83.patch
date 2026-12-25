@@ -1,0 +1,11 @@
+--- a/host/served/recalibrate.py
++++ b/host/served/recalibrate.py
+@@ -352,8 +352,6 @@
+             raise _End("disconnected", "the session ended")
+         if self._cancel is not None:
+             raise _End("stopped", self._cancel)
+-        if live.stops.came_since(self._epoch):
+-            raise _End("stopped", "a Stop came")
+ 
+     def _until(self, done, limit: float, code: str, why: str | Callable[[], str]) -> None:
+         end = time.monotonic() + limit

@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -490,7 +490,7 @@
+             # A Stop has already been admitted, but its host Hold may be waiting for this lock.
+             # pending() is a lock-free read: it never takes the admission lock under the runner lock.
+             # Nor does a motion go out on zeros the daemon has not taken (`cal_late`). A hold waits for neither.
+-            if (self.stop_pending() or self.cal_late is not None) and not isinstance(mode, Hold):
++            if self.stop_pending() and not isinstance(mode, Hold):
+                 return None, False, None, None, None, False
+             stream = None
+             if not isinstance(mode, Hold):

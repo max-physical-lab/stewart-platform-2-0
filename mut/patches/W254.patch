@@ -1,0 +1,11 @@
+--- a/host/cal/zerogate.py
++++ b/host/cal/zerogate.py
+@@ -241,8 +241,6 @@
+     if vc is None or live.session.machine.zeros_unverified is None:
+         return
+     now = time.monotonic()
+-    if now - _kicked_at.get(live, -math.inf) < KICK_BACKOFF_S:
+-        return
+     try:
+         vc.check_zeros(live.admitted_epoch())  # (a Stop after the ask voids its write)
+     except ValueError:  # (busy: the next gate or the next job asks again)

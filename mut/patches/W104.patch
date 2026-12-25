@@ -1,0 +1,11 @@
+--- a/host/served/realmove.py
++++ b/host/served/realmove.py
+@@ -98,7 +98,7 @@
+         if session.host.mode is not go:  # a Stop (or another mode) came since the watchdog's reading
+             return
+         pose, t = session.host.measured(), session.host.t
+-    if not tracking.arrived(*tracking.residual(pose, go.plan(go.plan.T))) and t - go.t0 - go.plan.T <= SETTLE_S:
++    if not tracking.arrived(*tracking.residual(pose, go.plan(go.plan.T))):
+         return
+     live.hold(why, label="idle" if go.recovery_epoch is not None else None)
+ 

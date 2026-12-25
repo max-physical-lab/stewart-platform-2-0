@@ -1,0 +1,12 @@
+--- a/host/served/realmodes.py
++++ b/host/served/realmodes.py
+@@ -244,8 +244,8 @@
+         _see_light(p.request.mode, s.runner.sensor.newest)
+     # one section: the check, the install and the trial's bookkeeping (no Stop lands between them); the automatic recording, if on, gives
+     # its tap to the trial's and is saved once the lock is let go (host/served/realsessionrec.py handover)
++    live.check_install(s, page, since, epoch, watch)
+     with realsessionrec.handover(live, s) as given, s.runner.lock:
+-        live.check_install(s, page, since, epoch, watch)
+         if (why := zerogate.drive_gate(live, installing=True)) is not None:
+             raise ValueError(f"not run: {why}")
+         if p.request.at is not None:

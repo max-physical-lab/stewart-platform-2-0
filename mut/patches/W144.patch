@@ -1,0 +1,11 @@
+--- a/host/session/holding.py
++++ b/host/session/holding.py
+@@ -226,7 +226,7 @@
+         except ValueError as e:
+             ended, trouble = {}, e
+         if hold is not None and hold.id != PERSON:
+-            ended[hold.id] = {"by": by, "at": time.time()}
++            pass
+         try:
+             newest = dict(list(ended.items())[-TAKEN_KEEP:])
+             durable.replace_file(path.with_name(TAKEN_FILE), json.dumps(newest).encode())

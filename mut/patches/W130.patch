@@ -1,0 +1,11 @@
+--- a/host/safety/certify.py
++++ b/host/safety/certify.py
+@@ -163,7 +163,7 @@
+         if (other := live.planning) is not None:
+             if gives_way:
+                 raise Refused("not run: another start is under way", code=START_UNDER_WAY)
+-            other.cancel("another start took its place")
++            pass
+         live.planning = watch
+     try:
+         yield

@@ -1,0 +1,11 @@
+--- a/host/safety/lastpose.py
++++ b/host/safety/lastpose.py
+@@ -433,7 +433,7 @@
+         qok = m.qok
+         now = self.clock.now()
+         frame = self.frame()
+-        if qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
++        if False:
+             return None  # (never a write over a leg whose angle is unknown: may_write would refuse it too)
+         rest = self._at_rest(st.state, q, m.rx)
+         why = self._unpaced(rest, q, flush)

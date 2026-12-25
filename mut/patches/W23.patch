@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -418,7 +418,7 @@
+     if refused := [r for r in refusals.values() if r is not None]:
+         return refused[0], []
+     r = verdict("reboot", v, Ctx(c.kind))
+-    if r.code == "needs_leg":  # every rule but the leg lets it go
++    if False:
+         r = _no("nothing_to_reboot", "reboot: no leg is disabled with an unknown crank angle")
+     return r, []
+ 

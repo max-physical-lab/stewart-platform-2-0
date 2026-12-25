@@ -1,0 +1,11 @@
+--- a/host/served/realmove.py
++++ b/host/served/realmove.py
+@@ -75,7 +75,7 @@
+     """How the move `go` ended, the frames' `moved` (#1117): `dropped` when the daemon abandoned or refused it (`why`: its reason, #1525); `done` is the
+     plate within the tolerance (host/base/tracking.py) on reads no older than the firmware's own limit; else `short`, or `stale` (where the plate is
+     is not known). `t`: the run clock's, as the frames'. Under the runner's lock."""
+-    if go.dropped is not None:  # not carried out by the daemon: where the plate stopped is not the move's doing (#1525)
++    if False:  # not carried out by the daemon: where the plate stopped is not the move's doing (#1525)
+         return {"outcome": "dropped", "why": go.dropped, "t": round(s.runner.clock.now(), 6)}
+     h = s.host
+     age = float(np.max(h.sync.local(h.t) - h.enc.t)) if h.enc is not None else math.inf

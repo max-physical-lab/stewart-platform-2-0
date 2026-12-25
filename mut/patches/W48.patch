@@ -1,0 +1,10 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -426,7 +426,6 @@
+         # newest STATUS may still say off while the board is on (#1500, Host.enable_until).
+         if action == "enable":
+             self.host.enable_until = self.clock.now() + ON_SETTLE_S
+-            self.drive_hold.take(self.machine)
+         if action in ("release", "stop", "clear"):
+             self.drive_hold.drop()
+         if (

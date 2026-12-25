@@ -1,0 +1,11 @@
+--- a/host/safety/powerview.py
++++ b/host/safety/powerview.py
+@@ -47,8 +47,6 @@
+     refusal (NaN > REST is False). A leg that reads with no speed yet (its first read) is not known to be at rest: inf. A leg that reads no
+     more is left out: its rate stays the one of its last two reads (Reading.update) and would say for ever that it moves (#1968)."""
+     reads, mag = np.isfinite(enc.t), np.abs(enc.qd)
+-    if (reads & ~np.isfinite(mag)).any():
+-        return math.inf
+     return float(mag[reads].max()) if reads.any() else None
+ 
+ 

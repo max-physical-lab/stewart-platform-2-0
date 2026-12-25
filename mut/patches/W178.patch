@@ -1,0 +1,11 @@
+--- a/host/served/idlepark.py
++++ b/host/served/idlepark.py
+@@ -89,7 +89,7 @@
+             TypeError,
+             KeyError,
+         ) as e:  # (unknown is not free: held until a motion or `power enable` says otherwise)
+-            self.pinned = f"the park record cannot be read ({type(e).__name__}): `park` parks it"
++            pass
+ 
+     def save(self) -> None:
+         """The record written when it changed. Never under the runner's lock: the tick waits on that."""

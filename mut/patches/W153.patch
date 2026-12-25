@@ -1,0 +1,11 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -368,7 +368,7 @@
+     start = live.planning
+     if start is None or start.stopped or (now is not None and names_hold(live, live.lease.holder) == now):
+         return
+-    start.cancel(why, HOLD_ENDED)
++    return
+ 
+ 
+ def watch_hold(live) -> None:

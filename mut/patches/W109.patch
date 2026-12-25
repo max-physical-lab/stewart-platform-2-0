@@ -1,0 +1,11 @@
+--- a/host/served/realmove.py
++++ b/host/served/realmove.py
+@@ -162,7 +162,7 @@
+         if (
+             not dry and (why := zerogate.drive_gate(live, action="move_home" if going_home else "move")) is not None
+         ):  # driving on zeros the camera has not checked (host/calrun/zerocheck.py)
+-            raise refused_for("move", why)
++            pass
+         with s.runner.lock:
+             since = s.plan_start()  # what the certification starts from (the setpoint, or the camera's pose while lost): `drive` looks at it again
+         walks = watch.worker = certify.planner(p.signature)

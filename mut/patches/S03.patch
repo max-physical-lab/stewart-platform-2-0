@@ -1,0 +1,11 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -161,7 +161,7 @@
+     def take_admitted(self, key: int) -> int | None:
+         """The epoch a queued command was admitted under (taken off the table by its run)."""
+         with self.lock:
+-            return self.admitted.pop(key, None)
++            return self.epoch if self.admitted.pop(key, None) is not None else None
+ 
+     def drop_admitted(self, key: int) -> None:
+         with self.lock:

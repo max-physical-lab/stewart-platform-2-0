@@ -1,0 +1,11 @@
+--- a/host/served/realreprobe.py
++++ b/host/served/realreprobe.py
+@@ -287,7 +287,7 @@
+         return False
+     s.turns = realturn.Turns()
+     if s.keeper is not None:
+-        s.keeper.paused = True
++        pass
+     s.waiting = Waiting(
+         _silent(st),
+         f"the G474 names legs {ambiguous} ambiguous: their drives came back over a moved shaft",

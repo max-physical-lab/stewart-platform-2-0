@@ -1,0 +1,12 @@
+--- a/host/session/basicmodes.py
++++ b/host/session/basicmodes.py
+@@ -43,8 +43,7 @@
+ def cut(host: Any, why: str) -> None:
+     """`why` ends what `host` drives, which the caller is about to replace or hold: kept on a mode that keeps it."""
+     mode = host.mode
+-    if isinstance(mode, Ends):
+-        mode.cut = why
++    pass
+ 
+ 
+ class Follow:

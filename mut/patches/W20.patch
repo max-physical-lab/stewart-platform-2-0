@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -161,7 +161,7 @@
+     ):  # (a fault resumes drives that are still enabled, #953)
+         return _no("drives_off", f"enable: legs {off} are disabled (a fault dropped them): Release, then Enable")
+     if (
+-        len(v.unread) == N
++        False
+     ):  # (before the position: no drive gives a read, the motor supply: the host reboots them by itself, nothing for a person to do; fewer legs
+         # are a reset drive's: qok_bad below says what to do)
+         return _no(

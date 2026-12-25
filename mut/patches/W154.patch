@@ -1,0 +1,10 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -414,7 +414,6 @@
+             cut(live.snapshot()[0].host, "the hold on the bench was let go")
+             live.hold()
+             return
+-        live.idle.pin(RAN_OUT)
+         live.hold(
+             "the hold on the bench ran out with its holder gone or silent: the drives stay enabled where they stand until someone releases them"
+         )

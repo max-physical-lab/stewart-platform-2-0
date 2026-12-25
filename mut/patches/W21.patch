@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -320,7 +320,7 @@
+         return True
+     if v.state == "stopped":
+         return not can_enable
+-    return c.kind == "emu" and v.state == "on" and v.held is not None and held_code(v.held) == "turn_doubt"
++    return False
+ 
+ 
+ def _only_step(v: View, c: Ctx, waiting: WaitingLike | None = None) -> list[str] | None:

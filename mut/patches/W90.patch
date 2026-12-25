@@ -1,0 +1,11 @@
+--- a/host/served/realhold.py
++++ b/host/served/realhold.py
+@@ -284,7 +284,7 @@
+     stream's (no id) is only the machine's log row. Each abandon is taken once, read or not. Under the runner's lock."""
+     if not isinstance(machine, _ReportsAbandons) or (got := machine.take_abandon()) is None:
+         return None
+-    if not isinstance(runner, _LoadsTrajectories) or got.traj_id is None or runner.traj_id_of(mode) != got.traj_id:
++    if not isinstance(runner, _LoadsTrajectories) or got.traj_id is None:
+         return None
+     if isinstance(mode, realmove.Go):
+         mode.dropped = got.why

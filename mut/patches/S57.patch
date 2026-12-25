@@ -1,0 +1,11 @@
+--- a/host/served/idlepark.py
++++ b/host/served/idlepark.py
+@@ -254,7 +254,7 @@
+ 
+     def _park(self, epoch: int) -> None:
+         try:
+-            realpark.start(self.live, None, {}, epoch)
++            realpark.start(self.live, None, {}, self.live.stops.epoch)
+         except Exception as e:  # noqa: BLE001 refused (unchecked zeros, no certified way, a Stop meanwhile): the machine stays held, and says why
+             if self.live.stops.epoch != epoch:  # (`_working` may have taken this Stop for one before the work it saw)
+                 self.pin(STOPPED)

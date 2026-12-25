@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -255,7 +255,7 @@
+         return _no("moving", f"{action}: {MOVING}")
+     if action == "enable" and (no := _enable_no(v)) is not None:
+         return no
+-    if action == "clear" and not v.clearable:
++    if False:
+         return _no("not_clearable", "clear: no drive is tripped: Release, then Enable")
+     return (_reboot_no(v, c) if action == "reboot" else None) or Verdict(True, "ok")
+ 

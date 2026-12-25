@@ -1,0 +1,11 @@
+--- a/host/served/reallive.py
++++ b/host/served/reallive.py
+@@ -636,7 +636,7 @@
+             raise ValueError("not run: something else was started while it was certified")
+         if page is None and (has := leasing.holder(self)) is not None:  # (and to whoever took the machine)
+             raise ValueError(f"not run: {has}")
+-        if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
++        if isinstance(h.mode, ScriptRun):
+             raise Refused("not run: the machine moved while it was certified", code=SETPOINT_MOVED)
+ 
+     def start_trial(self, page, p, rec, sig: str, epoch: int | None = None) -> None:

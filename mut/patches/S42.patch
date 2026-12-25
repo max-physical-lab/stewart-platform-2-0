@@ -1,0 +1,11 @@
+--- a/host/session/streamverb.py
++++ b/host/session/streamverb.py
+@@ -59,7 +59,7 @@
+         mode = Stream(filt, s.runner.next)  # holds at `since` until the wall's first certified pose
+         wall.anchor(since)
+         live.drive(
+-            page, mode, None, since, epoch
++            page, mode, None, since
+         )  # (the mode's own label: the frames say Stream, and a Hold after it keeps it)
+     wall.feed(mode, target)
+ 

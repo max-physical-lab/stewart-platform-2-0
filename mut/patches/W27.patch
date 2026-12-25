@@ -1,0 +1,11 @@
+--- a/host/safety/powerview.py
++++ b/host/safety/powerview.py
+@@ -49,7 +49,7 @@
+     reads, mag = np.isfinite(enc.t), np.abs(enc.qd)
+     if (reads & ~np.isfinite(mag)).any():
+         return math.inf
+-    return float(mag[reads].max()) if reads.any() else None
++    return float(mag.max())
+ 
+ 
+ def view(

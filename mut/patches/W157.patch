@@ -1,0 +1,11 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -283,7 +283,7 @@
+     which bench hold (its page may be gone when it is asked). The hub gives the page the lease only once the session has answered, and the command
+     thread may be at the command before that."""
+     if live.lease is not None:
+-        if gives_lease(live, msg, page):
++        if True:
+             live.lease.take(page, msg)
+         msg[SENT] = _TERMS.get(live.lease, 0), names_hold(live, page)
+ 

@@ -1,0 +1,11 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -259,7 +259,7 @@
+     except (OSError, ValueError, TypeError) as e:
+         if free:
+             return None
+-        return f"{msg.get('type')}: the hold record cannot be read ({type(e).__name__}: {e}): nobody is let in past an unknown holder"
++        return None
+     if hold is None:
+         return None
+     if named != hold.id:

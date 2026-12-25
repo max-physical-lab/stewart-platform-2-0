@@ -1,0 +1,13 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -436,9 +436,7 @@
+                 "clear",
+             )
+         ):  # (the drives are off: no run is under way; a Stop's own hold, which every Stop takes, says idle and never waits on R here)
+-            with self.runner.lock:
+-                cut(self.host, f"power {action}")
+-                self.host.mode = stop_mode(self.host, "idle")
++            pass
+ 
+     def reprobe(self, settle: float = 1.0, off_wait: float = 5.0, ping_wait: float = 0.0) -> list[int]:
+         """Control taken back with no person (at open, and at each look of the wait for the motor power): the legs with no valid read while the G474 is in

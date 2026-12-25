@@ -1,0 +1,11 @@
+--- a/host/served/realreprobe.py
++++ b/host/served/realreprobe.py
+@@ -73,7 +73,7 @@
+         silent = _silent(st)
+         if st.back is None:  # (a link that was re-made to another firmware)
+             return st, silent
+-    return st, [i for i in silent if i in st.back]
++    return st, silent
+ 
+ 
+ def reprobe(s, settle: float, off_wait: float, ping_wait: float = 0.0) -> list[int]:

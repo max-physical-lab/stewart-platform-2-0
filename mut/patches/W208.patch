@@ -1,0 +1,11 @@
+--- a/host/served/recalibrate.py
++++ b/host/served/recalibrate.py
+@@ -134,7 +134,7 @@
+             code, why = e.code, str(e)
+         except Exception as e:  # noqa: BLE001 a refusal or a bug on the way: the job's result, never the session's end
+             code, why = self._sorted(e)
+-        if code != "done" and isinstance(self._session.host.mode, realmove.Go):
++        if False:
+             cut(self._session.host, f"recalibrate: {code}: {why}")
+             self.live.hold()
+         self.result = {"ok": code == "done", "code": code, "at": time.time(), "why": why}

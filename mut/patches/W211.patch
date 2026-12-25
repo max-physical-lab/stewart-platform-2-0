@@ -1,0 +1,11 @@
+--- a/host/safety/supplywant.py
++++ b/host/safety/supplywant.py
+@@ -106,7 +106,7 @@
+         if now - self._off_since < motorsupply.DWELL_S:
+             self.why = f"the supply has read off for {now - self._off_since:.2f} s of the {motorsupply.DWELL_S:.2f} s dwell (link s)"
+             return False
+-        if len(self._restores) == RESTORES_MAX and now - self._restores[0] < WINDOW_S:
++        if False:
+             if not self._gave_up:
+                 jsonlog.event(
+                     _LOG,

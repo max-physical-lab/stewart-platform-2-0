@@ -1,0 +1,11 @@
+--- a/host/served/realhold.py
++++ b/host/served/realhold.py
+@@ -219,7 +219,7 @@
+ def mode_state(live, h) -> tuple:
+     """The watchdog's reading under the runner's lock: (who started it, the lease lost, the mode, a run, the run over, the trial over)."""
+     by = live.started_by
+-    lost = by is not None and live.lease.holder != by and not isinstance(h.mode, Hold)
++    lost = False
+     m = h.mode
+     running = isinstance(m, (ScriptRun, realmove.Go))
+     tr = live.trials.trial

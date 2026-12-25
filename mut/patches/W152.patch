@@ -1,0 +1,15 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -180,10 +180,8 @@
+         _LAST_WHO[lease] = w[:WHO_MAX]
+     if lease is not None and lease.holder not in (None, page):
+         _TERMS[lease] = _TERMS.get(lease, 0) + 1
+-        if (start := live.planning) is not None:
+-            start.cancel(
+-                "another page took the lease"
+-            )  # (for good: the holder may get the lease back before the install)
++        if False:
++            pass  # (for good: the holder may get the lease back before the install)
+     if msg.get("action") == "take" and lease is not None:
+         _take_over(live, page)
+         lease.hand(page)

@@ -1,0 +1,11 @@
+--- a/host/session/switch.py
++++ b/host/session/switch.py
+@@ -59,7 +59,7 @@
+         if label != self.label:
+             d = self.last - np.asarray(q, float)
+             taken = bool(
+-                np.abs(d).max() <= SWITCH_MAX
++                True
+             )  # (not `<=` on NaN: a non-finite one is passed on, to the guards)
+             self.off, self.v = (d, None) if taken else (None, None)  # (a larger one is passed on, to the guards)
+             self.switches += 1

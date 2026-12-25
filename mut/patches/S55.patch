@@ -1,0 +1,23 @@
+--- a/host/served/realpark.py
++++ b/host/served/realpark.py
+@@ -28,7 +28,6 @@
+     with session.runner.lock:
+         if session.host.mode is not go:  # a Stop came since the watchdog's reading
+             return
+-        epoch = live.stops.admitted_epoch(None)  # (this thread runs no command: the count now)
+         pose, late = session.host.measured(), session.host.t - go.t0 - go.plan.T > SETTLE
+     why = f"not at the park pose (at {[round(float(x), 1) for x in pose]})"
+     if at_park(pose):
+@@ -37,11 +36,10 @@
+                 if not session.power_rules(
+                     "release"
+                 ):  # I/O: every read comes before the Stop check (True: already off, nothing to send)
++                    epoch = live.stops.admitted_epoch(None)
+                     live.stops.check(epoch)
+                     session.send_power("release")
+         except ValueError as e:  # a Stop came (nothing is released: its hold stands), else refused while a crank still moves, or a leg's last read is old: ~0.1 s
+-            if live.stops.came_since(epoch):
+-                return
+             why = f"release refused ({e})"
+         else:
+             live.hold()

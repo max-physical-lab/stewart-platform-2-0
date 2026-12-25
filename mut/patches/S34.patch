@@ -1,0 +1,13 @@
+--- a/host/session/powerverb.py
++++ b/host/session/powerverb.py
+@@ -248,9 +248,7 @@
+     if action == "stop":
+         _platform_stop(live, leg)
+         return
+-    epoch = (
+-        live.admitted_epoch()
+-    )  # (the Stop count this command was admitted under: a Stop that came since refuses an energizing verb, #228)
++    epoch = live.stops.epoch
+     try:
+         if action in ENERGIZING:
+             energize_locked(live, action, leg, epoch)

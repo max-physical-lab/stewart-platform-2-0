@@ -1,0 +1,11 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -413,7 +413,7 @@
+         if action == "enable":
+             with self.runner.lock:
+                 late = self.runner.enable_late
+-            if late is not None:
++            if False:
+                 raise refused_for("enable", late)
+         return nothing
+ 

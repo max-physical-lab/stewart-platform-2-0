@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -168,7 +168,7 @@
+             "no_motor_power",
+             "enable: no drive gives an encoder read (is the motor power on?): the host asks them again by itself",
+         )
+-    if v.pose_lost:
++    if False:
+         return _no("pose_unknown", f"not while the pose is unknown: {v.pose_lost}")
+     if v.qok != QOK_ALL:
+         return _no(

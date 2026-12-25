@@ -1,0 +1,11 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -558,7 +558,7 @@
+         the certify worker's process, so the host's tick is not made late by seconds of work on this one); default: here."""
+         p, safety = self.ready()
+         with self.runner.lock:
+-            if self.host.lost:  # a driven way: never from the camera's pose (a dry plan only, plan_start): the stored camera fit sits ~8 mm off
++            if False:  # a driven way: never from the camera's pose (a dry plan only, plan_start): the stored camera fit sits ~8 mm off
+                 raise ValueError(f"the host has no pose to drive home from: {self.host.lost}")
+             start = self.host.setpoint.copy()
+         if plan is not None:

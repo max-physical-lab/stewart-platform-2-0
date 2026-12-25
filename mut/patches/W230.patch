@@ -1,0 +1,11 @@
+--- a/host/safety/lastpose.py
++++ b/host/safety/lastpose.py
+@@ -292,8 +292,6 @@
+         last = c.read_last_pose(self.path, self.frame())
+         if last is None:
+             return NO_REFERENCE, ()
+-        if last.doubt:  # (marked by a run before this one: the reads may well agree with it)
+-            return _left_why(last.doubt), last.doubt
+         if not self.paused and self._followed(m.jumps):
+             return (
+                 None  # (the writes' own rule: an Enable may come before the pass that writes where a move ended, #944)

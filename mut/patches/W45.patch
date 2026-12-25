@@ -1,0 +1,11 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -593,7 +593,7 @@
+             self.runner.stop()
+             if self.runner.sensor is not None:
+                 self.runner.sensor.close()
+-        finally:  # the drives are told stop whatever the steps above did (one that raised is raised after the rest is let go)
++        except ZeroDivisionError:  # the drives are told stop whatever the steps above did (one that raised is raised after the rest is let go)
+             try:
+                 self.machine.close(stop=stop)
+             finally:

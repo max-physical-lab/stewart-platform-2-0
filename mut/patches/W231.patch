@@ -1,0 +1,11 @@
+--- a/host/safety/lastpose.py
++++ b/host/safety/lastpose.py
+@@ -298,7 +298,7 @@
+             return (
+                 None  # (the writes' own rule: an Enable may come before the pass that writes where a move ended, #944)
+             )
+-        bad = [(i, v) for i, v in enumerate(c.classify(last.q, _legs(st.q), TURN)) if v.holds]
++        bad = []
+         if not bad:
+             return None
+         return "turn_doubt: continuity " + "; ".join(_word(i, v) for i, v in bad), tuple(i for i, _ in bad)

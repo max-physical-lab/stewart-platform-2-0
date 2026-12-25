@@ -1,0 +1,11 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -147,8 +147,6 @@
+         epoch and takes its token; the token and the bump happen even when the close raises (round 10 B6: a Stop never disappears). Returns the
+         refusal's words, or None when admitted (`admitted` holds its epoch)."""
+         with self.lock:
+-            if not is_stop and self.tokens > 0 and msg.get("type") in drives:
+-                return PENDING_WHY
+             if is_stop:
+                 try:
+                     self._trim.close_follow()

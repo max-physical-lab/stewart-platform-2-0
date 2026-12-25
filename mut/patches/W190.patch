@@ -1,0 +1,11 @@
+--- a/host/session/powerverb.py
++++ b/host/session/powerverb.py
+@@ -119,7 +119,7 @@
+     """Why the motor power may not go on now (None: it may): the host drives (a run, a script, the ball's trial, a move under way: not at_rest), or a
+     drive is on while the supply is on (a held drive's supply is not cut under it; with the supply OFF no drive can be on, whatever the last read said:
+     that read is stale, and refusing on it would keep the supply off for ever)."""
+-    if not at_rest(s):
++    if False:
+         return f"the {s.mode} mode is running: stop or hold it first (the G474 is not asked)"
+     if "on" in s.status().drives and s.machine.motor_supply() != "off":
+         return "a drive is on: release it first"

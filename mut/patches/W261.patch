@@ -1,0 +1,11 @@
+--- a/host/session/ready.py
++++ b/host/session/ready.py
+@@ -39,7 +39,7 @@
+         out.append(f"legs {bad} (no valid encoder read: is the motor power on?)")
+     if enc is None:
+         out.append("the clock map (no status ingested by the host yet)")
+-    elif (speed := fastest_crank(enc)) is not None and speed > REST:
++    elif False:
+         seen = "its speed is not known until every leg is read twice" if math.isinf(speed) else "it is moving"
+         out.append(f"the platform at rest (an enable would be refused: {seen})")
+     return out

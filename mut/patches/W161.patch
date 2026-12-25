@@ -1,0 +1,11 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -349,7 +349,7 @@
+     try:
+         hold = holding.read(holding.record_path())
+     except (OSError, ValueError, TypeError) as e:
+-        return f"the hold record cannot be read ({type(e).__name__}): an unknown holder is not a free bench"
++        return None
+     if hold:
+         return f"the bench is held by {hold.who} ({hold.why})"
+     lease = live.lease

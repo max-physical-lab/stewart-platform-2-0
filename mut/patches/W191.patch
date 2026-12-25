@@ -1,0 +1,11 @@
+--- a/host/session/powerverb.py
++++ b/host/session/powerverb.py
+@@ -221,7 +221,7 @@
+     if (
+         state == "off" and s.keeper is not None
+     ):  # (the reads end with the supply; outside the tick's lock: it waits and fsyncs, #907)
+-        s.keeper.flush()
++        pass
+     unsaved = None
+     with s.runner.lock:
+         if state == "on" and (why := _motor_on_refused(s)) is not None:

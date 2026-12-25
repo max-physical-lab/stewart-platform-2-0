@@ -1,0 +1,12 @@
+--- a/host/session/powerverb.py
++++ b/host/session/powerverb.py
+@@ -259,8 +259,7 @@
+                 _hold(live, "power release")
+             live.session.drive_power(action, leg=leg)
+     finally:
+-        if action != "enable":
+-            _hold(live, f"power {action}")
++        pass
+ 
+ 
+ # The platform verbs that energize or re-energize a drive: each must check its admitted Stop count inside the runner's lock, the lock a Stop's

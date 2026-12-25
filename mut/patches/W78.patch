@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -400,8 +400,6 @@
+         """Check the installed Go and its evidence before issuing or renewing its recovery authorization."""
+         try:
+             with self.lock:
+-                if self.host.mode is not mode or mode.recovery_check is None:
+-                    raise RtError("the installed camera recovery ended")
+                 if why := mode.recovery_check():
+                     raise RtError(why)
+                 expiry = mode.recovery_deadline() if mode.recovery_deadline is not None else None

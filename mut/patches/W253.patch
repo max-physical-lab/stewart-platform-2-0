@@ -1,0 +1,10 @@
+--- a/host/cal/zerogate.py
++++ b/host/cal/zerogate.py
+@@ -225,7 +225,6 @@
+     return Reason(
+         f"the host stalled {ms:.0f} ms ({who}) at {at}, {ago:.0f} s ago: the G474 holds past {HOST_QUIET_S * 1e3:.0f} ms of host silence, "
+         f"so nothing is started until {STALL_HOLD_S - ago:.0f} s from now (computer load: `jobdesk board`)",
+-        HOST_STALLED,
+     )
+ 
+ 

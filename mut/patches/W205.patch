@@ -1,0 +1,11 @@
+--- a/host/served/recalibrate.py
++++ b/host/served/recalibrate.py
+@@ -216,7 +216,7 @@
+             powerverb.motor(self.live, {"state": "on"})
+         if s.machine.status().state == "fault":
+             self._out_of_fault()
+-        self._carried_out(lambda state: state not in ("fault", *PASSING), "the fault did not end")
++        self._carried_out(lambda state: state != "fault", "the fault did not end")
+         if s.machine.status().state not in ("off", "stopped"):
+             cut(s.host, "recalibrate")
+             self.live.hold()

@@ -1,0 +1,11 @@
+--- a/host/served/realreprobe.py
++++ b/host/served/realreprobe.py
+@@ -328,7 +328,7 @@
+         st.state == "fault"
+     ):  # the G474 keeps the fault of the legs that gave no reply after they read again: only a Stop clears it (it settles to stopped: fw_stop_settle,
+         s.machine.power(
+-            "stop"
++            "release"
+         )  # #276; a trip or a boot failure stays a fault). Brake and hold is never the wrong thing to ask. Enable, Release and Clear follow from stopped.
+     realturn.seed_recovered(
+         s, s.turns

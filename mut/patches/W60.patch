@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -139,7 +139,7 @@
+         # reallive ends the session on the first `failed` it reads, so the text says the stop is under way, never that it was taken.
+         self.failed = f"{why} (telling the drives to stop)"
+         try:
+-            self.machine.power("stop")
++            pass
+         except Exception as err:  # noqa: BLE001 — a death handler must always finish: any failure of its stop is the stop_failed row
+             # A stop that cannot reach the daemon (most often it is the daemon that died) is not swallowed: it is the stop row of the
+             # stop-row design (b9553354a, host/rtclient/machine.py `_close_stop`) with this cause, and `failed` says so, so nothing reads

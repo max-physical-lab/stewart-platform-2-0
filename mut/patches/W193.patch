@@ -1,0 +1,14 @@
+--- a/host/session/powerverb.py
++++ b/host/session/powerverb.py
+@@ -226,10 +226,8 @@
+     with s.runner.lock:
+         if state == "on" and (why := _motor_on_refused(s)) is not None:
+             raise ValueError(f"power motor on: {why}")
+-        if state == "off":  # (recorded before the cut: a hub that dies here still leaves it off, #912)
+-            unsaved = _asked(s, state)
+         said = motorsupply.state(s.machine.motor_power(motorsupply.LEVEL[state]))
+-        if state == "on":
++        if True:
+             unsaved = _asked(s, state)
+     if state == "off":
+         jsonlog.event(_LOG, logging.WARNING, "motor_power_off", f"motor power off: who={page}")

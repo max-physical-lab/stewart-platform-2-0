@@ -1,0 +1,11 @@
+--- a/host/safety/lastpose.py
++++ b/host/safety/lastpose.py
+@@ -216,8 +216,6 @@
+                 held, jumps = self.held, m.jumps
+                 if held is None:
+                     raise ValueError("no warning to dismiss")
+-                if not is_rotation_alarm(held):
+-                    raise ValueError(f"not a warning that can be dismissed: {held}")
+                 st = self._status_or_none()
+                 if st is not None and st.state == "fault":
+                     raise ValueError("clear the safety stop first (power clear)")

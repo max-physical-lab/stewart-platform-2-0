@@ -1,0 +1,15 @@
+--- a/host/session/powerverb.py
++++ b/host/session/powerverb.py
+@@ -34,10 +34,8 @@
+     s, sp = live.snapshot()
+     # Send the urgent Stop first; hand over the host Hold before awaiting the board's answer.
+     with stopnote.confirmed() if stopnote.from_client() else nullcontext() as confirmation:
+-        try:
+-            s.drive_power("stop", leg=leg)
+-        finally:
+-            handover = _stop_handover(live, s, sp)
++        handover = _stop_handover(live, s, sp)
++        s.drive_power("stop", leg=leg)
+         if confirmation is not None:
+             confirmation.wait()
+             if handover is not None:

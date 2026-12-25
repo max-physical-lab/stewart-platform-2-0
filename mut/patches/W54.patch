@@ -1,0 +1,11 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -615,7 +615,7 @@
+     STOOD_S (also: a history cleared for ticks with no link time) are not enough. Under the runner's lock."""
+     if since is None:
+         return False
+-    known = [(t, p) for t, p in host.ticks if t > max(since, now - HISTORY)]
++    known = [(t, p) for t, p in host.ticks if t > now - HISTORY]
+     # the ticks no later than that time's start: the last of them was in force then
+     before = sum(t <= known[-1][0] - STOOD_S + 1e-9 for t, _ in known)
+     return before > 0 and np.allclose([p for _, p in known[before - 1 :]], host.setpoint)

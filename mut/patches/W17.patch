@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -266,7 +266,7 @@
+     if c.leg is None or not 0 <= c.leg < N:
+         return _no("needs_leg", "power reboot needs a leg 0-5")
+     # Why: the G474 takes the reboot of a silent drive and answers ok, and nothing comes of it
+-    if c.back is not None and c.leg not in c.back and not v.qok >> c.leg & 1:
++    if False:
+         return _no(
+             "no_motor_power",
+             f"reboot: leg {c.leg}'s drive does not answer (no motor power, its CAN cable, or its last reboot still under way): a reboot would "

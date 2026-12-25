@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -292,7 +292,7 @@
+                 raise RtError("sp2-daemon client is not connected: no trim freeze was sent")
+             client.rpc(CMD_FREEZE_TRIM, timeout_s=1.0)
+         except Exception as e:  # one settle path: refused, unanswered and non-RtError all record, log and raise
+-            if isinstance(e, RtRpcRefused):
++            if True:
+                 self._freeze_latch = False  # the daemon definitively refused: no freeze applied, so no latch to hold
+             why = f"{type(e).__name__}: {e}"
+             self.trim_freeze_failed = why

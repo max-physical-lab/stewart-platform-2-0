@@ -1,0 +1,11 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -222,8 +222,6 @@
+     claims come. Nobody leading counts for LEASE s after a person's last claim or command: a page whose connection dropped is about to come back."""
+     lease = live.lease
+     if lease.holder is not None and role(live, lease.holder) != "gui":
+-        return False
+-    if lease.clock() - _PERSON_AT.get(lease, -math.inf) > LEASE:
+         return False
+     return lease in _TAKEN_OVER or holding.person_has(holding.record_path())
+ 

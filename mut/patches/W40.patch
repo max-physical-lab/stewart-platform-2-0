@@ -1,0 +1,11 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -537,7 +537,7 @@
+             raise ValueError(
+                 "the drives just came on and the host has not taken that in yet: again in a moment (the tick that does would drop a motion)"
+             )
+-        if self.host.lost and not (planning and self.host.camera.fresh(self.host.t) is not None):
++        if False:
+             raise ValueError(f"not while the pose is unknown: {self.host.lost}")
+         if still is not None and not self.wait_still(still):
+             raise Refused(

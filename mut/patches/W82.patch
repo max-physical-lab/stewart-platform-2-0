@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -439,7 +439,7 @@
+             if self.host.mode is mode:
+                 if isinstance(mode, Ends):
+                     mode.dropped = f"{kind}: {e}"
+-                self.host.mode = Hold(self.host.measured(), "idle")
++                self.host.mode = Hold(self.host.setpoint, "idle")
+             if self.log is not None:
+                 self.log.add(kind, why=str(e))
+ 

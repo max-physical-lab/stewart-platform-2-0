@@ -1,0 +1,9 @@
+--- a/host/served/realhold.py
++++ b/host/served/realhold.py
+@@ -402,5 +402,5 @@
+         live.idle.watch()
+     except Exception as e:  # noqa: BLE001 the check failed: the safe side, a Hold, and told; the thread goes on
+         live._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
+-        live.hold(f"the watchdog failed ({type(e).__name__}): holding")
++        pass
+     _journal_unjudged(live, s)

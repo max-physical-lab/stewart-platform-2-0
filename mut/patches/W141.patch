@@ -1,0 +1,11 @@
+--- a/host/session/holding.py
++++ b/host/session/holding.py
+@@ -82,7 +82,7 @@
+     boot: str = ""  # the boot whose clock `expires` and `used` are on (boot_id()); a record of another boot, or of the wall-clock era, is no hold
+ 
+     def live(self, now: float) -> bool:
+-        return now < self.expires and now - self.used < self.idle_s
++        return now < self.expires
+ 
+     def public(self, now: float) -> dict:
+         """What everybody may see (/api/deploy, a board): everything but the id."""

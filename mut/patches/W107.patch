@@ -1,0 +1,11 @@
+--- a/host/served/realmove.py
++++ b/host/served/realmove.py
+@@ -79,7 +79,7 @@
+         return {"outcome": "dropped", "why": go.dropped, "t": round(s.runner.clock.now(), 6)}
+     h = s.host
+     age = float(np.max(h.sync.local(h.t) - h.enc.t)) if h.enc is not None else math.inf
+-    if not age <= READ_FRESH:  # (NaN: a leg never read)
++    if False:
+         outcome = "stale"
+     else:
+         outcome = "done" if tracking.arrived(*tracking.residual(h.measured(), go.plan(go.plan.T))) else "short"

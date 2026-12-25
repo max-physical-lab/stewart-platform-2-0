@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -247,7 +247,7 @@
+             "supply_off",
+             f"{action}: the motor supply is off: `power motor on` first (the drives boot by themselves in about 3 s)",
+         )
+-    if v.state not in STATES[action]:
++    if False:
+         return _no("state_not_allowed", f"{action}: not while {v.state}")
+     if _moving(action, v):
+         # the firmware's own refusal (fw_power.c at_rest), drawn before it is pressed: the page

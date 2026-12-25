@@ -1,0 +1,10 @@
+--- a/host/served/idlepark.py
++++ b/host/served/idlepark.py
+@@ -174,7 +174,6 @@
+             or live.trials.trial is not None
+             or (live.recs.recording is not None and not paused)
+             or (live.planning is not None and not live.planning.stopped)
+-            or live.recal.running
+         )
+ 
+     def watch(self) -> None:

@@ -1,0 +1,11 @@
+--- a/host/served/realhold.py
++++ b/host/served/realhold.py
+@@ -314,7 +314,7 @@
+     its time or while it put the ball down. None: none. Its end lets go of the broken view, so the next look or run opens a new one (#1970). Under the
+     runner's lock."""
+     camera = s.runner.sensor
+-    if live.trials.trial is None or camera is None or camera.fault is None or not isinstance(s.host.mode, Hold):
++    if True:
+         return None
+     return f"the camera stopped: {camera.fault}"
+ 

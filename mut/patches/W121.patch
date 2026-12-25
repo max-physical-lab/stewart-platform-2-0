@@ -1,0 +1,11 @@
+--- a/host/session/host.py
++++ b/host/session/host.py
+@@ -294,7 +294,7 @@
+                 name, cause = self._cut
+                 self.cancelled = f"{name} cancelled at t={t:.3f} s: the machine was {cause}; it holds where it is, re-issue the motion"
+                 self._cut = None
+-            self.mode = Hold(self.setpoint)  # (the motion is cancelled: idle)
++            pass
+             self.resynced += 1
+         return self._keep(t)
+ 

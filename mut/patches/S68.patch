@@ -1,0 +1,10 @@
+--- a/host/calrun/rezero.py
++++ b/host/calrun/rezero.py
+@@ -390,7 +390,6 @@
+     )  # (every caller names its source; see calstore.origin_of)
+     truth = np.asarray(truth, float)
+     m = session.machine
+-    admitted(stops, epoch)
+     _ready(session, still_read, still_at)
+     base = m.calib
+     store = CalStore(

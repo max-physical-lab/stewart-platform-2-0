@@ -1,0 +1,12 @@
+--- a/host/calrun/calcurrent.py
++++ b/host/calrun/calcurrent.py
+@@ -121,9 +121,6 @@
+         if s.calib.rev is None:
+             raise _no_file()
+         base = s.calib
+-    _precheck(
+-        stops, epoch
+-    )  # (#262: a current a Stop admitted since the command voids writes nothing; the file is not touched)
+     try:
+         doc = calibio.store_write(
+             base,

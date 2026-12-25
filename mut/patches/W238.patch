@@ -1,0 +1,10 @@
+--- a/host/safety/lastpose.py
++++ b/host/safety/lastpose.py
+@@ -199,7 +199,6 @@
+                 and not self.paused
+                 and self._followed(self.machine.jumps)
+             )
+-            self.mark = tuple(sorted({*self.mark, *legs}))
+             if clean and rotation:
+                 self._hold(f"{ROTATION_ALARM}: {why}, or the whole machine was turned", legs)
+             else:

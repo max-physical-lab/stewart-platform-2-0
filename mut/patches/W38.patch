@@ -1,0 +1,10 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -529,7 +529,6 @@
+         tick (wait_driving; outside the runner's lock); else refuse at once, the form under the lock, where that tick cannot run. `planning`: a
+         plan that drives nothing (a dry move) also goes ahead on a lost pose when the camera saw the plate lately (plan_start). `still`: the
+         Watch of a start certified from the setpoint, which also waits for a hold's setpoint to stand (wait_still; outside the runner's lock)."""
+-        realreprobe.refuse_while_waiting(self.waiting, "drive")
+         if (state := self.machine.status().state) != "on":
+             then = "it is coming on: again once it is on" if state == "enabling" else "Enable it first"
+             raise ValueError(f"the machine is {state}: {then}")

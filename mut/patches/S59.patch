@@ -1,0 +1,13 @@
+--- a/host/served/idlepark.py
++++ b/host/served/idlepark.py
+@@ -256,9 +256,7 @@
+         try:
+             realpark.start(self.live, None, {}, epoch)
+         except Exception as e:  # noqa: BLE001 refused (unchecked zeros, no certified way, a Stop meanwhile): the machine stays held, and says why
+-            if self.live.stops.epoch != epoch:  # (`_working` may have taken this Stop for one before the work it saw)
+-                self.pin(STOPPED)
+-            elif leasing.holder(self.live) is not None:  # (somebody took it meanwhile: it waits for them, unpinned)
++            if leasing.holder(self.live) is not None:  # (somebody took it meanwhile: it waits for them, unpinned)
+                 return
+             elif not _passes(e):
+                 self.pin(f"park refused: {e}")

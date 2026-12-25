@@ -1,0 +1,11 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -298,7 +298,7 @@
+             ensure_emulated_state_dir()
+         if continuity:
+             self.keeper = Keeper(self.machine, own_file("last_pose", boot_truth), self.log)
+-            self.runner.doubt = self.keeper.trip_driven  # (the runner's trip seam, #1282)
++            pass
+         self.supply = SupplyWant(own_file("motor_supply", boot_truth))
+         self.lamp = LampWant(own_file("lamp", boot_truth))
+ 

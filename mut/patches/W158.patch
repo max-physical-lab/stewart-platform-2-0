@@ -1,0 +1,11 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -237,8 +237,6 @@
+     for a command that takes none (verbs.unled).
+     Whether a command it sent earlier may still run is `run_refusal`'s to say."""
+     lease = live.lease
+-    if held_refusal(live, msg, names_hold(live, page), policy):
+-        return False
+     if policy.key(msg) in policy.free or lease is None or lease.holder in (None, page):
+         return True
+     strict = STRICT_TAKEOVER if strict is None else strict

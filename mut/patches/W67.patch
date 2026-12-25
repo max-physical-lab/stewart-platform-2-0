@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -523,7 +523,7 @@
+             self._renew_recovery(client, mode)
+         elif send_hold:
+             self._tell_hold(client)
+-        elif pose_vec is not None and not self._freeze_latch:
++        elif pose_vec is not None:
+             # re-checked here, not only at decide time: a freeze that landed after the decision must not be thawed by this send
+             client.send_pose_target(pose_vec, POSE_TTL_S)
+             with self.lock:

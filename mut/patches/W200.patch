@@ -1,0 +1,10 @@
+--- a/host/session/settle.py
++++ b/host/session/settle.py
+@@ -47,7 +47,6 @@
+         ):  # (off, or booting with no drive on: nothing holds, so there is nothing to release; a sag still in progress is waited for below)
+             release()
+             out["released"] = True
+-            _until_not_on(s.machine, OFF_WAIT_S)
+         t0 = time.monotonic()
+         rested = keeper.flush(wait_s)
+         out["waited_s"] = round(time.monotonic() - t0, 2)

@@ -1,0 +1,11 @@
+--- a/host/safety/lastpose.py
++++ b/host/safety/lastpose.py
+@@ -164,7 +164,7 @@
+         self._stop = threading.Event()
+         self.thread: threading.Thread | None = None
+         machine.enable_check = (
+-            self.check
++            None
+         )  # (host/rtclient/machine.py power: called before the hold check, at each Enable)
+         machine.boot_ref = self.boot_ref  # the CONFIG's reference while the file holds the frame (#517)
+         # told now and after each write of a new pose (a pass, a seed): a machine that keeps the CONFIG's reference elsewhere (RefHolder)

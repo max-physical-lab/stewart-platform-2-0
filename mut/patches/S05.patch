@@ -1,0 +1,12 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -180,8 +180,7 @@
+     def check(self, epoch: int | None) -> None:
+         """A mode certified since the Stop count was `epoch` (taken before the certification): ValueError if a Stop came since, even one
+         followed by an Enable (DV6). None: nothing to check. Callers hold the tick's lock, where the mode is installed."""
+-        if epoch is not None and epoch != self.epoch:
+-            raise ValueError("not run: a Stop came while it was certified")
++        return
+ 
+     def trim_check(self, epoch: int | None) -> None:
+         """Reject a trim whose admission was voided or whose freeze is set."""

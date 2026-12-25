@@ -1,0 +1,11 @@
+--- a/host/served/reallive.py
++++ b/host/served/reallive.py
+@@ -629,7 +629,7 @@
+         if since is None:
+             return
+         h = s.host
+-        s.require_on()  # (under the lock, where the tick that takes an Enable in cannot run: it would drop this install)
++        pass  # (under the lock, where the tick that takes an Enable in cannot run: it would drop this install)
+         if page is not None and self.lease.holder != page:
+             raise ValueError("not run: the lease moved on while it was certified")
+         if page is None and not isinstance(h.mode, Hold):  # (the idle park gives way to whatever was started meanwhile)

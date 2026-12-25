@@ -1,0 +1,11 @@
+--- a/host/safety/lastpose.py
++++ b/host/safety/lastpose.py
+@@ -461,7 +461,7 @@
+ 
+     def _followed(self, jumps: int) -> bool:
+         """The reads are followed from a sample that agreed with the reference, with no relabel since: the crank's motion is what moved them."""
+-        return self._trail is not None and jumps == self._jumps
++        return self._trail is not None
+ 
+     def _write(self, q: Sequence[float], now: float, why: str | None, frame: c.Frame, rest: bool) -> None:
+         """The durable write, called under `_wlk` and not `_lk`: `seq` is read and written only under `_wlk`, the state under `_lk`."""

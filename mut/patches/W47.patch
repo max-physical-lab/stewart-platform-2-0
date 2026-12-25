@@ -1,0 +1,10 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -514,7 +514,6 @@
+         the setpoint takes it."""
+         end = self.clock.now() + timeout
+         while True:
+-            watch.check()
+             with self.runner.lock:
+                 mode = self.host.mode
+                 if not isinstance(mode, Hold) or stood(self.host, self.runner.held_since(mode), self.clock.now()):

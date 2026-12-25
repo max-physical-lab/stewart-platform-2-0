@@ -1,0 +1,11 @@
+--- a/host/served/realhold.py
++++ b/host/served/realhold.py
+@@ -301,7 +301,7 @@
+     request, so it is the runner's to end the hold with its MOTION (rtrun.py `_resume`), not the watchdog's to abandon."""
+     if trip is not None:
+         return f"guard trip: {trip}"
+-    if by is not None and (held := s.machine.motion_hold()) is not None and (held != since or isinstance(mode, Hold)):
++    if by is not None and (held := s.machine.motion_hold()) is not None and True:
+         return f"the G474 holds after a host silence (hold {held}): the motion is abandoned, and a new motion ends the hold"
+     if not cut:
+         return None

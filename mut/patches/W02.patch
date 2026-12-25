@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -230,7 +230,7 @@
+ 
+ def _moving(action: str, v: View) -> bool:
+     """The platform moves too fast for the firmware to take Enable, Release or Inject (fw_power.c at_rest); a release out of a fault is taken at any speed."""
+-    if action not in ("enable", "release", "inject") or (action == "release" and v.state == "fault"):
++    if action not in ("enable", "release", "inject"):
+         return False
+     return v.crank_speed is not None and v.crank_speed > REST
+ 

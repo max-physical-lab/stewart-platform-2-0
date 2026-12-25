@@ -1,0 +1,11 @@
+--- a/host/session/scriptrun.py
++++ b/host/session/scriptrun.py
+@@ -109,7 +109,7 @@
+         return asked
+ 
+     def over(self, t: float) -> bool:
+-        return self.progress.prog >= self.progress.duration
++        return self.progress.prog >= self.script.duration
+ 
+     @property
+     def standing(self) -> bool:

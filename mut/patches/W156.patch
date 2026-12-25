@@ -1,0 +1,11 @@
+--- a/host/session/leasing.py
++++ b/host/session/leasing.py
+@@ -394,7 +394,7 @@
+             _UNREAD.discard(lease)
+             now = hold.id if hold else None
+             before = live.idle.hold_id  # (kept on disk: a holder that vanished while the hub was down is seen as one)
+-            let_go_on_purpose = before is not None and before != now and _LETGO.pop(lease, None) == before
++            let_go_on_purpose = before is not None and before != now and False
+             live.idle.saw_hold(now)  # (under the lock: said after a takeover it would put the ended hold back)
+         finally:
+             _RELEASE.release()

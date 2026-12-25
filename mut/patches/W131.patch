@@ -1,0 +1,11 @@
+--- a/host/safety/certify.py
++++ b/host/safety/certify.py
+@@ -161,8 +161,6 @@
+     park's: with its place gone, no later cancel would reach it."""
+     with _PLANNING:
+         if (other := live.planning) is not None:
+-            if gives_way:
+-                raise Refused("not run: another start is under way", code=START_UNDER_WAY)
+             other.cancel("another start took its place")
+         live.planning = watch
+     try:

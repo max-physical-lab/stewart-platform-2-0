@@ -1,0 +1,11 @@
+--- a/host/session/powerverb.py
++++ b/host/session/powerverb.py
+@@ -121,8 +121,6 @@
+     that read is stale, and refusing on it would keep the supply off for ever)."""
+     if not at_rest(s):
+         return f"the {s.mode} mode is running: stop or hold it first (the G474 is not asked)"
+-    if "on" in s.status().drives and s.machine.motor_supply() != "off":
+-        return "a drive is on: release it first"
+     return None
+ 
+ 

@@ -1,0 +1,11 @@
+--- a/host/served/recalibrate.py
++++ b/host/served/recalibrate.py
+@@ -99,7 +99,7 @@
+             return None
+         if msg.get("type") not in policy.drives or msg.get("state") == "ask":
+             return None
+-        return "under_calibration: a recalibration is running: Stop ends it"
++        return None
+ 
+     def cancel(self, why: str) -> bool:
+         """Ends the job at its next look at this (the drives hold); False: none runs."""

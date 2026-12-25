@@ -1,0 +1,11 @@
+--- a/host/safety/powerview.py
++++ b/host/safety/powerview.py
+@@ -68,7 +68,7 @@
+     with lock if lock is not None else contextlib.nullcontext():
+         speed = None if host.enc is None else fastest_crank(host.enc)
+     unread = tuple(
+-        i for i in range(len(st.q)) if not (np.isfinite(st.q[i]) and np.isfinite(st.t[i]))
++        i for i in range(len(st.q)) if not np.isfinite(st.t[i])
+     )  # (host/session/ready.py unread, which this layer does not import)
+     return View(
+         st.state,

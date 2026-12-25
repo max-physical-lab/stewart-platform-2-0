@@ -1,0 +1,11 @@
+--- a/host/safety/powerrules.py
++++ b/host/safety/powerrules.py
+@@ -157,7 +157,7 @@
+     if tripped := [i for i, d in enumerate(v.drives) if d == "tripped"]:
+         return _no("tripped", f"enable: legs {tripped} are tripped (0x3E): Clear first")
+     if v.state == "fault" and (
+-        off := [i for i, d in enumerate(v.drives) if d != "on"]
++        off := []
+     ):  # (a fault resumes drives that are still enabled, #953)
+         return _no("drives_off", f"enable: legs {off} are disabled (a fault dropped them): Release, then Enable")
+     if (

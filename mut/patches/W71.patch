@@ -1,0 +1,11 @@
+--- a/host/served/rtrun.py
++++ b/host/served/rtrun.py
+@@ -501,7 +501,7 @@
+             elif self.host.power != "on":
+                 self._traj = None
+             elif hasattr(mode, "plan") and hasattr(mode.plan, "T"):
+-                self._held, start_mode = None, (None if mode is self._traj else mode)
++                start_mode = None if mode is self._traj else mode
+             else:
+                 self._held, self._traj, stream = None, None, mode
+                 pose_vec = [float(x) for x in mode.pose(self.clock.now(), self.host)]

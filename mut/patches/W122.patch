@@ -1,0 +1,11 @@
+--- a/host/session/host.py
++++ b/host/session/host.py
+@@ -374,7 +374,7 @@
+         dt = tick_s(t, self.trim_t, self.rate)
+         self.trim_t = t
+         want = self._target = self.trim_target()
+-        if self.trim_frozen and self.power == "on":  # the trim is frozen: brought to rest within its share (settle),
++        if self.trim_frozen:  # the trim is frozen: brought to rest within its share (settle),
+             self.trim, self.trim_v = settle(
+                 self.trim, dt, self.trim_v
+             )  # then it stays where it is (no ramp, no frame taken) until the daemon thaws it.

@@ -1,0 +1,12 @@
+--- a/host/safety/certify.py
++++ b/host/safety/certify.py
+@@ -88,9 +88,6 @@
+         """The worker call now being certified (`begin` came first); a Stop that came before it cancels it at once."""
+         with self._lock:
+             self.future = f
+-            if self.stopped and self.worker is not None:
+-                self.worker.cancel(f)
+-                restart_after_grace(self.worker, f)
+ 
+     def progress(self, stage: str, fraction: float | None, gen: int | None = None) -> None:
+         """A stage's word: `fraction` None is a stage that is not measured (its name only, no percent). The percent is the whole's: the

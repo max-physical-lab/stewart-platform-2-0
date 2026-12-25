@@ -1,0 +1,11 @@
+--- a/host/camera/visionzero.py
++++ b/host/camera/visionzero.py
+@@ -145,7 +145,7 @@
+             judged_by=judged_by,
+         ),
+         stops=vc.live.stops,
+-        epoch=epoch,
++        epoch=None,
+         keep_fraction=not near and not coarse,
+         camera=near,
+         still_read_deg=read.tolist(),

@@ -1,0 +1,11 @@
+--- a/host/session/host.py
++++ b/host/session/host.py
+@@ -238,7 +238,7 @@
+         self._energize(t)
+         if was == "on" and self.power != "on" and not isinstance(self.mode, Hold):
+             self._cut = (type(self.mode).__name__, status.fault or status.state)
+-        if self.power != "on" or was != "on" or self.lost:  # not driving, just on, or lost: the truth, held
++        if self.power != "on" or self.lost:  # not driving, just on, or lost: the truth, held
+             return self._truth(t, was, self.enc)
+         self.path = "mode"
+         if not isinstance(self.mode, Hold):

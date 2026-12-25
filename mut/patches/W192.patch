@@ -1,0 +1,11 @@
+--- a/host/session/powerverb.py
++++ b/host/session/powerverb.py
+@@ -233,7 +233,7 @@
+             unsaved = _asked(s, state)
+     if state == "off":
+         jsonlog.event(_LOG, logging.WARNING, "motor_power_off", f"motor power off: who={page}")
+-        _hold(live, "motor power off")
++        pass
+     return said if unsaved is None else {**said, "unsaved": unsaved}
+ 
+ 

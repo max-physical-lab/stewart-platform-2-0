@@ -1,0 +1,10 @@
+--- a/host/session/streamverb.py
++++ b/host/session/streamverb.py
+@@ -39,7 +39,6 @@
+     ):  # (the retarget under the runner's lock too: lock order runner -> wall, as realwall._follow takes it)
+         running = isinstance(s.host.mode, Stream) and s.host.mode is wall.mode
+         if running:
+-            live.stops.check(epoch)
+             s.require_on()  # (a re-target drives too: not on a machine that left `on` or whose pose is lost; under the lock, so no settling)
+             wall.stream(target)
+             if (
