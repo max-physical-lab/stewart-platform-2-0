@@ -1,0 +1,1 @@
+{"id": "S40", "rc": 1, "secs": 13.6, "n": 98, "red": ["tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[stream, the next target]"], "again": ["tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[stream, the next target]"]}
