@@ -187,6 +187,47 @@ def test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball(steep):
     assert np.ptp(pot) > 1e-3 and np.ptp(kin + pot) < 0.05 * np.ptp(pot)
 
 
+def test_a_heavy_side_pulls_by_its_height_and_no_harder_than_its_weight_over_the_rolling_ball():
+    """h = heavy·(side·up) in the same height as the relief: a ball laid with its heavy side sideways accelerates at
+    g·heavy/(r(1+k)) toward it, and rolling on, ½m(1+k)v² + N·h stays (a force of the place would not keep it)."""
+    for seed in range(50):
+        b = replace(
+            BALLS["pingpong"],
+            name="heavy",
+            roll=0.0,
+            roll_s=0.0,
+            give=0.0,
+            relief=0.0,
+            heavy=4.4e-4,
+            relief_seed=float(seed),
+        )
+        side = rolling.constants(b)[-3:] * b.radius / b.heavy
+        if np.hypot(side[0], side[1]) > 0.9:
+            break
+    assert np.linalg.norm(side) == pytest.approx(1.0)
+    p = held(b)
+    p.place_ball((0, 0))
+    p.advance(p.t + 0.01)
+    pulled = p.ball_state()["vel"][:2] / 0.01
+    want = 9810 * b.heavy / (b.radius * (1 + b.k)) * side[:2]
+    assert pulled == pytest.approx(want, rel=0.15)
+    p = held(b)
+    p.place_ball((0, 0), 0.0, (150.0, 60.0, 0))
+    p.advance(p.t + 0.15)  # (put down without spin, it slips at first)
+    rows = []
+    for _ in range(100):
+        p.advance(p.t + 0.004)
+        up_in_ball = p.d.body("ball").xmat.reshape(3, 3)[2]
+        rows.append(
+            (
+                0.5 * (1 + b.k) * np.sum((p.ball_state()["vel"][:2] / 1e3) ** 2),
+                9.81 * b.heavy * float(side @ up_in_ball),
+            )
+        )
+    kin, pot = np.array(rows).T
+    assert np.ptp(pot) > 1e-3 and np.ptp(kin + pot) < 0.05 * np.ptp(pot)
+
+
 def test_the_reliefs_slope_is_the_balls_and_its_seed_is_another_ball():
     rng, rows = np.random.default_rng(0), []
     for seed in range(40):
