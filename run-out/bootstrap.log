@@ -1,0 +1,45 @@
+
+> bootstrap
+> sh tools/bootstrap.sh
+
+bootstrap: npm ci
+bootstrap: sp2-daemon (deploy/build-rtcore.sh)
+bootstrap: uv sync --frozen
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Checked 132 packages in 0.94ms
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+> prepare
+> git config core.hooksPath tools/hooks && git config merge.regen.driver true || true
+
+
+added 163 packages in 4s
+bootstrap: built products are not fresh here: looking on this Mac (tools/assets-pull.sh local)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+delivery.json      stale: term firmware; code changed since deploy/20261224T155459Z-f5337802e513-107-gf40b0213fdd8 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+delivery.json      stale: term firmware; code changed since deploy/20261224T155459Z-f5337802e513-107-gf40b0213fdd8 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+assets: /root/.cache/sp2-products/sets/dd6e0fba86a89dd5928f8392: warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+assets: /root/.cache/sp2-products/sets/dd6e0fba86a89dd5928f8392: ball_lag.json      stale: term balls; code changed since deploy/20261221T151801Z-8014ab5c79a1-15-g240e838a5430 (host.session.balllag; `npm run lag`)
+assets: /root/.cache/sp2-products/sets/dd6e0fba86a89dd5928f8392: delivery.json      stale: term firmware; code changed since deploy/20261225T022826Z-d313cb6746c8-4-g6392b9cd41ce (host.session.delivery; `npm run delivery`)
+assets: /root/.cache/sp2-products/sets/dd6e0fba86a89dd5928f8392: stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+assets: /root/.cache/sp2-products/sets/17a7559a05264a6bcbed14a3: warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+assets: /root/.cache/sp2-products/sets/17a7559a05264a6bcbed14a3: ball_lag.json      stale: term balls; code changed since deploy/20261221T151801Z-8014ab5c79a1-15-g240e838a5430 (host.session.balllag; `npm run lag`)
+assets: /root/.cache/sp2-products/sets/17a7559a05264a6bcbed14a3: delivery.json      stale: term firmware; code changed since deploy/20261225T014840Z-6ae57e35692b-4-ga34b57e1ac5a (host.session.delivery; `npm run delivery`)
+assets: /root/.cache/sp2-products/sets/17a7559a05264a6bcbed14a3: stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+assets: /root/.cache/sp2-products/sets/bcc0555ed9b777b3eac91a66: warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+assets: /root/.cache/sp2-products/sets/bcc0555ed9b777b3eac91a66: ball_lag.json      stale: term balls; code changed since deploy/20261221T151801Z-8014ab5c79a1-15-g240e838a5430 (host.session.balllag; `npm run lag`)
+assets: /root/.cache/sp2-products/sets/bcc0555ed9b777b3eac91a66: delivery.json      stale: term firmware; code changed since deploy/20261225T010208Z-dbe15f54a3e6-5-gf774d608f467 (host.session.delivery; `npm run delivery`)
+assets: /root/.cache/sp2-products/sets/bcc0555ed9b777b3eac91a66: stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+assets: stale here; local's copy is not fresh for this checkout (refusals above)
+bootstrap: none here: trying the newest published copy (tools/products-fetch.sh)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-made: delivery.json taken from cloud/made
+products-made: ball_lag.json taken from cloud/made
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-fetch: placed products-20261221T155425Z-5d9e253b75ffb7f7a98eb09fef7e3335005e68a6.tar.gz from the published products (fresh for this checkout)
+bootstrap: built products taken, fresh for this checkout
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-b1eb82beaff1
+bootstrap: ready. The push gate (pre-push hook) is on: commit, `sh tools/ship.sh` (merge queue). ship runs lint and the tests the branch reaches before anything is pushed.
