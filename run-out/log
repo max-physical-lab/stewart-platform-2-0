@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T03:04:05.039+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+claimed, zeros set           stopped  Hold         frozen False told   2  plate's cranks off 0.000 deg  last told off the host's 0.0000 deg
+enabled                      on       Hold         frozen False told   2  plate's cranks off 0.000 deg  last told off the host's 0.0000 deg
+home                         on       Hold         frozen False told   2  plate's cranks off 0.006 deg  last told off the host's 0.0000 deg
+Go z 15.0                    on       Hold         frozen False told   2  plate's cranks off 0.005 deg  last told off the host's 0.0000 deg
+Go z 0.0                     on       Hold         frozen False told   2  plate's cranks off 0.005 deg  last told off the host's 0.0000 deg
+balance 8 s                  on       Balance      frozen False told   8  plate's cranks off 0.162 deg  last told off the host's 0.0001 deg
+balance ended                on       Brake        frozen False told   8  plate's cranks off 0.006 deg  last told off the host's 0.0001 deg
+stopped                      stopped  Hold         frozen True  told   8  plate's cranks off 0.000 deg  last told off the host's 0.0001 deg
+enabled again, home          on       Hold         frozen False told   8  plate's cranks off 0.005 deg  last told off the host's 0.0001 deg
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+told in all 8
