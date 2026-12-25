@@ -9,10 +9,17 @@ import math
 import numpy as np
 import pytest
 
+from control.balltests import OFF_MM, program
 from control.balancer import Balancer, ControlSpec
 from control.reference import SHAPES, Infeasible, Path, asks, check, path
 from core.angle import DEG
 from core.units import G_MM
+from host.base.balljudge import judge
+from host.safety.accel import A_PLAN, V_BALANCE
+from hw.ball import BALLS
+from kin.crank import CrankIK
+from plant.ballbody import pivot
+from plant.plant import Plant
 from tests.estimates import ball_at, no_ball
 
 PIVOT = (0.0, 0.0, 60.0)
@@ -406,3 +413,60 @@ def test_the_law_is_led_by_one_way_and_following_has_no_switch():
     law = _law()
     law.set_path(of(), 0.0)
     assert law.way is law.path and not [name for name in vars(law) if name.startswith("ref")]
+
+
+@pytest.fixture(scope="module")
+def bound_law() -> Balancer:
+    """The law bound to a tennis machine's cranks, as the hub binds it (tests/test_balance_feasible.py setup)."""
+    p = Plant("tennis")
+    assert p.tilt_cap is not None
+    law = Balancer(BALLS["tennis"].k, pivot(p), p.tilt_cap)
+    law.bound(CrankIK(p.rig), p.home, A_PLAN, V_BALANCE)
+    return law
+
+
+@pytest.mark.parametrize("name", ["F6", "F7", "F12", "F14"])
+def test_a_path_within_its_rate_is_followed_as_it_is(name, bound_law):
+    """Within the bound the way led is the path itself, bit for bit (the levels past the bound are the next test's)."""
+    p = program(name, 0).path
+    assert p is not None
+    bound_law.set_path(p, 0.0)
+    assert bound_law.way is p and bound_law.path is p
+    t = np.linspace(0.0, p.duration, 241)
+    assert all(np.array_equal(a, b) for a, b in zip(bound_law.way.at(t), p.at(t), strict=True))
+    assert np.array_equal(bound_law.goal(5.0), p.at(5.0)[0])
+
+
+@pytest.mark.parametrize("name", [f"F{n}" for n in range(1, 18)])
+def test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound(name, bound_law):
+    """Every level of F, seed 0 (the levels turn about the centre: their rates do not depend on the seed): the jerk the way led asks, over the whole
+    time — grows, changes, stops, kicks and shrink included — stays within the bound at the tilt there; where the way is an average, no point of it
+    is further than the largest distance a followed path may be off the path asked."""
+    p = program(name, 0).path
+    assert p is not None and bound_law.limits is not None
+    bound_law.set_path(p, 0.0)
+    way = bound_law.way
+    assert way is not None and bound_law.path is p and np.array_equal(bound_law.goal(5.0), p.at(5.0)[0])
+    t = np.arange(0.0, p.duration + 0.001, 0.001)
+    r, _, a = way.at(t)
+    jerk = np.gradient(a, 0.001, axis=0)
+    rates = np.array([bound_law.rate_at(float(x), 0.0) for x in np.hypot(a[:, 0], a[:, 1])])
+    assert (np.hypot(jerk[:, 0], jerk[:, 1]) / rates).max() <= 1.0
+    if way is not p:
+        assert np.hypot(*(r - p.at(t)[0]).T).max() <= OFF_MM[1]
+
+
+def test_the_judge_reads_the_path_as_asked(bound_law):
+    """A ball exactly on the way led (the average) is off the path asked by just the average's distance: the judge scores the asked path, not the
+    way led, and a ball on the asked path scores nothing off it."""
+    p = program("F11", 0).path
+    assert p is not None
+    bound_law.set_path(p, 0.0)
+    way = bound_law.way
+    assert way is not None and way is not p
+    t = np.arange(0.0, p.duration + 0.05, 0.05)
+    asked = judge(program("F11", 0), [(float(x), *y) for x, y in zip(t, p.at(t)[0], strict=True)], p.duration)
+    led = judge(program("F11", 0), [(float(x), *y) for x, y in zip(t, way.at(t)[0], strict=True)], p.duration)
+    assert asked["path"]["rms_mm"] == 0.0
+    off = np.hypot(*(way.at(t)[0] - p.at(t)[0]).T)
+    assert led["path"]["rms_mm"] == pytest.approx(float(np.sqrt((off**2).mean())), abs=0.06)
