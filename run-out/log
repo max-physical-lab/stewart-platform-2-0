@@ -1,0 +1,290 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FF................F..................................................... [ 60%]
+...FFFFF..........F............................                          [100%]
+=================================== FAILURES ===================================
+___ test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes ____
+
+cold = <host.served.realsession.Session object at 0x7fc28fe4c1a0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-132/test_a_cold_machine_boots_enab0')
+
+    @pytest.mark.usefixtures("patient_emulator")
+    def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold, tmp_path):
+        s = cold
+        s.journal = jobs.Journal(tmp_path / "jobs.jsonl")  # (this session's own journal: its power rows below)
+        assert s.wait("off", 60), s.status()  # booting: the G474 finds its origins from its calibration, the drives read
+        st = s.status()
+        assert st.fault is None and np.isfinite(st.q).all() and set(st.drives) == {"off"}
+        s.clock.sleep(0.5)
+        assert s.host.lost is None and s.host.power == "off"
+        # the encoders' zero error is the emulator's (its calibration), taken out of the reads: the plate lies as it landed, level and centred
+        # (seed 0: cranks ±0.229 rad); with the store's zero (0) the host saw it 10.5 mm, 4° off and outside the motion space (11-30)
+        assert (
+            s.host.cal is not None
+            and np.allclose(s.host.cal, s.emulator.calib.zero_error)
+            and np.abs(s.host.cal).max() > 0.01
+        )
+        lay = _pose(s)
+        assert np.abs(lay[:2]).max() < 0.5 and np.abs(lay[3:5]).max() < 0.3, lay
+        _stop_with_the_drives_off(s)
+        before = _pose(s)
+        enable_at_rest(s)
+        assert s.wait("on", 30), s.status()
+        s.clock.sleep(1.0)
+        drift = np.abs(_pose(s) - before)
+        assert drift[:3].max() < 1.0 and drift[3:].max() < 0.2, (
+            drift
+        )  # held where it lay: Hold(measured) (host/session/host.py)
+        assert s.host.resynced >= 1
+        s.drive_power("stop")
+        assert s.wait("stopped", 10)
+        enable_at_rest(s)  # resume from the brake
+        assert s.wait("on", 10)
+        assert s.machine.stats["losses"] == 0
+        assert (
+            math.isfinite(s.host.sync.theta) and s.host.sync.theta != 0.0
+        )  # the G474's clock mapped (host/clock/model.py)
+        print(
+            "\nLINK-EVIDENCE tick", s.runner.jitter(), "link", s.machine.stats, "theta", s.host.sync.theta
+        )  # pytest -s: numbers for the docs
+        kinds = [e["kind"] for e in s.log.events()]
+        assert kinds.count("state") >= 4
+>       power = s.journal.recent(50)["power"]  # (#2046: the journal's rows, not the log's empty `power` kind)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'power'
+
+tests/test_real_emu.py:99: KeyError
+---------------------------- Captured stderr setup -----------------------------
+{"ts": "2026-12-25T10:23:31.057+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+----------------------------- Captured stdout call -----------------------------
+
+LINK-EVIDENCE tick {'n': 2550, 'p50_ms': 0.05000000074505806, 'p99_ms': 1.200402021408081, 'max_ms': 1.3526610136032104, 'overruns': 47} link {'sent': 740, 'dropped': 5, 'status': 2709, 'missed': 0, 'bad': 0, 'losses': 0, 'reconnects': 0, 'enables_acked': 2, 'max_gap': 0.003694236, 'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 2, 'tube_exits': 0, 'stream_expiries': 0, 'link_time_unknown': False, 'untimed_ticks': 0, 'log_errors': 0, 'raw_dropped': 0, 'ticks': 2550, 'overruns': 47, 'trips': 0, 'spacing_violations': 0, 'gyro_resid_deg': None, 'gyro_state': 'blind: window filling', 'aim_age_ms': None, 'stream_expired': False, 'jitter_p50_ms': 0.05000000074505806, 'jitter_p99_ms': 1.200402021408081, 'jitter_max_ms': 1.3526610136032104, 'telem_dropped': 0, 'tube_overflow': 0} theta 2.9100471094029814
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+_ test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash _
+
+booted = <host.served.realsession.Session object at 0x7fc25f9f9bd0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-132/test_balance_hold_then_a_lost_0')
+
+    def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash(booted, tmp_path):
+        s = booted
+        s.journal = jobs.Journal(tmp_path / "jobs.jsonl")
+        assert s.wait("stopped", 30)  # (found on at connect: the host stopped it and does not resume by itself)
+        enable_at_rest(s)  # the operator's: from the brake, holding where it stands
+        assert s.wait("on", 30)
+        from types import SimpleNamespace
+    
+        from host.session import automodes, modectx
+    
+        # a certified way home, then Balance (no ball: it levels the plate about home); built as the trial's Balance is (realmodes.start)
+        ctx = modectx.from_real(SimpleNamespace(session=s), 1.0)
+        with s.runner.lock:
+            s.require_on()
+        mode = automodes.build(ctx, "balance", s.way_home())
+        started(s.runner, mode, lambda: automodes.rebase(mode, s.runner.next))
+        with s.runner.lock:
+            assert mode.approach is not None
+            approach = mode.approach[0].T
+        s.clock.sleep(approach + 1.5)
+        with s.runner.lock:
+            home = s._twin[0].home.copy()
+        assert s.runner.failed is None, (s.runner.failed, s.log.events()[-8:])
+        held = _pose(s)
+        assert np.abs(held[:3] - home[:3]).max() < 1.0 and np.abs(held[3:5]).max() < 0.3, (
+            held,
+            home,
+            s.report(),
+            approach,
+            s.log.events("lost"),
+        )  # at home, level
+        assert s.runner.failed is None and s.status().state == "on", (
+            s.status().fault,
+            [(e["kind"], e.get("why")) for e in s.log.events()[-12:]],
+        )
+        # the uplink goes silent (SIGUSR1: the emulated G474 keeps listening): the host sees a loss and stops the drives
+        emu = s.emulator.proc
+        trace = [("held", s.clock.now(), held.round(3).tolist())]
+        for _ in range(5):  # (still: a second of Balance's own motion)
+            s.clock.sleep(0.2)
+            trace.append(("pre", s.clock.now(), _pose(s).round(3).tolist()))
+        os.kill(emu.pid, signal.SIGUSR1)
+        # not until `losses` counts it: the daemon counts first, then writes its stop (10 ms), then says the link is down
+        assert s.wait("fault", 10)
+        assert s.machine.stats["losses"] == 1
+        st = s.status()
+        assert st.state == "fault" and st.fault and "link lost" in st.fault
+        s.clock.sleep(0.05)
+        assert s.host.power == "fault"  # the host follows the encoders, no longer driving
+        seq = [
+            e["kind"] for e in s.log.events() if e["kind"] in ("lost", "stop")
+        ]  # (the first stop is the connect's: found on)
+        assert seq[seq.index("lost") :][:2] == ["lost", "stop"]
+        trace.append(("lost", s.clock.now(), _pose(s).round(3).tolist()))
+        os.kill(emu.pid, signal.SIGUSR1)  # it comes back
+        assert s.wait("stopped", 30), s.status()
+        trace.append(
+            ("stopped", s.clock.now(), _pose(s).round(3).tolist())
+        )  # braked and holding: the stop reached it; never enabled again by the host
+        assert s.status().fault is None and set(s.status().drives) == {"on"} and s.machine.stats["reconnects"] == 1
+>       power = s.journal.recent(50)["power"]  # (#2046: the journal's rows)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'power'
+
+tests/test_real_emu.py:180: KeyError
+---------------------------- Captured stderr setup -----------------------------
+{"ts": "2026-12-25T10:23:44.067+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+--------------------------- Captured stderr teardown ---------------------------
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (71 telemetry frames were dropped for it)
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (59 telemetry frames were dropped for it)
+---------------------------- Captured log teardown -----------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+___________ test_power_rows_are_listed_newest_first_beside_the_jobs ____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-132/test_power_rows_are_listed_new0')
+
+    def test_power_rows_are_listed_newest_first_beside_the_jobs(tmp_path):
+        """#2046: Enable, Release, Clear and Reboot leave a row (action, who, answer) that `job --list` shows."""
+        j = jobs.Journal(tmp_path / "jobs.jsonl")
+>       j.power("enable", BY, "ok")
+        ^^^^^^^
+E       AttributeError: 'Journal' object has no attribute 'power'
+
+tests/test_move_jobs.py:306: AttributeError
+____ test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle _____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc28fe1dd30>
+
+    def test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle(monkeypatch):
+        """#2031: the zeros just written are 11 deg off, so no look has agreed lately; the move home is refused `look_stale` and passes a second later."""
+        w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+        w.refuse_starts = [LOOK_STALE, LOOK_STALE]
+        got = w.run()
+>       assert got["ok"] and w.refused_starts == 2 and len(w.moves) == 1, got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798194237.1278925, 'why': 'move: refused for now'}
+E       assert (False)
+
+tests/test_recalibrate.py:239: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: move: refused for now
+_ test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc25ff79d30>
+
+    def test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round(monkeypatch):
+        """Not given up and looked at again at once (ROUNDS): the same round's move goes when the refusal passes."""
+        w = World(monkeypatch)
+        w.refuse_starts = [HOST_STALLED] * 3
+        got = w.run()
+>       assert got["ok"] and w.live.vision.calls == 2 and len(w.moves) == 1, got
+E       AssertionError: {'ok': False, 'code': 'not_settled', 'at': 1798194237.145505, 'why': 'no trusted look near home in 4 rounds'}
+E       assert (False)
+
+tests/test_recalibrate.py:247: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: not_settled: no trusted look near home in 4 rounds
+___________ test_the_wait_between_move_tries_ends_at_once_on_a_stop ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc28fecc130>
+
+    def test_the_wait_between_move_tries_ends_at_once_on_a_stop(monkeypatch):
+        w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+        w.refuse_starts = [LOOK_STALE] * 99
+        w.start()
+>       wait_until(lambda: w.refused_starts >= 3, 10.0, "the move to be asked again")
+
+tests/test_recalibrate.py:254: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_the_wait_between_move_tries_ends_at_once_on_a_stop.<locals>.<lambda> at 0x7fc271107ba0>
+timeout = 10.0, what = 'the move to be asked again', clock = None
+interval = 0.01
+
+    def wait_until(
+        pred: Callable[[], Any],
+        timeout: float = 5.0,
+        what: str = "the condition",
+        *,
+        clock: Any = None,
+        interval: float = POLL_S,
+    ) -> None:
+        """Return once `pred()` is truthy; raise AssertionError naming `what` if it is not within `timeout` s."""
+        if not holds_within(pred, timeout, clock=clock, interval=interval):
+>           raise AssertionError(f"{what} did not hold within {timeout:g} s")
+E           AssertionError: the move to be asked again did not hold within 10 s
+
+tests/waiting.py:88: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: move: refused for now
+_________ test_a_passing_refusal_that_outlasts_its_bound_ends_the_job __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc2711a43d0>
+
+    def test_a_passing_refusal_that_outlasts_its_bound_ends_the_job(monkeypatch):
+>       monkeypatch.setattr(recalibrate, "PASSING_S", 0.3)
+E       AttributeError: <module 'host.served.recalibrate' from '/home/user/stewart-platform-2-0/host/served/recalibrate.py'> has no attribute 'PASSING_S'
+
+tests/test_recalibrate.py:260: AttributeError
+________ test_the_settle_move_is_judged_by_its_job_record[stale-False] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc2711a6430>
+outcome = 'stale', ok = False
+
+    @pytest.mark.parametrize(("outcome", "ok"), [("stale", False), ("done", True)])
+    def test_the_settle_move_is_judged_by_its_job_record(monkeypatch, outcome, ok):
+        """#2073: the plate stands at home on the reads, but its own move's record says the reads were stale: not calibrated."""
+        w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+    
+        def start(live, page, msg):
+            go = realmove.Go(SimpleNamespace(T=1.0))
+            go.job = "boot-1"
+            w.session.host.mode, w.pose = go, HOME.copy()
+            threading.Timer(0.2, lambda: setattr(w.session.host, "mode", None)).start()
+    
+        monkeypatch.setattr(recalibrate.realmove, "start", start)
+        monkeypatch.setattr(w.live.jobs, "record", lambda job: {"status": "ended", "outcome": outcome})
+        got = w.run()
+>       assert got["ok"] is ok, got
+E       AssertionError: {'ok': True, 'code': 'done', 'at': 1798194247.4124444, 'why': 'calibrated, holding at home'}
+E       assert True is False
+
+tests/test_recalibrate.py:282: AssertionError
+___ test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc28fe1fa10>
+
+    def test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal(monkeypatch):
+        """#2045: a new hub (a new journal over the same file) still says the failure, until a later calibration succeeds."""
+        w = World(monkeypatch, looks=(turns,))
+        assert w.run()["code"] == "not_settled"
+        assert w.live.jobs.close("restart") is None  # (the rows on disk, as a clean end leaves them)
+        w.live.jobs = jobs.Journal(w.live.jobs.path)
+        said = recalibrate.Recalibrate(w.live).view()["result"]
+>       assert said["code"] == "not_settled" and said["why"] == w.job.result["why"] and said["at"] == w.job.result["at"]
+               ^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not subscriptable
+
+tests/test_recalibrate.py:350: TypeError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: not_settled: no trusted look near home in 4 rounds
+=========================== short test summary info ============================
+FAILED tests/test_real_emu.py::test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes
+FAILED tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash
+FAILED tests/test_move_jobs.py::test_power_rows_are_listed_newest_first_beside_the_jobs
+FAILED tests/test_recalibrate.py::test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle
+FAILED tests/test_recalibrate.py::test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round
+FAILED tests/test_recalibrate.py::test_the_wait_between_move_tries_ends_at_once_on_a_stop
+FAILED tests/test_recalibrate.py::test_a_passing_refusal_that_outlasts_its_bound_ends_the_job
+FAILED tests/test_recalibrate.py::test_the_settle_move_is_judged_by_its_job_record[stale-False]
+FAILED tests/test_recalibrate.py::test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal
+9 failed, 110 passed, 2 deselected in 127.76s (0:02:07)
