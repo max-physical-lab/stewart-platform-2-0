@@ -514,7 +514,8 @@ def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, mo
             cam.looks = [turns, at_pose]
             if hung:
                 live.session.drive_power("release")
-                await until(lambda: live.session.status().state == "off", 60)
+                # (`off` is said 10 ms before the drives are switched off, and an Enable in between leaves them on: no one_phase then)
+                await until(lambda: set(live.session.status().drives) == {"off"}, 60)
                 emulator = live.session.emulator
                 assert emulator is not None
                 emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
