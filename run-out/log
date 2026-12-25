@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+g  any range accepted  |  unit  rc  101  |  test imu_range::tests::an_answer_with_another_full_scale_is_asked_again ... FAILED
+g  any range accepted  |  e2e  rc  0  |
+g  any range accepted  |  alarm  rc  0  |
+g  any range accepted  |  update  rc  0  |
+CAUGHT by g any range accepted ['unit']
