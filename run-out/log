@@ -1,0 +1,290 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bringing up nodes...
+bringing up nodes...
+
+..................                                                       [100%]
+==================================== PASSES ====================================
+__________________________ test_explore[power.reboot] __________________________
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== power.reboot 0.01 s; acts ['power reboot'] sites 8
+   said []
+   words ['q_ref', 'set_cal_zero', 'hold', 'powerreboot', 'hold']
+   result None None None
+    session/powerverb.py:277 < session/powerverb.py:256 < served/realcmd.py:222 < served/realcmd.py:424
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:407 < session/powerverb.py:281
+    rtclient/machine.py:405 < rtclient/machine.py:519 < safety/powerview.py:65 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:427 < safety/powerview.py:77 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < safety/powerview.py:84 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < rtclient/machine.py:670 < served/realsession.py:422
+    rtclient/machine.py:580 < rtclient/machine.py:673 < served/realsession.py:422 < session/powerverb.py:283
+    served/reallive.py:651 < session/powerverb.py:210 < session/powerverb.py:263 < served/realcmd.py:222
+__________________________ test_explore[power.enable] __________________________
+[gw1] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== power.enable 0.011 s; acts ['power enable'] sites 7
+   said []
+   words ['q_ref', 'set_cal_zero', 'hold', 'powerenable']
+   result None None None
+    session/powerverb.py:277 < session/powerverb.py:256 < served/realcmd.py:222 < served/realcmd.py:424
+    rtclient/machine.py:405 < rtclient/machine.py:519 < safety/powerview.py:65 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:427 < safety/powerview.py:77 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < safety/powerview.py:84 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:427 < rtclient/machine.py:660 < served/realsession.py:422
+    rtclient/machine.py:405 < rtclient/machine.py:420 < rtclient/machine.py:670 < served/realsession.py:422
+    rtclient/machine.py:580 < rtclient/machine.py:673 < served/realsession.py:422 < session/powerverb.py:283
+__________________________ test_explore[power.motor] ___________________________
+[gw3] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== power.motor 0.009 s; acts ['power motor on'] sites 3
+   said [{'type': 'power', 'action': 'motor', 'to': 1, 'id': None, 'ok': True, 'data': {'on': True, 'ms': 1, 'dwell_ms': 0}}]
+   words ['q_ref', 'set_cal_zero', 'hold', 'mpwr', 'mpwr']
+   result None None None
+    session/powerverb.py:226 < session/powerverb.py:244 < served/realcmd.py:222 < served/realcmd.py:424
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:365 < session/powerverb.py:124
+    rtclient/machine.py:580 < rtclient/machine.py:826 < rtclient/machine.py:858 < session/powerverb.py:231
+__________________________ test_explore[power.inject] __________________________
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== power.inject 0.009 s; acts ['power inject'] sites 7
+   said []
+   words ['q_ref', 'set_cal_zero', 'hold', 'powerinject', 'hold']
+   result None None None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < safety/powerview.py:65 < served/realsession.py:408
+    safety/powerview.py:68 < served/realsession.py:408 < served/realsession.py:386 < session/powerverb.py:260
+    rtclient/machine.py:405 < rtclient/machine.py:427 < safety/powerview.py:77 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < safety/powerview.py:84 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < rtclient/machine.py:670 < served/realsession.py:422
+    rtclient/machine.py:580 < rtclient/machine.py:673 < served/realsession.py:422 < served/realsession.py:387
+    served/reallive.py:651 < session/powerverb.py:210 < session/powerverb.py:263 < served/realcmd.py:222
+__________________________ test_explore[power.clear] ___________________________
+[gw1] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== power.clear 0.009 s; acts ['power clear'] sites 7
+   said []
+   words ['q_ref', 'set_cal_zero', 'hold', 'powerclear', 'hold']
+   result None None None
+    session/powerverb.py:277 < session/powerverb.py:256 < served/realcmd.py:222 < served/realcmd.py:424
+    rtclient/machine.py:405 < rtclient/machine.py:519 < safety/powerview.py:65 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:427 < safety/powerview.py:77 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < safety/powerview.py:84 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < rtclient/machine.py:670 < served/realsession.py:422
+    rtclient/machine.py:580 < rtclient/machine.py:673 < served/realsession.py:422 < session/powerverb.py:283
+    served/reallive.py:651 < session/powerverb.py:210 < session/powerverb.py:263 < served/realcmd.py:222
+______________________________ test_explore[park] ______________________________
+[gw2] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== park 0.025 s; acts [] sites 2
+   said [{'type': 'refused', 'to': 1, 're': 'park', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'power.park'}]
+   words ['q_ref', 'set_cal_zero', 'hold']
+   result None None None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:533 < served/realmove.py:156
+    served/realsession.py:518 < served/realsession.py:542 < served/realmove.py:156 < served/realpark.py:20
+______________________________ test_explore[move] ______________________________
+[gw3] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== move 0.023 s; acts [] sites 2
+   said [{'type': 'refused', 'to': 1, 're': 'move', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'move.go'}]
+   words ['q_ref', 'set_cal_zero', 'hold']
+   result None None None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:533 < served/realmove.py:156
+    served/realsession.py:518 < served/realsession.py:542 < served/realmove.py:156 < served/realcmd.py:278
+_____________________________ test_explore[stream] _____________________________
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== stream 0.023 s; acts [] sites 3
+   said [{'type': 'refused', 'to': 1, 're': 'stream', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'target.sliders'}]
+   words ['q_ref', 'set_cal_zero', 'hold']
+   result None None None
+    session/streamverb.py:38 < served/realcmd.py:392 < served/realcmd.py:424 < served/reallive.py:520
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:533 < session/streamverb.py:52
+    served/realsession.py:518 < served/realsession.py:542 < session/streamverb.py:52 < served/realcmd.py:392
+______________________________ test_explore[mode] ______________________________
+[gw2] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== mode 0.025 s; acts [] sites 2
+   said [{'type': 'refused', 'to': 1, 're': 'mode', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'bar.modes'}]
+   words ['q_ref', 'set_cal_zero', 'hold']
+   result None None None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:533 < served/realmodes.py:194
+    served/realsession.py:518 < served/realsession.py:542 < served/realmodes.py:194 < served/realcmd.py:101
+______________________ test_explore[calrun.vision.check] _______________________
+[gw3] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== calrun.vision.check 0.017 s; acts [] sites 1
+   said [{'type': 'calrun', 'action': 'vision.check', 'to': 1, 'id': None, 'ok': True, 'data': {'live': False, 'busy': True, 'last': None, 'rows': [], 'trust_px': 2.0, 'limit_deg': 0.6, 'progress': None, 'result': None, 'check': None, 'follow': {'on': False, 'counts': {'rows': 0, 'used': 0, 'estimates': 0, 'applied': 0, 'voided': 0}, 'events': [], 'n': 6, 'floor_deg': 0.1}, 'slip': None, 'tau': {'s': 0.02, 'sd_s': None}, 'stream': {'error': None, 'counts': {}}}}]
+   words ['q_ref', 'set_cal_zero', 'hold']
+   result None {'at': 1798174683.7566552, 'ok': True, 'msg': 'no zeros to check'} None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/calhandlers.py:99 < served/realcmd.py:424
+_____________________________ test_explore[script] _____________________________
+[gw1] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== script 0.04 s; acts [] sites 2
+   said [{'type': 'refused', 'to': 1, 're': 'script', 'message': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)', 'code': 'setpoint_moved', 'widget': 'script.run'}]
+   words ['q_ref', 'set_cal_zero', 'hold']
+   result None None None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:533 < served/realscripts.py:116
+    served/realsession.py:518 < served/realsession.py:542 < served/realscripts.py:116 < served/realcmd.py:325
+______________________ test_explore[calrun.vision.apply] _______________________
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== calrun.vision.apply 0.019 s; acts ['a write'] sites 15
+   said [{'type': 'calrun', 'action': 'vision.apply', 'to': 1, 'id': None, 'ok': True, 'data': {'live': False, 'busy': True, 'last': None, 'rows': [], 'trust_px': 2.0, 'limit_deg': 0.6, 'progress': None, 'result': None, 'check': None, 'follow': {'on': False, 'counts': {'rows': 0, 'used': 0, 'estimates': 0, 'applied': 0, 'voided': 0}, 'events': [], 'n': 6, 'floor_deg': 0.1}, 'slip': None, 'tau': {'s': 0.02, 'sd_s': None}, 'stream': {'error': None, 'counts': {}}}}]
+   words ['q_ref', 'set_cal_zero', 'hold', 'origin', 'q_ref', 'set_cal_zero']
+   result {'at': 1798174683.7655983, 'ok': True, 'legs': [0, 1, 2, 3, 4, 5], 'residual_deg': [0.1, 0.1, 0.1, 0.1, 0.1, 0.1], 'by': 'board', 'near': True, 'trusted': True, 'rev': 3, 'turns': {0: -1, 1: 0, 2: 0, 3: -1, 4: 0, 5: 0}, 'msg': 're-zeroed all six legs from the camera (rev 3, turns {0: -1, 1: 0, 2: 0, 3: -1, 4: 0, 5: 0}, judged on the board); zeros trusted'} {'at': 1798174683.7734265, 'ok': True, 'msg': 're-zeroed all six legs from the camera (rev 3, turns {0: -1, 1: 0, 2: 0, 3: -1, 4: 0, 5: 0}, judged on the board); zeros trusted'} None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/calhandlers.py:116 < served/realcmd.py:424
+    rtclient/machine.py:405 < rtclient/machine.py:519 < camera/visionzero.py:61 < camera/visionzero.py:54
+    calrun/trusted.py:17 < camera/visionzero.py:86 < camera/visionzero.py:121 < camera/visionzero.py:55
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/trusted.py:17 < camera/visionzero.py:86
+    calrun/trusted.py:17 < camera/visionzero.py:88 < camera/visionzero.py:121 < camera/visionzero.py:55
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/trusted.py:17 < camera/visionzero.py:88
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/calwrites.py:110 < camera/visionzero.py:132
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/rezero.py:319 < calrun/rezero.py:394
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/rezero.py:99 < calrun/rezero.py:399
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/rezero.py:103 < calrun/rezero.py:399
+    rtclient/machine.py:580 < rtclient/machine.py:744 < calrun/rezero.py:533 < calrun/rezero.py:409
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/rezero.py:540 < calrun/rezero.py:409
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/rezero.py:123 < calrun/rezero.py:541
+    served/stopadmission.py:213 < calrun/rezero.py:621 < calrun/rezero.py:545 < calrun/rezero.py:409
+    rtclient/machine.py:580 < rtclient/machine.py:725 < rtclient/machine.py:706 < served/realsession.py:167
+_________________________ test_explore[calrun.current] _________________________
+[gw3] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== calrun.current 0.012 s; acts ['a write'] sites 5
+   said [{'type': 'calrun', 'action': 'current', 'to': 1, 'id': None, 'ok': True, 'data': 'current [900, 900, 900, 900, 900, 900] mA: sent to the off G474; Enable boots the drives with it'}]
+   words ['q_ref', 'set_cal_zero', 'hold', 'config', 'q_ref']
+   result None None None
+    calrun/calcurrent.py:119 < calrun/calcurrent.py:41 < calrun/calhandlers.py:87 < served/realcmd.py:424
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/calcurrent.py:48 < calrun/calcurrent.py:120
+    served/stopadmission.py:213 < calrun/calcurrent.py:149 < calrun/calcurrent.py:41 < calrun/calhandlers.py:87
+    rtclient/machine.py:580 < rtclient/machine.py:761 < calrun/calcurrent.py:60 < calrun/calcurrent.py:142
+    rtclient/machine.py:580 < rtclient/machine.py:725 < rtclient/machine.py:706 < rtclient/machine.py:770
+______________________ test_explore[calrun.vision.follow] ______________________
+[gw1] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== calrun.vision.follow 0.012 s; acts ['Follow'] sites 0
+   said [{'type': 'calrun', 'action': 'vision.follow', 'to': 1, 'id': None, 'ok': True, 'data': {'live': True, 'busy': False, 'last': None, 'rows': [], 'trust_px': 2.0, 'limit_deg': 0.6, 'progress': None, 'result': None, 'check': None, 'follow': {'on': True, 'counts': {'rows': 0, 'used': 0, 'estimates': 0, 'applied': 0, 'voided': 0}, 'events': [], 'n': 6, 'floor_deg': 0.1}, 'slip': None, 'tau': {'s': 0.02, 'sd_s': None}, 'stream': {'error': None, 'counts': {}}}}]
+   words ['q_ref', 'set_cal_zero', 'hold']
+   result None None None
+______________________ test_explore[calrun.current trial] ______________________
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== calrun.current trial 0.008 s; acts ['a write'] sites 5
+   said [{'type': 'calrun', 'action': 'current', 'to': 1, 'id': None, 'ok': True, 'data': 'current [900, 900, 900, 900, 900, 900] mA on trial (not written): Enable boots the drives with it'}]
+   words ['q_ref', 'set_cal_zero', 'hold', 'config', 'q_ref']
+   result None None None
+    calrun/calcurrent.py:66 < calrun/calcurrent.py:39 < calrun/calhandlers.py:87 < served/realcmd.py:424
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/calcurrent.py:48 < calrun/calcurrent.py:67
+    served/stopadmission.py:213 < calrun/calcurrent.py:80 < calrun/calcurrent.py:39 < calrun/calhandlers.py:87
+    rtclient/machine.py:580 < rtclient/machine.py:761 < calrun/calcurrent.py:60 < calrun/calcurrent.py:72
+    rtclient/machine.py:580 < rtclient/machine.py:725 < rtclient/machine.py:706 < rtclient/machine.py:770
+______________________ test_explore[calrun.record homing] ______________________
+[gw3] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== calrun.record homing 0.007 s; acts [] sites 5
+   said [{'type': 'refused', 'to': 1, 're': 'calrun', 'message': "AttributeError: 'types.SimpleNamespace' object has no attribute 'tau'", 'action': 'record'}]
+   words ['q_ref', 'set_cal_zero', 'hold']
+   result None None None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:365 < calrun/calhoming.py:18
+    served/realrecord.py:85 < calrun/calhoming.py:24 < calrun/calrecord.py:311 < calrun/calrecord.py:124
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:365 < served/realrecord.py:91
+    rtclient/machine.py:405 < rtclient/machine.py:447 < served/realrecord.py:277 < served/realrecord.py:95
+    rtclient/machine.py:405 < rtclient/machine.py:447 < served/realrecord.py:128 < served/realrecord.py:284
+_______________________ test_explore[calrun.recalibrate] _______________________
+[gw2] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== calrun.recalibrate 0.081 s; acts ['power enable', 'a write'] sites 33
+   said [{'type': 'calrun', 'action': 'recalibrate', 'to': 1, 'id': None, 'ok': True, 'data': {'running': True, 'step': 'look', 'result': None}}]
+   words ['q_ref', 'set_cal_zero', 'hold', 'origin', 'q_ref', 'set_cal_zero', 'powerenable']
+   result {'at': 1798174683.7748315, 'ok': True, 'legs': [0, 1, 2, 3, 4, 5], 'residual_deg': [0.1, 0.1, 0.1, 0.1, 0.1, 0.1], 'by': 'board', 'near': True, 'trusted': True, 'rev': 3, 'turns': {0: -1, 1: 0, 2: 0, 3: -1, 4: 0, 5: 0}, 'msg': 're-zeroed all six legs from the camera (rev 3, turns {0: -1, 1: 0, 2: 0, 3: -1, 4: 0, 5: 0}, judged on the board); zeros trusted'} {'at': 1798174683.786623, 'ok': True, 'msg': 're-zeroed all six legs from the camera (rev 3, turns {0: -1, 1: 0, 2: 0, 3: -1, 4: 0, 5: 0}, judged on the board); zeros trusted'} {'ok': False, 'code': 'failed', 'at': 1798174683.8376925, 'why': 'the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)'}
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/recalibrate.py:217 < served/recalibrate.py:181
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/recalibrate.py:291 < served/recalibrate.py:362
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/recalibrate.py:220 < served/recalibrate.py:181
+    rtclient/machine.py:405 < rtclient/machine.py:427 < served/recalibrate.py:234 < served/recalibrate.py:228
+    rtclient/machine.py:405 < rtclient/machine.py:519 < camera/visionzero.py:61 < camera/visionzero.py:54
+    calrun/trusted.py:17 < camera/visionzero.py:86 < camera/visionzero.py:121 < camera/visionzero.py:55
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/trusted.py:17 < camera/visionzero.py:86
+    calrun/trusted.py:17 < camera/visionzero.py:88 < camera/visionzero.py:121 < camera/visionzero.py:55
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/trusted.py:17 < camera/visionzero.py:88
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/calwrites.py:110 < camera/visionzero.py:132
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/rezero.py:319 < calrun/rezero.py:394
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/rezero.py:99 < calrun/rezero.py:399
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/rezero.py:103 < calrun/rezero.py:399
+    rtclient/machine.py:580 < rtclient/machine.py:744 < calrun/rezero.py:533 < calrun/rezero.py:409
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/rezero.py:540 < calrun/rezero.py:409
+    rtclient/machine.py:405 < rtclient/machine.py:519 < calrun/rezero.py:123 < calrun/rezero.py:541
+    served/stopadmission.py:213 < calrun/rezero.py:621 < calrun/rezero.py:545 < calrun/rezero.py:409
+    rtclient/machine.py:580 < rtclient/machine.py:725 < rtclient/machine.py:706 < served/realsession.py:167
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/recalibrate.py:301 < served/recalibrate.py:171
+    session/powerverb.py:277 < served/recalibrate.py:317 < served/recalibrate.py:303 < served/recalibrate.py:171
+    rtclient/machine.py:405 < rtclient/machine.py:519 < safety/powerview.py:65 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:427 < safety/powerview.py:77 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < safety/powerview.py:84 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:427 < rtclient/machine.py:660 < served/realsession.py:422
+    rtclient/machine.py:405 < rtclient/machine.py:420 < rtclient/machine.py:670 < served/realsession.py:422
+    rtclient/machine.py:580 < rtclient/machine.py:673 < served/realsession.py:422 < session/powerverb.py:283
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/recalibrate.py:291 < served/recalibrate.py:362
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:533 < served/recalibrate.py:308
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:372 < served/realsession.py:496
+    served/realsession.py:503 < served/realsession.py:536 < served/recalibrate.py:308 < served/recalibrate.py:171
+    served/recalibrate.py:334 < served/recalibrate.py:172 < served/recalibrate.py:131 < base/threadguard.py:19
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:533 < served/realmove.py:156
+    served/realsession.py:518 < served/realsession.py:542 < served/realmove.py:156 < served/recalibrate.py:329
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: the setpoint was not seen at rest in the 2 s this start waited for it: ask again once it rests (a start is certified from there)
+________________________ test_explore[calrun.record h5] ________________________
+[gw2] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+----------------------------- Captured stdout call -----------------------------
+
+== calrun.record h5 0.008 s; acts ['power enable'] sites 11
+   said [{'type': 'refused', 'to': 1, 're': 'calrun', 'message': 'h5: the plate is not at home: put it on home first (a way home is not on the hub yet)', 'action': 'record'}]
+   words ['q_ref', 'set_cal_zero', 'hold', 'powerenable']
+   result None None None
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:365 < calrun/calrecord.py:171
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:365 < calrun/calrecord.py:175
+    session/powerverb.py:277 < calrun/calrecord.py:176 < calrun/calrecord.py:304 < calrun/calrecord.py:124
+    rtclient/machine.py:405 < rtclient/machine.py:519 < safety/powerview.py:65 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:427 < safety/powerview.py:77 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:420 < safety/powerview.py:84 < served/realsession.py:408
+    rtclient/machine.py:405 < rtclient/machine.py:427 < rtclient/machine.py:660 < served/realsession.py:422
+    rtclient/machine.py:405 < rtclient/machine.py:420 < rtclient/machine.py:670 < served/realsession.py:422
+    rtclient/machine.py:580 < rtclient/machine.py:673 < served/realsession.py:422 < session/powerverb.py:283
+    rtclient/machine.py:405 < rtclient/machine.py:519 < served/realsession.py:372 < calrun/calrecord.py:177
+    calrun/calrecord.py:143 < calrun/calrecord.py:179 < calrun/calrecord.py:304 < calrun/calrecord.py:124
+=========================== short test summary info ============================
+PASSED tests/test_stop_rule.py::test_explore[power.reboot]
+PASSED tests/test_stop_rule.py::test_explore[power.enable]
+PASSED tests/test_stop_rule.py::test_explore[power.motor]
+PASSED tests/test_stop_rule.py::test_explore[power.inject]
+PASSED tests/test_stop_rule.py::test_explore[power.clear]
+PASSED tests/test_stop_rule.py::test_explore[park]
+PASSED tests/test_stop_rule.py::test_explore[move]
+PASSED tests/test_stop_rule.py::test_explore[stream]
+PASSED tests/test_stop_rule.py::test_explore[mode]
+PASSED tests/test_stop_rule.py::test_explore[calrun.vision.check]
+PASSED tests/test_stop_rule.py::test_explore[script]
+PASSED tests/test_stop_rule.py::test_explore[calrun.vision.apply]
+PASSED tests/test_stop_rule.py::test_explore[calrun.current]
+PASSED tests/test_stop_rule.py::test_explore[calrun.vision.follow]
+PASSED tests/test_stop_rule.py::test_explore[calrun.current trial]
+PASSED tests/test_stop_rule.py::test_explore[calrun.record homing]
+PASSED tests/test_stop_rule.py::test_explore[calrun.recalibrate]
+PASSED tests/test_stop_rule.py::test_explore[calrun.record h5]
+18 passed in 2.09s
