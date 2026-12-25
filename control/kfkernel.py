@@ -164,6 +164,16 @@ def told(x, P, i, z, R):
 
 
 @numba.njit(cache=True)
+def told_now(x, P, i, z, R):
+    K = P[:, i] / (P[i, i] + R)
+    keep, was = P[8:10, 8:10].copy(), x[8:10].copy()
+    x += K * (z - x[i])
+    P -= np.outer(K, P[i].copy())
+    P[8:10, 8:10] = keep
+    x[8:10] = was
+
+
+@numba.njit(cache=True)
 def told_alone(x, P, i, z, R):
     """x[i] alone learns from the reading: the others stay as they are, no surer than they were (Schmidt's filter)."""
     keep, was = R / (P[i, i] + R), P[i, i]
@@ -208,14 +218,15 @@ def begin(x, P, m, Z, t, z0, z1, blur, level, s):
         P[10 + 2 * i, 10 + 2 * i] = uneven2 / (s.uneven_mm * s.uneven_mm)
     P[8, 8], P[9, 9], P[11, 11] = s.drag_sd * s.drag_sd, s.gain_sd * s.gain_sd, P[10, 10] / 2
     m[LIES], m[COUNT], m[MISS], m[ODD] = 0.0, 0.0, 1.0, 0.0
-    _keep(m, Z, t, z0, z1)
+    _keep(m, Z, t, z0, z1, x)
 
 
 @numba.njit(cache=True)
-def _keep(m, Z, t, z0, z1):
+def _keep(m, Z, t, z0, z1, x):
     """The frame put with the last ones."""
     j = int(m[COUNT]) % FRAMES
     Z[j, 0], Z[j, 1], Z[j, 2] = t, z0, z1
+    Z[j, 3:7] = x[6:10]
     m[COUNT] += 1
 
 
@@ -301,9 +312,9 @@ def _odd(x, P, m, Z, t, z0, z1, R, s):
         vx, vy, w = (z0 - a[1]) / span, (z1 - a[2]) / span, (b[0] - a[0]) / span
         dx, dy = b[1] - (1 - w) * a[1] - w * z0, b[2] - (1 - w) * a[2] - w * z1
         if dx * dx + dy * dy <= ODD_SD * ODD_SD * R * (1 + w * w + (1 - w) * (1 - w)):
-            _keep(m, Z, a[0], a[1], a[2])
-            _keep(m, Z, b[0], b[1], b[2])
-            _keep(m, Z, t, z0, z1)
+            _keep(m, Z, a[0], a[1], a[2], x)
+            _keep(m, Z, b[0], b[1], b[2], x)
+            _keep(m, Z, t, z0, z1, x)
             shows = 2 * R / (span * span)
             w = s.v0 * s.v0 / (s.v0 * s.v0 + shows)
             _rolls(x, P, m, (z0, z1, x[2] + w * (vx - x[2]), x[3] + w * (vy - x[3]), 0.0, 4), R, math.sqrt(w * shows))
@@ -339,6 +350,18 @@ def _stands(x, P, m, Z, t):
 
 
 @numba.njit(cache=True)
+def _before(x, m, Z, t):
+    """The level, drag and gain of the ball are again what they were at t (or the oldest frame kept): what it did since was not the plate's doing."""
+    n = int(m[COUNT])
+    for j in range(max(0, n - FRAMES), n):
+        if Z[j % FRAMES, 0] >= t:
+            x[6:10] = Z[j % FRAMES, 3:7]
+            break
+    for j in range(FRAMES):
+        Z[j, 3:7] = x[6:10]
+
+
+@numba.njit(cache=True)
 def _bounded(x, s):
     """x, its level no more than a base leans, and its pull no farther from the level than any place's is: a hand that carries the ball reads as both."""
     lean = math.sqrt(x[6] * x[6] + x[7] * x[7])
@@ -346,7 +369,7 @@ def _bounded(x, s):
         x[6], x[7] = x[6] * s.level0 / lean, x[7] * s.level0 / lean
     ex, ey, most = x[4] - x[6], x[5] - x[7], PULL_SD * s.uneven
     far = math.sqrt(ex * ex + ey * ey)
-    if far > most:
+    if False:
         x[4], x[5] = x[6] + ex * most / far, x[7] + ey * most / far
 
 
@@ -357,14 +380,25 @@ def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
     _noise(m, Z, t, z0, z1, s)  # (of an odd one too: where most are odd, the camera has got worse)
     if _odd(x, P, m, Z, t, z0, z1, R, s):
         return
-    _keep(m, Z, t, z0, z1)
+    _keep(m, Z, t, z0, z1, x)
     if m[LIES] > 0:
         _lay(x, P, m, Z, t, z0, z1, blur, a0, a1, R, s)
         return
-    told(x, P, 0, z0, R)
-    told(x, P, 1, z1, R)
+    if x[2] * x[2] + x[3] * x[3] < 625.0:
+        told_now(x, P, 0, z0, R)
+        told_now(x, P, 1, z1, R)
+    else:
+        told(x, P, 0, z0, R)
+        told(x, P, 1, z1, R)
     x[8] = min(max(x[8], 0.0), DRAG_MAX)
     x[9] = min(max(x[9], -GAIN_MAX), GAIN_MAX)
+    was = Z[max(0, int(m[COUNT]) - FRAMES) % FRAMES]
+    n = math.sqrt(x[2] * x[2] + x[3] * x[3] + SLOW * SLOW)
+    ex = x[4] - was[3] + (x[9] - was[6]) * a0 - (x[8] - was[5]) * x[2] / n
+    ey = x[5] - was[4] + (x[9] - was[6]) * a1 - (x[8] - was[5]) * x[3] / n
+    if ex * ex + ey * ey > (PULL_SD * s.uneven) ** 2:
+        _before(x, m, Z, -1.0)
+        x[4], x[5] = x[6], x[7]
     _bounded(x, s)
     if x[2] * x[2] + x[3] * x[3] >= STOPS_V * STOPS_V:
         return
@@ -372,6 +406,7 @@ def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
     if yes:
         m[LIES], m[AT], m[AT + 1], m[SINCE] = 1.0, px, py, t
         x[0], x[1], x[2], x[3] = px, py, 0.0, 0.0
+        _before(x, m, Z, t - STILL_S)
         zx, zy, most = -(1 + x[9]) * a0, -(1 + x[9]) * a1, PULL_SD * s.uneven
         if (zx - x[6]) ** 2 + (zy - x[7]) ** 2 > most * most:  # (held by something else, it says nothing)
             x[4], x[5] = x[6], x[7]
