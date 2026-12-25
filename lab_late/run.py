@@ -12,12 +12,14 @@ import evals.agentbench.hub as H
 from evals.servedbalance import free_port, told
 from host.base.rigdata import PARK_POSE
 from host.served.runbundle import tape_file
+from host.safety.accel import guard_readings
 from host.tapes.runlog import RunLog
 
 SCALE = 0.5
 KINDS = {
     "ontime": {},
     "late": {"LATE_MED": "16", "LATE_P95": "63", "LATE_MAX": "124"},
+    "nobrake": {"LATE_MED": "16", "LATE_P95": "63", "LATE_MAX": "124", "LATE_TTL": "0.5"},
     "mild": {"LATE_MED": "14", "LATE_P95": "30", "LATE_MAX": "45"},
 }
 
@@ -56,7 +58,21 @@ def read(file):
         z = sosfiltfilt(lpf, np.interp(t, u, np.degrees(r[k])))
         acc.append(np.gradient(np.gradient(z, t), t))
     a = np.abs(np.array(acc)).max(0)
+    g = np.arange(t[0], t[-1], 0.00125)
+    u = np.column_stack([np.interp(g, t, q[:, i]) for i in range(6)])
+    v10, a10 = np.zeros_like(u), np.zeros_like(u)
+    v10[4:-4] = (u[8:] - u[:-8]) / 0.01
+    a10[4:-4] = (v10[8:] - v10[:-8]) / 0.01
+    w10 = np.abs(a10).max(1)[g > g[-1] - 24.0]
+    tt = t[np.r_[True, np.diff(t) > 2e-4]]
+    guard = np.abs(guard_readings(tt, run.sent[np.r_[True, np.diff(t) > 2e-4]])[1])
+    gaps = age[:-1][(np.diff(age) < -1) & s[1:]]
     out = {
+        "gaps": [int(((gaps > lo) & (gaps <= hi)).sum()) for lo, hi in ((0, 20), (20, 50), (50, 1e9))],
+        "a10_rms": float(np.sqrt((w10**2).mean())),
+        "a10_p99": float(np.percentile(w10, 99)),
+        "a10_max": float(w10.max()),
+        "guard_max": float(guard[-int(24 / np.median(np.diff(tt))) :].max()),
         "age_med": float(np.nanmedian(age[s])),
         "age_p95": float(np.nanpercentile(age[s], 95)),
         "age_max": float(np.nanmax(age[s])),
