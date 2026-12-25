@@ -1,0 +1,304 @@
+
+> bootstrap
+> sh tools/bootstrap.sh
+
+bootstrap: git fetch --unshallow (this clone has only the newest commits)
+bootstrap: npm ci
+bootstrap: sp2-daemon (deploy/build-rtcore.sh)
+bootstrap: uv sync --frozen
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Using CPython 3.13.18 interpreter at: /usr/local/bin/python3.13
+Creating virtual environment at: .venv
+   Updating https://github.com/max-physical-lab/hw-console (9e5a59a4c1ad41b6eef34fa5245dfef7378bb729)
+Downloading scipy (33.7MiB)
+Downloading nodejs-wheel-binaries (58.3MiB)
+Downloading opencv-python-headless (58.4MiB)
+Downloading pygments (1.2MiB)
+Downloading matplotlib (9.4MiB)
+Downloading pillow (6.8MiB)
+Downloading jedi (4.7MiB)
+Downloading sympy (6.0MiB)
+Downloading zstandard (5.3MiB)
+Downloading ezdxf (5.9MiB)
+Downloading eigenpy (5.8MiB)
+Downloading aiohttp (1.8MiB)
+Downloading kiwisolver (1.4MiB)
+Downloading grimp (2.2MiB)
+Downloading cmeel-zlib (1.0MiB)
+Downloading networkx (2.0MiB)
+Downloading pyopengl (3.0MiB)
+Downloading cmeel-qhull (3.1MiB)
+Downloading cmeel-octomap (1.1MiB)
+Downloading ruckig (1.0MiB)
+Downloading cmeel-boost (34.5MiB)
+Downloading threejs-materials (85.6MiB)
+Downloading llvmlite (56.9MiB)
+Downloading mujoco (25.4MiB)
+Downloading cadquery-ocp-novtk (63.7MiB)
+Downloading fonttools (5.1MiB)
+Downloading basedpyright (11.0MiB)
+Downloading numpy (15.9MiB)
+Downloading ruff (9.9MiB)
+Downloading scikit-learn (8.7MiB)
+Downloading cmeel-assimp (14.2MiB)
+Downloading numba (3.7MiB)
+Downloading lz4 (1.3MiB)
+Downloading cadquery-ocp-stubs (2.5MiB)
+Downloading coal (2.1MiB)
+Downloading coacd (2.5MiB)
+Downloading lib3mf (1.5MiB)
+Downloading manifold3d (1.3MiB)
+Downloading libcoal (2.2MiB)
+ Downloaded ruckig
+ Downloaded cmeel-octomap
+    Updated https://github.com/max-physical-lab/hw-console (9e5a59a4c1ad41b6eef34fa5245dfef7378bb729)
+   Building hwc @ git+https://github.com/max-physical-lab/hw-console@9e5a59a4c1ad41b6eef34fa5245dfef7378bb729
+ Downloaded pygments
+ Downloaded opencv-python-headless
+ Downloaded threejs-materials
+ Downloaded cadquery-ocp-novtk
+ Downloaded llvmlite
+ Downloaded scipy
+ Downloaded mujoco
+ Downloaded numpy
+ Downloaded cmeel-assimp
+ Downloaded ruff
+ Downloaded nodejs-wheel-binaries
+ Downloaded matplotlib
+ Downloaded pillow
+ Downloaded scikit-learn
+ Downloaded basedpyright
+ Downloaded ezdxf
+ Downloaded zstandard
+ Downloaded eigenpy
+ Downloaded fonttools
+ Downloaded sympy
+ Downloaded cmeel-qhull
+ Downloaded numba
+ Downloaded cadquery-ocp-stubs
+ Downloaded coacd
+ Downloaded grimp
+ Downloaded libcoal
+ Downloaded coal
+ Downloaded pyopengl
+ Downloaded aiohttp
+ Downloaded lib3mf
+ Downloaded kiwisolver
+ Downloaded lz4
+ Downloaded manifold3d
+ Downloaded cmeel-zlib
+ Downloaded networkx
+   Building cobs==1.2.3
+ Downloaded jedi
+      Built hwc @ git+https://github.com/max-physical-lab/hw-console@9e5a59a4c1ad41b6eef34fa5245dfef7378bb729
+ Downloaded cmeel-boost
+      Built cobs==1.2.3
+Prepared 132 packages in 9.46s
+Installed 132 packages in 194ms
+ + absl-py==2.5.1
+ + aiohappyeyeballs==2.7.1
+ + aiohttp==3.14.5
+ + aiosignal==1.4.0
+ + anytree==2.13.0
+ + asttokens==3.0.2
+ + attrs==26.1.0
+ + basedpyright==1.31.0
+ + bd-materials==0.2.4
+ + build123d==0.13.0
+ + cadquery-ocp-novtk==8.0.1.1.0
+ + cadquery-ocp-proxy==8.0.1.1.0
+ + cadquery-ocp-stubs==8.0.1.1.0
+ + certifi==2026.11.20
+ + charset-normalizer==3.5.2
+ + click==8.5.1
+ + cloudpickle==3.1.2
+ + cmeel==0.61.0
+ + cmeel-assimp==6.0.5
+ + cmeel-boost==1.90.0
+ + cmeel-octomap==1.10.0
+ + cmeel-qhull==8.0.2.1
+ + cmeel-zlib==1.3.2
+ + coacd==1.0.14
+ + coal==3.0.3
+ + cobs==1.2.3
+ + colorama==0.4.6
+ + contourpy==1.4.0
+ + cycler==0.12.1
+ + dataclasses-json==0.6.7
+ + deprecated==3.0.0
+ + eigenpy==3.13.0
+ + etils==1.14.0
+ + execnet==2.1.2
+ + executing==2.3.0
+ + ezdxf==1.4.5
+ + fonttools==4.67.0
+ + frozenlist==1.8.0
+ + fsspec==2026.9.0
+ + glfw==2.11.0
+ + grimp==3.20
+ + hwc==0.1.0 (from git+https://github.com/max-physical-lab/hw-console@9e5a59a4c1ad41b6eef34fa5245dfef7378bb729)
+ + idna==3.20
+ + import-linter==2.17
+ + iniconfig==2.3.1
+ + ipython==9.17.1
+ + ipython-pygments-lexers==1.1.1
+ + jedi==0.20.1
+ + joblib==1.6.0
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ + kiwisolver==1.5.1
+ + lib3mf==2.5.0
+ + libcoal==3.0.3
+ + llvmlite==0.50.0
+ + lz4==4.4.5
+ + mando==0.7.1
+ + manifold3d==3.5.5
+ + markdown-it-py==4.3.0
+ + marshmallow==3.26.2
+ + matplotlib==3.11.2
+ + matplotlib-inline==0.2.2
+ + mcap==1.7.0
+ + mdurl==0.1.2
+ + mpmath==1.3.0
+ + mujoco==3.17.0
+ + multidict==7.1.0
+ + mypy-extensions==1.1.0
+ + narwhals==2.27.1
+ + networkx==3.7
+ + nodejs-wheel-binaries==24.19.0
+ + numba==0.68.0
+ + numpy==2.5.4
+ + numpy-typing-compat==20260602.2.5
+ + ocp-gordon==0.3.1
+ + ocpsvg==0.7.0
+ + opencv-python-headless==5.0.0.93
+ + optype==0.19.0
+ + packaging==26.3
+ + parso==0.8.7
+ + pexpect==4.9.0
+ + pillow==13.0.0
+ + platformdirs==4.13.3
+ + pluggy==1.7.0
+ + prompt-toolkit==3.0.53
+ + propcache==0.5.4
+ + psutil==7.2.2
+ + ptyprocess==0.7.0
+ + pure-eval==0.2.4
+ + pygltflib==1.16.5
+ + pygments==2.21.0
+ + pyopengl==3.1.10
+ + pyparsing==3.3.3
+ + pypdf==7.2.0
+ + pyserial==3.5
+ + pytest==9.1.1
+ + pytest-timeout==2.4.0
+ + pytest-xdist==3.8.0
+ + python-dateutil==2.9.0.post0
+ + radon==6.0.1
+ + referencing==0.37.0
+ + requests==2.34.2
+ + rich==15.0.0
+ + rpds-py==2026.9.1
+ + rtree==1.4.1
+ + ruckig==0.19.4
+ + ruff==0.17.1
+ + scikit-learn==1.9.1
+ + scipy==1.18.1
+ + scipy-stubs==1.18.1.1
+ + six==1.17.0
+ + stack-data==0.6.3
+ + svgelements==1.9.6
+ + svgpathtools==1.8.0
+ + svgwrite==1.4.3
+ + sympy==1.14.0
+ + threadpoolctl==3.7.0
+ + threejs-materials==1.2.5
+ + traitlets==5.16.1
+ + trianglesolver==1.2
+ + trimesh==5.2.2
+ + typing-extensions==4.16.0
+ + typing-inspect==0.9.0
+ + urllib3==2.8.0
+ + vulture==2.16
+ + wcwidth==0.9.2
+ + webcolors==24.8.0
+ + websockets==17.2
+ + wrapt==2.5.1
+ + yarl==1.25.1
+ + zipp==4.1.1
+ + zstandard==0.26.0
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+> prepare
+> git config core.hooksPath tools/hooks && git config merge.regen.driver true || true
+
+
+added 163 packages in 4s
+bootstrap: built products are not fresh here: looking on this Mac (tools/assets-pull.sh local)
+assets: none here; 
+bootstrap: none here: trying the newest published copy (tools/products-fetch.sh)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-made: delivery.json taken from cloud/made
+products-made: ball_lag.json taken from cloud/made
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-fetch: placed products-20261221T155425Z-5d9e253b75ffb7f7a98eb09fef7e3335005e68a6.tar.gz from the published products (fresh for this checkout)
+bootstrap: built products taken, fresh for this checkout
+info: syncing channel updates for 1.100.1-x86_64-unknown-linux-gnu
+info: latest update on 2026-11-27 for version 1.100.1 (20ddd0171 2026-11-25)
+info: downloading 5 components
+warn: the missing active toolchain `1.100.1-x86_64-unknown-linux-gnu` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded itoa v1.0.19
+  Downloaded adler2 v2.0.1
+  Downloaded cfg-if v1.0.5
+  Downloaded flate2 v1.1.10
+  Downloaded quote v1.0.47
+  Downloaded simd-adler32 v0.3.10
+  Downloaded unicode-ident v1.0.27
+  Downloaded rtrb v0.3.6
+  Downloaded serde_derive v1.0.230
+  Downloaded zmij v1.0.23
+  Downloaded proc-macro2 v1.0.107
+  Downloaded serde_core v1.0.230
+  Downloaded crc32fast v1.5.3
+  Downloaded miniz_oxide v0.9.1
+  Downloaded serde v1.0.230
+  Downloaded memchr v2.8.4
+  Downloaded serde_json v1.0.157
+  Downloaded zlib-rs v0.6.8
+  Downloaded syn v3.0.10
+  Downloaded libc v0.2.191
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling crc32fast v1.5.3
+   Compiling adler2 v2.0.1
+   Compiling libc v0.2.191
+   Compiling serde_json v1.0.157
+   Compiling serde v1.0.230
+   Compiling cfg-if v1.0.5
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling simd-adler32 v0.3.10
+   Compiling syn v3.0.10
+   Compiling miniz_oxide v0.9.1
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling flate2 v1.1.10
+   Compiling rtrb v0.3.6
+   Compiling serde_derive v1.0.230
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `release` profile [optimized] target(s) in 11.04s
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-ce919a13b282
+bootstrap: not here: zsh rsync zstd ifconfig: apt-get install zsh rsync zstd net-tools
+debconf: delaying package configuration, since apt-utils is not installed
+bootstrap: ready. The push gate (pre-push hook) is on: commit, `sh tools/ship.sh` (merge queue). ship runs lint and the tests the branch reaches before anything is pushed.
+npm notice
+npm notice New major version of npm available! 10.9.9 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
