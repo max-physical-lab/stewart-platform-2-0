@@ -73,7 +73,7 @@ def test_the_view_is_one_instant_not_the_speed_of_one_reading_with_the_pose_of_t
         def __enter__(self):
             return self
 
-        def __exit__(self, *exc):
+        def __exit__(self, *exc: object) -> None:
             host.enc, host.lost = read_once, None
 
     before = powerview.view(cast(Any, host), machine)

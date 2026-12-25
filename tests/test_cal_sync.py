@@ -105,9 +105,11 @@ def test_a_wave_whose_zeros_answer_is_held_keeps_its_command_on_the_path():
     from host.session.scriptrun import AtHome, ScriptRun
     from space.error import ERR
 
+    from tests.manualclock import ManualClock
+
     runner, daemon, _rows = _runner(Answer(), Answer(LATE), Answer())
-    now = [0.0]
-    runner.clock = SimpleNamespace(now=lambda: now[0])
+    clock = ManualClock()
+    runner.clock = clock
     wave = Script(
         "wave held",
         lambda t: np.array([15.0 * np.sin(np.pi * t), 0.0, 0.0, 4.0 * np.cos(np.pi * t), 0.0, 0.0]),
@@ -116,15 +118,15 @@ def test_a_wave_whose_zeros_answer_is_held_keeps_its_command_on_the_path():
     started(runner, ScriptRun("wave held", AtHome(np.zeros(6)), 0.0, script=wave))
 
     def passes_until(end: float) -> None:
-        while now[0] < end - 1e-9:
-            now[0] = min(end, now[0] + 0.005)
+        while clock.t < end - 1e-9:
+            clock.t = min(end, clock.t + 0.005)
             runner.orders.step()
 
     passes_until(2.5)
     runner.host.cal = np.full(6, NEW)
     runner.orders.step()  # (the zeros go out; their answer is the late one)
-    now[0] += 0.9  # (the loop is held waiting for that answer: no pose goes out)
-    passes_until(now[0] + 0.5)
+    clock.t += 0.9  # (the loop is held waiting for that answer: no pose goes out)
+    passes_until(clock.t + 0.5)
     sent = [np.asarray(p, float) for p in daemon.of("target")]
     assert len(sent) > 100  # (the premise: the wave was streamed before and after the wait)
     path = np.array([wave.trajectory(t) for t in np.arange(0.0, 8.0, 0.002)])
