@@ -1,0 +1,2 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+nearpoint      rand   ok 219/229 v11 G111/120 H108/109 rail  0 | rest 2.7/6.8/88 >5 19% >10  2% plate 0.05/0.85 | points 266/280 ok; stuck 8 (47 to 71 mm), late 2 (1.6 s), rocked 4 (12 mm) | F nan/nan | H away 1/468
