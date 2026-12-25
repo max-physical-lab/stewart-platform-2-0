@@ -10,7 +10,6 @@
     "display": "uv run python -m twin.display",
     "assets": "uv run python tools/stages.py run assets",
     "bootstrap": "sh tools/bootstrap.sh",
-    "servo": "uv run python tools/stages.py exec servo -- uv run python -m mech.servo_fit",
     "delivery": "uv run python tools/stages.py exec delivery -- uv run python -m host.session.delivery && uv run python -m source.publish",
     "lag": "uv run python tools/stages.py exec lag -- uv run python -m host.session.balllag",
     "test": "uv run python tools/stages.py run test",

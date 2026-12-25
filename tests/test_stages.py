@@ -112,11 +112,10 @@ def test_a_resume_from_a_stage_keeps_the_record_of_the_earlier_ones(tmp_path):
 
 
 def test_the_assets_pipeline_is_the_old_chain_stage_for_stage():
-    """assets = build, display, servo, every space stage in order, delivery: one chain, the space stages written once (tools/stages.py SPACE)."""
+    """assets = build, display, every space stage in order, delivery: one chain, the space stages written once (tools/stages.py SPACE)."""
     assert stages.PIPELINES["assets"] == [
         "npm run build",
         "npm run display",
-        "npm run servo",
         *stages.PIPELINES["space"],
         "npm run delivery",
     ]
