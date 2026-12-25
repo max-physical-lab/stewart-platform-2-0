@@ -5,15 +5,12 @@ the calibration verbs start, each its own module (loaded when its verb is asked 
 from __future__ import annotations
 
 import logging
-from concurrent.futures import Future
 
 from host import jsonlog
 from host.session import leasing
 from host.calrun import calcurrent, calreads, calwrites, zerostate
 from host.cal import calib as _calib
 from host.cal.calstore import origin_of
-from host.calrun import calrecord
-from host.calrun.runfiles import session_of
 from host.link.calmodel import CalibrationError
 
 _LOG = logging.getLogger("host.calrun.calhandlers")
@@ -48,10 +45,10 @@ def read(live, page, msg: dict) -> None:
 
 def wiring(live) -> dict:
     """cal wiring (free): the wiring check (host/calrun/wiring.py) of the served machine against the calibration file: reads for a second,
-    commands nothing and writes nothing. It blocks for that second, as the CAN poll does (calrecord.can)."""
+    commands nothing and writes nothing. It blocks for that second."""
     from host.calrun import wiring as W  # lazy: the check's module reads the firmware headers
 
-    s = session_of(live)
+    s = live.session
     try:
         calib = _calib.load()
         rest = W.rest_reference(s.keeper.path, calib) if s.keeper is not None else "this session keeps no last pose"
@@ -68,7 +65,7 @@ def wiring(live) -> dict:
                 False,
                 str(e).split("\n")[0],
                 "a calibration that validates",
-                "the file is missing or does not validate: run the bring-up step it names",
+                "the file is missing or does not validate: docs/bringup.md §1.2 says how to make it",
             )
         ]
     return {"lines": lines, "ok": W.passed(lines), "complete": W.complete(lines)}
@@ -192,29 +189,6 @@ def fit(live, page, msg: dict) -> None:
     calreads.answer(live, page, msg, caljobs.fit(str(msg["step"]), str(msg["recs"])))
 
 
-def step_run(live, page, msg: dict) -> None:
-    from host.calrun import (
-        caljobs,
-    )  # a bring-up step's analysis, as a job: caljobs.step_run  # lazy: defers aiohttp/numba
-
-    calreads.answer(live, page, msg, caljobs.step_run(str(msg["step"]), str(msg["name"])))
-
-
-def record(hub):
-    """calrun.record: the bring-up's recordings (host/calrun/calrecord.py), with the served machine's entries the registry passes in (`hub`)."""
-
-    def handler(live, page, msg: dict) -> None:
-        got = calrecord.start(live, page, msg, hub)
-        if isinstance(
-            got, Future
-        ):  # (a collect: the reply is sent when the tape has been read, off the command thread)
-            calreads.answer_later(live, page, msg, got)
-        else:
-            calreads.answer(live, page, msg, got)
-
-    return handler
-
-
 def tilt_watch(live, page, msg: dict) -> None:
     from host.calrun import (
         tiltwatch,
@@ -259,7 +233,6 @@ REAL = {
     "calrun.lens.record": lens_record,
     "calrun.fit": fit,
     "calrun.job.stop": job_stop,
-    "calrun.step.run": step_run,
     "calrun.tilt.watch": tilt_watch,
     "cal.vision": read,
     "cal.vision.live": read,

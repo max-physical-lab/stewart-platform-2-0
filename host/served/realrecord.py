@@ -20,7 +20,6 @@ import time
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 from pathlib import Path
-from uuid import uuid4
 
 import numpy as np
 
@@ -75,42 +74,6 @@ def camera_of(live):
     (`ServedRecording.attach(camera=)`). None: the hub has no vision calibration."""
     vc = live.vision
     return None if vc is None else vc.stream
-
-
-def capture_homing(live, s, epoch: int, seconds: float):
-    """Capture the landed plate through the shared daemon and camera taps."""
-    rec = ServedRecording(
-        f"homing-{uuid4().hex}", "homing", {"kind": "session", "machine": str(live.spec), "homing_capture": True}
-    )
-    with live.swap, s.runner.lock:
-        live.stops.check(epoch)
-        if live.session is not s or live.absent:
-            raise ValueError("homing: session changed")
-        if live.recs.session_rec is not None or live.recs.recording is not None:
-            raise ValueError("homing: another recording holds the tap")
-        if s.status().state != "off":
-            raise ValueError("homing: drives must remain off")
-        if s.host.enable_until is not None and s.host.enable_until > s.clock.now():
-            raise ValueError("homing: an Enable is still settling")
-        rec.attach(s.host, s.machine, s.runner, camera=camera_of(live), ball=s.ball)
-        live.recs.session_rec = rec
-    try:
-        s.clock.sleep(seconds)
-    finally:
-        with s.runner.lock:
-            owned = live.recs.session_rec is rec
-            if owned:
-                live.recs.session_rec = None
-                rec.detach()
-    if not owned:
-        raise ValueError("homing: recording ended before capture completed")
-    with live.swap, s.runner.lock:
-        live.stops.check(epoch)
-        if live.session is not s or live.absent or s.status().state != "off":
-            raise ValueError("homing: session changed or drives are no longer off")
-    if rec.ticks() == 0:
-        raise ValueError("homing: no encoder samples recorded")
-    return rec.run()
 
 
 def doc_path(name: str) -> Path:

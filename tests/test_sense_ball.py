@@ -190,10 +190,10 @@ def test_a_record_takes_the_camera_at_once_and_readers_are_told_until_it_ends(tm
         live = live_stub(session=session, policy=verbs.policy_for("real"))
         ran: list[str] = []
         monkeypatch.setattr(realcmd.leasing, "check_run", lambda *a: None)
-        monkeypatch.setitem(realcmd.REAL_HANDLERS, "calrun.record", lambda *_: ran.append(d.health()["profile"]))
+        monkeypatch.setitem(realcmd.REAL_HANDLERS, "calrun.lens.record", lambda *_: ran.append(d.health()["profile"]))
         monkeypatch.setattr(realcmd.realreads, "ran", lambda *a: None)
         t0 = time.monotonic()
-        realcmd.run(live, 1, {"type": "calrun", "action": "record", "name": "a"})
+        realcmd.run(live, 1, {"type": "calrun", "action": "lens.record", "name": "a"})
         assert (
             ran == ["board"] and remote.phase == "idle" and time.monotonic() - t0 < realball.SWITCH_S
         )  # (the linger is gone)

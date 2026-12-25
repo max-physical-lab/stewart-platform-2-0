@@ -72,7 +72,7 @@ def verb(live, page, msg: dict) -> None:
         raise ValueError(
             f"rec end: no session recording is on (the automatic one, {live.recs.session_rec.name}, is ended by `rec auto --no-on`)"
         )
-    elif not finish(live, "ended", refuse_internal=True):  # (the verb table has these two rows)
+    elif not finish(live, "ended"):  # (the verb table has these two rows)
         raise ValueError("rec end: no session recording is on")
 
 
@@ -107,14 +107,11 @@ def _attach(live, s, rec) -> None:
     live.recs.session_rec = rec
 
 
-def finish(live, ended: str, *, refuse_internal: bool = False) -> bool:
+def finish(live, ended: str) -> bool:
     """End the session recording (False: none was on): detached under the tick's lock, its files made in the certify worker; the pages are told
     when they are written (`recorded`, host/served/runfiles.py save_soon), which also refuses a recording with no sample period (fewer than two
     ticks: a machine whose loop did not run) as it does a script's or a trial's."""
     with live.session.runner.lock:
-        rec = live.recs.session_rec
-        if refuse_internal and rec is not None and rec.meta.get("homing_capture"):
-            raise ValueError("rec end: homing capture ends itself")
         taken = _take(live, ended)
     if taken is None:
         return False
@@ -145,17 +142,13 @@ def _save(live, rec, ended: str, failed: list[str]) -> None:
     if auto(rec) and rec.motion.span() is None:
         return
     if failed:
-        outcome = (
-            "homing capture was not saved" if rec.meta.get("homing_capture") else "its files hold what was recorded"
-        )
         live._out(
             {
                 "type": "error",
-                "message": f"record {rec.name}: ended with errors ({'; '.join(failed)}); {outcome}",
+                "message": f"record {rec.name}: ended with errors ({'; '.join(failed)}); its files hold what was recorded",
             }
         )
-    if not rec.meta.get("homing_capture"):
-        runfiles.save_soon(live, rec, ended)
+    runfiles.save_soon(live, rec, ended)
 
 
 @contextlib.contextmanager

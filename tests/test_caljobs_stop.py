@@ -28,13 +28,6 @@ def test_a_fit_is_refused_while_a_lens_record_runs(fresh, monkeypatch):
         fresh.fit("lens", "rec1")
 
 
-def test_a_step_run_is_refused_while_a_lens_record_runs(fresh):
-    lens = fresh.LENS
-    lens.name, lens.seconds, lens.t0, lens.ended = "lens-a", 100, time.monotonic(), ""
-    with pytest.raises(ValueError, match="lens record lens-a is under way"):
-        fresh.step_run("validate", "dossier1")
-
-
 def test_a_lens_record_is_refused_while_a_calibration_job_runs(fresh, monkeypatch, tmp_path: Path):
     job = fresh.Job("cal-7", ["sleep", "5"], tmp_path / "cal-7.log")
     job.state = "running"
