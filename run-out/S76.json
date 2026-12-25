@@ -1,0 +1,1 @@
+{"id": "S76", "rc": 1, "secs": 6.4, "n": 29, "red": ["tests/test_camera_authority.py::test_camera_apply_remains_a_registered_command"], "again": ["tests/test_camera_authority.py::test_camera_apply_remains_a_registered_command"]}

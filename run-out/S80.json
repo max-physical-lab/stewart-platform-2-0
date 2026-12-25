@@ -1,0 +1,1 @@
+{"id": "S80", "rc": 1, "secs": 9.1, "n": 35, "red": ["tests/test_follow_window.py::test_a_batch_begun_before_a_stop_writes_no_zero_even_when_it_completes_after_it"], "again": ["tests/test_follow_window.py::test_a_batch_begun_before_a_stop_writes_no_zero_even_when_it_completes_after_it"]}
