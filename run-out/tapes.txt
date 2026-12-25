@@ -1,0 +1,7 @@
+/tmp/c3bstate
+/tmp/c3bstate/tapes/c3bslow.manifest.json
+/tmp/c3bstate/tapes/c3bfast.tape.mcap
+/tmp/c3bstate/tapes/c3bslow.tape.mcap
+/tmp/c3bstate/tapes/c3bfast.manifest.json
+/tmp/c3bstate/runs/c3bslow.json
+/tmp/c3bstate/runs/c3bfast.json

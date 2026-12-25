@@ -1,0 +1,60 @@
+== power enable
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[EMU - rig=platform sha=0bf7439b4d7d]
+{"ok": true, "verb": "power enable", "state": {"t": 6.435, "state": "on", "power": "on", "mode": "idle", "pose": [0.006, 0.003, -0.269, 0.001, -0.001, -0.0], "gyro": "blind: window filling"}}
+rc=0
+== routines compile excite --params secs=7 --save excite
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[EMU - rig=platform sha=0bf7439b4d7d]
+{"ok": true, "verb": "routines compile", "result": {"id": "a3aa4a6184d19e3bc060f4d6d55f82044110cc845a8b24287cfdde84ace7a164", "duration": 7.0, "peak": [0.0, 0.0, 0.9702, 0.4978, 0.609, 0.0], "check": {"bad": null}, "predicted": {"track_mm": {"max": 0.404, "rms": 0.183, "at_s": 5.03}, "segments": [{"n": 1, "s": [0.0, 7.0], "track_mm_max": 0.404}]}, "saved": "excite"}, "state": {"t": 29.667, "state": "on", "power": "on", "mode": "idle", "pose": [0.002, 0.002, -0.268, 0.001, -0.001, -0.0], "park": {"in_s": 576, "after_s": 600.0, "then": "after `after_s` s with the machine unused: moves to the park pose, then releases the drives"}, "gyro": "watching"}}
+rc=0
+== run excite --record c3bfast
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[EMU - rig=platform sha=0bf7439b4d7d]
+{"name": "routine", "elapsed": -0.484, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 0.107, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 0.603, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 1.046, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 1.478, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 1.933, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 2.411, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 2.927, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 3.444, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 3.955, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 4.474, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 4.993, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 5.514, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 6.031, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 6.511, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 7.0, "T": 7.0, "label": "Routine excite"}
+{"ok": false, "verb": "run", "error": {"code": "failed", "message": "the run ended off its path by 2.7 mm, first 2.0 s in, not done: 6.998 s of its script are recorded"}, "result": {"counts": "no (12 of 5877 host ticks late (skipped ticks not measured), load1 2.31): 0.20 % of the host's ticks ran late or never (more than 0.2 %): the computer was loaded. Only the tracking numbers are in doubt (they may read high; the run's checks and `ok` are judged on their own): for usable numbers, run it again under another name", "done": "excite", "recorded": {"name": "c3bfast", "ended": "off its path by 2.7 mm, first 2.0 s in"}, "score": {"secs": 6.998, "track_mm": {"max": 0.281, "rms": 0.097, "at_s": 5.112}, "track_deg": {"max": 0.258, "rms": 0.109}, "read": {"age_ms": {"max": 12.7}, "oldest_legs": [0]}, "loop": {"valid": false}}}, "state": {"t": 39.432, "state": "on", "power": "on", "mode": "script", "pose": [-0.001, 0.0, 32.497, -0.0, -0.0, 0.0], "gyro": "watching"}}
+rc=1
+== sim timescale --k 0.4
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[EMU - rig=platform sha=0bf7439b4d7d]
+{"ok": true, "verb": "sim timescale", "state": {"t": 40.528, "state": "on", "power": "on", "mode": "script", "pose": [-0.001, 0.0, 32.497, -0.0, -0.0, 0.0], "gyro": "watching"}}
+rc=0
+== run excite --record c3bslow
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[EMU - rig=platform sha=0bf7439b4d7d]
+{"name": "routine", "elapsed": 0.0, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 0.388, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 0.788, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 1.199, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 1.584, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 1.995, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 2.395, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 2.788, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 3.183, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 3.548, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 3.902, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 4.257, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 4.612, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 4.994, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 5.387, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 5.785, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 6.185, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 6.585, "T": 7.0, "label": "Routine excite"}
+{"name": "routine", "elapsed": 6.985, "T": 7.0, "label": "Routine excite"}
+{"ok": false, "verb": "run", "error": {"code": "failed", "message": "the run ended off its path by 2.5 mm, first 1.4 s in, not done: 6.998 s of its script are recorded"}, "result": {"counts": "no (14 of 5535 host ticks late (skipped ticks not measured), load1 1.9): 0.25 % of the host's ticks ran late or never (more than 0.2 %): the computer was loaded. Only the tracking numbers are in doubt (they may read high; the run's checks and `ok` are judged on their own): for usable numbers, run it again under another name", "done": "excite", "recorded": {"name": "c3bslow", "ended": "off its path by 2.5 mm, first 1.4 s in"}, "score": {"secs": 6.998, "track_mm": {"max": 0.341, "rms": 0.095, "at_s": 5.06}, "track_deg": {"max": 0.245, "rms": 0.109}, "read": {"age_ms": {"max": 12.6}, "oldest_legs": [5]}, "loop": {"valid": false}}}, "state": {"t": 48.651, "state": "on", "power": "on", "mode": "script", "pose": [0.0, 0.0, 32.497, 0.0, -0.0, -0.0], "gyro": "watching"}}
+rc=1
