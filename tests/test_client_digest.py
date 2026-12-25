@@ -262,6 +262,16 @@ def test_drives_are_said_only_when_they_differ_and_what_holds_or_blocks_is_said_
     assert "zeros" not in digest(_frame(zeros={"unverified": False, "reason": None}))
 
 
+def test_a_digest_says_the_last_calibrations_failure_until_a_later_one_succeeds():
+    """#2045: the frame's `recalibrate.result` is the journal's last end after a restart, not only this hub's memory."""
+    failed = {"running": False, "step": None, "result": {"ok": False, "code": "failed", "why": "move: no look", "at": 42.0}}
+    d = digest(_frame(recalibrate=failed))
+    assert d["calibration_failed"] == {"code": "failed", "why": "move: no look", "at": 42.0}
+    done = {"running": False, "step": None, "result": {"ok": True, "code": "done", "why": "calibrated", "at": 43.0}}
+    assert "calibration_failed" not in digest(_frame(recalibrate=done))
+    assert "calibration_failed" not in digest(_frame())
+
+
 def test_a_digest_carries_a_stream_limit_and_what_the_drives_wait_for_only_while_they_hold():
     assert digest(_frame(limit="the stream's budget at z 120"))["limit"] == "the stream's budget at z 120"
     waiting = _frame()
