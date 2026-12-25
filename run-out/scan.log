@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+main0 F1 0 True None ok 52
+main0 F1 1 True None ok 52
+main0 F1 2 True None ok 52
+main0 F1 3 True None ok 52
+main0 F1 4 True None ok 89
+main0 F1 5 True None ok 100
+main0 F1 6 True None ok 100
+main0 F1 7 True None ok 100
+main0 F1 8 True None ok 132
+main0 F1 9 True None ok 137
+main0 F1 10 True None ok 140
+main0 F1 11 True None ok 146
+main0 F1 12 True None ok 171
+main0 F1 13 True None ok 178
+main0 F1 14 True None ok 179
+main0 F1 15 True None ok 183
+main0 F1 16 True None ok 218
+main0 F1 17 True None ok 220
+main0 F1 18 True None ok 220
+main0 F1 19 True None ok 222
