@@ -84,6 +84,7 @@ pg-t6 cmd push-given pg-t6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; ec
 pg-t7 cmd push-given pg-t7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballplay balancer balance_reference balance_ending getattr_ratchet realmodes balltest_emu balance_target host_disturb | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
 pg-lint5 cmd push-given pg-lint5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
 pg-t8 cmd push-given pg-t8 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo trialmeter pointplan ballthrow balltests balljudge | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
+pg-b1ta cmd cloud/push-before pg-b1ta export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis 0 19
 ct2-hold0 cmd cloud/read-ct2 ct2-hold0 sh review/ct2/run.sh hold 0
 ct2-t0 cmd cloud/read-ct2 ct2-t0 sh review/ct2/run.sh test G1,G3 0
 ct2-prep cmd cloud/read-ct2 ct2-prep sh review/ct2/run.sh prep
