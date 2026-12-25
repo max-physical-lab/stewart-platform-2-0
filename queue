@@ -686,3 +686,6 @@ ps-tfeas cmd path-smooth ps-tfeas sh tools/test-one.sh tests/test_balance_feasib
 ps-tplay cmd path-smooth ps-tplay sh tools/test-one.sh tests/test_ballplay.py
 ps-tpoint cmd path-smooth ps-tpoint sh tools/test-one.sh tests/test_pointplan.py
 ps-red1 cmd cloud/ps-red ps-red1 sh tools/test-one.sh tests/test_balance_reference.py
+ps-smoke1 cmd cloud/ps-after ps-smoke1 uv run python lab/fast.py main F11 200-203 tennis -j 4 --short -o $OUT/ps-smoke1.jsonl
+ps-ticka cmd cloud/ps-after ps-ticka uv run python lab/tickcost.py
+ps-tickb cmd cloud/ps-before ps-tickb uv run python lab/tickcost.py
