@@ -1,0 +1,15 @@
+rc 0 balance_start
+rc 0 caljobs_pure
+rc 0 camd
+rc 0 camd_life
+rc 0 camd_uds
+rc 0 camd_video
+rc 0 camdrecord
+rc 0 camera_hold
+rc 0 camera_lost
+rc 0 one_implementation
+rc 0 sense_ball
+rc 0 uvc
+rc 0 verbs
+rc 0 vision_latency
+rc 0 visioncal
