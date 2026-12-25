@@ -1,0 +1,72 @@
+{
+ "said": {
+  "test": "G1",
+  "seed": 0,
+  "ok": true,
+  "void": null,
+  "secs": 24.0,
+  "seen_pct": 100.0,
+  "out_mm": 98.5,
+  "rail": {
+   "contacts": 0,
+   "secs": 0.0,
+   "first_s": null
+  },
+  "steps": {
+   "tol_mm": 10.0,
+   "n": 6,
+   "settled": 6,
+   "settle_s": {
+    "median": 0.579,
+    "p90": 0.591,
+    "max": 0.595
+   },
+   "overshoot_mm": {
+    "median": 1.65,
+    "max": 2.3
+   },
+   "final_mm": {
+    "median": 2.15,
+    "max": 2.4
+   },
+   "exits": 0
+  },
+  "start_s": 1.974,
+  "said": "G1 seed 0: passed"
+ },
+ "row": {
+  "code": "was",
+  "run": "ct2-G1-0",
+  "verdict": true,
+  "void": null,
+  "why": null,
+  "into_cone": 1,
+  "out_of_cone": [],
+  "ended": "done",
+  "rms_mm": 12.454,
+  "max_mm": 42.132,
+  "tilt_deg": 8.3,
+  "sway_deg": 4.22,
+  "exits": 0,
+  "over": 0,
+  "late_pct": 0.34,
+  "late": true,
+  "turn_p99": 50.3,
+  "turn_max": 58.5,
+  "go_max_mm_s": 96.8,
+  "x_out_mm": 13.16,
+  "age_p50": 0.0,
+  "age_p99": 1.5,
+  "age_max": 2.8,
+  "ticks_over_30ms": 0,
+  "ticks": 21204,
+  "whats": [
+   "ball_test",
+   "frames_unposed",
+   "health",
+   "mode",
+   "put_down",
+   "target"
+  ]
+ }
+}
