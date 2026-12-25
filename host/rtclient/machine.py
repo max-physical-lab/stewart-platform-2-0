@@ -693,7 +693,7 @@ class RtMachine:
                 self._call_rpc("power", p)
                 if action == "reboot":
                     self.silent_reboots = 0  # (answered: the count is of consecutive silent reboots)
-            except Unanswered as e:
+            except ValueError as e:
                 # the daemon's reply timeout (serial_handshake.rs expire_pending) while STATUS flows: the G474 did not hear the command. Unanswered
                 # is what the caller branches on (host/served/realreprobe.py _reboot waits on a silent drive). An unanswered Enable ends the link
                 # in the daemon (serial_io.rs unanswered_enable), as main's lose(force_stop=enable) does (#1303)
