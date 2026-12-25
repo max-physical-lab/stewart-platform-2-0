@@ -1,0 +1,28 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...F.                                                                    [100%]
+=================================== FAILURES ===================================
+_ test_a_daemon_that_reads_nothing_ends_the_connection_and_holds_no_sender_up __
+
+    def test_a_daemon_that_reads_nothing_ends_the_connection_and_holds_no_sender_up() -> None:
+        """The sender has the lock a Stop needs (host/served/orders.py): what the socket does not take is told there and then, to it, to who waits for an
+        answer and to the host's loop. It used to wait 2 s."""
+        longest = 0.0
+        with tempfile.TemporaryDirectory(prefix="sp2-", dir="/tmp") as d, socket.socket(socket.AF_UNIX) as daemon:
+            daemon.bind(f"{d}/s")
+            daemon.listen(1)
+            client = RtClient(Path(d) / "s")
+            asked = client.begin_rpc("hold")
+            with pytest.raises(RtError, match="does not read"):
+                for _ in range(100_000):
+                    began = time.monotonic()
+                    try:
+                        client.send_pose_target([0.0] * 6, 0.05)
+                    finally:
+                        longest = max(longest, time.monotonic() - began)
+>           assert longest < 1.0 and not client.connected
+E           assert (2.032142173000011 < 1.0)
+
+tests/test_rtclient_conn.py:106: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_conn.py::test_a_daemon_that_reads_nothing_ends_the_connection_and_holds_no_sender_up
+1 failed, 4 passed in 3.63s

@@ -1,0 +1,31 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.........................F................                               [100%]
+=================================== FAILURES ===================================
+__________ test_while_it_runs_only_a_stop_or_letting_go_gets_through ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f0066d54b40>
+
+    def test_while_it_runs_only_a_stop_or_letting_go_gets_through(monkeypatch):
+        w = World(monkeypatch)
+        w.move_ends = lambda go: None
+        w.start()
+        until_step(w, "home")
+        p = w.live.policy
+        for msg in ({"type": "move"}, {"type": "park"}, {"type": "power", "action": "enable"}, {"type": "mode"}):
+            assert "Stop ends it" in (w.job.refusal(msg, p, False) or ""), msg
+        assert w.job.refusal({"type": "power", "action": "stop"}, p, True) is None
+        assert w.job.refusal({"type": "status"}, p, False) is None
+        assert w.job.refusal({"type": "power", "action": "motor", "state": "ask"}, p, False) is None  # a read
+        assert "Stop ends it" in w.job.refusal({"type": "power", "action": "motor", "state": "on"}, p, False)
+>       assert (
+            w.job.refusal({"type": "park", "after": 0}, p, False) is None
+        )  # it drives nothing: the keeper's last word as its hold ends
+E       AssertionError: assert 'under_calibration: a recalibration is running: Stop ends it' is None
+E        +  where 'under_calibration: a recalibration is running: Stop ends it' = refusal({'type': 'park', 'after': 0}, Policy(urgent=frozenset({('power', 'release'), ('power', 'stop')}), coalesced=frozenset({'stream', 'fan', 'light', 'ra... 'fan', 'ladder', 'routines', 'script', 'camd', 'cal', 'esp', 'fw', 'power', 'readiness'}), refusal_action=frozenset()), False)
+E        +    where refusal = <host.served.recalibrate.Recalibrate object at 0x7f0066dcb3e0>.refusal
+E        +      where <host.served.recalibrate.Recalibrate object at 0x7f0066dcb3e0> = <test_recalibrate.World object at 0x7f0066d23050>.job
+
+tests/test_recalibrate.py:377: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_while_it_runs_only_a_stop_or_letting_go_gets_through
+1 failed, 41 passed in 128.44s (0:02:08)
