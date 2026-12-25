@@ -21,6 +21,9 @@ class Fast(Balancer):
         mix=0.3,  # of how far the ball is off the way that a new plan starts from
         hold=0.15,  # s before the way's end after which it is left alone
         path=0.0,  # share of the rate bound a path may ask: a larger one is made smaller about its centre (0: as told)
+        fit=0.0,  # 1: a path is made, before the run, into the nearest motion the plate can give (pathfit.py) ...
+        keep=0.0,  # ... with this much of the lean (mm/s²) kept for the ball and the feedback
+        part=1.0,  # ... within this share of the tilt's speed
         off=25.0,  # mm: a ball farther off its way than this is planned for anew from where it is, at once (with every > 0)
     )
 
@@ -85,6 +88,9 @@ class Fast(Balancer):
     def set_path(self, path, t0):
         if self.o["path"] > 0:
             path = self.within(path, self.o["path"])
+        if self.o["fit"] > 0:
+            from pathfit import Fitted, fit
+            path = Fitted.of(path, fit(path, self.limits, self.o["keep"], self.o["part"]))
         super().set_path(path, t0)
 
     def within(self, path, share):
