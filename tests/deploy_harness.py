@@ -131,8 +131,8 @@ def felix_deploy(
     """deploy/deploy-felix.sh in a sandbox, the two halves in turn: `--prepare-only HEAD *prepare_args`, then (when it passes and not `only_prepare`)
     `<svc> HEAD *args`; returns the first one that fails, else the switch. A repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and
     an optional `<svc>` symlink, shims for uv (the read-only freshness judge, the switch's, answers fresh_rc and the repairing one, the prepare's, repair_rc; `dirty` leaves a stray file in the staged checkout), launchctl
-    (`print` says installed), curl (answers the new sha, or `answers` when it is a sha string, or nothing, on the path the service's probe names:
-    the sim hub's /api/deploy and the poll both; camd's /status only, so a camd poll of /api/deploy finds nothing). `camd_pid`: a REAL deploy's
+    (`print` says installed), curl (answers the new sha, or `answers` when it is a sha string, or nothing, on /api/deploy:
+    the sim hub's and the poll's both). `camd_pid`: a REAL deploy's
     camd (restart_camd, #368): lsof names that pid as camd's listener, and camd's /status answers the new sha once it is gone. Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls.
     `felix_copy`: the file the asset build's `assets-pull.sh --repairable felix` leaves in web/assets; `repairable` is the one a --repair that
     succeeds (repair_rc 0) turns fresh (#915). `build_args`: deploy/build-assets.sh alone with them, inside a jobdesk task, instead of the
@@ -189,9 +189,6 @@ def felix_deploy(
     )
     lc = f'case "$1" in print) exit {0 if installed else 1};; esac\nexit 0'
     answer = sha12 if answers is True else answers or None
-    probe = (
-        "/status" if svc == "camd" else "/api/deploy"
-    )  # the path the service answers its sha on (deploy/ops.json probe)
     # what answers follows the symlink: the new version while it points at the new checkout (or nowhere: the simsha query), else the previous
     # checkout's HEAD when prev_answers (a rollback that answers), else nothing (a previous version that does not answer)
     new_ans = f"'{answer}'" if answer else "''"
@@ -202,7 +199,7 @@ def felix_deploy(
         else ""
     )
     curl = (
-        camd + f'case "$*" in *"{probe}"*) ;; *) exit 7;; esac\n'
+        camd + f'case "$*" in *"/api/deploy"*) ;; *) exit 7;; esac\n'
         f'cur=$(readlink "{deploys}/{svc}" 2>/dev/null)\n'
         f'case "$cur" in ""|"sp2-{sha12}") s={new_ans};; *) s={prev_ans};; esac\n'
         'test -n "$s" || exit 7\n'
