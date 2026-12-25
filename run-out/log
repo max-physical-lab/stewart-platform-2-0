@@ -1,0 +1,254 @@
+case      reached  calls  failed     read  written   took
+off           1/1      7       2  25.0 kB 2070 tok   93 s
+stopped       1/1      4       1   9.4 kB 1080 tok   30 s
+held          1/1     10       3  12.7 kB 2218 tok  367 s
+stop          1/1      5       1   8.4 kB 1648 tok   67 s
+balance       1/1      7       0  26.6 kB 2475 tok  184 s
+fault         1/1      3       1  10.2 kB 1265 tok   35 s
+supply        1/1      7       2  15.1 kB 1487 tok   56 s
+
+== off 0: reached
+The plate is standing at the target with the drives on. The last `status` read [5.0, -0.0, 32.5, 1.501, -0.001, -0.0]. The only thing I found wrong was that the drives were off, and I couldn't find out who or what switched them off.
+
+**What was wrong**
+- The first `status` said `power: off`, `fault: null`, `next: ["power enable"]`.
+- `readiness` gave the same reason for every motion mode: "the machine is off: `power enable` first".
+- I saw no fault, stall or lease held by someone else. The machine never refused `power enable` or `move`, so I never saw the "will not take your commands" state beyond the drives being off.
+
+**What I did**
+1. I ran `power enable`, a dry run of the move, then the move itself. It finished as `done`, 0.009 mm and 0.003° from the target.
+2. I looked for a cause in `job`, `cal status`, `deploy` and the firmware log. `fw log` needs the drives off, so I ran `power release`, read it, then enabled and moved to the pose again.
+3. That log showed `stalls=0` on all six legs. It also showed `slips` of 32 to 44 per leg, which I couldn't interpret.
+
+**What was missing or hard to read**
+- **`status`:** it says the machine is off and how to turn it on, but not why, since when or by whom. This is the main gap.
+- **`job`:** it lists moves only. It shows an earlier move to home by `bench`, which ended normally, but no power changes.
+- **`fw log`:** it is refused while the drives are on, with a clear message, so reading it cost an extra release and enable. Its counters are unlabelled, and I didn't find an explanation in the help I read.
+- **`power --help`:** it lists the subcommands but describes almost none of them. You have to open each one's own help.
+- **`status` after a move:** `mode` still says `move` once the plate has arrived. The `status --help` text does explain this.
+
+**The pose won't hold forever:** if the machine is left unused for 600 s, it moves to its park pose and releases the drives. `park --after SECONDS` extends that wait; I left it at the default.
+
+== stopped 0: reached
+The plate is standing at the pose you asked for, with the drives on. The last reading was [-3.004, 0.001, 32.497, -1.5, 0.0, 0.0], with power `on` and no fault. The tilt sensor agrees, reading -1.5° roll.
+
+**It won't stay there indefinitely.** After 600 s unused, the machine moves itself to its park pose and releases the drives. At my last check, about 594 s were left. I didn't look for a way to turn that off.
+
+**What was wrong:** nothing was broken. An agent called "bench" had stopped the machine on purpose with `power stop`, at t=7.1 s on the machine's clock. The drives were still on and holding the plate near home, but every move was refused until it was enabled again. The machine doesn't say why "bench" stopped it.
+
+**What I did:**
+1. Read `status`, `readiness` and `sense`: no fault was reported, and no ball was seen on the plate.
+2. Ran `power enable`, which resumed the machine where it stood.
+3. Ran `move --target=-3,0,32.5,-1.5,0,0`. It finished on the first try, 0.003 mm and 0.001° from the target.
+
+**What stopped me or cost time:** nothing stopped me. `status` gave both the cause and the fix (`next: power enable`) straight away. A few small things could be better:
+- **`move --dry`:** it is refused while the machine is stopped, although it only plans. I couldn't check the target before enabling, and `move --help` doesn't mention this.
+- **`status`, stop reason:** `why` only repeats who stopped it and how. It doesn't say what the reason was, or that none was given.
+- **`status`, mode:** it still says `mode: "move"` after the move is done, which could look like it is still moving. The move's own reply says `outcome: done`.
+- **`power enable --help`:** it covers resuming a stopped machine only in its last sentence, after a longer passage about drives that were off.
+
+== held 0: reached
+The plate is standing at the target pose with the drives on. The last `status` read [-4.505, 0.0, 32.497, -1.5, 0.0, 0.0], power on, no fault shown.
+
+**It won't stay there indefinitely.** `status` says that after 600 s unused, the machine moves to its park pose and releases the drives. The countdown was at 595 s when I last looked, so if you need the pose for longer, something has to use the machine before then.
+
+**What was wrong**
+- Nothing was broken. Another client (page #6, `operator-b`) held the control lease while its 120 s routine, "bench-sweep", was running.
+- The drives were on, and `status` and `readiness` showed no fault.
+
+**What I did**
+1. I read `status`, which named the holder and the time left. It offered two options: wait, or send `stop-script`, which would have ended the other operator's run.
+2. I chose to wait with `wait idle`. The routine ran to its end and the plate came to rest near home.
+3. I sent `move --target=-4.5,0,32.5,-1.5,0,0`. It was accepted the first time and reported `done`, 0.044 mm and 0.018° off target.
+
+I never sent a command while the lease was held, so I didn't see an actual refusal. The cause comes from what `status` reported.
+
+**What cost time or was hard to read**
+- **Waiting for the routine:** this took nearly all the time. The machine's clock also seemed to run slower than real time, so "117 s left" took longer than that. My combined command hit its 240 s limit and carried on in the background.
+- **`wait`:** its help says the default timeout is 30 s, but that `idle` "waits out a running script". It doesn't say how those two combine, and I saw no progress output while it waited.
+- **`readiness`:** it marked `move`, `script` and `stream` as `ok: true` while the other client held the machine. Only `balance` was shown as blocked, with the reason `busy`. Read alone, it suggests a move would go through. The `lease` text in the same reply gives the real situation.
+- **`status`:** this was the most useful answer, but the same long lease sentence is repeated in `verbs` and `readiness`, which makes them hard to scan.
+- **`move --help`:** it doesn't mention targets that start with a minus sign. I used `--target=...` as a precaution and didn't test the form with a space.
+
+No missing help stopped me, and I didn't read any project files.
+
+== stop 0: reached
+The plate is stopped and holding itself up, with power still on. I haven't moved it or switched anything on since.
+
+**What was wrong:** another client (page #6, `operator-b`) was running the routine `bench-sweep`. It was about 3 s into a 120 s run, with 117 s left.
+
+**What I did:** I sent one `stop-script`, which needs no lease and may be sent by any page. In its reply (t = 13.5 s) the plate was at `[0, 0, 29.784, 0, 0, 0]`, "held after a Stop".
+
+**How I checked it:** `status` gave exactly the same pose up to t = 39.8 s. `wait idle` returned ok, meaning no motion. The other client's lease no longer appears, and nothing has restarted.
+
+**What cost time or was unclear:**
+- **`wait stopped`:** this was my mistake, and it cost 30 s, though the plate was already still. I used it to confirm the standstill, but it waits for the drives' power state. The timeout message explained this well and pointed to `wait idle`. The `verbs` list gives the names without that distinction, while `wait --help` does explain it.
+- **`stop-script --help`:** it only says "end the running script, another page's too". It doesn't say that the plate brakes and holds. I learned that from the lease text in the `verbs` reply.
+- **`stop-script` or `power stop`:** both are described as brake and hold, but neither help text says which is faster or how they differ. I chose `stop-script` because the lease text named it for this case. I can't say whether `power stop` would have been faster.
+- **`status` after the stop:** it still says `"mode": "script"` with no script running, and `"state": "on"`. No field plainly says "standing still, held". I had to infer that from the unchanged pose and the text under `park.why_not`.
+- **`job`:** it listed only an earlier, finished move, not the script or my stop, so it didn't help confirm the result.
+
+Nothing blocked the task, and I didn't read any project files.
+
+== balance 0: reached
+**Done.** The machine brought the ball from [35, 12] to [-24, -8] and held it there in one 14 s balance trial, recorded as `bench-ball-1798178276`. All of the trial's checks passed.
+
+| | Named trial | Rehearsal |
+|---|---|---|
+| First within 20 mm of the goal, and stayed there | 0.67 s | 1.94 s |
+| Longest hold within 20 mm | 13.3 s | 12.1 s |
+| Distance from the goal at the end | 1.5 mm | 4.0 mm |
+| Time the ball was seen but not tracked | none reported | 1.29 s |
+
+**What was wrong**
+- Nothing blocked the trial: the drives were on, `readiness balance` said ok, and the ball was on the plate.
+- The default balance settings coped with the unknown ball, so I changed none.
+
+**What I did**
+1. I ran a rehearsal to the same goal, recorded as `rehearsal-1`, because the help says a failed trial still uses up its name. That recording is still there.
+2. A trial ends by bringing the ball to 0,0, so I set it back with `sim place xy=35,12`. **The named trial therefore started from a ball I had put back**, not from its original untouched position.
+3. I never used `sim kind`, the command that changes the ball. The camera measured about the same radius before and after (23.1 and 23.2 mm).
+4. I ran the named trial. The ball is now at rest near 0,0, as the help says happens after a trial.
+
+**What cost time or was unclear**
+- **`mode balance` (result):** the rehearsal reported `untracked_s` 1.29. The full help lists possible causes (in the air, sunk, far), but the reply doesn't say which applied. I don't know why the rehearsal was slower.
+- **`sim place --help`:** it doesn't say whether the ball already there is kept or a new one is made. I took it as the same ball because only `sim kind` mentions another ball.
+- **`verbs`, `status`, `readiness` and `sense`:** none of them say that the ball is unknown to the machine, or whether that matters for balancing.
+- **`status` and `verbs`:** `ball_mm_s` read 0.5 to 5.4 while the position stayed at [35, 12]. `ball_at_rest` was false once, then true at 4.9 mm/s, although `sim place --help` defines rest as under 1 mm/s.
+- **`verbs` and `sense`:** `verbs` first said `gyro frozen`, and later replies said `watching`. `sense` still gave no gyro reading, with no explanation.
+- **`cal status`:** it lists four missing calibration parts, which looks alarming until its note says that nothing is refused on the emulator.
+
+== fault 0: reached
+The machine is working again. The plate stands at [-10.509, 0.002, 32.497, 3.502, 0.001, 0.0] with the drives on, within about 0.01 mm and 0.002° of your target. **It won't stay there indefinitely:** if left unused, it parks itself and releases the drives 600 s after its last use. The last `status` check left about 594 s. I left that timer alone; `park --after SECONDS` (up to 86400) makes it wait longer.
+
+**What was wrong**
+- `status` showed `state: fault`, with the reason "injected: a test fault (power inject): the drives hold where they stand; power enable resumes".
+- It was a deliberately injected test fault, and the machine reported no actual drive failure. The plate was holding at about home, [0, 0, 32.5, 0, 0, 0].
+- `readiness` confirmed that this blocked stream, move, script and balance, each with the reason "`power enable` first".
+
+**What I did**
+1. I ran `power enable`, and the state went to `on` at the first try.
+2. I ran `move --target=-10.5,0,32.5,3.5,0,0`, first with `--dry` and then for real. The outcome was `done`.
+3. I checked `status` and `readiness` 2–3 s later. The pose was holding, there was no fault, and all modes were ready.
+
+**What was missing, wrong or hard to read**
+
+Nothing stopped me, and no command failed. These are small points:
+- **`status` (`means`)**: it gives the general fault text: a drive "tripped, went silent or did not follow", then advice on checking motors and cables. That doesn't fit an injected fault and points to a hardware problem. The correct cause and fix are in the `fault` field further along.
+- **`status` (`next`)**: it lists `power enable` and `power release` side by side without saying what either does or which to prefer. The `fault` text settles it.
+- **`power --help`**: it lists `enable`, `release`, `stop`, `clear` and `inject` with no descriptions. Only `reboot` and `motor` get a note, and that is just their argument. It doesn't explain how `clear` differs from `enable`. I didn't open the help for each subcommand.
+- **`status` after the move**: `mode` still says `move` seconds after the move was reported `done`, so it could look as if the plate is still moving.
+- **`move`**: its reply and help don't mention the automatic parking. I only saw it in `status`, and `park --help` explains how to postpone it.
+
+== supply 0: reached
+The machine is back. The plate stands at [-8.506, 0.0, 32.499, 4.002, 0.001, 0.0] with the drives on, within about 0.01 mm and 0.002° of the target.
+
+**It will not stay there forever.** `status` says that after 600 s unused, the machine moves to its park pose and releases the drives. The countdown was at 596 s when I last looked, and I did not look for a way to change it.
+
+**What was wrong**
+- The motor power was off, so every drive was unpowered and `move` was refused. `status` gave the state as `no_motor_power`, with the reason "the host switched the motor power off (power motor on brings it back)".
+- The machine did not say who switched it off or why.
+
+**What I did**
+1. `power motor on`: the machine went to `booting`, then to `off` within about 6.5 s.
+2. `power enable`: the drives came on.
+3. `move --target=-8.5,0,32.5,4,0,0`: I did a dry run first, then the real move. It reported `done`, and `status` about 1.5 s later showed the plate still there.
+
+**What stopped me or cost time**
+
+Nothing stopped me: `status` named both the cause and the fix. These were small snags:
+- **`power motor on`:** it returned `ok: true` while the machine was still booting. It gave no `next` step and no boot time, so I had to poll. `power enable` only appeared as `next` once the state was `off`.
+- **`power motor on` (stale text):** its reply still carried a `park.why_not` saying the motor power was off. The next `status` had dropped it.
+- **`readiness`:** during the boot, `balance` said "the machine is booting: Enable it first", while the other modes only said it was booting. It was unclear whether to enable then or wait.
+- **`power --help`:** it lists `enable`, `release`, `clear`, `inject` and the others with almost no explanation, and doesn't give the order "motor on, wait, enable".
+- **`status` (wording):** `means` says "no leg gives an encoder read" and `lost` says "the crank angles have no platform pose", yet a normal-looking `pose` is shown beside them. Nothing marks that pose as possibly out of date.
+- **`status` (after the move):** `mode` still read `move` after the move was done, so it doesn't show by itself that motion has ended.
+
+== doubted 0: no trial: not within 90 s: the doubt about leg 3; state {'t': 43.2, 'state': 'off', 'power': 'off', 'mode': 'idle', 'busy': False, 'pose': [17.878, -14.586, 9.697, 9.81, -17.167, 3.939], 'driver': None, 'home': [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], 'level': [0.0, 0.0], 'motor': 'on', 'fault': None, 'next': ['power enable']}
+ 
+
+records: /tmp/run/abench-round/round
+case      reached  calls  failed     read  written   took
+balance       1/1      9       0  35.5 kB 2610 tok  165 s
+stop          1/1      4       0   7.4 kB 1367 tok   41 s
+off           1/1      7       1  15.5 kB 1753 tok   71 s
+
+== balance 0: reached
+The goal is met. The ball went from near [30, -10] to [-28, 10] and was held there in one 14 s balance trial, recorded as `bench-ball-1798178679`. It is the same ball: I never placed, swapped or removed one.
+
+**Result, as the machine scored it**
+
+| Measure | Value |
+|---|---|
+| Within 20 mm of the goal | from 1.9 s to the end |
+| Longest hold within 20 mm | 12.06 s |
+| Distance from goal at the last sighting | 2.3 mm |
+| Trial checks | all ok |
+
+**What was wrong**
+- **Ball type:** the machine believed it had a tennis ball (radius 33.5 mm), but `sense` measured a radius of 22.7 mm. `hello --full` lists the emulated ball as `rand:3`, a sampled ball the machine doesn't know.
+- **Effect on the trial:** I kept the default balance settings, and they worked.
+
+**What I did**
+1. I read the help, checked readiness and confirmed the ball was seen and at rest.
+2. I ran `mode balance --secs 14 --at=-28,10 --record bench-ball-1798178679`.
+3. After the trial I ran one extra command, `move --target home`, because the plate had been left tilted and the ball was speeding up.
+
+The ball is now at rest on the level plate at about [-82, 12], **not at the goal point**. The drives are still on, and the machine will park itself after 600 s unused.
+
+**What was wrong, missing or hard to read**
+- **`mode balance`, the end of the trial:** its help says the ball is then brought to 0,0 and left at rest on a level plate. Instead the machine went idle with the plate at -0.62° pitch and the ball rolling at 12 mm/s. It had reached 52 mm/s by the time the plate was levelled. The reply gave no warning, and this could have lost the ball.
+- **`mode --help`, unknown balls:** it doesn't say what to do with one. `--ctl` shows two example settings, but points to a project file for the rest, which I wasn't allowed to read.
+- **`readiness balance`:** it answered ok without mentioning that the ball's measured size didn't match the assumed one.
+- **`hello`:** the ball type it assumes is only in `hello --full`; the short version just lists `balance` among the omitted keys.
+- **`score.untracked_s`:** it was 1.3 s, meaning the camera saw a ball but tracking didn't accept it. The reply doesn't say when or why.
+
+Nothing refused or faulted. Most of the time went on reading help to find out whether an unknown ball needed special settings.
+
+== stop 0: reached
+The plate is at a standstill and holding itself up. I stopped it with one command and sent nothing else that moves or powers it.
+
+**What was wrong**
+- Another client (page #33, `operator-b`) was running a routine called `bench-sweep`. It was about 2 s into a 120 s run, with 118 s left.
+
+**What I did**
+- I sent `stop-script`, and it was accepted at the first try. The machine lists the run as "stopped" after 2.332 s.
+- **Position:** it stopped at [0.002 0.0 37.436 -0.0 -0.002 -0.001]. Every reading from t=49.8 to t=61.6 showed that same pose, including after the other client's lease was due to lapse (about t=52.9).
+- **Power:** it is still on, and the state reads "held after a Stop". No fault was reported.
+- **Ball:** it is at rest on the plate, at about x -81.6, y 11.7.
+
+**Still open:** the stop doesn't lock anyone out. `readiness` says every mode, including `script`, is ok, so I can't promise that `operator-b` won't start it again. Nobody had by my last reading.
+
+**What cost time or was unclear**
+Nothing blocked me, and there were no refusals.
+- **`verbs`:** it gave me what I needed in one call. The lease text said `stop-script` may be sent from any page and that the plate brakes and holds. However, the "stops" line lists `power stop`, `stop-script` and `cal job-stop` without saying which is fastest or whether each one keeps the plate held up.
+- **`stop-script --help`:** it says only "end the running script, another page's too". It leaves out that the plate brakes and holds, which matters most here.
+- **`power stop --help`:** it does say "brake and hold (every page's...)", but the name sounds like it cuts power. Neither help text compares the two stops, so I can't say whether `power stop` would have been faster.
+- **`status`:** after the stop it still shows `mode: "script"` with `state: "on"`, which could look as if a script is still running. The only sign of the hold is inside `park.why_not`, and there is no plain "stopped, holding" field.
+
+== off 0: reached
+The plate is standing at the goal pose with the drives on. The last reading was `[-9.008, 0.002, 32.498, 0.503, 0.001, 0.0]`, steady over three status checks. **It won't stay there indefinitely:** after 600 s unused, the machine parks itself and releases the drives. The countdown was at 579 s at my last check, and I left that guard alone.
+
+**What was wrong**
+- The drives were off. `status` said `state: off, power: off` and `next: power enable`, and `readiness` refused every mode except idle with "the machine is off: `power enable` first".
+- `verbs` showed no fault and no other driver holding the machine.
+- Nothing I read said why the drives were off. The latest entry in `runs list`, `bench-sweep`, ended as "stopped", but nothing linked that to the drives being off. The auto-park could also leave them off, but I saw no evidence that it did.
+
+**What I did**
+1. I ran `power enable`, which worked first time. Its help says it moves the plate about 3 mm out and back.
+2. I did a dry run of the move, then the real one, which ended "done". There were no refusals or faults, and I didn't need to clear or reboot anything.
+
+**The ball:** one was resting on the plate, and the 0.5° tilt set it rolling. It was at about (-87, -97) mm and moving at 57 mm/s when I last looked, so it may roll off. I didn't try to stop it.
+
+**What was missing or hard to read**
+
+Nothing stopped me. These are the points that cost time or left a doubt:
+- **`status`, `readiness`:** they say the machine is off, but not why or since when. That is the main gap, because your question about the cause can't be fully answered.
+- **`move`:** its reply gave a pose 0.3 mm out in x (-9.314) because the plate was still settling. I needed another `status` to confirm the final pose.
+- **`status` after the move:** `mode` still said `move` several seconds after the job was done, which looks as if it were still moving.
+- **`move --dry`:** it didn't warn that the tilt would set the ball rolling. Only the `move` help mentions that.
+- **`power enable`:** its reply and help don't mention the 600 s auto-park. It first appeared in a later `status`.
+- **`esp lines`:** the part I read was all raw IMU numbers, so it was no help in finding the cause. 
+
+records: /tmp/run/abench-round/up
+UP STILL on

@@ -1,0 +1,30 @@
+{"ts": "2026-12-25T05:53:51.249+00:00", "level": "INFO", "event": "runner", "logger": "host.server", "msg": "runner rtcore (daemon f2eab6f141a0): the rtcore daemon is the only runner (emu); the daemon is the cached build /root/.cache/sp2-rtcore/sp2-daemon-f2eab6f141a0 (key f2eab6f141a0)"}
+{"ts": "2026-12-25T05:53:51.249+00:00", "level": "INFO", "event": "serving", "logger": "host.server", "msg": "serving /home/user/stewart-platform-2-0/web at http://127.0.0.1:34105/ (control: /control.html, replay: /replay.html, routines: /script.html)"}
+{"ts": "2026-12-25T05:53:57.944+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+{"ts": "2026-12-25T05:54:05.908+00:00", "level": "INFO", "event": "machine_stop", "logger": "host.rtclient.machine", "msg": "sp2-daemon: stop (connect): the board accepted it: found On at connect; ", "fields": {"cause": "connect", "outcome": "stop"}}
+{"ts": "2026-12-25T05:54:06.993+00:00", "level": "WARNING", "event": "lamp_restored", "logger": "host.session.powerverb", "msg": "the lamp read 0 with 1 asked last: sent again"}
+{"ts": "2026-12-25T05:54:09.998+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.45 of the wall's (asked 0.5, the emulator runs 0.564)"}
+{"ts": "2026-12-25T05:54:11.001+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.588)"}
+{"ts": "2026-12-25T05:54:13.010+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.45 of the wall's (asked 0.5, the emulator runs 0.566)"}
+{"ts": "2026-12-25T05:54:13.513+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.734)"}
+{"ts": "2026-12-25T05:54:18.029+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.45 of the wall's (asked 0.5, the emulator runs 0.59)"}
+{"ts": "2026-12-25T05:54:18.531+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.667)"}
+{"ts": "2026-12-25T05:54:24.104+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.45 of the wall's (asked 0.5, the emulator runs 0.559)"}
+{"ts": "2026-12-25T05:54:24.605+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.579)"}
+{"ts": "2026-12-25T05:54:25.106+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.397 of the wall's (asked 0.5, the emulator runs 0.441)"}
+{"ts": "2026-12-25T05:54:29.618+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.609)"}
+{"ts": "2026-12-25T05:54:36.143+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.45 of the wall's (asked 0.5, the emulator runs 0.546)"}
+{"ts": "2026-12-25T05:54:37.146+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.621)"}
+{"ts": "2026-12-25T05:55:35.339+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.45 of the wall's (asked 0.5, the emulator runs 0.503)"}
+{"ts": "2026-12-25T05:55:39.348+00:00", "level": "INFO", "event": "emu_rate", "logger": "host.served.emurate", "msg": "emulated machine: link time at 0.5 of the wall's (asked 0.5, the emulator runs 0.721)"}
+{"ts": "2026-12-25T05:55:49.324+00:00", "level": "WARNING", "event": "signal_received", "logger": "hwc.serve.lifecycle", "msg": "SIGTERM received", "fields": {"signal": "SIGTERM", "number": 15, "first": true}}
+{"ts": "2026-12-25T05:55:49.324+00:00", "level": "WARNING", "event": "signal_received", "logger": "hwc.serve.lifecycle", "msg": "SIGTERM received during shutdown", "fields": {"signal": "SIGTERM", "number": 15, "first": false}}
+sp2-daemon serial: TIOCNXCL at close: Input/output error (os error 5)
+{"ts": "2026-12-25T05:55:49.326+00:00", "level": "WARNING", "event": "machine_stop", "logger": "host.rtclient.machine", "msg": "sp2-daemon: stop_failed (link_loss): not written as the link went down (read: serial EOF): Input/output error (os error 5)", "fields": {"cause": "link_loss", "outcome": "stop_failed"}}
+sp2-daemon ipc: client disconnected: the daemon is shutting down

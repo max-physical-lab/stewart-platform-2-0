@@ -1,0 +1,55 @@
+{"t": 0.017614, "kind": "session", "machine": "emu", "git": "deploy/20261225T044803Z-fda8ab26fa2b-20-g9af06c5e170b", "rig_sha": "bad88646627e31bd8898eac6a1b2490b9a631297b5df5e85237dbba5933b43bb", "scale": 0.5, "rate": 800.0, "camera": "emu"}
+{"t": 3.126577, "kind": "stop", "cause": "connect", "why": "the board accepted it: found On at connect; "}
+{"t": 3.126876, "kind": "stall_watch", "who": "rust"}
+{"t": 3.127543, "kind": "rt_link_state", "up": true, "reason": "connected: board fw 0x0000c0de, expected none"}
+{"t": 3.128718, "kind": "firmware", "fw": 49374, "was": null}
+{"t": 3.129491, "kind": "rt_open", "first_telemetry_ms": 5.1, "budget_s": 8.04}
+{"t": 3.130437, "kind": "state", "state": "stopped", "was": null, "drives": ["on", "on", "on", "on", "on", "on"], "fault": null}
+{"t": 3.174313, "kind": "g474_boot", "reset": "power", "up_ms": 10098, "first": true, "was_up_ms": null}
+{"t": 3.174373, "kind": "health", "seq": 101, "f5_deferred": 14, "f5_clipped": 0, "stray": 0, "bad_crc": 0, "tx_refused": 5, "tec": [0, 0], "rec": [0, 0], "asks": [267, 260, 261, 265, 264, 262], "misses": [0, 0, 0, 0, 0, 0], "skips": [0, 0, 0, 0, 0, 0], "slips": [3, 3, 1, 2, 2, 1], "giveups": [0, 0, 0, 0, 0, 0], "reset": "power", "up_ms": 10098, "down": [0, 0, 0, 0], "quiet": [0, 0, 0], "tgt": [0, 0, 0]}
+{"t": 3.195718, "kind": "continuity", "what": "seed", "seq": 1, "rev": null}
+{"t": 3.751083, "kind": "continuity", "what": "write", "seq": 2, "why": "rest"}
+{"t": 4.048782, "kind": "state", "state": "on", "was": "stopped", "drives": ["on", "on", "on", "on", "on", "on"], "fault": null}
+{"t": 4.050709, "kind": "esp", "text": "imu cfg 1 1 3", "ok": true}
+{"t": 4.104818, "kind": "esp", "text": "imu 200", "ok": true}
+{"t": 4.27231, "kind": "health", "seq": 112, "f5_deferred": 15, "f5_clipped": 0, "stray": 0, "bad_crc": 0, "tx_refused": 5, "tec": [0, 0], "rec": [0, 0], "asks": [382, 375, 377, 382, 379, 377], "misses": [0, 0, 0, 0, 0, 0], "skips": [0, 0, 0, 0, 0, 0], "slips": [3, 3, 1, 2, 2, 1], "giveups": [0, 0, 0, 0, 0, 0], "reset": "power", "up_ms": 11198, "down": [0, 0, 0, 0], "quiet": [0, 0, 0], "tgt": [0, 0, 0]}
+{"t": 4.802418, "kind": "move", "target": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "speed": 0.6, "T": 0.20281055196378636, "job": "6b2e06f426a51f-1"}
+{"t": 5.272689, "kind": "health", "seq": 122, "f5_deferred": 20, "f5_clipped": 0, "stray": 0, "bad_crc": 0, "tx_refused": 5, "tec": [0, 0], "rec": [0, 0], "asks": [497, 490, 494, 497, 497, 493], "misses": [0, 0, 0, 0, 0, 0], "skips": [0, 0, 0, 0, 0, 0], "slips": [4, 4, 2, 4, 2, 3], "giveups": [0, 0, 0, 0, 0, 0], "reset": "power", "up_ms": 12198, "down": [0, 0, 0, 0], "quiet": [0, 0, 0], "tgt": [0, 0, 0]}
+{"t": 5.60387, "kind": "state", "state": "off", "was": "on", "drives": ["on", "on", "on", "on", "on", "on"], "fault": null}
+{"t": 5.605723, "kind": "esp", "text": "imu 0", "ok": true}
+{"t": 5.624246, "kind": "continuity", "what": "write", "seq": 3, "why": "stop"}
+{"t": 6.105064, "kind": "state", "state": "booting", "was": "off", "drives": ["off", "off", "off", "off", "off", "off"], "fault": null}
+{"t": 6.105115, "kind": "rt_config_reply", "seq": 20, "ok": true, "text": ""}
+{"t": 6.123018, "kind": "state", "state": "off", "was": "booting", "drives": ["off", "off", "off", "off", "off", "off"], "fault": null}
+{"t": 6.128042, "kind": "continuity", "what": "write", "seq": 4, "why": "rest"}
+{"t": 6.178918, "kind": "turn_jump", "legs": [3], "was": [0.0364], "q": [-0.3563]}
+{"t": 6.206018, "kind": "g474_boot", "reset": "software", "up_ms": 98, "first": false, "was_up_ms": 12998}
+{"t": 6.303945, "kind": "health", "seq": 2, "f5_deferred": 0, "f5_clipped": 0, "stray": 0, "bad_crc": 0, "tx_refused": 0, "tec": [0, 0], "rec": [0, 0], "asks": [28, 27, 27, 27, 28, 28], "misses": [0, 0, 0, 0, 0, 0], "skips": [0, 0, 0, 0, 0, 0], "slips": [0, 0, 0, 0, 0, 0], "giveups": [0, 0, 0, 0, 0, 0], "reset": "software", "up_ms": 198, "down": [0, 0, 0, 0], "quiet": [0, 0, 0], "tgt": [0, 0, 0]}
+{"t": 6.678918, "kind": "esp", "text": "imu cfg 1 1 3", "ok": true}
+{"t": 6.732666, "kind": "esp", "text": "imu 200", "ok": true}
+{"t": 8.234607, "kind": "esp", "text": "imu 0", "ok": true}
+{"t": 9.435718, "kind": "state", "state": "booting", "was": "off", "drives": ["off", "off", "off", "off", "off", "off"], "fault": null}
+{"t": 9.504896, "kind": "health", "seq": 34, "f5_deferred": 0, "f5_clipped": 0, "stray": 0, "bad_crc": 0, "tx_refused": 0, "tec": [128, 128], "rec": [0, 0], "asks": [341, 341, 341, 341, 342, 342], "misses": [0, 0, 0, 0, 0, 0], "skips": [0, 0, 0, 0, 0, 0], "slips": [0, 0, 0, 0, 0, 0], "giveups": [0, 0, 0, 0, 0, 0], "reset": "software", "up_ms": 3398, "down": [0, 0, 0, 0], "quiet": [0, 0, 0], "tgt": [0, 0, 0]}
+{"t": 10.505218, "kind": "health", "seq": 44, "f5_deferred": 0, "f5_clipped": 0, "stray": 0, "bad_crc": 0, "tx_refused": 0, "tec": [112, 111], "rec": [0, 0], "asks": [358, 357, 358, 357, 359, 359], "misses": [0, 0, 0, 0, 0, 0], "skips": [0, 0, 0, 0, 0, 0], "slips": [0, 0, 0, 0, 0, 0], "giveups": [0, 0, 0, 0, 0, 0], "reset": "software", "up_ms": 4398, "down": [0, 0, 0, 0], "quiet": [0, 0, 0], "tgt": [0, 0, 0]}
+{"t": 11.603906, "kind": "health", "seq": 55, "f5_deferred": 0, "f5_clipped": 0, "stray": 0, "bad_crc": 0, "tx_refused": 0, "tec": [2, 2], "rec": [0, 0], "asks": [394, 394, 394, 394, 395, 395], "misses": [0, 0, 0, 0, 0, 0], "skips": [0, 0, 0, 0, 0, 0], "slips": [0, 0, 0, 0, 0, 0], "giveups": [0, 0, 0, 0, 0, 0], "reset": "software", "up_ms": 5498, "down": [0, 0, 0, 0], "quiet": [0, 0, 0], "tgt": [0, 0, 0]}
+{"t": 12.560702, "kind": "state", "state": "off", "was": "booting", "drives": ["off", "off", "off", "off", "off", "off"], "fault": null}
+{"t": 12.586117, "kind": "turn_jump", "legs": [3], "was": [-0.3576], "q": [-0.7503]}
+{"t": 12.705713, "kind": "health", "seq": 66, "f5_deferred": 0, "f5_clipped": 0, "stray": 0, "bad_crc": 0, "tx_refused": 0, "tec": [0, 0], "rec": [0, 0], "asks": [448, 447, 448, 449, 449, 449], "misses": [0, 0, 0, 0, 0, 0], "skips": [0, 0, 0, 0, 0, 0], "slips": [0, 0, 0, 0, 0, 0], "giveups": [0, 0, 0, 0, 0, 0], "reset": "software", "up_ms": 6598, "down": [0, 0, 0, 0], "quiet": [0, 0, 0], "tgt": [0, 0, 0]}
+{"t": 22.648358, "kind": "esp", "text": "imu cfg 1 1 3", "ok": true}
+{"t": 22.699857, "kind": "esp", "text": "imu 200", "ok": true}
+{"t": 24.200918, "kind": "esp", "text": "imu 0", "ok": true}
+{"t": 27.713312, "kind": "esp", "text": "imu cfg 1 1 3", "ok": true}
+{"t": 27.764621, "kind": "esp", "text": "imu 200", "ok": true}
+{"t": 29.265918, "kind": "esp", "text": "imu 0", "ok": true}
+{"t": 32.770809, "kind": "esp", "text": "imu cfg 1 1 3", "ok": true}
+{"t": 32.823225, "kind": "esp", "text": "imu 200", "ok": true}
+{"t": 34.324846, "kind": "esp", "text": "imu 0", "ok": true}
+{"t": 37.634018, "kind": "esp", "text": "imu cfg 1 1 3", "ok": true}
+{"t": 37.685357, "kind": "esp", "text": "imu 200", "ok": true}
+{"t": 39.186618, "kind": "esp", "text": "imu 0", "ok": true}
+{"t": 42.274948, "kind": "esp", "text": "imu cfg 1 1 3", "ok": true}
+{"t": 42.325219, "kind": "esp", "text": "imu 200", "ok": true}
+{"t": 43.215918, "kind": "host_died", "why": "RuntimeError: sp2-daemon closed IPC socket"}
+{"t": 43.215918, "kind": "stop_failed", "cause": "host_died", "why": "the host's stop did not reach sp2-daemon (LinkError: sp2-daemon IPC not connected); the board's host-quiet hold is the backstop"}
+{"t": 43.215918, "kind": "ticks", "n": 31600, "p50_ms": 0.04765202850103378, "p99_ms": 0.1396850198507309, "max_ms": 0.43031802773475647, "overruns": 57, "skipped": null}
+{"t": 43.215918, "kind": "closed", "ticks": null, "overruns": null, "trips": null, "spacing_violations": null, "max_gap": null, "sent": null, "dropped": null, "status": null, "missed": null, "bad": null, "losses": null, "reconnects": null, "enables_acked": null, "crank_shortfalls": null, "crank_unverified": null, "crank_budget_out": null, "abandons": null, "resynced": null, "tube_exits": null, "stream_expiries": null, "gyro_resid_deg": null, "gyro_state": null, "aim_age_ms": null, "stream_expired": null, "link_time_unknown": false, "untimed_ticks": 0, "log_errors": 0, "raw_dropped": 0, "telem_dropped": 0, "tube_overflow": 0}

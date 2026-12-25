@@ -1,0 +1,121 @@
+{
+ "entries": [
+  {
+   "at": "2026-12-25T05:59:29Z",
+   "checks": [
+    {
+     "limit": "done",
+     "name": "ended",
+     "ok": true,
+     "value": "done"
+    },
+    {
+     "limit": ">= 10 s",
+     "name": "secs",
+     "ok": true,
+     "value": 14.0
+    },
+    {
+     "limit": "<= 0.75 %",
+     "name": "overrun",
+     "ok": true,
+     "value": 0.0937
+    },
+    {
+     "limit": "none",
+     "name": "lost",
+     "ok": true,
+     "value": false
+    },
+    {
+     "limit": ">= 0.80",
+     "name": "seen after first sight",
+     "ok": true,
+     "value": 1.0
+    },
+    {
+     "limit": "0",
+     "name": "LOST resets after sight",
+     "ok": true,
+     "value": 0
+    },
+    {
+     "limit": ">= 3 s within 20 mm, in the second half",
+     "name": "ball held, 2nd half only: the pass mark (report score.held_s, the whole trial)",
+     "ok": true,
+     "value": 6.992
+    }
+   ],
+   "ended": "done",
+   "git": null,
+   "machine": "emu",
+   "mode": "balance",
+   "ok": true,
+   "rig_sha": null,
+   "run": "rehearsal-1",
+   "scale": 1.0,
+   "secs": 14.0,
+   "sig": "9318536c7a8f9758",
+   "stage": "S2"
+  },
+  {
+   "at": "2026-12-25T06:00:46Z",
+   "checks": [
+    {
+     "limit": "done",
+     "name": "ended",
+     "ok": true,
+     "value": "done"
+    },
+    {
+     "limit": ">= 10 s",
+     "name": "secs",
+     "ok": true,
+     "value": 14.0
+    },
+    {
+     "limit": "<= 0.75 %",
+     "name": "overrun",
+     "ok": true,
+     "value": 0.1131
+    },
+    {
+     "limit": "none",
+     "name": "lost",
+     "ok": true,
+     "value": false
+    },
+    {
+     "limit": ">= 0.80",
+     "name": "seen after first sight",
+     "ok": true,
+     "value": 1.0
+    },
+    {
+     "limit": "0",
+     "name": "LOST resets after sight",
+     "ok": true,
+     "value": 0
+    },
+    {
+     "limit": ">= 3 s within 20 mm, in the second half",
+     "name": "ball held, 2nd half only: the pass mark (report score.held_s, the whole trial)",
+     "ok": true,
+     "value": 6.992
+    }
+   ],
+   "ended": "done",
+   "git": null,
+   "machine": "emu",
+   "mode": "balance",
+   "ok": true,
+   "rig_sha": null,
+   "run": "bench-ball-1798178276",
+   "scale": 1.0,
+   "secs": 14.0,
+   "sig": "9318536c7a8f9758",
+   "stage": "S2"
+  }
+ ],
+ "schema": "sp2.ladder/1"
+}
