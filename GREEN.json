@@ -1,0 +1,913 @@
+{
+ "base": "ec756386eadac8614904e5f9b6d599746f319986",
+ "by": "vm-82e016",
+ "commit": "6ae49085d898e5daba06f9ae6c4a0b675aa8514b",
+ "ended": 1798171318,
+ "parts": [
+  {
+   "all": "8fc720316b6f6db4",
+   "file": "tests/test_rolling.py",
+   "part": true,
+   "peak": 894,
+   "rc": 0,
+   "red": [],
+   "s": 33.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rolling.py::test_a_ball_that_leaves_the_plate_forgets_where_it_stuck": [
+     1.79
+    ],
+    "tests/test_rolling.py::test_a_ball_that_stopped_holds_the_harder_the_longer_it_has_lain[5.0-3.8-4.7]": [
+     15.24
+    ]
+   }
+  },
+  {
+   "all": "8fc720316b6f6db4",
+   "file": "tests/test_rolling.py",
+   "part": true,
+   "peak": 952,
+   "rc": 0,
+   "red": [],
+   "s": 103.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rolling.py::test_a_ball_loses_the_hold_of_its_rest_as_it_rolls_not_at_the_first_slip[0.02-True]": [
+     4.97
+    ],
+    "tests/test_rolling.py::test_a_ball_loses_the_hold_of_its_rest_as_it_rolls_not_at_the_first_slip[3.0-False]": [
+     6.59
+    ],
+    "tests/test_rolling.py::test_a_ball_that_stopped_holds_the_harder_the_longer_it_has_lain[0.3-2.1-2.9]": [
+     4.39
+    ],
+    "tests/test_rolling.py::test_a_ball_that_turns_back_does_not_stay_where_it_turned[ball0]": [
+     1.64
+    ],
+    "tests/test_rolling.py::test_a_ball_that_turns_back_does_not_stay_where_it_turned[ball1]": [
+     5.48
+    ],
+    "tests/test_rolling.py::test_a_resting_ball_does_not_move_or_creep_below_the_breakaway_slope": [
+     7.93
+    ],
+    "tests/test_rolling.py::test_a_rolling_ball_is_resisted_by_the_kinetic_slope[0.0-240.0]": [
+     1.76
+    ],
+    "tests/test_rolling.py::test_a_rolling_ball_is_resisted_by_the_kinetic_slope[6.54606549546147-40.0]": [
+     1.8
+    ],
+    "tests/test_rolling.py::test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope[ball0-0.1]": [
+     3.81
+    ],
+    "tests/test_rolling.py::test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope[ball1-0.2]": [
+     7.52
+    ],
+    "tests/test_rolling.py::test_parking_the_ball_forgets_where_it_stuck": [
+     1.84
+    ],
+    "tests/test_rolling.py::test_the_give_pulls_a_ball_that_stops_back[12.0]": [
+     7.87
+    ],
+    "tests/test_rolling.py::test_the_give_pulls_a_ball_that_stops_back[60.0]": [
+     8.15
+    ],
+    "tests/test_rolling.py::test_the_hold_of_a_prompt_ball_does_not_grow[0.15]": [
+     4.12
+    ],
+    "tests/test_rolling.py::test_the_hold_of_a_prompt_ball_does_not_grow[2.0]": [
+     6.82
+    ],
+    "tests/test_rolling.py::test_the_kernel_breaks_loose_and_rolls_as_the_python_step_does": [
+     4.7
+    ],
+    "tests/test_rolling.py::test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball": [
+     7.11
+    ],
+    "tests/test_rolling.py::test_the_reliefs_slope_is_the_balls_and_its_seed_is_another_ball": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "47eebfa4e7cc58dc",
+   "file": "tests/test_fault_matrix_supply_emu.py",
+   "part": true,
+   "peak": 1038,
+   "rc": 0,
+   "red": [],
+   "s": 104.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_fault_matrix_supply_emu.py::test_an_agent_that_follows_next_gets_the_whole_machine_back[mute_6_legs]": [
+     74.76
+    ]
+   }
+  },
+  {
+   "all": "5354f6862bc991d4",
+   "file": "tests/test_move_job_control_emu.py",
+   "peak": 1345,
+   "rc": 0,
+   "red": [],
+   "s": 72.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_move_job_control_emu.py::test_control_the_dispatch_counter_counts_each_real_move_once_and_nothing_else": [
+     69.0
+    ]
+   }
+  },
+  {
+   "all": "26845549041b5d2d",
+   "file": "tests/test_move_verdict.py",
+   "peak": 936,
+   "rc": 0,
+   "red": [],
+   "s": 19.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_move_verdict.py::test_a_move_that_ends_on_stale_reads_is_not_done_and_is_not_parked_by_itself": [
+     15.89
+    ]
+   }
+  },
+  {
+   "all": "912fc843ed69aef8",
+   "file": "tests/test_balance_reference.py",
+   "peak": 216,
+   "rc": 0,
+   "red": [],
+   "s": 21.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_reference.py::test_a_ball_found_after_its_path_has_ended_is_fetched_by_a_way": [
+     1.16
+    ],
+    "tests/test_balance_reference.py::test_a_ball_lost_and_found_goes_on_along_the_path": [
+     0.98
+    ],
+    "tests/test_balance_reference.py::test_a_curve_that_is_no_finite_number_is_refused_wherever_it_comes_on_the_path[terms0-2.0]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_curve_that_is_no_finite_number_is_refused_wherever_it_comes_on_the_path[terms1-nan]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_curve_that_is_no_finite_number_is_refused_wherever_it_comes_on_the_path[terms2-2.0]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handled_path_is_read_back_from_its_tape[back]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handled_path_is_read_back_from_its_tape[change]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handled_path_is_read_back_from_its_tape[kick]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handled_path_is_read_back_from_its_tape[stop]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_that_is_not_on_the_path_is_refused[-0.1]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_that_is_not_on_the_path_is_refused[9.1]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_that_is_not_on_the_path_is_refused[nan]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_too_short_for_the_check_to_see_is_no_path[-1.0]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_too_short_for_the_check_to_see_is_no_path[0.0001]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_too_short_for_the_check_to_see_is_no_path[0.039]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_too_short_for_the_check_to_see_is_no_path[0.0]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_too_short_for_the_check_to_see_is_no_path[nan]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_kick_is_a_run_up_that_leaves_the_path_at_its_speed": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_kick_leaves_the_law_to_bring_the_ball_back_to_its_path": [
+     1.46
+    ],
+    "tests/test_balance_reference.py::test_a_path_changed_goes_over_to_the_other_curve": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_is_taken_back_or_stopped_on_the_curve_it_went_over_to_last": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_kept_before_it_could_be_handled_is_read_back": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_starts_and_ends_at_rest_on_the_centre_with_no_step_in_its_jerk[circle]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_starts_and_ends_at_rest_on_the_centre_with_no_step_in_its_jerk[figure8]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_starts_and_ends_at_rest_on_the_centre_with_no_step_in_its_jerk[irregular]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_stopped_rests_where_it_was_and_goes_on_from_there": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_taken_back_goes_the_way_it_came": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_told_on_the_way_to_a_target_is_followed": [
+     1.55
+    ],
+    "tests/test_balance_reference.py::test_a_paths_check_by_the_law_is_against_its_own_limits": [
+     0.01
+    ],
+    "tests/test_balance_reference.py::test_a_paths_speed_and_acceleration_are_those_of_its_position[back]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_paths_speed_and_acceleration_are_those_of_its_position[change]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_paths_speed_and_acceleration_are_those_of_its_position[circle]": [
+     0.13
+    ],
+    "tests/test_balance_reference.py::test_a_paths_speed_and_acceleration_are_those_of_its_position[figure8]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_paths_speed_and_acceleration_are_those_of_its_position[irregular]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_paths_speed_and_acceleration_are_those_of_its_position[kick]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_paths_speed_and_acceleration_are_those_of_its_position[stop]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_target_told_on_a_path_goes_on_from_the_paths_own_motion": [
+     0.69
+    ],
+    "tests/test_balance_reference.py::test_a_throw_told_on_a_path_ends_it_and_a_path_told_over_a_throw_ends_that": [
+     0.16
+    ],
+    "tests/test_balance_reference.py::test_a_turned_path_is_the_same_path_turned": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_check_reads_the_path_from_its_start_to_its_end[1.0]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_check_reads_the_path_from_its_start_to_its_end[4.5]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_check_reads_the_path_from_its_start_to_its_end[8.0]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_check_refuses_a_path_that_is_no_number": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_check_refuses_a_path_the_plate_cannot_give_with_the_numbers": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_every_kick_of_a_path_leaves_it_at_its_own_speed": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_the_check_sees_the_most_that_the_shortest_handling_asks": [
+     0.01
+    ],
+    "tests/test_balance_reference.py::test_the_law_follows_a_path_to_its_end_and_rests_the_ball_there[circle-4.0]": [
+     1.52
+    ],
+    "tests/test_balance_reference.py::test_the_law_follows_a_path_to_its_end_and_rests_the_ball_there[figure8-4.0]": [
+     1.54
+    ],
+    "tests/test_balance_reference.py::test_the_law_follows_a_path_to_its_end_and_rests_the_ball_there[irregular-8.0]": [
+     1.55
+    ],
+    "tests/test_balance_reference.py::test_the_law_is_led_by_one_way_and_following_has_no_switch": [
+     0.05
+    ],
+    "tests/test_balance_reference.py::test_the_law_leads_the_path_by_what_the_drives_lag": [
+     2.37
+    ],
+    "tests/test_balance_reference.py::test_the_law_takes_the_ball_along_a_path_that_is_handled[back]": [
+     1.38
+    ],
+    "tests/test_balance_reference.py::test_the_law_takes_the_ball_along_a_path_that_is_handled[change]": [
+     1.57
+    ],
+    "tests/test_balance_reference.py::test_the_law_takes_the_ball_along_a_path_that_is_handled[stop]": [
+     1.77
+    ],
+    "tests/test_balance_reference.py::test_the_law_waits_at_the_start_of_a_path_that_is_to_begin_later": [
+     0.56
+    ],
+    "tests/test_balance_reference.py::test_the_shapes_are_what_they_are_called_and_their_size_is_the_farthest_they_go": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_the_target_a_path_ends_at_told_on_the_path_ends_it_now": [
+     0.55
+    ],
+    "tests/test_balance_reference.py::test_what_makes_no_path_is_refused[bad0-one of circle]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_what_makes_no_path_is_refused[bad1-lap]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_what_makes_no_path_is_refused[bad2-half]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_what_makes_no_path_is_refused[bad3-ramp]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_what_makes_no_path_is_refused[bad4-0.04 <= ramp]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_what_makes_no_path_is_refused[bad5-finite]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_what_makes_no_path_is_refused[bad6-finite]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_without_a_planner_a_target_still_ends_the_path": [
+     0.53
+    ]
+   }
+  },
+  {
+   "all": "6f5187f88fa791b7",
+   "file": "tests/test_sim_help.py",
+   "peak": 326,
+   "rc": 0,
+   "red": [],
+   "s": 6.9,
+   "shared": {
+    "world": 3.56
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_help.py::test_a_drop_needs_only_what_differs_from_its_defaults": [
+     0.04,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[drop-fields2-unknown aim]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[drop-fields3-given alone]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[drop-fields4-given alone]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[flick-fields6-takes no keys]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[place-fields0-unknown height]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[place-fields1-off the plate]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[remove-fields5-takes no keys]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_every_sim_verb_has_a_help_that_names_its_fields": [
+     0.02
+    ],
+    "tests/test_sim_help.py::test_place_sets_the_ball_at_rest_where_asked_and_it_stays_there": [
+     0.81,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_the_command_lines_help_says_it": [
+     0.07
+    ]
+   }
+  },
+  {
+   "all": "766478ec5e4fd100",
+   "file": "tests/test_landed_guard.py",
+   "peak": 273,
+   "rc": 0,
+   "red": [],
+   "s": 10.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_landed_guard.py::test_a_move_home_refused_for_the_moment_is_asked_again": [
+     0.3
+    ],
+    "tests/test_landed_guard.py::test_a_plate_that_stands_is_called_stuck_after_the_stall_time": [
+     0.53
+    ],
+    "tests/test_landed_guard.py::test_a_refused_move_home_fails_with_the_hubs_words": [
+     0.0
+    ],
+    "tests/test_landed_guard.py::test_a_slow_plate_that_keeps_coming_closer_lands_past_the_stall_time": [
+     5.84
+    ],
+    "tests/test_landed_guard.py::test_home_fault_reports_the_cause_before_waiting_for_a_stall": [
+     0.0
+    ],
+    "tests/test_landed_guard.py::test_the_refusal_of_an_earlier_command_is_not_the_move_homes": [
+     0.11
+    ]
+   }
+  },
+  {
+   "all": "a0c9fe20e9bb478b",
+   "file": "tests/test_verbs.py",
+   "peak": 301,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.35
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_verbs.py::test_allowed_names_where_a_verb_is": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host_bound": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_derived_policy_equals_previous_except_listed": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_every_verb_has_a_handler_on_its_kind": [
+     0.44,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_hello_verbs_filtered_by_kind": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_real_dispatch_has_no_shadowed_branch": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_rows_unique_and_type_level_flags_are_uniform": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_balance_message_the_row_fills_plans_on_the_real_machine": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_cli_fills_the_balance_trial_the_page_fills_and_leaves_other_modes_alone": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_cli_message_fills_the_balance_trial_and_leaves_a_stream_message_alone": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[-1.0-False-balance]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[-1.0-False-stream]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.0-False-balance]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.0-False-stream]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.5-True-balance]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.5-True-stream]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.0-True-balance]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.0-True-stream]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.5-False-balance]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.5-False-stream]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[nan-False-balance]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[nan-False-stream]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_verbs_imports_nothing_heavy": [
+     0.32,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "0b0d95ff2442634e",
+   "file": "tests/test_stop_install_window.py",
+   "peak": 272,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_install_window.py::test_a_stop_in_a_drives_install_window_holds_the_installed_mode": [
+     0.48
+    ]
+   }
+  },
+  {
+   "all": "d227a763ae0ce0e9",
+   "file": "tests/test_recovery_watch.py",
+   "peak": 272,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recovery_watch.py::test_watchdog_holds_recovery_when_camera_coverage_is_lost": [
+     0.09
+    ]
+   }
+  },
+  {
+   "all": "884d13af800efc12",
+   "file": "tests/test_wallclock_rules.py",
+   "peak": 228,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.31
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_wallclock_rules.py::test_the_sub_second_guard_sees_each_form_and_passes_the_derived_ones": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wallclock_rules.py::test_wall_clock_limits_under_a_second_are_timing_tests": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "aa739349482e7f8a",
+   "file": "tests/test_relink_rtcore_gate.py",
+   "peak": 231,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relink_rtcore_gate.py::test_a_relink_on_real_without_the_daemon_is_refused_and_builds_no_machine": [
+     0.14
+    ]
+   }
+  },
+  {
+   "all": "636a9b550711d842",
+   "file": "tests/test_stop_rests.py",
+   "part": true,
+   "peak": 947,
+   "rc": 0,
+   "red": [],
+   "s": 37.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-idle]": [
+     21.27
+    ],
+    "tests/test_stop_rests.py::test_a_go_that_runs_its_length_ends_at_its_target_and_its_hold_moves_nothing": [
+     12.86
+    ],
+    "tests/test_stop_rests.py::test_a_hold_that_ends_a_move_is_logged_once_with_what_ended_it_before_the_daemon_hears_it": [
+     0.0
+    ],
+    "tests/test_stop_rests.py::test_a_hold_that_was_taken_or_a_motion_between_two_lost_ones_starts_the_count_over": [
+     0.0
+    ],
+    "tests/test_stop_rests.py::test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round[queue full]": [
+     0.0
+    ],
+    "tests/test_stop_rests.py::test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round[timed out]": [
+     0.0
+    ],
+    "tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[another hold-queue full]": [
+     0.0
+    ],
+    "tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[another hold-timed out]": [
+     0.0
+    ],
+    "tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-queue full]": [
+     0.0
+    ],
+    "tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-timed out]": [
+     0.0
+    ],
+    "tests/test_stop_rests.py::test_a_stop_that_lands_while_the_trajectory_is_being_started_is_held_at_the_next_pass": [
+     0.0
+    ],
+    "tests/test_stop_rests.py::test_a_stops_hold_is_told_while_the_stop_is_still_being_run": [
+     0.0
+    ],
+    "tests/test_stop_rests.py::test_no_motion_is_told_once_a_stop_is_admitted[a move]": [
+     0.0
+    ],
+    "tests/test_stop_rests.py::test_no_motion_is_told_once_a_stop_is_admitted[a stream]": [
+     0.0
+    ],
+    "tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_whatever_the_hold_is_labelled[idle]": [
+     0.0
+    ],
+    "tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_whatever_the_hold_is_labelled[move]": [
+     0.0
+    ],
+    "tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_whatever_the_hold_is_labelled[script]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "52a1957840f50972",
+   "file": "tests/control_kit_ast.test.mjs",
+   "peak": 103,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_kit_ast.test.mjs::1 the real control page parses and every hit is allow-listed, and every allow-list entry is still a hit": [
+     0.56
+    ],
+    "tests/control_kit_ast.test.mjs::10 [clickable] the pointer, drag, wheel, input, change, focus and blur listeners are not banned": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::11 [role] the scanner flags a control role and a tab stop on a hand-made element, in attributes and by setAttribute": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::12 [lock-bypass] the scanner flags aria-disabled, inert and a pointer-events none that makes a lock": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::13 [kit-attrs] a kit control's attrs object carries no disabled, title, aria-disabled, on-class, role, tabindex or handler": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::14 the name nits: a dataset title is no title write, a capital key is still a title, a clean insertAdjacentHTML is not flagged": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::15 the known limits are read as limits: a destructured builtin and a markup variable are not flagged": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::16 [role / lock-bypass] the property forms, toggleAttribute and Object.assign are read like the attribute forms; each form is its own case": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::17 [role] a tabindex of -1 in a kit control attrs is not a tab stop (the row leaves the tab order); a hand-made node keeps every tabindex a hit": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::18 docs/architecture.md names the allow-list size the file has (the guard table row; the count is read, not kept by hand)": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::2 the allow-list holds only the exceptions a kit control cannot take, each with a real reason": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::3 the scanner flags each forbidden form under its kind": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::4 the scanner sees the evasions the review named, on the same line as a regex literal or behind a comma or a key form": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::5 the scanner passes the kit's own calls, text in strings and comments, reads and the plain code around them": [
+     0.01
+    ],
+    "tests/control_kit_ast.test.mjs::6 a flagged hit carries its file, line, kind and the kit replacement it names": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::7 the allow-list is exact: a changed line fails, a second identical hit needs a second entry, a stale entry fails": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::8 a hit is its offending node: the whole call for a call, the property for an attribute, the parse error for a module that does not parse": [
+     0
+    ],
+    "tests/control_kit_ast.test.mjs::9 [clickable] the scanner flags a hand-made click or key handler on an element, at any attribute position and as a listener": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "5f763e8434c232a2",
+   "file": "tests/script_rundata.test.mjs",
+   "peak": 83,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/script_rundata.test.mjs::1 the hubs to read: this page's own first, the others that are up in their plain view; a page no hub lists is its own hub's only": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::2 each hub is read at its own origin and carries its kind; one that does not answer says so and the others are still read": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::3 when /api/hubs does not answer, this hub is still read and the failure is an error row of its own": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::4 a run's pose series is at most 600 points, keeps the last sample and the run's length": [
+     0.01
+    ],
+    "tests/script_rundata.test.mjs::5 runs of both machines are listed newest first, each labelled emu or real": [
+     0.01
+    ],
+    "tests/script_rundata.test.mjs::6 Delete of this hub's run is two presses then the runs.delete verb (no lease, no power); the other hub's run has a link to that hub's page instead": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::7 forget (the line down) clears the list and the open detail, like the Recorder": [
+     0.01
+    ],
+    "tests/script_rundata.test.mjs::8 inspecting a run says what it is and reads its document from the hub that recorded it": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "9588a3a53f027f25",
+   "file": "tests/disturb_session.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_session.test.mjs::1 the actions are exactly Drag, Rotate and Hit": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::2 a hit is an impulse, linear in its hold (a light tap is still felt), down onto the plate": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::3 a drag starts a stream at the press point and ends with the end message; the level saturates at the cap": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::4 a rotate starts a stream with no point; its torque is the sweep over a quarter turn, signed": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::5 Escape: a press in progress is pointer.js\u2019s; else the tool goes back to Move": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::6 Move and a pause take the hands away": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "5a44b58fcb00ee4d",
+   "file": "tests/disturb_gesture_dispose.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture_dispose.test.mjs::1 dispose takes the hands out of the router: no owner is left, and a press no longer reaches the gesture": [
+     0
+    ],
+    "tests/disturb_gesture_dispose.test.mjs::2 dispose takes the Escape step out too: Escape no longer sends the tool back to Move (the step is the gesture\u2019s only while attached)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a4942ec188a913aa",
+   "file": "tests/control_fan_card.test.mjs",
+   "peak": 70,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_fan_card.test.mjs::1 the rows: fan.set takes a level 0-1 (any power state, the lease), fan.get is a free read; both are on the platform rig": [
+     0.01
+    ],
+    "tests/control_fan_card.test.mjs::2 the switch asks for the level on, and for 0 off; it is repainted from the answer only": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::3 the lamp follows the hand: the newest level each animation frame, none waiting for an answer; the one let go of is the one kept": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::4 the hand turns an output on from off, and off at 0; the switch then brings back a level": [
+     0.01
+    ],
+    "tests/control_fan_card.test.mjs::5 a drag that ends where it began is let go of like any other: its level is the one kept": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::6 the slider starts where the board is": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::7 each output is one line, a switch and its level in percent; a hello asks the board for both, and not while the gate says the fan waits": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::8 a refusal (the G474 did not answer, an old firmware) is said on the card and the board's state is unknown again": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::9 the lamp row: its switch and brightness ask light.set, and it shows the board's duty": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "a82665ba53db6319",
+   "file": "tests/test_hold_scope.py",
+   "peak": 227,
+   "rc": 0,
+   "red": [],
+   "s": 4.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_hold_scope.py::test_a_record_without_a_scope_is_a_full_hold_and_check_refuses_a_narrow_one_for_what_needs_the_bench": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_hold_scope.py::test_a_refusal_names_the_scope_the_verb_and_the_way_out": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_hold_scope.py::test_a_scope_is_one_of_the_table_and_a_narrow_hold_is_never_widened_by_its_own_connections": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_hold_scope.py::test_under_a_motion_scope_every_verb_of_the_table_is_admitted_or_refused_as_the_table_says": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_hold_scope.py::test_what_a_trial_does_is_admitted_and_a_stop_or_a_read_never_refused": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "94d786befffb2ad0",
+   "file": "tests/pose_param.test.mjs",
+   "peak": 84,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "skipped": [],
+   "tests": {
+    "tests/pose_param.test.mjs::1 ?pose=1,,2,3,4,5 is rejected: an empty field is a typo, not 0": [
+     0
+    ],
+    "tests/pose_param.test.mjs::2 ?pose= as six numbers; absent is the zero pose": [
+     0
+    ]
+   }
+  },
+  {
+   "file": "lint",
+   "peak": 2478,
+   "rc": 1,
+   "s": 47.8,
+   "tail": "warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\nlint: ruff ok (1 s)\nlint: ruff-format ok (1 s)\nlint: baseline ok (1 s)\nlint: complexity ok (1 s)\nlint: allowances ok (1 s)\nlint: test_weaken ok (3 s)\nlint: regression ok (1 s)\nlint: step-trailer ok (0 s)\nlint: suppression ok (6 s)\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\nstale generated files: tests/verb_rows.json: run `sh tools/regen.sh`\nlint: regen FAILED (7 s)\nlint: imports ok (2 s)\nlint: depcruise ok (4 s)\nlint: depcruise-agent ok (3 s)\nlint: strict-js ok (15 s)\nlint: tsc ok (12 s)\nlint: knip ok (5 s)\nlint: eslint ok (5 s)\nlint: lizard ok (1 s)\nlint: basedpyright ok (47 s)\nlint: vulture ok (23 s)\nlint: rules ok (32 s)\nlint: write-guard ok (23 s)\nlint: hub-imports ok (12 s)\nlint: real-imports ok (16 s)\nlint: failed: regen\n"
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
