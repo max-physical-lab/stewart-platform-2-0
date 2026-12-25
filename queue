@@ -462,6 +462,7 @@ cn-old cmd cone-bound-nudge cn-old sh review/judge.sh 30e447837 adv balllaw 0 60
 past-pingpong cmd cone-bound-nudge past-pingpong env PYTHONPATH=. uv run --frozen --no-sync python review/past.py pingpong
 past-golf cmd cone-bound-nudge past-golf env PYTHONPATH=. uv run --frozen --no-sync python review/past.py golf
 past-tennis cmd cone-bound-nudge past-tennis env PYTHONPATH=. uv run --frozen --no-sync python review/past.py tennis
+sa-0 cmd cloud/source-age-lab sa-0 sh lab/run.sh 2 delay:0 delay:80 camgap:260 page
 le17-xta cmd cloud/law-edge-lab-20 le17-xta export SP2_NO_JOBDESK="cloud session: no jobdesk"; RAW=$OUT/raw.jsonl PYTHONPATH=. uv run python lab/gl.py fast:mOM=31.5+mR0=73+mR1=52+mNOISE=.03,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=4,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=4+mAGAIN=1,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=8+mAGAIN=1,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03 tennis G6,H1,H6 0-39 > $OUT/gl.txt 2>&1; tail -4 $OUT/gl.txt
 le17-xra cmd cloud/law-edge-lab-20 le17-xra export SP2_NO_JOBDESK="cloud session: no jobdesk"; RAW=$OUT/raw.jsonl PYTHONPATH=. uv run python lab/gl.py fast:mOM=31.5+mR0=73+mR1=52+mNOISE=.03,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=4,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=4+mAGAIN=1,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=8+mAGAIN=1,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03 rand G6,H1,H6 0-39 > $OUT/gl.txt 2>&1; tail -4 $OUT/gl.txt
 le17-xtb cmd cloud/law-edge-lab-20 le17-xtb export SP2_NO_JOBDESK="cloud session: no jobdesk"; RAW=$OUT/raw.jsonl PYTHONPATH=. uv run python lab/gl.py fast:mOM=31.5+mR0=73+mR1=52+mNOISE=.03,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=4,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=4+mAGAIN=1,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0+mSTRAY=0+mWAIT=8+mAGAIN=1,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03 tennis G1,G2 0-39 > $OUT/gl.txt 2>&1; tail -4 $OUT/gl.txt
@@ -1173,7 +1174,6 @@ legstick-1 cmd probe-legstick legstick-1 sh tools/test-one.sh tests/test_probe_l
 rrsmoke cmd cloud/restart-recovery rrsmoke sh rr/smoke.sh
 rrstale1 cmd cloud/restart-recovery rrstale1 sh rr/recovery.sh
 legstick-b cmd probe-legstick legstick-b npm run lint > $OUT/lint 2>&1; tail -3 $OUT/lint; uv run --frozen python -m pytest -q -s tests/test_probe_legstick.py
-sa-0 cmd cloud/source-age-lab sa-0 sh lab/run.sh 2 delay:0 delay:80 camgap:260 page
 heldrev-m1 cmd cloud/heldrev heldrev-m1 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 1/3
 heldrev-m2 cmd cloud/heldrev heldrev-m2 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 2/3
 heldrev-m3 cmd cloud/heldrev heldrev-m3 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 3/3
