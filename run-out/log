@@ -1,0 +1,14 @@
+24 passed in 12.47s
+24 passed in 13.01s
+24 passed in 12.82s
+24 passed in 12.72s
+24 passed in 13.16s
+24 passed in 13.84s
+24 passed in 14.02s
+24 passed in 13.63s
+1 failed, 23 passed in 13.41s
+E   AssertionError: after a Stop
+E     stop, just before (('served/realsession.py', 502), ('served/realsession.py', 537), ('served/recalibrate.py', 318), ('served/recalibrate.py', 180)): the command did not come by here again
+E   assert not ["stop, just before (('served/realsession.py', 502), ('served/realsession.py', 537), ('served/recalibrate.py', 318), ('served/recalibrate.py', 180)): the command did not come by here again"]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+24 passed in 13.81s
