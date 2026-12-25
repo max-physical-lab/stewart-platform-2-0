@@ -493,3 +493,4 @@ ss5o09 cmd ss-mut ss-o5-09 sh mutx/runold.sh mutx/old10 S25 S26 S27 S30
 ss5o10 cmd ss-mut ss-o5-10 sh mutx/runold.sh mutx/old10 S31 S32 S33 S34
 ss5o11 cmd ss-mut ss-o5-11 sh mutx/runold.sh mutx/old10 S35 S36 S37 S40
 ss5o12 cmd ss-mut ss-o5-12 sh mutx/runold.sh mutx/old10 S42 S43 S47 S48
+ss5x1 cmd ss-mut ss-x1o sh mutx/runold.sh mutx/old10 N1r
