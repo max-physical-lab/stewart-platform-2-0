@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tests/test_continuity_emu.py 33.5 s rc=0 6 records
+tests/test_calstatus_applied.py 34.2 s rc=0 5 records
+tests/test_config_ref_reboot_emu.py 43.8 s rc=0 3 records
+tests/test_relabel_reach_emu.py 16.9 s rc=0 2 records
+tests/test_ident_boardcal.py 13.7 s rc=0 10 records
+tests/test_real_stream_wall_emu.py 22.6 s rc=0 2 records
+tests/test_reconcile_board_crc.py 4.4 s rc=0 4 records
+tests/test_caltrim_snapshot.py 3.3 s rc=0 2 records
+tests/test_stop_zero_consistency.py 6.3 s rc=0 7 records
+tests/test_job_stopped_contract.py 3.6 s rc=0 8 records
+tests/test_calstore.py 13.4 s rc=0 20 records
+tests/test_platform_zero_stop.py 5.2 s rc=0 4 records
+tests/test_caladopt.py 4.3 s rc=0 8 records
+tests/test_caljobs_fit_pure.py 5.8 s rc=0 8 records
+tests/test_geomjudge_stickers.py 4.7 s rc=0 9 records
+tests/test_imurest.py 2.3 s rc=0 3 records
+tests/test_wiring.py 70.8 s rc=0 17 records
+tests/test_real_safety.py 139.4 s rc=0 11 records
+units 18 undone 0 seconds 139
