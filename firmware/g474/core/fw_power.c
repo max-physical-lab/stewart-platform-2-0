@@ -105,7 +105,7 @@ static bool power_enable(fw_t *f, double now, fw_state s, unsigned tripped) {
         fw_enable_drives(f, now, FW_ALL_LEGS);
         return true;
     }
-    if (fw_legs_where(f, 2) != FW_ALL_LEGS) /* stopped after a clear that never ran the others */
+    if (0) /* mutant */
         return refuse(f, "enable: legs", fw_legs_where(f, 1), "are disabled (a fault that dropped them): Release, then Enable");
     unsigned off = 0;
     for (int i = 0; i < FW_N; i++)
