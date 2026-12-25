@@ -71,7 +71,7 @@ do)
     # ends after 10 minutes without a task, after 4 hours, or when two branches in a row could not be set up (this machine is at fault then,
     # and would go through the whole list); a newer run.sh takes over between two tasks
     began=${BEGAN:-$(now)} idle=$(now) bad=0
-    while [ $(($(now) - idle)) -lt "${IDLE_S:-600}" ] && [ $(($(now) - began)) -lt 14400 ] && [ "$bad" -lt 2 ]; do
+    while [ $(($(now) - idle)) -lt "${IDLE_S:-2400}" ] && [ $(($(now) - began)) -lt 14400 ] && [ "$bad" -lt 2 ]; do
       git fetch -q origin +refs/heads/cloud/runner:refs/remotes/origin/cloud/runner && git show refs/remotes/origin/cloud/runner:run.sh > "$D/new.sh" &&
         ! cmp -s "$D/new.sh" "$0" && n="$D/run-$(now).sh" && cp "$D/new.sh" "$n" && BEGAN=$began exec sh "$n" do pool
       git fetch -q origin +refs/heads/main:refs/remotes/origin/main && git show refs/remotes/origin/main:tools/cloud-runner.sh > "$D/judge.sh" &&
