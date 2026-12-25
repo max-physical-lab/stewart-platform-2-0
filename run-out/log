@@ -1,4 +1,1 @@
-warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
-warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
-................                                                         [100%]
-16 passed in 2.93s
+no branch cloud/bi-ec24b49ec
