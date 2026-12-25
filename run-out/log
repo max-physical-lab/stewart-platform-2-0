@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+SLOWx2: 392 s
+DRAG_MAXx0.5: 388 s
+DRAG_MAXx2: 379 s
+GAIN_MAXx0.5: 384 s
+GAIN_MAXx2: 333 s
+LEVEL_WALKx0.5: 336 s
+LEVEL_WALKx2: 330 s
+DRAG_WALKx0.5: 333 s
+DRAG_WALKx2: 334 s
+ODD_SDx0.5: 347 s
+ODD_SDx2: 342 s
+BESIDEx0.5: 329 s
+BESIDEx2: 363 s
+MISS_MINx0.5: 349 s
+MISS_MINx2: 343 s
