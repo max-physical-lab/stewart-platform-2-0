@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tennis 80: rail 19/320 p90 100 tilt 1581
+golfpp 80: rail 21/160 p90 120 tilt 1595
+rand   80: rail 6/160 p90 81 tilt 1575
