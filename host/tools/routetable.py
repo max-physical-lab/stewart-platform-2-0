@@ -82,10 +82,8 @@ ROUTES: tuple[Route, ...] = (
     ),
     Route(
         "/api/simulate",
-        ("GET", "POST"),
-        cli="simulate [SCENARIO]",
-        args=args("scenario?:str@"),
-        body=lambda a: None if a.get("scenario") is None else {"scenario": a["scenario"]},
+        ("POST",),
+        cli_why="`routines compile` asks it and prints it as `predicted` (host/client/prediction.py)",
         mount="simulate",
     ),
     Route(
