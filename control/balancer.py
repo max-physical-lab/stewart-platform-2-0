@@ -27,18 +27,27 @@ filter's bias, control/estimator.py):
     ė = v,   v̇ = δ2,   δ̇2 = ω(δ1 − δ2),   δ̇1 = ω(u + b − δ1)
 
 u = −b − K·[e, v, δ1, δ2]: LQR (continuous Riccati) with Bryson weights, the shaper part of the plant the gain is designed
-for, so its lag is not a surprise to it. b is also the integral action: a ball held off the target by friction or a level
-error reads as a missing acceleration, and the tilt keeps moving until the ball arrives, or b is at the filter's `bias_max`.
-So does a ball that static friction holds a few mm off: the tilt winds up until it breaks loose and goes past, every few
-seconds (REAL and SIM, 2026-12-14); a ball slow under a leaning plate is held so, and `rest` leaves it where it is (at_rest).
-Without a ball (none yet, or a lost one forgotten) u = −b with the b the caller has learnt of the plate, 0 when it has learnt none: the plate goes to
-where a ball put on it stays, at up to `level` deg/s.
+for, so its lag is not a surprise to it. b is also the integral action: the pull of the plate and of the place the ball is at, and its drag.
+Without a ball (none yet, or a lost one forgotten) the plate goes to where a ball put on it stays, by the `level` the last one showed, at up to
+`level` deg/s.
+
+**A ball that friction holds** (`lies`). Its place says nothing about the tilt it needs, so there is nothing for the feedback to follow:
+
+- where it is to rest (`_stays`: it lies within NEAR_MM of there, or rolls so slowly that its drag stops it there) it is left to its friction: u = −pull, the
+  tilt under which nothing pulls it. The plate stands still, and what is not known of the pull is held by the friction as long as it is less;
+- anywhere else it is pushed toward where it is to be, by the feedback and PUSH mm/s³ more, until it comes loose. Never so hard that the plate, once the
+  camera shows the ball roll, could not take it back before it is PAST_MM past (`_most`): a push against a hand that holds the ball stays within that too, so
+  it counts from the plate's level, not from what the ball's place is taken to pull. Loose, the ball has the speed of a tilt that has just sufficed;
+- while no camera frame shows it (BLIND_S) it is left alone wherever it is: a push would go on growing on a ball long loose.
 
 **The way.** The ball is led along one way at a time: planned to a new target or past it (set_target, throw: control/pointplan.py), or a path to follow
 (set_path, control/reference.py). Each says where the ball is to be, r(τ), with its speed ṙ and acceleration r̈: e = p − r(τ), and the velocity is relative
 to ṙ. The feedforward is r̈ taken ahead by what each stage lags: a follows r̈(τ + lag), x1 r̈(τ + lag + 1/ω), u r̈(τ + lag + 2/ω) (lag: the drives',
-s), so on the way δ1 = δ2 = 0 and the feedback has nothing to correct. At its end the ball rests on the target, a path's own end point. A ball that is
-thrown leads its way itself, which ends where the law lets go of it.
+s), so on the way δ1 = δ2 = 0 and the feedback has nothing to correct. At its end the ball rests on the target, a path's own end point.
+A way to a point is there for the ball, not the other way round: its clock slows down for a ball that is BEHIND_MM[0] behind and stands at BEHIND_MM[1], so
+one that friction held longer than planned is not chased after a point that is long gone, and goes past it. A path has times of its own. A ball that is
+thrown leads its way itself, which ends where the law lets go of it. The next way goes on from where this one has got to, as fast as the ball kept up with
+it; from the ball itself where it lies.
 
 **Where the plate turns.** A ball rolling on a plate that pitches by θ about a point h below its top obeys (Lagrange, per
 axis; s along the plate, r the ball's radius) (1+k)·s̈ = (h + (1+k)·r)·θ̈ + s·θ̇² − g·sin θ. So every tilt turns about the
@@ -58,6 +67,7 @@ from scipy.linalg import solve_continuous_are
 
 from control.ctlkernel import tilt_pose
 from control.feasible import crank_limits
+from control.kfkernel import OFF_MM
 from control.pointplan import PointPlan, RunUp, onward, plan, throw
 from control.reference import Path, check
 from core.angle import DEG
@@ -66,6 +76,12 @@ from core.units import G_MM
 
 REST_DEG = 0.02  # deg: a plate this near the tilt it goes to without a ball is there (`rests`)
 ON_WAY_MM = 25.0  # mm: a ball this near the way's point follows it (a push takes it farther: the next way then starts from the ball)
+BEHIND_MM = (5.0, 15.0)  # mm: how far behind its way a ball is when the way begins to wait, and when it stands
+NEAR_MM = 9.5  # mm: a ball that lies this near its target has arrived (a test asks for 10, control/balltests.py)
+STOP_MM, STOP_V = 5.0, 50.0  # mm, mm/s: and so has one no faster than this whose drag will stop it this near
+PUSH = 4000.0  # mm/s³: how fast the push on a ball that is held grows
+PAST_MM = 25.0  # mm: how far past its place a ball may roll that the push has let go
+BLIND_S = 0.1  # s: a ball that lay when it was last seen, longer ago than this, may have come loose since
 
 
 @dataclass(frozen=True)
@@ -75,9 +91,6 @@ class ControlSpec:
     u: float = 100.0  # mm/s² of tilt (≈ 0.9° for a solid ball)
     level: float = 10.0  # deg/s, the rate back to rest without an estimate (no faster than the rate bound)
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
-    rest: float = 8.0  # mm: a ball this close to its target that is slow under a leaning plate is left where it is (at_rest; 0: off)
-    rest_v: float = 30.0  # mm/s: the speed at which `rest` has faded to nothing
-    rest_lean: float = 120.0  # mm/s² of tilt: a slow ball under this lean is held (none below half of it: ≈ 0.6°–1.2°; 0: no lean asked)
     plan: float = 0.5  # of the cap: the acceleration the way to a new rest point asks of the ball (control/pointplan.py; 0: the target steps)
     plan_jerk: float = (
         0.4  # of the rate bound: the jerk (tilt rate) the way asks (0.4: docs/balance-limits.md, the plan_jerk sweep)
@@ -101,9 +114,6 @@ TUNABLE = (
     "v",
     "u",
     "level",
-    "rest",
-    "rest_v",
-    "rest_lean",
     "plan",
     "plan_jerk",
     "plan_v",
@@ -112,20 +122,20 @@ TUNABLE = (
 
 KF_TUNABLE = (
     "accel",
-    "bias_walk",
-    "bias_max",
+    "uneven",
+    "uneven_mm",
     "adapt_scale",
 )  # and of the estimator's (control/estimator.py KFSpec): its noise model
 
 
 def trial_overrides(text: str) -> dict[str, float]:
     """A trial's `ctl` ('k=v,…') as overrides of ControlSpec (TUNABLE) and KFSpec (KF_TUNABLE). ValueError: not one of those,
-    or not a positive number (rest and rest_lean may be 0: off)."""
+    or not a positive number (plan may be 0: off)."""
     out = overrides(text)
     for k, v in out.items():
         if k not in TUNABLE + KF_TUNABLE:
             raise ValueError(f"ctl {k!r}: one of {', '.join(TUNABLE + KF_TUNABLE)}")
-        if not (math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean", "plan")))):
+        if not (math.isfinite(v) and (v > 0 or (v == 0 and k == "plan"))):
             raise ValueError(f"ctl {k}={v!r}: want a positive number")
         if k in ("plan", "plan_jerk") and not v <= 1:
             raise ValueError(f"ctl {k}={v!r}: a fraction of the plate's bound, at most 1")
@@ -148,18 +158,25 @@ def _clip(v: NDArray[np.float64], cap: float) -> NDArray[np.float64]:
     return v if n <= cap else v * (cap / n)
 
 
-def at_rest(
-    e: NDArray[np.float64], v: NDArray[np.float64], a: NDArray[np.float64], spec: ControlSpec
-) -> NDArray[np.float64]:
-    """The position error the law acts on: `e` shortened by up to `rest` mm where static friction holds the ball, which is where it is slow (all of
-    it at rest, none from `rest_v`) although the plate leans by `a` (none up to half of `rest_lean`, all from it). The filter reads a ball held so
-    as a missing acceleration, and chasing the error winds the tilt up until the ball breaks loose and goes past, again and again. A ball that
-    rolls freely comes to rest with the plate level, and is chased all the way. Continuous in e, v and a."""
-    slow = max(0.0, 1.0 - math.hypot(v[0], v[1]) / spec.rest_v)
-    leaning = min(1.0, max(0.0, 2.0 * math.hypot(a[0], a[1]) / spec.rest_lean - 1.0)) if spec.rest_lean > 0 else 1.0
-    d = spec.rest * slow * leaning
-    n = math.hypot(e[0], e[1])
-    return e * (1 - d / n) if n > d else e * 0.0
+def _between(x: float, none: float, all_: float) -> float:
+    """0 up to `none`, 1 from `all_` on, linear between."""
+    return min(max((x - none) / (all_ - none), 0.0), 1.0)
+
+
+def _goes(at: tuple[NDArray[np.float64], ...], pos: NDArray[np.float64]) -> float:
+    """The share of its own speed that a way goes at while the ball at `pos` is behind its point `at` (r, ṙ, r̈)."""
+    r, v, _ = at
+    speed = math.hypot(v[0], v[1])
+    return 1.0 - _between(float((r - pos) @ v) / speed, *BEHIND_MM) if speed > 1.0 else 1.0
+
+
+def _kept_up(way: PointPlan | RunUp | Path, tau: float, pos: NDArray[np.float64]) -> tuple[NDArray[np.float64], ...]:
+    """What the next way goes on from: the point that `way` has at `tau`, as fast as the ball at `pos` keeps up with it, or what a run-up leaves."""
+    if isinstance(way, RunUp):
+        return way.left(tau)
+    at = way.at(tau)
+    goes = _goes(at, pos)
+    return at[0], goes * at[1], goes * goes * at[2]
 
 
 class Balancer:
@@ -256,24 +273,15 @@ class Balancer:
         self.walked: PointPlan | Path | None = None  # the last to end, until the next, a ball lost or a reset
         self.thrown = None  # mm/s: the next way is to go past the target at this velocity (`throw`)
         self.thrown_at: float | None = None  # host s it let go of the ball last told to be thrown (None: it has not)
+        self.push = 0.0  # mm/s², on a ball that friction holds where it is not to be, besides the feedback's
 
     def warm(self) -> None:
         """The kernel loaded now (numba: milliseconds, once a process), not on the first tick of the balancing."""
         tilt_pose(0.0, 0.0, float(self.k), self.cone, self.c, np.empty(6))
 
     def _rest(self, est: dict) -> NDArray[np.float64]:
-        """The tilt of a plate with no ball to balance: the one that holds a ball still by the `bias` in `est`, else its base's level (inside the cap's disk)."""
-        return _clip(-np.asarray(est.get("bias", (0.0, 0.0)), float), self.a_cap)
-
-    def coast(self, est: dict) -> tuple[np.ndarray, np.ndarray]:
-        """Where the ball of `est` is, and how fast (mm, mm/s), once the plate has gone to rest from now on (a call with no ball, `_rest`). As the ball feels
-        them (+ bias), the tilt a stands for what the drives and the second stage lag; then the first stage x1 falls to 0 at `level` deg/s within
-        T = |x1|/w_level: ∫x1 = x1·T/2, ∬x1 = x1·T²/3."""
-        rest = self._rest(est)
-        a, x1 = self.a - rest, self.x1 - rest
-        T, late = math.hypot(x1[0], x1[1]) / min(self.w_level, self.w_cap), self.lag + 1 / self.omega
-        v = est["vel"] + a * late
-        return est["pos"] + est["vel"] * late + a * late * late / 2 + v * T + x1 * T * T / 3, v + x1 * T / 2
+        """The tilt of a plate with no ball to balance: the one that holds a ball still by the `level` in `est` (inside the cap's disk)."""
+        return _clip(-est["level"], self.a_cap)
 
     def rests(self, est: dict) -> bool:
         """Whether the plate has gone to rest, as a call with no ball (`est`) asks."""
@@ -294,8 +302,8 @@ class Balancer:
 
     def _planned(self, t: float, est: dict) -> None:
         """A way to rest at the target, where `plan` asks for it (0: none, the target steps): on from the way being walked or the end of the one walked
-        last (the plate may still lean to stop the ball there), or from where the ball is now when there is none, the ball is more than ON_WAY_MM off it,
-        or `onward` finds none that stays on the plate."""
+        last (the plate may still lean to stop the ball there), or from where the ball is now when there is none, the ball is more than ON_WAY_MM off it or
+        lies and is not being led nearer to the target, or `onward` finds none that stays on the plate."""
         if self.spec.plan <= 0:
             self.way = None
             return
@@ -305,24 +313,77 @@ class Balancer:
             on = None
         # (the same target told again: the way to it goes on, unless it is a throw's, which would not stop there)
         if on is None or on.thrown or on.target is None or not np.array_equal(on.target, self.r):
-            on = on and onward(on, tau, self.r, a_max, j_max, self.spec.plan_v)
-            self.way = on or plan(est["pos"], est["vel"], self.r, a_max, j_max, self.spec.plan_v)
+            at = None if on is None else _kept_up(on, tau, est["pos"])
+            nearer = at is not None and on is self.way and math.dist(at[0], self.r) < math.dist(est["pos"], self.r)
+            if est["lies"] and not nearer:
+                at, self.push = None, 0.0  # (what leads and pushes it does so toward another place)
+            onto = None if at is None else onward(at, self.r, a_max, j_max, self.spec.plan_v)
+            self.way = onto or plan(est["pos"], est["vel"], self.r, a_max, j_max, self.spec.plan_v)
             self.way_t0, self.walked = t, None
 
-    def _want(self, t: float, est: dict) -> np.ndarray:
-        """u, the tilt the law wants from an estimate (inside the cap's disk)."""
-        b, r, rd, f0, f1, f2 = est["bias"], self.r, 0.0, 0.0, 0.0, 0.0
-        self._way(t, est)
-        if (way := self.way) is not None:
-            tau = t - self.way_t0
-            r, rd = way.at(tau)[:2]
-            f0, f1, f2 = (way.at(tau + self.lag + n / self.omega)[2] for n in range(3))
-        K = self.K
-        assert K is not None  # (shaped: __call__)
-        e = est["pos"] - r
+    def _led(self, t: float, dt: float, est: dict) -> tuple[NDArray[np.float64], ...]:
+        """Where the ball is to be now, how fast, and the feedforward of each stage (the module docstring): on the way, its clock held back by as much as the
+        ball is behind it; else the target, at rest."""
+        way, none = self.way, np.zeros(2)
         if way is None:
-            e = at_rest(e, est["vel"], self.a, self.spec)
+            return self.r, none, none, none, none
+        goes = 1.0
+        if not way.thrown and not isinstance(way, Path):
+            goes = _goes(way.at(t - self.way_t0), est["pos"])
+            self.way_t0 += dt * (1.0 - goes)
+        tau = t - self.way_t0
+        r, rd, _ = way.at(tau)
+        return r, goes * rd, *(goes * goes * way.at(tau + self.lag + n / self.omega)[2] for n in range(3))
+
+    def _stays(self, e: NDArray[np.float64], est: dict) -> bool:
+        """Whether a ball `e` off its target, on no way, is where its friction may have it (the module docstring). What rolls goes on at its speed while the
+        plate still turns, then its drag stops it."""
+        if not est["holds"]:
+            return False
+        if est["lies"]:
+            return math.hypot(e[0], e[1]) <= NEAR_MM
+        v = est["vel"]
+        speed = math.hypot(v[0], v[1])
+        e = e + v * (self.lag + 1 / self.omega + speed / (2 * max(est["drag"], 1.0)))
+        return speed < STOP_V and math.hypot(e[0], e[1]) <= STOP_MM
+
+    def _past(self, a: float, late: float) -> float:
+        """mm a ball rolls that comes loose under a net pull a: the camera sees that it has once it is OFF_MM off its place, and `late` s after that the plate
+        begins to take the pull back, at its rate bound."""
+        late += math.sqrt(2 * OFF_MM / a)
+        w, v = self.w_cap, a * late
+        s = (a + math.sqrt(a * a + 2 * w * v)) / w  # s more, until it stands
+        return v * late / 2 + (v + (a / 2 - w * s / 6) * s) * s
+
+    def _most(self, d: float, age: float, est: dict) -> float:
+        """mm/s²: the hardest push toward its place on a ball that lies `d` mm off it, last seen `age` s ago: under more it would go farther than PAST_MM past."""
+        late, lo, hi = age + self.lag + 2 / self.omega, 0.0, self.a_cap
+        for _ in range(12):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if self._past(mid, late) < d + PAST_MM else (lo, mid)
+        return est["drag"] + lo
+
+    def _want(self, t: float, dt: float, est: dict) -> np.ndarray:
+        """u, the tilt the law wants from an estimate (inside the cap's disk)."""
+        self._way(t, est)
+        r, rd, f0, f1, f2 = self._led(t, dt, est)
+        e, b, K = est["pos"] - r, est["bias"], self.K
+        assert K is not None  # (shaped: __call__)
+        held, age = est["lies"], max(t - est["seen"], 0.0)
+        if (self.way is None and self._stays(e, est)) or (held and age > BLIND_S):
+            self.push = 0.0
+            return _clip(-est["pull"], self.a_cap)
         u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (self.x1 + b - f1) + K[3] * (self.a + b - f0))
+        if not held or (self.way is not None and self.way.thrown):
+            self.push = 0.0
+        elif (d := math.hypot(e[0], e[1])) > 0:
+            # (a way waits for the ball: this is as far as it has to go, not as far as it is behind)
+            far = d if isinstance(self.way, Path) else math.dist(est["pos"], self.r)
+            most, push = self._most(far, age, est), self.push + PUSH * _between(d, *BEHIND_MM) * dt
+            net = u - push * e / d + est["level"]
+            if math.hypot(net[0], net[1]) <= most:
+                self.push = push
+            u = _clip(net, most) - est["level"]
         return _clip(u, self.a_cap)
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
@@ -336,7 +397,7 @@ class Balancer:
         if not est["ok"] and (self.path is None or t - self.way_t0 > self.path.duration):
             self.way = self.walked = self.thrown = None  # (a path is an order, and goes on without the ball)
             self.way_due = True  # (a ball found again: from where it is found)
-        u, rate = (self._want(t, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
+        u, rate = (self._want(t, dt, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
         self.x1 = self.x1 + _clip(self.omega * h * (u - self.x1), rate * min(h, self.h_prev))
         self.x1 = self.a + _clip(
             self.x1 - self.a, r / self.omega

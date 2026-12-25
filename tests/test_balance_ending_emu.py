@@ -6,11 +6,10 @@ from __future__ import annotations
 import contextlib
 from typing import Any, cast
 
-import numpy as np
 import pytest
 
-from control.balancer import Balancer
 from control.balltests import REST_MM
+from control.estimator import BallKF
 from host import client as hc
 from host.session.host import Hold
 from host.session.modes import Balance
@@ -31,7 +30,8 @@ def _here(monkeypatch, tmp_path):
 @pytest.fixture
 def restless(monkeypatch):
     """A ball that never comes to rest, to the law: the ending lasts its whole END_S, so what comes in it comes in it."""
-    monkeypatch.setattr(Balancer, "coast", lambda self, est: (np.zeros(2), np.array([99.0, 0.0])))
+    state = BallKF.state
+    monkeypatch.setattr(BallKF, "state", lambda self: {**state(self), "lies": False, "holds": True})
 
 
 @contextlib.asynccontextmanager

@@ -12,8 +12,8 @@ what can still stop there. The rest of the ball's motion, across the line or awa
 feedback brakes it with all the plate can give. A way that took it over would have to stop it within the way's own smaller share, and run off
 the plate meanwhile (#1911).
 
-**A target told while a way is walked, or once it is** (`onward`): the next way starts from this one's own point, speed and acceleration, so the point
-the law follows does not jump (its jerk does, and with it the tilt asked for, by up to 560 mm/s² in one tick) and the feedback stays small. A way begun
+**A target told while a way is walked, or once it is** (`onward`): the next way starts from this one's own point, speed and acceleration (as far as the ball
+keeps up with it, control/balancer.py), so the point the law follows does not jump (its jerk does, and with it the tilt asked for, by up to 560 mm/s² in one tick) and the feedback stays small. A way begun
 anew from the ball drops the motion in progress; the feedback then has all of it to undo, at the tilt's rate bound, and targets told 0.4–0.7 s apart
 take the ball off the plate that way (SIM 12-24). So does one told just after a way has ended, on a plate that follows 40 ms late: it still leans to
 stop the ball. Such a way can leave the segment while it turns: one that would go farther out than OUT_MM is not walked.
@@ -30,7 +30,6 @@ before it could, and the whole bounds on each axis ask √2 of them at 45°, whi
 from __future__ import annotations
 
 import math
-from typing import Protocol
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -44,12 +43,6 @@ HELD_MM, HELD_S = 1.0, 0.2  # a ball on its run-up that has not come this much f
 HELD_JERK = 600.0  # mm/s³: how fast the plate then leans more, until it goes
 OUT_MM = 115.0  # mm from the plate's centre: 5 inside the rail (host/base/tracking.py RAIL_MM), for the ball's error from the way
 SPLITS_DEG = (15.0, 30.0, 45.0, 60.0, 75.0)  # θ: how `onward` shares the bounds between the axes
-
-
-class Way(Protocol):
-    """What the ball is led along: a PointPlan, a RunUp, or a path (control/reference.py)."""
-
-    def at(self, tau: float) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]: ...
 
 
 class PointPlan:
@@ -152,11 +145,13 @@ def throw(pos: ArrayLike, past: ArrayLike, v: ArrayLike, a_max: float) -> RunUp 
     return None if traj is None else RunUp(traj, np.asarray(pos, float), np.asarray(past, float), vel)
 
 
-def onward(way: Way, tau: float, target: ArrayLike, a_max: float, j_max: float, v_max: float) -> PointPlan | None:
-    """The way to rest at `target` from where `way` is at `tau`, with the speed and acceleration it has there (a RunUp: `left`), within the bounds of
-    `plan`: the quickest over SPLITS_DEG and the target's own direction. None where each would go farther out than OUT_MM, its start and its target are, or
-    there is none."""
-    (start, v, a), to = way.left(tau) if isinstance(way, RunUp) else way.at(tau), np.asarray(target, float)
+def onward(
+    at: tuple[NDArray[np.float64], ...], target: ArrayLike, a_max: float, j_max: float, v_max: float
+) -> PointPlan | None:
+    """The way to rest at `target` from the point `at` of another, with the speed and acceleration it has there (r, ṙ, r̈; a RunUp's: `left`), within the
+    bounds of `plan`: the quickest over SPLITS_DEG and the target's own direction. None where each would go farther out than OUT_MM, its start and its target
+    are, or there is none."""
+    (start, v, a), to = at, np.asarray(target, float)
     dx, dy = np.abs(to - start)
     ways = []
     for split in (min(max(math.degrees(math.atan2(dy, dx)), 5.0), 85.0), *SPLITS_DEG):
