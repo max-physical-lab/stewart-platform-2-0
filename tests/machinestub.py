@@ -92,6 +92,7 @@ class MachineStub(RtMachine):
     clock: Any = SimpleNamespace(now=time.monotonic, sleep=time.sleep)
     log: Any = SimpleNamespace(add=lambda *a, **k: None)
     jumps: Any = 0
+    silent: Any = None
     rx: Any = 0.0
     calib: Any = None
     adoptable: Any = frozenset()

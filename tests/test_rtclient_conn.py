@@ -1,4 +1,4 @@
-"""RtDaemonProcess: what a daemon that dies at start leaves the caller (#1470). RtClient: what one that reads nothing does."""
+"""RtDaemonProcess: what a daemon that dies at start leaves the caller (#1470). RtClient: what one that reads nothing does, and one that says nothing."""
 
 from __future__ import annotations
 
@@ -13,7 +13,15 @@ from typing import Any
 import pytest
 
 from core import durable
+from host.link.calmodel import IDENTITY
+from host.rtclient import protocol as proto
 from host.rtclient.conn import RtClient, RtDaemonProcess, RtError
+from host.rtclient.env import Binary
+from host.rtclient.machine import RtMachine, silence_s
+from host.rtclient.protocol import Telemetry
+from tests.manualclock import ManualClock
+from tests.test_rtclient_telemetry_golden import GOLDEN
+from tests.waiting import wait_until
 
 
 def _daemon(tmp_path: Path, body: str) -> Path:
@@ -102,3 +110,50 @@ def test_a_daemon_that_reads_nothing_ends_the_connection_and_holds_no_sender_up(
             if t.name == "rt-ipc-rx":
                 t.join(5.0)
         assert "does not read" in str(client.rx_error)
+
+
+class _Connected(RtMachine):
+    """An opened machine on a socket the test sends frames down; `gate` holds the reader between two of them."""
+
+    def __init__(self, sock: Path) -> None:
+        super().__init__("stub", IDENTITY, Binary("env", Path("sp2-daemon"), present=False), clock=ManualClock())
+        self.gate, self.frames = threading.Event(), 0
+        self.gate.set()
+        self._client = RtClient(sock, self.take)
+
+    def take(self, snap: Telemetry) -> None:
+        self.gate.wait()
+        self.handle_telemetry(snap)
+        self.frames += 1
+
+
+def test_a_daemon_that_says_nothing_is_a_lost_link_and_a_host_that_has_yet_to_read_it_is_not() -> None:
+    """#2003: the last frame was served as the machine's state however old it was. Its age counts only where nothing newer lies unread: a hub that was held
+    up for a second finds the daemon's frames there."""
+    frame = proto.pack_frame(proto.KIND_BIN_TELEMETRY, bytes.fromhex(GOLDEN["hex"]))
+    with tempfile.TemporaryDirectory(prefix="sp2-", dir="/tmp") as d, socket.socket(socket.AF_UNIX) as listener:
+        listener.bind(f"{d}/s")
+        listener.listen(1)
+        m = _Connected(Path(d) / "s")
+        assert m.client is not None
+        daemon, _ = listener.accept()
+        with daemon:
+            m.handle_event({"event": "link_state", "up": True, "reason": ""})
+            daemon.sendall(frame)
+            wait_until(lambda: m.frames == 1, what="the first frame")
+            quiet = silence_s(800.0)
+            m.clock.sleep(quiet)
+            said = m.status()
+            assert m.lost is None and said.state != "fault"
+            m.clock.sleep(0.001)
+            assert m.lost == "sp2-daemon has said nothing for over 0.27 s" and m.qok == 0
+            assert m.status().state == "fault"
+            assert m.status().fault == f"link lost: {m.lost} (the G474 last said {said.state})"
+            m.gate.clear()
+            daemon.sendall(frame + frame)
+            wait_until(m.client.unread, what="a frame the reader has not come to")
+            assert m.lost is None and m.status().state == said.state
+            m.gate.set()
+            wait_until(lambda: m.frames == 3, what="the frames that lay there")
+            assert not m.client.unread() and m.lost is None
+        m.client.close()

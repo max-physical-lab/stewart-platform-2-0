@@ -109,6 +109,11 @@ class Telemetry(NamedTuple):
     def link_up(self) -> bool:
         return bool(self.flags & FLAG_LINK_UP)
 
+    def unlinked(self) -> Telemetry:
+        """This frame with nothing of the board in it, as the daemon sends one while its link is down (rt_loop/frames.rs `telemetry`)."""
+        flags = self.flags & ~(FLAG_LINK_UP | FLAG_CLEARABLE)
+        return self._replace(flags=flags, board_state=None, qok=0, drives=("off",) * 6, back=None, cfg=0, fw=0)
+
     @property
     def unreachable(self) -> bool:
         return bool(self.flags & FLAG_UNREACHABLE)
