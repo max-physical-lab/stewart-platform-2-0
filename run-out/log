@@ -1,0 +1,6 @@
+== S37 clean: 446 passed in 258.71s (0:04:18) 
+== S37 fault: FAILED tests/test_platform_stop_lock.py::test_the_machine_is_told_before_the_runner_lock_is_waited_for FAILED tests/test_stopnote_busy.py::test_busy_runner_stop_timeout_leaves_background_hold_protected FAILED tests/test_stopnote_busy.py::test_busy_runner_preserves_board_refusal_and_pending_hold 3 failed, 443 passed in 266.76s (0:04:26) 
+== S48 clean: 396 passed in 196.90s (0:03:16) 
+== S48 fault: FAILED tests/test_certify_watch.py::test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds 1 failed, 395 passed in 177.41s (0:02:57) 
+== S97 clean: 274 passed in 116.66s (0:01:56) 
+== S97 fault: 274 passed in 110.15s (0:01:50) 
