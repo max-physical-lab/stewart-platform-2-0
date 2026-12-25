@@ -174,10 +174,10 @@ def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():
 )
 def test_the_platforms_stream_holds_the_crank_cap_through_the_runtime_guard(start, target, flip):
     """From where the emu rested (pitch −9.8°) to home z + 5 the filter commanded 12,744 deg/s² (leg 3) and the acceleration guard stopped the
-    host: the drives' room was the filter's only bound. Its crank acceleration is held to the transmission's cap (Budget.a_crank), as checked
-    by the runtime guard itself (host/safety/accel.py AccelGuard) on every tick's IK; the offsets are from home (start/target: mm, deg)."""
+    host: the drives' room was the filter's only bound. Its crank acceleration is held to the transmission's cap (Budget.a_crank), as the
+    runtime guard reads it (host/safety/accel.py guard_readings) on every tick's IK; the offsets are from home (start/target: mm, deg)."""
     from kin.crank import CrankIK
-    from host.safety.accel import AccelGuard
+    from host.safety.accel import A_LIM, guard_readings
     from host.base.rate import HOST_HZ
     from space.scene import ASSETS
 
@@ -185,12 +185,14 @@ def test_the_platforms_stream_holds_the_crank_cap_through_the_runtime_guard(star
     home = np.asarray(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
     mode = Stream(streambudget.stream_filter(rig, HOST_HZ, home + start), t0=0.0)
     mode.set(home + target)
-    ik, guard, prev = CrankIK(rig), AccelGuard(), None
+    ik, ts, qs, prev = CrankIK(rig), [], [], None
     for k in range(2 * int(HOST_HZ)):
         t = (k + 1) / HOST_HZ
         if flip is not None and k == int(0.3 * HOST_HZ):
             mode.set(home + flip)
         q, ok = ik.reach(mode.pose(t, None), prev=prev)
         assert ok.all()
-        guard.push(t, q)  # RuntimeError past the cap
+        ts.append(t)
+        qs.append(q)
         prev = q
+    assert guard_readings(ts, qs)[1].max() <= A_LIM * (1 + 1e-9)

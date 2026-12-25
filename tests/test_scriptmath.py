@@ -79,7 +79,7 @@ def test_a_non_finite_crank_motion_is_refused_not_slowed_by_one(monkeypatch):
 
 def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_it_at_the_tick():
     """2026-11-30: a script is certified at the acceleration cap too, on its continuous peak (scriptmath.FINE), so the runtime guard
-    (AccelGuard, at the host's ticks, from rest and back to it) passes the slowed script whatever the ticks' phase."""
+    (read at the host's ticks, from rest and back to it) passes the slowed script whatever the ticks' phase."""
     from host.safety import accel
     from host.rules.dynamics import Dynamics
     from host.base.rate import HOST_HZ
@@ -92,10 +92,7 @@ def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_i
     )  # acceleration binds
     slow, crank_q = scriptmath.stretched(fast, got["k"]), Dynamics(rig_of()).crank_q
     for phase in (0.0, 0.37, 0.81):  # where the ticks fall on the script's clock
-        g, t = accel.AccelGuard(), 0.0
-        for _ in range(3):  # at rest at home before
-            g.push(t, _closed(crank_q(np.asarray(HOME, float))))
-            t += 1 / HOST_HZ
+        qs = [_closed(crank_q(np.asarray(HOME, float)))] * 3  # at rest at home before
         for i in range(int(slow.duration * HOST_HZ) + 2):
-            g.push(t, _closed(crank_q(HOME + slow.trajectory(min((i + phase) / HOST_HZ, slow.duration)))))
-            t += 1 / HOST_HZ
+            qs.append(_closed(crank_q(HOME + slow.trajectory(min((i + phase) / HOST_HZ, slow.duration)))))
+        assert accel.guard_readings(np.arange(len(qs)) / HOST_HZ, qs)[1].max() <= accel.A_LIM

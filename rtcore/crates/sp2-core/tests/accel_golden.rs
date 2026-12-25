@@ -1,6 +1,6 @@
-//! Byte-for-byte agreement of `sp2_core::safety::accel::AccelGuard` with the Python guard
-//! (`host/safety/accel.py`) on `tests/fixtures/accel_guard_vectors.json`, the vectors
-//! `tests/test_accel_guard_golden.py` drives through the Python implementation.
+//! Byte-for-byte agreement of `sp2_core::safety::accel::AccelGuard` with the host's reading of a path
+//! (`host/safety/accel.py` `guard_readings`) on `tests/fixtures/accel_guard_vectors.json`, the vectors
+//! `tests/test_accel_guard_golden.py` reads through it.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::fs;

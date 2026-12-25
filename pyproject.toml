@@ -296,7 +296,6 @@ strict = [
     "tests/test_rtrun_tape_ticks.py",
     "tests/test_home_sends_end_with_the_state.py",
     "tests/test_rtclient_open_deadline.py",
-    "tests/test_accel_admission.py",
     "tests/test_crank_install_choke.py",
     "tests/test_frozen_consumers.py",
     "tests/test_stop_lock_order.py",
