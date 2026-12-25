@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== base (59 s)
+tennis ok  28/32 v0 G12/16 H16/16 rail  0 | rest 4.0/6.7/8 >5 31% >10  0% plate 0.22/1.53 | points 108/112 ok; stuck 2 (11 to 12 mm), late 0 (0.0 s), rocked 2 (11 mm) | F nan/nan | H away 0/64
+rand   ok  27/31 v1 G12/16 H15/15 rail  0 | rest 3.6/7.9/78 >5 30% >10  5% plate 0.05/1.08 | points 102/112 ok; stuck 8 (61 to 78 mm), late 2 (1.6 s), rocked 0 (0 mm) | F nan/nan | H away 1/64
+tennis ok   7/8 v0 F7/8 rail  1 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 6.7/8 | H away 0/16
+rand   ok   5/8 v0 F5/8 rail  1 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 8.4/11 | H away 0/16
+== adapt.double (121 s)
+tennis ok  28/31 v1 G13/16 H15/15 rail  0 | rest 3.9/6.5/9 >5 33% >10  0% plate 0.20/1.52 | points 109/112 ok; stuck 0 (0 to 0 mm), late 1 (1.5 s), rocked 2 (11 mm) | F nan/nan | H away 0/64
+rand   ok  28/32 v0 G12/16 H16/16 rail  0 | rest 3.7/6.7/68 >5 35% >10  3% plate 0.04/0.98 | points 103/112 ok; stuck 5 (38 to 68 mm), late 3 (1.6 s), rocked 1 (10 mm) | F nan/nan | H away 0/64
+tennis ok   8/8 v0 F8/8 rail  0 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 6.7/9 | H away 0/16
+rand   ok   6/8 v0 F6/8 rail  0 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 8.6/11 | H away 0/16
+== loose_4sigma.half (198 s)
+tennis ok  25/31 v1 G10/16 H15/15 rail  0 | rest 3.9/6.6/13 >5 28% >10  1% plate 0.14/1.89 | points 106/112 ok; stuck 1 (12 to 12 mm), late 0 (0.0 s), rocked 5 (11 mm) | F nan/nan | H away 0/64
+rand   ok  28/32 v0 G13/16 H15/16 rail  1 | rest 3.5/7.1/68 >5 30% >10  3% plate 0.03/1.13 | points 103/112 ok; stuck 5 (38 to 68 mm), late 2 (1.6 s), rocked 2 (10 mm) | F nan/nan | H away 0/64
+tennis ok   7/8 v0 F7/8 rail  1 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 6.7/8 | H away 0/16
+rand   ok   7/8 v0 F7/8 rail  0 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 8.5/11 | H away 0/16
+== still_1.5sigma.double (282 s)
+tennis ok  27/30 v2 G14/16 H13/14 rail  0 | rest 3.9/6.1/11 >5 28% >10  1% plate 0.20/1.49 | points 110/112 ok; stuck 0 (0 to 0 mm), late 0 (0.0 s), rocked 2 (11 mm) | F nan/nan | H away 0/64
+rand   ok  26/31 v1 G11/16 H15/15 rail  0 | rest 3.6/9.0/114 >5 38% >10  9% plate 0.02/0.87 | points 95/112 ok; stuck 14 (59 to 114 mm), late 2 (1.8 s), rocked 1 (11 mm) | F nan/nan | H away 0/64
+tennis ok   8/8 v0 F8/8 rail  0 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 6.8/8 | H away 0/16
+rand   ok   6/8 v0 F6/8 rail  0 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 8.4/11 | H away 0/16
