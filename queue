@@ -303,3 +303,14 @@ hs-t10 cmd handshake hsT10 sh tools/test-one.sh tests/test_rtclient_stop_rows.py
 hs-t11 cmd handshake hsT11 sh tools/test-one.sh tests/test_espaux.py
 hs-t12 cmd handshake hsT12 sh tools/test-one.sh tests/test_calwrites.py
 hs-t13 cmd handshake hsT13 sh tools/test-one.sh tests/test_rezero.py
+hs-t14 cmd handshake hsT14 sh tools/test-one.sh tests/test_1559_enable_motion.py
+hs-t15 cmd handshake hsT15 sh tools/test-one.sh tests/test_cal_provenance.py
+hs-t16 cmd handshake hsT16 sh tools/test-one.sh tests/test_calgeom_gate.py
+hs-t17 cmd handshake hsT17 sh tools/test-one.sh tests/test_calverbs_pure.py
+hs-t18 cmd handshake hsT18 sh tools/test-one.sh tests/test_config_reference.py
+hs-t19 cmd handshake hsT19 sh tools/test-one.sh tests/test_continuity.py
+hs-t20 cmd handshake hsT20 sh tools/test-one.sh tests/test_espota.py
+hs-t21 cmd handshake hsT21 sh tools/test-one.sh tests/test_lastpose_keeper.py
+hs-t22 cmd handshake hsT22 sh tools/test-one.sh tests/test_platform_zero_stop.py
+hs-t23 cmd handshake hsT23 sh tools/test-one.sh tests/test_relabel_origin.py
+hs-t24 cmd handshake hsT24 sh tools/test-one.sh tests/test_rezero_rest.py
