@@ -1,0 +1,67 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling crc32fast v1.5.3
+   Compiling serde_json v1.0.157
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.5
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling syn v3.0.10
+   Compiling serde v1.0.230
+   Compiling miniz_oxide v0.9.1
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+   Compiling flate2 v1.1.10
+   Compiling serde_derive v1.0.230
+   Compiling rtrb v0.3.6
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.16s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 3 tests
+test serial_handshake::connect::tests::a_connect_to_another_firmware_is_refused_before_any_config ... ok
+test serial_handshake::connect::tests::the_handshake_sends_nothing_before_the_first_status ... ok
+test serial_handshake::connect::tests::the_handshake_judges_the_board_only_after_the_answer_to_its_own_probe ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 205 filtered out; finished in 3.02s
+
+     Running unittests src/main.rs (rtcore/target/debug/build/sp2-daemon/28858e4b15a165c0/out/sp2_daemon-28858e4b15a165c0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/daemon_e2e.rs (rtcore/target/debug/build/sp2-daemon/538bed8de0bd9f51/out/daemon_e2e-538bed8de0bd9f51)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+     Running tests/gyro_replay.rs (rtcore/target/debug/build/sp2-daemon/0af08b1a6e9cd795/out/gyro_replay-0af08b1a6e9cd795)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/link_clock_golden.rs (rtcore/target/debug/build/sp2-daemon/62692561b9c51a3c/out/link_clock_golden-62692561b9c51a3c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/telemetry_golden.rs (rtcore/target/debug/build/sp2-daemon/eeb407fcd19afc50/out/telemetry_golden-eeb407fcd19afc50)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/turnjump_replay_1109.rs (rtcore/target/debug/build/sp2-daemon/b85e7c198e33af92/out/turnjump_replay_1109-b85e7c198e33af92)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
