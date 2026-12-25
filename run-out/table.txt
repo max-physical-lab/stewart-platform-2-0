@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+G2 tennis 111 at 26 ok | void None | fail None | rail 0 | path None None | settle [] | back [] | ended done late% 0.273 late True lean 9.86 tiltv [18.7, 56.1, 66.4] limits None err None
+H2 tennis 111 at 120 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.0, 0.0, 0.0, 0.0] | ended done late% 0.166 late False lean 12.04 tiltv [22.9, 59.0, 65.3] limits None err None
+F6 tennis 111 at 199 ok | void None | fail None | rail 0 | path 5.1 14.3 | settle [] | back [] | ended done late% 0.145 late False lean 10.55 tiltv [29.0, 53.9, 63.2] limits None err None
+G2 rand 212 at 23 ok | void None | fail None | rail 0 | path None None | settle [] | back [] | ended done late% 0.13 late False lean 9.98 tiltv [14.2, 40.7, 52.7] limits None err None
+H2 rand 212 at 110 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.292, 0.0, 0.0, 0.0] | ended done late% 0.125 late False lean 9.33 tiltv [16.3, 47.4, 60.5] limits None err None
+F6 rand 212 at 190 ok | void None | fail None | rail 0 | path 13.8 21.4 | settle [] | back [] | ended done late% 0.14 late False lean 12.8 tiltv [31.8, 46.6, 54.7] limits None err None
+G2 rand 213 at 24 ok | void None | fail None | rail 0 | path None None | settle [] | back [] | ended done late% 0.113 late False lean 10.41 tiltv [13.8, 44.8, 58.5] limits None err None
+H2 rand 213 at 182 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.0, 0.0, 0.0, 0.0] | ended done late% 0.141 late False lean 9.25 tiltv [16.0, 51.4, 61.9] limits None err None
+F6 rand 213 at 345 ok | void None | fail None | rail 0 | path 5.6 17.2 | settle [] | back [] | ended done late% 0.091 late False lean 10.52 tiltv [26.5, 48.2, 64.0] limits None err None
+-- plate and ball (npz): start tilt, end tilt, most; ball first seen at mm, its speed, farthest, last
+today-F6-rand-212 start 1.21 end 1.19 most 12.8 | first 1.1 mm 5 mm/s far 21 last 3.2 n 2882
+today-F6-rand-213 start 1.39 end 1.42 most 10.5 | first 0.1 mm 1 mm/s far 17 last 1.6 n 2881
+today-F6-tennis-111 start 1.28 end 1.42 most 10.6 | first 5.5 mm 11 mm/s far 14 last 1.2 n 2882
+today-G2-rand-212 start 0.00 end 1.27 most 10.0 | first 43.1 mm 5 mm/s far 79 last 1.8 n 2883
+today-G2-rand-213 start 0.00 end 1.38 most 10.4 | first 49.3 mm 4 mm/s far 75 last 0.9 n 2883
+today-G2-tennis-111 start 0.00 end 1.48 most 9.9 | first 51.8 mm 6 mm/s far 72 last 6.1 n 2883
+today-H2-rand-212 start 1.27 end 1.21 most 9.3 | first 90.4 mm 2 mm/s far 91 last 4.8 n 2882
+today-H2-rand-213 start 1.38 end 1.39 most 9.3 | first 90.1 mm 4 mm/s far 93 last 0.6 n 2883
+today-H2-tennis-111 start 1.48 end 1.28 most 12.1 | first 90.3 mm 6 mm/s far 95 last 4.4 n 2882
