@@ -287,7 +287,7 @@ def test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host
     trial bound). The mode row declares the bound and the trial's default for balance only (hello.verbs valueDefaults: the page fills it,
     any other mode is sent as it was), and the default is a message the host takes."""
     from host.served import realmodes
-    from host.safety.ladder import S1_MIN_SECS
+    from host.safety.ladder import MIN_SECS
 
     row = verbs.find({"type": "mode", "mode": "balance"})
     assert row is not None
@@ -297,8 +297,8 @@ def test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host
         "bounds", {}
     )  # the (0, TRIAL_MAX_S] bound is realmodes.parse's alone (an inclusive row bound cannot say it)
     assert "defaults" not in pub  # a value default is per mode: the stream mode's message does not carry it
-    assert verbtable.BALANCE_MIN_S == S1_MIN_SECS  # the help says how short a trial can still pass
-    assert verbtable.BALANCE_TRIAL_S >= S1_MIN_SECS  # the default trial is one S1 can judge
+    assert verbtable.BALANCE_MIN_S == MIN_SECS  # the help says how short a trial can still pass
+    assert verbtable.BALANCE_TRIAL_S >= MIN_SECS  # the default trial is one that can pass
     assert realmodes.parse({"mode": "balance", "secs": 20.0}).secs == 20.0
 
 
@@ -319,16 +319,15 @@ def test_the_host_alone_bounds_secs_to_a_trial_for_every_mode(mode, secs, ok):
 
 def test_the_balance_message_the_row_fills_plans_on_the_real_machine():
     """The page's Balance press: its message, with the row's value default filled (hello valueDefaults), goes through realmodes.plan at a
-    machine that passes the gate: the host starts the S1 trial (before the fix the host refused it: 'secs None')."""
+    machine that passes the gate: the host starts the trial (before the fix the host refused it: 'secs None')."""
     from host.served import realmodes
     from host.session import modegate
 
-    ready = modegate.Snapshot(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1")
+    ready = modegate.Snapshot(kind="real", power="on", tilt_cap=2.4, planner=True, camera="live")
     msg = json.loads(
         (ROOT / "tests" / "fixtures" / "balance_press.json").read_text()
     )  # the page's message (control_balance_press.test.mjs pins it)
-    p = realmodes.plan(ready, msg)
-    assert (p.stage, p.request.secs) == ("S1", 20.0)
+    assert realmodes.plan(ready, msg).secs == 20.0
 
 
 def test_the_cli_fills_the_balance_trial_the_page_fills_and_leaves_other_modes_alone():

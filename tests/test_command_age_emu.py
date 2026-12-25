@@ -45,7 +45,6 @@ def test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_p
 
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, hub, live):
-            live.stage_max = "S2"
             a = await c.ws_connect("/ws")
             me = (await next_msg(a, "hello"))["you"]
             await a.send_str(json.dumps({"type": "claim"}))

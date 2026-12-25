@@ -14,7 +14,7 @@ from host.served import realmodes, realscripts
 from host.served.livestate import TrialState
 from tests.livestub import LeaseStub, live_stub, session_stub
 from host.session.modegate import Snapshot
-from host.served.realmodes import Plan, Request
+from host.served.realmodes import Request
 
 # (the mode context these paths read: host/session/modectx.py)
 CTX = SimpleNamespace(level=np.zeros(6), base=stream_home())
@@ -126,7 +126,7 @@ def balance_live(monkeypatch, frames: list):
     s.ready = lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None)
     s.require_on = lambda *a, **k: None
     s.host.mode = None
-    p = Plan(Request("balance", 20.0, 1.0, None, "home"), "s", 1.0)
+    p = Request("balance", 20.0, 1.0, None, "home")
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: Snapshot(kind="emu"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
