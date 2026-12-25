@@ -22,7 +22,9 @@ from host import jsonlog
 from host.base import tracking
 from host.base.fwcfg import QOK_ALL
 from host.base.linkvocab import Unanswered
-from host.base.refused import CAL_LATE, Refused
+from host.base.refused import CAL_LATE, PASSING as PASSING_CODES, Refused
+from host.cal import zerogate
+from host.calrun import consistency
 from host.contract import verbs
 from host.link import stopnote
 from host.rules import zeros
@@ -38,6 +40,7 @@ LOOK_S = 90.0  # s: one calibration on the vision thread (two stills, each at mo
 POWER_S = 15.0  # s: a stop or an enable to show in the board's state
 BOOT_S = 15.0  # s for the drives that were booted again to give their angles (a boot takes about 3)
 MOVE_S = 180.0  # s past which a move home has not ended (the recovery speed from the park pose takes about 60)
+PASSING_S = max(consistency.FRESH_S, zerogate.STALL_HOLD_S)  # s: a move refused for a passing reason is asked again this long at most (the longest such refusal's own bound: a host stall's hold)
 POLL_S = 0.05
 
 CODES = {  # code -> what ended the job, in the fewest words (the CLI's; the page has its own)
@@ -315,26 +318,38 @@ class Recalibrate:
         self._carried_out(lambda state: state == "on", "the machine did not come on")
         s.require_on(settle=True)
 
-    def _energize(self, action: str) -> None:
-        """Enable or Clear, asked again while a just-stopped platform still settles (the board takes neither while it moves) or the daemon has
-        yet to confirm the zeros the look wrote (Session.power_rules)."""
-        end = time.monotonic() + POWER_S
+    def _again(self, attempt: Callable[[], None], codes, bound_s: float) -> None:
+        """`attempt` asked again while it is refused with a code in `codes` (a refusal that passes by itself), at most `bound_s` s: between
+        tries `_check` ends the job at once on a Stop or its cancel, as it does everywhere."""
+        end = time.monotonic() + bound_s
         while True:
             self._check()
             try:
-                powerverb.energize_locked(self.live, action, None, self.live.work)
+                attempt()
                 return
             except Refused as e:
-                if e.code not in ("moving", CAL_LATE) or time.monotonic() > end:
+                if e.code not in codes or time.monotonic() > end:
                     raise
             time.sleep(POLL_S)
 
+    def _energize(self, action: str) -> None:
+        """Enable or Clear, asked again while a just-stopped platform still settles (the board takes neither while it moves) or the daemon has
+        yet to confirm the zeros the look wrote (Session.power_rules)."""
+        self._again(
+            lambda: powerverb.energize_locked(self.live, action, None, self.live.work),
+            ("moving", CAL_LATE),
+            POWER_S,
+        )
+
     def _move(self) -> None:
         live, s = self.live, self._session
-        self._check()
         # (the asking page's lease while it holds it; a page that left leaves the job its own, refused once somebody else has the machine)
         page = self._page if live.lease is not None and live.lease.holder == self._page else None
-        realmove.start(live, page, {"target": s.ready()[0].home.tolist()})
+        self._again(
+            lambda: realmove.start(live, page, {"target": s.ready()[0].home.tolist()}),
+            PASSING_CODES,
+            PASSING_S,
+        )
         self._until(lambda: not isinstance(s.host.mode, realmove.Go), MOVE_S, "failed", "the move home did not end")
 
     def _at_home(self) -> bool:
