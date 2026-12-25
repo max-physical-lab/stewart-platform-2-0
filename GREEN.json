@@ -1,0 +1,477 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-5775ba",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798234978,
+ "parts": [
+  {
+   "all": "84f7bbd39a12b437",
+   "file": "tests/test_ident_latency.py",
+   "peak": 790,
+   "rc": 0,
+   "red": [],
+   "s": 22.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ident_latency.py::test_a_minimum_outside_the_span_is_no_latency": [
+     7.73
+    ],
+    "tests/test_ident_latency.py::test_estimate_uses_trim": [
+     11.1
+    ]
+   }
+  },
+  {
+   "all": "58d866a61b585189",
+   "file": "tests/test_zeros_frame_log.py",
+   "peak": 791,
+   "rc": 0,
+   "red": [],
+   "s": 19.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zeros_frame_log.py::test_frame_host_carries_the_zeros_state": [
+     10.54
+    ],
+    "tests/test_zeros_frame_log.py::test_the_link_logs_the_origin_with_its_source_who_and_client": [
+     6.77
+    ]
+   }
+  },
+  {
+   "all": "8e006bc32748acb7",
+   "file": "tests/test_command_age_emu.py",
+   "peak": 1307,
+   "rc": 0,
+   "red": [],
+   "s": 32.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_command_age_emu.py::test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was": [
+     30.05
+    ]
+   }
+  },
+  {
+   "all": "cdd4251ac0b4016c",
+   "file": "tests/format_widths.test.mjs",
+   "peak": 89,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/format_widths.test.mjs::1 padded readouts keep one length over their range": [
+     0.01
+    ],
+    "tests/format_widths.test.mjs::2 signed cells: the sign shows only where the rounded value is not zero": [
+     0
+    ],
+    "tests/format_widths.test.mjs::3 an unknown value is a dash at the same width": [
+     0
+    ],
+    "tests/format_widths.test.mjs::4 a value too long for its width is printed whole, not cut": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "0b8468a260b3bdd2",
+   "file": "tests/test_gate_tempfiles.py",
+   "peak": 170,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.23
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_gate_tempfiles.py::test_strict_gate_temp_configs_are_gitignored": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 2218,
+   "rc": 0,
+   "red": [],
+   "s": 34.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_client_records_a_script_into_an_hwc_run_file": [
+     13.25
+    ],
+    "tests/test_real_scripts.py::test_a_run_the_machine_core_did_not_follow_is_recorded_as_off_its_path": [
+     16.52
+    ]
+   }
+  },
+  {
+   "all": "0d05c43727a10e0b",
+   "file": "tests/test_sway.py",
+   "peak": 335,
+   "rc": 0,
+   "red": [],
+   "s": 5.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sway.py::test_a_plate_that_gives_comes_no_nearer_to_its_legs": [
+     0.16
+    ],
+    "tests/test_sway.py::test_the_plate_rings_to_the_side_as_the_real_one_and_a_rigid_one_follows": [
+     3.47
+    ]
+   }
+  },
+  {
+   "all": "218756544922178e",
+   "file": "tests/test_tape_route.py",
+   "peak": 256,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_tape_route.py::test_a_tape_is_served_by_its_name_and_nothing_else_of_the_folder": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "06ed8ed4177bb25a",
+   "file": "tests/test_deploy_info.py",
+   "peak": 1066,
+   "rc": 0,
+   "red": [],
+   "s": 13.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_deploy_info.py::test_a_rig_an_older_build_wrote_is_stale_not_a_crash[rig0]": [
+     0.16
+    ],
+    "tests/test_deploy_info.py::test_a_rig_an_older_build_wrote_is_stale_not_a_crash[rig1]": [
+     0.08
+    ],
+    "tests/test_deploy_info.py::test_a_rig_an_older_build_wrote_is_stale_not_a_crash[rig2]": [
+     0.08
+    ],
+    "tests/test_deploy_info.py::test_api_deploy_emu_reports_power_off": [
+     9.43
+    ],
+    "tests/test_deploy_info.py::test_api_deploy_is_access_guarded": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_api_deploy_sim_has_no_power": [
+     0.26
+    ],
+    "tests/test_deploy_info.py::test_power_read_from_a_real_session_only": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_real_calibration_fact": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_requests_that_come_first_wait_for_the_one_read": [
+     0.2
+    ],
+    "tests/test_deploy_info.py::test_sha_parsed_from_describe[3ba6e4174bd5-3ba6e4174bd5-False]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_sha_parsed_from_describe[3ba6e4174bd5-dirty-3ba6e4174bd5-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_sha_parsed_from_describe[None-None-False]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_sha_parsed_from_describe[archive/rl-round1/main-docs-742-g3ba6e4174bd5-3ba6e4174bd5-False]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_sha_parsed_from_describe[archive/rl-round1/main-docs-742-g3ba6e4174bd5-dirty-3ba6e4174bd5-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_first_request_after_a_restart_finds_the_facts_read": [
+     0.6
+    ],
+    "tests/test_deploy_info.py::test_the_hold_is_read_at_every_request_not_frozen_at_the_first": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[booting-drives7-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[enabling-drives5-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[fault-drives1-False]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[fault-drives2-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[off-drives0-False]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[off-drives6-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[on-drives3-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_one_energized_predicate[stopped-drives4-True]": [
+     0.0
+    ],
+    "tests/test_deploy_info.py::test_the_served_sha_and_camds_are_one_parse": [
+     0.06
+    ],
+    "tests/test_deploy_info.py::test_the_stall_window_is_served_only_while_it_runs": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "f74d098ba81c2899",
+   "file": "tests/test_calgeom.py",
+   "peak": 172,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calgeom.py::test_a_writer_with_no_rig_drops_the_stamp": [
+     0.02
+    ],
+    "tests/test_calgeom.py::test_restamp_stamps_the_rig": [
+     0.04
+    ],
+    "tests/test_calgeom.py::test_restore_brings_back_the_geometry_of_its_rev": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "9588a3a53f027f25",
+   "file": "tests/disturb_session.test.mjs",
+   "peak": 110,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_session.test.mjs::1 the actions are exactly Drag, Rotate and Hit": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::2 a hit is an impulse, linear in its hold (a light tap is still felt), down onto the plate": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::3 a drag starts a stream at the press point and ends with the end message; the level saturates at the cap": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::4 a rotate starts a stream with no point; its torque is the sweep over a quarter turn, signed": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::5 Escape: a press in progress is pointer.js\u2019s; else the tool goes back to Move": [
+     0
+    ],
+    "tests/disturb_session.test.mjs::6 Move and a pause take the hands away": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e0706b4c7977c258",
+   "file": "tests/control_gate.test.mjs",
+   "peak": 95,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_gate.test.mjs::1 the gate: a move is open when linked, running, powered and nobody else drives; one reason each, the link first": [
+     0
+    ],
+    "tests/control_gate.test.mjs::10 a turn in doubt: the lost leg is the alarm and Calibrate is the way out, until the frame clears": [
+     0
+    ],
+    "tests/control_gate.test.mjs::2 has: whether this hub takes a verb (hello.verbs), not a kind flag": [
+     0
+    ],
+    "tests/control_gate.test.mjs::3 refusals: one route per type, and per sim action; a pause or a rate never lands on the Pitcher": [
+     0
+    ],
+    "tests/control_gate.test.mjs::4 a refusal goes to the window that owns it: the top bar for a pause or a rate or a mode, the Pitcher only for its own actions": [
+     0
+    ],
+    "tests/control_gate.test.mjs::5 out of reach is one format; the Target says what its sliders do now": [
+     0
+    ],
+    "tests/control_gate.test.mjs::6 a refused target says it in the one out-of-reach format, whatever leg the host names": [
+     0
+    ],
+    "tests/control_gate.test.mjs::7 P pauses or resumes only where the Pause button is shown (a sim) and the link is up": [
+     0
+    ],
+    "tests/control_gate.test.mjs::8 Resume (Enable while the motors still hold) waits with its reason while gated; Release stays (the host takes it while paused)": [
+     0.01
+    ],
+    "tests/control_gate.test.mjs::9 Go waits with its reason while gated; Escape drops a pending Go, which is then never sent": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "d7d8dc3a9512826b",
+   "file": "tests/css_tokens.test.mjs",
+   "peak": 85,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/css_tokens.test.mjs::1 every var(--x) of the look sheets is defined: in tokens.css, in a look sheet, or by a script": [
+     0.02
+    ],
+    "tests/css_tokens.test.mjs::2 every token(--x) read by the shared modules is defined in tokens.css or a look sheet": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::3 the detector sees what it looks for": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::4 weights: tokens.css and the look sheets use 400 and 600 only": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::5 no hard-coded color in the look sheets outside tokens.css": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::6 shared/tokens.js: read, cache, and drop the cache on a theme change": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::7 a button reads its --btn-* variables with a fallback and declares none of them": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "99b6a880e0620cb0",
+   "file": "tests/test_paths.py",
+   "peak": 342,
+   "rc": 0,
+   "red": [],
+   "s": 4.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.25
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_paths.py::test_bind_addr_rejects_local_tailnet": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_calibration_env_beats_state_dir": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_cli": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_defaults_are_todays_paths": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_endpoints_schema": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_no_felix_literal_in_code": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_paths_imports_stdlib_only": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_report_default_follows_state_dir[evals.fidelity]": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_report_default_follows_state_dir[vision.plate]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_server_runs_dir_follows_state_dir": [
+     0.34,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_state_dir_env_moves_everything": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_state_dir_expands_tilde_and_rejects_relative": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_state_is_the_shell_tools_variable_and_needs_no_table": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_urls_follow_bind": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "4028a3123c48986f",
+   "file": "tests/test_emu_stall_deaf.py",
+   "peak": 267,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_stall_deaf.py::test_a_stamp_is_never_later_than_the_read_nor_before_the_last": [
+     0.0
+    ],
+    "tests/test_emu_stall_deaf.py::test_a_target_read_late_is_stamped_when_it_was_written": [
+     0.02
+    ],
+    "tests/test_emu_stall_deaf.py::test_an_aux_read_by_a_world_behind_the_line_does_not_hold_back_the_targets_after_it": [
+     0.0
+    ],
+    "tests/test_emu_stall_deaf.py::test_without_a_shared_clock_the_read_is_the_stamp": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "3261ac0236821771",
+   "file": "tests/inspect_report.test.mjs",
+   "peak": 105,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "skipped": [],
+   "tests": {
+    "tests/inspect_report.test.mjs::1 a measured clearance is handed on, and null (nothing within the margin) stays the >margin sentinel": [
+     0
+    ],
+    "tests/inspect_report.test.mjs::2 a report with no minClearance is an error, not Infinity": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
