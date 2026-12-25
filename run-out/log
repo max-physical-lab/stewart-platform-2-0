@@ -1,0 +1,24 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (8 s)
+lint: allowances ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+test_weaken_check: 58af2cbe96ff weakens a test: firmware/g474/test/ut_admit.c:149 removed `CHECK(w.f.state == FW_ON && fabs(w.f.leg[2].cmd) < FW_SLEW * FW_SLEW_DT + 1e-9); /* one bounded step from the measured pose */`
+  add to the commit message: Test-changed: <why> (Fixes #N | Refs #N)
+test_weaken_check: 5d6cc047d236 weakens a test: firmware/g474/test/ut_admit.c:149 removed `CHECK(w.f.state == FW_ON && fabs(w.f.leg[2].cmd) < FW_SLEW * FW_SLEW_DT + 0.02); /* one bounded step from the measured pose */`
+  add to the commit message: Test-changed: <why> (Fixes #N | Refs #N)
+lint: test_weaken FAILED (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (1 s)
+lint: imports ok (0 s)
+lint: lizard ok (1 s)
+lint: failed: test_weaken (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 9s  (01-sh-tools-lint-sh.log)
+LINT_RC=1
