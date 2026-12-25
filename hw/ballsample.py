@@ -131,21 +131,25 @@ RANGES: dict[str, Range] = {
     ),
     "sight_mm": Range(
         0.0,
-        0.6,
+        0.3,
         "MEASURED, REAL capsule-toy ball: its sightings above 6 Hz are 0.11 mm rms at rest and 0.21 at 30 to 100 mm/s, a tennis ball's 0.02 and 0.06; the "
-        "tilt gives a fiftieth of the acceleration they would be. The upper bound, and that a ball's print or seam does it, ASSUMED",
+        "tilt gives a fiftieth of the acceleration they would be. An error of 0.21 mm that is another after 1 mm of way fits best. The upper bound, and that "
+        "a ball's print or seam does it, ASSUMED",
     ),
-    "sight_len_mm": Range(2.0, 20.0, "ASSUMED: a seam's width to a ball's radius", log=True),
+    "sight_len_mm": Range(
+        1.0, 8.0, "MEASURED with sight_mm: 1 fits better than 2 and more; the upper bound ASSUMED", log=True
+    ),
 }
 
 # what a ball of BALLS does not do alike every time it is put on the plate, as measured on the ball itself
 OWN: dict[str, dict[str, Range]] = {
     "tennis": {
         "roll_deg": Range(
-            1.3,
+            0.9,
             1.5,
             "MEASURED, REAL tennis ball: passes of one place in both directions, 0.91 ± 0.13° at 20 to 40 mm/s and 1.20 ± 0.13° at 40 to 80; a simulated ball "
-            "of 1.25° reads 0.74 and 1.01 there, one of 1.4° 0.95 and 1.12, one of 1.5° 0.93 and 1.27",
+            "of 1.25° reads 0.74 and 1.01 there, one of 1.4° 0.95 and 1.12, one of 1.5° 0.93 and 1.27; the lower bound: over 20 ball tests of 12-26 it drags by 63 to 123 mm/s² (evals/simgap.py), "
+            "simulated balls of 1.3 to 1.5° by 77 to 171",
         ),
         "relief_deg": Range(
             0.5,
