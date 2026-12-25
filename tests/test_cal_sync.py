@@ -222,6 +222,23 @@ def test_a_zero_that_was_taken_between_two_lost_ones_starts_the_count_over():
     assert _sent(daemon) == [ZERO, ZERO, NEW, NEW] and [kind for kind, _ in rows] == ["cal_sync_late"] * 2
 
 
+def test_the_fifth_late_answer_within_the_window_ends_the_host_even_if_none_were_in_a_row():
+    """#2002: late every other time never triggers the second-in-a-row death, and blocked the loop for most of a motion besides the
+    log rows. The fifth within the window ends the host the same way, with the count in its words."""
+    answers = [Answer(LATE), Answer()] * 4 + [Answer(LATE)]
+    runner, daemon, rows = _runner(*answers)
+    _passes(runner, 3)  # (the first late answer, then the resend taken)
+    for zero in (NEW, ZERO, NEW):
+        runner.host.cal = np.full(6, zero)
+        _passes(runner, 3)
+    runner.host.cal = np.full(6, ZERO)
+    _passes(runner, 1)  # (the fifth late one goes out)
+    with pytest.raises(RtError, match="5 late answers to 'set_cal_zero' within 60 s"):
+        runner.orders.step()
+    assert [k for k, _ in rows] == ["cal_sync_late"] * 4  # (the fifth is the death's words, not a row)
+    assert len(_told(daemon)) == 9
+
+
 def test_a_zero_back_at_what_the_daemon_last_took_is_sent_after_a_lost_one():
     """A lost answer does not say whether the daemon took the zero: what it holds is known again only once it takes another."""
     runner, daemon, _rows = _runner(Answer(), Answer(LATE))
