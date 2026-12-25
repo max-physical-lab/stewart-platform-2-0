@@ -55,7 +55,6 @@ from core.rig import rig_of  # (core/rig.py: the same read the deploy check gate
 from host.tapes import tape
 from hw.ball import BALLS, BENCH
 from .realsensor import open_sensor
-from .driveimu import DriveHold
 from host.session.basicmodes import cut
 from host.session.brake import stop_mode
 from host import jsonlog
@@ -148,7 +147,6 @@ class Session:
         self.calib_path = (
             None  # the calibration file this session's store is (open sets it; None: the environment default)
         )
-        self.drive_hold = DriveHold()
 
     @property
     def _twin(self) -> tuple | None:
@@ -423,9 +421,6 @@ class Session:
         # newest STATUS may still say off while the board is on (#1500, Host.enable_until).
         if action == "enable":
             self.host.enable_until = self.clock.now() + ON_SETTLE_S
-            self.drive_hold.take(self.machine)
-        if action in ("release", "stop", "clear"):
-            self.drive_hold.drop()
         if (
             action
             in (
@@ -582,7 +577,6 @@ class Session:
         self.log.add(
             "ticks", **self.runner.jitter()
         )  # (the lateness ring lives in memory only: what the log keeps of how the tick ran)
-        self.drive_hold.close()
         try:
             if self.keeper is not None:
                 self.keeper.flush()  # (released drives still sagging: the reference is where they came to rest, not where they were let go, #940)

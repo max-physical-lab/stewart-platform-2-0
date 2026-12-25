@@ -21,13 +21,12 @@ from host.session import leasing, powerverb, scriptverb, settle, streamverb
 from host.contract import verbs
 from host.link import stopnote
 from . import emuadmit, idlepark
-from host.machine import fan as fanmod, light as lightmod
+from host.machine import espaux, fan as fanmod, light as lightmod
 from host.machine.absent import AbsentMachine
 from host.machine.machine import DiagRefused
 from host.served import (
     jobs,
     realball,
-    recimu,
     realsense,
     realmodes,
     realmove,
@@ -141,30 +140,6 @@ def fw(live, page, msg: dict) -> None:
     fw_log(live, page, msg)
 
 
-def _stream_hold(live, page, m) -> dict:
-    """`esp hold`: this connection's share of the IMU stream (recimu.begin, the recording's and the drive's hold alike), registered
-    on the lease so the connection's end gives it back (`leasing.on_page`)."""
-    if live.lease is None:
-        raise ValueError("esp hold: this session has no lease to hold the stream on")
-    if leasing.imu_hold(live.lease, page) is not None:
-        raise ValueError("esp hold: this connection already holds the IMU stream: `esp release` first")
-    hold = recimu.begin(m)
-    if hold is None:
-        raise ValueError("esp hold: this machine has no ESP IMU stream to hold (no ESP link)")
-    leasing.hold_imu(live.lease, page, hold)
-    return {"held": True}
-
-
-def _stream_release(live, page) -> dict:
-    """`esp release`: this connection's share given back and its stop settled (bounded), so the answer is the stream's state."""
-    hold = leasing.pop_imu_hold(live.lease, page)
-    if hold is None:
-        return {"held": False, "released": False}
-    hold.stop()
-    hold.settle()
-    return {"held": False, "released": True}
-
-
 def _imu_stream_switch(text: str) -> bool:
     """Whether `text` switches the ESP's IMU stream, parsed the way the ESP parses it (firmware/esp32c3-link/src/imu.cpp
     `imu_command`: after the subcommands it does `sscanf(c, "imu %lu", &hz) == 1` — a leading unsigned parses with an optional
@@ -189,21 +164,16 @@ def _imu_stream_switch(text: str) -> bool:
 
 
 def esp(live, page, msg: dict) -> None:
-    """esp.send / esp.flash / esp.lines / esp.hold / esp.release: the ESP32-C3 behind the G474 (RtMachine.esp, esp_flash:
-    host/machine/espaux.py, espota.py; the stream's hold: host/served/recimu.py); a refusal is a ValueError."""
+    """esp.send / esp.flash / esp.lines: the ESP32-C3 behind the G474 (RtMachine.esp, esp_flash: host/machine/espaux.py, espota.py); a
+    refusal is a ValueError."""
     m = live.session.machine
     if msg.get("action") == "send":
         text = str(msg.get("text", ""))
         if _imu_stream_switch(text):
             raise ValueError(
-                f"esp send: {text!r} would switch the ESP32-C3's IMU stream, whose one owner is the hub's stream share: "
-                "hold it with `esp hold` and give it back with `esp release` (a hold also ends when this connection closes)"
+                f"esp send: {text!r} would switch the ESP32-C3's IMU stream, which the daemon keeps on at {espaux.IMU_RATE_MAX} Hz"
             )
         got = m.esp(text, float(msg.get("wait", 0.5)))
-    elif msg.get("action") == "hold":
-        got = _stream_hold(live, page, m)
-    elif msg.get("action") == "release":
-        got = _stream_release(live, page)
     elif msg.get("action") == "flash":
         try:
             image = base64.b64decode(str(msg.get("image", "")), validate=True)
