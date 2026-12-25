@@ -9,7 +9,7 @@ is. What a run is held to, at its start (`start`), in this order, so nothing mov
 - its verdict is this machine's (`judged`): the stored one when the routine was compiled under these conditions, else the table is walked again here, in the
   certify worker, once per hub (the saved file is never changed);
 - that verdict is a pass and the routine is never slowed: a pose outside the motion space, or a crank past its speed or acceleration limit, refuses it
-  (routinerun.refuse); there is no rung of a ladder for a run;
+  (routinerun.refuse);
 - the way home is certified (`way_home`). A Stop from the press on ends the whole run, the judging and the planning included;
 - it is the lease holder's (host/served/realcmd.py), is always recorded, and ends in a Hold where it ends the moment it is over (`RealLive.watchdog`), or
   when its page is gone, a Stop comes, or the machine leaves `on`."""

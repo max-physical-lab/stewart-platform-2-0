@@ -1,8 +1,8 @@
-"""A trial: one bounded run of a mode on a real or emulated machine, sampled while it runs and judged by its stage's
-checks (host/safety/ladder.py STAGES). The meter reads only what the caller hands it: a watchdog samples it at 20 Hz under the runner's
+"""A trial: one bounded run of a mode on a real or emulated machine, sampled while it runs and judged by the checks of
+host/safety/ladder.py. The meter reads only what the caller hands it: a watchdog samples it at 20 Hz under the runner's
 lock, and nothing here plans. Pure: no I/O, no clock of its own.
 
-The pose samples are kept as summaries. The ball's sightings are kept as a series (every camera frame's, `see`; a trial is at most
+The ball's sightings are kept as a series (every camera frame's, `see`; a trial is at most
 TRIAL_MAX_S long): the trial's ball score is computed from it (host/base/tracking.py `ball_score`) and the recording keeps it (`meta.ball`),
 so the score can be computed again from the file.
 
@@ -23,7 +23,7 @@ from control.balltests import Program
 from host.base import balljudge, tracking
 from host.cal.calfile import Check
 
-from .ladder import S2_BALL_MM, STAGES, Summary
+from .ladder import BALL_MM, Summary, checks
 
 TRIAL_MAX_S = 120.0
 
@@ -31,7 +31,6 @@ TRIAL_MAX_S = 120.0
 @dataclass(frozen=True)
 class Trial:
     mode: str
-    stage: str
     scale: float
     t0: float  # link s the trial started
     secs: float
@@ -46,8 +45,6 @@ class Trial:
             raise ValueError(f"trial secs {self.secs!r}: want 0 < secs <= {TRIAL_MAX_S:g}")
         if not 0 < self.scale <= 1:
             raise ValueError(f"trial scale {self.scale!r}: want 0 < scale <= 1")
-        if self.stage not in STAGES:
-            raise ValueError(f"trial stage {self.stage!r}: one of {tuple(STAGES)}")
 
     def over(self, t: float) -> bool:
         return t >= self.t0 + self.secs
@@ -59,16 +56,12 @@ class Trial:
 
 
 class Meter:
-    """Accumulates one trial's samples. `home` (mm, deg) is what the pose checks measure against."""
+    """Accumulates one trial's samples. `home` (mm, deg) is what a test's tilts are measured against."""
 
     def __init__(self, trial: Trial, home: ArrayLike, cap_deg: float | None = None, fps: float | None = None):
         """`cap_deg`: the law's tilt cap (a test's verdict says how near the tilt was to it); `fps`: the frames a second the camera is to give (a test
         that failed on fewer is void; None: they are not counted)."""
         self.trial, self.home, self.cap_deg, self.fps = trial, np.asarray(home, float), cap_deg, fps
-        self.n = 0
-        self.dev = 0.0  # max |xyz − home| (mm) over the second half
-        self.roll = self.pitch = 0.0  # max |roll|, |pitch| (deg) over the second half
-        self.bad = False  # a non-finite pose: no check may pass on it
         self.lost = False
         self.lost_resets = 0  # pose samples without a pose, after the ball was first seen
         self.off: list[
@@ -113,10 +106,10 @@ class Meter:
         return self.end < self.trial.t0 + self.trial.secs
 
     def ball(self) -> dict[str, Any]:
-        """What the recording keeps of the ball (`meta.ball`): {secs, off, unread, score}; score is tracking.ball_score of them at S2_BALL_MM."""
+        """What the recording keeps of the ball (`meta.ball`): {secs, off, unread, score}; score is tracking.ball_score of them at BALL_MM."""
         if self._ball is None:
             secs = round(self.end - self.trial.t0, 4)
-            score = tracking.ball_score(self.off, secs, S2_BALL_MM, unread=self.unread)
+            score = tracking.ball_score(self.off, secs, BALL_MM, unread=self.unread)
             self._ball = {"secs": secs, "off": self.off, "unread": self.unread, "score": score}
         return self._ball
 
@@ -157,14 +150,6 @@ class Meter:
             q = np.asarray(asked, float)
             tilt, behind = math.dist(q[3:5], self.home[3:5]), math.dist(q[3:5], p[3:5])
             self.plate.append((round(t - self.trial.t0, 3), round(tilt, 2), round(behind, 2)))
-        second = t >= self.trial.t0 + self.trial.secs / 2
-        self.n += 1
-        if not np.isfinite(p).all():
-            self.bad = True
-        elif second:
-            self.dev = max(self.dev, float(np.linalg.norm(p[:3] - self.home[:3])))
-            self.roll = max(self.roll, abs(float(p[3])))
-            self.pitch = max(self.pitch, abs(float(p[4])))
         if lost:
             self.lost = True
             if self._first_seen() is not None:
@@ -179,23 +164,17 @@ class Meter:
         (tracking.ball_score's `unseen_s` without `unread`: a sighting the gate did not take is no sight of the ball here): not by when a tick
         looked, which a late frame reads as unseen (#652)."""
         first = self._first_seen()
-        score = (
-            {} if first is None else tracking.ball_score(self.off, self.end - self.trial.t0, S2_BALL_MM, start=first)
-        )
+        score = {} if first is None else tracking.ball_score(self.off, self.end - self.trial.t0, BALL_MM, start=first)
         return 1.0 - score["unseen_s"] / score["secs"] if score.get("secs") else 0.0
 
     def summary(self, ended: str, overrun: float) -> Summary:
-        """What the stage's checks read. `ended`: "done" | "stop" | "lost" | ...; `overrun`: the tick's late fraction (0..1)."""
-        worst = math.inf if self.bad else self.dev
+        """What the checks read. `ended`: "done" | "stop" | "lost" | ...; `overrun`: the tick's late fraction (0..1)."""
         half = tracking.ball_score(
-            self.off, self.trial.secs, S2_BALL_MM, start=self.trial.secs / 2
+            self.off, self.trial.secs, BALL_MM, start=self.trial.secs / 2
         )  # (its checks judge the second half)
         return {
             "ended": ended,
             "secs": self.trial.secs,
-            "dev_mm": worst,
-            "roll_deg": math.inf if self.bad else self.roll,
-            "pitch_deg": math.inf if self.bad else self.pitch,
             "overrun": overrun,
             "lost": self.lost,
             "seen_frac": self.seen_frac(),
@@ -204,7 +183,7 @@ class Meter:
         }
 
 
-def verdict(stage: str, summary: Summary) -> tuple[bool, list[Check]]:
-    """(passed, the checks): passed when every check of the stage holds."""
-    checks = STAGES[stage].checks(summary)
-    return all(c.ok for c in checks), checks
+def verdict(summary: Summary) -> tuple[bool, list[Check]]:
+    """(passed, the checks): passed when every one holds."""
+    told = checks(summary)
+    return all(c.ok for c in told), told

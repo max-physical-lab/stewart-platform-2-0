@@ -17,7 +17,7 @@ from host.safety import certify
 from host.served import realmodes, realscripts, routinerun
 from tests.certify_support import CTX, Call, FakeWorker, live_of, work_of
 from tests.helpers import routine_cmd
-from host.served.realmodes import Plan, Request
+from host.served.realmodes import Request
 from host.session.modegate import Snapshot
 
 
@@ -230,7 +230,7 @@ def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_inst
     s = live.session
     s.require_on = lambda *a, **k: None
     s.host.mode = None
-    p = Plan(Request("balance", 20.0, 1.0, None, "home"), "s", 1.0)
+    p = Request("balance", 20.0, 1.0, None, "home")
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: Snapshot(kind="emu"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
@@ -273,7 +273,7 @@ def test_a_balance_start_that_fails_before_its_try_leaves_no_planning_watch(monk
         raise RuntimeError("ready gate broke")
 
     s.ready = boom
-    p = Plan(Request("balance", 20.0, 1.0, None, "home"), "s", 1.0)
+    p = Request("balance", 20.0, 1.0, None, "home")
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: Snapshot(kind="emu"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))

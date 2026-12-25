@@ -121,9 +121,6 @@ class RealLive:
         self.port = PortClaimState(
             RELEASE_WAIT
         )  # the serial port claim (not the page lease): serial_token, pending_release, pending_stop (host/served/livestate.py)
-        self.stage_max = (
-            self.opening.stage_max
-        )  # --stage-max (SP2_STAGE_MAX): the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
         self.current_trial = None  # a drive current published and not written (host/calrun/calcurrent.py Trial)
         self.tilt: TiltWatch | None = (

@@ -37,7 +37,6 @@ def _short(monkeypatch, tmp_path):
 
 async def on_the_plate(c, live) -> hc.Client:
     """A client that leads the enabled machine, a ball at rest 50 mm out."""
-    live.stage_max = "S2"
     cl = await off_loop(hc.Client, client_url(c))
     await off_loop(cl.claim)
     await enable_when_allowed(cl)

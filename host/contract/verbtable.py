@@ -20,10 +20,10 @@ SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, ti
 MODE_ENUM = "enum(host.contract.modereg:MODES)"
 TEST_ENUM = "enum(control.balltests:TESTS)"
 TEST_NAMES = "|".join(f"{mode}1..{mode}{len(levels)}" for mode, levels in LEVELS.items())
-BALANCE_MIN_S = 10.0  # s: the shortest trial that can pass (host/safety/ladder.py S1_MIN_SECS: tests/test_verbs.py pins it; ladder is not imported here, it pulls numpy)
+BALANCE_MIN_S = 10.0  # s: the shortest trial that can pass (host/safety/ladder.py MIN_SECS: tests/test_verbs.py pins it; ladder is not imported here, it pulls numpy)
 BALANCE_OVERRUN_PCT = 0.75  # %: the trial's overrun ceiling (host/safety/ladder.py OVERRUN_MAX x 100: tests/test_ladder_overrun.py pins it)
 EMU_LATE_PCT = 0.2  # %: the emulator's (EMU_LATE_MAX x 100: the same test pins it)
-BALANCE_TRIAL_S = 20.0  # s: the trial a Balance press asks for (the page fills it; must be >= S1_MIN_SECS, host/safety/ladder.py: tests/test_verbs.py pins it)
+BALANCE_TRIAL_S = 20.0  # s: the trial a Balance press asks for (the page fills it; must be >= MIN_SECS, host/safety/ladder.py: tests/test_verbs.py pins it)
 # secs has no row bound: a row bound is inclusive and cannot say (0, TRIAL_MAX_S]; realmodes.parse is the one check for it.
 
 
@@ -97,7 +97,7 @@ _ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         args=args(f"mode?:{MODE_ENUM}@"),
         cli="readiness [MODE]",
-        summary="which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why); `ok` true: none of these refuses it now. Every mode that moves needs the zeros trusted (a move home: the whole turns proven), the drives `on`, the pose known and no script running; balance also its camera, tilt cap, planner and the deploy's stage. Not judged here, each refuses in its own words: the lease, a move under way, an Enable hold, a late host",
+        summary="which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why); `ok` true: none of these refuses it now. Every mode that moves needs the zeros trusted (a move home: the whole turns proven), the drives `on`, the pose known and no script running; balance also its camera, tilt cap and planner. Not judged here, each refuses in its own words: the lease, a move under way, an Enable hold, a late host",
     ),
     Verb(
         "sense",
@@ -208,7 +208,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("x:num@ y:num@"),
         cli="target X Y",
         summary="where the running Balance rests the ball (mm, plate frame), from its next tick; refused when no Balance runs or the point "
-        "is beyond the reach (plate radius − S2's estimate margin − the approach overshoot: host/served/realtarget.py)",
+        "is beyond the reach (plate radius − the estimate's margin − the approach overshoot: host/served/realtarget.py)",
     ),
     Verb(
         "stream",

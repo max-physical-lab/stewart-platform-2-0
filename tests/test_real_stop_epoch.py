@@ -24,7 +24,7 @@ from host.rules import streambudget
 from host.rules.excite import home as stream_home
 from host.safety import certify
 from host.served import reallive, realmodes, realmove, realpark, realscripts
-from host.served.realmodes import Plan, Request
+from host.served.realmodes import Request
 from host.session import holding, leasing, streamverb
 from host.session.host import Hold
 from host.session.modegate import Snapshot
@@ -177,7 +177,7 @@ def balance_fakes(monkeypatch, live):
     live.session.runner.machine = resting_machine(
         tape_dropped=0
     )  # (the runner's mark reads the machine's tape count: RtMachine.tape_dropped)
-    p = Plan(Request("balance", 1.0, 0.25, None, "home"), "s", 0.25)
+    p = Request("balance", 1.0, 0.25, None, "home")
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live_: Snapshot(kind="emu"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
@@ -332,7 +332,7 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
         reallive.RealLive.start_trial(
             cast(Any, stub),
             "page",
-            Plan(Request("balance", 1.0, 1.0, None, "home"), "s", 1.0),
+            Request("balance", 1.0, 1.0, None, "home"),
             None,
             work,
         )

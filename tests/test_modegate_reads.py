@@ -27,8 +27,8 @@ def _state(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _live(session: Any = None, stage_max: str = "S1") -> Any:
-    return live_stub(spec=SimpleNamespace(kind="real"), stage_max=stage_max, session=session)
+def _live(session: Any = None) -> Any:
+    return live_stub(spec=SimpleNamespace(kind="real"), session=session)
 
 
 def _codes(doc: Any, mode: str = "balance") -> list[str]:
@@ -96,8 +96,8 @@ def test_a_dead_camera_refuses_balance_with_its_reason(monkeypatch):
     monkeypatch.setattr(modectx, "tilt_cap", lambda plant: (0.2, None))
     session = readiness_session("on", built=True)
     session.runner.sensor = SimpleNamespace(fault="no line from camd for 0.5 s", state="dead")
-    doc = _rep(_live(session, stage_max="S2"))
+    doc = _rep(_live(session))
     assert _codes(doc) == ["camera"]
     assert doc["modes"]["balance"]["missing"][0]["why"] == ("camera is dead: no line from camd for 0.5 s")
     session.runner.sensor = SimpleNamespace(fault=None, state="idle")  # (let go: the next run opens it again)
-    assert _codes(_rep(_live(session, stage_max="S2"))) == []
+    assert _codes(_rep(_live(session))) == []

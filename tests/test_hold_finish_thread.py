@@ -34,7 +34,7 @@ def test_a_hold_that_ends_a_trial_returns_before_its_slow_finish(monkeypatch):
     runner = runner_stub(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
     live: Any = real_live(None, emitted.append)  # the constructor's own fields (no lagging fixture: tests/livestub.py)
     live.session = session_stub(host=host, runner=runner, mode="trial")
-    live.trials.trial = Trial("balance", "S1", 0.25, 0.0, 10.0)
+    live.trials.trial = Trial("balance", 0.25, 0.0, 10.0)
     live.trials.meter, live.trials.mark = None, 0
     live.recs.recording, live.started_by = None, None
     live.spec = SimpleNamespace(kind="real")
@@ -65,7 +65,7 @@ def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_t
     live.spec = SimpleNamespace(kind="real")
 
     def trial_ends():
-        live.trials.trial = Trial("balance", "S1", 0.25, 0.0, 10.0)
+        live.trials.trial = Trial("balance", 0.25, 0.0, 10.0)
         live.trials.mark = 0
         reallive.RealLive.hold(cast(Any, live), why="stopped by the page")
 
