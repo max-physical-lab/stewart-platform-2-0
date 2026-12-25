@@ -1,0 +1,29 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+complexity: host/session/modegate.py::missing is no longer an offender: remove it (tools/complexity_gate.py --write)
+complexity: 77 offenders (failed)
+lint: complexity FAILED (3 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (2 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (2 s)
+lint: imports ok (0 s)
+lint: depcruise ok (3 s)
+lint: depcruise-agent ok (2 s)
+lint: strict-js ok (6 s)
+lint: tsc ok (6 s)
+lint: knip ok (2 s)
+lint: eslint ok (4 s)
+lint: lizard ok (2 s)
+lint: rust ok (4 s)
+lint: failed: complexity (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 14s  (01-sh-tools-lint-sh.log)
