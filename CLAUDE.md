@@ -79,7 +79,7 @@
 - **釋放在任何姿態都安全，但只收 lease 持有者的，曲柄還在動時會被拒（fault 除外）；Stop 每頁都能送，只要 G474 連著就不會被拒**：兩者的完整規則只在 `host/safety/powerrules.py` 檔頭。停止列永不鎖（[pitfalls](docs/pitfalls.md) 停止列；`tests/control_gate_table.test.mjs` 釘住 Stop 列）。Release 的安全：process。
 - **零點只經 `host/calrun/` 的寫入動詞，不手改**（`Cal.zero` 在 `host/cal/calibrate.py` 的 `Cal`，檔案由 hub 寫）。閘：`tests/test_write_path_guard.py`（每個寫入者要受 Stop 檢查守住，或列入 EXEMPT 並寫理由）；手改檔案沒有閘：process。整圈與小數的界線見 [bringup §1.1](docs/bringup.md)。遇到「板子看起來偏」先交給**實機操作者**（現在拿著 bench 權杖的人，由使用者指定；見 [compute](docs/compute.md#實機realjobdesk-real)），附上偏差的關節、姿態與量測值（規則 9），不在 agent 這裡改零點。
 - **燒錄前**：先降落（[lessons-from-1.0](docs/hardware/lessons-from-1.0.md)），驗映像（rc、mtime、新符號）並確認無人在場時也能回去（DFU 救援，[controller-g474](docs/hardware/controller-g474.md)）。閘：`tools/fw-flash.sh` 以 `<image>.fw_id` 的 sha256 驗映像身份（無檔或不符拒絕燒錄，#1564），並檢查 rc、被切斷的燒錄可續燒。燒錄不中斷：process。
-- **REAL 紀錄全部保留，影像不進 git**：紀錄在 `~/sp2-state`（repo 外），`com.stewart2.backup` 把它備份到 `deploy/ops.json` 的 `backup` 指定的碟（`dest`，再鏡像到 `mirror`；排程與服務見 [entrypoints](docs/entrypoints.md)）。閘：備份為 launchd 任務；影像不進 git 由 `.gitignore` 的影片副檔名（`*.mp4`、`*.mov`、`*.avi`、`*.webm`、`*.mkv`、`*.m4v`）與 `tests/test_repo_rules.py::test_room_footage_is_git_ignored_and_untracked` 守門。「永不刪」是使用者規則：process。
+- **REAL 紀錄全部保留，影像不進 git**：紀錄在 `~/sp2-state`（repo 外），`com.stewart2.backup` 把它備份到 `deploy/ops.json` 的 `backup` 指定的碟（`dest`；排程與服務見 [entrypoints](docs/entrypoints.md)）。閘：備份為 launchd 任務；影像不進 git 由 `.gitignore` 的影片副檔名（`*.mp4`、`*.mov`、`*.avi`、`*.webm`、`*.mkv`、`*.m4v`）與 `tests/test_repo_rules.py::test_room_footage_is_git_ignored_and_untracked` 守門。「永不刪」是使用者規則：process。
 
 ## 6. 文件地圖
 
