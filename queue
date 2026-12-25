@@ -447,3 +447,4 @@ ss4d2 cmd ss-mut ss-dbg2 SP2_NO_JOBDESK='mutx dbg' uv run pytest -q -p no:cachep
 ss4d3 cmd ss-mut ss-dbg3 SP2_NO_JOBDESK='mutx dbg' sh tools/test-one.sh tests/test_stop_rule.py -n 2
 ss4d4 cmd ss-mut ss-dbg4 sh mutx/dbg.sh
 ss4d5 cmd ss-mut ss-dbg5 sh mutx/dbg.sh
+t7f2-lint cmd tests7 t7f2-lint npm run lint
