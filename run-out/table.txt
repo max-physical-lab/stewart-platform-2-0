@@ -1,0 +1,4 @@
+test_balance_reference rc=0 65 passed in 21.61s
+test_unknown_ball_emu rc=0 3 passed in 32.64s
+test_balltest_emu rc=0 4 passed in 199.47s (0:03:19)
+test_balance_ending_emu rc=0 5 passed in 243.88s (0:04:03)
