@@ -18,6 +18,7 @@ t28g-7 cmd train-1228 t28g-7 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
+tsw-lc3 cmd cloud/probe-legcheck tsw-lc3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; LEGCHECK_SECS=90 uv run python -m pytest -q -s tests/test_probe_legcheck.py -k sound
 tsw-lc2 cmd cloud/probe-legcheck tsw-lc2 sh tools/test-one.sh tests/test_probe_legcheck.py -s
 tsw-lc1 cmd cloud/probe-legcheck tsw-lc1 sh tools/test-one.sh tests/test_probe_legcheck.py -s
 tsw-lm6 cmd cloud/slip-late-main tsw-lm6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m lab_late.run main G1 0,1,2 sends -j 2 > $OUT/r.jsonl 2> $OUT/err.txt; cut -c1-700 $OUT/r.jsonl; tail -5 $OUT/err.txt
