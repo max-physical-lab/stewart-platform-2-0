@@ -166,8 +166,8 @@ class Recalibrate:
             cut(self._session.host, f"recalibrate: {code}: {why}")
             self.live.hold()
         self.result = {"ok": code == "done", "code": code, "at": time.time(), "why": why}
-        self.step, self.running = None, False
         self.live.jobs.calibration(self.result, self._by)
+        self.step, self.running = None, False
         jsonlog.event(
             logging.getLogger(__name__),
             logging.INFO if code == "done" else logging.WARNING,
@@ -360,13 +360,13 @@ class Recalibrate:
     def _move(self) -> str:
         """The move home, made: its job."""
         live, s = self.live, self._session
-        # (the asking page's lease while it holds it; a page that left leaves the job its own, refused once somebody else has the machine)
-        page = self._page if live.lease is not None and live.lease.holder == self._page else None
-        job = self._again(
-            lambda: realmove.start(live, page, {"target": s.ready()[0].home.tolist()}),
-            PASSING_CODES,
-            PASSING_S,
-        )
+
+        def start() -> str | None:
+            # (the asking page's lease while it holds it; a page that left leaves the job its own, refused once somebody else has the machine)
+            page = self._page if live.lease is not None and live.lease.holder == self._page else None
+            return realmove.start(live, page, {"target": s.ready()[0].home.tolist()})
+
+        job = self._again(start, PASSING_CODES, PASSING_S)
         self._until(lambda: not isinstance(s.host.mode, realmove.Go), MOVE_S, "failed", "the move home did not end")
         return job
 

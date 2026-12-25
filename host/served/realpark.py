@@ -5,6 +5,7 @@ replaces it, and then nothing is released. `release` stays the immediate one (wh
 
 from __future__ import annotations
 
+from host.base.linkvocab import LinkError
 from host.base.rigdata import PARK_POSE, WAY_SPEED, at_park
 from . import realmove
 
@@ -41,7 +42,10 @@ def settle(live, session, go: realmove.Go) -> None:
                     live.stops.check(epoch)
                     session.send_power("release", by={"page": None, "role": "host", "who": "park"})
                 go.parked = pose
-        except ValueError as e:  # a Stop came (nothing is released: its hold stands), else refused while a crank still moves, or a leg's last read is old: ~0.1 s
+        except (
+            ValueError,
+            LinkError,
+        ) as e:  # a Stop came (nothing is released: its hold stands), else refused while a crank still moves, or a leg's last read is old: ~0.1 s
             if live.stops.came_since(epoch):
                 return
             why = f"release refused ({e})"

@@ -11,6 +11,7 @@ import aiohttp
 import numpy as np
 import pytest
 
+from host.base.linkvocab import LinkError
 from host.base.rigdata import PARK_POSE
 from host.served import realpark, realsession
 from host.served.realmove import Go
@@ -270,6 +271,7 @@ SHORT = PARK_POSE - np.array([0.0, 0.0, 5.0, 0.0, 0.0, 0.0])
     [
         ("a Stop", PARK_POSE),
         ("a Stop just before", PARK_POSE),
+        ("a Stop over the release", PARK_POSE),
         ("a move", PARK_POSE),
         ("nothing", PARK_POSE),
         ("a move", SHORT),
@@ -278,6 +280,7 @@ SHORT = PARK_POSE - np.array([0.0, 0.0, 5.0, 0.0, 0.0, 0.0])
     ids=[
         "a Stop",
         "a Stop just before",
+        "a Stop over the release",
         "a move",
         "nothing",
         "a move, short of the pose",
@@ -285,8 +288,8 @@ SHORT = PARK_POSE - np.array([0.0, 0.0, 5.0, 0.0, 0.0, 0.0])
     ],
 )
 def test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it(comes, pose):
-    """#593: a Stop admitted during the release's reads (power_rules), or just before with its hold not in yet, must stop it before its write; so must
-    a move that took the machine once the pose was read, or its drives go off under it, or it is held where it stands for a park that is no more."""
+    """#593: a Stop admitted during the release's reads (power_rules), or just before with its hold not in yet, must stop it before its write; one that comes over the
+    written release makes the daemon drop it, which is no fault of the link; so must a move that took the machine once the pose was read, or its drives go off under it, or it is held where it stands for a park that is no more."""
     wrote: list = []
     go = Go(SimpleNamespace(T=1.0), t0=0.0, park=True)
     move = Go(SimpleNamespace(T=1.0), t0=2.0)
@@ -300,8 +303,14 @@ def test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by
         if comes == "a Stop":
             live.stops.epoch += 1
 
+    def send_power(action, by):
+        if comes == "a Stop over the release":
+            live.stops.epoch += 1
+            raise LinkError("refused: superseded by emergency stop")
+        wrote.append(action)
+
     host = host_stub(mode=go, t=1.0 + realpark.SETTLE + 0.1, power="on", setpoint=pose, measured=measured)
-    session = session_stub(host=host, power_rules=power_rules, send_power=wrote.append)
+    session = session_stub(host=host, power_rules=power_rules, send_power=send_power)
     live = real_live(session, lambda m: None)
     if comes == "a Stop just before":
         live.stops.epoch += 1
