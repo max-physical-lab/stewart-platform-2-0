@@ -1,0 +1,144 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+  --> host/safety/powerview.py:76:21
+   |
+75 |         speed = None if host.enc is None else fastest_crank(host.enc)
+   -         pose_lost = host.lost  # (one instant: a tick between the speed and the pose pairs two readings that never held together, #1982)
+76 +         pose_lost = (
+77 +             host.lost
+78 +         )  # (one instant: a tick between the speed and the pose pairs two readings that never held together, #1982)
+79 |     unread = tuple(
+   |
+
+unformatted: File would be reformatted
+   --> host/served/orders.py:83:39
+    |
+82  |         self.sent: RpcTicket | None = None  # the one whose answer is awaited
+    -         self._late_at: deque[float] = deque()  # monotonic s of the late answers in the window: what a taken answer does not clear
+83  +         self._late_at: deque[float] = (
+84  +             deque()
+85  +         )  # monotonic s of the late answers in the window: what a taken answer does not clear
+86  |
+--------------------------------------------------------------------------------
+318 |             if self._trim_dropped and self._trim_seen == self._drop_seen_at_send:
+    -                 self._trim_dropped = False  # (taken again since the drop it answers: the daemon rides its zeros again, #1995)
+319 +                 self._trim_dropped = (
+320 +                     False  # (taken again since the drop it answers: the daemon rides its zeros again, #1995)
+321 +                 )
+322 |         if self._zeros.sent is not None:
+--------------------------------------------------------------------------------
+355 |         if self._trim_dropped:
+    -             return _late(f"the daemon dropped the calibrated zeros {self._trim_seen} times and has not taken them again")
+356 +             return _late(
+357 +                 f"the daemon dropped the calibrated zeros {self._trim_seen} times and has not taken them again"
+358 +             )
+359 |         return None if (why := self._zeros.late) is None else _late(why)
+    |
+
+unformatted: File would be reformatted
+   --> tests/test_cal_sync.py:253:17
+    |
+252 |     snap = decode_telemetry(bytes(TELEMETRY_BYTES))._replace(
+    -         ticks=1, trim_drops=1, trim_without=True, flags=FLAG_LINK_UP, state="on", qok=0x3F,
+    -         drives=("on",) * 6, t_read=(0.0,) * 6, q_read=(0.0,) * 6, pose=(0.0,) * 6, q_cmd=(0.0,) * 6,
+253 +         ticks=1,
+254 +         trim_drops=1,
+255 +         trim_without=True,
+256 +         flags=FLAG_LINK_UP,
+257 +         state="on",
+258 +         qok=0x3F,
+259 +         drives=("on",) * 6,
+260 +         t_read=(0.0,) * 6,
+261 +         q_read=(0.0,) * 6,
+262 +         pose=(0.0,) * 6,
+263 +         q_cmd=(0.0,) * 6,
+264 |     )
+    |
+
+unformatted: File would be reformatted
+  --> tests/test_powerview.py:64:22
+   |
+63 |     machine, ctx = resting_machine(status=lambda: st), R.Ctx("real")
+   -     unread = Reading(np.array([np.nan, 1.0, 1.0, 1.0, 1.0, 1.0]), np.zeros(6), np.array([np.nan, 0.0, 0.0, 0.0, 0.0, 0.0]))
+64 +     unread = Reading(
+65 +         np.array([np.nan, 1.0, 1.0, 1.0, 1.0, 1.0]), np.zeros(6), np.array([np.nan, 0.0, 0.0, 0.0, 0.0, 0.0])
+66 +     )
+67 |     read_once = Reading(np.full(6, 1.0), np.zeros(6), np.array([np.nan, 0.0, 0.0, 0.0, 0.0, 0.0]))
+   |
+
+4 files would be reformatted, 1585 files already formatted
+lint: ruff-format FAILED (1 s)
+lint: baseline ok (0 s)
+lint: complexity ok (2 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+╔══╗─────────▶╔╗ ╔╗      ╔╗◀───┐
+╚╣╠╝◀─────┐  ╔╝╚╗║║────▶╔╝╚╗   │
+ ║║   ╔══╦══╦╩╗╔╝║║  ╔╦═╩╗╔╝╔═╦══╗
+ ║║╔══╣╔╗║╔╗║╔╣║ ║║ ╔╬╣╔╗║║ ║│║╔═╝
+╔╣╠╣║║║╚╝║╚╝║║║╚╗║╚═╝║║║║║╚╗║═╣║
+╚══╩╩╩╣╔═╩══╩╝╚═╝╚═══╩╩╝╚╩═╩╩═╩╝
+  └──▶║║                    ▲ 
+      ╚╝────────────────────┘
+
+
+---------
+Contracts
+---------
+
+Analyzed 782 files, 5743 dependencies.
+--------------------------------------
+
+core is the bottom package KEPT
+source is below kin (its orchestration reaches twin and space today, #1750) KEPT (3 ignored imports)
+kin imports only core and source, the packages below it KEPT
+twin is below space and the simulation KEPT
+hw (the physical machine's facts) is below the simulation and the control KEPT
+space is below the simulation KEPT
+plant (the simulated world) is below control and the host KEPT
+control is below the host KEPT
+vision is below host, ident and evals KEPT
+the real machine's modules do not import the simulator KEPT
+host is below bench, mech, ident and evals KEPT
+bench is above host and below mech, ident and evals KEPT
+mech is above bench and the simulation, below ident and evals KEPT
+ident is below evals (direct imports only: ident reaches evals through bench) KEPT
+evals is below tools, the top entrypoints KEPT
+space.project and space.space depend on each other today (#1746) KEPT (2 ignored imports)
+vision.camd, camd_http and camd_uds depend on each other today (#1747) KEPT (4 ignored imports)
+host is layered: served > shadow > calrun : camera > routines > session > tapes 
+> contract > rules > safety > cal > emu > link > base : clock BROKEN (8 ignored imports)
+
+Contracts: 17 kept, 1 broken.
+
+
+----------------
+Broken contracts
+----------------
+
+host is layered: served > shadow > calrun : camera > routines > session > tapes 
+> contract > rules > safety > cal > emu > link > base : clock
+--------------------------------------------------------------------------------
+-------------------------------------------------------------
+
+host.session is not allowed to import host.served:
+
+- host.session.scriptrun -> host.served.orders (l.11)
+
+
+lint: imports FAILED (1 s)
+lint: lizard ok (1 s)
+lint: rust ok (8 s)
+lint: failed: ruff-format imports (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 10s  (01-sh-tools-lint-sh.log)
