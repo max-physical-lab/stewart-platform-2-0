@@ -1,0 +1,44 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-f2eab6f141a0
+{"ts": "2026-12-25T06:26:22.178+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+opened, off                        on and watching 0/0  0.00:idle/stopped/ranges?
+enable                             on and watching 332/388  0.00:blind: no gyro samples/on/ranges?  0.01:blind: no gyro samples/on  0.07:blind: window filling/on  0.58:watching/on
+on, the stream stops               on and watching 3/577  0.00:watching/on  0.03:blind: no gyro samples/on
+on, someone sets 250 dps           on and watching 0/576  0.00:blind: no gyro samples/on  0.01:blind: gyro range not confirmed/on  0.03:blind: no gyro samples/on
+stop                               on and watching 0/3  0.00:idle/on  0.03:idle/stopped
+enable after the stop              on and watching 234/290  0.00:idle/stopped  0.01:blind: no gyro samples/on  0.08:blind: window filling/on  0.59:watching/on
+a drive trips                      on and watching 3/3  0.00:watching/on  0.03:idle/fault
+clear                              on and watching 0/0  0.00:idle/fault  0.02:idle/clearing  1.41:idle/stopped
+release                            on and watching 0/0  0.00:idle/stopped  0.01:idle/off
+enable after the fault             on and watching 186/237  0.00:idle/enabling  1.56:blind: window filling/on  2.08:watching/on
+the G474 restarts while on         on and watching 1/1  0.00:watching/on  0.01:idle/fault
+enable: Refused: enable: no drive gives an encoder read (is the motor power on?): the host asks them again by itself
+enable after the restart           on and watching 0/0  0.00:idle/fault
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (2 telemetry frames were dropped for it)
+{"ts": "2026-12-25T06:27:22.918+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+idle 60 s: lines/s 0.0, imu line mean 0.0 characters, longest 0
+  cpu   7.2 %  hub (this process)
+  cpu  61.4 %  /home/user/stewart-platform-2-0/.venv/bin/python3 -m host.em
+  cpu   7.1 %  /root/.cache/sp2-rtcore/sp2-daemon-f2eab6f141a0 --sock /tmp/
+sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== the hub's word on the ranges after an ESP restart
+   1.00 ok imu accel=4g gyro=500dps dlpf=3       ranges known: True
+   2.00 pong 90000000                            ranges known: True
+   3.00 boot                                     ranges known: False
+   3.05 ok imu accel=4g gyro=500dps dlpf=3       ranges known: True
+   3.10 imu 1 2 3 4 5 6 7 0000100                ranges known: True
+   9.00 pong 6000000                             ranges known: False
+   9.10 imu 1 2 3 4 5 6 7 0600100                ranges known: False
