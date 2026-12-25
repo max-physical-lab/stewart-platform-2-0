@@ -568,3 +568,4 @@ ck-final-frames cmd clock ckffrm sh tools/rust-test.sh -p sp2-daemon a_ticks_tel
 ck-final-dmn2 cmd clock ckfdmn2 sh tools/rust-test.sh -p sp2-daemon golden
 rc-f-lint2 cmd records rc-f-lint2 npm run lint
 rc-f-jobs2 cmd records rc-f-jobs2 sh tools/test-one.sh tests/test_move_jobs.py tests/test_power_verb.py tests/test_release_patience.py tests/test_client_digest.py tests/test_recalibrate.py
+ss8x1 cmd ss-mut ss-spot sh mutx/run.sh mutx/kept10 B01 B03 B08 S19
