@@ -1,0 +1,12 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== G1/169 {'mark': 'points kept within 10 mm from 1.5 s on', 'why': 'late', 'at_s': 8.0, 'out_mm': 36.6, 'reach_s': None, 'settle_s': None}; base pulls -12,-212; a ball that lies is held by up to 236 mm/s2; points [['ok', 3.7], ['ok', 2.0], ['stuck', 36.5], ['late', 2.0], ['late', 2.96], ['ok', 2.6]]
+  s in the point | ball off | lies drag | level's error | pull believed, true (dent + base) | push most | the tilt's pull, with the base's and the dent's: net on the ball, of it to the target
+ point 2 ['stuck', 36.5]
+   0.40 |  37.4 | 1  196 |  268 |   442  -360,   172  -726 |   145  1077 |   765, net    19, to the target    15
+   0.91 |  36.7 | 1  196 |  268 |   442  -360,    18  -922 |   835  1071 |  1030, net   120, to the target   118
+   1.42 |  36.5 | 1  196 |  268 |   442  -360,    17  -922 |   845  1070 |  1027, net   118, to the target   117
+   1.93 |  36.5 | 1  196 |  268 |   442  -360,    17  -922 |   845  1070 |  1027, net   118, to the target   117
+   2.45 |  36.5 | 1  196 |  268 |   442  -360,    17  -922 |   845  1070 |  1027, net   118, to the target   117
+   2.96 |  36.5 | 1  196 |  268 |   442  -360,    18  -922 |   845  1070 |  1028, net   118, to the target   117
+   3.47 |  36.5 | 1  196 |  268 |   442  -360,    17  -922 |   845  1070 |  1027, net   118, to the target   117
+   3.98 |  36.5 | 1  196 |  268 |   442  -360,    17  -922 |   845  1070 |  1028, net   118, to the target   117
