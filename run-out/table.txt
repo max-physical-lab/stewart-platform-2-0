@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tennis   held 0.1 s n144: rail 0 | past its target p50/p90/max 4/9/18 mm | farther out 4 | tilt 161 | within 10 mm after p50/p90 0.63/1.11 s, not in 7 s 0
+tennis   held 0.3 s n144: rail 0 | past its target p50/p90/max 4/13/21 mm | farther out 1 | tilt 961 | within 10 mm after p50/p90 0.63/1.59 s, not in 7 s 0
+tennis   held 0.6 s n144: rail 0 | past its target p50/p90/max 6/25/36 mm | farther out 16 | tilt 944 | within 10 mm after p50/p90 0.67/1.11 s, not in 7 s 0
+tennis   held 1.0 s n144: rail 0 | past its target p50/p90/max 6/26/35 mm | farther out 16 | tilt 1018 | within 10 mm after p50/p90 0.69/1.20 s, not in 7 s 0
+tennis   held all s n576: rail 0 | past its target p50/p90/max 5/20/36 mm | farther out 16 | tilt 803 | within 10 mm after p50/p90 0.65/1.20 s, not in 7 s 0
+golf     held 0.1 s n144: rail 0 | past its target p50/p90/max 2/9/20 mm | farther out 2 | tilt 161 | within 10 mm after p50/p90 0.53/0.73 s, not in 7 s 0
+golf     held 0.3 s n144: rail 0 | past its target p50/p90/max 3/23/27 mm | farther out 7 | tilt 961 | within 10 mm after p50/p90 0.54/0.82 s, not in 7 s 0
+golf     held 0.6 s n144: rail 0 | past its target p50/p90/max 12/41/44 mm | farther out 24 | tilt 944 | within 10 mm after p50/p90 0.64/0.94 s, not in 7 s 0
+golf     held 1.0 s n144: rail 0 | past its target p50/p90/max 12/43/66 mm | farther out 25 | tilt 1018 | within 10 mm after p50/p90 0.69/0.95 s, not in 7 s 0
+golf     held all s n576: rail 0 | past its target p50/p90/max 5/37/66 mm | farther out 25 | tilt 803 | within 10 mm after p50/p90 0.59/0.93 s, not in 7 s 0
