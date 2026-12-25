@@ -264,10 +264,8 @@ class Recalibrate:
         name = rec.name if rec is not None else routinerun.run_name(loaded.name, taken=live.recs.names())
         self._level_store(store, doc, name, out)
 
-    def _level_measure(self, cal, ik, home, run, events, trim, meta, simulated) -> dict | None:
-        """The fit from the taken run, or None (its why in `_level_note`): ranges unheard or a silent IMU measure nothing;
-        a slipped leg or a fit past the bars ends the job storing nothing."""
-        from host.cal import prepfit
+    def _level_rows(self, events, meta, simulated):
+        """The taken run's IMU samples (stamp, arrive, force, rate), or None (its why in `_level_note`): ranges unheard."""
         from host.sense import imumount as IM
         from host.tapes import imutape
 
@@ -276,15 +274,21 @@ class Recalibrate:
             self._level_note = "the IMU ranges were never heard"
             return None
         rows = imutape.samples([(e["t"], e["seq"], e["text"]) for e in events if e["kind"] == "aux"], cfg or IM.RESET)
-        got = prepfit.stills(
-            run,
+        return (
             np.array([r[5] for r in rows], float),
             np.array([r[0] for r in rows], float),
             np.array([r[2] for r in rows], float).reshape(-1, 3),
             np.array([r[3] for r in rows], float).reshape(-1, 3),
-            ik,
-            trim,
         )
+
+    def _level_measure(self, cal, ik, home, run, events, trim, meta, simulated) -> dict | None:
+        """The fit from the taken run, or None (its why in `_level_note`): a silent IMU measures nothing;
+        a slipped leg or a fit past the bars ends the job storing nothing."""
+        from host.cal import prepfit
+
+        if (got_rows := self._level_rows(events, meta, simulated)) is None:
+            return None
+        got = prepfit.stills(run, *got_rows, ik, trim)
         if got["why"]:
             self._level_note = "; ".join(got["why"])
             return None
