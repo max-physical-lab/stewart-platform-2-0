@@ -1,6 +1,6 @@
 """The identification stream (docs/bringup.md §3): a multisine 2–79 Hz in heave, roll and pitch about home, faded in over 0.5 s and out over
 the last TAPER s before T_MULTI, so that it ends at rest on home. The host plays it as the `excite` routine generator
-(host/routines/generators/excite.py); ident/servo.py fits the drives to what it recorded.
+(host/routines/generators/excite.py).
 
 Scale 1 is the full stream: SINES times FULL, the largest size the host's plan room admits (host/safety/accel.py A_PLAN; held by
 tests/test_excite_admission.py). A smaller scale is a dry run. The big and small squares that used to

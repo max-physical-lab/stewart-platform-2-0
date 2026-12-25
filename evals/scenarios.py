@@ -56,7 +56,6 @@ from plant.apart import Apart, Touching
 from plant.plant import Plant
 from hw.camera import CameraSpec, ball_stream
 from hw.drop import DWELL, LANDED_MM, SETTLE_MM, drop_case  # noqa: F401 (drop_case: evals/montecarlo.py imports it from here)
-from plant.whatif import set_j0
 
 DURATION = 3.0
 LAND = 0.3  # s after a drop before hops count
@@ -187,19 +186,16 @@ def run(
     duration: float = DURATION,
     perturb: Perturb | None = None,
     policy=None,
-    servo: dict | None = None,
-    j0: float | None = None,
     truth: Ball | None = None,
     contacts: bool = False,
 ) -> tuple[dict, dict]:
     """One trial: (metrics, log). `policy`: (nominal ball, plant, control, cone deg) -> the host's Balance policy
-    (host/session/modes.py Policy); None: the Balancer of `control`. `servo`, `j0`: a refit
-    machine's drive (ident/sim.py World's), the host's filter lag fitted on it. `truth`: the ball physically there when the host does not know it
+    (host/session/modes.py Policy); None: the Balancer of `control`. `truth`: the ball physically there when the host does not know it
     (hw/ballsample.py): the host plans with `ball`, the plant has `truth` (no `perturb` of the ball then).
 
     The machine is simulated without the search for contacts between its own parts (plant/apart.py: the same bits, over twice as fast).
     A trial in which two of them meet is run again from its start with those contacts, and the log says so. `contacts`: with them at once."""
-    args = (case, ball, camera, kf, control, seed, duration, perturb, policy, servo, j0, truth)
+    args = (case, ball, camera, kf, control, seed, duration, perturb, policy, truth)
     if contacts:
         return _run(*args, contacts=True)
     try:
@@ -211,12 +207,10 @@ def run(
         return _run(*args, contacts=True)
 
 
-def _machine(truth: Ball, servo: dict | None, j0: float | None, pt: Perturb, seed: int) -> Plant:
-    """The trial's machine: the ball that is there, the refit drive, the perturbations of the plant."""
-    p = Plant(truth, servo=servo, **plant_kwargs(pt))
+def _machine(truth: Ball, pt: Perturb, seed: int) -> Plant:
+    """The trial's machine: the ball that is there, the perturbations of the plant."""
+    p = Plant(truth, **plant_kwargs(pt))
     draw_magnets(p, pt, seed)
-    if j0 is not None:
-        set_j0(p, j0)
     apply_plant(p, pt)
     return p
 
@@ -231,21 +225,19 @@ def _run(
     duration: float,
     perturb: Perturb | None,
     policy,
-    servo: dict | None,
-    j0: float | None,
     truth: Ball | None,
     contacts: bool,
 ) -> tuple[dict, dict]:
     pt = perturb or Perturb()  # the truth off the nominal the host plans with (evals/perturb.py)
     nominal = BALLS[ball]
     truth = truth_ball(nominal, pt) if truth is None else truth
-    p = _machine(truth, servo, j0, pt, seed)
+    p = _machine(truth, pt, seed)
     looks = [] if contacts else [Apart(p).tick]
     cone = tilt_cap(p, nominal)  # certified at home, per ball: the law's tilt limit
     if cone is None:
         raise ValueError(f"{ball}: no certified Balance cone (npm run space)")
     camera = replace(ball_stream() if camera is None else camera, stamp=pt.stamp_ms * 1e-3)
-    tau = lag(ball, servo, j0)
+    tau = lag(ball)
     law = Balancer(nominal.k, pivot(p), cone, control, lag=tau) if policy is None else policy(nominal, p, control, cone)
     trial = Trial(
         p,

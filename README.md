@@ -36,7 +36,7 @@ npm run serve              # 本機 hub（emu）；啟動行印出網址，操�
 | 頂板重新設計、1:16 皮帶齒輪箱、SERVO42D 擬合模型 | [`mechanics.md`](docs/mechanics.md) |
 | 馬達 → 平台完整模擬（主機 → USB → G474 → 伺服 → 齒輪箱 → MuJoCo） | 800 Hz tick 在 `sp2-daemon`（見 [`architecture.md`](docs/architecture.md)〈主機端時間〉） |
 | 物理接觸：每個接觸代理都和其他所有代理碰撞，只排除有證明的對（`plant/through.py`）；斷電拖動腿不再互穿 | 236 次放開＋12 次拖動，最深 1.44 mm；指令軌跡零代理互碰（守衛測試）；代價 RTF ≥ 2.17×；MJX 待 phase 3（31 248 對） |
-| 驅動器鑑別與相機延遲（隱藏真值的模擬驗證） | kp、kv 各在 1 % 內、td 在 0.1 ms 內；相機延遲 ≤ 0.03 ms；`ident/`、[`bringup.md`](docs/bringup.md) |
+| 相機延遲（隱藏真值的模擬驗證） | ≤ 0.03 ms；`ident/latency.py`、[`bringup.md`](docs/bringup.md) |
 | 過程影像紀錄 | [`docs/process/`](docs/process/README.md) |
 
 | 待使用者決定 |
@@ -66,7 +66,7 @@ npm run serve              # 本機 hub（emu）；啟動行印出網址，操�
 | `hw/` | 實體機器的事實：SERVO42D 模型與驅動、CAN、相機針孔、球與砝碼規格 | [`docs/hardware/servo42d-model.md`](docs/hardware/servo42d-model.md)、[`architecture.md`](docs/architecture.md)（分層） |
 | `mech/` | 傳動與剛體模型 | [`mechanics.md`](docs/mechanics.md) |
 | `vision/` | 板上相機 `camd`（常駐 daemon）、偵測、tap、UDS／HTTP 介面 | [`docs/hardware/camera.md`](docs/hardware/camera.md)、[`entrypoints.md`](docs/entrypoints.md)（camd） |
-| `ident/` | 實機系統鑑別，先在模擬機上驗證 | [`bringup.md`](docs/bringup.md) |
+| `ident/` | 實機的接線檢查與相機延遲，先在模擬機上驗證 | [`bringup.md`](docs/bringup.md) |
 | `core/` | 所有層共用的底層：角度、旋轉、運動曲線、物理常數、路徑（`core/paths.py`），不 import 上層 | [`architecture.md`](docs/architecture.md)（分層） |
 | `source/` | 專案自身來源的索引：模組閉包、numba 快取鍵、產物新鮮度判定（`source/assetsfresh.py`）、測試選擇（`source/affected.py`） | [`workflow.md`](docs/workflow.md)（推送閘）、[`pitfalls.md`](docs/pitfalls.md)（numba） |
 | `evals/` | 評估：蒙地卡羅、擾動、接觸、錄製產生器（`evals/record.py`） | [`balance-limits.md`](docs/balance-limits.md)、[`workflow.md`](docs/workflow.md)（錄製） |

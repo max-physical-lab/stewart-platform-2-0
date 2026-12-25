@@ -21,7 +21,6 @@ own step) on the same τ.
 
 from __future__ import annotations
 
-import json
 import threading
 
 from collections.abc import Callable
@@ -178,15 +177,11 @@ def fit_lag(
     cycles: int = 4,
     seed: int = LAG_SEED,
     rate: float = HOST_HZ,
-    servo: dict | None = None,
-    j0: float | None = None,
 ) -> dict:
     """Roll sine at f Hz streamed by the host (rate Hz ticks) to a fresh live
     machine with `ball` (drawn from `seed` in host/session/siminproc.py's order: magnets,
-    clocks, USB); the pose's phase -> τ = tan(−φ)/(2πf). `servo`, `j0`: a refit
-    machine's drive (Plant(servo=…), plant/whatif.py set_j0; ident/sim.py World)."""
-    fit = None if servo is None and j0 is None else {"servo": servo, "j0": j0}
-    sim = assemble(np.random.default_rng(seed), ball, fit, rate=rate)
+    clocks, USB); the pose's phase -> τ = tan(−φ)/(2πf)."""
+    sim = assemble(np.random.default_rng(seed), ball, rate=rate)
     p, host = sim.plant, sim.host
     host.mode = mode = Follow(lambda t: [0, 0, 0, amp * np.sin(2 * np.pi * f * t), 0, 0])
     run = sim.runner
@@ -206,19 +201,17 @@ def fit_lag(
     return {"f": f, "gain": float(abs(z)), "phase_deg": phase / DEG, "tau": float(np.tan(-phase) / (2 * np.pi * f))}
 
 
-_LAG: dict[
-    tuple, float
-] = {}  # (ball, the build products' stamp, the drive) -> tau: a rebuilt stewart XML or a refit drive is fitted anew
+_LAG: dict[tuple, float] = {}  # (ball, the build products' stamp) -> tau: a rebuilt stewart XML is fitted anew
 _LAG_LOCK = threading.Lock()  # the live session's thread and the /api/ runs' fit concurrently
 
 
-def lag(ball: str, servo: dict | None = None, j0: float | None = None) -> float:
+def lag(ball: str) -> float:
     built = stamp()  # before the plant reads stewart XML
-    key = (ball, built, json.dumps(servo, sort_keys=True), j0)
-    with _LAG_LOCK:  # one fit per (ball, build, drive), whoever asks
+    key = (ball, built)
+    with _LAG_LOCK:  # one fit per (ball, build), whoever asks
         tau = _LAG.get(key)
         if tau is None:
-            tau = _LAG[key] = fit_lag(ball, servo=servo, j0=j0)["tau"]
+            tau = _LAG[key] = fit_lag(ball)["tau"]
             for k in [k for k in _LAG if k[1] != built]:
                 del _LAG[k]  # an older build's: never asked again
     return tau
