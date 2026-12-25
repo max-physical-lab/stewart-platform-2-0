@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+killed  9 a ball far off its line is still on its way: FAILED tests/test_pointplan.py::test_what_ends_a_walked_way[a path] - assert ...
+killed  10 the speed is read only after the ball went through: FAILED tests/test_balljudge.py::test_a_push_is_the_levels_by_the_speed_the_ball_has_from_the_let_go_on[H4-1.6-1.45-None]
+LIVES  11 the speed is read for half a second more: 455 passed in 137.43s (0:02:17)
+LIVES  12 the ball may come through twice as late: 455 passed in 135.10s (0:02:15)
+killed  13 a push off a path is not judged for its speed: FAILED tests/test_balljudge.py::test_a_push_off_the_path_that_gave_too_little_makes_the_run_void
+killed  14 a push that failed is no reason for void: FAILED tests/test_balljudge.py::test_a_push_let_go_of_with_the_ball_not_at_the_centre_yet_makes_the_run_void[0.2-False]
+killed  15 a push the law called off is told with the next: FAILED tests/test_ballthrow.py::test_a_ball_that_no_lean_moves_from_its_run_up_is_not_pushed_and_the_next_one_is
+killed  16 the targets told are not told: FAILED tests/test_ballthrow.py::test_the_simulated_machine_lets_go_of_its_ball_at_the_centre_and_logs_the_orders_on_the_runs_own_clock
+killed  17 H1 starts 40 mm out: FAILED tests/test_balltests.py::test_a_push_goes_through_the_centre_from_its_run_up_and_the_ball_is_home_before_the_next[H1]
