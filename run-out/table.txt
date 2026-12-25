@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F1   hops 0 ok 12/12 rail 0 acc  512 bands 0-5  376 5-8  226 8-15  113 15-40  120 >30deg/s 11.0% err  3.8
+F1   hops 1 ok 12/12 rail 0 acc  525 bands 0-5  367 5-8  234 8-15  157 15-40  137 >30deg/s 10.9% err  3.9
+F6   hops 0 ok 12/12 rail 0 acc  425 bands 0-5  181 5-8  248 8-15  130 15-40  120 >30deg/s  5.4% err  2.5
+F6   hops 1 ok 12/12 rail 0 acc  460 bands 0-5  185 5-8  252 8-15  193 15-40  147 >30deg/s  7.5% err  2.6
+G1   hops 0 ok 12/12 rail 0 acc  263 bands 0-5  175 5-8  120 8-15   79 15-40   73 >30deg/s  2.9% err  nan sway 0.00 rate 0.0 off 3.4
+G1   hops 1 ok 12/12 rail 0 acc  294 bands 0-5  169 5-8  137 8-15  121 15-40   96 >30deg/s  4.1% err  nan sway 0.01 rate 0.1 off 3.3
+H1   hops 0 ok 9/12 rail 0 acc  419 bands 0-5  275 5-8  208 8-15  140 15-40  114 >30deg/s  6.0% err  nan
+H1   hops 1 ok 11/12 rail 0 acc  497 bands 0-5  280 5-8  245 8-15  238 15-40  171 >30deg/s  7.6% err  nan
+41 s
