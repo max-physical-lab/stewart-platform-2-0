@@ -1,0 +1,49 @@
+a7f21331e5caf251aa7808d1acdff7c0ba426754
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T23:40:15.896+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+.sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T23:40:31.358+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+False 0.5 1.0 0 True 9.304416999999999 ('off', None, 63, -0.0010999999999992127)
+False 3.0 1.0 0 True 11.770835 ('off', None, 63, -0.0011999999999989797)
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-25T23:40:47.737+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+True 0.5 1.0 0 True 10.310115999999999 ('off', None, 63, -0.0015214230015700991)
+True 3.0 1.0 0 True 12.810744999999999 ('off', None, 63, -0.0013493800014590107)
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-25T23:41:04.500+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+because the machine left `on`: link lost: STATUS too old to drive (the G474 last said on) 1 stopped idle
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-25T23:41:18.471+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+.sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+
+5 passed in 86.31s (0:01:26)
