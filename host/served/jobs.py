@@ -262,7 +262,7 @@ class Journal:
         rows, _unread, boot = self._rows()
         if self._cal_cache[0] == (len(rows), boot):
             return self._cal_cache[1]
-        last = next((r for r in reversed(rows) if r.get("kind") == "calibration"), None)
+        last = next((r for r in rows if r.get("kind") == "calibration"), None)
         self._cal_cache = ((len(rows), boot), last)
         return last
 
