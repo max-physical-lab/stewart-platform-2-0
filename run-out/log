@@ -1,0 +1,38 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (0 s)
+lint: complexity ok (1 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (1 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 271B  cpu 7s  writing  (idle 0s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 161 of 185 listed paths unchanged since their pass, not checked
+strict: vision/detect.py has type errors (6):
+  223: Index 0 is out of range for type tuple[()] (reportGeneralTypeIssues)
+  223: Index 1 is out of range for type tuple[()] (reportGeneralTypeIssues)
+  223: Index 1 is out of range for type tuple[float] (reportGeneralTypeIssues)
+  223: Index 2 is out of range for type tuple[()] (reportGeneralTypeIssues)
+  223: Index 2 is out of range for type tuple[float] (reportGeneralTypeIssues)
+  223: Index 2 is out of range for type tuple[float, float] (reportGeneralTypeIssues)
+strict: vision/sensor.py has type errors (1):
+  239: Argument of type "tuple[float, ...]" cannot be assigned to parameter "ref" of type "tuple[float, float, float]" in function "_same" (reportArgumentType)
+strict: 185 listed paths, 0 of 10 candidates checked (failed)
+lint: basedpyright FAILED (13 s)
+lint: vulture ok (5 s)
+lint: rules ok (16 s)
+lint: write-guard ok (9 s)
+lint: hub-imports ok (2 s)
+lint: real-imports ok (3 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 30s  (01-sh-tools-lint-sh.log)
