@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    p7
+    a start names the path one before its own
+    FAILED tests/test_rtclient_e2e.py::test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move_dropped_with_its_reason
+CAUGHT
+    p10
+    a recovery's start is written without the proof's lock
+    FAILED tests/test_home_sends_end_with_the_state.py::test_an_end_of_the_proof_between_the_starts_check_and_its_write_sends_no_start[end]
+    FAILED tests/test_home_sends_end_with_the_state.py::test_an_end_of_the_proof_between_the_starts_check_and_its_write_sends_no_start[end_and_prove_again]
+    FAILED tests/test_home_sends_end_with_the_state.py::test_an_end_waits_for_a_lease_write_in_progress
+    FAILED tests/test_home_sends_end_with_the_state.py::test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof[the proof]
+missed: []
