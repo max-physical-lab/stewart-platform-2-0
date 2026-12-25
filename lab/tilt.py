@@ -2,7 +2,7 @@
 at 120 Hz, the engine's pose filter with its two caps at 800 Hz, the drives.  python lab/tilt.py LAWS TESTS SEEDS TRUTHS [-j N] [-o FILE]
 
 LAWS   ;-separated: a name, then |k=v,… for ControlSpec, KFSpec and the lab's own: eng (rad/s of the daemon's filter), omega (rad/s of the law's shaper), rate (× the
-       law's rate bound), lead (ms more that a way is led by), vlaw (deg/s of crank the law's bounds are cut for), and a time of lateness from `lo` s after the start for `len` s: gap (ms between the
+       law's rate bound), lead (ms more that a way is led by), vlaw (deg/s of crank the law's bounds are cut for), veng (deg/s of crank the engine lets through), and a time of lateness from `lo` s after the start for `len` s: gap (ms between the
        host's ticks), jit (ms: the time from one of them to the next drawn from 5 to this), late (ms from an order to the engine), cam (ms more from a frame to the host)
 TESTS  ,-separated: G1 … F17, L1.4 (a circle of 60 mm in 1.4 s), R (24 s at rest at the centre), N40 (there, knocked to 40 mm/s every 4 s), D1 (there, the base leans 1 deg more from 8 s on)
 TRUTHS tennis (its felt drawn by the seed) | rand (any ball, drawn by the seed) | glued (it does not move: what the camera's noise alone does) | any spec"""
@@ -120,7 +120,7 @@ def fly(name, test, seed, truth, keep=False):
     lev, latency, noise_px = draw(seed)
     P, waves = params(ball)
     law, new_kf, o = made(name)
-    w_eng, lo, span = o.get("eng", W_ENG), o.get("lo", 8.0), o.get("len", 5.0)
+    w_eng, v_eng, lo, span = o.get("eng", W_ENG), o.get("veng", V_ENG), o.get("lo", 8.0), o.get("len", 5.0)
     gap, late, cam, jit = (o.get(k, 0.0) / 1000 for k in ("gap", "late", "cam", "jit"))
     draws, due = np.random.default_rng([seed, 41]), 0.0
     orders, acted, came = deque(), -1.0, 0.0
@@ -150,7 +150,7 @@ def fly(name, test, seed, truth, keep=False):
         if n > A_ENG * D:
             acc *= A_ENG * D / n
         v1 = cv + acc * dt
-        cap, n = V_ENG / float(np.interp(math.hypot(*cmd), R_J, J_J)), math.hypot(*v1)
+        cap, n = v_eng / float(np.interp(math.hypot(*cmd), R_J, J_J)), math.hypot(*v1)
         if n > cap:
             v1 *= cap / n
         cmd = cmd + (cv + v1) / 2 * dt
