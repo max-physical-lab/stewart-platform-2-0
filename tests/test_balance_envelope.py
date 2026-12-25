@@ -18,6 +18,7 @@ from core.angle import floor2
 from core.units import G_MM
 from plant.plant import Plant
 from space.runtime import Space
+from tests.estimates import no_ball
 
 
 def test_the_envelope_walks_the_balancers_poses():
@@ -28,7 +29,7 @@ def test_the_envelope_walks_the_balancers_poses():
             b.shape(15.0, 1e9)  # (dt 0: no step is taken, any shaper holds)
             n = math.sin(math.radians(theta)) * np.array([math.cos(math.radians(push)), math.sin(math.radians(push))])
             b.a = n * G_MM / (1 + k)  # the acceleration whose plate leans θ toward push
-            want = home + b(0.0, {"ok": False})  # no ball, dt 0: it holds that tilt (Balance adds its base)
+            want = home + b(0.0, no_ball())  # no ball, dt 0: it holds that tilt (Balance adds its base)
             p = tilt_pose(home, c, theta, push)
             assert p == pytest.approx(want, abs=1e-9), (theta, push)
             assert tilt(theta, push) == pytest.approx(tuple(want[3:5]), abs=1e-9)
