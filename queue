@@ -1609,3 +1609,4 @@ ps-0b cmd cloud/platespeed ps-0b sh evals/simspeed_cases.sh 0 b
 ps-1b cmd cloud/platespeed ps-1b sh evals/simspeed_cases.sh 1 b
 ps-2b cmd cloud/platespeed ps-2b sh evals/simspeed_cases.sh 2 b
 rbk-d1 cmd cloud/rollback rbk-d1 sh rb/run.sh "$OUT" A:midway:1 B:midway:2 A:end1:2 B:intent:1
+cvprobe1 cmd cloud/client-versions cvprobe1 sh cv/probe.sh
