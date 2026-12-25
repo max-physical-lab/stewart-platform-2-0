@@ -1,7 +1,7 @@
 """The wiring check's motion tier: does each leg's command still move that leg, the right way, under the CURRENT calibration?
 
 The plate is moved to one probe pose (host/cal/legmap_pose.py, the platform's legmap probe) and back home, seen by the marker camera, and
-the recording is analysed as the legmap step does (ident/step_homing.py analyse_legmap_probe). Relative to the CONFIG in force, a correct
+the recording is analysed (`analyse_probe`). Relative to the CONFIG in force, a correct
 wiring gives leg_of_address == [0..5] and sign == +1 for every leg. Nothing is written: no calibration rev, no runs/ analysis file.
 
 Run it on the hub's own host (felix for the REAL hub): the recorded tape is read from that host's state directory, not over the link.
@@ -30,21 +30,22 @@ import numpy as np
 from host import client as hc
 from host.client.cli import hub_url
 from host.calrun import calmarks
-from host.calrun.calrecord import CAM_DWELL, CAM_MOVE
 from host.calrun.calroutine import holds
 from host.calrun.wiring import REST_SUFFIX, line, resolved_by_motion
 from host.cal import legmap_pose
+from host.cal.calfile import Outcome
 from host.cal.calibrate import HOME
 from host.base.refused import Refused
 from host.base.linkvocab import MOVING
 from host.served import runbundle
 
 PASS, FAIL, REFUSED = 0, 1, 2
-TAPE = "wiring_motion"  # a name of its own per run: the bring-up's legmap_probe tape is not overwritten, and a rerun is not refused
+TAPE = "wiring_motion"  # a name of its own per run: a rerun is not refused
+DWELL, MOVE = 2.0, 1.5  # s held at each pose and of each move there
 
 
 def compare(values: dict, legmap, checks=()) -> list[dict]:
-    """The lines of one analysed probe (analyse_legmap_probe's values) against the calibration's legmap (1-based IDs, leg order).
+    """The lines of one analysed probe (`analyse_probe`'s values) against the calibration's legmap (1-based IDs, leg order).
 
     A leg passes when its command moves that leg (leg_of_address[i] == i) with sign +1. A command that moved another leg j names the two
     IDs as swapped; a sign -1 names the ID that turns its leg the wrong way. Every check of the analysis (the board in view, the margin,
@@ -242,9 +243,7 @@ def _energized(cl, log: Path, name: str, offsets) -> tuple[dict | None, dict | N
             refused = line("enable", False, f"Refused: {e}", "enabled", "the hub refused Enable: nothing moved")
         if refused is None:
             _log(log, f"record {name} (a waypoints routine, {len(offsets)} poses)")
-            cl.record(
-                name, "routine", routine=cl.save_routine("legmap", "waypoints", holds(offsets, CAM_DWELL, CAM_MOVE))
-            )
+            cl.record(name, "routine", routine=cl.save_routine("legmap", "waypoints", holds(offsets, DWELL, MOVE)))
             ended = cl.wait_recorded(name, 180.0).get("ended")
             if ended != "done":
                 failed = line(
@@ -318,7 +317,7 @@ def run(url: str, out: Path, timeout: float = 30.0) -> tuple[list[dict], int]:
                     False,
                     "none",
                     "a legmap in the calibration file",
-                    "run the bring-up step that writes it",
+                    "write it into the file by hand (docs/bringup.md §1.2)",
                 )
             ], REFUSED
         name = f"{TAPE}_{uuid.uuid4().hex[:8]}"
@@ -349,11 +348,8 @@ def run(url: str, out: Path, timeout: float = 30.0) -> tuple[list[dict], int]:
 def _analysed(cl, name: str, out: Path, legmap, rev) -> list[dict]:
     """The probe's lines (after the release: whatever goes wrong here is a FAIL line, not a refusal: the machine moved)."""
     try:
-        from ident.ctx import Ctx  # lazy: the analysis loads the camera and the IK
-        from ident.step_homing import analyse_legmap_probe  # lazy: defers numba
-
         npz = calmarks.collect_holds(str(runbundle.tape_file(name)), out / f"{name}.npz")
-        o = analyse_legmap_probe(Ctx(dir=out, mode="real", cal=None), npz)  # type: ignore[arg-type]  # cal=None: no calibration read here
+        o = analyse_probe(npz)
         lines = compare(o.values, legmap, o.checks)
         after = _doc(cl.ask({"type": "cal", "action": "status"})).get("rev")
     except Exception as e:  # noqa: BLE001 the machine has moved: any error reading its probe is this run's FAIL, said as a line
@@ -369,6 +365,45 @@ def _analysed(cl, name: str, out: Path, legmap, rev) -> list[dict]:
     return lines + [
         line("calibration unchanged", after == rev, f"rev {after}", f"rev {rev}", "the motion tier must write nothing")
     ]
+
+
+def analyse_probe(path) -> Outcome:
+    """The probe's one pose move: the commanded crank changes per index and the camera's physical ones, matched by assignment; the margin
+    says whether the match is separated."""
+    from core.rig import rig_of  # lazy: the served rig
+    from host.sense.marker import pose_from_pixels  # lazy: defers cv2/numba
+    from hw.camera import Camera  # lazy: defers numba
+
+    d = np.load(path)
+    poses, px = d["poses"], d["px"]
+    ik, cam = probe_ik(), Camera(rig_of())
+    o = Outcome()
+    seen = np.isfinite(px).sum(axis=(1, 2)) >= 6
+    o.check(
+        "board in view at both poses",
+        int(seen.sum()),
+        "== 2",
+        bool(seen.all()),
+        note="the board must be in view at home and at the probe",
+    )
+    if not seen.all():
+        return o
+    home = pose_from_pixels(px[0], cam, None, poses[0])[0]
+    probe = pose_from_pixels(px[1], cam, None, poses[1])[0]
+    dq_cmd = legmap_pose.dq_of(ik, poses[1], poses[0])
+    dq_obs = legmap_pose.dq_of(ik, probe, home)
+    limit = f">= {legmap_pose.MARGIN_MIN}"
+    try:
+        perm, margin = legmap_pose.assign(dq_cmd, dq_obs, legmap_pose.SIGMA_RAD)
+    except ValueError as e:
+        o.check("the probe separates the six legs", 0, limit, False, note=str(e))
+        return o
+    o.check("the probe separates the six legs (margin)", round(margin, 3), limit, margin >= legmap_pose.MARGIN_MIN)
+    resid = float(np.abs(dq_cmd - dq_obs[perm]).max() / legmap_pose.SIGMA_RAD)
+    o.check("each command matches its leg's camera change (sigma)", round(resid, 2), "<= 6", resid <= 6)
+    signs = [int(np.sign(dq_cmd[i]) == np.sign(dq_obs[perm[i]])) * 2 - 1 for i in range(6)]
+    o.values = {"leg_of_address": [int(p) for p in perm], "sign_of_address": signs, "margin": margin}
+    return o
 
 
 def probe_ik():
