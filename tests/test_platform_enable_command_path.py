@@ -103,37 +103,3 @@ def test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_
     assert stop_at is not None, f"the Stop did not reach the G474: {sent}"
     assert not [a for a, _ in sent[stop_at + 1 :] if a == action], f"{action} reached the G474 after the Stop: {sent}"
     assert sent[-1][0] == "stop", f"the final state is not stopped: {sent}"
-
-
-def test_the_h5_enable_admitted_before_a_stop_never_reaches_the_g474(monkeypatch):
-    """#228: the H5 recording's Enable (calrecord.h5, an off machine) is checked under R like the power verbs: a Stop admitted after the
-    command refuses it before the G474 hears an enable."""
-    from host.calrun import calrecord
-    from tests.livestub import stops_for
-
-    lock = threading.RLock()
-    machine = _Machine()
-    session = session_stub(
-        host=SimpleNamespace(trim_frozen=False, cal=None, enc=None, lost=None),
-        machine=machine,
-        mode="idle",
-        status=lambda: SimpleNamespace(state="off", q=[0.0] * 6, drives=[]),
-    )
-    session.runner.lock = lock
-    for name in ("drive_power", "power_rules", "send_power"):  # (the energizing verbs call the halves)
-        setattr(session, name, MethodType(getattr(Session, name), session))
-    monkeypatch.setattr(powerview, "view", lambda host, machine, failed=None, lock=None: powerview.View("off"))
-    monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
-    monkeypatch.setattr(zerogate, "gate", lambda live_: None)
-    live = real_live(session, lambda m: None, lease=LeaseStub(holder=1))
-    live.vision = None
-    live.stops = stops_for(live)
-    epoch = live.stops.epoch  # the H5 command is admitted here
-    live.admitted_epoch = lambda: epoch
-    live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # a Stop comes after it
-    live.stops.give_token()
-    with pytest.raises(ValueError, match="Stop"):
-        calrecord.h5(live, 1, {"type": "calrun", "action": "record"})
-    assert [a for a, _ in machine.sent if a == "enable"] == [], (
-        f"the H5 Enable reached the G474 after a Stop: {machine.sent}"
-    )

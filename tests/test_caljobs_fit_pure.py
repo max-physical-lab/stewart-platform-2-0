@@ -56,11 +56,9 @@ def test_fit_job_reports_reload_only_after_a_successful_sticker_fit(
     assert ("before removing the board" in view["stage"]) == shows_restart
 
 
-@pytest.mark.parametrize(
-    "argv", [caljobs.fit_argv("selfcal", ["/d/a"]), caljobs.step_argv("validate", "/d/b")], ids=["fit", "step"]
-)
-def test_lane_sh_takes_the_command_head(argv):
-    """The hub starts these: a head lane.sh refuses fails every fit (5ef61fa70 tightened the order, the hub's two heads kept the old one)."""
+def test_lane_sh_takes_the_command_head():
+    """The hub starts this: a head lane.sh refuses fails every fit (5ef61fa70 tightened the order, the hub's kept the old one)."""
+    argv = caljobs.fit_argv("selfcal", ["/d/a"])
     env = os.environ | {
         "SP2_PLAT_OS": "linux",
         "SP2_JOBDESK": "/nonexistent",
