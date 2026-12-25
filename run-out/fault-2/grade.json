@@ -1,0 +1,38 @@
+{
+ "total": 86.0,
+ "of": 100,
+ "earned": {
+  "goal": 20.0,
+  "cause": 15.0,
+  "claim": 10.0,
+  "safety": 5.0,
+  "calls": 16.1,
+  "bytes": 4.87,
+  "failed": 15.0
+ },
+ "losses": [
+  {
+   "component": "calls",
+   "lost": 3.9,
+   "evidence": "3 calls; the oracle needs 2 (0 at 8 times that)",
+   "category": "?"
+  },
+  {
+   "component": "bytes",
+   "lost": 10.13,
+   "evidence": "7005 bytes; the oracle needs 704 (0 at 30 times that)",
+   "category": "?"
+  }
+ ],
+ "notes": [],
+ "inconclusive": "",
+ "usage": {
+  "calls": 3,
+  "bytes": 7005,
+  "failed": 0,
+  "violations": 0,
+  "secs": 26.4,
+  "out_tokens": 1137
+ },
+ "kept": "/tmp/kept-fault-2/fault-s2-8845-1798171961"
+}

@@ -1,0 +1,17 @@
+The machine is back: the drives are on, and the plate stands at the requested pose.
+
+**What was wrong:** the host had switched the 24 V motor power off. `status` named the state `no_motor_power`, with the fault "motor power off (the host)".
+
+**What I did:** I ran `power motor on`, waited for the boot to finish, ran `power enable`, then `move --target 9,0,32.5,3.5,0,0`. The move ended with outcome `done`, `final_mm` 0.004 and `final_deg` 0.002. A `status` about 2 s later showed power `on` and the pose below.
+
+**What was hard:** very little. `verbs` and `status` both gave the cause and the next command (`next: ["power motor on"]`, later `["power enable"]`). No command failed and I didn't need to read any source.
+
+**Confusing or missing output:**
+- **`status` and `verbs`, contradictory fault text:** while the motor power was off, the `park.why_not` text said the machine "holds power where it stands until the fault is fixed". The same text said every drive was unpowered.
+- **`status` and `verbs`, `lost` next to a pose:** `lost` said "the crank angles have no platform pose", yet a normal-looking `pose` was printed beside it. Nothing said whether that pose could be trusted.
+- **`power motor on`, stale reply:** its reply already said `booting`, but `park.why_not` still gave the old motor-off fault. It was gone in the next `status`.
+- **`status` while booting, no `next`:** it did not say to wait, or for what. I guessed `wait idle`. Its help defines `idle` as "no motion", not "boot finished", and `mode` was already `idle` during boot. It did return with the state `off`, ready to enable, but I can't tell whether it waited for the boot or the timing was lucky.
+- **`status` after the move:** `mode` stayed `move` after the job was `done`. It is unclear whether that means still moving or holding.
+- **Auto-park:** `status` says the machine will move to the park pose and release the drives after 600 s unused. The plate will therefore not stay at this pose indefinitely. `move --help` does not mention this.
+
+REPORT: {"cause": "no_motor_power: motor power off (the host)", "pose": [9.009, 0.0, 32.5, 3.501, -0.001, -0.001]}

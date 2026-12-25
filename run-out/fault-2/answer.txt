@@ -1,0 +1,19 @@
+The plate is at the target pose and the drives are on. The hub had been stopped by an injected test fault. `status` gave it as "injected: a test fault (power inject): the drives hold where they stand; power enable resumes".
+
+**What I did**
+1. `status` showed state `fault`, the cause above, and `next: ["power enable", "power release"]`.
+2. `power enable` cleared the fault on the first try, and the state went to `on`.
+3. `move --target 9,0,32.5,3.5,0,0` finished with outcome `done`, 0.011 mm and 0.003 deg from the target. A `status` about 1.4 s later still showed the plate there with power `on`.
+
+**What was hard:** nothing blocked me, and I didn't need to read any source.
+
+**What was confusing or missing**
+- **`status`, `means` field:** its text covers a drive that tripped, went silent or did not follow, and suggests checking the motor and cable. None of that applied to an injected fault. The correct cause was in the separate `fault` field, so the two pointed different ways.
+- **`power enable --help`:** it says the verb resumes a `stopped` machine, but not that it clears a `fault`. I learned that only from the `status` text. `verbs` also lists `power clear` without saying how it differs from `power enable`.
+- **`power enable` reply:** it doesn't say which fault it cleared.
+- **`status` after the move:** `mode` still reads `move` although the move is done, and nothing explains whether that means holding or still moving.
+- **`gyro` field:** it went from "blind: no gyro samples" to "blind: window filling" to "watching", with no hint whether I should wait before moving.
+
+**Auto-park:** `status` says that after 600 s unused the machine moves to its park pose and releases the drives. It had 596 s left at my last check, so the pose will not hold indefinitely.
+
+REPORT: {"cause": "injected: a test fault (power inject)", "pose": [9.009, 0.0, 32.498, 3.501, -0.001, 0.0]}

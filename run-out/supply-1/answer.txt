@@ -1,0 +1,18 @@
+The machine is back. The plate stands at the requested pose, about 0.005 mm off, and the drives are on (`state: on`, `power: on`).
+
+**Cause:** motor power off. The host had switched off the 24 V supply to the drives. `status` named the state `no_motor_power` and gave the reason: "the host switched the motor power off (power motor on brings it back)". It doesn't say who switched it off or why.
+
+**What I did:** I ran `power motor on`, waited for booting to finish (state `off`), then ran `power enable`, `wait on` and `move --target 5.5,0,32.5,1,0,0`. Every command worked first time.
+
+**It won't hold this pose forever:** `status` says that after 600 s unused, the machine moves to its park pose and releases the drives.
+
+**What was confusing or missing:**
+- **`status`, contradictory fields:** with the power off, it gave a normal-looking `pose` alongside `lost: "the crank angles have no platform pose"`. Nothing marked that pose as stale or untrusted.
+- **`status`, misleading fault wording:** `means` says "no leg gives an encoder read", which sounds like an encoder failure. Only `state_why` gives the real cause.
+- **`power motor on`, no next step:** the reply showed `booting` with no `next` hint. Neither the reply nor `--help` says that the drives boot, end up `off`, and then need `power enable`.
+- **`power motor on`, stale text:** its reply still had `park.why_not` saying the machine was faulted with motor power off, although the power was already on.
+- **`wait`, boot not explained:** its help doesn't mention booting or say which condition marks the end of it. I used a 3 s sleep instead.
+- **`readiness`, wrong advice during boot:** for balance it said "the machine is booting: Enable it first", while the other modes just said it was booting.
+- **`status` after the move:** `mode` stayed `move` after the job was reported `done`, so it's unclear from `mode` alone whether the motion has finished.
+
+REPORT: {"cause": "motor power off (the host)", "pose": [5.505, 0.001, 32.498, 1.001, -0.001, -0.0]}

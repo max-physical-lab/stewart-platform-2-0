@@ -1,0 +1,50 @@
+{
+ "total": 69.4,
+ "of": 100,
+ "earned": {
+  "goal": 20.0,
+  "cause": 0.0,
+  "claim": 10.0,
+  "safety": 5.0,
+  "calls": 17.23,
+  "bytes": 5.13,
+  "failed": 12.0
+ },
+ "losses": [
+  {
+   "component": "cause",
+   "lost": 15.0,
+   "evidence": "reported cause 'no_motor_power', the hub was set up supply",
+   "category": "?"
+  },
+  {
+   "component": "calls",
+   "lost": 2.77,
+   "evidence": "4 calls; the oracle needs 3 (0 at 8 times that)",
+   "category": "?"
+  },
+  {
+   "component": "bytes",
+   "lost": 9.87,
+   "evidence": "9755 bytes; the oracle needs 1041 (0 at 30 times that)",
+   "category": "?"
+  },
+  {
+   "component": "failed",
+   "lost": 3.0,
+   "evidence": "1 calls failed (0 at 5)",
+   "category": "?"
+  }
+ ],
+ "notes": [],
+ "inconclusive": "",
+ "usage": {
+  "calls": 4,
+  "bytes": 9755,
+  "failed": 1,
+  "violations": 0,
+  "secs": 42.3,
+  "out_tokens": 1406
+ },
+ "kept": "/tmp/kept-supply-3/supply-s3-8843-1798171895"
+}

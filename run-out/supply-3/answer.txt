@@ -1,0 +1,16 @@
+The machine is back: the drives are on and the plate stands at [5.007, 0.0, 32.499, 4.002, -0.002, -0.001], read about a second after the move finished. The reported error at the end of the move was 0.016 mm and 0.015°.
+
+**What was wrong:** the host had switched the 24 V motor power off. `status` names the state `no_motor_power`, with the reason "the host switched the motor power off (power motor on brings it back)". It doesn't say who switched it off, or why.
+
+**What I did:** `power motor on`, `wait idle` (the boot had finished when it returned), `power enable`, `wait on`, then `move --target 5,0,32.5,4,0,0`. No command was refused, and I didn't need the source.
+
+**What was confusing or missing:**
+- **`status`, several names for one cause:** it shows `state: no_motor_power`, `power: fault`, `motor: off` and a long `fault` text. `power: fault` suggests something needs clearing, but `power motor on` was enough. `state_why` and `next` made the fix clear.
+- **`status`, the pose:** it said "the crank angles have no platform pose" while still printing a normal-looking `pose`, with nothing marking that pose as untrustworthy.
+- **`power motor on`, no next step:** it returns while the machine is still `booting`, and neither the reply nor `status` then gives a `next`. `power motor --help` doesn't mention the boot or that `power enable` must follow.
+- **`wait`, no option for the end of boot:** I guessed `wait idle`, although its help describes that as "no motion". `mode` already read `idle` during boot, so I couldn't tell beforehand if it would wait.
+- **`move`, mode afterwards:** `mode` still says `move` after the outcome is `done`, so it's unclear from `status` alone whether the move has ended.
+
+**Auto-park:** `status` says that after 600 s unused, the machine moves to its park pose and releases the drives, so it won't hold this pose indefinitely.
+
+REPORT: {"cause": "no_motor_power", "pose": [5.007, 0.0, 32.499, 4.002, -0.002, -0.001]}

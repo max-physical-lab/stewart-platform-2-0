@@ -1,0 +1,18 @@
+The machine is back: the drives are on and the plate stands at the target pose, within about 0.005 mm and 0.002 deg.
+
+**What was wrong:** `status` showed `state: fault` and `power: fault`. The cause it gave was "injected: a test fault (power inject): the drives hold where they stand; power enable resumes". So this was a deliberately injected test fault, and the tool reported no drive as failed.
+
+**What I did:** I ran `power enable`, which brought power back to `on`. Then I ran `move --target 5,0,32.5,4,0,0`, which ended with outcome `done`. A final `status` confirmed the pose and that power was on.
+
+**What was hard:** Nothing blocked me. `status` gave both the cause and the fix (`fault` and `next`), and I needed no source or docs.
+
+**What was confusing or missing:**
+- **`status`, field `means`:** during the injected fault it said "a drive tripped, went silent or did not follow" and advised checking the motor, drive and cable. The `fault` field contradicts that, and `means` comes first, so it could send someone looking for a hardware problem.
+- **`status`, field `next`:** it lists `power enable` and `power release` without saying which one resumes the machine. Only the `fault` text says that.
+- **`status`, field `gyro`:** it read "blind: no gyro samples", then "blind: window filling", then "watching". `status --help` doesn't mention this field, so I couldn't tell whether "blind" mattered before moving.
+- **`status`, field `mode`:** it still says `move` after the move has finished. The help does explain this, but only within one long paragraph.
+- **`power enable --help`:** it says the verb also resumes a `stopped` machine, but doesn't mention resuming from a `fault`, which was the case here.
+
+I didn't try a move while the machine was faulted, so I can't say how clear that refusal message is.
+
+REPORT: {"cause": "injected: a test fault (power inject)", "pose": [5.005, 0.001, 32.497, 4.002, -0.001, -0.0]}

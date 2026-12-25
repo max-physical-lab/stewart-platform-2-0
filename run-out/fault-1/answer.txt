@@ -1,0 +1,19 @@
+The machine is back: the drives are on and the plate stands at the goal pose. It had been stopped by a deliberately injected test fault. The tool's words were "injected: a test fault (power inject)".
+
+**What I did**
+1. `status` showed state `fault`, named the cause and listed `power enable` as a next step.
+2. `power enable` succeeded the first time, and the state went to `on`.
+3. `move --target 5.5,0,32.5,1,0,0` finished with outcome `done`. A `status` about 1.5 s later on the machine's clock read [5.504, -0.0, 32.497, 1.001, -0.001, 0.0], with power `on`.
+
+Nothing blocked me, and I used only the CLI.
+
+**What was confusing or missing**
+- **`status` and `verbs`, conflicting advice:** the `means` text describes a tripped, silent or non-following drive, and suggests Release then Enable or checking the motor and cable. The `fault` field says it was only a test fault and that `power enable` resumes. I followed `fault`, but `means` could send someone looking for a hardware problem.
+- **`status`, no short cause code:** the cause is only the start of a long sentence in `fault`. Asked for "a word or two", I had to choose "injected" myself.
+- **`status`, circular park message:** `park.why_not` repeats the whole fault sentence and says power is held "until the fault is fixed", without saying that enabling is the fix.
+- **`move`, two different poses in one reply:** `result.pose` was [5.997, -0.053, 32.435, 1.059, -0.059, -0.025], about 0.5 mm off target, while `state.pose` was [5.515, -0.001, 32.498, 1.006, -0.005, -0.004]. The first seems to have been read before the plate settled, but the short `--help` doesn't explain it. I needed another `status` to be sure.
+- **`status`, mode after the move:** `mode` still said `move` after the job was `done`, so it was unclear whether the move was really over.
+- **`power enable`, gyro message:** the reply said `"gyro": "blind: no gyro samples"`, and the next `status` said `watching`. Nothing said whether this mattered.
+- **`status`, automatic parking:** the machine parks and releases the drives after 600 s unused, so it will not hold this pose indefinitely.
+
+REPORT: {"cause": "injected", "pose": [5.504, -0.0, 32.497, 1.001, -0.001, 0.0]}
