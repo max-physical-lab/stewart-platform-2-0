@@ -1,0 +1,5 @@
+seen: C past a corner, held only while the cone's word stands: ['a_balance_that_leaves_its_cone_at_speed_stays_in_the_ball', 'engine::tube::region_tests::the_region_holds_a_filter_until_it_can_turn_out']
+seen: G let go asks the corner, not the turn: ['engine::tube::region_tests::the_region_holds_a_filter_until_it_can_turn_out']
+SURVIVED: K a held filter back in the cone is asked again whether it may stop there: []
+seen: O the word's end is not told to the tube: ['a_region_ended_in_motion_leaves_the_chain']
+seen: S the last target there is lost when the first off it comes: ['a_balance_that_leaves_its_cone_at_speed_stays_in_the_ball', 'a_stream_that_takes_over_in_motion_stays_within_the_budget_off_the_cone', 'engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it', 'engine::tube::region_tests::the_chain_out_of_the_region_starts_on_the_cone', 'engine::tube::region_tests::the_region_holds_a_filter_until_it_can_turn_out']
