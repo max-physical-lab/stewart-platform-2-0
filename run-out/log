@@ -1,0 +1,8 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+nobias tests/test_prepfit.py rc 1 ['2 failed, 4 passed in 8.69s']
+    FAILED tests/test_prepfit.py::test_a_sound_machine_recovers_the_level_and_named_gains
+    FAILED tests/test_prepfit.py::test_the_slipped_leg_is_named_whichever_it_is[kw1-motor 6]
+nobias tests/test_recalibrate.py rc 1 ['1 failed, 2 passed, 49 deselected in 257.41s (0:04:17)']
+    FAILED tests/test_recalibrate.py::test_through_the_hub_the_level_step_stores_the_level
+split3 tests/test_prepfit.py rc 0 ['6 passed in 8.72s']
+split3 tests/test_recalibrate.py rc 0 ['3 passed, 49 deselected in 243.84s (0:04:03)']
