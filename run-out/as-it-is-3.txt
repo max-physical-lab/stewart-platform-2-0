@@ -1,0 +1,136 @@
+..F                                                                      [100%]
+=================================== FAILURES ===================================
+_ test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-207/test_a_trials_end_brings_the_p0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f0280d2e140>
+
+    def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does(tmp_path, monkeypatch):
+        """#947: the trial held the last commanded tilt, and the ball rolled off. A ball the estimate says is 60 mm off keeps the
+        plate tilted to the end; the Hold that follows is level, with no guard trip. Another balance asked for while it goes level
+        was planned from a tilted pose: refused."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        _ball_off(monkeypatch)
+    
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                live.stage_max = "S1"
+                a = await _enabled(c, hub, live)
+                start = json.dumps({"type": "mode", "mode": "balance", "secs": 4})
+                await a.send_str(start)
+                await until(lambda: live.trials.trial is not None, 120)
+                s, trial = live.session, live.trials.trial
+                mode = cast(Balance, s.host.mode)
+                await until(lambda: s.host.t >= trial.t0 + trial.secs - 0.2, 60)
+                assert np.abs(s.host.setpoint - mode.base).max() > 1.0, s.host.setpoint  # tilted while it balances
+                await until(lambda: mode.ending, 60)
+                await a.send_str(start)
+                assert (
+                    "the machine moved while it was certified"
+                    in (await next_msg(a, "refused", re="mode", timeout=120))["message"]
+                )
+                await until(lambda: isinstance(s.host.mode, Hold), 60)
+                await until(lambda: np.abs(s.host.setpoint - mode.base).max() < 0.05, 30)
+                assert s.runner.tripped is None and live.trials.trial is None and s.status().state == "on"
+                await a.close()
+    
+>       run(go(), 400)
+
+tests/test_real_modes_emu.py:304: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_real_modes_emu.py:297: in go
+    in (await next_msg(a, "refused", re="mode", timeout=120))["message"]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ws = <tests.realws.Pumped object at 0x7f0263925d00>, kind = 'refused'
+timeout = 120, has = None, answers = None, want = {'re': 'mode'}
+
+    async def next_msg(ws, kind, timeout=30.0, has=None, answers=None, **want):
+        """The next message of `kind` with these fields (and `has` in its message) on the socket; AssertionError after `timeout` s (aiohttp's own
+        receive timeout does not end a wait for a message that never comes: a test must not hang). `answers`: the command (its type) the message
+        answers: the hub's refusal of it is raised (Refused, with its code), as a client gets it.
+    
+        A failure also says every error and refusal the server sent while we waited (a failed save or a refused command answers with nothing
+        else, #952) and the event loop's longest
+        stall (the hub drops a page whose ping goes unanswered for half of its 10 s HEARTBEAT: a stall that long ends the socket, #758)."""
+        loop = asyncio.get_running_loop()
+        errors: list[str] = []
+        beat = [loop.time(), 0.0]  # the watch's last tick, the longest gap beyond it
+    
+        async def watch():
+            while True:
+                await asyncio.sleep(STALL_TICK)
+                now = loop.time()
+                beat[:] = now, max(beat[1], now - beat[0] - STALL_TICK)
+    
+        def heard() -> str:
+            stall = max(beat[1], loop.time() - beat[0] - STALL_TICK)  # (the watch may not have run since the stall)
+            said = f"; errors heard: {' | '.join(errors[-3:])}" if errors else ""
+            return f"{said}; the event loop's longest stall: {stall:.1f} s"
+    
+        async def read():
+            reason = "no message yet"  # the server's last text message: what it said before the socket ended
+            while True:
+                f = await ws.receive()
+                if (
+                    f.type != aiohttp.WSMsgType.TEXT
+                ):  # a close frame's data is its code (an int): the socket ended before the message came
+                    raise AssertionError(
+                        f"the socket closed (code {f.data}) before {kind} {want or ''}: the server's last message: {reason}{heard()}"
+                    )
+                m = json.loads(f.data)
+                if (
+                    m.get("type") == kind
+                    and all(m.get(k) == v for k, v in want.items())
+                    and (has is None or has in m.get("message", ""))
+                ):
+                    return m
+                if (
+                    m.get("type") == "error" and m.get("fatal") and kind != "error"
+                ):  # the hub stops: no live session (its build failed)
+                    raise AssertionError(f"the server stopped before {kind}: {m.get('message')}")
+                if m.get("type") in ("error", "refused"):
+                    errors.append(_complaint(m, answers))
+                reason = m.get("message", m.get("type"))
+    
+        watching = asyncio.ensure_future(watch())
+        try:
+            return await patient(read(), loaded(timeout))
+        except TimeoutError:
+>           raise AssertionError(f"no {kind} {want or ''}{has or ''} within {loaded(timeout):g} s{heard()}") from None
+E           AssertionError: no refused {'re': 'mode'} within 120 s; the event loop's longest stall: 0.0 s
+
+tests/realws.py:109: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T07:05:47.944+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does
+1 failed, 2 passed in 219.82s (0:03:39)

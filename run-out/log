@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+as it is 0 1 ['FAILED tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does', '1 failed, 2 passed in 221.60s (0:03:41)']
+as it is 1 0 ['3 passed in 103.82s (0:01:43)']
+as it is 2 0 ['3 passed in 107.61s (0:01:47)']
+as it is 3 1 ['FAILED tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does', '1 failed, 2 passed in 219.82s (0:03:39)']
+takes 0 0 ['2 passed in 89.05s (0:01:29)']
+takes 1 0 ['2 passed in 87.88s (0:01:27)']
+takes 2 0 ['2 passed in 86.06s (0:01:26)']
+takes 3 0 ['2 passed in 90.08s (0:01:30)']
+mode idle 0 0 ['2 passed in 79.99s (0:01:19)']
+mode idle 1 0 ['2 passed in 77.75s (0:01:17)']
+mode idle 2 0 ['2 passed in 78.12s (0:01:18)']
+mode idle 3 0 ['2 passed in 80.55s (0:01:20)']
