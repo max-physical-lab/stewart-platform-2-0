@@ -230,7 +230,7 @@ bool fw_power(fw_t *f, double now, int action) {
     if (action == FW_POWER_RELEASE && release_from(s)) return power_release(f, now, s);
     if (action == FW_POWER_INJECT) return power_inject(f, s);
     if (action == FW_POWER_STOP && stop_from(f, s)) return power_stop(f, s);
-    if (action == FW_POWER_CLEAR && tripped && clear_from(s)) return power_clear(f, now, s, tripped);
+    if ((action == FW_POWER_CLEAR && tripped) || clear_from(s)) return power_clear(f, now, s, tripped);
     if (action == FW_POWER_CLEAR && clear_from(s)) {
         snprintf(f->err, sizeof f->err, "clear: no drive is tripped: Release, then Enable");
         return false;
