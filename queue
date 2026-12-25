@@ -11,3 +11,8 @@ pf-009 cmd prepare-flow pf-modegate-b sh tools/test-one.sh tests/test_modegate.p
 pf-010 cmd prepare-flow pf-imuid-b sh tools/test-one.sh tests/test_imuid.py
 pf-011 cmd prepare-flow pf-recal-unit-b sh tools/test-one.sh tests/test_recalibrate.py -k "not through_the_hub"
 pf-012 cmd prepare-flow pf-recal-hub-b sh tools/test-one.sh tests/test_recalibrate.py -k through_the_hub
+pf-013 cmd prepare-flow pf-lint-c npm run lint
+pf-014 cmd prepare-flow pf-prepfit-c sh tools/test-one.sh tests/test_prepfit.py
+pf-015 cmd prepare-flow pf-modegate-c sh tools/test-one.sh tests/test_modegate.py
+pf-016 cmd prepare-flow pf-recal-unit-c sh tools/test-one.sh tests/test_recalibrate.py -k "not through_the_hub"
+pf-017 cmd prepare-flow pf-recal-hub-c sh tools/test-one.sh tests/test_recalibrate.py -k through_the_hub
