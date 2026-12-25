@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....................F......................                             [100%]
+=================================== FAILURES ===================================
+_ test_a_digest_says_the_last_calibrations_failure_until_a_later_one_succeeds __
+
+    def test_a_digest_says_the_last_calibrations_failure_until_a_later_one_succeeds():
+        """#2045: the frame's `recalibrate.result` is the journal's last end after a restart, not only this hub's memory."""
+        failed = {
+            "running": False,
+            "step": None,
+            "result": {"ok": False, "code": "failed", "why": "move: no look", "at": 42.0},
+        }
+        d = digest(_frame(recalibrate=failed))
+>       assert d["calibration_failed"] == {"code": "failed", "why": "move: no look", "at": 42.0}
+               ^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'calibration_failed'
+
+tests/test_client_digest.py:273: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_client_digest.py::test_a_digest_says_the_last_calibrations_failure_until_a_later_one_succeeds
+1 failed, 43 passed in 0.90s
