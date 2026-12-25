@@ -2,11 +2,12 @@
 that say where they come from; a spec is the text a flag, an env var and a hub verb carry."""
 
 import math
+from dataclasses import replace
 
 import pytest
 
-from hw.ball import BALLS
-from hw.ballsample import RANGES, check, is_unknown, resolve, sample_ball
+from hw.ball import BALLS, Ball
+from hw.ballsample import OWN, RANGES, check, is_unknown, of_run, resolve, sample_ball
 
 SEEDS = range(400)
 
@@ -26,6 +27,7 @@ def test_every_sampled_ball_is_physical_and_inside_its_ranges():
         assert RANGES["radius"].lo <= b.radius <= RANGES["radius"].hi
         density = b.mass / (4 / 3 * math.pi * b.radius**3)
         assert RANGES["density"].lo * (1 - 1e-9) <= density <= RANGES["density"].hi * (1 + 1e-9)
+        assert b.roll <= b.radius * math.tan(math.radians(RANGES["roll_deg"].hi)) * (1 + 1e-9)
         assert b.roll <= b.roll_s and b.mu <= b.mu_s and 0 < b.restitution < 1 and 0.4 <= b.k <= RANGES["k"].hi + 1e-9
 
 
@@ -36,11 +38,29 @@ def test_the_draws_cover_their_ranges_and_the_catalogs_balls_lie_inside_them():
     for name, b in BALLS.items():
         assert RANGES["radius"].lo <= b.radius <= RANGES["radius"].hi, name
         assert RANGES["density"].lo <= b.mass / (4 / 3 * math.pi * b.radius**3) <= RANGES["density"].hi, name
+    assert 0.05 < sum(b.roll == b.roll_s for b in balls) / len(balls) < 0.3  # (none above its rolling resistance)
+    held = math.degrees(math.atan(BALLS["tennis"].breakaway / BALLS["tennis"].radius))
+    assert RANGES["breakaway_deg"].lo < held < RANGES["breakaway_deg"].hi
     assert (
-        RANGES["breakaway_deg"].lo
-        < math.degrees(math.atan(BALLS["tennis"].roll_s / BALLS["tennis"].radius))
-        < RANGES["breakaway_deg"].hi
+        RANGES["roll_deg"].lo
+        < math.degrees(math.atan(BALLS["tennis"].roll / BALLS["tennis"].radius))
+        < RANGES["roll_deg"].hi
     )
+
+
+def test_some_balls_are_smooth_some_round_and_some_softer_and_more_uneven_than_the_tennis_ball():
+    balls, tennis = [sample_ball(s) for s in SEEDS], BALLS["tennis"]
+    assert 0.1 < sum(b.give == 0 for b in balls) / len(balls) < 0.3
+    assert 0.1 < sum(b.relief == 0 for b in balls) / len(balls) < 0.3
+    assert any(b.give == 0 and b.relief == 0 for b in balls)
+    assert max(b.give for b in balls) > 1.8 * tennis.give and max(b.relief for b in balls) > 1.4 * tennis.relief
+    assert (
+        0.1 < sum(b.steep == 0 for b in balls) / len(balls) < 0.4 and max(b.steep for b in balls) > 1.2 * tennis.steep
+    )
+    assert {0.0, 1.0} < {b.prompt for b in balls}
+    assert min(b.relief_len for b in balls) < tennis.relief_len < max(b.relief_len for b in balls)
+    assert len({b.relief_seed for b in balls}) == len(balls)
+    assert all(b.give == b.relief == b.steep == 0 for b in (BALLS["golf"], BALLS["pingpong"]))
 
 
 def test_every_range_names_its_origin():
@@ -58,6 +78,34 @@ def test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced():
         and b.name == "tennis:roll_s=3e-3,mass=0.05"
         and is_unknown(b.name)
     )
+    for one in ("golf", "pingpong"):  # (without a breakaway of its own: roll_s 0)
+        assert resolve(f"{one}:mass=0.04").breakaway == BALLS[one].roll
+
+
+def test_the_bench_ball_of_a_study_is_the_bench_ball_with_what_was_measured_to_differ_drawn_a_run():
+    own, tennis = OWN["tennis"], BALLS["tennis"]
+
+    def said(b: Ball) -> dict[str, float]:
+        deg = {"roll_deg": b.roll / b.radius, "relief_deg": b.relief}
+        return {k: math.degrees(math.atan(x)) for k, x in deg.items()} | {"steep_share": b.steep_share}
+
+    balls = [resolve(of_run("tennis", s)) for s in range(40)]
+    assert said(tennis).keys() == own.keys()
+    for name, r in own.items():
+        got, near = [said(b)[name] for b in balls], 0.2 * (r.hi - r.lo)
+        assert r.lo <= min(got) < r.lo + near and r.hi - near < max(got) <= r.hi, name
+        assert r.lo < said(tennis)[name] < r.hi and "MEASURED" in r.origin, name
+    assert len({b.relief_seed for b in balls}) == 40, "another place of its surface under it every time"
+    same = {k: getattr(tennis, k) for k in ("name", "roll", "relief", "steep_share", "relief_seed")}
+    for b in balls:
+        assert replace(b, **same) == tennis
+    assert resolve("tennis:draw=7") == resolve(of_run("tennis", 7)) and resolve("tennis:draw=7,relief=0").relief == 0
+
+
+@pytest.mark.parametrize("spec", ["tennis:relief=0", "golf", "rand:3"])
+def test_a_ball_named_whole_is_the_same_in_every_run_of_a_study(spec: str):
+    assert of_run(spec, 0) == of_run(spec, 5) == spec
+    assert of_run("rand", 5) == "rand:5"
 
 
 @pytest.mark.parametrize(
@@ -71,6 +119,16 @@ def test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced():
         ("tennis:roll=1,roll_s=0.1", "rolling resistance"),
         ("tennis:restitution=1.2", "restitution"),
         ("tennis:k=1.2", "solid sphere"),
+        ("tennis:give=-1e-3", "give"),
+        ("tennis:relief=-0.01", "relief"),
+        ("tennis:relief_len=0", "relief_len"),
+        ("tennis:steep=-0.01", "steep"),
+        ("tennis:steep_len=0", "steep_len"),
+        ("tennis:steep_share=1.2", "steep_share"),
+        ("tennis:prompt=1.5", "prompt"),
+        ("tennis:draw=1.5", "not a seed"),
+        ("tennis:draw=-1", "not a seed"),
+        ("golf:draw=1", "nothing of golf was measured"),
     ],
 )
 def test_a_spec_that_is_not_a_physical_ball_is_refused_with_why(spec: str, why: str):

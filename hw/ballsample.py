@@ -3,9 +3,10 @@ emulated hub's `--truth-ball`). A ball is named by a spec string, so a flag, an 
 
     tennis                     a ball of hw/ball.py BALLS
     rand:7                     sample_ball(7): the same ball for the same seed, on every machine
-    tennis:roll_s=3e-3,mass=0.05    a ball of BALLS with fields replaced (the field names of hw.ball.Ball)
+    tennis:roll_s=3e-3,mass=0.05    a ball of BALLS with fields replaced (the field names of hw.ball.Ball); tennis:relief=0 is the round one
+    tennis:draw=7              the 7th draw of a ball of BALLS: what was measured to differ (OWN) drawn, the rest as in BALLS
 
-`resolve(spec)` is the only reader. Every range below states where it comes from. Level bias is not here: it belongs to the plate (the IMU's
+`resolve(spec)` is the only reader, `of_run` gives the ball of a study's run. Every range below states where it comes from. Level bias is not here: it belongs to the plate (the IMU's
 z offset, ±1.3°, #605), the same for every ball, so a ball sampler that drew it would mix two things.
 
 What the host believes is not the ball's business: a hub's belief is its `--ball` (a name of BALLS); the physics is the truth ball. Zero
@@ -20,6 +21,8 @@ from dataclasses import dataclass, fields, replace
 import numpy as np
 
 from hw.ball import BALLS, CONTACT_W, Ball, damping_ratio
+
+RAND = "rand"  # the head of a spec that draws every number of the ball
 
 
 @dataclass(frozen=True)
@@ -37,10 +40,10 @@ class Range:
 
 RANGES: dict[str, Range] = {
     "breakaway_deg": Range(
-        1.5,
-        6.0,
-        "MEASURED, REAL tennis ball on the PMMA plate (#644): per spot 1.7° to over 5° (bench/ballreplay.py, 30 tapes, rim excluded); closed-loop stall "
-        "median 8.5 mm (6.3–11.4 mm, 14 balance trials) = 3.9°. The bounds add margin on both sides. roll_s = radius·tan(angle).",
+        1.0,
+        7.5,
+        "MEASURED, REAL tennis ball: 2.1° (docs/simulation.md). ASSUMED above it: a surface that holds by itself as the tennis ball did where it held "
+        "most, 1.7° to over 5° by spot (#644) and 6.6–7.2° laid on the plate (12-24). roll_s = radius·tan(angle).",
     ),
     "radius": Range(
         0.020,
@@ -73,10 +76,12 @@ RANGES: dict[str, Range] = {
         0.7,
         "ASSUMED, as hw/ball.py: MuJoCo's contact friction, the catalog's 0.4 to tennis 0.6 and a margin; raised to mu when below it",
     ),
-    "roll_over_s": Range(
-        0.1,
-        0.6,
-        "ASSUMED: rolling resistance over the breakaway length (tennis 6e-4 / 2.3e-3 = 0.26; the kinetic value itself is unmeasured)",
+    "roll_deg": Range(
+        0.15,
+        3.2,
+        "MEASURED 1.4 for the REAL tennis ball (docs/simulation.md), the bounds ASSUMED: the upper one is the resistance the balance law's filter leaves room "
+        "for (control/estimator.py bias_max). roll = radius·tan(angle), at most roll_s: where the draw is over the breakaway, the ball has none above its "
+        "rolling resistance",
     ),
     "cd": Range(
         0.47,
@@ -91,6 +96,58 @@ RANGES: dict[str, Range] = {
     "ex": Range(
         0.0, 0.1, "CATALOG: tangential restitution of a gripping impact, tennis and ping-pong 0, golf 0.1 (Cross 2002)"
     ),
+    "give_mm": Range(
+        -0.5,
+        2.0,
+        "MEASURED 1.0 for the REAL tennis ball (docs/simulation.md). A draw below 0 is a smooth ball, none (golf and ping-pong: ASSUMED). The upper bound, "
+        "a felt twice as soft, is ASSUMED",
+    ),
+    "relief_deg": Range(
+        -0.5,
+        1.5,
+        "MEASURED 0.7 for the REAL tennis ball between its steep places (docs/simulation.md). A draw below 0 is a round ball, none (golf and ping-pong: "
+        "ASSUMED). The upper bound, twice as uneven, is ASSUMED",
+    ),
+    "relief_mm": Range(
+        2.7,
+        6.1,
+        "MEASURED, REAL tennis ball: 4.2 as one length, 2.7 and 6.1 as two (docs/simulation.md); another ball's is ASSUMED to lie between them",
+    ),
+    "prompt": Range(
+        -0.5,
+        1.5,
+        "ASSUMED: from a hold that only grows with the time a ball lies (0; a draw below it too) to one that is all there after 0.1 s (1, as MEASURED for "
+        "the REAL tennis ball, docs/simulation.md; a draw above it too)",
+    ),
+    "steep_deg": Range(
+        -2.0,
+        5.0,
+        "MEASURED 4.0 for the REAL tennis ball (docs/simulation.md). A draw below 0 is a ball without steep places (golf and ping-pong: ASSUMED). The upper "
+        "bound is ASSUMED",
+    ),
+    "steep_share": Range(
+        0.2,
+        0.4,
+        "MEASURED 0.3 for the REAL tennis ball, the bounds what its recordings still allow (docs/simulation.md)",
+    ),
+}
+
+# what a ball of BALLS does not do alike every time it is put on the plate, as measured on the ball itself
+OWN: dict[str, dict[str, Range]] = {
+    "tennis": {
+        "roll_deg": Range(
+            1.3,
+            1.5,
+            "MEASURED, REAL tennis ball: passes of one place in both directions, 0.91 ± 0.13° at 20 to 40 mm/s and 1.20 ± 0.13° at 40 to 80; a simulated ball "
+            "of 1.25° reads 0.74 and 1.01 there, one of 1.4° 0.95 and 1.12, one of 1.5° 0.93 and 1.27",
+        ),
+        "relief_deg": Range(
+            0.5,
+            0.8,
+            "MEASURED, REAL tennis ball: 0.5° with steep places on 0.4 of the surface fits its ball tests as well as 0.7° with 0.3; 0.9° does not",
+        ),
+        "steep_share": Range(0.25, 0.4, "MEASURED with relief_deg"),
+    }
 }
 
 _HARD = (CONTACT_W, 1.0e-3, 8.0)  # contact_w, tau, tau_v of ping-pong (hw/ball.py)
@@ -116,15 +173,54 @@ def sample_ball(seed: int) -> Ball:
         mu=r["mu"],
         ex=r["ex"],
         mu_s=max(r["mu_s"], r["mu"]),
-        roll=roll_s * r["roll_over_s"],
+        roll=min(roll_s, radius * math.tan(math.radians(r["roll_deg"]))),
         roll_s=roll_s,
         cd=r["cd"],
         tau=tau,
         tau_v=tv,
         contact_w=cw,
+        give=max(0.0, r["give_mm"]) * 1e-3,
+        relief=math.tan(math.radians(max(0.0, r["relief_deg"]))),
+        relief_len=r["relief_mm"] * 1e-3,
+        relief_seed=float(seed),
+        prompt=min(1.0, max(0.0, r["prompt"])),
+        steep=math.tan(math.radians(max(0.0, r["steep_deg"]))),
+        steep_share=r["steep_share"],
     )
     check(ball)
     return ball
+
+
+def _drawn(base: Ball, seed: int) -> Ball:
+    """`base` with what OWN says of it drawn; its unevenness and its steep places lie differently under it for every seed."""
+    if (own := OWN.get(base.name)) is None:
+        raise ValueError(
+            f"nothing of {base.name} was measured to differ from one time to the next (only of {', '.join(OWN)})"
+        )
+    rng = np.random.default_rng(seed)
+    r = {name: rg.draw(rng) for name, rg in own.items()}
+    return replace(
+        base,
+        roll=base.radius * math.tan(math.radians(r["roll_deg"])),
+        relief=math.tan(math.radians(r["relief_deg"])),
+        steep_share=r["steep_share"],
+        relief_seed=float(seed),
+    )
+
+
+def _bad_rolling(b: Ball) -> list[str]:
+    bad: list[str] = []
+    if not (b.roll >= 0 and (b.roll_s == 0 or b.roll_s >= b.roll)):
+        bad.append(f"rolling resistance: roll {b.roll:g} must be at most the breakaway roll_s {b.roll_s:g}")
+    if not 0 <= b.prompt <= 1:
+        bad.append(f"prompt {b.prompt:g} is a share: 0 to 1")
+    if not (b.give >= 0 and b.relief >= 0 and b.steep >= 0):
+        bad.append(f"give {b.give:g}, relief {b.relief:g} and steep {b.steep:g} must not be negative")
+    if not (b.relief_len > 0 and b.steep_len > 0 and 0 <= b.steep_share <= 1):
+        bad.append(
+            f"relief_len {b.relief_len:g} and steep_len {b.steep_len:g} must be positive, steep_share {b.steep_share:g} from 0 to 1"
+        )
+    return bad
 
 
 def check(b: Ball) -> None:
@@ -143,8 +239,7 @@ def check(b: Ball) -> None:
         damping_ratio(b.restitution)
     if not (b.mu > 0 and b.mu_s >= b.mu):
         bad.append(f"friction: mu {b.mu:g} must be positive and at most mu_s {b.mu_s:g}")
-    if not (b.roll >= 0 and b.roll_s >= b.roll):
-        bad.append(f"rolling resistance: roll {b.roll:g} must be at most the breakaway roll_s {b.roll_s:g}")
+    bad += _bad_rolling(b)
     if not (b.cd > 0 and b.tau > 0 and b.tau_v > 0 and b.contact_w > 0):
         bad.append("cd, tau, tau_v and contact_w must be positive")
     if bad:
@@ -152,7 +247,7 @@ def check(b: Ball) -> None:
 
 
 def _override(base: Ball, spec: str, items: str) -> Ball:
-    names = {f.name for f in fields(Ball)} - {"name"}
+    names = {f.name for f in fields(Ball)} - {"name"} | {"draw"}
     out: dict[str, float] = {}
     for item in items.split(","):
         key, sep, val = item.partition("=")
@@ -162,6 +257,10 @@ def _override(base: Ball, spec: str, items: str) -> Ball:
             out[key] = float(val)
         except ValueError as e:
             raise ValueError(f"ball {spec!r}: {key} is {val!r}, not a number") from e
+    if (seed := out.pop("draw", None)) is not None:
+        if seed < 0 or not seed.is_integer():
+            raise ValueError(f"ball {spec!r}: draw={seed:g} is not a seed (0, 1, …)")
+        base = _drawn(base, int(seed))
     ball = replace(base, name=spec, **out)
     check(ball)
     return ball
@@ -172,7 +271,7 @@ def resolve(spec: str) -> Ball:
     if spec in BALLS:
         return BALLS[spec]
     head, sep, rest = spec.partition(":")
-    if sep and head == "rand":
+    if sep and head == RAND:
         try:
             return sample_ball(int(rest))
         except ValueError as e:
@@ -182,9 +281,17 @@ def resolve(spec: str) -> Ball:
     raise ValueError(f"ball {spec!r}: one of {list(BALLS)}, rand:<seed>, or <name>:field=value[,..]")
 
 
+def of_run(truth: str, seed: int) -> str:
+    """The spec of the ball on the plate in run `seed` of a study: another unknown ball each run for `rand`, another draw of a ball of which OWN
+    knows more than one number for its plain name; any other spec is the same ball in every run."""
+    if truth == RAND:
+        return f"{RAND}:{seed}"
+    return f"{truth}:draw={seed}" if truth in OWN else truth
+
+
 def is_unknown(spec: str) -> bool:
     """True when the spec is not a plain name of BALLS (a hub's belief is a name; a truth may be any spec)."""
     return spec not in BALLS
 
 
-__all__ = ["RANGES", "Range", "check", "is_unknown", "resolve", "sample_ball"]
+__all__ = ["OWN", "RAND", "RANGES", "Range", "check", "is_unknown", "of_run", "resolve", "sample_ball"]

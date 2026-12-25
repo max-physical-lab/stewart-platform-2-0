@@ -6,7 +6,7 @@ commands cannot be judged there.
 
     uv run python -m evals.servedbalance [--cases a,b] [--seeds 4] [-j N] [--truth SPEC] [--ctl k=v,…] [--scale 0.5] [--shard i/k] [-o DIR]
 
-A case is where a REAL trial's ball lay when Balance started; a seed moves it by about a millimetre. A row a trial, then one a case:
+A case is where a REAL trial's ball lay when Balance started; a seed moves it by about a millimetre and draws the ball anew. A row a trial, then one a case:
   ok      the trial ran its time and the ball ended it at rest inside the score's tolerance
   settle  s from the start to when the ball was inside it for good (host/base/tracking.py ball_score)
   rms max mm from the target, from the first time the ball was inside the tolerance (the whole trial when it never was)
@@ -46,7 +46,7 @@ from host.served.runbundle import tape_file
 from host.tapes import tape
 from host.tapes.runlog import RunLog
 from hw.ball import BENCH
-from hw.ballsample import resolve
+from hw.ballsample import of_run, resolve
 from kin.tilt import lean
 from space import shard
 from space.cores import count
@@ -220,7 +220,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cases", default=",".join(CASES), help=f"of {','.join(CASES)}")
     ap.add_argument("--seeds", type=count, default=4, help="trials a case")
     ap.add_argument(
-        "--truth", default=BENCH, help="the emulator's ball (hw/ballsample.py spec); default: the bench ball"
+        "--truth",
+        default=BENCH,
+        help="the emulator's ball (hw/ballsample.py spec, of_run: a draw a seed); default: the bench ball",
     )
     ap.add_argument("--ctl", default=None, help="the trial's law, as `mode balance --ctl`")
     ap.add_argument("--secs", type=float, default=BALANCE_TRIAL_S)
@@ -233,12 +235,12 @@ def main(argv: list[str] | None = None) -> int:
     if unknown := set(cases) - set(CASES):
         ap.error(f"--cases {','.join(sorted(unknown))}: of {','.join(CASES)}")
     try:
-        resolve(a.truth)
+        resolve(of_run(a.truth, 0))
     except ValueError as e:
         ap.error(str(e))
     if a.out is not None:
         a.out.mkdir(parents=True, exist_ok=True)
-    jobs = [Job(c, s, a.truth, a.ctl, a.scale, a.secs, a.out) for s in range(a.seeds) for c in cases]
+    jobs = [Job(c, s, of_run(a.truth, s), a.ctl, a.scale, a.secs, a.out) for s in range(a.seeds) for c in cases]
     build_daemon()
     print(f"{'':6}{'':>6}" + "".join(f"{k:>10}" for k in COLUMNS), flush=True)
     rows = []

@@ -1,8 +1,7 @@
 """The camera on the simulated machine: frames of the ball, late and noisy.
 
 Each frame (global shutter, `fps`) is exposed at once; its result reaches the
-host `latency` s after the exposure (USB transfer + detection; ASSUMED
-until measured: time a LED flash against the host clock). The plant renders
+host `latency` s after the exposure (USB transfer + detection). The plant renders
 the frame truthfully: the ball's center through the real plate pose and
 both acrylic slabs (hw/camera.py), plus pixel noise. The frame carries
 the pixel; reading it back onto the plate is the host's (host/session/modes.py
@@ -21,20 +20,15 @@ from dataclasses import replace
 
 import numpy as np
 
-from hw.camera import Camera, CameraSpec, Frame, camera_fps
+from hw.camera import Camera, CameraSpec, Frame, ball_stream, camera_fps
 from plant.sightline import Sightline
 from plant.plant import Plant
 
 
-def _spec(plant: Plant, spec: CameraSpec | None) -> CameraSpec:
-    """The sensor's spec: the default takes the frame rate of the plant's own rig, an explicit spec is the caller's."""
-    return CameraSpec(fps=camera_fps(plant.rig)) if spec is None else spec
-
-
 class Sensor:
     def __init__(self, plant: Plant, spec: CameraSpec | None = None, seed: int = 0, phase: float = 0.0):
-        """`phase`: s after now of the first exposure. `spec` None: the default CameraSpec."""
-        self.plant, self.spec = plant, _spec(plant, spec)
+        """`phase`: s after now of the first exposure. `spec` None: `nominal`, at the frame rate of the plant's own rig."""
+        self.plant, self.spec = plant, self._spec(plant, spec)
         self.cam = Camera(plant.rig)
         self.sight = Sightline(plant.m, self.cam)
         self.rng = np.random.default_rng(seed)
@@ -43,10 +37,18 @@ class Sensor:
         self.queue: deque[Frame] = deque()
 
     @classmethod
+    def _spec(cls, plant: Plant, spec: CameraSpec | None) -> CameraSpec:
+        return cls.nominal(camera_fps(plant.rig)) if spec is None else spec
+
+    @staticmethod
+    def nominal(fps: float) -> CameraSpec:
+        return ball_stream(fps)
+
+    @classmethod
     def drawn(cls, plant: Plant, rng, spec: CameraSpec | None = None) -> Sensor:
         """The camera free-running on its own clock, as on the machine: its noise seed and
         its first exposure (within a frame of now) drawn from `rng` (the session's)."""
-        spec = _spec(plant, spec)
+        spec = cls._spec(plant, spec)
         return cls(plant, spec, int(rng.integers(2**63)), float(rng.uniform(0, 1 / spec.fps)))
 
     def _expose(self, t: float) -> Frame:
