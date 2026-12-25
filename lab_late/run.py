@@ -20,6 +20,7 @@ KINDS = {
     "ontime": {},
     "late": {"LATE_MED": "16", "LATE_P95": "63", "LATE_MAX": "124"},
     "nobrake": {"LATE_MED": "16", "LATE_P95": "63", "LATE_MAX": "124", "LATE_TTL": "0.5"},
+    "sends": {"LATE_MED": "16", "LATE_P95": "63", "LATE_MAX": "124", "LATE_ONLY_SENDS": "1"},
     "mild": {"LATE_MED": "14", "LATE_P95": "30", "LATE_MAX": "45"},
 }
 
