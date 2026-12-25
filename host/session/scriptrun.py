@@ -8,8 +8,9 @@ from collections import deque
 import numpy as np
 
 from host.rules.scriptmath import Script
-from host.served.orders import POSE_TTL_S
 from host.session.scenarios import SCENARIOS
+
+POSE_TTL_S = 0.05  # s a target is good for: with no newer one by then the daemon brakes (host/served/orders.py sends targets with it, #1998)
 
 
 class Progress:

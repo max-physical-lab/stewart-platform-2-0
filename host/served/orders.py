@@ -37,6 +37,7 @@ from host.rules import zeros
 from host.session import heard
 from host.session.basicmodes import Ends, Hold
 from host.session.brake import stop_mode
+from host.session.scriptrun import POSE_TTL_S
 
 from .stopadmission import PENDING_WHY
 
@@ -44,7 +45,6 @@ if TYPE_CHECKING:
     from .rtrun import RtRunner
 
 ANSWER_S = 1.0  # s the daemon has to answer an order
-POSE_TTL_S = 0.05  # s a target is good for: with no newer one by then the daemon brakes
 POSES = 15000  # steps of a path at most: a longer one is sampled wider than the tick
 
 
