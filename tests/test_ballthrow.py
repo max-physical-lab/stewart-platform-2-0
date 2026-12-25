@@ -1,6 +1,6 @@
 """A push of the ball tests' mode H (control/balltests.py) on balls that do not roll as the law believes: one that friction holds, one that is not round. The
 ball leads its run-up and is let go of at the speed asked (control/pointplan.py RunUp), whatever it takes to get it there; a ball that does not get there is
-not pushed. On the bench of tests/test_ballplay.py, the law as quick to turn the plate as on the machine."""
+not pushed. On the bench of tests/ballbench.py, the law as quick to turn the plate as on the machine."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from control.balltests import BACK_S, PUSH_AT_S, PUSH_EVERY_S, REST_MM, START_S,
 from control.pointplan import LET_GO, LET_GO_MM
 from evals import scenarios
 
-from tests.test_ballplay import DT, Bench, played
+from tests.ballbench import DT, Bench, played
 
 # what holds a ball at rest where its run-up starts (mm/s²; the tennis ball: 440, none of 400 unknown balls of hw/ballsample.py over 700), and its
 # share of the level's bumps
