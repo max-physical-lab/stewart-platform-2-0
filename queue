@@ -678,3 +678,5 @@ fwc-diag110 cmd cloud/fwc-diag110 fwc-diag110 export SP2_NO_JOBDESK='fwc plant';
 fwc-readslot cmd cloud/fwc-readslot fwc-readslot export SP2_NO_JOBDESK='fwc plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?; sh tools/test-one.sh tests/test_motor_supply_emu.py tests/test_g474c_release_silence.py; echo PY_RC=$?
 fwc-ping58 cmd cloud/fwc-ping58 fwc-ping58 export SP2_NO_JOBDESK='fwc plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?; sh tools/test-one.sh tests/test_motor_supply_emu.py tests/test_g474c_release_silence.py; echo PY_RC=$?
 fwc-ping114 cmd cloud/fwc-ping114 fwc-ping114 export SP2_NO_JOBDESK='fwc plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?; sh tools/test-one.sh tests/test_motor_supply_emu.py tests/test_g474c_release_silence.py; echo PY_RC=$?
+fwc-green1 cmd fw-clear fwc-green1 export SP2_NO_JOBDESK='fwc green'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+fwc-lint1 cmd fw-clear fwc-lint1 npm run lint; echo LINT_RC=$?
