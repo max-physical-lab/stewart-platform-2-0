@@ -8,7 +8,7 @@
 static void enabled_step(fw_t *f, double until) {
     if (f->state != FW_ENABLING && f->state != FW_STOPPED && f->state != FW_FAULT) return; /* released or clearing meanwhile */
     unsigned all = f->en_mask;
-    if (f->state == FW_FAULT && (all & f->pair_mask) != all) return; /* a plain Enable's legs: nothing enables itself after a fault (fw_ctl.c); a pair's legs finish theirs below */
+    if (f->state == FW_FAULT) return; /* MUTANT fb-mut-2034: no completion in fault */
     if (!fw_fresh(f, all)) {
         fw_at(f, f->now + FW_RECHECK, TS_ENABLED, f->en_mask, NAN);
     } else if ((fw_legs_where(f, 2) & all) != all) {
@@ -62,7 +62,7 @@ static void released(fw_t *f, unsigned mask) {
     bool legs = mask != 0;
     fw_state want = legs ? FW_ENABLING : FW_OFF;
     if (!legs) mask = FW_ALL_LEGS;
-    bool pair = legs && (f->state == FW_ENABLING || f->state == FW_STOPPED || f->state == FW_FAULT);
+    bool pair = legs && f->state == FW_ENABLING; /* MUTANT fb-mut-2034: the pair ends with the Enable, as before the fix */
     if ((pair || f->state == want) && !fw_fresh(f, mask)) {
         fw_at(f, f->now + FW_RECHECK, TS_RELEASED, legs ? mask : 0, NAN);
         return;
