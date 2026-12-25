@@ -97,7 +97,6 @@ def test_status_is_stale_after_a_store_write_and_applied_after_a_new_session(tmp
         s2.close()
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_sim_reset_is_what_applies_a_write_on_the_emulator(tmp_path, monkeypatch):
     """APPLY_EMU names `sim reset`: through the hub, a write leaves `cal status` stale and `sim reset` takes it in."""
     path = tmp_path / "calibration.json"

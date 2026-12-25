@@ -105,7 +105,6 @@ async def wound_down(live):
     assert realpark.at_park(live.session.host.measured())
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_a_keeper_command_that_ends_with_rc_1_winds_the_machine_down(tmp_path):
     async def go():
         async with emu_server(booted=True) as (c, hub, _):
@@ -118,7 +117,6 @@ def test_a_keeper_command_that_ends_with_rc_1_winds_the_machine_down(tmp_path):
     run(go(), 400)
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_a_keeper_sent_sigterm_winds_the_machine_down(tmp_path):
     async def go():
         async with emu_server(booted=True) as (c, hub, _):
@@ -132,7 +130,6 @@ def test_a_keeper_sent_sigterm_winds_the_machine_down(tmp_path):
     run(go(), 400)
 
 
-@pytest.mark.usefixtures("patient_emulator")
 @pytest.mark.parametrize("busy", [False, True])
 def test_the_keeper_says_that_it_winds_down_only_once_the_hub_has_taken_it(monkeypatch, capsys, busy):
     """Behind a command that still runs on the hub its `park --after 0` waits: the keeper does not know, says so and leaves, and the command runs."""
@@ -168,7 +165,6 @@ def test_the_keeper_says_that_it_winds_down_only_once_the_hub_has_taken_it(monke
     run(go(), 400)
 
 
-@pytest.mark.usefixtures("patient_emulator")
 @pytest.mark.parametrize("starved", [False, True], ids=["link up", "link lost"])
 def test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why(tmp_path, monkeypatch, starved):
     """kill -9 of the keeper and its command: nothing runs after it. The hold running out is a fault (#953), not an end of work: no wind-down, the drives
@@ -207,7 +203,6 @@ def test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why(tmp_
     run(go(), 400)
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_a_faulted_machine_is_not_released_and_the_reason_is_said(tmp_path, monkeypatch):
     released = []
     real_power = powerverb.power
@@ -238,7 +233,6 @@ def test_a_faulted_machine_is_not_released_and_the_reason_is_said(tmp_path, monk
     run(go(), 400)
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_a_wait_said_by_another_client_while_the_machine_is_wound_down_does_not_stop_it():
     """#1890: jobdesk's bench release says `park --after 20` about a second after the job's keeper said `park --after 0`. Its lease stopped the park."""
 

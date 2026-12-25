@@ -21,7 +21,6 @@ from tests.emufix import dark_start
 from tests.realws import SCALE, frame_where, next_msg, pumping, run, until
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_hold():
     async def go():
         app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(SCALE))

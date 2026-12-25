@@ -9,7 +9,6 @@ import pytest
 from tests.realws import emu_server, enable_on, next_msg, run, until
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_a_client_killed_mid_trial_leaves_the_drives_released_on_the_files_current():
     async def go():
         async with emu_server() as (c, hub, live):

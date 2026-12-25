@@ -19,7 +19,6 @@ def _own_state(tmp_path, monkeypatch):
     )  # (the hold record and the park record are files of a hub's state directory)
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds(tmp_path, monkeypatch):
     monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
 
