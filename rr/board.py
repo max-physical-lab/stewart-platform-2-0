@@ -60,7 +60,7 @@ class Lines:
     def __init__(self, sock: str) -> None:
         import queue
 
-        self.q, self.conn, self.head, self.part = queue.SimpleQueue(), None, [], ""
+        self.q, self.conn, self.next, self.head, self.part = queue.SimpleQueue(), None, None, [], ""
         if os.path.exists(sock):
             os.unlink(sock)
         self.srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -77,7 +77,7 @@ class Lines:
         try:
             for line in c.makefile("r"):
                 if line.startswith("__clock "):  # (a hub, not a hand that sends one line)
-                    self.conn = c
+                    self.next = c  # (its lines begin at its clock, in the serving thread: board `applied`)
                 self.q.put(line)
         except OSError:
             pass
@@ -152,6 +152,7 @@ def board(sock: str, log: str, flags: list[str]) -> None:
             self.base, self.c0 = self.board.world.p.t, self.clock.linear()
             self.publish()
             row(k="hub", t=round(float(self.board.world.p.t), 5), w=round(time.time(), 3))
+            lines.conn = lines.next
             for h in lines.head:
                 lines.say(h)
         else:
