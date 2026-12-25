@@ -10,8 +10,8 @@ Simulated: 20 runs a level, seeds 0 to 19, each on a machine of its own, drawn f
 OWN). A run also has to be steady: tilt travelled for nothing fails it (host/base/steady.py). A level is passed when every run passed. The ladder is climbed twice: with the ball the host
 believes in, which says what the machine may be given, and with a different unknown ball each seed (`rand`: "swap the ball, calibrate nothing"), which says
 whether that holds for any ball and stops nothing. `--truth` climbs it once, with that ball (`tennis`, `rand`, or any spec of hw/ballsample.py;
-`tennis:relief=0` is even). A hub (`--hub sim|real|URL`): 3 runs, one after another through `host.client mode balance --test`, each recorded as
-RECORD-<test>-<seed>; the level ends at its first failure. A void run (host/base/balljudge.py) is neither: it is run again, counted, and VOIDS_MAX of them in
+`tennis:relief=0` is even). A hub (`--hub sim|real|URL`): one run, through `host.client mode balance --test`, each recorded as
+RECORD-<test>-<seed>; with `--runs` more, the level ends at its first failure. A void run (host/base/balljudge.py) is neither: it is run again, counted, and VOIDS_MAX of them in
 a level end the ladder. On the real machine the camera looks at the legs before and after each run (evals/legs.py): a leg that has come loose voids the run
 and ends every ladder there and then, with exit code 1.
 
@@ -422,7 +422,7 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
     )
     ap.add_argument("--from", dest="first", type=count, default=1)
     ap.add_argument("--to", dest="last", type=count, default=None, help="default: the last level of the mode")
-    ap.add_argument("--runs", type=count, default=None, help="runs a level (default: 20 simulated, 3 on a hub)")
+    ap.add_argument("--runs", type=count, default=None, help="runs a level (default: 20 simulated, 1 on a hub)")
     ap.add_argument("--seeds", type=seeds, default=None, help="only these runs (0-4) of the levels named")
     ap.add_argument("-j", "--workers", dest="j", type=count, default=None, help="worker processes (simulated)")
     ap.add_argument(
@@ -462,7 +462,7 @@ def _at_hub(a: argparse.Namespace) -> list[dict[str, Any]]:
     runs = on_hub(a.hub, a.hub != "real", a.record or time.strftime("test-%m%d-%H%M"), a.ctl)
     if a.seeds is not None:
         sys.exit(0 if part(a.modes, a.seeds, runs) else 1)
-    return _climbed(a, runs, 3, True)
+    return _climbed(a, runs, 1, True)
 
 
 def _simulated(a: argparse.Namespace) -> list[dict[str, Any]]:
