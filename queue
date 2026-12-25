@@ -26,6 +26,7 @@ abench-cli cmd agentbench-1225 abench-cli which claude; claude --version; cd /tm
 abench-cal1 cmd agentbench-1225 abench-cal1 for t in recover:1 recover:2 recover:3 hold:1 locate:1 audit:1; do echo ${t%:*} ${t#*:} $((8800+${#t}*10+${t#*:})); done | awk "{print \$1,\$2,8800+NR}" | xargs -P3 -L1 sh -c "uv run python -m evals.agentbench calibrate \$0 --seed \$1 --port \$2 > \$OUT/cal-\$0-\$1.txt 2>&1; echo rc=\$? >> \$OUT/cal-\$0-\$1.txt"; tail -n 3 $OUT/cal-*.txt | cut -c1-1500
 abench-cal2 cmd agentbench-1225 abench-cal2 printf "%s\n" "relay 1 8811" "doubted 1 8812" "forensic 1 8813" "unknown 1 8814" "tour 1 8815" "limit 1 8816" | xargs -P3 -L1 sh -c "uv run python -m evals.agentbench calibrate \$0 --seed \$1 --port \$2 > \$OUT/cal-\$0-\$1.txt 2>&1; echo rc=\$? >> \$OUT/cal-\$0-\$1.txt"; tail -n 3 $OUT/cal-*.txt | cut -c1-1500
 abench-look cmd agentbench-1225 abench-look uv run python -m run1225.look 8821
+abench-cli2 cmd agentbench-1225 abench-cli2 cd /tmp && timeout 100 claude -p "Reply with the single word ok" --model claude-opus-5-6 --output-format text < /dev/null 2>&1 | tail -c 1200; echo; echo rc=$?
 bfr-1 cmd bfr-probe bfr-1 sh bfr/line.sh $OUT open shiny dark tennis
 bfr-2 cmd bfr-probe bfr-2 sh bfr/line.sh $OUT motion hand rail leg
 bfr-3 cmd bfr-probe bfr-3 sh bfr/line.sh $OUT edge glare prints ring
