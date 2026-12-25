@@ -240,7 +240,8 @@ class RealLive:
     @session.setter
     def session(self, value: Session) -> None:  # test-only shim: prod swaps `_active` atomically in demote/adopt
         self._active = (value, self._active[1])
-        value.journal = self.jobs
+        if value is not None:
+            value.journal = self.jobs
 
     @property
     def spec(self) -> machsel.MachineSpec:
