@@ -205,6 +205,7 @@ strict = [
     "space/cores.py",
     "space/shard.py",
     "tests/cite_guard.py",
+    "tests/estimates.py",
     "tests/manualclock.py",
     "tests/scanfacts.py",
     "tests/test_g474_drills.py",
