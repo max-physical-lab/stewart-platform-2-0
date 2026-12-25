@@ -299,3 +299,4 @@ arm-next-t2 cmd one-next-step arm-next-t2 git checkout -q 0453fad9835938acbc34db
 c3c-m1 cmd cut-3c-mut c3c-m1 uv run --no-sync python mut.py control-stop no-freeze no-latch
 c3c-m2 cmd cut-3c-mut c3c-m2 uv run --no-sync python mut.py no-count no-token
 c3c-m3 cmd cut-3c-mut c3c-m3 uv run --no-sync python mut.py follow-first follow-last follow-run
+c3c-m4 cmd cut-3c-mut c3c-m4 uv run --no-sync python mut.py control-rest no-camera old-pause ended
