@@ -85,7 +85,7 @@ if [ -n "$disk" ] && [ "$disk" -lt "${SP2_LANE_DISK_FLOOR_GB:-10}" ]; then
 fi
 known="$*"  # the command as asked: jobdesk keys its history by it
 
-# Under tools/stages.py (a log, a status file, a heartbeat, a stall watchdog and the machine's job registry: `uv run python tools/stages.py ps`); SP2_NO_STAGES=1 runs it bare.
+# Under tools/stages.py (a log, a status file, a heartbeat, a stall watchdog and the refusal of a job already running); SP2_NO_STAGES=1 runs it bare.
 # A lane.sh with no stages.py beside it (a copy: the lane tests' temp tools) runs bare too, not exit 2.
 # stages.py imports hw-console (hwc.ops via core/), so it runs in the project's own python (UV_PROJECT_ENVIRONMENT, else the checkout's .venv: no uv
 # start), never a bare `uv run --no-project` one. A python that is missing or cannot import hwc.ops (a venv from before the pin) is refused
