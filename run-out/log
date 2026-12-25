@@ -1,0 +1,13 @@
+make: Entering directory '/home/user/stewart-platform-2-0/firmware/esp32c3-link'
+mkdir -p .pio
+cc -std=c99 -Wpedantic -I../common -Wall -Wextra -Werror -o .pio/test_nmea_line test/test_nmea_line.c && .pio/test_nmea_line
+nmea_line: ok (6 good, 3 bad)
+cc -std=c99 -Wpedantic -I../common -Wall -Wextra -Werror -o .pio/test_otaline test/test_otaline.c && .pio/test_otaline
+otaline: ok
+cc -std=c99 -Wpedantic -I../common -Wall -Wextra -Werror -o .pio/test_imuavg test/test_imuavg.c && .pio/test_imuavg
+test_imuavg ok
+cc -std=c99 -Wpedantic -I../common -Wall -Wextra -Werror -o .pio/test_otacmd test/test_otacmd.c && .pio/test_otacmd
+otacmd: ok
+cc -std=c99 -Wpedantic -I../common -Wall -Wextra -Werror -o .pio/test_linkcmd test/test_linkcmd.c && .pio/test_linkcmd
+linkcmd: ok
+make: Leaving directory '/home/user/stewart-platform-2-0/firmware/esp32c3-link'
