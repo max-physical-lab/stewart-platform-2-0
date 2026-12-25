@@ -256,3 +256,6 @@ sht-0 cmd cloud/sharp-time sht-0 sh mut/time2.sh
 sht-1 cmd cloud/sharp-time sht-1 sh mut/many.sh 10 12
 pin-t1 cmd hwc-pin pin-t1 sh tools/test-one.sh tests/test_g474c_real.py
 pin-l1 cmd hwc-pin pin-l1 npm run lint
+da2-pa cmd cloud/da2-mut da2-pa export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py a b
+da2-pc cmd cloud/da2-mut da2-pc export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py c d e
+da2-lint1 cmd direct-ask da2-lint1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
