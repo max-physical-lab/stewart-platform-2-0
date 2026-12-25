@@ -71,7 +71,7 @@ def test_with_the_link_down_the_supply_switch_is_not_known(tmp_path, monkeypatch
 def test_a_running_script_and_proven_whole_turns_are_read_off_the_session():
     s = readiness_session("on")
     s.host.mode = object.__new__(ScriptRun)
-    s.machine = resting_machine(zeros_unverified="a doubt", zeros_injected=None, turns_proven=True)
+    s.machine = resting_machine(zeros_unverified="a doubt", turns_proven=True)
     doc = _rep(_live(s))
     assert _codes(doc, "move") == ["busy"] and _codes(doc, "stream") == ["zeros", "busy"]
 

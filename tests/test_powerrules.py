@@ -272,7 +272,6 @@ def test_whole_turns_that_cannot_be_trusted_name_the_board_re_zero():
         )
     for state in ("on", "off", "stopped", "fault"):
         assert R.next_steps(v(state=state, doubted=True, recal=()), ctx) == all_legs, state
-    assert R.next_steps(v(injected=True, recal=()), ctx) == ["cal zeros-clear"]
     assert R.next_steps(v(state="off", pose_lost="no pose", recal=()), Ctx("emu")) == ["cal vision-apply"]
     assert R.next_steps(v(state="off", pose_lost="no pose"), ctx) == []  # (no calibration file: the re-zero is refused)
     assert (
