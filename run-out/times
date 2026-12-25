@@ -1,0 +1,1 @@
+fwc2-expectout cmd cloud/fwc2-expectout 6465fbf8edf845adefa6373374511b63bf7c33ca rc=0 ready_s=52 run_s=12 host=vm ended=13:35:39Z cpu_s=12 cores=1.01 mem_mb=0
