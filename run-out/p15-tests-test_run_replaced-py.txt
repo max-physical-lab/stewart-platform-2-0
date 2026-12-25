@@ -1,0 +1,270 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFFFFFFFF.FFF.............                                               [100%]
+=================================== FAILURES ===================================
+___________ test_a_mode_that_takes_a_trials_place_ends_it_once[one] ____________
+
+served = <test_run_replaced.Served object at 0x7fd2ef5a17f0>, record = 'one'
+
+    @pytest.mark.parametrize("record", ["one", None])
+    def test_a_mode_that_takes_a_trials_place_ends_it_once(served, record):
+        served.trial(record)
+        assert served.tapped() == record and not served.ends
+        mode = _mode()
+        served.live.drive(1, mode)
+        why = "a stream took its place"
+        want = [(record, "verdict", why)] + ([(record, "tape", why)] if record else [])
+>       assert served.ends == want
+E       AssertionError: assert [] == [('one', 'ver...k its place')]
+E         
+E         Right contains 2 more items, first extra item: ('one', 'verdict', 'a stream took its place')
+E         Use -v to get more diff
+
+tests/test_run_replaced.py:79: AssertionError
+___________ test_a_mode_that_takes_a_trials_place_ends_it_once[None] ___________
+
+served = <test_run_replaced.Served object at 0x7fd2ef5d3c50>, record = None
+
+    @pytest.mark.parametrize("record", ["one", None])
+    def test_a_mode_that_takes_a_trials_place_ends_it_once(served, record):
+        served.trial(record)
+        assert served.tapped() == record and not served.ends
+        mode = _mode()
+        served.live.drive(1, mode)
+        why = "a stream took its place"
+        want = [(record, "verdict", why)] + ([(record, "tape", why)] if record else [])
+>       assert served.ends == want
+E       AssertionError: assert [] == [(None, 'verd...k its place')]
+E         
+E         Right contains one more item: (None, 'verdict', 'a stream took its place')
+E         Use -v to get more diff
+
+tests/test_run_replaced.py:79: AssertionError
+___ test_a_trial_whose_time_is_up_is_not_done_when_something_takes_its_place ___
+
+served = <test_run_replaced.Served object at 0x7fd2ee50a990>
+
+    def test_a_trial_whose_time_is_up_is_not_done_when_something_takes_its_place(served):
+        """Its ball was still being put down (host/served/realhold.py `_level_first`)."""
+        served.trial("one")
+        served.live.session.host.t = served.live.trials.trial.secs + 1.0
+        served.live.drive(1, _mode())
+>       assert served.ends == [("one", what, "a stream took its place") for what in ("verdict", "tape")]
+E       AssertionError: assert [] == [('one', 'ver...k its place')]
+E         
+E         Right contains 2 more items, first extra item: ('one', 'verdict', 'a stream took its place')
+E         Use -v to get more diff
+
+tests/test_run_replaced.py:91: AssertionError
+______________ test_a_scripts_own_recording_ends_with_the_script _______________
+
+served = <test_run_replaced.Served object at 0x7fd2ee58c180>
+
+    def test_a_scripts_own_recording_ends_with_the_script(served):
+        _moving(served)
+        served.live.drive(1, _mode(), recording=realrecord.ServedRecording("routine", "a routine", {}))
+        assert served.tapped() == "routine"
+        served.live.drive(1, _mode())
+>       assert served.ends == [("routine", "tape", "a stream took its place")] and served.tapped() is None
+E       AssertionError: assert ([] == [('routine', ...k its place')]
+E         
+E         Right contains one more item: ('routine', 'tape', 'a stream took its place')
+E         Use -v to get more diff)
+
+tests/test_run_replaced.py:99: AssertionError
+_________________________ test_a_park_is_named_as_one __________________________
+
+served = <test_run_replaced.Served object at 0x7fd2ee58f230>
+
+    def test_a_park_is_named_as_one(served):
+        served.trial("one")
+        served.live.drive(1, Go(plan_stub(60.0), park=True))
+>       assert {why for _, _, why in served.ends} == {"a park took its place"}
+E       AssertionError: assert set() == {'a park took its place'}
+E         
+E         Extra items in the right set:
+E         'a park took its place'
+E         Use -v to get more diff
+
+tests/test_run_replaced.py:105: AssertionError
+_ test_a_move_alone_ends_there_and_is_told_what_took_its_place[a stream took its place] _
+
+served = <test_run_replaced.Served object at 0x7fd2ee550dd0>
+why = 'a stream took its place'
+
+    @pytest.mark.parametrize("why", ["a stream took its place", TRIAL])
+    def test_a_move_alone_ends_there_and_is_told_what_took_its_place(served, why):
+        """No watch has looked for as long as it moved: what takes its place starts from motion, though the machine is held for it on the way."""
+        go = _moving(served)
+        if why == TRIAL:
+            served.trial("one")
+        else:
+            served.live.drive(1, _mode())
+>       assert go.cut == why and served.live.idle.moved["why"] == why and not served.ends
+E       AssertionError: assert (None == 'a stream took its place')
+E        +  where None = <host.served.realmove.Go object at 0x7fd2ee22c050>.cut
+
+tests/test_run_replaced.py:123: AssertionError
+_ test_a_move_alone_ends_there_and_is_told_what_took_its_place[a balance trial took its place] _
+
+served = <test_run_replaced.Served object at 0x7fd2ef533df0>
+why = 'a balance trial took its place'
+
+    @pytest.mark.parametrize("why", ["a stream took its place", TRIAL])
+    def test_a_move_alone_ends_there_and_is_told_what_took_its_place(served, why):
+        """No watch has looked for as long as it moved: what takes its place starts from motion, though the machine is held for it on the way."""
+        go = _moving(served)
+        if why == TRIAL:
+            served.trial("one")
+        else:
+            served.live.drive(1, _mode())
+>       assert go.cut == why and served.live.idle.moved["why"] == why and not served.ends
+E       AssertionError: assert (None == 'a balance trial took its place')
+E        +  where None = <host.served.realmove.Go object at 0x7fd2ee57eb10>.cut
+
+tests/test_run_replaced.py:123: AssertionError
+_______________ test_a_second_trial_takes_the_tap_from_the_first _______________
+
+served = <test_run_replaced.Served object at 0x7fd2ef533350>
+
+    def test_a_second_trial_takes_the_tap_from_the_first(served):
+        served.trial("one")
+        served.trial("two")
+>       assert served.ends == [("one", "verdict", TRIAL), ("one", "tape", TRIAL)]
+E       AssertionError: assert [] == [('one', 'ver...k its place')]
+E         
+E         Right contains 2 more items, first extra item: ('one', 'verdict', 'a balance trial took its place')
+E         Use -v to get more diff
+
+tests/test_run_replaced.py:129: AssertionError
+_ test_a_verdict_that_fails_costs_neither_the_tape_nor_the_start_that_took_the_trials_place _
+
+served = <test_run_replaced.Served object at 0x7fd2ef5c3950>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd2ee59faf0>
+
+    def test_a_verdict_that_fails_costs_neither_the_tape_nor_the_start_that_took_the_trials_place(served, monkeypatch):
+        """The second trial is installed and drives by then: a start refused would say otherwise."""
+    
+        def broken(job):
+            raise RuntimeError("probe: no thread for the verdict")
+    
+        served.trial("one")
+        monkeypatch.setattr(served.live.trials.finishes, "run", broken)
+        served.trial("two")
+>       assert served.ends == [("one", "tape", TRIAL)]
+E       AssertionError: assert [] == [('one', 'tap...k its place')]
+E         
+E         Right contains one more item: ('one', 'tape', 'a balance trial took its place')
+E         Use -v to get more diff
+
+tests/test_run_replaced.py:142: AssertionError
+_ test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[the daemon] _
+
+served = <test_run_replaced.Served object at 0x7fd2ef5d4aa0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd2ef5bdf30>
+fails = 'the daemon'
+
+    @pytest.mark.parametrize("fails", ["the daemon", "its recording", "its trial"])
+    def test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on(served, monkeypatch, fails):
+        """Before anything of it is in, before its recording is on the tap, or after: the plate holds, no tap is left, and the next recorded trial starts."""
+    
+        def broken(*a, **k):
+            raise RuntimeError("probe: half way")
+    
+        served.trial("one")
+        with monkeypatch.context() as m:
+            where = {
+                "the daemon": (served.live.session.runner.machine, "resume_motion"),
+                "its recording": (realrecord.ServedRecording, "attach"),
+                "its trial": (realmodes, "Trial"),
+            }
+            m.setattr(*where[fails], broken)
+            with pytest.raises(RuntimeError, match="half way"):
+                served.trial("two")
+        why = "its start failed: probe: half way"
+        own = [("two", "tape", why)] if fails == "its trial" else []
+>       assert served.ends == [("one", "verdict", TRIAL), ("one", "tape", TRIAL), *own] and not served.under_lock
+E       AssertionError: assert ([] == [('one', 'ver...k its place')]
+E         
+E         Right contains 2 more items, first extra item: ('one', 'verdict', 'a balance trial took its place')
+E         Use -v to get more diff)
+
+tests/test_run_replaced.py:176: AssertionError
+_ test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[its recording] _
+
+served = <test_run_replaced.Served object at 0x7fd2ef5d5c70>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd2ee5a0b90>
+fails = 'its recording'
+
+    @pytest.mark.parametrize("fails", ["the daemon", "its recording", "its trial"])
+    def test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on(served, monkeypatch, fails):
+        """Before anything of it is in, before its recording is on the tap, or after: the plate holds, no tap is left, and the next recorded trial starts."""
+    
+        def broken(*a, **k):
+            raise RuntimeError("probe: half way")
+    
+        served.trial("one")
+        with monkeypatch.context() as m:
+            where = {
+                "the daemon": (served.live.session.runner.machine, "resume_motion"),
+                "its recording": (realrecord.ServedRecording, "attach"),
+                "its trial": (realmodes, "Trial"),
+            }
+            m.setattr(*where[fails], broken)
+            with pytest.raises(RuntimeError, match="half way"):
+                served.trial("two")
+        why = "its start failed: probe: half way"
+        own = [("two", "tape", why)] if fails == "its trial" else []
+>       assert served.ends == [("one", "verdict", TRIAL), ("one", "tape", TRIAL), *own] and not served.under_lock
+E       AssertionError: assert ([('one', 'ver...e: half way')] == [('one', 'ver...k its place')]
+E         
+E         At index 0 diff: ('one', 'verdict', 'its start failed: probe: half way') != ('one', 'verdict', 'a balance trial took its place')
+E         Use -v to get more diff)
+
+tests/test_run_replaced.py:176: AssertionError
+_ test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[its trial] _
+
+served = <test_run_replaced.Served object at 0x7fd2ef5c6cf0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd2ee5743c0>
+fails = 'its trial'
+
+    @pytest.mark.parametrize("fails", ["the daemon", "its recording", "its trial"])
+    def test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on(served, monkeypatch, fails):
+        """Before anything of it is in, before its recording is on the tap, or after: the plate holds, no tap is left, and the next recorded trial starts."""
+    
+        def broken(*a, **k):
+            raise RuntimeError("probe: half way")
+    
+        served.trial("one")
+        with monkeypatch.context() as m:
+            where = {
+                "the daemon": (served.live.session.runner.machine, "resume_motion"),
+                "its recording": (realrecord.ServedRecording, "attach"),
+                "its trial": (realmodes, "Trial"),
+            }
+            m.setattr(*where[fails], broken)
+            with pytest.raises(RuntimeError, match="half way"):
+                served.trial("two")
+        why = "its start failed: probe: half way"
+        own = [("two", "tape", why)] if fails == "its trial" else []
+>       assert served.ends == [("one", "verdict", TRIAL), ("one", "tape", TRIAL), *own] and not served.under_lock
+E       AssertionError: assert ([('one', 'ver...e: half way')] == [('one', 'ver...e: half way')]
+E         
+E         At index 0 diff: ('one', 'verdict', 'its start failed: probe: half way') != ('one', 'verdict', 'a balance trial took its place')
+E         Right contains one more item: ('two', 'tape', 'its start failed: probe: half way')
+E         Use -v to get more diff)
+
+tests/test_run_replaced.py:176: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced.py::test_a_mode_that_takes_a_trials_place_ends_it_once[one]
+FAILED tests/test_run_replaced.py::test_a_mode_that_takes_a_trials_place_ends_it_once[None]
+FAILED tests/test_run_replaced.py::test_a_trial_whose_time_is_up_is_not_done_when_something_takes_its_place
+FAILED tests/test_run_replaced.py::test_a_scripts_own_recording_ends_with_the_script
+FAILED tests/test_run_replaced.py::test_a_park_is_named_as_one - AssertionErr...
+FAILED tests/test_run_replaced.py::test_a_move_alone_ends_there_and_is_told_what_took_its_place[a stream took its place]
+FAILED tests/test_run_replaced.py::test_a_move_alone_ends_there_and_is_told_what_took_its_place[a balance trial took its place]
+FAILED tests/test_run_replaced.py::test_a_second_trial_takes_the_tap_from_the_first
+FAILED tests/test_run_replaced.py::test_a_verdict_that_fails_costs_neither_the_tape_nor_the_start_that_took_the_trials_place
+FAILED tests/test_run_replaced.py::test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[the daemon]
+FAILED tests/test_run_replaced.py::test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[its recording]
+FAILED tests/test_run_replaced.py::test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[its trial]
+12 failed, 14 passed in 1.50s
