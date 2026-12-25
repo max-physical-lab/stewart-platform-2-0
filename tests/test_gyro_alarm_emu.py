@@ -72,7 +72,7 @@ def test_a_driven_hold_and_a_driven_move_with_a_turn_do_not_trip_the_gyro_alarm(
         start = forward_unique(s.host.ik, q_now, FK_STARTS)
         q0 = np.asarray(s.machine.status().q, float)
         client.load_trajectory(1, MOVE_DT, _move_poses(start))
-        client.rpc("start_trajectory")
+        client.rpc("start_trajectory", {"traj_id": 1})
         move_worst, moved = _watch(s, MOVE_S + 0.5, q0)
         assert moved > np.radians(0.1), ("the move did not move the cranks", moved)
         assert move_worst < MAX_RESID_DEG, ("move", move_worst)

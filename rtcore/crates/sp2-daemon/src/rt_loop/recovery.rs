@@ -18,11 +18,13 @@ pub(super) fn running_trajectory(engine: &ControlEngine, id: u64) -> bool {
     matches!(engine.mode, ControlMode::Trajectory { id: active, .. } if active == id)
 }
 
-/// Why a trajectory start was refused, in the order `apply_cmd` judges it (`tick.rs`): the
+/// Why the start of the trajectory `id` was refused, in the order `apply_cmd` judges it (`tick.rs`): the
 /// reply names the refusal (rule 13) instead of one generic rejection for every cause.
-fn trajectory_refusal_code(engine: &ControlEngine) -> &'static str {
+fn trajectory_refusal_code(engine: &ControlEngine, id: u64) -> &'static str {
     if engine.traj.is_empty() {
         "empty trajectory"
+    } else if engine.traj.id() != id {
+        "another trajectory is staged"
     } else if engine.lost_pose() {
         "lost pose"
     } else if matches!(engine.mode, ControlMode::CrankBrake { .. }) {
@@ -54,7 +56,7 @@ fn pose_refusal_code(engine: &ControlEngine) -> &'static str {
 pub(super) fn cmd_reply_code(engine: &ControlEngine, cmd: EngineCmd, ok: bool) -> &'static str {
     if !ok {
         return match cmd {
-            EngineCmd::StartTrajectory { .. } => trajectory_refusal_code(engine),
+            EngineCmd::StartTrajectory { id, .. } => trajectory_refusal_code(engine, id),
             EngineCmd::SetPoseTarget { .. } => pose_refusal_code(engine),
             _ => "command rejected by control engine",
         };
@@ -70,11 +72,11 @@ pub(super) fn cmd_reply_code(engine: &ControlEngine, cmd: EngineCmd, ok: bool) -
     }
 }
 
-pub(super) fn recovery_reply_code(engine: &ControlEngine, ok: bool) -> &'static str {
+pub(super) fn recovery_reply_code(engine: &ControlEngine, traj_id: u64, ok: bool) -> &'static str {
     if ok {
         "start recovery"
     } else {
-        trajectory_refusal_code(engine)
+        trajectory_refusal_code(engine, traj_id)
     }
 }
 
@@ -97,12 +99,14 @@ pub(super) fn recovery_command(
     }
     if start {
         if plan.expires_at.is_some()
-            || engine.traj.id() != traj_id
             || !matches!(
                 engine.mode,
                 ControlMode::Hold { .. } | ControlMode::CrankHold { .. }
             )
-            || !engine.apply_cmd(EngineCmd::StartTrajectory { start_t: time.tag })
+            || !engine.apply_cmd(EngineCmd::StartTrajectory {
+                id: traj_id,
+                start_t: time.tag,
+            })
         {
             return false;
         }

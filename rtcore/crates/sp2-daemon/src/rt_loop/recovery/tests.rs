@@ -130,7 +130,13 @@ fn a_discontinuous_trajectory_start_names_its_refusal() {
     );
     t += DT;
     bench.tick(t, Some(status(4, BoardState::On, t, q)));
-    bench.cmd(72, EngineCmd::StartTrajectory { start_t: 0.0 });
+    bench.cmd(
+        72,
+        EngineCmd::StartTrajectory {
+            id: 71,
+            start_t: 0.0,
+        },
+    );
     t += DT;
     bench.tick_at(t, t, Some(status(5, BoardState::On, t, q)));
     let replies = bench.replies();
