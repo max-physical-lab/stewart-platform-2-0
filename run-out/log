@@ -1,0 +1,59 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (0 s)
+lint: complexity ok (10 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (2 s)
+lint: step-trailer ok (1 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+lint: rust ok (7 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 292B  cpu 15s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 292B  cpu 7s  silent, idle  (idle 30s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 191 listed paths unchanged since their pass, not checked
+strict: tests/test_home_sends_end_with_the_state.py is listed but not strict-clean (9):
+  35: Cannot assign to attribute "client" for class "RtMachine" (reportAttributeAccessIssue)
+  73: Type of parameter "ends" is unknown (reportUnknownParameterType)
+  73: Type annotation is missing for parameter "ends" (reportMissingParameterType)
+  76: Return type of lambda is unknown (reportUnknownLambdaType)
+  90: Type of parameter "until" is unknown (reportUnknownParameterType)
+strict: host/served/orders.py has type errors (3):
+  155: Cannot access attribute "plan" for class "Coned" (reportAttributeAccessIssue)
+  157: Cannot access attribute "plan" for class "Coned" (reportAttributeAccessIssue)
+  160: Cannot access attribute "plan" for class "Coned" (reportAttributeAccessIssue)
+strict: host/served/realmodes.py has type errors (2):
+  394: Argument of type "str | None" cannot be assigned to parameter "stage" of type "str" in function "__init__" (reportArgumentType)
+  394: Argument of type "float | None" cannot be assigned to parameter "scale" of type "float" in function "__init__" (reportArgumentType)
+strict: tests/test_balance_feasible.py has type errors (1):
+  20: "POSE_TTL_S" is unknown import symbol (reportAttributeAccessIssue)
+strict: tests/test_cal_sync.py has type errors (1):
+  59: Argument of type "list[Answer]" cannot be assigned to parameter "on" of type "(str) -> Any" in function "__init__" (reportArgumentType)
+strict: tests/test_command_age_emu.py has type errors (1):
+  17: "POSE_TTL_S" is unknown import symbol (reportAttributeAccessIssue)
+strict: tests/test_move_jobs.py has type errors (1):
+  421: "zerogate" is not a known attribute of module "host.served.reallive" (reportAttributeAccessIssue)
+strict: tests/test_routine_emu.py has type errors (1):
+  19: "POSE_TTL_S" is unknown import symbol (reportAttributeAccessIssue)
+strict: tests/test_rtclient_e2e.py has type errors (4):
+  505: No parameter named "mode" (reportCallIssue)
+  506: No parameter named "mode" (reportCallIssue)
+  507: No parameter named "mode" (reportCallIssue)
+  511: No parameter named "mode" (reportCallIssue)
+strict: 191 listed paths, 9 of 109 candidates checked (failed)
+lint: basedpyright FAILED (44 s)
+lint: vulture ok (8 s)
+lint: rules ok (22 s)
+lint: write-guard ok (7 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (4 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 83s  (01-sh-tools-lint-sh.log)
