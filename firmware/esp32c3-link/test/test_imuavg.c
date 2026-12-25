@@ -44,6 +44,26 @@ int main(void) {
     imuavg_reset(&a);
     add(&a, 3, 5000);
     assert(a.n == 1 && imuavg_stamp_us(&a) == 5000);
+    /* a window of failed reads fills only at its avg_n-th read (one `imu none` line at the window's rate, not one a read) */
+    imuwin_t win;
+    imuwin_reset(&win);
+    for (int k = 0; k < 5; k++) assert(imuwin_read(&win, NULL, 1000 * k, 5) == (k == 4));
+    assert(win.bad && win.acc.n == 0);
+    /* one failed read in a window: it still fills at avg_n reads, and says none; the good reads are kept but not averaged out */
+    imuwin_reset(&win);
+    for (int k = 0; k < 5; k++) {
+        int16_t v[IMUAVG_WORDS] = {1, 2, 3, 4, 5, 6, 7};
+        assert(imuwin_read(&win, k == 2 ? NULL : v, 1000 * k, 5) == (k == 4));
+    }
+    assert(win.bad && win.acc.n == 4);
+    /* a clean window fills at its avg_n-th read and means the good reads; the read after a full window starts a new one */
+    imuwin_reset(&win);
+    for (int k = 0; k < 5; k++) assert(imuwin_read(&win, (int16_t[]){10, 20, 30, 40, 50, 60, 70}, 1000 * k, 5) == (k == 4));
+    assert(!win.bad);
+    imuavg_mean(&win.acc, m);
+    assert(m[0] == 10 && m[6] == 70 && imuavg_stamp_us(&win.acc) == 2000);
+    imuwin_reset(&win);
+    assert(!imuwin_read(&win, NULL, 9000, 5) && win.bad && win.n == 1);
     puts("test_imuavg ok");
     return 0;
 }

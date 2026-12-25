@@ -1,6 +1,7 @@
 // The IMU stream's oversample average (`imu avg <n>`, src/imu.cpp): n reads of the seven words are summed and one line goes out with their
 // mean, stamped at the middle of the window's read starts. Plain C so a host test checks the arithmetic (make -C firmware/esp32c3-link test).
 #pragma once
+#include <stdbool.h>
 #include <stdint.h>
 
 #define IMUAVG_WORDS 7  // ax ay az temp gx gy gz, as the sensor lays them (registers 0x3B..0x48)
@@ -31,3 +32,23 @@ static inline void imuavg_mean(const imuavg_t *a, int16_t out[IMUAVG_WORDS]) {
 
 // the window's time: the middle of the first and the last read's start (a boxcar's centre)
 static inline int64_t imuavg_stamp_us(const imuavg_t *a) { return (a->first_us + a->last_us) / 2; }
+
+// one line's window: avg_n reads, a failed one among them counting toward the window (its line goes at the window's rate, not the read's)
+typedef struct {
+    imuavg_t acc;  // the good reads
+    uint32_t n;    // reads of the window so far, failed ones included
+    bool bad;      // a read of the window failed: the line is `imu none`, not the mean
+} imuwin_t;
+
+static inline void imuwin_reset(imuwin_t *w) {
+    imuavg_reset(&w->acc);
+    w->n = 0;
+    w->bad = false;
+}
+
+// one read of the window (`v` NULL: the read failed); true when the window is full
+static inline bool imuwin_read(imuwin_t *w, const int16_t v[IMUAVG_WORDS], int64_t at_us, uint32_t avg_n) {
+    if (v) imuavg_add(&w->acc, v, at_us);
+    else w->bad = true;
+    return ++w->n >= avg_n;
+}
