@@ -1,1 +1,1 @@
-hv3bold cmd heavy-side 06a1e8631dcd9f662be7beb2e19e72cd7825aa58 rc=2 ready_s=5 run_s=2 host=vm ended=23:27:49Z cpu_s=1 cores=0.62 mem_mb=12
+bi_9365ded83 cmd cloud/bi-9365ded83 10edf2cc3764d8068aa74d03065465efe0876138 rc=1 ready_s=1 run_s=0 host=vm ended=23:29:08Z cpu_s=0 cores=0.00 mem_mb=0
