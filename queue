@@ -1,3 +1,4 @@
+tnq1 cmd cloud/gap-draws-turn turn-1 uv run --frozen pytest -q -p no:cacheprovider tests/test_realturn_emu.py
 sgm000 cmd cloud/sim-gap sg2-m-pingpong-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
 sgm001 cmd cloud/sim-gap sg2-m-pingpong-g2h2-0-15 uv run python -m evals.simgap sim G2 H2 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
 sgm002 cmd cloud/sim-gap sg2-m-pingpong-g3h3-0-15 uv run python -m evals.simgap sim G3 H3 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
