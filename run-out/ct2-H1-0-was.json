@@ -1,0 +1,84 @@
+{
+ "said": {
+  "test": "H1",
+  "seed": 0,
+  "ok": true,
+  "void": null,
+  "secs": 24.0,
+  "seen_pct": 100.0,
+  "out_mm": 92.0,
+  "rail": {
+   "contacts": 0,
+   "secs": 0.0,
+   "first_s": null
+  },
+  "pushes": [
+   {
+    "at_s": 1.8,
+    "asked_mm_s": 50,
+    "mm_s": 49,
+    "out_mm": 7.6,
+    "back_s": 0.0
+   },
+   {
+    "at_s": 7.8,
+    "asked_mm_s": 50,
+    "mm_s": 51,
+    "out_mm": 7.5,
+    "back_s": 0.0
+   },
+   {
+    "at_s": 13.8,
+    "asked_mm_s": 50,
+    "mm_s": 51,
+    "out_mm": 7.6,
+    "back_s": 0.0
+   },
+   {
+    "at_s": 19.8,
+    "asked_mm_s": 50,
+    "mm_s": 50,
+    "out_mm": 7.6,
+    "back_s": 0.0
+   }
+  ],
+  "start_s": 1.981,
+  "said": "H1 seed 0: passed"
+ },
+ "row": {
+  "code": "was",
+  "run": "ct2-H1-0",
+  "verdict": true,
+  "void": null,
+  "why": null,
+  "into_cone": 1,
+  "out_of_cone": [],
+  "ended": "done",
+  "rms_mm": 41.69,
+  "max_mm": 97.159,
+  "tilt_deg": 9.1,
+  "sway_deg": 4.66,
+  "exits": 0,
+  "over": 0,
+  "late_pct": 0.048,
+  "late": false,
+  "turn_p99": 46.5,
+  "turn_max": 55.8,
+  "go_max_mm_s": 91.9,
+  "x_out_mm": 14.73,
+  "age_p50": 0.0,
+  "age_p99": 1.3,
+  "age_max": 2.7,
+  "ticks_over_30ms": 0,
+  "ticks": 20901,
+  "whats": [
+   "ball_test",
+   "frames_unposed",
+   "health",
+   "mode",
+   "push",
+   "put_down",
+   "target"
+  ]
+ }
+}

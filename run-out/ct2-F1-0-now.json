@@ -1,0 +1,57 @@
+{
+ "said": {
+  "test": "F1",
+  "seed": 0,
+  "ok": true,
+  "void": null,
+  "secs": 24.0,
+  "seen_pct": 100.0,
+  "out_mm": 42.4,
+  "rail": {
+   "contacts": 0,
+   "secs": 0.0,
+   "first_s": null
+  },
+  "path": {
+   "rms_mm": 2.1,
+   "max_mm": 7.4,
+   "at_s": 1.04,
+   "lag_ms": 21
+  },
+  "start_s": 0.558,
+  "said": "F1 seed 0: passed (2.1 mm rms off the path, at most 7.4 mm at 1.04 s, 21 ms behind)"
+ },
+ "row": {
+  "code": "now",
+  "run": "ct2-F1-0",
+  "verdict": true,
+  "void": null,
+  "why": null,
+  "into_cone": 1,
+  "out_of_cone": [],
+  "ended": "done",
+  "rms_mm": 2.149,
+  "max_mm": 7.42,
+  "tilt_deg": 5.0,
+  "sway_deg": 1.4,
+  "exits": 0,
+  "over": 0,
+  "late_pct": 0.02,
+  "late": false,
+  "turn_p99": 14.4,
+  "turn_max": 40.7,
+  "go_max_mm_s": 67.4,
+  "x_out_mm": 2.99,
+  "age_p50": 0.0,
+  "age_p99": 1.3,
+  "age_max": 4.6,
+  "ticks_over_30ms": 0,
+  "ticks": 19785,
+  "whats": [
+   "ball_test",
+   "health",
+   "mode",
+   "put_down"
+  ]
+ }
+}
