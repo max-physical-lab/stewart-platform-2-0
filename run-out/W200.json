@@ -1,0 +1,1 @@
+{"id": "W200", "rc": 1, "secs": 6.9, "n": 30, "red": ["tests/test_fw_flash_settle.py::test_the_rest_is_waited_for_only_once_status_leaves_on_after_the_release"], "again": ["tests/test_fw_flash_settle.py::test_the_rest_is_waited_for_only_once_status_leaves_on_after_the_release"]}

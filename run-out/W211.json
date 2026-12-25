@@ -1,0 +1,1 @@
+{"id": "W211", "rc": 1, "secs": 10.7, "n": 35, "red": ["tests/test_supplywant.py::test_a_supply_that_keeps_going_off_is_left_off_until_asked_again"], "again": ["tests/test_supplywant.py::test_a_supply_that_keeps_going_off_is_left_off_until_asked_again"]}

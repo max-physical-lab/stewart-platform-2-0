@@ -1,0 +1,1 @@
+{"id": "W210", "rc": 1, "secs": 10.2, "n": 33, "red": ["tests/test_recalibrate.py::test_a_faulted_machine_is_brought_out_of_the_fault_first[tripped-clear]"], "again": ["tests/test_recalibrate.py::test_a_faulted_machine_is_brought_out_of_the_fault_first[tripped-clear]"]}

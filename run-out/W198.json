@@ -1,0 +1,1 @@
+{"id": "W198", "rc": 1, "secs": 33.2, "n": 50, "red": ["tests/test_power_verb.py::test_a_platform_action_goes_to_the_session_and_the_run_holds_after_it_unless_enable"], "again": ["tests/test_power_verb.py::test_a_platform_action_goes_to_the_session_and_the_run_holds_after_it_unless_enable"]}
