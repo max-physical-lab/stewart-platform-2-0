@@ -125,24 +125,6 @@ def recalibrate(live, page, msg: dict) -> None:
     calreads.answer(live, page, msg, live.recal.view())
 
 
-def vision_follow(live, page, msg: dict) -> None:
-    """calrun.vision.follow {on}: Live's rows corrected into the legs' zeros as they come (host/camera/visiontrim.py); the answer is the snapshot."""
-    from host.camera import visioncal  # lazy: defers aiohttp/numba
-
-    vc = live.vision
-    if vc is None:
-        raise ValueError("calrun.vision.follow: this machine has no vision calibration (no camera)")
-    epoch = (
-        live.admitted_epoch()
-    )  # (a Stop admitted after this command voids its turning Follow on: StopAdmission.commit)
-    who = issuer(live, page)
-    if msg["on"]:
-        live.stops.follow_on(vc.set_follow, *who, epoch)
-    else:
-        vc.set_follow(False, *who)  # (turning Follow off is never refused)
-    calreads.answer(live, page, msg, visioncal.verb(live, {"action": "vision"}))
-
-
 def restore(live, page, msg: dict) -> None:
     who, client = issuer(live, page)
     calreads.answer(
@@ -216,7 +198,6 @@ REAL = {
     "calrun.vision.apply": vision_apply,
     "calrun.recalibrate": recalibrate,
     "calrun.dismiss": dismiss,
-    "calrun.vision.follow": vision_follow,
     "calrun.lens.record": lens_record,
     "calrun.fit": fit,
     "calrun.job.stop": job_stop,
