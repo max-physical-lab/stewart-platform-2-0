@@ -1,0 +1,14 @@
+[package]
+name = "rtbridge"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+sp2-core = { path = "../../../rtcore/crates/sp2-core" }
+serde_json = "1"
+
+[profile.release]
+debug = false
