@@ -752,6 +752,7 @@ h5c-1 cmd cloud/h5-compare h5c-1 OUT=$OUT sh h5/run.sh "q1 a" "q1 b" "q1 c" "q3"
 h5c-2 cmd cloud/h5-compare h5c-2 OUT=$OUT sh h5/run.sh "BREAK=qrow q3" "BREAK=qlease q3" "BREAK=qsend q3" "BREAK=swallow q4 gate" "BREAK=stopwaits q4 gate" "BREAK=other q1 c" "BREAK=fill q2 2" "BREAK=near q2 1"
 h5c-3 cmd cloud/h5-compare h5c-3 OUT=$OUT sh h5/run.sh "q2 1" "q2 3" "q2 2" "q2 4" "q1 b" "q1 c"
 h5c-4 cmd cloud/h5-compare h5c-4 OUT=$OUT sh h5/run.sh "q3" "BREAK=qstop q3" "BREAK=qsend q3" "BREAK=qrow q3"
+h5c-5 cmd cloud/h5-compare h5c-5 OUT=$OUT H5_P=1 sh h5/run.sh "q3"
 h3r1 cmd cloud/h3-reorder h3r-smoke1 sh h3r/run.sh smoke
 h3r2 cmd cloud/h3-reorder h3r-smoke2 sh h3r/run.sh smoke2
 h3r3 cmd cloud/h3-reorder h3r-full1 sh h3r/run.sh full1
