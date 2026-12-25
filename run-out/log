@@ -1,0 +1,25 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+1-3 rc=0 1 passed, 35 deselected in 56.71s
+DIAG 2 [('turns', 0.0, 'stopped', [-0.0, -0.0, -32.58, -0.0, 0.0, 0.0], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 39.45, 'stopped', [0.03, 0.01, -0.03, -0.01, 0.01, -0.0], 'held_back', '', 'moved', "{'outcome': 'done', 't': 23.226938, 'job': '6b2e044c9cfd0c-1'}", {'ok': True, 'near': True})] end [-0.01, 0.0, -0.09, 0.0, 0.0, 0.0]
+1-2 rc=0 1 passed, 35 deselected in 57.81s
+DIAG 2 [('turns', 0.0, 'stopped', [-0.0, -0.01, -32.58, -0.0, -0.0, -0.0], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 40.45, 'stopped', [-0.04, 0.04, -0.11, 0.0, 0.03, -0.0], 'held_back', '', 'moved', "{'outcome': 'done', 't': 23.190699, 'job': '6b2e044cde4786-1'}", {'ok': True, 'near': True})] end [-0.0, 0.01, -0.1, 0.0, 0.0, 0.0]
+1-4 rc=0 1 passed, 35 deselected in 58.78s
+DIAG 2 [('turns', 0.0, 'stopped', [-0.0, -0.0, -32.58, -0.0, 0.0, -0.0], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 41.74, 'stopped', [-0.0, -0.01, -0.17, -0.01, -0.01, -0.01], 'held_back', '', 'moved', "{'outcome': 'done', 't': 23.182877, 'job': '6b2e044cf0a446-1'}", {'ok': True, 'near': True})] end [-0.0, 0.0, -0.09, 0.0, -0.0, -0.0]
+1-1 rc=0 1 passed, 35 deselected in 58.86s
+DIAG 2 [('turns', 0.03, 'stopped', [-0.0, -0.0, -32.58, -0.0, 0.0, -0.0], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 41.69, 'stopped', [-0.0, 0.01, -0.01, 0.0, -0.01, -0.0], 'held_back', '', 'moved', "{'outcome': 'done', 't': 23.125756, 'job': '6b2e044cc4a37f-1'}", {'ok': True, 'near': True})] end [-0.0, -0.01, -0.09, 0.0, -0.0, -0.0]
+2-3 rc=0 1 passed, 35 deselected in 58.62s
+DIAG 2 [('turns', 0.01, 'stopped', [0.0, 0.0, -32.58, -0.0, -0.0, 0.0], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 40.92, 'stopped', [-0.02, 0.02, -0.05, 0.03, 0.03, -0.0], 'held_back', '', 'moved', "{'outcome': 'done', 't': 23.450456, 'job': '6b2e04899708cd-1'}", {'ok': True, 'near': True})] end [-0.0, 0.0, -0.09, 0.0, 0.0, -0.0]
+2-2 rc=0 1 passed, 35 deselected in 60.02s (0:01:00)
+DIAG 2 [('turns', 0.0, 'stopped', [-0.0, -0.01, -32.58, 0.0, -0.0, -0.0], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 42.46, 'stopped', [0.0, 0.0, -0.0, 0.0, -0.0, 0.0], 'held_back', '', 'moved', "{'outcome': 'done', 't': 23.509939, 'job': '6b2e0489ea5693-1'}", {'ok': True, 'near': True})] end [-0.0, 0.01, -0.1, -0.0, -0.0, 0.0]
+2-4 rc=0 1 passed, 35 deselected in 60.45s (0:01:00)
+DIAG 2 [('turns', 0.01, 'stopped', [0.0, -0.0, -32.58, 0.0, -0.0, -0.0], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 42.83, 'stopped', [0.0, 0.0, -0.0, 0.0, -0.0, 0.0], 'held_back', '', 'moved', "{'outcome': 'done', 't': 23.880755, 'job': '6b2e04899a79f9-1'}", {'ok': True, 'near': True})] end [-0.0, 0.0, -0.1, 0.0, -0.0, 0.0]
+2-1 rc=0 1 passed, 35 deselected in 60.66s (0:01:00)
+DIAG 2 [('turns', 0.0, 'stopped', [-0.0, -0.0, -32.58, -0.0, 0.0, -0.0], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 43.66, 'stopped', [0.0, 0.0, -0.0, 0.0, -0.0, 0.0], 'held_back', '', 'moved', "{'outcome': 'done', 't': 23.086901, 'job': '6b2e0489cc5400-1'}", {'ok': True, 'near': True})] end [-0.0, 0.0, -0.09, 0.0, -0.0, -0.0]
+3-4 rc=0 1 passed, 35 deselected in 56.93s
+DIAG 2 [('turns', 0.0, 'stopped', [-0.0, -0.0, -32.58, -0.0, 0.0, 0.0], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 39.12, 'stopped', [-0.01, 0.04, -0.06, -0.01, -0.01, -0.0], 'held_back', '', 'moved', "{'outcome': 'done', 't': 23.456283, 'job': '6b2e04c75c35d6-1'}", {'ok': True, 'near': True})] end [-0.01, 0.01, -0.1, 0.0, -0.0, 0.0]
+3-1 rc=0 1 passed, 35 deselected in 58.26s
+DIAG 2 [('turns', 0.0, 'stopped', [-0.0, -0.0, -32.58, -0.0, 0.0, -0.0], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 40.03, 'stopped', [0.0, 0.0, -0.0, 0.0, -0.0, 0.0], 'held_back', '', 'moved', "{'outcome': 'done', 't': 23.751394, 'job': '6b2e04c7cc39ad-1'}", {'ok': True, 'near': True})] end [0.0, 0.01, -0.09, 0.0, -0.0, -0.0]
+3-3 rc=0 1 passed, 35 deselected in 58.93s
+DIAG 2 [('turns', 0.0, 'stopped', [0.0, 0.0, -32.58, -0.0, -0.0, 0.0], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 41.83, 'stopped', [0.06, -0.02, -0.05, 0.0, -0.01, 0.01], 'held_back', '', 'moved', "{'outcome': 'done', 't': 23.060134, 'job': '6b2e04c7b84263-1'}", {'ok': True, 'near': True})] end [0.0, 0.01, -0.09, 0.0, 0.0, 0.0]
+3-2 rc=0 1 passed, 35 deselected in 58.98s
+DIAG 2 [('turns', 0.0, 'stopped', [0.0, 0.0, -32.58, -0.0, -0.0, 0.0], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 42.24, 'stopped', [-0.0, -0.0, -0.01, 0.0, 0.0, -0.0], 'held_back', '', 'moved', "{'outcome': 'done', 't': 23.084848, 'job': '6b2e04c76f66c6-1'}", {'ok': True, 'near': True})] end [0.0, 0.0, -0.1, 0.0, 0.0, 0.0]
