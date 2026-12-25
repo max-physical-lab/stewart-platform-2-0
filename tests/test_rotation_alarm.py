@@ -84,7 +84,8 @@ def test_a_restart_says_the_rotation_alarm_again_with_its_time(tmp_path):
         )
         with pytest.raises(ValueError, match="not a warning that can be dismissed"):
             fresh.dismiss()
-        fresh.seed(m.calib, None, proved=(0,))  # (a calibration that settles one leg: the file is written again)
+        # (a commit that settles one leg writes the file again; reconcile's at open comes before the first check)
+        Keeper(m, path).seed(m.calib, None, proved=(0,))
     # (an older file: legs only, no reason kept)
     c.write_last_pose(path, last.q, last.frame, last.seq + 1, last.t, last.rest, doubt=(2,))
     old = c.read_last_pose(path, fresh.frame())

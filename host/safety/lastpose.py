@@ -408,9 +408,11 @@ class Keeper:
 
     def _write_mark(self) -> None:
         """Under `_wlk`: the reference keeps its pose and names the legs in doubt, so a session after this one holds them too."""
-        if not (legs := self.mark) or (last := c.read_last_pose(self.path, self.frame())) is None:
+        with self._lk:  # (a trip sets both)
+            legs, since = self.mark, self._since
+        if not legs or (last := c.read_last_pose(self.path, self.frame())) is None:
             return
-        why, at = self._since if self._since[0] is not None else (last.doubt_why, last.doubt_t)
+        why, at = _origin(since, last)
         try:
             c.write_last_pose(
                 self.path,
@@ -519,7 +521,7 @@ class Keeper:
         end_turns_proven(m)
         with self._wlk:
             left = self._unproved(proved)
-            since = self._since  # (the doubt's own reason survives a commit that leaves it)
+            since = _origin(self._since, c.read_last_pose(self.path))  # (it survives a commit that leaves the doubt)
             try:
                 q = _legs(m.status().q if angles is None else np.asarray(angles, float))
                 c.seed_last_pose(
@@ -590,6 +592,11 @@ def is_rotation_alarm(held: str | None) -> bool:
 
 def _left_why(legs: Sequence[int]) -> str:
     return "turn_doubt: continuity " + "; ".join(f"leg {i} turn unknown, re-zero it" for i in legs)
+
+
+def _origin(since: Since, last: c.LastPose | None) -> Since:
+    """Why and when the standing doubt began: this process's word, else the file's (a commit at open comes before the first look at it)."""
+    return since if since[0] is not None or last is None else (last.doubt_why, last.doubt_t)
 
 
 def _kept_why(last: c.LastPose) -> str:
