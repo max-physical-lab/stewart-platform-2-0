@@ -579,6 +579,7 @@ sr-ej2-14 cmd cloud/sim-real-give sr-ej2-14 export LAB_LAT=0.0246 LAB_LEVEL=1.5,
 sr-ej2-25 cmd cloud/sim-real-give sr-ej2-25 export LAB_LAT=0.0246 LAB_LEVEL=1.5,0 LAB_NOISE=0.073 LAB_SERVO=1,1,2.7 LAB_JUMP=1; (uv run python lab/simreal.py 2 G1:2,G2:2,H1:2 --ball 'tennis:relief=0.0314,ease=0.45,ease_s=0.2,roll=7.3e-4,roll_s=1.15e-3,relief_seed=2' -o $OUT/a.jsonl) > $OUT/a.log 2>&1 & (sleep 12; uv run python lab/simreal.py 5 G1:5,H1:5 --ball 'tennis:relief=0.0314,ease=0.45,ease_s=0.2,roll=7.3e-4,roll_s=1.15e-3,relief_seed=5' -o $OUT/b.jsonl) > $OUT/b.log 2>&1; wait; tail -n 4 $OUT/a.log $OUT/b.log
 sr-sp1 cmd cloud/honest-ball sr-sp1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_rolling.py && sh tools/test-one.sh tests/test_ballsample.py
 sr-spl cmd cloud/honest-ball sr-spl export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
+sr-smqf2 cmd cloud/sim-real-give sr-smqf2 uv run python lab/scan.py -o $OUT -j $(nproc) --seeds 0-7 'qf2=tennis:relief=0.01746,roll=7.3e-4,roll_s=1.15e-3' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
 cn-grid cmd cone-bound-nudge cn-grid env KIND=0 sh review/judge.sh here adv ballfast 0 8000
 cn-fast cmd cone-bound-nudge cn-fast sh review/judge.sh here adv ballfast 0 12000; sh review/judge.sh 30e447837 adv ballfast 0 6000
 cn-new cmd cone-bound-nudge cn-new sh review/judge.sh here adv balllaw 0 6000; sh review/judge.sh here adv balljump 0 6000
