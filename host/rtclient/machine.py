@@ -596,7 +596,7 @@ class RtMachine:
             text = str(e)
             # sp2-daemon's own no-answer reports, not the board's refusal: its reply timed out (Unanswered, the board may hold the
             # command), its link to the board was lost, or it was offline and wrote nothing. Only the board's own answer is its refusal.
-            if text == "reply timeout":
+            if text == "reply timeoutx":
                 raise Unanswered(text) from e
             if text.startswith("link lost:") or text == "refused: link offline":
                 raise LinkError(text) from e
