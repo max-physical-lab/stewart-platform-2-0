@@ -239,6 +239,24 @@ def test_f7_brakes_to_rest_in_about_a_tenth_of_a_second_and_holds_against_a_load
     assert abs(s.th - held) < 0.02  # holds there, the load notwithstanding
 
 
+def test_f7_in_a_slow_move_keeps_its_holding_torque_against_a_load():
+    """#2033: the braking reference is bounded by its slew, but the velocity loop's correction is not clipped to the shaft's speed of that
+    instant: at 20 RPM against a 200 rad/s² load the shaft stays within 0.003 rad of the braking reference while it brakes (clipped to
+    |om| it was pushed 0.0071 rad off it, and snapped back when the hold engaged)."""
+    s = Shaft(load=-200.0)
+    s.d.f5(0.0, 1e3, 20, 0)
+    s.run(0.5)
+    assert s.om > 1.0  # a slow move, the load already eating part of it
+    s.d.f7(s.t)
+    lags = []
+    s.run(0.5, lambda x: lags.append(abs(x.th - x.d.servo.r)) if x.d.braking else None)
+    assert lags and max(lags) < 0.003
+    assert abs(s.om) < 2 * RPM and not s.d.braking
+    held = s.th
+    s.run(0.5)
+    assert abs(s.th - held) < 0.02  # holds there, the load notwithstanding
+
+
 def test_an_f5_still_in_its_dead_time_does_not_undo_a_later_f7():
     s = Shaft(td=2.5e-3)
     s.d.f5(0.0, 1e3, 1000, 0)
