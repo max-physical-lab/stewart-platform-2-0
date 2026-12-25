@@ -505,9 +505,15 @@ mod tests {
         tube.reset(&[0.0; LEGS]);
         tube.push(&[0.0, 40.0, 0.0, 0.0, 0.0, 0.0], 0.0);
         f.v = [0.5, 0.0, 0.0, 0.0, 0.0, 0.0];
-        assert!(tube.turn_ok(&f, 1.0 / 800.0, 1), "slow across: a turn inside the tube");
+        assert!(
+            tube.turn_ok(&f, 1.0 / 800.0, 1),
+            "slow across: a turn inside the tube"
+        );
         f.v[0] = 50.0;
-        assert!(!tube.turn_ok(&f, 1.0 / 800.0, 1), "fast across: the turn leaves the ball");
+        assert!(
+            !tube.turn_ok(&f, 1.0 / 800.0, 1),
+            "fast across: the turn leaves the ball"
+        );
     }
 
     /// The branch already taken is let go only for one the filter can take as it moves: each case is refused by one gate alone, and taken at rest.

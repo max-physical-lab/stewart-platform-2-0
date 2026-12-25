@@ -6,7 +6,6 @@ import asyncio
 import json
 
 import numpy as np
-import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
 from host.calrun.consistency import CAMERA

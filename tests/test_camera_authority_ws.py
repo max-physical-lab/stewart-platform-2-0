@@ -3,7 +3,6 @@
 import json
 
 import numpy as np
-import pytest
 
 from tests.realws import emu_server, next_msg, pumping, run
 
