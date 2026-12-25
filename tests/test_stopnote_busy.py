@@ -7,12 +7,12 @@ import threading
 from host.link import stopnote
 from host.session import powerverb
 from host.session.host import Follow, Hold
-from tests.livestub import freeze_ack_client, host_stub, live_stub, session_stub, stops_for
+from tests.livestub import host_stub, live_stub, session_stub, stops_for
 
 
 def test_busy_runner_stop_cannot_report_success_before_host_hold():
     sent, board_answered, done = threading.Event(), threading.Event(), threading.Event()
-    host = host_stub()
+    host = host_stub(power="on")
     host.mode = Follow(lambda t: [0.0] * 6, 1.0)
     session = session_stub(host=host)
     live = live_stub(session=session)
@@ -25,7 +25,7 @@ def test_busy_runner_stop_cannot_report_success_before_host_hold():
     session.drive_power = send
     live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
     live.stops.bind(session)
-    actions = freeze_ack_client(session, host)
+    actions = session.runner.machine.client.sent
     msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
     assert live.stops.admit(1, "power.stop", True, msg, frozenset()) is None
 
@@ -43,7 +43,7 @@ def test_busy_runner_stop_cannot_report_success_before_host_hold():
         assert sent.wait(2) and board_answered.wait(2)
         assert not done.wait(0.05), "Stop reported success while the host Hold was blocked"
         assert live.stops.pending()  # (no FreezeTrim yet: the run has not returned)
-        session.runner.forward_mode()
+        session.runner.orders.step()
         assert actions == [], "the old Follow must not forward while Stop is pending"
     assert done.wait(2)
     thread.join(2)
@@ -54,7 +54,7 @@ def test_busy_runner_stop_cannot_report_success_before_host_hold():
 def test_busy_runner_stop_timeout_leaves_background_hold_protected(monkeypatch):
     monkeypatch.setattr(stopnote, "CONFIRM_TIMEOUT_S", 0.35)
     sent, board_answered, done = threading.Event(), threading.Event(), threading.Event()
-    host = host_stub()
+    host = host_stub(power="on")
     host.mode = Follow(lambda t: [0.0] * 6, 1.0)
     session = session_stub(host=host)
     live = live_stub(session=session)
@@ -66,7 +66,7 @@ def test_busy_runner_stop_timeout_leaves_background_hold_protected(monkeypatch):
 
     session.drive_power = send
     live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
-    actions = freeze_ack_client(session, host)
+    actions = session.runner.machine.client.sent
     msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
     assert live.stops.admit(1, "power.stop", True, msg, frozenset({"move"})) is None
 
@@ -102,7 +102,7 @@ def test_busy_runner_stop_timeout_leaves_background_hold_protected(monkeypatch):
 
 def test_busy_runner_preserves_board_refusal_and_pending_hold():
     done = threading.Event()
-    host = host_stub()
+    host = host_stub(power="on")
     host.mode = Follow(lambda t: [0.0] * 6, 1.0)
     session = session_stub(host=host)
     live = live_stub(session=session)
@@ -116,7 +116,7 @@ def test_busy_runner_preserves_board_refusal_and_pending_hold():
 
     session.drive_power = send
     live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
-    actions = freeze_ack_client(session, host)
+    actions = session.runner.machine.client.sent
     msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
     assert live.stops.admit(1, "power.stop", True, msg, frozenset()) is None
 

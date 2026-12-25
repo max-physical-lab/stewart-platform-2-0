@@ -13,7 +13,6 @@ import threading
 
 import numpy as np
 
-from host.session.brake import stop_mode
 
 POLL_S = 0.005  # s: a certified pose is handed on within this (a stream walk costs 1-20 ms)
 
@@ -121,6 +120,6 @@ class RealWall:
                 # Safety.poll left the stream: the host holds where it is
                 if self.mode is mode and not self.safety.anchored:
                     if s.host.mode is mode:
-                        s.host.mode = stop_mode(s.host)
+                        s.runner.orders.hold(None)
                     self.mode = None
         self.live._out(msg)

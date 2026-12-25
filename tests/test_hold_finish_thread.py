@@ -12,7 +12,7 @@ from typing import Any, cast
 import pytest
 from host.safety.trialmeter import Trial
 from host.served import realmodes, reallive
-from tests.livestub import real_live, session_stub
+from tests.livestub import host_stub, real_live, session_stub
 from tests.livestub import LeaseStub
 from tests.livestub import runner_stub
 
@@ -29,8 +29,8 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
 
     monkeypatch.setattr(realmodes, "finish", slow_finish)
     monkeypatch.setattr(realmodes, "store_path", lambda kind: "x")
-    host = SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None)
-    runner = runner_stub(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
+    host = host_stub(t=1.0)
+    runner = runner_stub(since=lambda mark: {"overruns": 0, "ticks": 1})
     live: Any = real_live(None, emitted.append)  # the constructor's own fields (no lagging fixture: tests/livestub.py)
     live.session = session_stub(host=host, runner=runner, mode="trial")
     live.trials.trial = Trial("balance", "S1", 0.25, 0.0, 10.0)
@@ -54,10 +54,10 @@ def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_t
     wait)."""
     ran_on: list = []
     monkeypatch.setattr(realmodes, "finish_trial", lambda *a: ran_on.append(threading.current_thread()))
-    runner = runner_stub(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
+    runner = runner_stub(since=lambda mark: {"overruns": 0, "ticks": 1})
     live: Any = real_live(None, lambda m: None)
     live.session = session_stub(
-        host=SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None),
+        host=host_stub(t=1.0),
         runner=runner,
         mode="trial",
     )

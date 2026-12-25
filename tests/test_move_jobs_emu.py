@@ -163,7 +163,7 @@ async def _moving(x, live, z: float) -> str:
     await enable_on(x, live, 30)
     await x.send_str(json.dumps(_move(z, speed=0.2)))
     job = (await next_msg(x, "planned", timeout=90))["job"]
-    await until(lambda: live.session.runner.traj_id_of(live.session.host.mode) is not None, 30)
+    await until(lambda: live.session.runner.orders.path_of(live.session.host.mode) is not None, 30)
     return job
 
 
@@ -186,9 +186,9 @@ def test_the_outcome_says_why_when_the_daemon_refused_the_move_or_a_guard_trippe
 
             client.load_trajectory = refuse
             await x.send_str(json.dumps(_move(Z0 + 4)))
-            never = await _outcome(live, (await next_msg(x, "planned", timeout=30))["job"])
-            assert never["outcome"] == "dropped"
-            assert never["why"] == "trajectory_refused: trajectory refused: discontinuous start"
+            refused = await next_msg(x, "refused", re="move", timeout=90)
+            assert "refused it: trajectory refused: discontinuous start" in refused["message"]
+            assert live.jobs.record(refused["job"])["status"] == "not_sent"
 
             # 10 mm in one spacing half way: about 5 deg of crank, where the daemon's guard takes 2 a tick
             def jump(traj_id, dt, poses, *a, **k):

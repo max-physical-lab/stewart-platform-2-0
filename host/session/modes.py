@@ -93,7 +93,7 @@ class Balance:
         """`base`: the pose it balances about (the live machine: home); `approach`
         (plan, t0): a planned move there first (host/rules/plan.py), from host time t0; `level`: the offset in `base` that cancels the base's
         lean against gravity, taken off the input model (a pose at `base` pushes the ball nowhere); `cone`: the certified cone its poses are
-        placed in (`base` is in it), which the daemon follows it in (host/served/rtrun.py); None: a policy's offsets are added to `base` as they are."""
+        placed in (`base` is in it), which the daemon follows it in (host/served/orders.py ready); None: a policy's offsets are added to `base` as they are."""
         self.policy = policy
         self.k = k
         self.radius = radius_mm

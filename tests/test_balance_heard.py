@@ -213,6 +213,8 @@ def test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_wa
     seen, age = s.frame(s.d.clock.now()), s.d.clock.now() - LAG - host.ticks[-1][0] if ticks else None
     host.mode, host.unposed, host.unposed_s = s.bal, 0, 1.0  # (the age is another frame's)
     runner.sensor = SimpleNamespace(poll=lambda: [seen], look=lambda frames, plate: None, fault=None)
+    # the loop here only mirrors and reads frames: a start's Hold would take the balance's place, and a target sent would be a pose to read one against
+    runner.orders.hold = runner.orders.step = lambda *_: None
     runner.start()
     try:
         wait_until(lambda: any(what == "frames_unposed" for what, _ in s.d.rows), 2.0)
