@@ -13,17 +13,17 @@ const text = (n) => n.textContent;
 function parts(extra = {}) {
   const box = ui.el('div', {});
   return {
-    ghost: { place() {}, visible() {} }, plot: { root: { hidden: false }, load() {}, at() {}, loadImu() {} }, showEst: { get: () => true },
+    ghost: { place() {}, visible() {} }, plot: { load() {}, at() {} },
     word: ui.el('div', {}), say: ui.el('div', {}), now: ui.el('div', {}), facts: ui.el('div', {}), right: box,
-    state: {}, makeBall: () => ({ showEstimate() {}, set() {}, estimate() {}, dispose() {} }), showWall: () => null, ...extra,
+    state: {}, ...extra,
   };
 }
 const ctx = { v: { render() {} }, rig: {} };
 const sixOf = (x) => [x, x, x, x, x, x];
 
-test('a run without meta.kind is a sim-ball run; a tape-legs run says so', () => {
-  assert.equal(kindOf({ meta: {} }), 'sim-ball');
-  assert.equal(kindOf({}), 'sim-ball');
+test('a run without meta.kind is just a run; a tape-legs run says so', () => {
+  assert.equal(kindOf({ meta: {} }), 'run');
+  assert.equal(kindOf({}), 'run');
   assert.equal(kindOf({ meta: { kind: 'tape-legs' } }), 'tape-legs');
 });
 
@@ -42,7 +42,6 @@ test('a script kind needs no metrics: its facts are the script and how it ended,
   const run = { label: 'excite', t: [0, 1], meta: { kind: 'script', script: 'excite', params: { secs: 1.5 }, ended: 'done' } };
   loadRun(run, ctx, p);
   assert.equal(text(p.facts), 'excite · Finished');
-  assert.equal(p.plot.root.hidden, true);
 });
 
 test('a script-kind run whose meta has no script/params says how it ended, never undefined (#1704)', () => {
@@ -78,7 +77,6 @@ test('a session kind lists its event log beside the playhead: the last event the
   assert.equal(kindOf(run), 'session');
   loadRun(run, ctx, p);
   assert.equal(text(p.facts), 'emu · 3 events');
-  assert.equal(p.plot.root.hidden, true);
   const items = () => [...p.right.querySelectorAll('li')];
   assert.equal(items().length, 3);
   const at = (t) => frameRun({ t, extra: { setpoint: sixOf(0), setpoint_joints: [] } }, run, p);
@@ -116,16 +114,6 @@ test('the tape-legs kind plots six legs; the worst one is highlighted and its ba
   assert.equal(p.state.legs.rows[2].bar.style.width, '40%');  // 0.2° over a 0.5° scale
   assert.match(text(p.now), /worst leg 2/);
   assert.match(text(p.state.legs.rows[2].line), /leg 2 .*cmd .*16\.00.*err .*0\.200/);  // (num() pads its fields)
-});
-
-test('a run with no kind takes the sim-ball path and names the run', () => {
-  const p = parts();
-  const run = { label: 'ball run', t: [0, 1], extra: { truth: [[0, 0]], est: [[0, 0]] },
-    meta: { metrics: { settle: null, max_r: 3, peak_tilt: 1, hop: 0.1, lost: false, hits: undefined, end: 'done' }, plate_top: 1, frames: [],
-      target: [0, 0], settle_mm: 5 } };
-  loadRun(run, ctx, p);
-  assert.equal(text(p.say), 'ball run');
-  assert.match(text(p.facts), /settled never/);
 });
 
 test('a failed stat is named as failed, not as a run too slow for a delay', () => {

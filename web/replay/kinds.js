@@ -1,10 +1,9 @@
 // The replay page's run kinds: what a run is (meta.kind) decides how the page draws and reports it.
-// kindOf(run): meta.kind, or 'sim-ball' for the recordings made before the field (evals/record.py writes it now).
 // kindFor(run): that kind's {load, frame}; a kind this page does not know gets `generic`, which shows what every run has (its
 // label, how it ended, a setpoint ghost when it has one) and never throws. loadRun and frameRun catch a known kind's own failure and
 // say it on the facts line: one bad recording does not take the page down.
-// parts (main.js): ghost, plot, showEst, word, say, now, facts, right (the column), makeBall, and `state`: the kinds' memory
-// between runs (the ball, the legs panel). Nothing here imports three: the page passes its builders in.
+// parts (main.js): ghost, plot (the IMU's strips), word, say, now, facts, right (the column), and `state`: the kinds' memory
+// between runs (the panels). Nothing here imports three: the page passes its builders in.
 import * as ui from '../control/ui.js';
 import { endedWord } from '../control/routinefacts.js';
 import { num } from 'hwc/ui/format.js';
@@ -16,40 +15,8 @@ const called = (run) => run.meta.routine?.name ?? String(run.label ?? '').split(
 const machineOf = (m) => (m == null ? null : String(m).split(':')[0]);
 const LEG_SCALE = 0.5; // deg: a leg's error that fills its bar
 
-const simBall = {
-  load(run, ctx, p) {
-    p.plot.root.hidden = false;
-    const { metrics: m, plate_top: plateTop, frames } = run.meta;
-    p.state.ball?.dispose();
-    p.state.ball = p.makeBall(ctx.v, ctx.rig, plateTop);
-    p.state.ball.showEstimate(p.showEst.get());
-    put(p.say, run.label);
-    put(p.facts, `settled ${m.settle === null ? 'never' : `after ${m.settle.toFixed(2)} s`} · farthest ${m.max_r.toFixed(0)} mm`
-      + ` · peak tilt ${m.peak_tilt.toFixed(1)}° · hop ${m.hop.toFixed(2)} mm${m.lost ? ' · LOST' : ''}`);
-    p.plot.load({ t: run.t, truth: run.extra.truth, est: run.extra.est, frames, target: run.meta.target, settle_mm: run.meta.settle_mm });
-    return `${frames.length} camera frames read`;
-  },
-  frame(s, run, p) {
-    const { setpoint, setpoint_joints: setpointJoints, ball_pos: pos, ball_quat: quat, truth, est } = s.extra;
-    const { metrics: m, target, ball: kind } = run.meta;
-    p.ghost.place(setpoint, setpointJoints);
-    if (!p.state.ball)
-      return;
-    p.state.ball.set({ pos, quat }, kind.kind, kind.radius);
-    p.state.ball.estimate(est[0] === null ? null : { pos: est }, s.base.pose);
-    const r = Math.hypot(truth[0] - target[0], truth[1] - target[1]);
-    const tilt = Math.hypot(setpoint[3], setpoint[4]);
-    put(p.word, s.ended ? 'done' : m.settle !== null && s.t >= m.settle ? 'settled' : 'balancing');
-    const off = est[0] === null ? null : Math.hypot(est[0] - truth[0], est[1] - truth[1]);
-    put(p.now, `t ${num(s.t, 3, 6)} s · ball ${num(r, 1, 5)} mm from target · estimate off by ${num(off, 2, 5)} mm · tilt ${num(tilt, 1, 4)}°`);
-  },
-};
-
 const script = {
   load(run, ctx, p) {
-    p.state.ball?.dispose();
-    p.state.ball = null;
-    p.plot.root.hidden = true; // no ball, no camera, no plot: a script of the served machine (host/served/realrecord.py)
     put(p.say, called(run));
     put(p.facts, facts(machineOf(run.meta.machine), run.meta.routine ? null : run.meta.script, endedWord(run.meta.ended)));
     return undefined; // (hwc's status line already says how many samples)
@@ -80,9 +47,6 @@ function eventsPanel(p, events) {
 
 const session = {
   load(run, ctx, p) {
-    p.state.ball?.dispose();
-    p.state.ball = null;
-    p.plot.root.hidden = true; // no ball, no camera, no plot: the machine's ticks and its event log
     const events = eventsPanel(p, run.meta.events ?? []);
     put(p.say, run.label);
     put(p.facts, facts(machineOf(run.meta.machine), endedWord(run.meta.ended), `${events.rows.length} events${run.meta.events_dropped ? ` (${run.meta.events_dropped} dropped)` : ''}`));
@@ -125,9 +89,6 @@ export const statLine = (st) => (st?.error ? `stat failed: ${st.error}` : st?.sl
 
 const tapeLegs = {
   load(run, ctx, p) {
-    p.state.ball?.dispose();
-    p.state.ball = null;
-    p.plot.root.hidden = true;
     legsPanel(p);
     const m = run.meta;
     const check = m.crank_check_deg == null ? 'no encoder reads' : `max ${num(m.crank_check_deg, 4, 0)}° off the reads`;
@@ -160,7 +121,7 @@ const tapeLegs = {
 const generic = {
   load(run, ctx, p) {
     put(p.say, String(run.label ?? ''));
-    put(p.facts, facts(run.meta?.kind ?? 'run', endedWord(run.meta?.ended)));
+    put(p.facts, facts(kindOf(run), endedWord(run.meta?.ended)));
     return undefined;
   },
   frame(s, run, p) {
@@ -170,14 +131,14 @@ const generic = {
   },
 };
 
-const KINDS = { 'sim-ball': simBall, script, session, 'tape-legs': tapeLegs };
-export const kindOf = (run) => run?.meta?.kind ?? 'sim-ball';
+const KINDS = { script, session, 'tape-legs': tapeLegs };
+export const kindOf = (run) => run?.meta?.kind ?? 'run';
 const kindFor = (run) => (Object.hasOwn(KINDS, kindOf(run)) ? KINDS[kindOf(run)] : generic);
 
 export function loadRun(run, ctx, p) {
   p.state.events?.box.remove(); // the session kind's event list belongs to its run: another run (of any kind) starts without it
   p.state.events = null;
-  p.plot.loadImu(run); // the plate IMU's strips (plot.js): any kind, when the run carries its series (meta.streams.imu)
+  p.plot.load(run); // the plate IMU's strips (imu.js): any kind, when the run carries its series (meta.streams.imu)
   try {
     return kindFor(run).load(run, ctx, p);
   } catch (e) {
@@ -189,7 +150,7 @@ export function loadRun(run, ctx, p) {
 
 export function frameRun(s, run, p) {
   try {
-    p.plot.at(s.t); // the playhead on the ball plot and the IMU strips, whatever the kind
+    p.plot.at(s.t); // the playhead on the IMU strips, whatever the kind
     kindFor(run).frame(s, run, p);
   } catch (e) {
     if (p.state.frameError !== e.message) {

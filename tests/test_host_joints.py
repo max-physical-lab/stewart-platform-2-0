@@ -75,14 +75,3 @@ def test_the_route_answers_and_refuses_as_the_pages_other_questions():
             assert r.status == 400 and "pose" in (await r.json())["error"]
 
     asyncio.run(go())
-
-
-def test_a_recorded_run_carries_the_joints_of_what_the_replay_draws(golf_offset_run):
-    rec = golf_offset_run  # evals.record.record('golf', 'offset'): tests/conftest.py
-    n = len(rec["t"])
-    for q in (
-        np.array(rec["q"]).reshape(n, 6, 6),
-        np.array(rec["extra"]["setpoint_joints"]),
-    ):  # q: 36 per sample, leg-major
-        assert q.shape == (n, 6, 6)
-        assert np.abs(np.diff(q, axis=0)).max() < 0.1  # continuous: the page interpolates between samples

@@ -39,7 +39,6 @@ _REAL_PARSE = argparse.ArgumentParser.parse_args  # captured before any test pat
 # attr None: the module's --sim directory from bringup._paths (no --dir), which is not an argparse default.
 DEFAULTS = [
     ("evals.fidelity", [], "out", "balance"),
-    ("evals.record", [], "out", "runs"),
     ("ident.validate", ["--selftest"], "out", "validate"),
     ("ident.dryrun", [], "dir", "bringup/dry"),
     ("vision.plate", [], "out", "board"),

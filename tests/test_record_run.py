@@ -15,7 +15,6 @@ from hwc import run as hwcrun
 from hwc.project import ConfigError
 
 from plant.plant import ASSETS
-from evals import record as record_mod
 from host.rules import robotjson
 from host.served.tape_export import run_doc, write_doc
 from host.server import make_app
@@ -141,26 +140,6 @@ def test_meta_has_no_nan_but_q_base_and_extra_stay_strict(tmp_path):
     d2["q"][1][0] = nan
     with pytest.raises(ConfigError, match="NaN"):
         write_doc(tmp_path, d2)
-
-
-def test_a_run_that_cannot_be_recorded_does_not_stop_the_others(tmp_path, monkeypatch, capsys):
-    """tape_export.write_doc writes the index of the runs that succeeded and names the bad one."""
-    _, _, good = doc()
-    good["meta"]["metrics"] = {"settle": 0.5}
-    docs = {"good": good, "bad": {**good, "name": "bad-run", "q": [[float("nan")] * 36] * N}}
-
-    def fake(_ball, name):
-        if name == "boom":
-            raise RuntimeError("the setpoint does not close")
-        return docs[name]
-
-    monkeypatch.setattr(record_mod, "record", fake)
-    failed = record_mod.record_all([["golf", "bad"], ["golf", "boom"], ["golf", "good"]], tmp_path)
-    assert failed == ["golf-bad", "golf-boom"]
-    err = capsys.readouterr().err
-    assert "golf-bad: NOT recorded" in err and "NaN" in err and "does not close" in err
-    assert [e["name"] for e in json.loads((tmp_path / "index.json").read_text())] == ["golf-flick"]
-    assert not (tmp_path / "bad-run.json").exists()
 
 
 def test_a_stale_manifest_is_not_read_by_the_catalogue(tmp_path, monkeypatch):

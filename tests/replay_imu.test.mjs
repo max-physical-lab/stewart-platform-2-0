@@ -1,4 +1,4 @@
-// The replay page's plate IMU (web/replay/imu.js, web/replay/plot.js, web/replay/kinds.js): a run carrying meta.streams.imu (host/served/tape_export.py) draws its two
+// The replay page's plate IMU (web/replay/imu.js, web/replay/kinds.js): a run carrying meta.streams.imu (host/served/tape_export.py) draws its two
 // strips on the run's own time axis for any kind, a run without the series draws none, and the playhead moves them. imuModel is the pure
 // part the strips are drawn from; the canvas is a recorder (node has no canvas), so the labels, the moves and the strokes are what is checked.
 import assert from 'node:assert/strict';
@@ -35,8 +35,7 @@ globalThis.requestAnimationFrame = (f) => frames.push(f);
 globalThis.cancelAnimationFrame = () => {};
 const flush = () => { for (const f of frames.splice(0)) f(0); };
 
-const { imuModel, BINS } = await import('../web/replay/imu.js');
-const { runPlot } = await import('../web/replay/plot.js');
+const { imuModel, imuPlot, BINS } = await import('../web/replay/imu.js');
 const { loadRun, frameRun } = await import('../web/replay/kinds.js');
 const ui = await import('../web/control/ui.js');
 
@@ -50,9 +49,9 @@ const scriptRun = { label: 'a tape', t: [0, 1, 2, 3], q: [], meta: { kind: 'scri
 function parts(extra = {}) {
   const box = ui.el('div', {});
   return {
-    ghost: { place() {}, visible() {} }, plot: { root: { hidden: false }, load() {}, at() {}, loadImu() {} }, showEst: { get: () => true },
+    ghost: { place() {}, visible() {} }, plot: { load() {}, at() {} },
     word: ui.el('div', {}), say: ui.el('div', {}), now: ui.el('div', {}), facts: ui.el('div', {}), right: box,
-    state: {}, makeBall: () => ({ showEstimate() {}, set() {}, estimate() {}, dispose() {} }), ...extra,
+    state: {}, ...extra,
   };
 }
 
@@ -86,13 +85,10 @@ test('a run with no series, or an empty one, has no strips', () => {
 });
 
 test('the plate IMU is loaded for every kind that carries the series, and the playhead moves on every frame', () => {
-  const simMeta = { metrics: { settle: null, max_r: 3, peak_tilt: 1, hop: 0.1, lost: false }, plate_top: 1, frames: [], target: [0, 0],
-    settle_mm: 5, ball: { kind: 'sphere', radius: 1 } };
-  const simExtra = { truth: [[0, 0], [0, 0], [0, 0], [0, 0]], est: [[0, 0], [0, 0], [0, 0], [0, 0]], setpoint: [0, 0, 0, 0, 0, 0], setpoint_joints: [] };
-  for (const [kind, meta, extra] of [['script', {}, {}], ['session', { events: [] }, {}], ['tape-legs', {}, {}], ['sim-ball', simMeta, simExtra]]) {
+  for (const [kind, meta, extra] of [['script', {}, {}], ['session', { events: [] }, {}], ['tape-legs', {}, {}]]) {
     const p = parts();
     const loaded = [];
-    p.plot.loadImu = (run) => loaded.push(run);
+    p.plot.load = (run) => loaded.push(run);
     const run = { ...scriptRun, extra, meta: { ...scriptRun.meta, kind, ...meta } };
     loadRun(run, ctx, p);
     assert.equal(loaded[0], run, kind);
@@ -105,26 +101,26 @@ test('the plate IMU is loaded for every kind that carries the series, and the pl
 });
 
 test('drawn: the strips are labelled with their units and axes, the playhead is drawn at the frame\'s time, and a run without the series hides them', () => {
-  const p = runPlot({ onSeek: () => {} });
+  const p = imuPlot({ onSeek: () => {} });
   const plotParts = parts({ plot: p, right: ui.el('div', {}) });
   loadRun(scriptRun, ctx, plotParts);
   flush();
-  assert.equal(p.imuRoot.hidden, false);
-  let log = logs.get(p.imuRoot);
+  assert.equal(p.root.hidden, false);
+  let log = logs.get(p.root);
   assert.ok(log.texts.includes('specific force, g'), log.texts.join(' | '));
   assert.ok(log.texts.includes('body rate, °/s'), log.texts.join(' | '));
   assert.ok(log.texts.includes('+2') && log.texts.includes('+50'), log.texts.join(' | '));
   assert.ok(log.strokes > 0);
   frameRun({ t: 1.5, ended: false, extra: { setpoint: [0, 0, 0, 0, 0, 0], setpoint_joints: [] } }, scriptRun, plotParts);
   flush();
-  log = logs.get(p.imuRoot);
+  log = logs.get(p.root);
   const cursor = log.moves.at(-1);  // the playhead is the last line drawn: x = L + (t / T1)·(w − L − R) at 1.5 s of 3 s
   assert.deepEqual(cursor, [30 + 0.5 * (600 - 36), 14]);
   loadRun({ label: 'no imu', t: [0, 1], meta: { kind: 'script', ended: 'done' } }, ctx, plotParts);
-  assert.equal(p.imuRoot.hidden, true);
+  assert.equal(p.root.hidden, true);
 });
 
-test('dispose unwatches the theme on both canvases: every observer disconnected, every matchMedia listener removed (#1702)', () => {
+test('dispose unwatches the theme: every observer disconnected, every matchMedia listener removed (#1702)', () => {
   const observers = [], media = [], sizings = [];
   const prev = { MO: globalThis.MutationObserver, MM: globalThis.matchMedia, RO: globalThis.ResizeObserver };
   globalThis.MutationObserver = class { constructor() { this.disconnected = 0; observers.push(this); } observe() {} disconnect() { this.disconnected++; } };
@@ -135,13 +131,13 @@ test('dispose unwatches the theme on both canvases: every observer disconnected,
   };
   globalThis.ResizeObserver = class { constructor(cb) { this.cb = cb; this.disconnected = 0; sizings.push(this); } observe() { this.cb([{ contentRect: { width: 600, height: 150 } }]); } disconnect() { this.disconnected++; } };
   try {
-    const p = runPlot({ onSeek: () => {} }); // the ball plot and its IMU strips: one theme watcher each
-    assert.deepEqual([observers.length, media.length, sizings.length], [2, 2, 2]);
+    const p = imuPlot({ onSeek: () => {} }); // one theme watcher, one sizing observer
+    assert.deepEqual([observers.length, media.length, sizings.length], [1, 1, 1]);
     p.dispose();
-    assert.ok(observers.every((o) => o.disconnected === 1), 'both theme observers disconnected');
+    assert.ok(observers.every((o) => o.disconnected === 1), 'the theme observer disconnected');
     assert.ok(media.every((m) => m.removed.length === 1 && m.removed[0][0] === 'change' && m.added.some(([t, fn]) => t === 'change' && fn === m.removed[0][1])),
-      'both matchMedia listeners removed (the one that was added)');
-    assert.ok(sizings.every((o) => o.disconnected === 1), 'both sizing observers disconnected');
+      'the matchMedia listener removed (the one that was added)');
+    assert.ok(sizings.every((o) => o.disconnected === 1), 'the sizing observer disconnected');
   } finally {
     globalThis.MutationObserver = prev.MO;
     globalThis.matchMedia = prev.MM;

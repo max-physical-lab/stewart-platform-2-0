@@ -20,7 +20,7 @@
 # holds on a quiet one, so it runs at once; only when it fails does it wait for a quiet machine and run again, and that run decides.
 #
 #   sh tools/rtf.sh uv run python -m space.bench
-#   sh tools/rtf.sh --quiet-min 1 uv run python -m evals.record sway
+#   sh tools/rtf.sh --quiet-min 1 uv run python -m evals.fidelity
 # Test hooks: SP2_RTF_LOCK, SP2_RTF_LOAD (a fixed 1-min load), SP2_RTF_PCORES, SP2_RTF_POLL (s),
 # SP2_RTF_NO_TASKPOLICY.
 set -u
