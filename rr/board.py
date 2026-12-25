@@ -60,7 +60,9 @@ class Lines:
     def __init__(self, sock: str) -> None:
         import queue
 
-        self.q, self.conn, self.head = queue.SimpleQueue(), None, []
+        self.q, self.conn, self.head, self.part = queue.SimpleQueue(), None, [], ""
+        if os.path.exists(sock):
+            os.unlink(sock)
         self.srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.srv.bind(sock)
         self.srv.listen(4)
@@ -85,7 +87,8 @@ class Lines:
             yield self.q.get()
 
     def write(self, s: str) -> int:
-        for line in s.splitlines(True):
+        *lines, self.part = (self.part + s).split("\n")  # (print writes a line and its end apart)
+        for line in (x + "\n" for x in lines):
             if line.startswith(("EMU_DEVICE=", "EMU_CALIB=")):
                 self.head.append(line)  # (said to each hub after its clock is taken)
             else:
