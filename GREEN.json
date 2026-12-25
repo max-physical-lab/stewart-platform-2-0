@@ -1,0 +1,735 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-62e335",
+ "commit": "79fe4b84a2e524850c3e2aa62fe50d713b5fdc44",
+ "ended": 1798236543,
+ "parts": [
+  {
+   "all": "b355d4335fa9e69f",
+   "file": "tests/test_zerocheck.py",
+   "part": true,
+   "peak": 549,
+   "rc": 0,
+   "red": [],
+   "s": 34.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zerocheck.py::test_1559_a_whole_turn_doubt_at_the_rest_pose_is_lifted_by_a_camera_still_with_no_board": [
+     2.95
+    ],
+    "tests/test_zerocheck.py::test_a_camera_still_clears_a_tilt_doubt_without_an_imu_read": [
+     2.51
+    ],
+    "tests/test_zerocheck.py::test_a_correct_zero_off_home_writes_whole_turns_only_and_proves_them": [
+     2.95
+    ],
+    "tests/test_zerocheck.py::test_a_near_home_check_after_a_turns_only_check_completes_the_trust": [
+     2.84
+    ],
+    "tests/test_zerocheck.py::test_a_restore_that_changes_nothing_takes_the_flags_from_the_restored_file": [
+     2.49
+    ],
+    "tests/test_zerocheck.py::test_a_restore_that_changes_the_zeros_owes_every_leg_whatever_marker_it_brings_back": [
+     2.59
+    ],
+    "tests/test_zerocheck.py::test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten": [
+     2.55
+    ],
+    "tests/test_zerocheck.py::test_a_slip_refusal_is_not_cleared_by_a_check_with_no_still": [
+     2.2
+    ],
+    "tests/test_zerocheck.py::test_a_stop_while_the_checks_still_is_taken_voids_its_write": [
+     2.43
+    ],
+    "tests/test_zerocheck.py::test_a_write_that_leaves_the_reads_keeps_their_verdict": [
+     2.91
+    ],
+    "tests/test_zerocheck.py::test_no_plate_pose_at_the_park_cranks_writes_turns_only": [
+     2.65
+    ],
+    "tests/test_zerocheck.py::test_the_check_reads_the_sessions_own_store_not_the_environment_default": [
+     2.93
+    ]
+   }
+  },
+  {
+   "all": "67a8442e1e2612b5",
+   "file": "tests/test_real_move.py",
+   "part": true,
+   "peak": 1085,
+   "rc": 0,
+   "red": [],
+   "s": 35.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_move.py::test_a_go_pressed_at_once_after_mode_move_on_a_fresh_enable_is_planned": [
+     17.23
+    ],
+    "tests/test_real_move.py::test_a_stop_during_park_does_not_release": [
+     15.16
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a Stop just before]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a Stop over the release]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a Stop]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a move, short of the pose]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a move]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[nothing, short of the pose]": [
+     0.01
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[nothing]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "1eaa8bec8490bb8b",
+   "file": "tests/test_hit.py",
+   "peak": 774,
+   "rc": 0,
+   "red": [],
+   "s": 24.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_hit.py::test_a_bounce_off_the_table_between_looks_is_seen": [
+     1.06
+    ],
+    "tests/test_hit.py::test_a_fast_impact_on_a_rigid_face_keeps_e_and_the_hertzian_time[golf-33.0]": [
+     0.36
+    ],
+    "tests/test_hit.py::test_a_fast_impact_on_a_rigid_face_keeps_e_and_the_hertzian_time[golf-9.0]": [
+     0.42
+    ],
+    "tests/test_hit.py::test_a_fast_impact_on_a_rigid_face_keeps_e_and_the_hertzian_time[pingpong-9.0]": [
+     0.37
+    ],
+    "tests/test_hit.py::test_a_golf_ball_at_terminal_speed_does_not_tunnel_through_the_plate": [
+     0.45
+    ],
+    "tests/test_hit.py::test_a_restored_contact_state_rewrites_the_parts": [
+     0.38
+    ],
+    "tests/test_hit.py::test_balance_speeds_keep_the_contact_spring": [
+     1.74
+    ],
+    "tests/test_hit.py::test_fast_and_python_steps_agree_through_sub_stepped_impacts[start0]": [
+     1.94
+    ],
+    "tests/test_hit.py::test_fast_and_python_steps_agree_through_sub_stepped_impacts[start1]": [
+     2.31
+    ],
+    "tests/test_hit.py::test_nothing_of_the_machine_is_above_the_plate_inside[False]": [
+     4.57
+    ],
+    "tests/test_hit.py::test_nothing_of_the_machine_is_above_the_plate_inside[True]": [
+     0.53
+    ],
+    "tests/test_hit.py::test_the_approach_is_along_the_normal_of_what_it_comes_at": [
+     0.32
+    ],
+    "tests/test_hit.py::test_the_ball_hits_the_parts_besides_the_plate[px_rod0]": [
+     0.42
+    ],
+    "tests/test_hit.py::test_the_ball_hits_the_parts_besides_the_plate[px_rod_yoke_a0]": [
+     0.43
+    ],
+    "tests/test_hit.py::test_the_ball_hits_the_parts_besides_the_plate[px_top_plate]": [
+     0.72
+    ],
+    "tests/test_hit.py::test_the_parts_are_in_the_world_only_where_the_ball_can_reach_them": [
+     0.36
+    ],
+    "tests/test_hit.py::test_the_plant_flies_a_spinning_ball_as_the_flight_model_does": [
+     2.62
+    ]
+   }
+  },
+  {
+   "all": "877024089823d740",
+   "file": "tests/test_unknown_ball_emu.py",
+   "peak": 939,
+   "rc": 0,
+   "red": [],
+   "s": 38.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_unknown_ball_emu.py::test_sim_kind_takes_a_name_as_the_hosts_ball_and_any_other_spec_as_only_the_physics": [
+     0.48
+    ],
+    "tests/test_unknown_ball_emu.py::test_the_truth_flag_changes_the_physics_and_leaves_the_hosts_belief": [
+     0.0
+    ],
+    "tests/test_unknown_ball_emu.py::test_two_extreme_balls_are_two_different_balls_on_the_hub": [
+     35.38
+    ]
+   }
+  },
+  {
+   "all": "844860551ae635b0",
+   "file": "tests/test_emutime.py",
+   "peak": 868,
+   "rc": 0,
+   "red": [],
+   "s": 16.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emutime.py::test_a_pause_is_acted_on_at_admission_and_a_paused_machine_takes_only_what_a_paused_sim_does": [
+     0.16
+    ],
+    "tests/test_emutime.py::test_the_emulators_world_stops_with_the_hosts_clock": [
+     13.49
+    ],
+    "tests/test_emutime.py::test_the_row_is_on_the_emulator_and_not_on_the_real_machine": [
+     0.0
+    ],
+    "tests/test_emutime.py::test_the_timescale_is_bounded_like_the_sims": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "2a86223222caa4cb",
+   "file": "tests/test_sag_settled.py",
+   "peak": 578,
+   "rc": 0,
+   "red": [],
+   "s": 12.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sag_settled.py::test_the_settled_machine_rests_where_the_model_sags": [
+     10.54
+    ]
+   }
+  },
+  {
+   "all": "990f7b8561de7c9a",
+   "file": "tests/test_camd_lazy.py",
+   "peak": 346,
+   "rc": 0,
+   "red": [],
+   "s": 9.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camd_lazy.py::test_a_camd_that_reads_at_the_cameras_full_rate_while_idle_is_caught": [
+     2.5
+    ],
+    "tests/test_camd_lazy.py::test_a_consumer_that_does_not_watch_leaves_detection_at_the_idle_rate": [
+     0.51
+    ],
+    "tests/test_camd_lazy.py::test_a_stream_tap_gets_every_frame_decoded": [
+     0.17
+    ],
+    "tests/test_camd_lazy.py::test_a_video_frame_nobody_wants_is_not_decoded_and_a_wanted_one_is_bit_equal_to_the_plain_read": [
+     0.06
+    ],
+    "tests/test_camd_lazy.py::test_an_emulated_machine_takes_the_cameras_full_rate_for_live_only_and_no_slip_verdict": [
+     0.0
+    ],
+    "tests/test_camd_lazy.py::test_idle_the_head_detects_at_the_idle_rate_and_decodes_only_the_frames_that_are_due": [
+     2.5
+    ],
+    "tests/test_camd_lazy.py::test_the_full_rate_is_asked_for_by_live_a_tap_power_or_a_pose_that_is_wanted": [
+     0.22
+    ],
+    "tests/test_camd_lazy.py::test_the_http_face_keeps_one_connection_for_many_requests": [
+     0.51
+    ],
+    "tests/test_camd_lazy.py::test_the_hub_client_reuses_one_connection_and_redoes_one_camd_closed_while_idle": [
+     0.55
+    ],
+    "tests/test_camd_lazy.py::test_the_stream_asks_for_the_full_rate_only_while_its_owner_needs_it": [
+     0.04
+    ]
+   }
+  },
+  {
+   "all": "218756544922178e",
+   "file": "tests/test_tape_route.py",
+   "peak": 330,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_tape_route.py::test_a_tape_is_served_by_its_name_and_nothing_else_of_the_folder": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "0be831ecaf682883",
+   "file": "tests/test_zero_writes_end_the_state.py",
+   "peak": 289,
+   "rc": 0,
+   "red": [],
+   "s": 4.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zero_writes_end_the_state.py::test_a_calibration_write_ends_the_state_before_the_machine_takes_it": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_a_calibration_write_through_a_local_machine_name_requires_an_end": [
+     0.05
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_a_doubt_read_at_open_ends_the_state_before_it_is_written": [
+     0.01
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_a_machine_calibration_write_requires_an_end": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_a_tilt_doubt_ends_the_state_before_it_is_written": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_an_augmented_none_write_is_not_a_lift": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_an_end_in_the_same_block_before_the_write_dominates_it": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_an_end_on_one_branch_does_not_dominate_a_write_after_it": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first": [
+     1.69
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_removing_the_rollback_end_in_reconcile_is_flagged": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_the_scan_flags_an_annotated_doubt_write_and_passes_the_lifts": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "4833a37bf3b896e5",
+   "file": "tests/test_beat.py",
+   "peak": 299,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[400]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[401]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[402]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[403]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[404]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[405]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[406]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[407]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[408]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[409]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[410]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[411]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[412]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[413]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[414]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[415]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[416]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[417]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[418]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[419]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[420]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[421]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[422]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_lost_frame_moves_the_count_wherever_the_beat_stands[423]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_a_stream_read_only_now_and_then_is_told_as_it_comes_and_leaves_no_mark_on_the_next": [
+     0.01
+    ],
+    "tests/test_beat.py::test_one_late_frame_moves_nothing_and_a_new_stream_is_counted_anew": [
+     0.03
+    ],
+    "tests/test_beat.py::test_the_real_cameras_frames_are_even_once_its_stream_has_been_looked_at": [
+     0.03
+    ],
+    "tests/test_beat.py::test_the_simulated_camera_brings_its_frames_by_the_wire_and_the_host_is_told_even_times": [
+     0.39
+    ],
+    "tests/test_beat.py::test_the_times_told_are_even_and_keep_the_mean_of_the_arrivals[0.0013]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_the_times_told_are_even_and_keep_the_mean_of_the_arrivals[0.0042]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_the_times_told_are_even_and_keep_the_mean_of_the_arrivals[0.0079]": [
+     0.01
+    ],
+    "tests/test_beat.py::test_the_times_told_are_even_and_keep_the_mean_of_the_arrivals[0.0]": [
+     0.07
+    ]
+   }
+  },
+  {
+   "all": "7c0087a9f60c0277",
+   "file": "tests/test_reconcile_board_crc.py",
+   "peak": 319,
+   "rc": 0,
+   "red": [],
+   "s": 3.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_reconcile_board_crc.py::test_a_pending_origin_the_board_does_not_hold_is_aborted": [
+     0.17
+    ],
+    "tests/test_reconcile_board_crc.py::test_a_pending_origin_the_board_holds_is_committed": [
+     0.24
+    ],
+    "tests/test_reconcile_board_crc.py::test_the_status_carries_the_boards_config_crc_not_the_hosts": [
+     0.48
+    ]
+   }
+  },
+  {
+   "all": "8e14abcdd0877f8f",
+   "file": "tests/test_held_ball.py",
+   "peak": 262,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_held_ball.py::test_a_ball_held_far_from_its_target_gets_there_and_not_past_it[1000.0]": [
+     0.41
+    ],
+    "tests/test_held_ball.py::test_a_ball_held_far_from_its_target_gets_there_and_not_past_it[1300.0]": [
+     0.11
+    ],
+    "tests/test_held_ball.py::test_a_held_ball_is_pushed_off_at_the_speed_asked_for": [
+     0.13
+    ]
+   }
+  },
+  {
+   "all": "5a6c5b2a688c69ae",
+   "file": "tests/test_modegate_reads.py",
+   "peak": 316,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_modegate_reads.py::test_a_corrupt_calibration_is_refused_with_its_read_error_and_not_as_power_off": [
+     0.51
+    ],
+    "tests/test_modegate_reads.py::test_a_dead_camera_refuses_balance_with_its_reason": [
+     0.0
+    ],
+    "tests/test_modegate_reads.py::test_a_running_script_and_proven_whole_turns_are_read_off_the_session": [
+     0.0
+    ],
+    "tests/test_modegate_reads.py::test_the_calibration_is_read_once_per_change_of_its_file": [
+     0.0
+    ],
+    "tests/test_modegate_reads.py::test_with_the_link_down_the_supply_switch_is_not_known": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "13805a26a8f49467",
+   "file": "tests/control_reconnect_power.test.mjs",
+   "peak": 108,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_reconnect_power.test.mjs::1 after down and up, nothing that needs the machine on is open until the new hello says its power": [
+     0.41
+    ]
+   }
+  },
+  {
+   "all": "d43bc5d0ff239b11",
+   "file": "tests/test_rezero_reconcile.py",
+   "peak": 291,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rezero_reconcile.py::test_a_camera_operation_reconciles_trusted": [
+     0.02
+    ],
+    "tests/test_rezero_reconcile.py::test_a_failed_undo_holds_enable_and_keeps_the_pending": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_a_second_round_updates_the_same_pending": [
+     0.05
+    ],
+    "tests/test_rezero_reconcile.py::test_another_config_is_the_file_authoritative": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_hold_enable_refuses_enable": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_reconcile_waits_for_a_valid_status_then_holds": [
+     0.06
+    ],
+    "tests/test_rezero_reconcile.py::test_the_file_crc_means_the_origin_never_landed": [
+     0.02
+    ],
+    "tests/test_rezero_reconcile.py::test_the_new_crc_with_the_wanted_reads_is_committed": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_the_new_crc_with_wrong_reads_is_undone_on_the_g474": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_the_undo_ends_the_turns_proven_state_before_the_zero_write_back": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "6d87672951090dd5",
+   "file": "tests/control_band_slider.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_band_slider.test.mjs::1 a typed value beyond the track reaches onInput unclamped when no wall holds it": [
+     0.01
+    ],
+    "tests/control_band_slider.test.mjs::2 set() beyond the track is kept: get() and the box show it": [
+     0
+    ],
+    "tests/control_band_slider.test.mjs::3 a wall still clamps a typed value, and the box keeps the text until change": [
+     0
+    ],
+    "tests/control_band_slider.test.mjs::4 a zero-width track builds, re-spans and paints nothing without a throw": [
+     0
+    ],
+    "tests/control_band_slider.test.mjs::5 a refused span (lo above hi) throws and leaves the slider and its band as they were": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f800356967ae0b1a",
+   "file": "tests/control_workspace.test.mjs",
+   "peak": 98,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_workspace.test.mjs::1 a window shows while it is on the desk and its panel wants it; any group mix at once; the choice is remembered": [
+     0
+    ],
+    "tests/control_workspace.test.mjs::2 the palette lists the page's controls by their words and window, filters them, and moves to one (it has no sender)": [
+     0.01
+    ],
+    "tests/control_workspace.test.mjs::3 the palette rows are kit buttons (the control's name on the button), with no listbox or option role on the hand-made list": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "656c04d5f00ab7fd",
+   "file": "tests/agent_pose_error.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/agent_pose_error.test.mjs::1 a malformed ?pose= leaves twin.ready false and sets twin.error": [
+     0
+    ],
+    "tests/agent_pose_error.test.mjs::2 a well-formed ?pose= is not an error (twin.error stays null)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "62493917d0f79720",
+   "file": "tests/control_gate_absent.test.mjs",
+   "peak": 89,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_gate_absent.test.mjs::1 non-stop, row present, paused: Paused": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::10 stop, row absent: never locked (the stop keys: power.stop, calrun.job.stop, stopScript)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::11 the absent reason is the page's words, not the host's refusal": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::12 a stop with no row, in either spelling: never locked (the object form is the same control as the string)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::2 non-stop, row absent, paused: not here (WHY.absent)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::3 non-stop, row present, leased: Someone else has control": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::4 non-stop, row absent, leased: not here (WHY.absent)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::5 non-stop, row present, paused and leased: Someone else has control": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::6 non-stop, row absent, paused and leased: not here (WHY.absent)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::7 non-stop, row present, free: open": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::8 non-stop, row absent, free: not here (WHY.absent)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::9 stop, row present: never locked, whatever the facts": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "44c8eaae81416904",
+   "file": "tests/catch_pitcher_parts.test.mjs",
+   "peak": 108,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/catch_pitcher_parts.test.mjs::1 read-outs: release speed in m/s, flight time in s, impact is the landing speed, where it lands": [
+     0
+    ],
+    "tests/catch_pitcher_parts.test.mjs::2 read-outs: a landing off the plate says so; no landing says it never comes down, with dashes": [
+     0
+    ],
+    "tests/catch_pitcher_parts.test.mjs::3 badge: a verified throw is good and says Balance can catch it; an unverified one is warn and says Balance may miss it": [
+     0
+    ],
+    "tests/catch_pitcher_parts.test.mjs::4 launch: only the shot's own mode shows and takes its value": [
+     0
+    ],
+    "tests/catch_pitcher_parts.test.mjs::5 launch: a terminal value hides every slider and writes none (the host's own value)": [
+     0
+    ],
+    "tests/catch_pitcher_parts.test.mjs::6 roll: a verified envelope with its drops is rolled by the host, even without a launch table": [
+     0
+    ],
+    "tests/catch_pitcher_parts.test.mjs::7 roll: verified with no drop set draws from drops1; a named envelope draws from itself; no launch table rolls nothing": [
+     0
+    ],
+    "tests/catch_pitcher_parts.test.mjs::8 first value: a mode starts at its own value for the shot's height": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a1c34e4393f367f4",
+   "file": "tests/test_balance_ending_emu.py",
+   "part": true,
+   "peak": 1105,
+   "rc": 0,
+   "red": [],
+   "s": 109.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_ending_emu.py::test_a_release_in_the_ending_lets_the_drives_go": [
+     34.11
+    ],
+    "tests/test_balance_ending_emu.py::test_a_target_told_in_the_ending_does_not_send_the_ball_away_again": [
+     71.49
+    ]
+   }
+  },
+  {
+   "all": "e218216304cf3825",
+   "file": "tests/test_wiring_motion_emu.py",
+   "peak": 1524,
+   "rc": 0,
+   "red": [],
+   "s": 121.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs": [
+     118.24
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
