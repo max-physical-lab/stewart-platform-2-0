@@ -718,6 +718,8 @@ h3r1 cmd cloud/h3-reorder h3r-smoke1 sh h3r/run.sh smoke
 h3r2 cmd cloud/h3-reorder h3r-smoke2 sh h3r/run.sh smoke2
 h3r3 cmd cloud/h3-reorder h3r-full1 sh h3r/run.sh full1
 h3r4 cmd cloud/h3-reorder h3r-full2 sh h3r/run.sh full2
+h3r5 cmd cloud/h3-reorder h3r-full3 sh h3r/run.sh full3
+h3r6 cmd cloud/h3-reorder h3r-full4 sh h3r/run.sh full4
 cvprobe1 cmd cloud/client-versions cvprobe1 sh cv/probe.sh
 cvcli1 cmd cloud/client-versions cvcli1 sh cv/cells.sh new:new old:new plan:new new:plan
 cvcli2 cmd cloud/client-versions cvcli2 sh cv/cells.sh old:old plan:plan old:plan plan:old
