@@ -1,0 +1,6 @@
+rc=0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+EDGE park: 1 poses, 60 of 76 directions lose the pose below 11.5 deg, the first at 6.0 deg: ([0.0, 0.0, 135.0, 0.0, 0.0, 0.0], [1.0, 1.0, -1.0, 1.0, -1.0, -1.0], [-63.8, 63.8, -63.8, 63.8, -63.8, 63.8])
+EDGE home: 1 poses, 0 of 76 directions lose the pose below 11.5 deg, the first at 99.0 deg: None
+EDGE within 10 deg, 15 mm, z -10..30: 150 poses, 0 of 11400 directions lose the pose below 11.5 deg, the first at 99.0 deg: None
+EDGE z 100..135, 5 deg: 78 poses, 1641 of 5928 directions lose the pose below 11.5 deg, the first at 1.5 deg: ([4.4, -4.8, 130.3, 4.6, 0.4, 4.7], [-1.0, 1.0, 1.0, 1.0, 1.0, 1.0], [-76.5, 72.1, -62.8, 50.2, -55.8, 52.7])
