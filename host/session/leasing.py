@@ -434,15 +434,11 @@ def watch_hold(live) -> None:
         if before is None or before == now:
             return
         how = "ran out" if ran_out else "was let go" if now is None else "went to the next holder"
+        why = f"the hold on the bench {how}"
         # (the hub's own work too, under no hold: it goes on past nobody's window. Before the hold: a start installed ahead of its end is a running motion)
-        _end(
-            live,
-            lambda w: w.hold == before or (w.page, w.hold) == (None, None),
-            f"the hold on the bench {how}",
-            HOLD_ENDED,
-        )
+        _end(live, lambda w: w.hold == before or (w.page, w.hold) == (None, None), why, HOLD_ENDED)
         if not ran_out:
-            cut(live.snapshot()[0].host, f"the hold on the bench {how}")
+            cut(live.snapshot()[0].host, why)
             live.hold()
             return
         live.idle.pin(RAN_OUT)

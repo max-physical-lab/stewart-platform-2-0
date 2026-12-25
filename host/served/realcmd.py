@@ -225,7 +225,7 @@ def power_verb(live, page, msg: dict) -> None:
     if msg.get("action") == "stop" and (watch := live.planning) is not None:
         watch.work.end(
             STOP_CAME
-        )  # (it is over since the Stop was admitted: this frees the command thread now, not when the walk ends)
+        )  # (over since the Stop's admission; this frees the command thread before the walk ends)
     if msg.get("action") == "enable":
         live.idle.taken(live.admitted_epoch())
     if msg.get("action") == "motor":

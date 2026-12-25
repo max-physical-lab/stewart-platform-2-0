@@ -65,9 +65,7 @@ class Work:
     (None: the one now); `page` and `hold`: whose it is, and the bench hold it was asked for under (None: the hub's own; none); `start`: a `mode idle` or
     a Release that comes after it ends it. Only `end` ends one, and `over` is the one answer to whether it may go on (`check`)."""
 
-    def __init__(
-        self, stops: Stops, epoch: int | None = None, page=None, hold: str | None = None, start: bool = True
-    ) -> None:
+    def __init__(self, stops: Stops, epoch: int | None = None, page=None, hold=None, start=True) -> None:
         self.stops, self.epoch = stops, stops.epoch if epoch is None else epoch
         self.page, self.hold, self.start = page, hold, start
         self.watch: Watch | None = None  # the certification it waits for

@@ -59,9 +59,7 @@ class IdlePark:
     def __init__(self, live):
         self.live = live
         self.since: float | None = None  # when the wait under way began (monotonic); None: in use, or off
-        self._said: tuple[float, tuple] | None = (
-            None  # `park --after`: the wait's length, and whose turn it was said in
-        )
+        self._said: tuple[float, tuple] | None = None  # `park --after`: the wait, and whose turn it was said in
         self.pinned: str | None = None  # why this hold is not to be parked by itself
         self.moved: dict | None = (
             None  # how the last certified move ended (host/served/realmove.py ended): the frames' `moved`
@@ -260,9 +258,7 @@ class IdlePark:
             with self.live.under(work):
                 realpark.start(self.live, None, {})
         except Exception as e:  # noqa: BLE001 refused (unchecked zeros, no certified way, a Stop meanwhile): the machine stays held, and says why
-            if (
-                self.live.stops.epoch != work.epoch
-            ):  # (`_working` may have taken this Stop for one before the work it saw)
+            if self.live.stops.epoch != work.epoch:  # (`_working` may have taken this Stop for one before its work)
                 self.pin(STOPPED)
             elif leasing.holder(self.live) is not None:  # (somebody took it meanwhile: it waits for them, unpinned)
                 return

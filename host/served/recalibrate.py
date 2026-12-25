@@ -124,10 +124,7 @@ class Recalibrate:
                 raise ValueError("calrun.recalibrate: no machine is connected")
             self.running, self.result, self.step = True, None, "look"
             self._held_back = ""
-            work.page, work.start = (
-                None,
-                False,
-            )  # (the hub's own from here: it goes on when the page leaves, and no `mode idle` ends it)
+            work.page, work.start = None, False  # (the hub's own: no page's leaving ends it, and no `mode idle`)
             self._page, self._issuer, self._work, self._session = page, issuer, work, live.session
         try:
             threading.Thread(target=live.end.guarded(self._run, "recalibrate"), name="recalibrate", daemon=True).start()
