@@ -40,7 +40,7 @@ def one(a):
     while p.t < t0 + 14.0:
         if kind != "stroke" and plan is None and m.status().state == "on" and p.t > t0 + 0.4:
             dyn = Dynamics(rig); here = p.pose().copy()
-            to, speed = {"park-home": ([0, 0, 32.2, 0, 0, 0], WAY_SPEED), "slow-home": ([0, 0, 32.2, 0, 0, 0], 0.05), "tilt": ([0, 0, at[2], 2.0, 0, 0], WAY_SPEED), "tilt-fast": ([0, 0, at[2], 2.0, 0, 0], 1.0)}[kind]
+            to, speed = {"park-home": ([0, 0, 32.2, 0, 0, 0], WAY_SPEED), "slow-home": ([0, 0, 32.2, 0, 0, 0], 0.05), "tilt": ([0, 0, at[2], 2.0, 0, 0], WAY_SPEED), "tilt-fast": ([0, 0, at[2], 2.0, 0, 0], 0.6), "tilt4": ([0, 0, at[2], 4.0, 0, 0], 0.6)}[kind]
             frm = at.astype(float); q_off = held - host_q(frm)  # (it settled a little after the Release: the move starts from where the legs are, and that goes away on the way)
             plan = plan_move(dyn, budget(dyn, RATE), frm, np.array(to, float), speed); tm = p.t; nxt = p.t; end = tm + plan.T + 0.5
         if plan is None and kind != "stroke" and p.t >= nxt and m.status().state == "on":  # the host speaks from `on` (a silence would hold the board until a MOTION)
@@ -66,8 +66,9 @@ def one(a):
 
 if __name__ == "__main__":
     kinds, pose, legs = sys.argv[1].split(","), sys.argv[2], [int(c) for c in sys.argv[3]]
-    n8 = int(sys.argv[5]) if len(sys.argv) > 5 else 8
-    jobs = [(k, pose, leg, x, None) for k in kinds for leg in legs for x in [None] + [i / n8 for i in range(n8)]]
+    a5 = sys.argv[5] if len(sys.argv) > 5 else "8"  # a count, or LO:HI:STEP
+    places = [None] + [i / int(a5) for i in range(int(a5))] if ":" not in a5 else np.round(np.arange(*(float(c) for c in a5.split(":"))), 4).tolist()
+    jobs = [(k, pose, leg, x, None) for k in kinds for leg in legs for x in places]
     i, n = (int(c) for c in (sys.argv[4] if len(sys.argv) > 4 else "0/1").split("/"))
     with ProcessPoolExecutor(4) as ex:
         R = []
