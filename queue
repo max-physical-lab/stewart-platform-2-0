@@ -359,6 +359,9 @@ hbe-h4q cmd cloud/hbe-q4 hbe-h4q sh probes/hubs.sh G3,F5,H4 107/tennis,205/rand,
 hbe-h5q cmd cloud/hbe-q4 hbe-h5q sh probes/hubs.sh G2,F1,H1 106/rand,108/tennis,207/rand
 hbe-h6q cmd cloud/hbe-q4 hbe-h6q sh probes/hubs.sh R,G1,F7 109/tennis,208/rand,209/rand
 pgr-p1 cmd cloud/pushgr pgr-p1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh pgr/run.sh
+pgr-m0 cmd cloud/pushgr pgr-m0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python pgr/mut.py 0 7
+pgr-m1 cmd cloud/pushgr pgr-m1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python pgr/mut.py 8 14
+pgr-m2 cmd cloud/pushgr pgr-m2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python pgr/mut.py 15 21
 pg-lint cmd push-given pg-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
 pg-red cmd cloud/pg-red pg-red export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
 pg-t1 cmd push-given pg-t1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow pointplan balltests ballplay balljudge ball_ladder ballrun balancer trialmeter one_implementation getattr_ratchet | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
