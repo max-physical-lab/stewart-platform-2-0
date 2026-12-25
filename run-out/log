@@ -1,0 +1,445 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...FFFFFF....FF................................FF                        [100%]
+=================================== FAILURES ===================================
+_ test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[moving] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9d702785a0>
+why = 'moving'
+
+    @pytest.mark.parametrize("why", ["moving", CAL_LATE])
+    def test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again(monkeypatch, why):
+        """`cal_late`: the zeros the look just wrote are not yet the daemon's (host/served/orders.py)."""
+        w = World(monkeypatch)
+        w.settling, w.unsettled = 3, why
+>       assert w.run()["ok"] and w.settling == 0
+E       assert (False)
+
+tests/test_recalibrate.py:225: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: no_power: not now
+_ test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[cal_late] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9d5cf73050>
+why = 'cal_late'
+
+    @pytest.mark.parametrize("why", ["moving", CAL_LATE])
+    def test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again(monkeypatch, why):
+        """`cal_late`: the zeros the look just wrote are not yet the daemon's (host/served/orders.py)."""
+        w = World(monkeypatch)
+        w.settling, w.unsettled = 3, why
+>       assert w.run()["ok"] and w.settling == 0
+E       assert (False)
+
+tests/test_recalibrate.py:225: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: no_power: not now
+____ test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle _____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9d5cf73950>
+
+    def test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle(monkeypatch):
+        """#2031: the zeros just written are 11 deg off, so no look has agreed lately; the move home is refused `look_stale` and passes a second later."""
+        w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+        w.refuse_starts = [LOOK_STALE, LOOK_STALE]
+        got = w.run()
+>       assert got["ok"] and w.refused_starts == 2 and len(w.moves) == 1, got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798199629.159899, 'why': 'move: refused for now'}
+E       assert (False)
+
+tests/test_recalibrate.py:239: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: move: refused for now
+_ test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9d5ab01a90>
+
+    def test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round(monkeypatch):
+        """Not given up and looked at again at once (ROUNDS): the same round's move goes when the refusal passes."""
+        w = World(monkeypatch)
+        w.refuse_starts = [HOST_STALLED] * 3
+        got = w.run()
+>       assert got["ok"] and w.live.vision.calls == 2 and len(w.moves) == 1, got
+E       AssertionError: {'ok': False, 'code': 'not_settled', 'at': 1798199629.1735454, 'why': 'no trusted look near home in 4 rounds'}
+E       assert (False)
+
+tests/test_recalibrate.py:247: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: not_settled: no trusted look near home in 4 rounds
+___________ test_the_wait_between_move_tries_ends_at_once_on_a_stop ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9d5ab49f40>
+
+    def test_the_wait_between_move_tries_ends_at_once_on_a_stop(monkeypatch):
+        w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+        w.refuse_starts = [LOOK_STALE] * 99
+        w.start()
+>       wait_until(lambda: w.refused_starts >= 3, 10.0, "the move to be asked again")
+
+tests/test_recalibrate.py:254: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_the_wait_between_move_tries_ends_at_once_on_a_stop.<locals>.<lambda> at 0x7f9d5abf0220>
+timeout = 10.0, what = 'the move to be asked again', clock = None
+interval = 0.01
+
+    def wait_until(
+        pred: Callable[[], Any],
+        timeout: float = 5.0,
+        what: str = "the condition",
+        *,
+        clock: Any = None,
+        interval: float = POLL_S,
+    ) -> None:
+        """Return once `pred()` is truthy; raise AssertionError naming `what` if it is not within `timeout` s."""
+        if not holds_within(pred, timeout, clock=clock, interval=interval):
+>           raise AssertionError(f"{what} did not hold within {timeout:g} s")
+E           AssertionError: the move to be asked again did not hold within 10 s
+
+tests/waiting.py:88: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: move: refused for now
+_________ test_a_passing_refusal_that_outlasts_its_bound_ends_the_job __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9d5cf63770>
+
+    def test_a_passing_refusal_that_outlasts_its_bound_ends_the_job(monkeypatch):
+        monkeypatch.setattr(recalibrate, "PASSING_S", 0.3)
+        monkeypatch.setattr(recalibrate, "POLL_S", 0.01)
+        w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+        w.refuse_starts = [HOST_STALLED] * 999
+        got = w.run()
+>       assert got["code"] == "failed" and w.refused_starts > 1 and not w.moves, got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798199639.213756, 'why': 'move: refused for now'}
+E       assert ('failed' == 'failed'
+E         
+E           failed and 1 > 1)
+E        +  where 1 = <test_recalibrate.World object at 0x7f9d702785a0>.refused_starts
+
+tests/test_recalibrate.py:265: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: move: refused for now
+_____________ test_the_wait_for_an_enable_ends_with_a_stop[a Stop] _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9d5ab81ff0>
+how = 'a Stop'
+
+    @pytest.mark.parametrize("how", ["a Stop", "a power release"])
+    def test_the_wait_for_an_enable_ends_with_a_stop(monkeypatch, how):
+        w = World(monkeypatch)
+        monkeypatch.setattr(recalibrate, "POWER_S", 60.0)  # (past the time `end` gives the job)
+        w.settling, w.unsettled = NEVER, CAL_LATE
+        w.start()
+        wait_until(lambda: w.settling < NEVER, 10.0, "the first refusal")
+        if how == "a Stop":
+            w.live.stops.epoch += 1
+        else:
+            w.job.cancel("power release")
+>       assert w.end()["code"] == "stopped" and not w.moves and "enable" not in w.powers
+E       AssertionError: assert ('no_power' == 'stopped'
+E         
+E         - stopped
+E         + no_power)
+
+tests/test_recalibrate.py:306: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: no_power: not now
+________ test_the_wait_for_an_enable_ends_with_a_stop[a power release] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9d5ab809f0>
+how = 'a power release'
+
+    @pytest.mark.parametrize("how", ["a Stop", "a power release"])
+    def test_the_wait_for_an_enable_ends_with_a_stop(monkeypatch, how):
+        w = World(monkeypatch)
+        monkeypatch.setattr(recalibrate, "POWER_S", 60.0)  # (past the time `end` gives the job)
+        w.settling, w.unsettled = NEVER, CAL_LATE
+        w.start()
+        wait_until(lambda: w.settling < NEVER, 10.0, "the first refusal")
+        if how == "a Stop":
+            w.live.stops.epoch += 1
+        else:
+            w.job.cancel("power release")
+>       assert w.end()["code"] == "stopped" and not w.moves and "enable" not in w.powers
+E       AssertionError: assert ('no_power' == 'stopped'
+E         
+E         - stopped
+E         + no_power)
+
+tests/test_recalibrate.py:306: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: no_power: not now
+____ test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False] ____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-340/test_through_the_hub_a_doubted0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9d5cfe1860>
+hung = False
+
+    @pytest.mark.usefixtures("patient_emulator")
+    @pytest.mark.parametrize("hung", [False, True])
+    def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, monkeypatch, hung):
+        """`hung`: from the fault of an Enable whose leg 4 did not follow the check stroke (#341, #2030)."""
+        monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                pumping(c)
+                ws, _ = await claimed_ws(c, hub)
+                m, home = live.session.machine, live.session.ready()[0].home
+    
+                class Seen(Camera):
+                    def __getattr__(self, name):
+                        return getattr(real, name)
+    
+                    def recovery_evidence(self, epoch, max_age_s):
+                        return None
+    
+                    def recovery_deadline(self, epoch, max_age_s):
+                        return time.monotonic() + max_age_s
+    
+                real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+                cam = Seen(w, [])
+    
+                def at_pose(world, machine):
+                    w.pose = live.session.host.measured()
+                    w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+                    return trusted(world, machine)
+    
+                cam.looks = [turns, at_pose]
+                if hung:
+                    live.session.drive_power("release")
+                    # (`off` is said 10 ms before the drives are switched off, and an Enable in between leaves them on: no one_phase then)
+                    await until(lambda: set(live.session.status().drives) == {"off"}, 60)
+                    emulator = live.session.emulator
+                    assert emulator is not None
+                    emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
+                    await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+                    await until(lambda: live.session.status().state == "fault", 60)
+                    assert "leg 4: drive does not follow the check stroke" in live.session.status().fault
+                m.zeros_unverified, m.turns_proven = DOUBT, False
+                monkeypatch.setattr(live, "vision", cam)
+                since = time.perf_counter()
+                await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
+                await until(lambda: live.recal.running, 30)
+                await ws.send_str(json.dumps({"type": "park"}))
+                assert "Stop ends it" in (await next_msg(ws, "refused", 60, re="park"))["message"]
+                f = await frame_where(ws, lambda f: fresh(f, since) and f["host"]["recalibrate"]["result"] is not None, 240)
+                got = f["host"]["recalibrate"]
+                assert got["result"]["ok"], got
+                assert not got["running"] and live.session.status().state == "on"
+                pose = await asyncio.to_thread(live.session.host.measured)
+                # (more: a computer that stood 0.3 s let the camera's word on the move run out, and the job looks again)
+                assert cam.calls >= 2
+                assert np.linalg.norm(pose[:3] - home[:3]) < 1.0
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:617: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            pumping(c)
+            ws, _ = await claimed_ws(c, hub)
+            m, home = live.session.machine, live.session.ready()[0].home
+    
+            class Seen(Camera):
+                def __getattr__(self, name):
+                    return getattr(real, name)
+    
+                def recovery_evidence(self, epoch, max_age_s):
+                    return None
+    
+                def recovery_deadline(self, epoch, max_age_s):
+                    return time.monotonic() + max_age_s
+    
+            real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+            cam = Seen(w, [])
+    
+            def at_pose(world, machine):
+                w.pose = live.session.host.measured()
+                w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+                return trusted(world, machine)
+    
+            cam.looks = [turns, at_pose]
+            if hung:
+                live.session.drive_power("release")
+                # (`off` is said 10 ms before the drives are switched off, and an Enable in between leaves them on: no one_phase then)
+                await until(lambda: set(live.session.status().drives) == {"off"}, 60)
+                emulator = live.session.emulator
+                assert emulator is not None
+                emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
+                await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+                await until(lambda: live.session.status().state == "fault", 60)
+                assert "leg 4: drive does not follow the check stroke" in live.session.status().fault
+            m.zeros_unverified, m.turns_proven = DOUBT, False
+            monkeypatch.setattr(live, "vision", cam)
+            since = time.perf_counter()
+            await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
+            await until(lambda: live.recal.running, 30)
+            await ws.send_str(json.dumps({"type": "park"}))
+            assert "Stop ends it" in (await next_msg(ws, "refused", 60, re="park"))["message"]
+            f = await frame_where(ws, lambda f: fresh(f, since) and f["host"]["recalibrate"]["result"] is not None, 240)
+            got = f["host"]["recalibrate"]
+>           assert got["result"]["ok"], got
+E           AssertionError: {'running': False, 'step': None, 'result': {'ok': False, 'code': 'no_power', 'at': 1798199677.9963553, 'why': 'enable: the platform is moving (stop, let it come to rest)'}}
+E           assert False
+
+tests/test_recalibrate.py:610: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T11:54:06.327+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: no_power: enable: the platform is moving (stop, let it come to rest)
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+____ test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True] _____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-340/test_through_the_hub_a_doubted1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9d23066890>
+hung = True
+
+    @pytest.mark.usefixtures("patient_emulator")
+    @pytest.mark.parametrize("hung", [False, True])
+    def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, monkeypatch, hung):
+        """`hung`: from the fault of an Enable whose leg 4 did not follow the check stroke (#341, #2030)."""
+        monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                pumping(c)
+                ws, _ = await claimed_ws(c, hub)
+                m, home = live.session.machine, live.session.ready()[0].home
+    
+                class Seen(Camera):
+                    def __getattr__(self, name):
+                        return getattr(real, name)
+    
+                    def recovery_evidence(self, epoch, max_age_s):
+                        return None
+    
+                    def recovery_deadline(self, epoch, max_age_s):
+                        return time.monotonic() + max_age_s
+    
+                real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+                cam = Seen(w, [])
+    
+                def at_pose(world, machine):
+                    w.pose = live.session.host.measured()
+                    w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+                    return trusted(world, machine)
+    
+                cam.looks = [turns, at_pose]
+                if hung:
+                    live.session.drive_power("release")
+                    # (`off` is said 10 ms before the drives are switched off, and an Enable in between leaves them on: no one_phase then)
+                    await until(lambda: set(live.session.status().drives) == {"off"}, 60)
+                    emulator = live.session.emulator
+                    assert emulator is not None
+                    emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
+                    await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+                    await until(lambda: live.session.status().state == "fault", 60)
+                    assert "leg 4: drive does not follow the check stroke" in live.session.status().fault
+                m.zeros_unverified, m.turns_proven = DOUBT, False
+                monkeypatch.setattr(live, "vision", cam)
+                since = time.perf_counter()
+                await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
+                await until(lambda: live.recal.running, 30)
+                await ws.send_str(json.dumps({"type": "park"}))
+                assert "Stop ends it" in (await next_msg(ws, "refused", 60, re="park"))["message"]
+                f = await frame_where(ws, lambda f: fresh(f, since) and f["host"]["recalibrate"]["result"] is not None, 240)
+                got = f["host"]["recalibrate"]
+                assert got["result"]["ok"], got
+                assert not got["running"] and live.session.status().state == "on"
+                pose = await asyncio.to_thread(live.session.host.measured)
+                # (more: a computer that stood 0.3 s let the camera's word on the move run out, and the job looks again)
+                assert cam.calls >= 2
+                assert np.linalg.norm(pose[:3] - home[:3]) < 1.0
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:617: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_recalibrate.py:605: in go
+    await until(lambda: live.recal.running, 30)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted.<locals>.go.<locals>.<lambda> at 0x7f9d3b3739c0>
+timeout = 30, say = None
+
+    async def until(pred, timeout=10.0, say: Callable[[], object] | None = None):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it), with what `say`
+        answers then: how things stand instead."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out" if say is None else f"timed out after {timeout:g} s: {say()}"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:163: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T11:54:40.467+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: no_power: enable: the platform is moving (stop, let it come to rest)
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[moving]
+FAILED tests/test_recalibrate.py::test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[cal_late]
+FAILED tests/test_recalibrate.py::test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle
+FAILED tests/test_recalibrate.py::test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round
+FAILED tests/test_recalibrate.py::test_the_wait_between_move_tries_ends_at_once_on_a_stop
+FAILED tests/test_recalibrate.py::test_a_passing_refusal_that_outlasts_its_bound_ends_the_job
+FAILED tests/test_recalibrate.py::test_the_wait_for_an_enable_ends_with_a_stop[a Stop]
+FAILED tests/test_recalibrate.py::test_the_wait_for_an_enable_ends_with_a_stop[a power release]
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False]
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True]
+10 failed, 39 passed in 91.10s (0:01:31)
