@@ -60,6 +60,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import overload
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -210,6 +211,10 @@ class Balancer:
         self.omega, self.w_cap = float(omega), float(w_cap)
         self.K = gains(self.spec, self.omega)
 
+    @overload
+    def rate_at(self, a_norm: float, h: float) -> float: ...
+    @overload
+    def rate_at(self, a_norm: NDArray[np.float64], h: float) -> NDArray[np.float64]: ...
     def rate_at(self, a_norm: float | NDArray[np.float64], h: float) -> float | NDArray[np.float64]:
         """mm/s³: the rate bound for a step of h s from |a| = a_norm (bound: the crank's there, control/feasible.py; shaped: w_cap)."""
         return self.w_cap if self.limits is None else self.limits.rate_at(a_norm, h)
