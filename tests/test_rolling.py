@@ -40,8 +40,9 @@ def lean(p: Plant, deg: float) -> None:
 
 
 def held(ball: Ball = STIFF) -> Plant:
-    """The machine holding pose 0, its parts apart: it stands still in every test here, so their contacts are not searched for."""
-    p = Plant(ball)
+    """The machine holding pose 0, its parts apart: it stands still in every test here, so their contacts are not searched for.
+    The plate is rigid on its legs: the ball's own resistance is what is measured, not how the plate gives under it."""
+    p = Plant(ball, give=None)
     p.advance(0.3)
     Apart(p).look()
     return p

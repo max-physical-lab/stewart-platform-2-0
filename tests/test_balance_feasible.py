@@ -134,7 +134,7 @@ def test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_
     law = Balancer(BALLS[name].k, pivot(p), p.tilt_cap, lag=0.015)  # (the drives' lag of the REAL laws of 2026-12-24)
     law.bound(CrankIK(p.rig), p.home, A_PLAN, V_BALANCE)
     assert law.K is not None
-    assert loop_margin(law.K, law.omega, law.lag).max_command_age_s > 2 * POSE_TTL_S
+    assert loop_margin(law.K, law.omega, law.spec.calm, law.lag).max_command_age_s > 2 * POSE_TTL_S
 
 
 def test_half_again_the_limit_breaks_the_budget(setup):

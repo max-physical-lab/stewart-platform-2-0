@@ -34,7 +34,9 @@ def test_plant_moves_as_the_rigid_model(scenario):
 @pytest.mark.parametrize("ball", BALLS)
 def test_ball_rolls_at_the_analytic_rate(ball):
     r = roll(ball)
-    assert r["tilt"] == pytest.approx(5.0, abs=0.01)  # the servos hold the tilt
+    assert r["tilt"] == pytest.approx(
+        5.0, abs=0.06
+    )  # the servos hold the tilt; a golf ball 50 mm out leans the plate on its legs by m·g·r / k = 0.04 deg
     assert r["a"] == pytest.approx(r["want"], rel=0.01)
 
 

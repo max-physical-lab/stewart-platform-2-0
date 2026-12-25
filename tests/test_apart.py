@@ -21,8 +21,9 @@ def test_a_balance_trial_is_the_same_bits_without_the_machines_contacts():
 
 
 def _hit(apart: bool) -> tuple[Plant, Apart | None, set[str]]:
-    """A ball let go above a motor strikes a rod yoke beside it: the plant 0.045 s later, and what the ball has met."""
-    p, met = Plant("golf"), set()
+    """A ball let go above a motor strikes a rod yoke beside it: the plant 0.045 s later, and what the ball has met.
+    The plate is rigid on its legs: one that gives takes the blow without a yoke touching its mount."""
+    p, met = Plant("golf", give=None), set()
     checked = Apart(p) if apart else None
     g = next(i for i in range(p.m.ngeom) if p.m.geom(i).name.startswith("px_motor_block"))
     x, y, z = p.d.geom_xpos[g] * 1e3

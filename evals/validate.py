@@ -148,7 +148,7 @@ def cross_check(scenario: str, rate: float = HOST_HZ) -> dict:
     start; poses as offsets from home) with the largest |MuJoCo − rigid| and
     amplitude per axis; `approach`: the same before it (rest, the move to
     home and the hold; amplitude = home's offset from zero)."""
-    p = Plant(None, vdc=None)
+    p = Plant(None, vdc=None, give=None)
     trace = rigid_trace(scenario, p.home, rate)
     mj, limited = replay(trace, p)
     t = np.array([r["t"] for r in trace["log"]]) - trace["start"]

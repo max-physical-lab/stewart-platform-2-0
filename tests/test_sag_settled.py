@@ -1,6 +1,7 @@
 """docs/simulation.md sag row: a machine held at a commanded pose rests where gravity puts it. The fitted drives
 are proportional only (no integral action, docs/simulation.md), so the settled plate sits off the pose by the
-model's static sag (host/rules/dynamics.py Dynamics.sag: each crank off by g/K through Jq). Measured on the live
+model's static sag (host/rules/dynamics.py Dynamics.sag: each crank off by g/K through Jq). The plate is rigid here: what it leans on its legs besides
+(plant/sway.py, 0.15 mm at this pose) the encoders do not see and the host does not know. Measured on the live
 machine (host/emu/cmachine.py), settled 0.5 s after the move."""
 
 import json
@@ -24,7 +25,7 @@ FROM, TO = np.zeros(6), np.array([15, -10, 12, 8, -5, 10.0])
 
 def test_the_settled_machine_rests_where_the_model_sags():
     rig = json.loads((ASSETS / "rig.json").read_text())
-    m = CMachine(None, seed=0)
+    m = CMachine(None, seed=0, give=None)
     plant, host = m.plant, Host(rig, 800)
     m.calibrate_host(host)  # (the magnets' zero error: what a host's calibration holds)
     run = Runner(host, m)

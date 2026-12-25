@@ -27,7 +27,9 @@ def rig():
 
 
 def _run(rig):
-    m = CMachine(None, seed=0)
+    m = CMachine(
+        plant=Plant(None, give=None), seed=0
+    )  # (rigid: this is the drives' and the host's own error, not the 0.17 mm a tilted plate sags on its legs)
     plant, host = m.plant, Host(rig, RATE)
     m.calibrate_host(host)  # (the magnets' zero error: what a host's calibration holds)
     run = Runner(host, m)

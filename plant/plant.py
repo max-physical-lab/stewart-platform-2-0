@@ -65,7 +65,7 @@ from hw.servo import MACHINE_VDC, ceiling, load, with_vdc
 from plant.macro import Macro
 from plant.stepbind import BIG, Stepper
 from plant.stepper import Q0
-from plant import mjb, model
+from plant import mjb, model, sway
 from plant.whatif import set_j0
 from source.terms import MACRO_DEFAULT
 from core.units import MM
@@ -94,13 +94,14 @@ class Plant:
         lash: np.ndarray | None = None,
         gating: bool = True,
         hold: float = HOLD,
+        give: sway.Sway | None = sway.MEASURED,
     ):
         """mech: the identified legs (kin/mech.py: 66, zeros in z), the plant is that machine, its links laid out from the identified
         rig (plant/identified.py). lash: each drive's backlash (rad, 6; kin/lash.py): each encoder reads its crank less the offset
         `self.off` at the plate's pose (`sync_backlash`). None: none (lash without mech: CAD's legs with it). `self.encoder0`: the encoders' angles at pose 0, no backlash
         (the host's frame); `self.host_ik`: the host's IK in that frame (kin/mech.py `identified`). gating: False: the batched stepper
         without its gate (plant/gate.py), the ungated reference its bits are checked against. hold: a released crank's dry friction, N·m
-        (hw/params.py HOLD; 0: the free fall, evals/collapse.py)."""
+        (hw/params.py HOLD; 0: the free fall, evals/collapse.py). give: the springs the plate stands on (plant/sway.py); None: a rigid machine."""
         # A plant, with the host and machine around it, ends as garbage in reference cycles (#440) whose memory is mostly C
         # (MuJoCo's, the emulated machine's), not weighed by Python's collector: they outlive the trial in its oldest generation,
         # which it collects rarely, and a process building plant after plant grew ~290 MB each (a Monte Carlo worker 767 -> 2,325 MB
@@ -125,8 +126,9 @@ class Plant:
         self.j0, dt = fixed["j0"], self.servo_p["dt"]
         self.ball = resolve(ball) if isinstance(ball, str) else ball
         # the model (plant/model.py), compiled once in a process of its own and loaded here (plant/mjb.py): no compile's memory in this one
-        c = mjb.compiled(model.inputs(xml, dt, self.drive, self.ball, rig if mech is not None else None))
+        c = mjb.compiled(model.inputs(xml, dt, self.drive, self.ball, rig if mech is not None else None, give))
         self.m = c.m
+        self.give = give
         self.table = place_table(
             self.m, c.lowest
         )  # before any MjData: it computes the world's geoms once (lowest: the full model's world body)

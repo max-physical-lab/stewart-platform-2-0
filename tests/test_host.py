@@ -58,7 +58,7 @@ def test_a_mis_leveled_home_is_tilted_and_reads_home():
     m = CMachine(plant=p)
     m.level(1.5, -1.0)  # (before it boots: the magnets move with it)
     m.boot().calibrate_host(host)
-    Runner(host, m).advance(p.t + 0.3)
+    Runner(host, m).advance(p.t + 1.0)  # (the plate has swayed to rest on its legs: plant/sway.py)
     assert p.pose()[3:5] == pytest.approx([1.5, -1.0], abs=0.01)
     assert (
         np.abs(host.measured()).max() < 0.1
