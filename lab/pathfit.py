@@ -16,7 +16,7 @@ def fit(path, L, keep=0.0, part=1.0, fast=1.0):
     import scipy.sparse as sp
     n = round(path.duration / H)
     ts = np.arange(n + 1) * H
-    ref = path.at(ts)[0]
+    ref = path.at(ts, kicked=False)[0]
     P, V, A = (cp.Variable((n + 1, 2)) for _ in range(3))
     big = cp.Variable(n + 1, nonneg=True)
     J = (A[1:] - A[:-1]) / H
@@ -35,7 +35,7 @@ def fit(path, L, keep=0.0, part=1.0, fast=1.0):
 
 
 class Fitted(Path):
-    """A path given by its samples (`fit`), read as cubic pieces."""
+    """A path given by its samples (`fit`), read as cubic pieces, and its pushes as they were told on top."""
 
     @classmethod
     def of(cls, path, samples):
@@ -43,6 +43,7 @@ class Fitted(Path):
         for f in ("terms", "lap", "ramp", "duration", "changes", "kicks"):
             object.__setattr__(self, f, getattr(path, f))
         object.__setattr__(self, "s", samples)
+        object.__setattr__(self, "told", path)
         return self
 
     def at(self, tau, kicked=True):
@@ -51,7 +52,10 @@ class Fitted(Path):
         k = np.minimum((t / H).astype(int), len(ts) - 2)
         u = (t - k * H)[..., None]
         j = (A[k + 1] - A[k]) / H
-        return P[k] + V[k] * u + A[k] * u * u / 2 + j * u**3 / 6, V[k] + A[k] * u + j * u * u / 2, A[k] + j * u
+        out = P[k] + V[k] * u + A[k] * u * u / 2 + j * u**3 / 6, V[k] + A[k] * u + j * u * u / 2, A[k] + j * u
+        if not (kicked and self.kicks):
+            return out
+        return tuple(o + x - y for o, x, y in zip(out, self.told.at(tau), self.told.at(tau, kicked=False)))
 
 
 if __name__ == "__main__":
