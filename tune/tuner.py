@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from run import one, template
 from table import values
 
-GROUPS = "goal,fast,push,path,turn,lies,hand,hard"
+GROUPS = "goal,fast,push,path,F12,lies,hand,hard"  # (F9 to F11 ask for more than the plate's speed limit: nothing is tuned by them)
 
 
 def loss(v: dict) -> float:
@@ -19,7 +19,7 @@ def loss(v: dict) -> float:
         return 3.0
     q = lambda k, x: 3.0 if v.get(k) is None else min(v[k] / x, 3.0)
     e = {"goal": lambda: (q("worst", 10) + q("back", 1.5)) / 2, "push": lambda: (q("worst", 20) + q("back", 1.5)) / 2, "path": lambda: (q("off", 15) + q("worst", 40)) / 2,
-         "turn": lambda: (q("off", 15) + q("worst", 40)) / 2, "fast": lambda: max(0.0, (v["out"] or 0) - 100) / 20}.get(v["g"], lambda: (q("off", 10) + q("back", 3)) / 2)()
+         "F12": lambda: (q("off", 15) + q("worst", 40)) / 2, "fast": lambda: max(0.0, (v["out"] or 0) - 100) / 20}.get(v["g"], lambda: (q("off", 10) + q("back", 3)) / 2)()
     return e + 10.0 * bool(v["rail"]) + q("shake", 0.25)
 
 

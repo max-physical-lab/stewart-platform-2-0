@@ -1,5 +1,5 @@
 """What each variant changes: python tune/report.py DIR… [--all]. Paired with `base` case by case; the A/A spread from the base~SALT runs (the same cases, another draw of the camera's noise).
-The rule was written down before the first run (tune/README of the report: TODO/evidence/law-numbers-1225.md): a number matters where a change of a measure is both beyond the A/A spread
+The rule was written down before the first run (TODO/evidence/law-numbers-1225.md): a number matters where a change of a measure is both beyond the A/A spread
 (3 σ, and again on other balls) and large enough to care (LARGE)."""
 import json, math, sys
 from pathlib import Path
@@ -9,13 +9,18 @@ import numpy as np
 MEASURES = {"rail": ("runs with a rail contact, of 100", 1.0), "ok": ("runs passed, of 100", -3.0), "off": ("mm off target", 1.0), "worst": ("mm, worst", 3.0), "back": ("s to settle", 0.1), "shake": ("deg, 4 to 15 Hz", 0.02)}
 
 
+# these ask for more than the plate's speed limit (1.20, 1.26 and 1.93 of it): shown, but no number is judged or tuned by them
+OVER = {"F9": "over", "F10": "over", "F11": "over"}
+
+
 def load(files):
     out = {}
     for f in files:
         d = out.setdefault(f.stem, {})
         for line in f.read_text().split("\n"):
-            if line:
+            if line.startswith("{") and line.endswith("}"):
                 v = json.loads(line)
+                v["g"] = OVER.get(v["c"], v["g"])
                 d[v["g"], v["c"], v["i"]] = v
     return out
 
@@ -64,10 +69,15 @@ def main():
         if name == "base" or name.startswith("base~"):
             continue
         said = []
-        for m, (_, large) in MEASURES.items():
+        up = sum(bool(r[k]["rail"]) and not base[k]["rail"] for k in keys if k in r)
+        down = sum(bool(base[k]["rail"]) and not r[k]["rail"] for k in keys if k in r)
+        p = sum(math.comb(up + down, i) for i in range(max(up, down), up + down + 1)) / 2 ** (up + down) * 2 if up != down else 1.0
+        if p < 0.01 or up + down and "--all" in sys.argv:
+            said.append((-99 if p < 0.01 else 0, f"RAIL +{up} -{down} runs (p {min(p, 1):.2g}){' WORSE' if up > down else ' better'}"))
+        for m, (_, large) in list(MEASURES.items())[1:]:
             t = table(cut(r), m)
             for g in groups:
-                if g not in t or len(t[g]) != len(B[m][g]):
+                if g == "over" or g not in t or len(t[g]) != len(B[m][g]):
                     continue
                 d = t[g] - B[m][g]
                 d = d[np.isfinite(d)]
