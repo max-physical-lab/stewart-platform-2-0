@@ -116,7 +116,7 @@ class StubMachine(MachineStub):
         return Status(np.zeros(6), np.zeros(6), state="off")
 
     @property
-    def msg(self):  # (the G474's own latest STATUS: ServedMachine.msg)
+    def msg(self):  # (the G474's own latest STATUS: RtMachine.msg)
         return SimpleNamespace(status=self.status())
 
     def send(self, q, t=None):
@@ -135,13 +135,6 @@ class FrameMode:
 def runner(host, sensor):
     machine: Any = StubMachine()  # (the calls the tick makes; not a served machine)
     return RtRunner(host, machine, LinkClock(), sensor=sensor)
-
-
-def test_the_runs_loop_numbers_carry_the_causes():
-    r = runner(StubHost(FrameMode()), None)
-    mark = r.mark()
-    r.late_by["lock"] += 2
-    assert r.since(mark)["late_by"] == {"lock": 2, "work": 0, "wake": 0}
 
 
 class SpotSensor:

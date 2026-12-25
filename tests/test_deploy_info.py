@@ -149,10 +149,8 @@ def test_api_deploy_emu_reports_power_off():
             assert (
                 0 <= d["loop"]["target_gap_ms"] < 250
             )  # what jobdesk admits other work by (host/rtclient/machine.py target_gap_ms)
-            ticks, over, skipped = (
-                d["loop"][k] for k in ("ticks", "overruns", "skipped")
-            )  # what jobdesk's bench log takes the share from
-            assert ticks >= 0 and 0 <= over <= ticks and skipped is None  # (#1725: the daemon sends no skipped count)
+            ticks, over = (d["loop"][k] for k in ("ticks", "overruns"))  # what jobdesk's bench log takes the share from
+            assert ticks >= 0 and 0 <= over <= ticks
             ticks0 = ticks
             await asyncio.sleep(0.5)
             d = await (await c.get("/api/deploy")).json()

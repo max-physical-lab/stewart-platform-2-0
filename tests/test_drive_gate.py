@@ -60,7 +60,7 @@ def test_a_later_short_stall_does_not_shorten_or_renew_the_hold(monkeypatch):
 
     clock.t += 1.0
     report(50.0)
-    assert live.session.runner.period.summary()["max_ms"] == 50.0
+    assert live.session.runner.period.max_ms == 50.0
     hold = zerogate.hold_off(live)
     assert hold is not None and hold["s"] == 59.0, (first, hold)
     why = zerogate.drive_gate(live)

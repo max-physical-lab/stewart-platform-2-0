@@ -118,14 +118,11 @@ def block(
         "qd": None if enc is None else known(enc.qd),
         "unreachable": h.unreachable,
         "lost": h.lost,
-        "lostCamera": h.lost_camera,
         "folded": h.folded,
         "cancelled": h.cancelled,
         # what the host did to the frame it sends in (#627: a stuck SIM was not judgeable after the fact, these counters were nowhere): the trim
-        # now (crank rad, sent = q - trim; null: the machine's own frame), the ticks whose trimmed angles closed on no pose (the trim was
-        # dropped and the host re-aimed at the raw reads' pose), and the holds it re-aimed after a loss
+        # now (crank rad, sent = q - trim; null: the machine's own frame) and the holds it re-aimed after a loss
         "trim": None if h.trim is None else known(h.trim),
-        "trimDropped": h.trim_dropped,
         "resynced": h.resynced,
         "unposed": h.unposed,  # camera frames whose plate pose no tick told (host/session/modes.py Balance)
     }
