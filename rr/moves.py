@@ -7,6 +7,7 @@ POINT: hub.py's asked, intent, sent, sent1, end, end1; `midway` (the harness kil
 `none` (nothing is killed until the Move has ended and been saved: then the same kill), `twice` (as none, and the Move is given a second time
 by another client: the board's count must say 2), `resend` and `pagelies` (hub.py RR_BREAK, on a midway kill). The last three must FAIL `judge`."""
 
+import asyncio
 import json
 import os
 import signal
@@ -15,6 +16,9 @@ import sys
 import threading
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
+
+import aiohttp
 
 ROOT = Path.cwd()
 sys.path.insert(0, str(ROOT))
@@ -33,7 +37,8 @@ BREAK = {"resend": "resend", "pagelies": "pagelies"}
 
 
 class Page(Client):
-    """The operator page's own socket (web/control/link.js: /ws?progress=1&role=gui) with the browser's messages, no lease."""
+    """The operator page's own socket (web/control/link.js: /ws?progress=1&role=gui) with the browser's messages, no lease. The hub takes a
+    connection for a page only with its own Origin on it, as a browser sends it (host/session/leasing.py on_page)."""
 
     def __init__(self, url: str) -> None:
         agent, holding.ws_url = holding.ws_url, lambda b: b.rstrip("/") + "/ws?progress=1&role=gui"
@@ -41,6 +46,13 @@ class Page(Client):
             super().__init__(url, loaded(240))
         finally:
             holding.ws_url = agent
+
+    async def _connect(self, url: str) -> None:
+        u = urlsplit(url)
+        self._session = aiohttp.ClientSession(headers={"Origin": f"http://{u.netloc}"})
+        self._ws = await self._session.ws_connect(url, max_msg_size=0)
+        self._reader = asyncio.ensure_future(self._read())
+        self._keeper = asyncio.ensure_future(self._keep())
 
 
 class Bench(Hub):

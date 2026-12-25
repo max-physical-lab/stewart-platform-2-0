@@ -4,7 +4,8 @@
 it this hub's clock file, and carries the hub's stdin/stdout lines to it. It ends with its hub; the board does not.
 `board.py board SOCK LOG FLAGS…` is host.emu.emulator itself (same C firmware, same plant) with its stdin/stdout on SOCK and every frame
 that reaches the firmware (AppC.rx) read a second time here: LOG gets one line for each TARGET that differs from the last line's by more
-than STEP rad on any leg, one for every other frame (power, motion, config…) and its reply, and ten times a second where the plant's cranks are.
+than STEP rad on any leg, one for every other frame (power, motion, config…) and its reply, and ten times a second where the plant's cranks are and what the firmware says of its state,
+the legs with an angle (qok) and the drives that answer (back).
 Nothing of the host's own counting is used.
 Run from the checkout under test (its folder first on the path)."""
 
@@ -166,7 +167,9 @@ def board(sock: str, log: str, flags: list[str]) -> None:
         publish(self)
         if (t := float(self.board.world.p.t)) - told[0] >= 0.1:  # where the cranks are, ten times a second
             told[0] = t
-            row(k="at", t=round(t, 3), w=round(time.time(), 3), q=[round(float(x), 5) for x in self.board.world.p.cranks()])
+            st = self.board.world.fw.status(t)
+            row(k="at", t=round(t, 3), w=round(time.time(), 3), q=[round(float(x), 5) for x in self.board.world.p.cranks()],
+                state=wire.STATES[st["state"]], qok=st["qok"], back=st["back"])  # fmt: skip
 
     E.Emulator.publish = published
     sys.stdin, sys.stdout = lines, lines

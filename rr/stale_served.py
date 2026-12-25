@@ -1,8 +1,10 @@
-"""The same changes on a served hub of the emulated machine, by the real CLI: `python …/stale_served.py OUTDIR`.
+"""A leg that goes silent, on a served hub of the emulated machine, by the real CLI: `python …/stale_served.py nowait|wait N OUTDIR`.
 
-A leg's drive goes silent, answers again and goes silent again while the hub runs, its own recovery on. Every `next` the CLI's status gives is
-kept with its time; `power reboot LEG`, taken from it, is sent again after each change. The board's log says which commands it got and how it
-answered (board.py). The last lines count the reboots the board took and who asked for them."""
+`nowait`: the machine off, no turn wait: the drive of LEG goes silent. 2.5 s later (its heartbeat 0.7 s old at most) `next` is read, the
+reboot sent as `next` names it, and 3 s later the board is asked again. Then the drive answers and `next` is followed to `on`.
+`wait`: the hub started over a drive already silent (its turn wait holds): the same reboot sent; then the drive answers for ANSWERS s and is
+silent again, the reboot sent 1.5 s later; then it answers for good, the wait ends by itself, the reboot sent once more.
+What the board got, how it answered and which drives it hears are the board's own log (board.py)."""
 
 import json
 import os
@@ -14,7 +16,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from moves import Bench, wait  # noqa: E402
 
-LEG = 2
+LEG, ANSWERS = 2, 0.3
+STEP = f"power reboot {LEG}"
 
 
 def hand(b, line: str) -> None:
@@ -22,86 +25,89 @@ def hand(b, line: str) -> None:
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
         c.connect(b.sock)
         c.sendall((line + "\n").encode())
-        time.sleep(0.2)
+        time.sleep(0.05)
 
 
-def main(folder: Path) -> int:
+def look(b, what: str) -> dict:
+    d, at = b.digest(b.frame()), [r for r in b.rows() if r["k"] == "at"][-1]
+    r = {"what": what, "power": d.get("power"), "next": d.get("next"), "waiting": bool(d.get("waiting")), "fault": d.get("fault")}
+    r["board"] = {"state": at["state"], "reads": bool(at["qok"] >> LEG & 1), "answers": LEG in (at["back"] or ())}
+    print(json.dumps(r), flush=True)
+    return r
+
+
+def send(b, when: str) -> dict:
+    n, before = len(b.rows()), look(b, "before: " + when)
+    doc = b.cli(*STEP.split())
+    time.sleep(0.5)
+    got = [r["what"] if r["k"] == "PowerCmd" else f"reply ok={r['ok']} {r['text']}" for r in b.rows()[n:] if r["k"] in ("PowerCmd", "Reply") and ("reboot" in r.get("what", "reboot"))]
+    r = {"sent": STEP, "when": when, "named": STEP in (before["next"] or []), "ok": doc["ok"], "error": doc.get("error"), "result": doc.get("result"), "board got": got, "before": before}
+    print(json.dumps({k: v for k, v in r.items() if k != "before"}), flush=True)
+    return r
+
+
+def off(b) -> None:
+    b.bring_on()
+    b.cli("power", "stop")
+    wait(lambda: True if b.digest(b.frame())["power"] == "stopped" else None, 20)
+    b.cli("power", "release")
+    assert wait(lambda: True if b.digest(b.frame())["power"] == "off" else None, 20)
+
+
+def nowait(b, rows: list) -> None:
+    off(b)
+    hand(b, f"fault {LEG} mute")
+    assert wait(lambda: True if b.digest(b.frame())["power"] == "fault" else None, 20)
+    time.sleep(2.5)
+    rows.append(send(b, "silent, no turn wait"))
+    time.sleep(3.0)
+    rows.append(look(b, "3 s after it"))
+    hand(b, f"fault {LEG} mute off")
+    time.sleep(1.5)
+    rows.append(look(b, "the drive answers"))
+    b.bring_on()
+    rows.append(look(b, "on by `next`"))
+
+
+def waits(b, rows: list) -> None:
+    off(b)
+    b.stop()
+    hand(b, f"fault {LEG} mute")
+    b.start()
+    assert wait(lambda: True if b.digest(b.frame()).get("waiting") else None, 60)
+    time.sleep(2.5)
+    rows.append(send(b, "silent, the turn wait holds"))
+    hand(b, f"fault {LEG} mute off")
+    time.sleep(ANSWERS)
+    rows.append(look(b, f"answers for {ANSWERS} s"))
+    hand(b, f"fault {LEG} mute")
+    time.sleep(1.5)
+    rows.append(send(b, "silent again"))
+    hand(b, f"fault {LEG} mute off")
+    rows.append({"wait ended": bool(wait(lambda: True if not b.digest(b.frame()).get("waiting") else None, 60))})
+    time.sleep(1.0)
+    rows.append(send(b, "the wait lifted"))
+
+
+def main(case: str, n: int, folder: Path) -> int:
     folder.mkdir(parents=True, exist_ok=True)
-    root = Path(os.environ.get("RR_TMP", "/tmp")) / f"rr-{os.getpid()}" / "served"
+    root = Path(os.environ.get("RR_TMP", "/tmp")) / f"rr-{os.getpid()}" / f"served-{case}"
     root.mkdir(parents=True)
-    b, rows, t0 = Bench(root, "none"), [], time.time()
-    step = f"power reboot {LEG}"
-
-    def look(what: str) -> dict:
-        d = b.digest(b.frame())
-        r = {"at": round(time.time() - t0, 2), "what": what, **{k: d.get(k) for k in ("power", "fault", "next", "waiting", "lost", "held", "drives")}}
-        rows.append(r)
-        print(json.dumps(r), flush=True)
-        return d
-
-    def send(what: str) -> dict:
-        n = len(b.rows())
-        doc = b.cli(*step.split())
-        time.sleep(0.5)
-        got = [f"{r['what']}" if r["k"] == "PowerCmd" else f"reply ok={r['ok']} {r['text']}" for r in b.rows()[n:] if r["k"] in ("PowerCmd", "Reply")]
-        r = {"at": round(time.time() - t0, 2), "sent": step, "when": what, "ok": doc["ok"], "error": doc.get("error"), "board": got}
-        rows.append(r)
-        print(json.dumps(r), flush=True)
-        return r
-
-    def follow(what: str, s: float, until=lambda d: False) -> dict:
-        """The digests for `s` wall s or until `until`: a line for each change of `next`, power or waiting."""
-        end, last, d = time.monotonic() + s, None, None
-        while time.monotonic() < end:
-            d = b.digest(b.frame())
-            key = (d.get("power"), str(d.get("next")), bool(d.get("waiting")), str(d.get("fault")))
-            if key != last:
-                last = key
-                look(what)
-            if until(d):
-                break
-        return d
-
+    b, rows = Bench(root, "none"), []
     try:
         b.start()
-        b.bring_on()
-        look("on")
-        send("the machine on, every leg reading")
-        hand(b, f"fault {LEG} mute")
-        follow("the drive went silent", 6.0)
-        send("the drive silent")
-        follow("still silent", 3.0)
-        hand(b, f"fault {LEG} mute off")
-        named = follow("the drive answers again", 8.0, lambda d: step in (d.get("next") or []))
-        if step in (named.get("next") or []):
-            send("named by `next`, nothing changed")
-        follow("after it", 8.0, lambda d: d.get("power") in ("off", "stopped", "on") and not d.get("waiting") and not d.get("fault"))
-        send("every leg reads again")
-        b.bring_on()
-        look("on again")
-        send("on again")
-        b.cli("power", "stop")
-        b.cli("power", "release")
-        wait(lambda: True if b.digest(b.frame())["power"] == "off" else None, 20)
-        send("off, every leg reading")
-        hand(b, f"fault {LEG} mute")
-        follow("silent while off", 4.0)
-        hand(b, f"fault {LEG} mute off")
-        follow("answers while off", 1.0, lambda d: step in (d.get("next") or []))
-        hand(b, f"fault {LEG} mute")
-        time.sleep(1.0)
-        send("silent again, 1 s after")
-        hand(b, f"fault {LEG} mute off")
-        follow("answers at last", 10.0, lambda d: d.get("power") in ("off", "stopped") and not d.get("waiting") and not d.get("fault"))
-        b.bring_on()
-        look("on at the end")
+        for k in range(n):
+            print(f"== {case} {k}", flush=True)
+            (nowait if case == "nowait" else waits)(b, rows)
+            (folder / f"{case}.json").write_text(json.dumps(rows, indent=1))
         b.stop()
+    except BaseException as e:  # noqa: BLE001 a case that broke is a result, written down
+        print("HARNESS", type(e).__name__, e, b.why()[-600:], flush=True)
     finally:
         b.close()
         b.end_board()
-        (folder / "served.json").write_text(json.dumps({"rows": rows, "board": [r for r in b.rows() if r["k"] != "target"]}, indent=1))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(Path(sys.argv[1]).resolve()))
+    sys.exit(main(sys.argv[1], int(sys.argv[2]), Path(sys.argv[3]).resolve()))
