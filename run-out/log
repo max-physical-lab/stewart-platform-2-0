@@ -1,0 +1,8 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+killed  15 half the speed is a push: FAILED tests/test_balljudge.py::test_a_push_off_the_path_that_gave_too_little_makes_the_run_void
+killed  16 a push is told when it is seen, not when it was made: FAILED tests/test_ballthrow.py::test_a_push_gives_any_ball_the_speed_asked_in_time[1-H1-held]
+LIVES  17 the last push is kept to be told with the next: 383 passed in 121.73s (0:02:01)
+LIVES  18 the targets told are on the plant's clock: 383 passed in 128.03s (0:02:08)
+killed  19 the run-up of H2 on is 70 mm: FAILED tests/test_balltests.py::test_a_push_goes_through_the_centre_from_its_run_up_and_the_ball_is_home_before_the_next[H2]
+killed  20 a run-up the ball is lost on is taken up again: FAILED tests/test_pointplan.py::test_a_ball_lost_on_the_way_is_planned_for_from_where_it_is_found
+killed  21 a target told on a run-up leaves the throw due: FAILED tests/test_ballplay.py::test_a_push_called_off_before_the_law_begins_it_is_not_made[another target]
