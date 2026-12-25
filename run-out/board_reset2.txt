@@ -1,0 +1,80 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T02:14:50.308+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+STEP power enable => {"power": "on"}
+[board_reset2 8.7] emu:fault 1 mute
+[board_reset2 8.7] wait:2
+[board_reset2 10.8] emu:reboot 3
+[board_reset2 10.8] wait:6
+[board_reset2 16.8] show
+[EMU - rig=platform sha=a34b57e1ac5a]
+SHOW board_reset2 {"power": "fault", "drives": ["on", "off", "on", "on", "on", "on"], "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose", "frame.next": ["power release"], "board": {"state": "no_motor_power", "why": "the host switched the motor power off (power motor on brings it back)", "legs": [0, 1, 2, 3, 4, 5]}, "reboot": "no_motor_power", "release": null, "back": [0, 2, 3, 4, 5], "qok": 0, "motor": "off"}
+[board_reset2 16.8] release
+  -> hub's release after 1.0 s: REFUSED: ValueError: release: the boot failed, there are no origins: reboot the failed legs (POWER reboot) or power-cycle the machine
+[board_reset2 17.9] cli:power motor on
+[EMU - rig=platform sha=a34b57e1ac5a]
+  -> refused: motor power on refused: a drive is on or held while the switch is off (its supply does not come through the switch): Release it first
+[board_reset2 17.9] wait:2
+[board_reset2 19.9] show
+[EMU - rig=platform sha=a34b57e1ac5a]
+SHOW board_reset2 {"power": "fault", "drives": ["on", "off", "on", "on", "on", "on"], "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose", "frame.next": ["power release"], "board": {"state": "no_motor_power", "why": "the host switched the motor power off (power motor on brings it back)", "legs": [0, 1, 2, 3, 4, 5]}, "reboot": "no_motor_power", "release": null, "back": [0, 2, 3, 4, 5], "qok": 0, "motor": "off"}
+[board_reset2 20.0] cli:power motor off
+[EMU - rig=platform sha=a34b57e1ac5a]
+  -> ok
+[board_reset2 20.0] wait:4
+[board_reset2 24.1] show
+[EMU - rig=platform sha=a34b57e1ac5a]
+SHOW board_reset2 {"power": "fault", "drives": ["on", "off", "on", "on", "on", "on"], "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose", "frame.next": ["power release"], "board": {"state": "no_motor_power", "why": "the host switched the motor power off (power motor on brings it back)", "legs": [0, 1, 2, 3, 4, 5]}, "reboot": "no_motor_power", "release": null, "back": [0, 2, 3, 4, 5], "qok": 0, "motor": "off"}
+[board_reset2 24.1] cli:power motor on
+[EMU - rig=platform sha=a34b57e1ac5a]
+  -> refused: motor power on refused: a drive is on or held while the switch is off (its supply does not come through the switch): Release it first
+[board_reset2 24.1] wait:9
+[board_reset2 33.2] show
+[EMU - rig=platform sha=a34b57e1ac5a]
+SHOW board_reset2 {"power": "fault", "drives": ["on", "off", "on", "on", "on", "on"], "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose", "frame.next": ["power release"], "board": {"state": "no_motor_power", "why": "the host switched the motor power off (power motor on brings it back)", "legs": [0, 1, 2, 3, 4, 5]}, "reboot": "no_motor_power", "release": null, "back": [0, 2, 3, 4, 5], "qok": 0, "motor": "off"}
+[board_reset2 33.2] follow:5
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+STEP power release => {"power": "fault", "drives": ["on", "off", "on", "on", "on", "on"], "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose"}
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+STEP power release => {"power": "fault", "drives": ["on", "off", "on", "on", "on", "on"], "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose"}
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+STEP power release => {"power": "fault", "drives": ["on", "off", "on", "on", "on", "on"], "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose"}
+  -> followed: ["power release", "power release", "power release"] NOT healthy
+[board_reset2 40.3] show
+[EMU - rig=platform sha=a34b57e1ac5a]
+SHOW board_reset2 {"power": "fault", "drives": ["on", "off", "on", "on", "on", "on"], "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose", "frame.next": ["power release"], "board": {"state": "no_motor_power", "why": "the host switched the motor power off (power motor on brings it back)", "legs": [0, 1, 2, 3, 4, 5]}, "reboot": "no_motor_power", "release": null, "back": [0, 2, 3, 4, 5], "qok": 0, "motor": "off"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+.
+1 passed in 45.55s

@@ -1,0 +1,42 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T02:14:50.310+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+STEP power enable => {"power": "on"}
+[early 8.8] cli:power release
+[EMU - rig=platform sha=a34b57e1ac5a]
+  -> ok
+[early 9.4] wait:1
+[early 10.4] cli:power motor off
+[EMU - rig=platform sha=a34b57e1ac5a]
+  -> ok
+[early 10.5] wait:4
+[early 14.5] cli:power motor on
+[EMU - rig=platform sha=a34b57e1ac5a]
+  -> ok
+[early 14.5] wait:0.3
+[early 14.9] show
+[EMU - rig=platform sha=a34b57e1ac5a]
+SHOW early {"power": "booting", "lost": "the crank angles have no platform pose", "frame.next": [], "board": {"state": "booting", "why": null, "legs": []}, "reboot": "state_not_allowed", "release": "state_not_allowed", "back": [], "qok": 0, "motor": "on"}
+[early 14.9] cli:power reboot 1
+[EMU - rig=platform sha=a34b57e1ac5a]
+  -> refused: reboot: not while booting
+[early 14.9] wait:9
+[early 23.9] show
+[EMU - rig=platform sha=a34b57e1ac5a]
+SHOW early {"power": "off", "next": ["power enable"], "frame.next": ["power enable"], "board": {"state": "off", "why": null, "legs": []}, "reboot": "nothing_to_reboot", "release": "state_not_allowed", "back": [], "qok": 63, "motor": "on"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+1 passed in 35.53s
