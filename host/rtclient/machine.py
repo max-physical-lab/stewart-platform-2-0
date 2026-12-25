@@ -600,7 +600,7 @@ class RtMachine:
                 raise Unanswered(text) from e
             if text.startswith("link lost:") or text == "refused: link offline":
                 raise LinkError(text) from e
-            raise board_refusal(text) from e
+            raise LinkError(text) from e
         except RtError as e:
             raise LinkError(str(e)) from e
 
