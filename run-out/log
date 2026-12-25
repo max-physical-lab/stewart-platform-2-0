@@ -1,0 +1,40 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+not in the code: []
+SURVIVES   48 s the code as it is | 
+SURVIVES   83 s the code as it is | 
+SURVIVES   92 s the code as it is | 
+caught      6 s what the camera takes to see the ball roll is left out | FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_the_plate_can_take_back
+caught      8 s a ball that lies starts afresh with each target told | FAILED tests/test_balancer.py::test_a_target_told_again_and_again_a_little_beside_does_not_leave_a_held_ball_alone
+caught      5 s the push grows behind its bound | FAILED tests/test_balancer.py::test_a_push_that_is_held_back_does_not_grow_behind_it
+caught      5 s a fast ball is left to its drag | FAILED tests/test_balancer.py::test_a_ball_that_rolls_there_is_not_left_to_itself_unless_its_drag_stops_it_there
+caught      5 s a push may send it 100 mm past | FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_the_plate_can_take_back
+caught      6 s the drag is not added to the push's most | FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_the_plate_can_take_back
+caught      7 s the push is kept over a stay | FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_left_alone_while_no_frame_shows_it
+caught     32 s the way waits for a ball that is ahead of it | FAILED tests/test_ball_push.py::test_a_ball_held_for_a_second_and_let_go_comes_back[100.0-0.0]
+caught     33 s a way that waits still asks its acceleration | FAILED tests/test_ball_push.py::test_a_ball_held_on_its_way_and_called_back_does_not_go_on_that_way[golf]
+caught      5 s a ball left alone is left on a level plate | FAILED tests/test_balancer.py::test_a_ball_that_lies_where_it_may_stay_leaves_the_plate_still[off0]
+caught     34 s the push grows as fast near its place | FAILED tests/test_ball_push.py::test_a_ball_held_where_it_lies_and_let_go_does_not_go_far_past_its_target[golf]
+caught      3 s a step passed counts from its own start | FAILED tests/test_ballfilter.py::test_a_frame_exposed_within_a_stalled_tick_is_taken_on_by_the_rest_of_it_only
+caught     33 s the push's most is not net of the level | FAILED tests/test_ball_push.py::test_a_ball_held_where_it_lies_and_let_go_does_not_go_far_past_its_target[golf]
+caught      2 s every ball is held by its friction | FAILED tests/test_ballfilter.py::test_what_friction_is_known_to_hold_a_ball_is_told[4.0]
+caught      3 s a lost ball takes the level with it | FAILED tests/test_ballfilter.py::test_the_level_outlives_the_ball_that_showed_it
+caught     17 s three far off are the ball wherever they are | FAILED tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.3]
+SURVIVES   36 s the inputs before the frame count again | 
+SURVIVES   72 s the first step after a stall is as long as the stall | 
+caught     17 s a ball that was hit is not followed | FAILED tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.3]
+SURVIVES   83 s no ball: as fast as it can | 
+caught     16 s a ball that lay comes loose three times as far off | FAILED tests/test_ballfilter.py::test_what_friction_is_known_to_hold_a_ball_is_told[113.0]
+SURVIVES   58 s what the frames miss by has no least | 
+caught     17 s what holds a ball beyond any place's pull is a place's | FAILED tests/test_ballfilter.py::test_what_a_hand_holds_is_not_pulled_there
+caught     16 s what is found far off tells the noise too | FAILED tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.3]
+caught     29 s the creep tells nothing of the pull | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+caught     21 s the ball is never pushed by what is not known | FAILED tests/test_kfkernel.py::test_a_step_carries_the_covariance_and_only_ever_adds_to_it
+caught     20 s every ball feels the tilt alike | FAILED tests/test_kfkernel.py::test_the_slopes_are_those_of_the_step[0.00125]
+caught     30 s one that may roll freely lies as soon as another | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+caught     15 s the pull's slope is not known to come of the way | FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[20.0-75.0]
+caught     30 s frames of a tenth of the time tell a speed | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+SURVIVES   58 s a fast ball may lie | 
+caught     32 s the drag and the gain have no bound | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+SURVIVES   57 s frames over a gap tell the noise | 
+clean: ['ok', 'ok', 'ok']
+27 of 33 caught

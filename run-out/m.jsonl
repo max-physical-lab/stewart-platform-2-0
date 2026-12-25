@@ -1,0 +1,36 @@
+{"fault": "the code as it is", "file": "control/balancer.py", "red": null, "s": 48}
+{"fault": "the code as it is", "file": "control/balancer.py", "red": null, "s": 83}
+{"fault": "the code as it is", "file": "control/balancer.py", "red": null, "s": 92}
+{"fault": "what the camera takes to see the ball roll is left out", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_the_plate_can_take_back", "s": 6}
+{"fault": "a ball that lies starts afresh with each target told", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_target_told_again_and_again_a_little_beside_does_not_leave_a_held_ball_alone", "s": 8}
+{"fault": "the push grows behind its bound", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_push_that_is_held_back_does_not_grow_behind_it", "s": 5}
+{"fault": "a fast ball is left to its drag", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_that_rolls_there_is_not_left_to_itself_unless_its_drag_stops_it_there", "s": 5}
+{"fault": "a push may send it 100 mm past", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_the_plate_can_take_back", "s": 5}
+{"fault": "the drag is not added to the push's most", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_the_plate_can_take_back", "s": 6}
+{"fault": "the push is kept over a stay", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_left_alone_while_no_frame_shows_it", "s": 7}
+{"fault": "the way waits for a ball that is ahead of it", "file": "control/balancer.py", "red": "FAILED tests/test_ball_push.py::test_a_ball_held_for_a_second_and_let_go_comes_back[100.0-0.0]", "s": 32}
+{"fault": "a way that waits still asks its acceleration", "file": "control/balancer.py", "red": "FAILED tests/test_ball_push.py::test_a_ball_held_on_its_way_and_called_back_does_not_go_on_that_way[golf]", "s": 33}
+{"fault": "a ball left alone is left on a level plate", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_that_lies_where_it_may_stay_leaves_the_plate_still[off0]", "s": 5}
+{"fault": "the push grows as fast near its place", "file": "control/balancer.py", "red": "FAILED tests/test_ball_push.py::test_a_ball_held_where_it_lies_and_let_go_does_not_go_far_past_its_target[golf]", "s": 34}
+{"fault": "a step passed counts from its own start", "file": "control/estimator.py", "red": "FAILED tests/test_ballfilter.py::test_a_frame_exposed_within_a_stalled_tick_is_taken_on_by_the_rest_of_it_only", "s": 3}
+{"fault": "the push's most is not net of the level", "file": "control/balancer.py", "red": "FAILED tests/test_ball_push.py::test_a_ball_held_where_it_lies_and_let_go_does_not_go_far_past_its_target[golf]", "s": 33}
+{"fault": "every ball is held by its friction", "file": "control/estimator.py", "red": "FAILED tests/test_ballfilter.py::test_what_friction_is_known_to_hold_a_ball_is_told[4.0]", "s": 2}
+{"fault": "a lost ball takes the level with it", "file": "control/estimator.py", "red": "FAILED tests/test_ballfilter.py::test_the_level_outlives_the_ball_that_showed_it", "s": 3}
+{"fault": "three far off are the ball wherever they are", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.3]", "s": 17}
+{"fault": "the inputs before the frame count again", "file": "control/estimator.py", "red": null, "s": 36}
+{"fault": "the first step after a stall is as long as the stall", "file": "control/balancer.py", "red": null, "s": 72}
+{"fault": "a ball that was hit is not followed", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.3]", "s": 17}
+{"fault": "no ball: as fast as it can", "file": "control/balancer.py", "red": null, "s": 83}
+{"fault": "a ball that lay comes loose three times as far off", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_what_friction_is_known_to_hold_a_ball_is_told[113.0]", "s": 16}
+{"fault": "what the frames miss by has no least", "file": "control/kfkernel.py", "red": null, "s": 58}
+{"fault": "what holds a ball beyond any place's pull is a place's", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_what_a_hand_holds_is_not_pulled_there", "s": 17}
+{"fault": "what is found far off tells the noise too", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.3]", "s": 16}
+{"fault": "the creep tells nothing of the pull", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 29}
+{"fault": "the ball is never pushed by what is not known", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_a_step_carries_the_covariance_and_only_ever_adds_to_it", "s": 21}
+{"fault": "every ball feels the tilt alike", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_slopes_are_those_of_the_step[0.00125]", "s": 20}
+{"fault": "one that may roll freely lies as soon as another", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 30}
+{"fault": "the pull's slope is not known to come of the way", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[20.0-75.0]", "s": 15}
+{"fault": "frames of a tenth of the time tell a speed", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 30}
+{"fault": "a fast ball may lie", "file": "control/kfkernel.py", "red": null, "s": 58}
+{"fault": "the drag and the gain have no bound", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 32}
+{"fault": "frames over a gap tell the noise", "file": "control/kfkernel.py", "red": null, "s": 57}
