@@ -304,6 +304,7 @@ sr-smq3 cmd cloud/sim-real-give sr-smq3 uv run python lab/scan.py -o $OUT -j $(n
 sr-smq4 cmd cloud/sim-real-give sr-smq4 uv run python lab/scan.py -o $OUT -j $(nproc) --seeds 0-7 'q4=tennis:pits=0.087,pits_share=0.2,relief=0.0122,roll=9.94e-4,roll_fast=6.72e-4,roll_s=1.29e-3' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
 sr-smq5 cmd cloud/sim-real-give sr-smq5 uv run python lab/scan.py -o $OUT -j $(nproc) --seeds 0-7 'q5=tennis:pits=0.07,pits_share=0.3,relief=0.0122,roll=9.94e-4,roll_fast=6.72e-4,roll_s=1.76e-3' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
 sr-smq6 cmd cloud/sim-real-give sr-smq6 uv run python lab/scan.py -o $OUT -j $(nproc) --seeds 0-7 'q6=tennis:pits=0.07,pits_share=0.4,relief=0.0087,roll=9.94e-4,roll_fast=6.72e-4,roll_s=1.29e-3' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
+sr-smlay cmd cloud/sim-real-give sr-smlay export LAB_LEVEL=2.02,-0.06 LAB_LAT=0.0247 LAB_NOISE=0.040 LAB_SERVO=1,1,2.7; for s in 100 110; do uv run python lab/simreal.py $s G1:0 --ball 'tennis:relief=0.01568,roll=0.000724,roll_s=0.00114,relief_seed='$s -o $OUT/a.jsonl; done > $OUT/a.log 2>&1; tail -n 4 $OUT/a.log
 sa-1 cmd cloud/source-age-lab sa-1 sh lab/run.sh 3 delay:0 delay:80 delay:300 page delay:45 delay:55 delay:120 delay:135 delay:240
 sa-2 cmd cloud/source-age-lab sa-2 sh lab/run.sh 3 delay:260 burst:45 burst:55 burst:80 burst:240 burst:260 burst:300 lock:45 lock:80
 sa-3 cmd cloud/source-age-lab sa-3 sh lab/run.sh 3 lock:300 cut:45 cut:55 cut:135 cut:260 cut:650 cut:750 cam:80 cam:115
