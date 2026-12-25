@@ -79,7 +79,7 @@ BEHIND_MM = (5.0, 15.0)  # mm: how far behind its way a ball is when the way beg
 NEAR_MM = 9.5  # mm: a ball that lies this near its target has arrived (a test asks for 10, control/balltests.py)
 STOP_MM, STOP_V = 5.0, 50.0  # mm, mm/s: and so has one no faster than this whose drag will stop it this near
 PUSH = 4000.0  # mm/s³: how fast the push on a ball that is held grows
-PAST_MM = 25.0  # mm: how far past its place a ball may roll that the push has let go
+PAST_MM = 35.0  # mm: how far past its place a ball may roll that the push has let go
 BLIND_S = 0.1  # s: a ball that lay when it was last seen, longer ago than this, may have come loose since
 
 
