@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+start [12.0, 8.4, 103.2, 4.6, -13.4, 20.9] cranks [-60.8, -36.0, -47.0, -19.8, -73.6, -42.6] [(6.89, 'leg_4/rod_yoke/clamp_b', 'leg_5/rod_yoke/clamp_a'), (7.13, 'leg_2/rod_yoke/clamp_b', 'leg_3/rod_yoke/clamp_a'), (7.29, 'leg_0/rod_yoke/clamp_b', 'leg_1/rod_yoke/clamp_a')] report []
+0.25 deg: [12.01, 8.5, 102.76, 4.62, -13.48, 20.9] nearest [(6.95, 'leg_4/rod_yoke/clamp_b', 'leg_5/rod_yoke/clamp_a'), (7.12, 'leg_2/rod_yoke/clamp_b', 'leg_3/rod_yoke/clamp_a'), (7.26, 'leg_0/rod_yoke/clamp_b', 'leg_1/rod_yoke/clamp_a')]
+     certified: None
+0.5 deg: [12.02, 8.6, 102.31, 4.64, -13.56, 20.9] nearest [(7.01, 'leg_4/rod_yoke/clamp_b', 'leg_5/rod_yoke/clamp_a'), (7.11, 'leg_2/rod_yoke/clamp_b', 'leg_3/rod_yoke/clamp_a'), (7.24, 'leg_0/rod_yoke/clamp_b', 'leg_1/rod_yoke/clamp_a')]
+     certified: None
+0.75 deg: [12.03, 8.7, 101.86, 4.66, -13.64, 20.9] nearest [(7.08, 'leg_4/rod_yoke/clamp_b', 'leg_5/rod_yoke/clamp_a'), (7.1, 'leg_2/rod_yoke/clamp_b', 'leg_3/rod_yoke/clamp_a'), (7.22, 'leg_0/rod_yoke/clamp_b', 'leg_1/rod_yoke/clamp_a')]
+     certified: None
+1.0 deg: [12.05, 8.8, 101.41, 4.68, -13.71, 20.9] nearest [(7.09, 'leg_2/rod_yoke/clamp_b', 'leg_3/rod_yoke/clamp_a'), (7.15, 'leg_4/rod_yoke/clamp_b', 'leg_5/rod_yoke/clamp_a'), (7.19, 'leg_0/rod_yoke/clamp_b', 'leg_1/rod_yoke/clamp_a')]
+     certified: None
+least leg-leg distance after the stroke over 150 starts:
+   (1.53, -0.34, (1.87, 'leg_0/rod_yoke/clamp_a', 'leg_1/rod_yoke/clamp_a'), (1.53, 'leg_0/rod_yoke/clamp_a', 'leg_1/rod_yoke/clamp_a'))
+   (1.79, 0.11, (1.68, 'leg_2/rod_yoke/clamp_b', 'leg_3/rod_yoke/clamp_b'), (1.79, 'leg_2/rod_yoke/clamp_b', 'leg_3/rod_yoke/clamp_b'))
+   (1.86, 0.02, (1.84, 'leg_2/rod_yoke/clamp_a', 'leg_3/rod_yoke/clamp_a'), (1.86, 'leg_2/rod_yoke/clamp_a', 'leg_3/rod_yoke/clamp_a'))
+   (1.87, 0.09, (1.78, 'leg_0/rod_yoke/clamp_a', 'leg_1/rod_yoke/clamp_a'), (1.87, 'leg_0/rod_yoke/clamp_a', 'leg_1/rod_yoke/clamp_a'))
+   (1.87, 0.15, (1.72, 'leg_4/rod_yoke/clamp_a', 'leg_5/rod_yoke/clamp_a'), (1.87, 'leg_4/rod_yoke/clamp_a', 'leg_5/rod_yoke/clamp_a'))
+   (1.89, 0.01, (1.88, 'leg_0/rod_yoke/clamp_a', 'leg_1/rod_yoke/clamp_a'), (1.89, 'leg_0/rod_yoke/clamp_a', 'leg_1/rod_yoke/clamp_a'))
+largest loss over the stroke -0.94 mm
