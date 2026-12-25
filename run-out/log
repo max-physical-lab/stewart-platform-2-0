@@ -1,0 +1,499 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+_____________ test_through_the_hub_the_level_step_stores_the_level _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7be27fc3e0>
+
+    def test_through_the_hub_the_level_step_stores_the_level(monkeypatch):
+        async def go():
+            out = await _level_run(monkeypatch)
+            got = out["result"]
+            assert got["ok"] and "level not measured" not in got["why"], got
+            assert out["level_source"] and max(abs(x) for x in out["level_deg"]) < 0.5, out["level_deg"]
+            assert out["state"] == "on"  # (holding at home: never released)
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:637: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_recalibrate.py:631: in go
+    out = await _level_run(monkeypatch)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_recalibrate.py:619: in _level_run
+    f = await frame_where(ws, lambda f: fresh(f, time.perf_counter() - 1) and f["host"]["recalibrate"]["result"] is not None, 240)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/realws.py:137: in frame_where
+    return await patient(read(), timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/realws.py:131: in read
+    if pred(m):
+       ^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+f = {'type': 'frame', 't': 14.1552, 'w': 13019.329379255, 'q': [0.00044, 0.28701, -0.19004, 0.34229, 0.94248, -0.284, ...], ...}
+
+>   f = await frame_where(ws, lambda f: fresh(f, time.perf_counter() - 1) and f["host"]["recalibrate"]["result"] is not None, 240)
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: 'NoneType' object is not subscriptable
+
+tests/test_recalibrate.py:619: TypeError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T18:49:17.581+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: disconnected: the session ended
+____ test_through_the_hub_a_stop_in_the_level_motion_holds_where_it_stopped ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7bf58c4a70>
+
+    def test_through_the_hub_a_stop_in_the_level_motion_holds_where_it_stopped(monkeypatch):
+        async def go():
+            out = await _level_run(monkeypatch, stop_midway=True)
+            assert out["result"]["code"] == "stopped", out["result"]
+            assert out["state"] == "stopped"  # (braked and holding, not released)
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:646: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        out = await _level_run(monkeypatch, stop_midway=True)
+        assert out["result"]["code"] == "stopped", out["result"]
+>       assert out["state"] == "stopped"  # (braked and holding, not released)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 'on' == 'stopped'
+E         
+E         - stopped
+E         + on
+
+tests/test_recalibrate.py:644: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T18:49:29.573+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: not run: a Stop came after it was asked for
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+_____ test_through_the_hub_a_silent_imu_ends_ok_with_the_level_unmeasured ______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7bcd5309e0>
+
+    def test_through_the_hub_a_silent_imu_ends_ok_with_the_level_unmeasured(monkeypatch):
+        async def go():
+            out = await _level_run(monkeypatch, silent=True)
+            got = out["result"]
+            assert got["ok"] and "level not measured" in got["why"], got
+            assert out["state"] == "on"
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:656: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_recalibrate.py:651: in go
+    out = await _level_run(monkeypatch, silent=True)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_recalibrate.py:619: in _level_run
+    f = await frame_where(ws, lambda f: fresh(f, time.perf_counter() - 1) and f["host"]["recalibrate"]["result"] is not None, 240)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/realws.py:137: in frame_where
+    return await patient(read(), timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/realws.py:131: in read
+    if pred(m):
+       ^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+f = {'type': 'frame', 't': 17.1092, 'w': 13100.865156858, 'q': [0.00058, 0.28693, -0.19018, 0.34234, 0.94256, -0.28399, ...], ...}
+
+>   f = await frame_where(ws, lambda f: fresh(f, time.perf_counter() - 1) and f["host"]["recalibrate"]["result"] is not None, 240)
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: 'NoneType' object is not subscriptable
+
+tests/test_recalibrate.py:619: TypeError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T18:50:33.071+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: disconnected: the session ended
+____ test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False] ____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-69/test_through_the_hub_a_doubted0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7be277b8a0>
+hung = False
+
+    @pytest.mark.parametrize("hung", [False, True])
+    def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, monkeypatch, hung):
+        """`hung`: from the fault of an Enable whose leg 4 did not follow the check stroke (#341, #2030)."""
+        monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                pumping(c)
+                ws, _ = await claimed_ws(c, hub)
+                m, home = live.session.machine, live.session.ready()[0].home
+    
+                class Seen(Camera):
+                    def __getattr__(self, name):
+                        return getattr(real, name)
+    
+                    def recovery_evidence(self, epoch, max_age_s):
+                        return None
+    
+                    def recovery_deadline(self, epoch, max_age_s):
+                        return time.monotonic() + max_age_s
+    
+                real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+                cam = Seen(w, [])
+    
+                def at_pose(world, machine):
+                    w.pose = live.session.host.measured()
+                    w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+                    return trusted(world, machine)
+    
+                cam.looks = [turns, at_pose]
+                if hung:
+                    live.session.drive_power("release")
+                    # (`off` is said 10 ms before the drives are switched off, and an Enable in between leaves them on: no one_phase then)
+                    await until(lambda: set(live.session.status().drives) == {"off"}, 60)
+                    emulator = live.session.emulator
+                    assert emulator is not None
+                    emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
+                    await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+                    await until(lambda: live.session.status().state == "fault", 60)
+                    assert "leg 4: drive does not follow the check stroke" in live.session.status().fault
+                m.zeros_unverified, m.turns_proven = DOUBT, False
+                monkeypatch.setattr(live, "vision", cam)
+                since = time.perf_counter()
+                await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
+                await until(lambda: live.recal.running, 30)
+                await ws.send_str(json.dumps({"type": "park"}))
+                assert "Stop ends it" in (await next_msg(ws, "refused", 60, re="park"))["message"]
+                f = await frame_where(ws, lambda f: fresh(f, since) and f["host"]["recalibrate"]["result"] is not None, 240)
+                got = f["host"]["recalibrate"]
+                assert got["result"]["ok"], got
+                assert not got["running"] and live.session.status().state == "on"
+                pose = await asyncio.to_thread(live.session.host.measured)
+                # (more: a computer that stood 0.3 s let the camera's word on the move run out, and the job looks again)
+                assert cam.calls >= 2
+                assert np.linalg.norm(pose[:3] - home[:3]) < 1.0
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:715: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            pumping(c)
+            ws, _ = await claimed_ws(c, hub)
+            m, home = live.session.machine, live.session.ready()[0].home
+    
+            class Seen(Camera):
+                def __getattr__(self, name):
+                    return getattr(real, name)
+    
+                def recovery_evidence(self, epoch, max_age_s):
+                    return None
+    
+                def recovery_deadline(self, epoch, max_age_s):
+                    return time.monotonic() + max_age_s
+    
+            real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+            cam = Seen(w, [])
+    
+            def at_pose(world, machine):
+                w.pose = live.session.host.measured()
+                w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+                return trusted(world, machine)
+    
+            cam.looks = [turns, at_pose]
+            if hung:
+                live.session.drive_power("release")
+                # (`off` is said 10 ms before the drives are switched off, and an Enable in between leaves them on: no one_phase then)
+                await until(lambda: set(live.session.status().drives) == {"off"}, 60)
+                emulator = live.session.emulator
+                assert emulator is not None
+                emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
+                await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+                await until(lambda: live.session.status().state == "fault", 60)
+                assert "leg 4: drive does not follow the check stroke" in live.session.status().fault
+            m.zeros_unverified, m.turns_proven = DOUBT, False
+            monkeypatch.setattr(live, "vision", cam)
+            since = time.perf_counter()
+            await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
+            await until(lambda: live.recal.running, 30)
+            await ws.send_str(json.dumps({"type": "park"}))
+            assert "Stop ends it" in (await next_msg(ws, "refused", 60, re="park"))["message"]
+            f = await frame_where(ws, lambda f: fresh(f, since) and f["host"]["recalibrate"]["result"] is not None, 240)
+            got = f["host"]["recalibrate"]
+>           assert got["result"]["ok"], got
+E           AssertionError: {'running': False, 'step': None, 'result': {'ok': False, 'code': 'failed', 'at': 1798224713.7521756, 'why': 'script: t...mera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment'}}
+E           assert False
+
+tests/test_recalibrate.py:708: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T18:50:51.387+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: script: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment
+____ test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True] _____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-69/test_through_the_hub_a_doubted1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7bb611ea50>
+hung = True
+
+    @pytest.mark.parametrize("hung", [False, True])
+    def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, monkeypatch, hung):
+        """`hung`: from the fault of an Enable whose leg 4 did not follow the check stroke (#341, #2030)."""
+        monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                pumping(c)
+                ws, _ = await claimed_ws(c, hub)
+                m, home = live.session.machine, live.session.ready()[0].home
+    
+                class Seen(Camera):
+                    def __getattr__(self, name):
+                        return getattr(real, name)
+    
+                    def recovery_evidence(self, epoch, max_age_s):
+                        return None
+    
+                    def recovery_deadline(self, epoch, max_age_s):
+                        return time.monotonic() + max_age_s
+    
+                real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+                cam = Seen(w, [])
+    
+                def at_pose(world, machine):
+                    w.pose = live.session.host.measured()
+                    w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+                    return trusted(world, machine)
+    
+                cam.looks = [turns, at_pose]
+                if hung:
+                    live.session.drive_power("release")
+                    # (`off` is said 10 ms before the drives are switched off, and an Enable in between leaves them on: no one_phase then)
+                    await until(lambda: set(live.session.status().drives) == {"off"}, 60)
+                    emulator = live.session.emulator
+                    assert emulator is not None
+                    emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
+                    await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+                    await until(lambda: live.session.status().state == "fault", 60)
+                    assert "leg 4: drive does not follow the check stroke" in live.session.status().fault
+                m.zeros_unverified, m.turns_proven = DOUBT, False
+                monkeypatch.setattr(live, "vision", cam)
+                since = time.perf_counter()
+                await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
+                await until(lambda: live.recal.running, 30)
+                await ws.send_str(json.dumps({"type": "park"}))
+                assert "Stop ends it" in (await next_msg(ws, "refused", 60, re="park"))["message"]
+                f = await frame_where(ws, lambda f: fresh(f, since) and f["host"]["recalibrate"]["result"] is not None, 240)
+                got = f["host"]["recalibrate"]
+                assert got["result"]["ok"], got
+                assert not got["running"] and live.session.status().state == "on"
+                pose = await asyncio.to_thread(live.session.host.measured)
+                # (more: a computer that stood 0.3 s let the camera's word on the move run out, and the job looks again)
+                assert cam.calls >= 2
+                assert np.linalg.norm(pose[:3] - home[:3]) < 1.0
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:715: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            pumping(c)
+            ws, _ = await claimed_ws(c, hub)
+            m, home = live.session.machine, live.session.ready()[0].home
+    
+            class Seen(Camera):
+                def __getattr__(self, name):
+                    return getattr(real, name)
+    
+                def recovery_evidence(self, epoch, max_age_s):
+                    return None
+    
+                def recovery_deadline(self, epoch, max_age_s):
+                    return time.monotonic() + max_age_s
+    
+            real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+            cam = Seen(w, [])
+    
+            def at_pose(world, machine):
+                w.pose = live.session.host.measured()
+                w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+                return trusted(world, machine)
+    
+            cam.looks = [turns, at_pose]
+            if hung:
+                live.session.drive_power("release")
+                # (`off` is said 10 ms before the drives are switched off, and an Enable in between leaves them on: no one_phase then)
+                await until(lambda: set(live.session.status().drives) == {"off"}, 60)
+                emulator = live.session.emulator
+                assert emulator is not None
+                emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
+                await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+                await until(lambda: live.session.status().state == "fault", 60)
+                assert "leg 4: drive does not follow the check stroke" in live.session.status().fault
+            m.zeros_unverified, m.turns_proven = DOUBT, False
+            monkeypatch.setattr(live, "vision", cam)
+            since = time.perf_counter()
+            await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
+            await until(lambda: live.recal.running, 30)
+            await ws.send_str(json.dumps({"type": "park"}))
+            assert "Stop ends it" in (await next_msg(ws, "refused", 60, re="park"))["message"]
+            f = await frame_where(ws, lambda f: fresh(f, since) and f["host"]["recalibrate"]["result"] is not None, 240)
+            got = f["host"]["recalibrate"]
+>           assert got["result"]["ok"], got
+E           AssertionError: {'running': False, 'step': None, 'result': {'ok': False, 'code': 'failed', 'at': 1798224783.535413, 'why': 'script: th...mera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment'}}
+E           assert False
+
+tests/test_recalibrate.py:708: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T18:51:59.320+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: script: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_through_the_hub_the_level_step_stores_the_level
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_stop_in_the_level_motion_holds_where_it_stopped
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_silent_imu_ends_ok_with_the_level_unmeasured
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False]
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True]
+5 failed, 47 deselected in 238.55s (0:03:58)
