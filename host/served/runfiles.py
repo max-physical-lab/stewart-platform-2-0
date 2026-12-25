@@ -105,7 +105,6 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
     live.recs.saving.add(rec.name)  # (a delete of it waits: realruns.delete)
     live._out({"type": "ended", "name": rec.name, "ended": ended})
     try:
-        rec.settle_imu()  # (off the tick's lock: save_soon is called after it is released)
         run, sent, events = rec.kept()
         args = (
             run.wire(),  # (its frame lists packed: what the child is sent)

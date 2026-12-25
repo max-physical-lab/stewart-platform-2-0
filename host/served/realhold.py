@@ -368,7 +368,6 @@ def watch(live) -> None:
             trip = _new_trip(s.runner)
             short = _cut_short(live, s, m)
             lost, trial_over = _level_first(s, live.trials.meter, lost, running, trial_over)
-            s.drive_hold.watch(s.host, s.clock.now())
         if recovery_end is not None:
             live.hold_after(recovery_end, recovery_why, session=s)
             return
