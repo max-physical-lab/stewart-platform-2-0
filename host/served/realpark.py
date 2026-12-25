@@ -23,11 +23,11 @@ def settle(live, session, go: realmove.Go) -> None:
     """One pass on a park's Go that has run its length (the watchdog's, host/served/realhold.py): release once the platform is measured at
     the park pose, else look again at the next pass until SETTLE, then hold, not released, and say why. The release is the power verb's own
     halves under the runner's lock (reads, then the Stop check, then the one write: host/session/powerverb.py energize_locked), so a Stop
-    admitted since the mode was read, even during the reads, voids it."""
+    admitted before that write voids it: one whose hold is not in yet (`pending`), and one that comes during the reads."""
     with session.runner.lock:
-        if session.host.mode is not go:  # a Stop came since the watchdog's reading
-            return
         epoch = live.stops.epoch
+        if session.host.mode is not go or live.stops.pending():
+            return
         pose, late = session.host.measured(), session.host.t - go.t0 - go.plan.T > SETTLE
     why = f"not at the park pose (at {[round(float(x), 1) for x in pose]})"
     if at_park(pose):
