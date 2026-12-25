@@ -1,0 +1,177 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+___ test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes ____
+
+cold = <host.served.realsession.Session object at 0x7f02ba3a9e80>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-67/test_a_cold_machine_boots_enab0')
+
+    @pytest.mark.usefixtures("patient_emulator")
+    def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold, tmp_path):
+        s = _journaled(cold, tmp_path)
+        assert s.wait("off", 60), s.status()  # booting: the G474 finds its origins from its calibration, the drives read
+        st = s.status()
+        assert st.fault is None and np.isfinite(st.q).all() and set(st.drives) == {"off"}
+        s.clock.sleep(0.5)
+        assert s.host.lost is None and s.host.power == "off"
+        # the encoders' zero error is the emulator's (its calibration), taken out of the reads: the plate lies as it landed, level and centred
+        # (seed 0: cranks ±0.229 rad); with the store's zero (0) the host saw it 10.5 mm, 4° off and outside the motion space (11-30)
+        assert (
+            s.host.cal is not None
+            and np.allclose(s.host.cal, s.emulator.calib.zero_error)
+            and np.abs(s.host.cal).max() > 0.01
+        )
+        lay = _pose(s)
+        assert np.abs(lay[:2]).max() < 0.5 and np.abs(lay[3:5]).max() < 0.3, lay
+        _stop_with_the_drives_off(s)
+        before = _pose(s)
+        enable_at_rest(s)
+        assert s.wait("on", 30), s.status()
+        s.clock.sleep(1.0)
+        drift = np.abs(_pose(s) - before)
+        assert drift[:3].max() < 1.0 and drift[3:].max() < 0.2, (
+            drift
+        )  # held where it lay: Hold(measured) (host/session/host.py)
+        assert s.host.resynced >= 1
+        s.drive_power("stop")
+        assert s.wait("stopped", 10)
+        enable_at_rest(s)  # resume from the brake
+        assert s.wait("on", 10)
+        assert s.machine.stats["losses"] == 0
+        assert (
+            math.isfinite(s.host.sync.theta) and s.host.sync.theta != 0.0
+        )  # the G474's clock mapped (host/clock/model.py)
+        print(
+            "\nLINK-EVIDENCE tick", s.runner.jitter(), "link", s.machine.stats, "theta", s.host.sync.theta
+        )  # pytest -s: numbers for the docs
+        kinds = [e["kind"] for e in s.log.events()]
+>       assert kinds.count("state") >= 4 and _power_rows(s)  # (#2046: the journal's rows, not the log's empty `power` kind)
+                                             ^^^^^^^^^^^^^^
+
+tests/test_real_emu.py:111: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+s = <host.served.realsession.Session object at 0x7f02ba3a9e80>
+
+    def _power_rows(s) -> bool:
+        """#2046: the journal's power rows say an Enable happened and no Release followed (checked in that order)."""
+        power = s.journal.recent(50)["power"]
+>       assert any(r["action"] == "enable" for r in power), power  # (first: an Enable row is really there)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: [{'boot': '6b2e5bcbfdec55', 'git': '3fc866f74ae57724bf7e40c841f8621f1490e613', 'kind': 'power', 't': 1798200270.98, .....boot': '6b2e5bcbfdec55', 'git': '3fc866f74ae57724bf7e40c841f8621f1490e613', 'kind': 'power', 't': 1798200267.514, ...}]
+E       assert False
+E        +  where False = any(<generator object _power_rows.<locals>.<genexpr> at 0x7f02ba357440>)
+
+tests/test_real_emu.py:42: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+{"ts": "2026-12-25T12:04:24.362+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+----------------------------- Captured stdout call -----------------------------
+
+LINK-EVIDENCE tick {'n': 2559, 'p50_ms': 0.06068199872970581, 'p99_ms': 1.25, 'max_ms': 1.7627249956130981, 'overruns': 18} link {'sent': 768, 'dropped': 2, 'status': 2698, 'missed': 0, 'bad': 0, 'losses': 0, 'reconnects': 0, 'enables_acked': 3, 'max_gap': 0.0035661660000000004, 'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 2, 'tube_exits': 0, 'stream_expiries': 0, 'link_time_unknown': False, 'untimed_ticks': 0, 'log_errors': 0, 'raw_dropped': 0, 'ticks': 2559, 'overruns': 18, 'trips': 0, 'spacing_violations': 0, 'gyro_resid_deg': None, 'gyro_state': 'blind: window filling', 'aim_age_ms': None, 'stream_expired': False, 'jitter_p50_ms': 0.06068199872970581, 'jitter_p99_ms': 1.25, 'jitter_max_ms': 1.7627249956130981, 'telem_dropped': 0, 'tube_overflow': 0} theta 3.93075550298374
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+_ test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash _
+
+booted = <host.served.realsession.Session object at 0x7f02a40c87d0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-67/test_balance_hold_then_a_lost_0')
+
+    def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash(booted, tmp_path):
+        s = _journaled(booted, tmp_path)
+        assert s.wait("stopped", 30)  # (found on at connect: the host stopped it and does not resume by itself)
+        enable_at_rest(s)  # the operator's: from the brake, holding where it stands
+        assert s.wait("on", 30)
+        from types import SimpleNamespace
+    
+        from host.session import automodes, modectx
+    
+        # a certified way home, then Balance (no ball: it levels the plate about home); built as the trial's Balance is (realmodes.start)
+        ctx = modectx.from_real(SimpleNamespace(session=s), 1.0)
+        with s.runner.lock:
+            s.require_on()
+        mode = automodes.build(ctx, "balance", s.way_home())
+        started(s.runner, mode, lambda: automodes.rebase(mode, s.runner.next))
+        with s.runner.lock:
+            assert mode.approach is not None
+            approach = mode.approach[0].T
+        s.clock.sleep(approach + 1.5)
+        with s.runner.lock:
+            home = s._twin[0].home.copy()
+        assert s.runner.failed is None, (s.runner.failed, s.log.events()[-8:])
+        held = _pose(s)
+        assert np.abs(held[:3] - home[:3]).max() < 1.0 and np.abs(held[3:5]).max() < 0.3, (
+            held,
+            home,
+            s.report(),
+            approach,
+            s.log.events("lost"),
+        )  # at home, level
+        assert s.runner.failed is None and s.status().state == "on", (
+            s.status().fault,
+            [(e["kind"], e.get("why")) for e in s.log.events()[-12:]],
+        )
+        # the uplink goes silent (SIGUSR1: the emulated G474 keeps listening): the host sees a loss and stops the drives
+        emu = s.emulator.proc
+        trace = [("held", s.clock.now(), held.round(3).tolist())]
+        for _ in range(5):  # (still: a second of Balance's own motion)
+            s.clock.sleep(0.2)
+            trace.append(("pre", s.clock.now(), _pose(s).round(3).tolist()))
+        os.kill(emu.pid, signal.SIGUSR1)
+        # not until `losses` counts it: the daemon counts first, then writes its stop (10 ms), then says the link is down
+        assert s.wait("fault", 10)
+        assert s.machine.stats["losses"] == 1
+        st = s.status()
+        assert st.state == "fault" and st.fault and "link lost" in st.fault
+        s.clock.sleep(0.05)
+        assert s.host.power == "fault"  # the host follows the encoders, no longer driving
+        seq = [
+            e["kind"] for e in s.log.events() if e["kind"] in ("lost", "stop")
+        ]  # (the first stop is the connect's: found on)
+        assert seq[seq.index("lost") :][:2] == ["lost", "stop"]
+        trace.append(("lost", s.clock.now(), _pose(s).round(3).tolist()))
+        os.kill(emu.pid, signal.SIGUSR1)  # it comes back
+        assert s.wait("stopped", 30), s.status()
+        trace.append(
+            ("stopped", s.clock.now(), _pose(s).round(3).tolist())
+        )  # braked and holding: the stop reached it; never enabled again by the host
+        assert s.status().fault is None and set(s.status().drives) == {"on"} and s.machine.stats["reconnects"] == 1
+>       _power_rows(s)  # (#2046: the journal's rows)
+        ^^^^^^^^^^^^^^
+
+tests/test_real_emu.py:189: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+s = <host.served.realsession.Session object at 0x7f02a40c87d0>
+
+    def _power_rows(s) -> bool:
+        """#2046: the journal's power rows say an Enable happened and no Release followed (checked in that order)."""
+        power = s.journal.recent(50)["power"]
+>       assert any(r["action"] == "enable" for r in power), power  # (first: an Enable row is really there)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: []
+E       assert False
+E        +  where False = any(<generator object _power_rows.<locals>.<genexpr> at 0x7f02a41eb440>)
+
+tests/test_real_emu.py:42: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+{"ts": "2026-12-25T12:04:35.582+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+--------------------------- Captured stderr teardown ---------------------------
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (71 telemetry frames were dropped for it)
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (76 telemetry frames were dropped for it)
+---------------------------- Captured log teardown -----------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+FAILED tests/test_real_emu.py::test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes
+FAILED tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash
+2 failed, 2 deselected in 26.46s
