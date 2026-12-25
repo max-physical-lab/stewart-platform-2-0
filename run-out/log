@@ -1,0 +1,6 @@
+== S58 clean: 395 passed in 195.70s (0:03:15) 
+== S58 fault: FAILED tests/test_idlepark.py::test_a_stop_pins_the_hold_until_the_machine_is_off_and_on_again_or_works FAILED tests/test_idlepark.py::test_what_pins_a_hold_outlives_the_hub[<lambda>0] FAILED tests/test_idlepark.py::test_park_after_does_not_undo_what_pins_the_hold[<lambda>0] FAILED tests/test_idlepark.py::test_what_holds_without_parking_says_why[<lambda>-after a Stop] 5 failed, 390 passed in 173.96s (0:02:53) 
+== S59 clean: 395 passed in 181.45s (0:03:01) 
+== S59 fault: FAILED tests/test_idlepark.py::test_a_stop_before_the_parks_start_is_under_way_pins_whatever_refuses_that_park[not at rest-left alone] FAILED tests/test_idlepark.py::test_a_stop_before_the_parks_start_is_under_way_pins_whatever_refuses_that_park[not at rest-its bench hold let go later] FAILED tests/test_idlepark.py::test_a_stop_before_the_parks_start_is_under_way_pins_whatever_refuses_that_park[worker stuck-left alone] FAILED tests/test_idlepark.py::test_a_stop_before_the_parks_start_is_under_way_pins_whatever_refuses_that_park[worker stuck-its bench hold let go later] 4 failed, 391 passed in 179.67s (0:02:59) 
+== S68 clean: 773 passed in 181.89s (0:03:01) 
+== S68 fault: 773 passed in 200.51s (0:03:20) 
