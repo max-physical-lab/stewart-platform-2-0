@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S35 1 failed, 129 passed, 2 warnings in 15.55s
+LOGgrep     wait_until(lambda: waiting_r.is_set() or errors, 5, "the Enable never reached its wait for R")
+LOGgrep     raise AssertionError(f"{what} did not hold within {timeout:g} s")
+LOGgrep E   AssertionError: the Enable never reached its wait for R did not hold within 5 s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474[reboot-2]
+== S36 1 failed, 129 passed, 2 warnings in 11.84s
+LOGgrep     assert not errors, f"the Enable crashed: {errors}"
+LOGgrep E   AssertionError: the Enable crashed: [AttributeError("'types.SimpleNamespace' object has no attribute 'ticks'")]
+LOGgrep E   assert not [AttributeError("'types.SimpleNamespace' object has no attribute 'ticks'")]
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474[clear-None]
+== S37 130 passed, 2 warnings in 12.48s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== S40 1 failed, 129 passed, 2 warnings in 11.82s
+LOGgrep     with pytest.raises(ValueError, match="a Stop came"), live.under(retarget):
+LOGgrep E   AssertionError: Regex pattern did not match.
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_stream_runs
