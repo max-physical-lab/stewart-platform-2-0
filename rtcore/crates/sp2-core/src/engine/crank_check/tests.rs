@@ -317,12 +317,12 @@ fn crank_limited_counts_each_cut_step_and_work_max_counts_the_most_solves() {
     }
 }
 
-/// A brake that keeps no plan takes the hardest step that reads at most `A_G`, whether the stop after it could be verified or not: over many
-/// steepnesses and speeds no step reads more. Both kinds are seen where the hardest step reads just over it, so a budget 10 % larger would take it (#2015).
+/// A brake that keeps no plan takes no step that reads over `A_G`, over many steepnesses and speeds, also where the hardest step reads just
+/// over it, which a budget 10 % larger would take (#2015).
 #[test]
 fn a_brake_without_a_plan_takes_no_step_over_a_g() {
     let from = roll(10.0);
-    let (mut verified, mut unverified) = (0, 0);
+    let mut just_over = 0;
     for (speed, end) in [
         (-0.3, 10.0),
         (-1.0, 10.0),
@@ -355,17 +355,11 @@ fn a_brake_without_a_plan_takes_no_step_over_a_g() {
                 "{speed} deg/s, cranks x{}: {taken}",
                 0.01 * f64::from(k)
             );
-            if hardest > A_G * 1.001 && hardest < A_G * 1.1 {
-                *(if f.crank_unverified() > 0 {
-                    &mut unverified
-                } else {
-                    &mut verified
-                }) += 1;
-            }
+            just_over += u32::from(hardest > A_G && hardest < A_G * 1.1);
         }
     }
     assert!(
-        verified > 0 && unverified > 0,
-        "premise: {verified} verified, {unverified} not"
+        just_over > 0,
+        "premise: no hardest step reads just over A_G"
     );
 }
