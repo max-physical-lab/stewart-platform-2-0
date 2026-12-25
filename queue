@@ -1000,6 +1000,12 @@ rrstale1 cmd cloud/restart-recovery rrstale1 sh rr/recovery.sh
 rrrep1 cmd cloud/restart-recovery rrrep1 sh rr/run.sh $OUT asked:2 intent:2 sent:2 sent1:2 midway:2 end:2 asked:3 intent:3 sent:3 sent1:3 midway:3 end:3
 rrrep2 cmd cloud/restart-recovery rrrep2 sh rr/run.sh $OUT asked:4 intent:4 sent:4 sent1:4 midway:4 end:4 asked:5 intent:5 sent:5 sent1:5 midway:5 end:5
 rrctl1 cmd cloud/restart-recovery rrctl1 sh rr/run.sh $OUT none:2 none:3 none:4 none:5 end1:2 end1:3 twice:2 twice:3 resend:2 resend:3 pagelies:2 pagelies:3
+pgr-n1 cmd cloud/pushgr2 pgr-n1 sh pgr/run-r2.sh new
+pgr-o1 cmd cloud/pushgr2 pgr-o1 sh pgr/run-r2.sh old
+pgr-a1 cmd cloud/pushgr2 pgr-a1 sh pgr/run-a.sh
+pgr-m3 cmd cloud/pushgr2 pgr-m3 uv run python pgr/mut.py 0 8
+pgr-m4 cmd cloud/pushgr2 pgr-m4 uv run python pgr/mut.py 9 17
+pgr-f1 cmd cloud/pushgr2 pgr-f1 sh pgr/run-f.sh
 ipc5-lint cmd ipc-class ipc5-lint npm run lint
 ipc5-py cmd ipc-class ipc5-py ls tests/test_rtclient_*.py tests/test_rtrun_*.py tests/test_threadqos_role.py tests/test_machine*.py tests/test_relink_freeze.py tests/test_host_*.py | xargs -P4 -n1 sh tools/test-one.sh
 ipc5-zero cmd ipc-class ipc5-zero ls tests/test_cal*.py tests/test_*trim*.py tests/test_zero*.py tests/test_lash*.py tests/test_*enable_emu.py tests/test_stop_*.py | xargs -P4 -n1 sh tools/test-one.sh
