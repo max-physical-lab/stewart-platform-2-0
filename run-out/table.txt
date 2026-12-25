@@ -1,0 +1,5 @@
+test_geomsim rc=0 7 passed in 17.32s
+test_real_stop_modes rc=0 15 passed in 3.37s
+test_real_camera_fault_emu rc=0 3 passed in 9.29s
+test_command_age_emu rc=0 1 passed in 29.02s
+test_balance_still_emu rc=0 2 passed in 85.24s (0:01:25)
