@@ -1,0 +1,61 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+complexity: new offender host/served/realhold.py::locked: cc 16, statements <=50
+complexity: new offender host/session/leasing.py::admit_hold: cc 16, statements <=50
+complexity: new offender host/session/leasing.py::watch_hold: cc 16, statements <=50
+complexity: new offender tests/test_rtclient_e2e.py::test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move_dropped_with_its_reason: cc 16, statements <=50
+complexity: 86 offenders (failed)
+lint: complexity FAILED (9 s)
+lint: allowances ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+test_weaken_check: 78750f1eafed weakens a test: tests/test_certify_watch.py:108 removed `assert seen == [("not run: the hold on the bench was let go", HOLD_ENDED)]`
+test_weaken_check: 78750f1eafed weakens a test: tests/test_certify_watch.py:289 removed `assert watch.stopped, "the certification was not cancelled"`
+test_weaken_check: 78750f1eafed weakens a test: tests/test_certify_watch.py:343 removed `assert not w.stopped`
+test_weaken_check: 78750f1eafed weakens a test: tests/test_certify_watch.py:345 removed `assert w.stopped and said == [("motor", False), ("stop", False)]  # (the machine's stop goes out first)`
+test_weaken_check: 78750f1eafed weakens a test: tests/test_hold_finish_thread.py:72 removed `assert len(live.finish_threads) == 1, "before the shutdown the finish is a tracked thread of its own"`
+test_weaken_check: 78750f1eafed weakens a test: tests/test_hold_finish_thread.py:76 removed `assert len(closed) == 1, "the close did not hand back the finish it must join"`
+test_weaken_check: 78750f1eafed weakens a test: tests/test_hold_finish_thread.py:78 removed `assert ran_on[-1] is threading.current_thread(), (`
+test_weaken_check: 78750f1eafed weakens a test: tests/test_hold_finish_thread.py:81 removed `assert len(live.finish_threads) == 1, "a finish thread was tracked after the list was closed"`
+  and 33 more
+  add to the commit message: Test-removed: <feature gone | covered by <path>::<test>>
+test_weaken_check: f4783999fb58 weakens a test: tests/test_idlepark.py:236 removed `assert f.parked == [] and "page #3" in f.said()["waits_for"]`
+test_weaken_check: f4783999fb58 weakens a test: tests/test_move_jobs.py:196 removed `assert not told and live.planning is None`
+test_weaken_check: f4783999fb58 weakens a test: tests/test_queued_lease.py:197 removed `assert hub.ran == [(A, IDLE)], hub.said`
+test_weaken_check: f4783999fb58 weakens a test: tests/test_queued_lease.py:373 removed `assert f"page #{me} no longer leads" in refused["message"] and "another page" in refused["message"]`
+  add to the commit message: Test-changed: <why> (Fixes #N | Refs #N)
+test_weaken_check: db1643573d0f weakens a test: tests/test_plate_pose_history.py:333 removed `assert other.is_alive() and not runner.host.asked`
+test_weaken_check: db1643573d0f weakens a test: tests/test_real_stop_epoch.py:173 removed `assert live.session.host.mode is None, "a start a Stop voided installs nothing"`
+test_weaken_check: db1643573d0f weakens a test: tests/test_real_stop_epoch.py:212 removed `assert live.session.host.mode is None`
+test_weaken_check: db1643573d0f weakens a test: tests/test_real_stop_epoch.py:247 removed `assert sent == ["freeze_trim"], "the Stop's FreezeTrim never reached the daemon"`
+test_weaken_check: db1643573d0f weakens a test: tests/test_real_stop_epoch.py:340 removed `assert stub.trials.trial is None and stub.trials.meter is None, "a refused trial installed bookkeeping"`
+test_weaken_check: db1643573d0f weakens a test: tests/test_real_stop_epoch.py:416 removed `assert live.session.host.mode is None or isinstance(live.session.host.mode, Hold), "a mode is installed"`
+test_weaken_check: db1643573d0f weakens a test: tests/test_real_stop_epoch.py:429 removed `assert live.session.host.mode is None and not installed, "nothing is installed"`
+test_weaken_check: db1643573d0f weakens a test: tests/test_real_stop_epoch.py:448 removed `assert parks and live.session.host.mode is None and not installed, "nothing is installed"`
+  and 28 more
+  add to the commit message: Test-removed: <feature gone | covered by <path>::<test>>
+test_weaken_check: 2abfaa643dc3 weakens a test: tests/test_balance_start.py:28 removed `assert live.planning is None and s.host.mode is not None and s.host.mode[0] == "built"`
+test_weaken_check: 2abfaa643dc3 weakens a test: tests/test_balance_start.py:37 removed `assert live.session.host.mode[0] == "built" and go.cut == "a balance trial took its place"`
+test_weaken_check: 2abfaa643dc3 weakens a test: tests/test_balance_start.py:94 removed `assert live.session.host.mode == "held", "a Balance with no trial drove on"`
+test_weaken_check: 2abfaa643dc3 weakens a test: tests/test_balance_start.py:116 removed `assert calls == [True, False] and s.host.mode is None`
+test_weaken_check: 2abfaa643dc3 weakens a test: tests/test_balance_start.py:133 removed `assert s.host.mode is None and live.planning is None`
+test_weaken_check: 2abfaa643dc3 weakens a test: tests/test_balance_start.py:201 removed `assert cam.events[-1] == "release" and live.trials.camera is None and live.session.host.mode is None`
+test_weaken_check: 2abfaa643dc3 weakens a test: tests/test_balance_start.py:217 removed `assert cam.events[-1] == "release" and live.trials.camera is None and live.session.host.mode is None`
+test_weaken_check: 2abfaa643dc3 weakens a test: tests/test_balance_start.py:218 removed `assert not started and cam.state == "idle"`
+  and 164 more
+  add to the commit message: Test-removed: <feature gone | covered by <path>::<test>>
+lint: test_weaken FAILED (2 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+lint: rust ok (8 s)
+lint: failed: complexity test_weaken (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 17s  (01-sh-tools-lint-sh.log)
