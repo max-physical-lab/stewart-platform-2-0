@@ -571,6 +571,7 @@ legstick-1 cmd probe-legstick legstick-1 sh tools/test-one.sh tests/test_probe_l
 legstick-b cmd probe-legstick legstick-b npm run lint > $OUT/lint 2>&1; tail -3 $OUT/lint; uv run --frozen python -m pytest -q -s tests/test_probe_legstick.py
 rrsmoke cmd cloud/restart-recovery rrsmoke sh rr/smoke.sh
 rrstale1 cmd cloud/restart-recovery rrstale1 sh rr/recovery.sh
+rrpage1 cmd cloud/restart-recovery rrpage1 sh rr/page.sh midway none
 ss-t1 cmd evidence/stream-stop ss-t1 uv run --frozen python -B lab/streamstop/emu_delay.py base $OUT/base.npz --secs 15 2>&1 | tail -60
 ss-t2 cmd evidence/stream-stop ss-t2 export SP2_NO_JOBDESK=cloud; (uv run --frozen python -B lab/streamstop/emu_stop.py move $OUT/move.npz --n 3 > $OUT/move.txt 2>&1 & uv run --frozen python -B lab/streamstop/emu_stop.py upload $OUT/upload.npz --n 3 > $OUT/upload.txt 2>&1; wait); tail -30 $OUT/move.txt $OUT/upload.txt
 ss-q1 cmd evidence/stream-stop ss-q1 export SP2_NO_JOBDESK=cloud; (uv run --frozen python -B lab/streamstop/storage.py daemon $OUT/daemon.npz > $OUT/daemon.txt 2>&1 & uv run --frozen python -B lab/streamstop/storage.py none $OUT/none.npz > $OUT/none.txt 2>&1; wait); tail -30 $OUT/none.txt $OUT/daemon.txt
