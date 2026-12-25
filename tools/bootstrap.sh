@@ -10,7 +10,7 @@
 #                              stale, the lane free here); then the judge again.
 #   4. still stale or absent   stops, naming any build already in the queue. Products are built by `jobdesk deploy-build <sha>`, which puts
 #                              the set where step 3 finds it; bootstrap builds nothing (#891: a from-scratch build is hours on one core).
-# A shallow clone gets the rest of its history first: tests read it (tests/test_affected.py, tests/test_single_source.py).
+# A shallow clone gets the rest of its history first: tests read it (tests/test_affected.py).
 # A Linux machine without jobdesk (a cloud session, a container) has no queue to make the rest for it. There, before step 4 gives up, a published copy
 # that lacks nothing but its small measured tables is taken and they are measured here (tools/products-fetch.sh --repair: ~3 min, once for all the
 # machines with these inputs), and sp2-daemon is built (deploy/build-rtcore.sh) and the programs that the scripts under test run are installed: zsh

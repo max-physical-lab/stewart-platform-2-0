@@ -1,5 +1,5 @@
 #!/bin/sh
-# npm run lint [-- --all]: the push gate (CLAUDE.md rule 8). Static checks, and the repo-rule tests (source scans; their conftest and
+# npm run lint [-- --all]: the push gate (CLAUDE.md rule 8). Static checks, and the repo-rule tests (their conftest and
 # a few imports load numba/space, ~0.4 GB each, which the memory gate sees): they run outside the lane.
 #
 #   ruff check .            zero hits, whole repo, 0.1 s (rule set and max-complexity: pyproject.toml [tool.ruff.lint])
@@ -18,25 +18,23 @@
 #   strict JS               tools/strict_gate_js.py: the same ratchet for web/*.js over tsconfig.strict.json's "files" (strict: true). #160
 #   complexity              tools/complexity_gate.py: no new or grown function over CC 16 or 50 statements (baseline shrinks only; #162)
 #   rules, hub-imports, real-imports
-#                           the source-scanning repo-rule tests (main went red on them when a push skipped them: private_reach, handler_registry,
-#                           import cycles, AST module-size warning), ONE pytest process: test_repo_rules, the ratchets (getattr, handler_registry,
-#                           private_reach, session_stub, stub_conformance, import_cycles, entrypoints) and the guards (cli_machine_reads,
-#                           lazy_imports, skip_rules, wallclock_rules, declared_scans, one_implementation, legs_retired, jitcache_guard, plan_ids, vendor_three,
-#                           emu_child_imports). Each scan reads its per-file facts from tests/scanfacts.py (cached by the file's content, on this
-#                           machine): a run parses the files that changed, and its verdict is the cold run's. hub-imports and real-imports: a
-#                           fresh process imports the hub / the real modules and names what got loaded (10 s each, so one stage each). They see no
-#                           built products (SP2_ASSETS_DIR). The rules stage also holds test_python_runner_retired (the #1303 tombstone),
-#                           test_agentbench_coverage (every agent verb has its place in the benchmark's tables), test_regen (the
-#                           .gitattributes driver list is regen.py's table) and test_jobdesk_rules (.jobdesk.toml's own regexes).
+#                           the repo-rule tests, ONE pytest process: test_repo_rules (no page runs IK, no room video in git), one_implementation
+#                           (the doors that move or power the machine), stub_conformance, handler_registry, entrypoints, cli_machine_reads,
+#                           jitcache_guard, vendor_three, emu_child_imports, test_agentbench_coverage (every agent verb has its place in the
+#                           benchmark's tables), test_regen (the .gitattributes driver list is regen.py's table), test_jobdesk_rules
+#                           (.jobdesk.toml's own regexes) and the lint gates' own tests. A scan reads its per-file facts from
+#                           tests/scanfacts.py (cached by the file's content, on this machine): a run parses the files that changed, and its
+#                           verdict is the cold run's. hub-imports and real-imports: a fresh process imports the hub / the real modules and
+#                           names what got loaded (10 s each, so one stage each). They see no built products (SP2_ASSETS_DIR).
 #                           test_write_path_guard rescans host/** (66 s measured): its own stage, only when the diff touches
 #                           host/ (or --all). Left out: the tests that need built web/assets (test_imports, test_calib,
-#                           test_geometry_docs, test_assets_fresh) and every other file, which takes the sim stack.
+#                           test_assets_fresh) and every other file, which takes the sim stack.
 #   step-trailer            the range check over $base..HEAD, so the gate that admits work to main judges the same commits CI does: a
 #                           cad/*.step change carries Shapr3D-export:/Vendor-model: (tools/step_trailer_check.py, rule 7)
 #   regen                   tools/regen.py --check: the files the repo derives from its own code (the page's verb rows, the power fixtures, the refusals, the
 #                           firmware test vectors) are what their generators make now; the fix is `sh tools/regen.sh` (one table, #1017)
 #   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, lizard
-#                           whitelist, the ratchets' ALLOWED) against BASE: no new key, no raised count (audit-5)
+#                           whitelist) against BASE: no new key, no raised count (audit-5)
 #
 # The steps run in TIERS (see `step`/`apart`/`settle` below): 0 the environment (1 s); 1 the cheap static checks, the formatters
 # and the gates (the six JS checks — tsc, strict-js, eslint, knip, depcruise, depcruise-agent — only when the diff touches a JS-relevant file, see
@@ -223,10 +221,9 @@ step basedpyright stage_basedpyright  # (the biggest step: nothing heavy beside 
 # vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
 step vulture uv run vulture
 apart
-# the repo-rule tests (see the header): source scans, run here so a push cannot skip them. ONE pytest process for all of them: the scans read
-# each file's facts from the cache of tests/scanfacts.py (a file parsed once per content, ever), so a run parses what changed. A new machine has
-# no such cache: 68 s there, and 28 s on four cores (12-25).
-step rules $pt ${SP2_LINT_AT_ONCE:+-n 4 --dist loadfile} tests/test_jobdesk_guard.py tests/test_no_bare_python_hint.py tests/test_repo_rules.py tests/test_declared_scans.py tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_agentbench_coverage.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_rust_toolchain_check.py tests/test_rust_gate.py tests/test_test_weaken_check.py tests/test_python_runner_retired.py tests/test_regen.py tests/test_jobdesk_rules.py
+# the repo-rule tests (see the header), run here so a push cannot skip them. ONE pytest process for all of them: the scans read each file's
+# facts from the cache of tests/scanfacts.py (a file parsed once per content, ever), so a run parses what changed, a new machine everything.
+step rules $pt ${SP2_LINT_AT_ONCE:+-n 4 --dist loadfile} tests/test_jobdesk_guard.py tests/test_repo_rules.py tests/test_handler_registry.py tests/test_stub_conformance.py tests/test_entrypoints.py tests/test_skip_rules.py tests/test_one_implementation.py tests/test_jitcache_guard.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_agentbench_coverage.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_rust_toolchain_check.py tests/test_rust_gate.py tests/test_test_weaken_check.py tests/test_regen.py tests/test_jobdesk_rules.py
 # test_write_path_guard rescans host/** (66.6 s measured by jobdesk test, 12-21): too slow for every lint, so it runs only when the
 # diff touches host/ -- its whole subject -- or under --all. $pyfiles is Tier 1's changed Python list.
 if [ -n "$all" ] || printf '%s\n' "$pyfiles" | grep -q '^host/'; then

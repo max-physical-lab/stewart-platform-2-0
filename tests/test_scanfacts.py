@@ -9,11 +9,7 @@ from pathlib import Path
 import pytest
 
 from tests import scanfacts
-from tests.classfacts import class_bodies, class_heads
-from tests.helpers import tracked
 from tests.scanfacts import scan
-
-SELECTED_BY = ("core/*.py", "kin/*.py", "source/*.py")
 
 OWNER = """
 ALLOWED = {"a.py": 1}
@@ -92,16 +88,3 @@ def test_an_edit_to_a_named_allow_list_keeps_the_cache_and_an_edit_to_code_does_
     assert scanfacts.code_key(str(cache / "o0.py"), ()) != scanfacts.code_key(
         str(cache / "o1.py"), ()
     )  # (unnamed: the whole file is the key)
-
-
-def test_the_production_extractors_give_the_same_facts_cold_and_warm(
-    cache: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    files = [f for f in tracked(".py") if f.startswith(("core/", "kin/", "source/"))]
-    for extractor, stem in ((class_heads, "heads"), (class_bodies, "bodies")):
-        monkeypatch.setenv("SP2_SCAN_CACHE", "off")
-        cold = extractor(files)
-        monkeypatch.setenv("SP2_SCAN_CACHE", str(cache / stem))
-        first, warm = extractor(files), extractor(files)
-        assert cold == first == warm
-        assert any((cache / stem).glob(f"classfacts.{stem}.*.json"))

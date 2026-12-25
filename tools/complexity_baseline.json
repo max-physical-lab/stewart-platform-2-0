@@ -235,10 +235,6 @@
   "cc": 18,
   "stmts": 0
  },
- "tests/test_durable.py::_rename_calls": {
-  "cc": 27,
-  "stmts": 0
- },
  "tests/test_emu_hang.py::test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers": {
   "cc": 17,
   "stmts": 0
@@ -255,17 +251,9 @@
   "cc": 16,
   "stmts": 0
  },
- "tests/test_private_reach_ratchet.py::_reaches": {
-  "cc": 16,
-  "stmts": 0
- },
  "tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash": {
   "cc": 24,
   "stmts": 59
- },
- "tests/test_repo_rules.py::test_no_new_mixin_classes": {
-  "cc": 18,
-  "stmts": 0
  },
  "tests/test_rezero.py::test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration": {
   "cc": 16,
@@ -285,10 +273,6 @@
  },
  "tests/test_stepper.py::test_stepper_matches_plant_step_through_every_frame_and_callback": {
   "cc": 20,
-  "stmts": 0
- },
- "tests/test_wallclock_rules.py::_time_bindings": {
-  "cc": 19,
   "stmts": 0
  },
  "tools/stages.py::run_stage": {

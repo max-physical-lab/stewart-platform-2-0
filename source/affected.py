@@ -8,7 +8,7 @@ A test file depends on every repo file it reaches, transitively, through
   - the ES imports of a JS file it names (node runs it: the same step);
   - the tests/conftest.py fixtures it names (their own imports and strings);
   - SELECTED_BY = ("glob", …) at a test module's top: a check over the whole
-    repo (every *.py) declares what it reads (tests/test_declared_scans.py holds it to that).
+    repo (every *.py) declares what it reads.
 The distance is the steps: 0 the test file itself, 1 what it imports or names,
 2 what those do, … Every import closure is wide (a camera change reaches 39
 test files through the plant, a space/legkin.py change 85), so a merge runs
