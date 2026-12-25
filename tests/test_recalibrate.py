@@ -126,12 +126,12 @@ class World:
         self.told = self.says.pop(0) if self.says else self.state
         return SimpleNamespace(state=self.told, back=self.back, fault=self.fault)
 
-    def _power(self, action, *_):
+    def _power(self, action, *_, **_k):
         assert action != "stop" or self.told not in ("enabling", "clearing"), "a Stop into an Enable"
         self.powers.append(action)
         self.state = "off" if action == "release" else "stopped"
 
-    def _energize(self, live, action, leg, work):
+    def _energize(self, live, action, leg, work, by=None):
         if self.settling > 0:
             self.settling -= 1
             raise Refused("not now", code=self.unsettled)

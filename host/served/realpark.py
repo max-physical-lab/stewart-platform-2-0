@@ -39,7 +39,7 @@ def settle(live, session, go: realmove.Go) -> None:
                     "release"
                 ):  # I/O: every read comes before the Stop check (True: already off, nothing to send)
                     live.stops.check(epoch)
-                    session.send_power("release")
+                    session.send_power("release", by={"page": None, "role": "host", "who": "park"})
                 go.parked = pose
         except ValueError as e:  # a Stop came (nothing is released: its hold stands), else refused while a crank still moves, or a leg's last read is old: ~0.1 s
             if live.stops.came_since(epoch):

@@ -145,6 +145,7 @@ class Session:
         self.calib_path = (
             None  # the calibration file this session's store is (open sets it; None: the environment default)
         )
+        self.journal = None  # the hub's job journal (host/served/jobs.py), set by RealLive: `send_power` rows its answers there when set
 
     @property
     def _twin(self) -> tuple | None:
@@ -367,17 +368,23 @@ class Session:
             self.clock.sleep(0.01)
         return False
 
-    def drive_power(self, action: str, leg: int | None = None, patience: float = RELEASE_PATIENCE_S) -> None:
+    def drive_power(
+        self, action: str, leg: int | None = None, patience: float = RELEASE_PATIENCE_S, by: dict | None = None
+    ) -> None:
         """The power verb on the platform: the rules (`power_rules`), then the machine's action (`send_power`). The energizing verbs call the two
         halves themselves (host/session/powerverb.py energize_locked), so every read is made before their final Stop check (#242).
         A release is asked again (`RELEASE_ASK_S` apart, for `patience` link s) while it is refused for a reason a moment lifts: the platform still
         settling from a stop (the rules' `moving`, the G474's own at_rest check) or a leg's last read being old (~0.1 s). With the drives off
-        already it is done (powerrules.check). Any other refusal is raised at once; the last one is raised when the patience is out."""
+        already it is done (powerrules.check). Any other refusal is raised at once; the last one is raised when the patience is out.
+        `by`: who asked (host/served/jobs.py), for the journal row of each try."""
         end = self.clock.now() + patience
         while True:
             try:
-                if not self.power_rules(action, leg):
-                    self.send_power(action, leg)
+                if self.power_rules(action, leg):
+                    if getattr(self, "journal", None) is not None:  # (a stub session without one rows nothing)
+                        self._power_row(action, by, leg, "already off")
+                else:
+                    self.send_power(action, leg, by=by)
                 return
             except ValueError as e:
                 if action == "release" and "not while off" in str(e):
@@ -410,9 +417,24 @@ class Session:
                 raise refused_for("enable", late)
         return nothing
 
-    def send_power(self, action: str, leg: int | None = None) -> None:
-        """The machine's action: the one write of a power verb, no reads before it."""
-        self.machine.power(action, leg)
+    # the power actions the journal rows (a Stop is not one: it has its own note, host/link/stopnote.py, and is never delayed)
+    JOURNALED = ("enable", "release", "clear", "reboot")
+
+    def _power_row(self, action: str, by: dict | None, leg: int | None, answer: str) -> None:
+        """The journal row of this try (host/served/jobs.py `power`): handed to its writer thread, no disk access here, so neither a Stop nor a
+        Release waits for it. Nothing without a journal (a session no hub serves), and nothing for a Stop."""
+        if self.journal is not None and action in self.JOURNALED:
+            self.journal.power(action, by or {"page": None, "role": "host"}, answer, leg=leg)
+
+    def send_power(self, action: str, leg: int | None = None, by: dict | None = None) -> None:
+        """The machine's action: the one write of a power verb, no reads before it. Its answer is rowed in the journal (`_power_row`) before
+        anything it sets in motion, and the refusal is rowed then raised unchanged."""
+        try:
+            self.machine.power(action, leg)
+        except Exception as e:
+            self._power_row(action, by, leg, str(e) or type(e).__name__)
+            raise
+        self._power_row(action, by, leg, "ok")
         if action == "reboot":
             self.turns.boots.forget(leg)
         # The drives energize from here, by the host's own word, for as long as a drive waits for the host to take an Enable in: its

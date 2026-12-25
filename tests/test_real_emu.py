@@ -14,6 +14,7 @@ import pytest
 
 from host.base.rate import HOST_HZ
 from host.rtclient.machine import RtMachine
+from host.served import jobs
 from tests.emufix import booted_session, cold_fixture
 from tests.livestub import started
 from tests.realws import enable_at_rest
@@ -55,8 +56,9 @@ def _stop_with_the_drives_off(s) -> None:
 
 
 @pytest.mark.usefixtures("patient_emulator")
-def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold):
+def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold, tmp_path):
     s = cold
+    s.journal = jobs.Journal(tmp_path / "jobs.jsonl")  # (this session's own journal: its power rows below)
     assert s.wait("off", 60), s.status()  # booting: the G474 finds its origins from its calibration, the drives read
     st = s.status()
     assert st.fault is None and np.isfinite(st.q).all() and set(st.drives) == {"off"}
@@ -93,7 +95,10 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
         "\nLINK-EVIDENCE tick", s.runner.jitter(), "link", s.machine.stats, "theta", s.host.sync.theta
     )  # pytest -s: numbers for the docs
     kinds = [e["kind"] for e in s.log.events()]
-    assert kinds.count("state") >= 4 and "release" not in [e.get("action") for e in s.log.events("power")]
+    assert kinds.count("state") >= 4
+    power = s.journal.recent(50)["power"]  # (#2046: the journal's rows, not the log's empty `power` kind)
+    assert any(r["action"] == "enable" for r in power), power  # (first: an Enable row is really there)
+    assert "release" not in [r["action"] for r in power]
 
 
 @pytest.mark.timing  # a speed claim: the host loop keeps its 800 Hz schedule and the emulator's uplink is read before its ring overwrites a frame; a loaded or paused computer breaks both (#411: 52 ticks, a bad frame): oscar's clock
@@ -112,8 +117,9 @@ def test_the_host_loop_keeps_its_schedule_and_no_uplink_frame_is_cut(cold):
     assert s.machine.stats["bad"] == bad and s.machine.stats["losses"] == 0
 
 
-def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash(booted):
+def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash(booted, tmp_path):
     s = booted
+    s.journal = jobs.Journal(tmp_path / "jobs.jsonl")
     assert s.wait("stopped", 30)  # (found on at connect: the host stopped it and does not resume by itself)
     enable_at_rest(s)  # the operator's: from the brake, holding where it stands
     assert s.wait("on", 30)
@@ -171,7 +177,9 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
         ("stopped", s.clock.now(), _pose(s).round(3).tolist())
     )  # braked and holding: the stop reached it; never enabled again by the host
     assert s.status().fault is None and set(s.status().drives) == {"on"} and s.machine.stats["reconnects"] == 1
-    assert "release" not in [e.get("action") for e in s.log.events("power")]
+    power = s.journal.recent(50)["power"]  # (#2046: the journal's rows)
+    assert any(r["action"] == "enable" for r in power), power  # (first: an Enable row is really there)
+    assert "release" not in [r["action"] for r in power]
     s.clock.sleep(1.0)
     trace.append(("after", s.clock.now(), _pose(s).round(3).tolist()))
     print("\nTRACE", *trace, sep="\n  ")

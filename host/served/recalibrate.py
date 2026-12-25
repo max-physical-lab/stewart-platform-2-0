@@ -56,6 +56,7 @@ CODES = {  # code -> what ended the job, in the fewest words (the CLI's; the pag
     "failed": "calibration failed",
 }
 PASSING = ("enabling", "clearing")  # the board's states on the way out of a fault
+SELF_BY = {"page": None, "role": "host", "who": "recalibrate"}  # the job's own power rows in the journal (host/served/jobs.py)
 FAULT_OUT = {"tripped": "clear", "drives_off": "release"}  # an Enable a fault refuses -> what lets its drives go first
 
 
@@ -260,7 +261,7 @@ class Recalibrate:
             return
         self._check()
         if s.machine.status().state == "stopped":
-            s.drive_power("release")
+            s.drive_power("release", by=SELF_BY)
         s.turns.boots.forget()  # (a person asks: also for the legs the wait left to one)
         unanswered: list[str] = []  # why the last try went unanswered
 
@@ -304,7 +305,7 @@ class Recalibrate:
             if way == "clear":
                 self._energize("clear")
             else:
-                s.drive_power("release")
+                s.drive_power("release", by=SELF_BY)
 
     def _carried_out(self, over: Callable[[str], bool], why: str) -> None:
         """Until the board is through with an Enable or a Clear, `over(state)`: a Stop sent into one that switches a leg's drive off and on (firmware/g474/core/fw_power.c
@@ -350,7 +351,7 @@ class Recalibrate:
         """Enable or Clear, asked again while a just-stopped platform still settles (the board takes neither while it moves) or the daemon has
         yet to confirm the zeros the look wrote (Session.power_rules)."""
         self._again(
-            lambda: powerverb.energize_locked(self.live, action, None, self.live.work),
+            lambda: powerverb.energize_locked(self.live, action, None, self.live.work, by=SELF_BY),
             ("moving", CAL_LATE),
             POWER_S,
         )
