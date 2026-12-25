@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok   control: rc=0
+     23 passed in 70.86s (0:01:10)
+     10 passed in 14.27s
+     19 passed in 2.34s
+     39 passed in 29.10s
+ok   the scan does not know the check's fault: rc=1
+     FAILED tests/test_followscan.py::test_scan_counts_the_enables_that_took_a_second_check_stroke_and_the_faults_they_end_in
+     1 failed, 2 passed in 1.10s
+     1 failed, 2 passed in 1.10s
+ok   Calibrate's Stop does not wait for the Enable: rc=1
+     WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: a Stop into an Enable
+     WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: a Stop into an Enable
+     FAILED tests/test_recalibrate.py::test_an_enable_that_switches_a_leg_off_and_on_is_over_before_the_stop
+     3 failed, 33 passed in 53.29s
+ok   one phase: F3 0 does not end it: rc=1
+     FAILED tests/test_drive.py::test_a_drive_with_one_phase_follows_a_fast_move_sticks_in_a_slow_one_and_f3_off_on_cures_it
+     1 failed, 18 passed in 1.85s
+     1 failed, 18 passed in 1.85s
+4 cases, not as they must be: 0
