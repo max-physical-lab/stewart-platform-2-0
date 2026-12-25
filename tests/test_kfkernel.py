@@ -55,7 +55,7 @@ def _exact(got, ref):
 
 
 @twin_exact
-@allowed(premise="the numpy twin is bit-exact only where mirrors_accelerate() holds: this host does not")
+@allowed(premise="the numpy twin is bit-exact only on macOS's Accelerate (mirrors_accelerate()): not this host's")
 def test_the_step_is_numpys():
     rng, kf = np.random.default_rng(11), BallKF(0.4, KFSpec())
     s = kf.spec
