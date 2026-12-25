@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    c
+    a recovery whose start was not answered keeps its turns proof
+    FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[load_trajectory-sent1-refused]
+    FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[load_trajectory-sent1-unanswered]
+    FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[resume_motion-sent0-refused]
+    FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[resume_motion-sent0-unanswered]
+    FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_trajectory-sent2-refused]
+    FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_trajectory-sent2-unanswered]
+CAUGHT
+    d
+    a start is sent before the daemon has answered the zeros
+    FAILED tests/test_cal_sync.py::test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub
+CAUGHT
+    e
+    a start does not wait for the zeros on their way
+    FAILED tests/test_cal_sync.py::test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub
+missed: []
