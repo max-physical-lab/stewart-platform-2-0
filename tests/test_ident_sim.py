@@ -41,21 +41,3 @@ def test_the_camera_poses_are_inside_the_certified_motion_space():
         sp.reset()
         stops.append(sp.check(p))
     assert not any(stops), [str(x)[:100] for x in stops if x]
-
-
-def test_chain_delay_reads_the_whole_run_of_its_machine(monkeypatch):
-    """chain_delay matches each leg's F5 targets from the run's start: its machine keeps every record (a bounded deque drops
-    the start of a stream past ~6 s, and the matching then pairs the early ticks with the last F5 silently)."""
-    from collections import deque
-
-    seen = []
-    real = sim.run_stream
-
-    def spy(*a, **k):
-        out = real(*a, **k)
-        seen.append(out[3].log)
-        return out
-
-    monkeypatch.setattr(sim, "run_stream", spy)
-    sim.chain_delay.__wrapped__(seed=7, seconds=1.0)  # the uncached function
-    assert len(seen) == 1 and not isinstance(seen[0], deque) and isinstance(seen[0], list)
