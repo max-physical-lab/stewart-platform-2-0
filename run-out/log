@@ -1,0 +1,304 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFFFFFFFFF.F.........................................................    [100%]
+=================================== FAILURES ===================================
+_____ test_the_level_step_stores_a_passing_fit_over_the_session_recording ______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3b515cc770>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-140/test_the_level_step_stores_a_p0')
+
+    def test_the_level_step_stores_a_passing_fit_over_the_session_recording(monkeypatch, tmp_path):
+        w, store, starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT))
+        got = w.run()
+>       assert got["ok"] and "level +0.40° -0.30°" in got["why"], got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798229324.7535505, 'why': 'AssertionError'}
+E       assert (False)
+
+tests/test_recalibrate.py:300: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: AssertionError
+_ test_a_refused_level_fit_ends_the_job_and_stores_nothing[fit_out0-slipped-motor 3 slipped] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3b515ded50>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-140/test_a_refused_level_fit_ends_0')
+fit_out = {'slipped': True, 'why': ["a move's turn, gyro against encoders, 2.40° (> 1°): motor 3 slipped (+5.0° of crank)"]}
+code = 'slipped', why = 'motor 3 slipped'
+
+    @pytest.mark.parametrize(
+        ("fit_out", "code", "why"),
+        [
+            (
+                {
+                    "slipped": True,
+                    "why": ["a move's turn, gyro against encoders, 2.40° (> 1°): motor 3 slipped (+5.0° of crank)"],
+                },
+                "slipped",
+                "motor 3 slipped",
+            ),
+            (
+                {"slipped": False, "why": ["a still's tilt, IMU against encoders: 1.40° (> 1°)"]},
+                "level",
+                "a still's tilt",
+            ),
+        ],
+    )
+    def test_a_refused_level_fit_ends_the_job_and_stores_nothing(monkeypatch, tmp_path, fit_out, code, why):
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=fit_out)
+        got = w.run()
+>       assert got["code"] == code and why in got["why"], got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798229324.8238463, 'why': 'AssertionError'}
+E       assert ('failed' == 'slipped'
+E         
+E         - slipped
+E         + failed)
+
+tests/test_recalibrate.py:326: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: AssertionError
+_ test_a_refused_level_fit_ends_the_job_and_stores_nothing[fit_out1-level-a still's tilt] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3b647705a0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-140/test_a_refused_level_fit_ends_1')
+fit_out = {'slipped': False, 'why': ["a still's tilt, IMU against encoders: 1.40° (> 1°)"]}
+code = 'level', why = "a still's tilt"
+
+    @pytest.mark.parametrize(
+        ("fit_out", "code", "why"),
+        [
+            (
+                {
+                    "slipped": True,
+                    "why": ["a move's turn, gyro against encoders, 2.40° (> 1°): motor 3 slipped (+5.0° of crank)"],
+                },
+                "slipped",
+                "motor 3 slipped",
+            ),
+            (
+                {"slipped": False, "why": ["a still's tilt, IMU against encoders: 1.40° (> 1°)"]},
+                "level",
+                "a still's tilt",
+            ),
+        ],
+    )
+    def test_a_refused_level_fit_ends_the_job_and_stores_nothing(monkeypatch, tmp_path, fit_out, code, why):
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=fit_out)
+        got = w.run()
+>       assert got["code"] == code and why in got["why"], got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798229324.8631928, 'why': 'AssertionError'}
+E       assert ('failed' == 'level'
+E         
+E         - level
+E         + failed)
+
+tests/test_recalibrate.py:326: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: AssertionError
+_ test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw0-before its end] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3b4f1dcd10>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-140/test_a_level_motion_that_did_n0')
+kw = {'over': False}, why = 'before its end'
+
+    @pytest.mark.parametrize(
+        ("kw", "why"),
+        [
+            ({"over": False}, "before its end"),
+            ({"off_path": True}, "off its path"),
+            ({"swap_rec": True}, "its session recording ended"),
+            ({"state_after": "fault"}, "the machine is fault"),
+        ],
+    )
+    def test_a_level_motion_that_did_not_run_to_done_stores_nothing(monkeypatch, tmp_path, kw, why):
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), **kw)
+        got = w.run()
+>       assert got["code"] == "failed" and why in got["why"], got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798229324.904955, 'why': 'AssertionError'}
+E       assert ('failed' == 'failed'
+E         
+E           failed and 'before its end' in 'AssertionError')
+
+tests/test_recalibrate.py:342: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: AssertionError
+_ test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw1-off its path] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3b4f1d8d50>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-140/test_a_level_motion_that_did_n1')
+kw = {'off_path': True}, why = 'off its path'
+
+    @pytest.mark.parametrize(
+        ("kw", "why"),
+        [
+            ({"over": False}, "before its end"),
+            ({"off_path": True}, "off its path"),
+            ({"swap_rec": True}, "its session recording ended"),
+            ({"state_after": "fault"}, "the machine is fault"),
+        ],
+    )
+    def test_a_level_motion_that_did_not_run_to_done_stores_nothing(monkeypatch, tmp_path, kw, why):
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), **kw)
+        got = w.run()
+>       assert got["code"] == "failed" and why in got["why"], got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798229324.9623759, 'why': 'AssertionError'}
+E       assert ('failed' == 'failed'
+E         
+E           failed and 'off its path' in 'AssertionError')
+
+tests/test_recalibrate.py:342: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: AssertionError
+_ test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw2-its session recording ended] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3b4f1d9650>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-140/test_a_level_motion_that_did_n2')
+kw = {'swap_rec': True}, why = 'its session recording ended'
+
+    @pytest.mark.parametrize(
+        ("kw", "why"),
+        [
+            ({"over": False}, "before its end"),
+            ({"off_path": True}, "off its path"),
+            ({"swap_rec": True}, "its session recording ended"),
+            ({"state_after": "fault"}, "the machine is fault"),
+        ],
+    )
+    def test_a_level_motion_that_did_not_run_to_done_stores_nothing(monkeypatch, tmp_path, kw, why):
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), **kw)
+        got = w.run()
+>       assert got["code"] == "failed" and why in got["why"], got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798229325.016566, 'why': 'AssertionError'}
+E       assert ('failed' == 'failed'
+E         
+E           failed and 'its session recording ended' in 'AssertionError')
+
+tests/test_recalibrate.py:342: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: AssertionError
+_ test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw3-the machine is fault] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3b4f1a3020>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-140/test_a_level_motion_that_did_n3')
+kw = {'state_after': 'fault'}, why = 'the machine is fault'
+
+    @pytest.mark.parametrize(
+        ("kw", "why"),
+        [
+            ({"over": False}, "before its end"),
+            ({"off_path": True}, "off its path"),
+            ({"swap_rec": True}, "its session recording ended"),
+            ({"state_after": "fault"}, "the machine is fault"),
+        ],
+    )
+    def test_a_level_motion_that_did_not_run_to_done_stores_nothing(monkeypatch, tmp_path, kw, why):
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), **kw)
+        got = w.run()
+>       assert got["code"] == "failed" and why in got["why"], got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798229325.0586672, 'why': 'AssertionError'}
+E       assert ('failed' == 'failed'
+E         
+E           failed and 'the machine is fault' in 'AssertionError')
+
+tests/test_recalibrate.py:342: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: AssertionError
+_____________ test_a_job_ended_during_the_level_fit_stores_nothing _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3b4f1c95e0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-140/test_a_job_ended_during_the_le0')
+
+    def test_a_job_ended_during_the_level_fit_stores_nothing(monkeypatch, tmp_path):
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), end_in_fit=True)
+        got = w.run()
+>       assert got["code"] == "stopped", got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798229325.0918193, 'why': 'AssertionError'}
+E       assert 'failed' == 'stopped'
+E         
+E         - stopped
+E         + failed
+
+tests/test_recalibrate.py:349: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: AssertionError
+_ test_level_not_measured_against_a_stale_stored_level_ends_level[kw0-False-the IMU ranges were never heard] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3b4f1aa0b0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-140/test_level_not_measured_agains0')
+kw = {'stale': True, 'simulated': False}, ok = False
+why = 'the IMU ranges were never heard'
+
+    @pytest.mark.parametrize(
+        ("kw", "ok", "why"),
+        [
+            ({"stale": True, "simulated": False}, False, "the IMU ranges were never heard"),
+            ({"stale": False, "simulated": False}, True, "the IMU ranges were never heard"),
+            ({"section": False}, True, "the store has no IMU section"),
+        ],
+    )
+    def test_level_not_measured_against_a_stale_stored_level_ends_level(monkeypatch, tmp_path, kw, ok, why):
+        """Not measured with the stored level stale: `level`, saying both (again would change nothing); still standing (or
+        none stored): done, with the why."""
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), **kw)
+        got = w.run()
+>       assert got["ok"] is ok and why in got["why"], got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798229325.1326463, 'why': 'AssertionError'}
+E       assert (False is False and 'the IMU ranges were never heard' in 'AssertionError')
+
+tests/test_recalibrate.py:366: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: AssertionError
+_ test_level_not_measured_against_a_stale_stored_level_ends_level[kw1-True-the IMU ranges were never heard] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3b4f1ab310>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-140/test_level_not_measured_agains1')
+kw = {'stale': False, 'simulated': False}, ok = True
+why = 'the IMU ranges were never heard'
+
+    @pytest.mark.parametrize(
+        ("kw", "ok", "why"),
+        [
+            ({"stale": True, "simulated": False}, False, "the IMU ranges were never heard"),
+            ({"stale": False, "simulated": False}, True, "the IMU ranges were never heard"),
+            ({"section": False}, True, "the store has no IMU section"),
+        ],
+    )
+    def test_level_not_measured_against_a_stale_stored_level_ends_level(monkeypatch, tmp_path, kw, ok, why):
+        """Not measured with the stored level stale: `level`, saying both (again would change nothing); still standing (or
+        none stored): done, with the why."""
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), **kw)
+        got = w.run()
+>       assert got["ok"] is ok and why in got["why"], got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798229325.1765015, 'why': 'AssertionError'}
+E       assert (False is True)
+
+tests/test_recalibrate.py:366: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: AssertionError
+__________ test_the_level_motion_is_asked_again_for_a_passing_refusal __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3b4f19e690>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-140/test_the_level_motion_is_asked0')
+
+    def test_the_level_motion_is_asked_again_for_a_passing_refusal(monkeypatch, tmp_path):
+        w, _store, starts = _level_world(
+            monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), start_refusals=[HOST_STALLED, CAL_LATE]
+        )
+        got = w.run()
+>       assert got["ok"] and len(starts) == 3, got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798229325.3373792, 'why': 'AssertionError'}
+E       assert (False)
+
+tests/test_recalibrate.py:380: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_the_level_step_stores_a_passing_fit_over_the_session_recording
+FAILED tests/test_recalibrate.py::test_a_refused_level_fit_ends_the_job_and_stores_nothing[fit_out0-slipped-motor 3 slipped]
+FAILED tests/test_recalibrate.py::test_a_refused_level_fit_ends_the_job_and_stores_nothing[fit_out1-level-a still's tilt]
+FAILED tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw0-before its end]
+FAILED tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw1-off its path]
+FAILED tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw2-its session recording ended]
+FAILED tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw3-the machine is fault]
+FAILED tests/test_recalibrate.py::test_a_job_ended_during_the_level_fit_stores_nothing
+FAILED tests/test_recalibrate.py::test_level_not_measured_against_a_stale_stored_level_ends_level[kw0-False-the IMU ranges were never heard]
+FAILED tests/test_recalibrate.py::test_level_not_measured_against_a_stale_stored_level_ends_level[kw1-True-the IMU ranges were never heard]
+FAILED tests/test_recalibrate.py::test_the_level_motion_is_asked_again_for_a_passing_refusal
+11 failed, 58 passed in 392.63s (0:06:32)
