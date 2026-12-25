@@ -385,7 +385,7 @@ class Journal:
         by_job = _grouped(rows)
         jobs = [_record(j, by_job[j], boot) for j in list(by_job)[-n:][::-1]]
         alike = len({str(r["target"]) for r in jobs}) < len(jobs)
-        power = [r for r in reversed(rows) if r.get("kind") == "power"][:n]
+        power = [r for r in rows if r.get("kind") == "power"][:n]
         return {
             "jobs": jobs,
             "power": power,
