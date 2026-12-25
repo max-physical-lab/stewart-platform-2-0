@@ -1,0 +1,11 @@
+==> /tmp/run/sr-lm-12/a.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-ce919a13b282
+sim12-G1-18 True G1 seed 18: passed False 
+sim12-G2-18 True G2 seed 18: passed False 
+sim12-G1-19 True G1 seed 19: passed False 
+
+==> /tmp/run/sr-lm-12/b.log <==
+sim13-G2-19 None None True else [*orders[1:], t1], strict=False) if b - a - SETTLE > 0.9]
+                                                                                                                                                                  ~~^~~
+TypeError: unsupported operand type(s) for -: 'float' and 'NoneType'
+
