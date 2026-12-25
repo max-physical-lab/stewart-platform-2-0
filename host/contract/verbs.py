@@ -221,7 +221,7 @@ def find(msg) -> Verb | None:
 
 def only_ends(msg) -> bool:
     """Whether this command starts nothing and ends motion, drive power or the use of the machine (a stop, or the row's `only_ends`). Losing it
-    leaves the machine doing what it was sent to end, so the queue does not refuse it for a page that left (host/session/leasing.py run_refusal)
+    leaves the machine doing what it was sent to end, so the queue does not refuse it for a page that left (host/session/leasing.py check_run)
     or for having waited (host/served/inboxage.py)."""
     v = find(msg)
     if v is None:

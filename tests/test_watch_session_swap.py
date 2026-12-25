@@ -60,7 +60,7 @@ def test_the_watchdog_holds_a_finished_move_on_the_session_swapped_in_after_it_s
         _out=lambda m: held.append(("out", m)),
     )
 
-    def hold(why=None, label="idle", stopped=False):
+    def hold(why=None, label="idle", stopped=False, ends=None):
         held.append(live.session)
         stop.set()
 

@@ -124,7 +124,7 @@ def vision_apply(live, page, msg: dict) -> None:
 
 def recalibrate(live, page, msg: dict) -> None:
     """calrun.recalibrate: starts the zeros' whole recovery (host/served/recalibrate.py); the answer is the job's view, its end is in the frames."""
-    live.recal.start(page, issuer(live, page), live.admitted_epoch())
+    live.recal.start(page, issuer(live, page), live.work)
     calreads.answer(live, page, msg, live.recal.view())
 
 

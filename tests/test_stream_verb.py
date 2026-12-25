@@ -20,7 +20,7 @@ def test_a_retarget_of_a_running_stream_walks_under_the_runner_lock(monkeypatch)
     lock = threading.Lock()
     wall = SimpleNamespace(mode=mode, stream=lambda target: seen.append(lock.locked()))
     s = session_stub(runner=runner_stub(lock=lock), host=SimpleNamespace(mode=mode), require_on=lambda *a, **k: None)
-    live = live_stub(wall=wall, session=s, stops=SimpleNamespace(check=lambda epoch: None), admitted_epoch=lambda: 0)
+    live = live_stub(wall=wall, session=s)
     monkeypatch.setattr(streamverb, "as_pose", lambda t: t)
     streamverb.stream(live, "page", {"target": [0.0]})
     assert seen == [True], "the retarget walked without the runner's lock"

@@ -13,11 +13,10 @@ SETTLE = (
 )  # s after the move's time for the encoders to say it is there (realmove.py: the one wait, a park's and a move's)
 
 
-def start(live, page, msg: dict, epoch: int | None = None) -> None:
-    """A park's start: the Go to PARK_POSE at `speed` (WAY_SPEED), refused as any move is. `epoch`: realmove.start's (the idle park's, which runs no
-    command)."""
+def start(live, page, msg: dict) -> None:
+    """A park's start: the Go to PARK_POSE at `speed` (WAY_SPEED), refused as any move is."""
     go = {"target": list(PARK_POSE), "speed": msg.get("speed", WAY_SPEED), "dry": msg.get("dry") is True}
-    realmove.start(live, page, go, park=True, epoch=epoch)
+    realmove.start(live, page, go, park=True)
 
 
 def settle(live, session, go: realmove.Go) -> None:
@@ -28,7 +27,7 @@ def settle(live, session, go: realmove.Go) -> None:
     with session.runner.lock:
         if session.host.mode is not go:  # a Stop came since the watchdog's reading
             return
-        epoch = live.stops.admitted_epoch(None)  # (this thread runs no command: the count now)
+        epoch = live.stops.epoch
         pose, late = session.host.measured(), session.host.t - go.t0 - go.plan.T > SETTLE
     why = f"not at the park pose (at {[round(float(x), 1) for x in pose]})"
     if at_park(pose):
@@ -50,6 +49,5 @@ def settle(live, session, go: realmove.Go) -> None:
             live.hold()
             session.log.add("parked", pose=[float(x) for x in pose])
             return
-    if late:
+    if late and live.hold(f"park: {why}: holding, not released", ends=go):
         live.idle.pin(f"park: {why}")
-        live.hold(f"park: {why}: holding, not released")

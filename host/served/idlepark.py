@@ -2,8 +2,8 @@
 the certified way to PARK_POSE, every leg's theta 79.8 deg, then the drives released). A run's end, a page's leaving and a bench hold let go all end in the hold;
 none of them releases. This is the one owner of that end; a measurement or a current change that needs the drives off releases for itself.
 
-The wait is PARK_AFTER s, or what `park --after S` said (for the wait under way, or the next one when said while something runs). It is counted while the drives are
-on, the host holds with nothing under way and nobody has the machine (no hold on the bench, none whose end is still to be judged, no live lease: host/session/leasing.py holder, watch_hold); any motion or holder
+The wait is PARK_AFTER s, or what `park --after S` said, for as long as the machine stays with who had it then (host/session/leasing.py turn: nobody new
+takes it, no Stop comes) and until it is parked or its drives are off. It is counted while the drives are on, the host holds with nothing under way and nobody has the machine (no hold on the bench, none whose end is still to be judged, no live lease: host/session/leasing.py holder, watch_hold); any motion or holder
 starts it anew, and the idle park's own move stops where it is when someone takes the machine (`park --after` takes no
 lease: the verb table's `unled`). A script paused and at rest counts as such a hold, for its end does
 not come by itself: any page may resume it until the wait is over, then it is held and parked.
@@ -28,6 +28,7 @@ from pathlib import Path
 
 from core import durable
 from host.base.refused import PASSING, Refused
+from host.safety.certify import Work
 from host.session import leasing
 from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
@@ -58,7 +59,7 @@ class IdlePark:
     def __init__(self, live):
         self.live = live
         self.since: float | None = None  # when the wait under way began (monotonic); None: in use, or off
-        self.after: float | None = None  # `park --after`: this wait's length
+        self._said: tuple[float, tuple] | None = None  # `park --after`: the wait, and whose turn it was said in
         self.pinned: str | None = None  # why this hold is not to be parked by itself
         self.moved: dict | None = (
             None  # how the last certified move ended (host/served/realmove.py ended): the frames' `moved`
@@ -104,12 +105,17 @@ class IdlePark:
 
     def say(self, after: float) -> None:
         """`park --after S`: S s from now, or from the end of what runs. It says the wait only: a pinned hold stays pinned."""
-        self.after = after
+        self._said = after, leasing.turn(self.live)
         if self.since is not None:
             self.since = time.monotonic()
 
+    @property
+    def after(self) -> float | None:
+        """What `park --after` said, while the machine is still with who had it then."""
+        return self._said[0] if self._said is not None and self._said[1] == leasing.turn(self.live) else None
+
     def pin(self, why: str) -> None:
-        self.pinned, self.after = why, None
+        self.pinned = why
         self.save()
 
     def lift(self, why: str) -> None:
@@ -125,13 +131,11 @@ class IdlePark:
     def taken(self, epoch: int) -> None:
         """`power enable`, admitted at Stop count `epoch`: the machine is taken again by hand, and nothing before it pins the hold. Said by the verb: the
         watchdog's passes are 50 ms apart and a `power stop`, `power enable` pair can fall between two."""
-        if self._stops != epoch:
-            self.after = None
         self._stops, self.pinned = epoch, None
         self.save()
 
     def _wait(self) -> float:
-        return PARK_AFTER if self.after is None else self.after
+        return PARK_AFTER if (after := self.after) is None else after
 
     def _why_not(self, s) -> str | None:
         if self.pinned:
@@ -158,7 +162,7 @@ class IdlePark:
         if self.unfit:
             return {"why_not": self.unfit}
         if self.since is None and self.waits_for is None:
-            return None if self.after is None else {"after_s": self.after}
+            return None if (after := self.after) is None else {"after_s": after}
         if why := self._why_not(s):
             return {"why_not": why}
         if self.since is None:
@@ -167,14 +171,14 @@ class IdlePark:
 
     def _in_use(self, host) -> bool:
         """A motion, a trial, a recording, a certification or a recalibration is under way (a paused script at rest is none, nor is its recording; nor is
-        a certification that was cancelled: it installs nothing, so it is no work that lifts a pin)."""
+        a certification or a recalibration that is over: it installs nothing more, so it is no work that lifts a pin)."""
         live, paused = self.live, _paused(host.mode)
         return (
             not (paused or isinstance(host.mode, Hold))
             or live.trials.trial is not None
             or (live.recs.recording is not None and not paused)
-            or (live.planning is not None and not live.planning.stopped)
-            or live.recal.running
+            or (live.planning is not None and live.planning.work.over is None)
+            or live.recal.busy
         )
 
     def watch(self) -> None:
@@ -192,7 +196,7 @@ class IdlePark:
             if (
                 power != "on" or fault
             ):  # nothing is counted; only drives that are off have nothing left to pin ("unknown": before the first STATUS)
-                self.since = self.after = self.waits_for = None
+                self.since = self._said = self.waits_for = None
                 self.unfit = self._unfit(power, fault)
                 self._busy = False
                 if power == "off" and not fault:
@@ -201,29 +205,25 @@ class IdlePark:
             self.unfit = None
             working = self._in_use(s.host)
             act = self._working(s.host) if working else self._due(s)
-            paused = act and _paused(s.host.mode)
-            # (ended under the lock it was judged under: a resume let in after it would be accepted, then cut)
-            end = live.hold_locked(LEFT_PAUSED, False, session=s, spec=sp) if paused else None
-            epoch = self._stops  # what `_due` decided at: a Stop since voids the park, even one before its thread runs
-        if not act:
+            ends = act and (working or _paused(s.host.mode))
+            why = f"the idle park gives way: {self.waits_for}" if working else LEFT_PAUSED
+            # (ended under the lock it was judged under: a resume or a move let in after it would be accepted, then cut)
+            end = live.hold_locked(why, False, session=s, spec=sp) if ends else None
+            # (admitted where `_due` decided: a Stop since voids the park, even one before its thread runs)
+            work = leasing.begin(live, Work(live.stops, self._stops)) if act and not working else None
+        if ends:
+            live.hold_after(end, why, session=s)
+        if work is None:
             return
-        if working:
-            live.hold(f"the idle park gives way: {self.waits_for}")
-            return
-        if paused:
-            live.hold_after(end, LEFT_PAUSED, session=s)
         self.worker = threading.Thread(
-            target=live.end.guarded(partial(self._park, epoch), "idle-park"), name="idle-park", daemon=True
+            target=live.end.guarded(partial(self._park, work), "idle-park"), name="idle-park", daemon=True
         )
         self.worker.start()  # (its own thread: the certification takes seconds at worst, and the watchdog's passes must go on)
 
     def _working(self, host) -> bool:
-        """Something runs: the wait is over, the pin with it. -> whether it is the idle park's own move and somebody has taken the machine."""
+        """Something runs: the count is over, the pin with it. -> whether it is the idle park's own move and somebody has taken the machine."""
         live = self.live
-        if (
-            self.since is not None
-        ):  # (the wait `after` was for is over; said while something runs, it is the next one's)
-            self.since = self.after = None
+        self.since = None
         if not self._busy:  # (once, as the work begins: a Stop that ends it must not be taken for one before it)
             self._busy, self._stops = True, live.stops.epoch
         self.pinned = self.waits_for = None
@@ -237,7 +237,7 @@ class IdlePark:
         self._busy = False
         if self._stops != self.live.stops.epoch:  # (nothing moves on its own after a Stop)
             self._stops = self.live.stops.epoch
-            self.pinned, self.after = STOPPED, None
+            self.pinned = STOPPED
         # (watch_hold, later in this pass or in the next, says whether that end is a fault, and cancels the start it finds under way)
         self.waits_for = leasing.holder(self.live) or (ENDING if self.hold_id is not None else None)
         if self.waits_for is not None:
@@ -249,14 +249,15 @@ class IdlePark:
         if self._why_not(s) or now - self.since < self._wait() or (self.worker is not None and self.worker.is_alive()):
             return False
         s.log.add("idle_park", after_s=self._wait())
-        self.since = self.after = None
+        self.since = self._said = None
         return True
 
-    def _park(self, epoch: int) -> None:
+    def _park(self, work: Work) -> None:
         try:
-            realpark.start(self.live, None, {}, epoch)
+            with self.live.under(work):
+                realpark.start(self.live, None, {})
         except Exception as e:  # noqa: BLE001 refused (unchecked zeros, no certified way, a Stop meanwhile): the machine stays held, and says why
-            if self.live.stops.epoch != epoch:  # (`_working` may have taken this Stop for one before the work it saw)
+            if self.live.stops.epoch != work.epoch:  # (`_working` may have taken this Stop for one before its work)
                 self.pin(STOPPED)
             elif leasing.holder(self.live) is not None:  # (somebody took it meanwhile: it waits for them, unpinned)
                 return

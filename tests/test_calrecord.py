@@ -80,13 +80,7 @@ class FakeSession:
 
 
 def live_of(sess, **fields):
-    # (no Stop count: a command admitted with none checks nothing; the H5 Enable goes through the Stop check, `stops.check`)
-    return live_stub(
-        session=sess,
-        admitted_epoch=lambda: None,
-        stops=SimpleNamespace(check=lambda epoch: None, came_since=lambda epoch: False),
-        **fields,
-    )
+    return live_stub(session=sess, **fields)
 
 
 def test_the_table_covers_every_bring_up_step_once():

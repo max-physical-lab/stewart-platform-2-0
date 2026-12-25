@@ -41,9 +41,6 @@ class _Live:
     def admitted_epoch(self) -> int:
         return 0
 
-    def check_stop(self, epoch) -> None:
-        self.stops.check(epoch)
-
 
 def test_a_voided_estimate_is_counted_and_dropped_not_raised(monkeypatch):
     """A Stop admitted after the batch's epoch voids the increment: caltrim's check raises ValueError. The estimate counts it and stops;

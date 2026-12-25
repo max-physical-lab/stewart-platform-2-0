@@ -67,18 +67,9 @@ def _nudged(live) -> None:
 
 
 EVENTS = {
-    "a Stop is admitted": (lambda live: setattr(live.stops, "epoch", 1), "a Stop came while it was certified", None),
-    "a Stop's cancel": (lambda live: live.planning.cancel(), "a Stop came while it was certified", None),
-    "a Release is queued": (
-        lambda live: live.waiting.queued(RELEASE, live.policy, live.planning),
-        "superseded by release",
-        None,
-    ),
-    "mode idle is queued": (
-        lambda live: live.waiting.queued(IDLE, live.policy, live.planning),
-        "superseded by mode idle",
-        None,
-    ),
+    "a Stop is admitted": (lambda live: setattr(live.stops, "epoch", 1), "a Stop came", None),
+    "a Release is queued": (lambda live: leasing.stamp(live, dict(RELEASE), 1), "superseded by release", None),
+    "mode idle is queued": (lambda live: leasing.stamp(live, dict(IDLE), 1), "superseded by mode idle", None),
     "another page claims": (_claimed_by_another, "another page took the lease", None),
     "another page claims and the first has it back": (_claimed_and_back, "another page took the lease", None),
     "its page leaves": (lambda live: live.lease.leave(1), "the lease moved on", None),
@@ -129,19 +120,19 @@ def _ran_out_and_taken_by_the_next(live) -> None:
 
 def _let_go(live) -> None:
     holding.release(holding.record_path(), "job-1")
-    leasing.let_go(live.lease, "job-1")
 
 
 @pytest.mark.parametrize(
     "ends, pinned",
-    [(_ran_out, True), (_ran_out_and_taken_by_the_next, True), (_let_go, False)],
+    [(_ran_out, True), (_ran_out_and_taken_by_the_next, False), (_let_go, False)],
     ids=["ran out", "ran out, the next job has it", "let go"],
 )
 def test_a_bench_hold_that_ends_while_the_intent_is_saved_refuses_the_move_sent_under_it(
     monkeypatch, tmp_path, ends, pinned
 ):
     """#1945: the watchdog stopped what ran and nothing ran yet, so the Move was installed under nobody's hold, or the next job's. The watchdog's
-    next passes, which see the cancelled start still under way, keep the pin of a hold that ran out (#953)."""
+    next passes, which see the ended start still under way, keep the pin of a hold that ran out (#953), and there is none once the next holder has the
+    machine (#1171)."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
 
     def then(live):
@@ -269,9 +260,9 @@ def test_an_error_after_the_install_leaves_the_job_running_with_its_go(monkeypat
 
 
 def _park_refused(live) -> ValueError:
-    """The refusal of the idle park's start (host/served/idlepark.py `_park`: no page, the Stop count it was decided at)."""
-    with pytest.raises(ValueError) as e:
-        realpark.start(live, None, {}, live.stops.epoch)
+    """The refusal of the idle park's start (host/served/idlepark.py `_park`: no page, under the hub's own work)."""
+    with pytest.raises(ValueError) as e, live.under(leasing.begin(live, certify.Work(live.stops))):
+        realpark.start(live, None, {})
     return e.value
 
 
@@ -294,10 +285,10 @@ def test_a_gate_that_closes_for_a_moment_refuses_the_idle_park_with_its_code(mon
 
 def test_the_idle_park_beside_another_start_is_refused_with_its_code_and_leaves_that_start_alone(monkeypatch, tmp_path):
     live, _ = _hub(monkeypatch, tmp_path)
-    other = certify.Watch({"kind": "script", "name": "a page's"})
+    other = certify.Watch(certify.Work(live.stops), {"kind": "script", "name": "a page's"})
     with certify.certifying(live, other):
         refused = _park_refused(live)
-    assert isinstance(refused, Refused) and refused.code == START_UNDER_WAY and not other.stopped
+    assert isinstance(refused, Refused) and refused.code == START_UNDER_WAY and other.work.over is None
 
 
 @pytest.mark.parametrize(
@@ -312,7 +303,7 @@ def test_the_idle_park_beside_another_start_is_refused_with_its_code_and_leaves_
 )
 def test_what_comes_while_an_idle_parks_intent_is_saved_refuses_the_park(monkeypatch, tmp_path, event, why):
     def then(live):
-        if event == "another page claims":  # (nobody led: the claim takes no lease from anyone, so it cancels nothing)
+        if event == "another page claims":  # (nobody led: the claim takes no lease from anyone, so it ends nothing)
             live.lease.take(2, {"type": "claim"})
         else:
             EVENTS[event][0](live)
@@ -332,10 +323,6 @@ def test_a_mode_idle_after_a_pages_start_took_the_idle_parks_place_still_ends_th
     def a_page_comes_and_goes(live):
         for msg in ({"type": "move", "target": [0, 0, 33.5, 0, 0, 0], "speed": 0.5, "dry": True}, dict(IDLE)):
             leasing.stamp(live, msg, 1)
-            live.waiting.queued(
-                msg, live.policy, live.planning
-            )  # (RealLive.command's own two steps, then the command thread's)
-            live.waiting.refusal(msg, live.policy)
             assert live.run_command(1, msg) is None
         live.lease.leave(1)
 

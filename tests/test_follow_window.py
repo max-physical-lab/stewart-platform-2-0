@@ -31,13 +31,8 @@ class _Live:
     def stop_epoch(self, v: int) -> None:
         self.stops.epoch = v
 
-    def admitted_epoch(
-        self,
-    ) -> int:  # (the camera thread runs no command: the current count, as reallive.admitted_epoch)
-        return self.stops.admitted_epoch(self.epoch)
-
-    def check_stop(self, epoch) -> None:
-        self.stops.check(epoch)
+    def admitted_epoch(self) -> int:  # (None: the camera thread runs no command, so the current count)
+        return self.stops.epoch if self.epoch is None else self.epoch
 
 
 class _VisionCal:
@@ -159,7 +154,7 @@ def test_a_stop_between_two_legs_keeps_the_leg_already_applied_in_the_ledger(mon
             raise ValueError("not run: a Stop came since")
 
     monkeypatch.setattr(visiontrim.caltrim, "trim", fake_trim)
-    live = live_stub(admitted_epoch=lambda: 0, session=session_stub())
+    live = live_stub(session=session_stub())
     vt = visiontrim.VisionTrim(live, clock=lambda: 0.0)
     vt.set_on(True)
     row = {

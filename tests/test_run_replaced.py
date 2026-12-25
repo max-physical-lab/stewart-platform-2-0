@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from host.safety import certify
 from host.served import realcmd, realhold, realmodes, realrecord, realsessionrec, runfiles
 from host.served.realmodes import Plan, Request
 from host.served.realmove import Go
@@ -29,7 +30,7 @@ class Served:
         self.live, self.said = make_live(monkeypatch, lambda live: None)
         balance_fakes(monkeypatch, self.live)
         self.live.session.host = host_stub(setpoint=self.live.session.host.setpoint, power="on")
-        monkeypatch.setattr(realmodes, "start_finisher", lambda live, job: job())
+        monkeypatch.setattr(self.live.trials.finishes, "run", lambda job: job())
         monkeypatch.setattr(
             realmodes, "finish_trial", lambda live, tr, mt, why, *a: self.end(tr.record, "verdict", why)
         )
@@ -131,11 +132,11 @@ def test_a_second_trial_takes_the_tap_from_the_first(served):
 def test_a_verdict_that_fails_costs_neither_the_tape_nor_the_start_that_took_the_trials_place(served, monkeypatch):
     """The second trial is installed and drives by then: a start refused would say otherwise."""
 
-    def broken(live, job):
+    def broken(job):
         raise RuntimeError("probe: no thread for the verdict")
 
     served.trial("one")
-    monkeypatch.setattr(realmodes, "start_finisher", broken)
+    monkeypatch.setattr(served.live.trials.finishes, "run", broken)
     served.trial("two")
     assert served.ends == [("one", "tape", TRIAL)]
     assert served.tapped() == "two" and served.live.trials.trial.record == "two"
@@ -182,10 +183,10 @@ def test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on(se
 
 def test_a_refused_start_ends_nothing(served):
     served.trial("one")
-    epoch = served.live.stops.epoch
+    work = certify.Work(served.live.stops)
     served.live.stops.epoch += 1  # a Stop since the start was admitted
     with pytest.raises(ValueError, match="a Stop came"):
-        served.live.drive(1, _mode(), epoch=epoch)
+        served.live.drive(1, _mode(), work=work)
     assert not served.ends and served.tapped() == "one" and served.live.trials.trial.record == "one"
 
 

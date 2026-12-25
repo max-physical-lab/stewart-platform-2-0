@@ -1,5 +1,5 @@
-"""#198: a power enable admitted before a Stop, queued in the gap between its admission and its queue put, is refused at dequeue and never
-runs after that Stop (the dequeue compares the command's admission epoch with the current one, not the epoch read before the get)."""
+"""#198: a power enable admitted before a Stop, queued in the gap between its admission and its queue put, is refused when its turn comes and never
+runs after that Stop (its Work has the Stop count of its admission, not the one read before the get)."""
 
 import threading
 from types import SimpleNamespace
@@ -9,7 +9,7 @@ from tests.livestub import real_live, session_stub, stops_for
 from tests.livestub import LeaseStub
 
 
-def test_an_enable_admitted_before_a_stop_is_refused_at_dequeue_and_never_runs(monkeypatch):
+def test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs(monkeypatch):
     monkeypatch.setattr(
         realcmd, "admit", lambda live, msg, page: True
     )  # admission's lease and device checks: not under test here
@@ -36,12 +36,11 @@ def test_an_enable_admitted_before_a_stop_is_refused_at_dequeue_and_never_runs(m
 
     monkeypatch.setattr(live.inbox, "put", put)
 
-    def run(page, msg, epoch=None):  # the command thread: records what it ran, then ends the loop
+    def ran(live_, page, msg):  # the command thread: records what it ran, then ends the loop
         order.append(msg.get("action"))
         live.stop_loops()
-        return None
 
-    monkeypatch.setattr(live, "run_command", run)
+    monkeypatch.setitem(realcmd.REAL_HANDLERS, "power", ran)
     assert live.command(enable, 1) is True
     threading.Timer(0.5, live.stop_loops).start()  # (the refused enable runs nothing: the loop ends by the timer)
     live.commands_body()

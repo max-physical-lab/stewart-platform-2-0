@@ -24,7 +24,16 @@ from host.session import leasing, powerverb
 from host.session.host import Hold
 from host.session.streammode import Stream
 from tests.built import home, rig
-from tests.livestub import LeaseStub, host_stub, live_stub, real_live, resting_machine, session_stub, stops_for
+from tests.livestub import (
+    LeaseStub,
+    admitted,
+    host_stub,
+    live_stub,
+    real_live,
+    resting_machine,
+    session_stub,
+    stops_for,
+)
 
 BY = {"page": 1, "role": "agent"}
 TARGET = [0.0, 0.0, 30.0, 0.0, 0.0, 0.0]
@@ -70,7 +79,9 @@ def mover(monkeypatch, tmp_path, drive=None):
 
 
 def _move(live, z=33.5):
-    realmove.start(live, 1, {"type": "move", "target": [0, 0, z, 0, 0, 0], "speed": 0.5})
+    msg = {"type": "move", "target": [0, 0, z, 0, 0, 0], "speed": 0.5}
+    with admitted(live, dict(msg)):
+        realmove.start(live, 1, msg)
 
 
 def refused_move(live, told) -> dict:
@@ -87,7 +98,7 @@ def test_the_intent_is_fsynced_before_the_go_is_installed_and_the_reply_names_th
     fsync = calhist.os.fsync
     monkeypatch.setattr(calhist.os, "fsync", lambda fd: (fsync(fd), events.append("fsync"))[0])
 
-    def drive(page, mode, rec=None, since=None, epoch=None, action="move", rate_deg_s=None):
+    def drive(page, mode, rec=None, since=None, work=None, action="move", rate_deg_s=None):
         on_disk = calhist.read_log(tmp_path / "jobs.jsonl")
         events.append(("install", [(r["job"], r["event"]) for r in on_disk]))
         live.jobs.placed(mode, live.session)
@@ -170,12 +181,12 @@ def test_a_wedged_disk_refuses_within_the_bound_and_its_late_intent_never_reads_
     [({"type": "power", "action": "release"}, "release"), ({"type": "mode", "mode": "idle"}, "mode idle")],
 )
 def test_a_release_or_mode_idle_queued_while_the_intent_is_saved_refuses_the_move(monkeypatch, tmp_path, msg, why):
-    live, told = mover(monkeypatch, tmp_path, lambda *a, **k: pytest.fail("installed past the command that ended it"))
+    live, told = mover(monkeypatch, tmp_path)
     real = calhist.append_log
 
     def append(path, row):
         if row["event"] == "intent":
-            live.waiting.queued(msg, live.policy, live.planning)  # (RealLive.command's own call)
+            leasing.stamp(live, dict(msg), 1)
         real(path, row)
 
     monkeypatch.setattr(calhist, "append_log", append)
@@ -183,7 +194,7 @@ def test_a_release_or_mode_idle_queued_while_the_intent_is_saved_refuses_the_mov
         _move(live)
     record = live.jobs.record(_id(e.value))
     assert (record["status"], record["reason"]) == ("not_sent", f"not run: superseded by {why}")
-    assert not told and live.planning is None
+    assert not told and live.planning is None and live.session.host.mode is None
 
 
 def test_the_four_statuses(tmp_path):

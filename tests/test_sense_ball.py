@@ -189,7 +189,7 @@ def test_a_record_takes_the_camera_at_once_and_readers_are_told_until_it_ends(tm
         assert realball.ball(session).get("seen") and d.health()["profile"] == "ball"
         live = live_stub(session=session, policy=verbs.policy_for("real"))
         ran: list[str] = []
-        monkeypatch.setattr(realcmd.leasing, "run_refusal", lambda *a: None)
+        monkeypatch.setattr(realcmd.leasing, "check_run", lambda *a: None)
         monkeypatch.setitem(realcmd.REAL_HANDLERS, "calrun.record", lambda *_: ran.append(d.health()["profile"]))
         monkeypatch.setattr(realcmd.realreads, "ran", lambda *a: None)
         t0 = time.monotonic()

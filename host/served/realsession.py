@@ -509,12 +509,12 @@ class Session:
         of that hold (stood), by the comparison a start's install makes (np.allclose: reallive.drive, realmodes). A hold's setpoint
         goes on moving after the hold is installed: the daemon brakes what drove (sp2-core brake.rs), and its pose filter closes on a streamed
         run's end (1e-4 mm a frame after a routine); a start certified from it meanwhile is refused at its install as a machine that moved
-        (#1833). A mode that drives is not waited for: the start's own checks refuse it. `watch`: the start's; cancelled (a
+        (#1833). A mode that drives is not waited for: the start's own checks refuse it. `watch`: the start's; once its work is over (a
         Stop, a `mode idle`, a Release), the wait ends and refuses in its words. Never call it holding the runner's lock: the tick that mirrors
         the setpoint takes it."""
         end = self.clock.now() + timeout
         while True:
-            watch.check()
+            watch.work.check()
             with self.runner.lock:
                 mode = self.host.mode
                 if not isinstance(mode, Hold) or stood(self.host, self.runner.held_since(mode), self.clock.now()):
