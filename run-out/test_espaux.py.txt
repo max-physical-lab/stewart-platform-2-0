@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........F..                                                              [100%]
+=================================== FAILURES ===================================
+_____________ test_the_emulated_esp_answers_through_the_whole_path _____________
+
+emu = <host.served.realsession.Session object at 0x7f900e2d5e80>
+
+    def test_the_emulated_esp_answers_through_the_whole_path(emu):
+        """host/emu/espwire.py behind the firmware's own AUX tunnel: a line goes down, its answer comes up, the machine unchanged."""
+        got = emu.machine.esp("ping", 0.2)
+>       assert [ln["text"].split()[0] for ln in got["lines"] if not ln["text"].startswith("ESP,")][:1] == ["pong"], got
+E       AssertionError: {'sent': 'ping', 'lines': [{'t': 0.0013, 'seq': 11, 'text': 'imu 8170 -20 -14 338 81 -97 3005 0705020'}, {'t': 0.0018,...2 339 80 -93 3005 0706520'}, {'t': 0.02, 'seq': 16, 'text': 'imu 8198 -16 5 337 82 -90 3005 0707020'}, ...], 'lost': 0}
+E       assert ['imu'] == ['pong']
+E         
+E         At index 0 diff: 'imu' != 'pong'
+E         Use -v to get more diff
+
+tests/test_espaux.py:99: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+{"ts": "2026-12-25T07:15:21.473+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+=========================== short test summary info ============================
+FAILED tests/test_espaux.py::test_the_emulated_esp_answers_through_the_whole_path
+1 failed, 10 passed in 6.48s

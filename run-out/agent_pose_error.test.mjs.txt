@@ -1,0 +1,23 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+TAP version 13
+# Subtest: a malformed ?pose= leaves twin.ready false and sets twin.error
+ok 1 - a malformed ?pose= leaves twin.ready false and sets twin.error
+  ---
+  duration_ms: 1.239251
+  type: 'test'
+  ...
+# Subtest: a well-formed ?pose= is not an error (twin.error stays null)
+ok 2 - a well-formed ?pose= is not an error (twin.error stays null)
+  ---
+  duration_ms: 0.27891
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 113.22894
