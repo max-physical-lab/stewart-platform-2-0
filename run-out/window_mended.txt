@@ -1,0 +1,84 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T02:18:01.093+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+STEP power enable => {"power": "on"}
+[window_mended 9.7] cli:power release
+[EMU - rig=platform sha=a34b57e1ac5a]
+  -> ok
+[window_mended 10.2] wait:1
+[window_mended 11.2] emu:fault 1 mute
+[window_mended 11.2] wait:2
+[window_mended 13.2] emu:fault 1 mute off
+[window_mended 13.2] wait:1.2
+[window_mended 14.4] emu:fault 1 mute
+[window_mended 14.4] wait:0.12
+[window_mended 14.6] cli:power reboot 1
+[EMU - rig=platform sha=a34b57e1ac5a]
+  -> ok
+[window_mended 15.1] wait:1.5
+[window_mended 16.6] show
+[EMU - rig=platform sha=a34b57e1ac5a]
+SHOW window_mended {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose", "frame.next": ["power release"], "board": {"state": "legs_unread", "why": "legs [1]: no reply 3× 150 ms (§6)", "legs": [1]}, "reboot": "no_motor_power", "release": null, "back": [], "qok": 61, "motor": "on"}
+[window_mended 16.6] emu:fault 1 mute off
+[window_mended 16.6] wait:2
+[window_mended 18.6] show
+[EMU - rig=platform sha=a34b57e1ac5a]
+SHOW window_mended {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power reboot 1", "power release"], "lost": "the crank angles have no platform pose", "frame.next": ["power reboot 1", "power release"], "board": {"state": "legs_unread", "why": "legs [1]: no reply 3× 150 ms (§6)", "legs": [1]}, "reboot": {"legs": [1]}, "release": null, "back": [1], "qok": 61, "motor": "on"}
+[window_mended 18.6] follow:10
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+STEP power reboot 1 => {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release", "power enable (once off)"]}
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+STEP power release => {"power": "off", "next": ["power enable"]}
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+[EMU - rig=platform sha=a34b57e1ac5a]
+STEP power enable => {"power": "on"}
+  -> followed: ["power reboot 1", "power release", "power enable"] healthy
+[window_mended 24.6] show
+[EMU - rig=platform sha=a34b57e1ac5a]
+SHOW window_mended {"power": "on", "frame.next": [], "board": {"state": "on", "why": null, "legs": []}, "reboot": "state_not_allowed", "release": null, "back": [], "qok": 63, "motor": "on"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+1 passed in 41.23s
