@@ -1,0 +1,748 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-8e7ea7",
+ "commit": "d379e5774e1dc800e859f3a63352842e69d9ff8b",
+ "ended": 1798235517,
+ "parts": [
+  {
+   "all": "6bab842518e88bdf",
+   "file": "tests/test_emu_hang.py",
+   "peak": 890,
+   "rc": 0,
+   "red": [],
+   "s": 43.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_hang.py::test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers[5]": [
+     21.39
+    ],
+    "tests/test_emu_hang.py::test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers[7]": [
+     16.55
+    ]
+   }
+  },
+  {
+   "all": "d27959f21913f718",
+   "file": "tests/test_real_safety.py",
+   "part": true,
+   "peak": 1083,
+   "rc": 0,
+   "red": [],
+   "s": 51.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_safety.py::test_a_burst_of_stops_is_one_thread_and_two_sends_at_most": [
+     9.11
+    ],
+    "tests/test_real_safety.py::test_a_frame_made_past_its_slot_is_counted_and_told_not_made_up": [
+     7.03
+    ],
+    "tests/test_real_safety.py::test_a_queued_command_is_checked_against_the_lease_when_it_runs": [
+     10.67
+    ],
+    "tests/test_real_safety.py::test_a_stop_is_not_overtaken_by_an_enable_taken_off_the_queue_before_it": [
+     9.02
+    ],
+    "tests/test_real_safety.py::test_stop_does_not_wait_behind_an_enable_that_waits_for_its_reply": [
+     12.92
+    ]
+   }
+  },
+  {
+   "all": "85379269dcc91806",
+   "file": "tests/test_balance_crank.py",
+   "part": true,
+   "peak": 824,
+   "rc": 0,
+   "red": [],
+   "s": 57.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[hurried]": [
+     52.64
+    ]
+   }
+  },
+  {
+   "all": "462efb5fd8ef646a",
+   "file": "tests/test_emureset.py",
+   "peak": 1107,
+   "rc": 0,
+   "red": [],
+   "s": 17.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emureset.py::test_a_new_ball_comes_back_as_a_new_emulator_adopted_and_the_old_one_is_gone": [
+     14.18
+    ],
+    "tests/test_emureset.py::test_an_unknown_ball_or_an_emulator_still_starting_is_refused_and_nothing_is_opened": [
+     0.0
+    ],
+    "tests/test_emureset.py::test_kind_opens_a_new_emulator_with_the_ball_booted_as_the_machine_was_at_the_pages_speed": [
+     0.0
+    ],
+    "tests/test_emureset.py::test_reset_is_power_cycled_cold_with_the_same_ball": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "25dc6979f40483cf",
+   "file": "tests/test_real_stop_batch.py",
+   "peak": 314,
+   "rc": 0,
+   "red": [],
+   "s": 5.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_stop_batch.py::test_a_flood_of_stops_on_a_silent_link_is_answered_within_two_reply_timeouts": [
+     1.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_flood_then_an_e_stop_is_answered_within_the_flood_bound": [
+     1.0
+    ],
+    "tests/test_real_stop_batch.py::test_a_power_stop_behind_a_script_stop_runs_too": [
+     0.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_refusal_of_a_power_stop_is_said_to_every_page_that_sent_one": [
+     0.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_script_stop_behind_a_power_stop_runs_too": [
+     0.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_start_admitted_after_a_power_stop_is_held_by_its_trailing_hold": [
+     0.25
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_commanded_while_a_call_runs_waits_for_it_and_both_run": [
+     0.21
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_does_not_wait_behind_a_motor_off_that_is_writing_the_last_pose": [
+     0.02
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_now_message_in_the_urgent_queue_runs_exactly_once": [
+     0.0
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_that_lands_while_a_stop_of_its_kind_runs_gets_a_call_of_its_own": [
+     0.31
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_the_inbox_drops_at_its_cap_is_answered_once_by_its_own_call": [
+     0.02
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_whose_run_raises_is_answered_and_the_queue_goes_on": [
+     0.0
+    ],
+    "tests/test_real_stop_batch.py::test_a_submit_racing_a_returning_loop_never_runs_a_second_loop_beside_the_first": [
+     0.4
+    ]
+   }
+  },
+  {
+   "all": "711bdfe881a41dc4",
+   "file": "tests/test_g474c_provision.py",
+   "peak": 277,
+   "rc": 0,
+   "red": [],
+   "s": 3.3,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.45
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_g474c_provision.py::test_a_drive_that_keeps_its_settings_is_not_written_again": [
+     0.14,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_provision.py::test_a_drive_that_refuses_a_setting_is_a_fault_naming_it_not_an_off_machine": [
+     0.69,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_provision.py::test_the_hardened_boot_provisions_before_anything_moves_a_drive_and_no_frame_is_unasked_after": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "b813881d99004666",
+   "file": "tests/test_through.py",
+   "peak": 3661,
+   "rc": 0,
+   "red": [],
+   "s": 15.2,
+   "shared": {
+    "mjcf_path": 0.34,
+    "model": 2.4
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_through.py::test_an_unproven_exclude_is_refused": [
+     2.28,
+     "mjcf_path"
+    ],
+    "tests/test_through.py::test_collidable_is_mujocos_filter[False]": [
+     0.0
+    ],
+    "tests/test_through.py::test_collidable_is_mujocos_filter[True]": [
+     0.04
+    ],
+    "tests/test_through.py::test_commanded_motion_meets_no_proxy": [
+     5.09
+    ],
+    "tests/test_through.py::test_every_proxy_pair_collides_or_is_proven": [
+     0.22,
+     "mjcf_path",
+     "model"
+    ]
+   }
+  },
+  {
+   "all": "c053541d6514df1a",
+   "file": "tests/test_client_digest.py",
+   "peak": 255,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_client_digest.py::test_a_busy_machine_says_in_words_what_is_running": [
+     0.03
+    ],
+    "tests/test_client_digest.py::test_a_digest_carries_a_stream_limit_and_what_the_drives_wait_for_only_while_they_hold": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_carries_what_is_under_way_and_why_it_cannot_drive": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_gives_the_balls_speed_so_that_rest_can_be_told": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_names_the_home_its_pose_is_read_against_when_hello_gives_one": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_names_the_roll_and_pitch_that_are_level_to_gravity": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_says_how_the_motor_supply_stands_where_the_board_has_a_switch": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_says_the_last_calibrations_failure_until_a_later_one_succeeds": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_says_what_is_wrong_and_the_way_back": [
+     0.03
+    ],
+    "tests/test_client_digest.py::test_a_digest_says_what_the_moving_gyro_alarm_is_doing_while_it_is_not_idle": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_says_when_where_and_why_the_ball_left_the_world": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_digest_says_where_the_ball_is_only_while_there_is_one": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_done_move_still_gives_the_reason_its_record_has": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_hub_that_gives_no_job_id_is_said_to_be_unable_to_say_how_the_move_ended": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_late_tick_is_said_only_for_what_ran_late_during_the_motion": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_leg_that_was_never_read_is_named_and_the_host_is_not_blamed": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_moves_outcome_is_its_own_jobs_record_whatever_another_move_said": [
+     0.1
+    ],
+    "tests/test_client_digest.py::test_a_recording_without_out_is_its_facts_and_score_not_its_megabytes": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_run_whose_score_rests_on_old_reads_is_marked": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stopped_or_tripped_machine_says_what_that_is_and_the_way_on": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_is_done_when_its_filter_has_stopped_and_a_moving_one_has_not_ended": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_short_with_no_fault_says_what_the_frames_do_show": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_that_arrived_on_late_reads_says_so_beside_done": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_that_stops_short_names_the_first_of_lost_cancelled_limit_then_the_power_state[extra0-on-no encoder reads yet from legs [1]]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_that_stops_short_names_the_first_of_lost_cancelled_limit_then_the_power_state[extra1-on-a Stop]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_that_stops_short_names_the_first_of_lost_cancelled_limit_then_the_power_state[extra2-on-the stream's budget at z 120]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_that_stops_short_names_the_first_of_lost_cancelled_limit_then_the_power_state[extra3-off-the machine is off]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_that_stops_short_says_so_and_why": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_stream_waits_to_see_the_filter_move_then_for_it_to_stop": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_a_usage_error_is_a_document_not_a_traceback": [
+     0.04
+    ],
+    "tests/test_client_digest.py::test_any_stale_read_marks_the_score_and_only_a_mostly_stale_one_blames_the_host": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_busy_is_a_motion_under_way[host0-False]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_busy_is_a_motion_under_way[host1-True]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_busy_is_a_motion_under_way[host2-True]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_busy_is_a_motion_under_way[host3-True]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_busy_is_a_motion_under_way[host4-False]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_busy_is_a_motion_under_way[host5-True]": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_drives_are_said_only_when_they_differ_and_what_holds_or_blocks_is_said_when_it_does": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_move_takes_home_for_a_target": [
+     0.01
+    ],
+    "tests/test_client_digest.py::test_retired_trajectory_option_is_reported_as_a_usage_error": [
+     0.01
+    ],
+    "tests/test_client_digest.py::test_runs_list_says_outright_whether_a_run_was_tripped": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_the_documents_and_their_exit_codes": [
+     0.0
+    ],
+    "tests/test_client_digest.py::test_the_frames_gone_block_is_an_age_not_the_plants_clock": [
+     0.01
+    ],
+    "tests/test_client_digest.py::test_the_idle_parks_wait_on_a_pages_lease_is_left_out_and_on_a_bench_hold_is_said": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "bf8eadcb3df92e81",
+   "file": "tests/test_rigid_model_match.py",
+   "peak": 384,
+   "rc": 0,
+   "red": [],
+   "s": 3.9,
+   "shared": {
+    "pair": 1.7
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_rigid_model_match.py::test_dynamics_match_the_rigid_model": [
+     0.28,
+     "pair"
+    ]
+   }
+  },
+  {
+   "all": "fafe6e6a8b146030",
+   "file": "tests/control_window_contract.test.mjs",
+   "peak": 101,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_window_contract.test.mjs::1 every registry window is bound on the page, in registry order, with gate, refused and a status slot": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::10 the cancel: the target window's cancel drops a pending Go (the router's Escape)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::11 the desk's columns, bottom fill and narrow view are the plan (derived from the registry's columns)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::12 the shrink list, the instrument strip, the squeeze and the safety windows are the layouts' ranks (the desk's order)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::13 the mins: the desk's and the narrow view's, per window (a window with none takes its first size)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::14 the page's desk windows take a size from their layout (the fit may step one down: never a size they lack)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::15 a change of the gate's facts calls every window's gate, in the registry order (each gate spied: W's entries are replaced by wrapped copies, then restored), and locks what is bound to the gate itself": [
+     0.03
+    ],
+    "tests/control_window_contract.test.mjs::16 the component menu is the registry's: library.js GROUPS and DEFAULT are derived, and equal the pinned menu": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::17 a new registry window appears in the menu, in its group at its rank (a fake window)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::18 a window in a group the menu does not have throws (it would be on no menu)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::19 a window is bound once per page: a second bind of its id throws; handlers undefined throws a clear error": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::2 the desk's windows are the ones the page puts on the desk: each has its desk window (the registry names no other)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::20 the owner index is a pure builder: a key two windows own throws (exact, prefix, and exact against prefix)": [
+     0.01
+    ],
+    "tests/control_window_contract.test.mjs::21 the registry's owns lists and layouts are frozen (a window cannot change what it owns)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::22 the console's refusals: a rate (timescale) refusal is said on the bar and never fails the Pause; a Pause refusal does": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::23 ownerIndex: an exact key next to another window's prefix of it (x and x.) throws, either way round; one window's pair is fine": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::24 the bound window is the contract: gate, refused, cancel, status (and owns); the registry keeps layout and library": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::25 widget calrun is not matched by the prefix cal- (power owns the exact type calrun, not the widget prefix)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::26 ownerIndex: an exact key under another window's prefix (x.y under x.) throws, either way round, order-independent": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::27 statusSlot requires a sink: a status with no sink is a no-op, so it is not made": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::28 a refusal reaches the Machine window's own line: its alert is called with the words (not a no-op)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::3 a binding that misses a member, or has an extra one, does not define (the page would start half-declared)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::4 conformance: every registry window binds with its own status sink, and a status set through the window reaches that sink (spy)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::5 a window with no status sink does not define (no default slot: every window supplies its line)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::6 the status slot: set(text, kind) keeps the words and the kind, clear() empties it, the sink hears each change": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::7 every command row the page sends has an owner, or is one no window sends (reads and the bench)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::8 every verb row's refusal reaches its owner: the exact owner, and the exact obj.method(args) the owner calls (spied on the page)": [
+     0
+    ],
+    "tests/control_window_contract.test.mjs::9 a refusal of a command no window owns is shown on the Machine window (the fallback), and the owner's wait ends in the store": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "1583537add16e2ce",
+   "file": "tests/test_real_raw_log_required.py",
+   "peak": 269,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_raw_log_required.py::test_a_real_open_with_a_raw_log_base_goes_on_to_the_daemons_machine": [
+     0.23
+    ],
+    "tests/test_real_raw_log_required.py::test_a_real_open_without_a_raw_log_base_is_refused_naming_the_fix_and_builds_no_machine": [
+     0.12
+    ]
+   }
+  },
+  {
+   "all": "8328f67925d6fc10",
+   "file": "tests/test_tape.py",
+   "peak": 268,
+   "rc": 0,
+   "red": [],
+   "s": 2.7,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.39
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_tape.py::test_a_line_queued_before_close_is_written_when_the_writer_times_out_on_an_empty_queue": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_a_run_file_stays_readable_after_a_crash_mid_run": [
+     0.21,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_a_tick_without_a_finite_time_refuses_the_file": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_a_write_error_is_recorded_passed_on_and_returned_by_join": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_header_has_the_provenance_keys_from_one_builder": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_run_writer_lines_read_back_as_they_were_given": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_run_writer_never_blocks_the_tick_and_counts_drops": [
+     0.11,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_tape_modules_import_no_simulator": [
+     0.17,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_unknown_header_and_end_keys_are_ignored": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_v0_files_read_as_tape0_and_an_unknown_schema_is_refused": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_write_run_is_exclusive_and_atomic": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "46a2dc630bc4115e",
+   "file": "tests/test_entrypoints.py",
+   "peak": 241,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.29
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_entrypoints.py::test_doc_paths_exist": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_entrypoints.py::test_entrypoints_doc_names_every_service_and_lab": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_entrypoints.py::test_every_listener_is_registered": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_entrypoints.py::test_no_orphan_entrypoints": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_entrypoints.py::test_registry_and_code_agree_on_start_able_programs": [
+     0.12,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "ce224919983a86ea",
+   "file": "tests/control_assertive_once.test.mjs",
+   "peak": 104,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_assertive_once.test.mjs::1 E-stop: not sent (link down) is said once, by its cue": [
+     0.03
+    ],
+    "tests/control_assertive_once.test.mjs::10 Enable: a host refusal is said once": [
+     0.02
+    ],
+    "tests/control_assertive_once.test.mjs::11 Clear: not sent (link down) is said once": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::12 Clear: a host refusal is said once": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::13 Release: not sent (link down) is said once": [
+     0.02
+    ],
+    "tests/control_assertive_once.test.mjs::14 Release: a host refusal is said once": [
+     0.03
+    ],
+    "tests/control_assertive_once.test.mjs::15 Calibrate: not sent (link down) is said once": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::16 Calibrate: a host refusal is said once": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::17 Run: not sent (link down) is said once": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::18 Run: a host refusal is said once": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::19 Move and mode: a refusal is said once (a move and a mode are sent by the page, not by a card button)": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::2 E-stop: a host refusal is said once, by its cue": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::20 a non-Stop refusal never creates a stop cue: a host refusal of Enable, Run, Move and a mode leave the cue list empty": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::21 the count: an empty alert and a polite line are not announcements": [
+     0
+    ],
+    "tests/control_assertive_once.test.mjs::3 E-stop: a lapsed wait is said once, by its cue": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::4 E-stop: a dropped ask is said once, by its cue": [
+     0.02
+    ],
+    "tests/control_assertive_once.test.mjs::5 Stop: not sent (link down) is said once, by its cue": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::6 Stop: a host refusal is said once, by its cue": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::7 Stop: a lapsed wait is said once, by its cue": [
+     0.01
+    ],
+    "tests/control_assertive_once.test.mjs::8 Stop: a dropped ask is said once, by its cue": [
+     0.02
+    ],
+    "tests/control_assertive_once.test.mjs::9 Enable: not sent (link down) is said once": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "3c5aed830ab79d66",
+   "file": "tests/control_card_skeleton.test.mjs",
+   "peak": 90,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_card_skeleton.test.mjs::1 the two cards: the desk.add fields and the DOM after a fixed sequence match the record": [
+     0.03
+    ],
+    "tests/control_card_skeleton.test.mjs::2 a refused preview clears the arc (onPreview(null)); a refused command does not": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "2243f910c1fe9d47",
+   "file": "tests/control_eyeproj.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_eyeproj.test.mjs::1 the lens: the focal length in sensor pixels is half the sensor height over the half FOV": [
+     0
+    ],
+    "tests/control_eyeproj.test.mjs::2 the centre pixel's ray is the view direction; a right-of-centre pixel leans right, a pixel above centre leans up": [
+     0
+    ],
+    "tests/control_eyeproj.test.mjs::3 the NDC of the view centre is the origin and of a point on the ray is the pixel\u2019s NDC (three project)": [
+     0
+    ],
+    "tests/control_eyeproj.test.mjs::4 the NDC of world points off the ray: three agrees, and a point behind the eye is not drawn in front (depth sign)": [
+     0
+    ],
+    "tests/control_eyeproj.test.mjs::5 holdDraws: a shot is held until shotMs has passed; then a shadow map pending holds one draw, up to twice shotMs": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "964a51020af08779",
+   "file": "tests/disturb_glevel.test.mjs",
+   "peak": 107,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_glevel.test.mjs::1 a rotate across the \u00b1\u03c0 seam goes the short way: the sweep is the short arc, not the long one": [
+     0
+    ],
+    "tests/disturb_glevel.test.mjs::2 a drag: the level is its length over the radius, along the hand on the plate (not the screen)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "0b8468a260b3bdd2",
+   "file": "tests/test_gate_tempfiles.py",
+   "peak": 162,
+   "rc": 0,
+   "red": [],
+   "s": 3.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.28
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_gate_tempfiles.py::test_strict_gate_temp_configs_are_gitignored": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "7ec6cdac215f9287",
+   "file": "tests/test_calstatus_applied.py",
+   "peak": 1766,
+   "rc": 0,
+   "red": [],
+   "s": 35.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calstatus_applied.py::test_applied_view_names_the_restart_only_when_the_file_moved": [
+     0.0
+    ],
+    "tests/test_calstatus_applied.py::test_on_an_emulator_the_way_to_apply_is_its_own_and_a_session_with_no_file_says_so": [
+     0.0
+    ],
+    "tests/test_calstatus_applied.py::test_sim_reset_is_what_applies_a_write_on_the_emulator": [
+     28.68
+    ],
+    "tests/test_calstatus_applied.py::test_status_is_stale_after_a_store_write_and_applied_after_a_new_session": [
+     3.42
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
