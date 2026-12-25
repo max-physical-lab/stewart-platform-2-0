@@ -27,6 +27,7 @@ from core.units import G_MM
 from tests.estimates import ball_at, no_ball
 
 K_BALL, PIVOT = 0.4, (0.0, 0.0, 60.0)
+DT = 0.0025  # s, a regular tick of the tests that write their own
 RATE = (
     G_MM / (1 + K_BALL) * 66.0 * DEG
 )  # mm/s³: a rate bound to shape the law with (a bound law takes its own from the crank)
@@ -122,6 +123,23 @@ def test_a_bump_that_the_ball_has_left_before_the_plate_gets_to_answer_is_not_an
         for v in (0.1, 150.0)
     )
     assert slow[0] < -195.0 and np.allclose(fast, (-40.0, 0.0), atol=0.5)
+
+
+def test_a_ball_that_rocks_in_a_pit_is_pushed_ever_harder_until_it_gets_out() -> None:
+    """The felt of a tennis ball holds it to a few mm while it still moves, so it does not lie: 20 mm off its target it rocks by 2 mm at 3 Hz, then rolls."""
+
+    def leans(rolls_from: float) -> list[float]:
+        law, out = law_at(), []
+        for i in range(int(1.2 / DT)):
+            t = i * DT
+            x = 20.0 + 2.0 * math.sin(6 * math.pi * t) - 60.0 * max(0.0, t - rolls_from)
+            out.append(-float(law(t, ball_at((x, 0.0), drag=113.0))[4]))
+        return out
+
+    rocks, rolls = leans(9.0), leans(0.0)
+    turn = int(1 / 3 / DT)
+    assert np.mean(rocks[-turn - 1 :]) > 2 * np.mean(rocks[:turn]) > 2.0, "deg: it leans on, on the same place"
+    assert max(rolls) < max(rocks) / 2, "one that is on its way is not pushed"
 
 
 def test_a_ball_that_rolls_there_is_not_left_to_itself_unless_its_drag_stops_it_there() -> None:

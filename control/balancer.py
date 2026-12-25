@@ -46,7 +46,7 @@ Without a ball (none yet, or a lost one forgotten) the plate goes to where a bal
 - anywhere else it is pushed toward where it is to be, by the feedback and PUSH mm/s³ more, until it comes loose. Never so hard that the plate, once the
   camera shows the ball roll, could not take it back before it is PAST_MM past (`_most`): a push against a hand that holds the ball stays within that too, so
   it counts from the plate's level, not from what the ball's place is taken to pull. Loose, the ball has the speed of a tilt that has just sufficed;
-- one that rocks in the pit it is in (`_rocks`: BEHIND_MM[1] off its place, and not PIT_MM from where it was PIT_S ago) is held as well, though it does not
+- one that rocks in the pit it is in (`_rocks`: more than NEAR_MM off its place, and not PIT_MM from where it was PIT_S ago) is held as well, though it does not
   lie still: it is pushed in the same way, beside the feedback;
 - while no camera frame shows it (BLIND_S) it is left alone wherever it is: a push would go on growing on a ball long loose.
 
@@ -434,7 +434,7 @@ class Balancer:
             return _clip(self._calmed(_clip(-est["pull"], self.a_cap), held, dt), self.a_cap)
         x = (self.x0 + b, self.x1 + b - f1, self.a + b - f0)
         u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * x[0] + K[3] * x[1] + K[4] * x[2])
-        rocks = self._rocks(t, est["pos"], math.hypot(e[0], e[1])) and not held
+        rocks = self._rocks(t, est["pos"], math.hypot(e[0], e[1]), held)
         freed = np.zeros(2)
         if not (held or rocks) or (self.way is not None and self.way.thrown):
             self.push = 0.0
@@ -451,12 +451,12 @@ class Balancer:
                 freed = -self.push * e / d
         return _clip(f2 + self._calmed(_clip(u, self.a_cap) - f2, held, dt) + freed, self.a_cap)
 
-    def _rocks(self, t: float, pos: NDArray[np.float64], off: float) -> bool:
-        """Whether the ball at `pos`, `off` mm from where it is to be, has not got out of the place it is in."""
+    def _rocks(self, t: float, pos: NDArray[np.float64], off: float, lies: bool) -> bool:
+        """Whether the ball at `pos`, `off` mm from where it is to be, moves and has not got out of the place it is in (from when it last lay on: one just loose is on its way)."""
         since, about = self.pit
-        if math.dist(pos, about) > PIT_MM:
+        if lies or math.dist(pos, about) > PIT_MM:
             self.pit = since, about = t, pos.copy()
-        return off > BEHIND_MM[1] and t - since > PIT_S
+        return off > NEAR_MM and t - since > PIT_S
 
     def _calmed(self, u: NDArray[np.float64], held: bool, dt: float) -> NDArray[np.float64]:
         """x0, a step of dt s toward the feedback u. All the way for a ball that is held, whose place does not move the plate, and when it comes loose: the
