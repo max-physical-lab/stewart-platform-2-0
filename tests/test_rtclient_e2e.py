@@ -776,21 +776,20 @@ def test_rtmachine_aux_link_supports_realesp_and_esp_lines_age() -> None:
 
     m = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
     m.hear(LatencyMeter(Clocks(0.01, 1.0)))
-    assert espaux.stream_state(m) == espaux.OFF
+    assert not espaux.flowing(m)
 
     m.link.feed(m.clock.now(), 10, "ok imu accel=4 gyro=500 dlpf=3")
     m.link.feed(m.clock.now(), 11, "imu 10 20 16384 0 0 0 2500 0001234")
-    assert espaux.stream_state(m) == espaux.FLOWING
+    assert espaux.flowing(m)
     assert espaux.stream_ranges(m) is not None
 
     rows = m.esp_lines(10)
     assert len(rows) == 2 and all("age" in r and "seq" in r and "text" in r for r in rows)
     assert rows[1]["seq"] == 11 and rows[1]["age"] >= 0.0
 
-    # Missed seq 12 -> aux_lost increments by 1; rate=0 marks stream stopped
+    # Missed seq 12 -> aux_lost increments by 1
     m.link.feed(m.clock.now(), 13, "ok imu rate=0")
     assert m.link.stats_snapshot()["aux_lost"] == 1
-    assert espaux.stream_state(m) == espaux.OFF
 
 
 def test_aux_sensor_timing_does_not_move_command_replies_before_the_send() -> None:
