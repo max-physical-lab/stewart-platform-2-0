@@ -29,6 +29,7 @@ from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import AUX_KEEP, FanState, LinkError, MpwrState, Status, Unanswered, aux_lost, board_refusal
 from host.machine import espaux, espota
 from host.machine.machine import DiagRefused, check_enable, enable_held_refusal
+from host.sense.imumount import RANGE as IM_RANGE
 from host.machine.silence import HostSilence, current as silence_current, of as silence_of
 
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
@@ -92,7 +93,7 @@ def _calib_to_daemon_config(
 
 
 class _AuxLink:
-    """Minimal AUX facade over `sp2-daemon` so `espaux`, `TiltWatch`, `realsense`, `recimu` and recordings work on `RtMachine`."""
+    """Minimal AUX facade over `sp2-daemon` so `espaux`, `TiltWatch`, `realsense` and recordings work on `RtMachine`."""
 
     msg = None
     stopped: Any = None
@@ -510,7 +511,11 @@ class RtMachine:
         return self.lost is None and cfg == self.expect
 
     def hear(self, meter: Any) -> None:
+        """The ESP's lines into `meter` from here on. The hub asks for the IMU's ranges once itself: the daemon asks as it connects to the board
+        and not again while the stream runs, and that answer may have come before this hub listened."""
         self.link.on_aux = espaux.Heard(meter)
+        with contextlib.suppress(ValueError):  # (no ESP behind the G474: no samples to read the ranges of)
+            espaux.put(self.link, IM_RANGE.command)
 
     def status(self) -> Status:
         if (s := self._snap()) is not None:

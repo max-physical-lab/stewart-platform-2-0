@@ -234,7 +234,7 @@ A = ∂q̈_crank/∂τ_crank（6×6，含 armature、平台、weld、接觸：�
 
 兩台機器的錄製檔都保留 ESP32-C3 經 G474 AUX 送上來的原始行（`{type: aux, t, seq, text}`，`text` 是 `imu …` 樣本或 `ok imu …` 量程回答；心跳 `ESP,…` 不留）。SIM 的行來自模擬的 ESP（`host/emu/espwire.py`，經同一條韌體 AUX 隧道），REAL 的來自真的 ESP，同一個 `Heard` 接收器。讀回一律走 `host/tapes/imutape.py`：每行以 `host/sense/imumount.py` `parse` 在當下的量程解析（起點是 `meta.imu_cfg`，之後每個 `ok imu` 回答換量程）。
 
-- 錄製開始時若 IMU 串流沒在跑，錄製會開 `imu 200`（`host/served/recimu.py`；等 ESP 答覆的那一步在鎖外的執行緒上，tick 不等 REPLY），錄製結束時關回去；原本就開著的（`imurec`、`imuturn` 的串流）不動。`meta.imu_stream` 記下 `was`、`started`、`answer`、`stopped`，或 `refused`（連結沒收下這一行）。
+- IMU 串流由 daemon 一直開在 200 Hz（`rtcore/crates/sp2-daemon/src/imu_range.rs`），錄製只收行，不開也不關。
 - 大小：200 Hz 樣本約 28.6 B/行（gzip 舊 tape 上量的；MCAP 較大，全部 tape 約 1.65 倍），即 5.7 kB/s；心跳 50 行/s 原本約 0.6 kB/s，已不留。AUX_MAX（30,000 行）＝ 200 Hz 的 150 s；130 s 的錄製放得下。
 - 缺口（EspWire 的理想感測器）：沒有刻度、零偏、安裝誤差、濾波與 6.4 ms 延遲；白雜訊照 MPU-6500 的 0.002 g、0.02 °/s。
 
