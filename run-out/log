@@ -1,0 +1,140 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....FFFFF..........F.................................................F. [ 77%]
+.....................                                                    [100%]
+=================================== FAILURES ===================================
+____ test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle _____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc372bb5850>
+
+    def test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle(monkeypatch):
+        """#2031: the zeros just written are 11 deg off, so no look has agreed lately; the move home is refused `look_stale` and passes a second later."""
+        w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+        w.refuse_starts = [LOOK_STALE, LOOK_STALE]
+        got = w.run()
+>       assert got["ok"] and w.refused_starts == 2 and len(w.moves) == 1, got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798192876.115985, 'why': 'move: refused for now'}
+E       assert (False)
+
+tests/test_recalibrate.py:239: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: move: refused for now
+_ test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc372b93a70>
+
+    def test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round(monkeypatch):
+        """Not given up and looked at again at once (ROUNDS): the same round's move goes when the refusal passes."""
+        w = World(monkeypatch)
+        w.refuse_starts = [HOST_STALLED] * 3
+        got = w.run()
+>       assert got["ok"] and w.live.vision.calls == 2 and len(w.moves) == 1, got
+E       AssertionError: {'ok': False, 'code': 'not_settled', 'at': 1798192876.1626048, 'why': 'no trusted look near home in 4 rounds'}
+E       assert (False)
+
+tests/test_recalibrate.py:247: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: not_settled: no trusted look near home in 4 rounds
+___________ test_the_wait_between_move_tries_ends_at_once_on_a_stop ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc372b90410>
+
+    def test_the_wait_between_move_tries_ends_at_once_on_a_stop(monkeypatch):
+        w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+        w.refuse_starts = [LOOK_STALE] * 99
+        w.start()
+>       wait_until(lambda: w.refused_starts >= 3, 10.0, "the move to be asked again")
+
+tests/test_recalibrate.py:254: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_the_wait_between_move_tries_ends_at_once_on_a_stop.<locals>.<lambda> at 0x7fc372b72b60>
+timeout = 10.0, what = 'the move to be asked again', clock = None
+interval = 0.01
+
+    def wait_until(
+        pred: Callable[[], Any],
+        timeout: float = 5.0,
+        what: str = "the condition",
+        *,
+        clock: Any = None,
+        interval: float = POLL_S,
+    ) -> None:
+        """Return once `pred()` is truthy; raise AssertionError naming `what` if it is not within `timeout` s."""
+        if not holds_within(pred, timeout, clock=clock, interval=interval):
+>           raise AssertionError(f"{what} did not hold within {timeout:g} s")
+E           AssertionError: the move to be asked again did not hold within 10 s
+
+tests/waiting.py:88: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: move: refused for now
+_________ test_a_passing_refusal_that_outlasts_its_bound_ends_the_job __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc372b8aa50>
+
+    def test_a_passing_refusal_that_outlasts_its_bound_ends_the_job(monkeypatch):
+>       monkeypatch.setattr(recalibrate, "PASSING_S", 0.3)
+E       AttributeError: <module 'host.served.recalibrate' from '/home/user/stewart-platform-2-0/host/served/recalibrate.py'> has no attribute 'PASSING_S'
+
+tests/test_recalibrate.py:260: AttributeError
+________ test_the_settle_move_is_judged_by_its_job_record[stale-False] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc372b8b4d0>
+outcome = 'stale', ok = False
+
+    @pytest.mark.parametrize(("outcome", "ok"), [("stale", False), ("done", True)])
+    def test_the_settle_move_is_judged_by_its_job_record(monkeypatch, outcome, ok):
+        """#2073: the plate stands at home on the reads, but its own move's record says the reads were stale: not calibrated."""
+        w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+    
+        def start(live, page, msg):
+            go = realmove.Go(SimpleNamespace(T=1.0))
+            go.job = "boot-1"
+            w.session.host.mode, w.pose = go, HOME.copy()
+            threading.Timer(0.2, lambda: setattr(w.session.host, "mode", None)).start()
+    
+        monkeypatch.setattr(recalibrate.realmove, "start", start)
+        monkeypatch.setattr(w.live.jobs, "record", lambda job: {"status": "ended", "outcome": outcome})
+        got = w.run()
+>       assert got["ok"] is ok, got
+E       AssertionError: {'ok': True, 'code': 'done', 'at': 1798192886.4236116, 'why': 'calibrated, holding at home'}
+E       assert True is False
+
+tests/test_recalibrate.py:282: AssertionError
+___ test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc372c3bad0>
+
+    def test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal(monkeypatch):
+        """#2045: a new hub (a new journal over the same file) still says the failure, until a later calibration succeeds."""
+        w = World(monkeypatch, looks=(turns,))
+        assert w.run()["code"] == "not_settled"
+        assert w.live.jobs.close("restart") is None  # (the rows on disk, as a clean end leaves them)
+        w.live.jobs = jobs.Journal(w.live.jobs.path)
+        said = recalibrate.Recalibrate(w.live).view()["result"]
+>       assert said["code"] == "not_settled" and said["why"] == w.job.result["why"] and said["at"] == w.job.result["at"]
+               ^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not subscriptable
+
+tests/test_recalibrate.py:350: TypeError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: not_settled: no trusted look near home in 4 rounds
+_ test_a_digest_says_the_last_calibrations_failure_until_a_later_one_succeeds __
+
+    def test_a_digest_says_the_last_calibrations_failure_until_a_later_one_succeeds():
+        """#2045: the frame's `recalibrate.result` is the journal's last end after a restart, not only this hub's memory."""
+        failed = {"running": False, "step": None, "result": {"ok": False, "code": "failed", "why": "move: no look", "at": 42.0}}
+        d = digest(_frame(recalibrate=failed))
+>       assert d["calibration_failed"] == {"code": "failed", "why": "move: no look", "at": 42.0}
+               ^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'calibration_failed'
+
+tests/test_client_digest.py:269: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle
+FAILED tests/test_recalibrate.py::test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round
+FAILED tests/test_recalibrate.py::test_the_wait_between_move_tries_ends_at_once_on_a_stop
+FAILED tests/test_recalibrate.py::test_a_passing_refusal_that_outlasts_its_bound_ends_the_job
+FAILED tests/test_recalibrate.py::test_the_settle_move_is_judged_by_its_job_record[stale-False]
+FAILED tests/test_recalibrate.py::test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal
+FAILED tests/test_client_digest.py::test_a_digest_says_the_last_calibrations_failure_until_a_later_one_succeeds
+7 failed, 86 passed in 98.58s (0:01:38)
