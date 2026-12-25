@@ -1,0 +1,2 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rand   ok 220/234 v6 G108/120 H112/114 rail  1 | rest 2.9/6.7/30 >5 22% >10  1% plate 0.06/0.82 | points 258/280 ok; stuck 7 (11 to 15 mm), late 11 (2.0 s), rocked 4 (11 mm) | F nan/nan | H away 1/479 | main
