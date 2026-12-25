@@ -1,0 +1,14 @@
+test_ballrun rc=0 18 passed in 1.72s
+test_ci_products rc=0 9 passed in 0.54s
+test_heard rc=0 16 passed in 0.66s
+test_balance_stamp rc=0 2 passed in 1.17s
+test_balance_ending rc=0 5 passed in 3.50s
+test_modegate_reads rc=0 8 passed in 1.07s
+test_private_reach_ratchet rc=1 1 failed in 0.72s
+test_realsensor rc=0 7 passed in 0.54s
+test_trial_finish rc=0 6 passed in 1.33s
+test_visionstream rc=0 16 passed in 1.35s
+test_sim_help rc=0 11 passed in 6.54s
+test_ball_score rc=0 13 passed in 14.59s
+test_kernwarm rc=0 6 passed in 0.35s
+FAILED tests/test_private_reach_ratchet.py::test_private_reaches_only_go_down
