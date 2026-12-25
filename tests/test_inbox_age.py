@@ -69,13 +69,13 @@ def test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale(msg)
     assert w.refusal(msg, POLICY) == ""
 
 
-def test_a_follow_off_is_run_though_a_hold_came_after_it():
-    """A hold makes the starts before it moot, and turning Follow off is none: Follow would stay on."""
+def test_a_command_that_only_ends_is_run_though_a_hold_came_after_it():
+    """A hold makes the starts before it moot, and `park --after` is none: the wait it sets would be lost."""
     w = Waiting(ManualClock(100.0))
-    off, on = ({"type": "calrun", "action": "vision.follow", "on": x} for x in (False, True))
-    for m in (off, on, {"type": "mode", "mode": "idle"}):
+    after, park = {"type": "park", "after": 3}, {"type": "park"}
+    for m in (after, park, {"type": "mode", "mode": "idle"}):
         w.queued(m, POLICY)
-    assert w.refusal(off, POLICY) == "" and w.refusal(on, POLICY) == "superseded by mode idle: not run"
+    assert w.refusal(after, POLICY) == "" and w.refusal(park, POLICY) == "superseded by mode idle: not run"
 
 
 def test_a_dropped_command_leaves_nothing_behind():

@@ -112,13 +112,6 @@ test('power: Enable is the power\'s own (any state), Release is taken paused', (
   assert.equal(gateIn(VERB_ROWS, { ...off, paused: true, state: 'on' }).why('power.release'), null);
 });
 
-test('the vision Follow is locked by the pause and the lease, not by the power (the host stops an on machine itself)', () => {
-  const on = { up: true, paused: false, lead: null, state: 'on' };
-  assert.equal(gateIn(VERB_ROWS, { ...on, state: 'off' }).why('calrun.vision.follow'), null);
-  assert.equal(gateIn(VERB_ROWS, { ...on, paused: true }).why('calrun.vision.follow'), WHY.paused);
-  assert.equal(gateIn(VERB_ROWS, { ...on, lead: '#2 agent' }).why('calrun.vision.follow'), LEASED);
-});
-
 test('mode readiness: a mode waits for its row first (the machine on: a known over-lock for Idle), then for what the host says it misses', () => {
   const readiness = { rev: 3, modes: { balance: { ok: false, missing: [{ code: 'zeros', why: 'the zeros are doubted' }] }, idle: { ok: true, missing: [] } } };
   const ok = { up: true, paused: false, lead: null, state: 'on' };
