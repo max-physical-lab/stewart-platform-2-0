@@ -291,7 +291,9 @@ def test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten(tmp_pa
         out = zerocheck.run(check_vc(s))
         z = zeros_of(path)
         assert out["ok"] is False and "changed since this check" in out["msg"]
-        assert z.state == zeros.DOUBTED and z.reason == why and z.legs == (2,) and s.machine.zeros_unverified is not None
+        assert (
+            z.state == zeros.DOUBTED and z.reason == why and z.legs == (2,) and s.machine.zeros_unverified is not None
+        )
         monkeypatch.setattr(
             zerocheck, "trusted_still", lambda _vc, label: row
         )  # (the leg fixed: the next check verifies, and clears the refusal)
