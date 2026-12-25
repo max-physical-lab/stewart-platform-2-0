@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F6 way=asked set_path=2ms tick median=97us p95=134us max=225us
+F9 way=averaged set_path=886ms tick median=65us p95=175us max=264us
+F11 way=averaged set_path=351ms tick median=64us p95=112us max=169us
+F17 way=averaged set_path=342ms tick median=65us p95=95us max=149us
