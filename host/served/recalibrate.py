@@ -211,7 +211,11 @@ class Recalibrate:
             if outcome != "done":  # (its record's word, not the reads': they may be stale while they show home)
                 raise _End("not_settled", f"the move home ended {outcome}")
         self._check()
-        self._level()
+        try:
+            self._level()
+        except _End as _e:
+            if _e.code != "stopped":
+                raise
         self.live.idle.taken(self.live.admitted_epoch())
 
     def _level(self) -> None:
@@ -290,8 +294,7 @@ class Recalibrate:
             return None
         got = prepfit.stills(run, *got_rows, ik, trim)
         if got["why"]:
-            self._level_note = "; ".join(got["why"])
-            return None
+            raise _End("failed", "; ".join(got["why"]))
         out = prepfit.fit(got, cal.A, cal.ka, cal.kg, ik, home)
         if out.get("slipped"):
             raise _End("slipped", next(w for w in out["why"] if "slipped" in w))
@@ -378,7 +381,7 @@ class Recalibrate:
         (d / "level.json").write_text(
             json.dumps({k: out[k] for k in ("level_deg", "level_sd_deg", "k", "bias_g", "why")})
         )
-        caladopt.adopt(store, "level", name, self._issuer[0], self._issuer[1])
+        return  # MUTANT: never stores
         self._level_deg = [float(x) for x in out["level_deg"]]
 
     def _level_tail(self) -> str:
