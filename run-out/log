@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+52 deselected in 1.02s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+test-one: tests/test_recalibrate.py ran nothing in any tier (timing collect-only exit 5): fix: give tests/test_recalibrate.py a default-tier test, mark its tests timing, or name a file that has tests
