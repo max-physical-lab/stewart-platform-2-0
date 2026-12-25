@@ -464,3 +464,15 @@ t7f3-lint cmd tests7 t7f3-lint npm run lint
 t7f3-keeper cmd tests7 t7f3-keeper sh tools/test-one.sh tests/test_keeper_winddown.py
 t7f3-hold_hub cmd tests7 t7f3-hold_hub sh tools/test-one.sh tests/test_hold_hub.py
 ss4d7 cmd ss-mut ss-dbg7 sh mutx/dbg.sh
+ss5n01 cmd ss-mut ss-n5-01 sh mutx/run.sh mutx/kept10 NONE B01 B02 B03
+ss5n02 cmd ss-mut ss-n5-02 sh mutx/run.sh mutx/kept10 B04 B05 B06 B07
+ss5n03 cmd ss-mut ss-n5-03 sh mutx/run.sh mutx/kept10 B08 B09 B10 B11
+ss5n04 cmd ss-mut ss-n5-04 sh mutx/run.sh mutx/kept10 N1 N1r N2 N3
+ss5n05 cmd ss-mut ss-n5-05 sh mutx/run.sh mutx/kept10 S01 S02 S03 S04
+ss5n06 cmd ss-mut ss-n5-06 sh mutx/run.sh mutx/kept10 S05 S07 S08 S09
+ss5o01 cmd ss-mut ss-o5-01 sh mutx/runold.sh mutx/old10 NONE B01 B02 B03
+ss5o02 cmd ss-mut ss-o5-02 sh mutx/runold.sh mutx/old10 B04 B05 B06 B07
+ss5o03 cmd ss-mut ss-o5-03 sh mutx/runold.sh mutx/old10 B08 B09 B10 B11
+ss5o04 cmd ss-mut ss-o5-04 sh mutx/runold.sh mutx/old10 N1 N1r N2 N3
+ss5o05 cmd ss-mut ss-o5-05 sh mutx/runold.sh mutx/old10 S01 S02 S03 S04
+ss5o06 cmd ss-mut ss-o5-06 sh mutx/runold.sh mutx/old10 S05 S07 S08 S09
