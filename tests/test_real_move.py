@@ -267,12 +267,26 @@ SHORT = PARK_POSE - np.array([0.0, 0.0, 5.0, 0.0, 0.0, 0.0])
 
 @pytest.mark.parametrize(
     "comes, pose",
-    [("a Stop", PARK_POSE), ("a move", PARK_POSE), ("nothing", PARK_POSE), ("a move", SHORT), ("nothing", SHORT)],
-    ids=["a Stop", "a move", "nothing", "a move, short of the pose", "nothing, short of the pose"],
+    [
+        ("a Stop", PARK_POSE),
+        ("a Stop just before", PARK_POSE),
+        ("a move", PARK_POSE),
+        ("nothing", PARK_POSE),
+        ("a move", SHORT),
+        ("nothing", SHORT),
+    ],
+    ids=[
+        "a Stop",
+        "a Stop just before",
+        "a move",
+        "nothing",
+        "a move, short of the pose",
+        "nothing, short of the pose",
+    ],
 )
 def test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it(comes, pose):
-    """#593: a Stop admitted during the release's reads (power_rules) must stop it before its write; so must a move that took the machine once
-    the pose was read, or its drives go off under it, or it is held where it stands for a park that is no more."""
+    """#593: a Stop admitted during the release's reads (power_rules), or just before with its hold not in yet, must stop it before its write; so must
+    a move that took the machine once the pose was read, or its drives go off under it, or it is held where it stands for a park that is no more."""
     wrote: list = []
     go = Go(SimpleNamespace(T=1.0), t0=0.0, park=True)
     move = Go(SimpleNamespace(T=1.0), t0=2.0)
@@ -289,6 +303,9 @@ def test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by
     host = host_stub(mode=go, t=1.0 + realpark.SETTLE + 0.1, power="on", setpoint=pose, measured=measured)
     session = session_stub(host=host, power_rules=power_rules, send_power=wrote.append)
     live = real_live(session, lambda m: None)
+    if comes == "a Stop just before":
+        live.stops.epoch += 1
+        live.stops.take_token()
     realpark.settle(live, session, go)
     if comes != "nothing":
         assert wrote == [] and host.mode is (move if comes == "a move" else go), "it ended what came"

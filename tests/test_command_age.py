@@ -215,7 +215,9 @@ def test_the_watchdog_ends_the_balance_once_in_the_hold_with_power_and_a_hand_st
             machine=resting_machine(log=EventLog()),
         )
         why: list[str] = []
-        live = live_stub(session=s, started_by=None, lease=LeaseStub(holder=None), hold=why.append)
+        live = live_stub(
+            session=s, started_by=None, lease=LeaseStub(holder=None), hold=lambda cause, ends: why.append(cause)
+        )
         for i in range(60):
             runner.command_age.judge(mode, telemetry(link_s=i / HZ, aim_age_ms=812.0))
         realhold.watch(live)
