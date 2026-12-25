@@ -339,7 +339,7 @@ class Orders:
         """What the daemon's telemetry says of its trim drops (#1995), told once per rise. A drop leaves the zeros counting as
         late (`cal_late`) until the daemon takes the ones told again: the host's own value not changing is no longer a reason to
         say nothing, as it was while the daemon could drop its zeros unseen. Under the runner's lock."""
-        if drops > self._trim_seen:
+        if drops >= self._trim_seen:
             self._trim_seen = drops
             self._trim_dropped = True
             self._say("trim_dropped", drops=drops)
