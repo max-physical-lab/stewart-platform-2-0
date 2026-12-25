@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/fast.py", line 16, in <module>
+    from ballsim import G, params, relief, start, step
+  File "/home/user/stewart-platform-2-0/lab/ballsim.py", line 7, in <module>
+    from plant.rolling import EL, FK, FS, GIVES, LAID, ONCE, ONCE_S, RELIEF, ROW, W, WAY, constants
+ImportError: cannot import name 'ONCE' from 'plant.rolling' (/home/user/stewart-platform-2-0/plant/rolling.py)
