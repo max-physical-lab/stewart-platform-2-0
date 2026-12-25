@@ -13,7 +13,7 @@ from host.machine.machine import DRIFT, FW_TICK, XTAL
 from host.base.rate import HOST_HZ
 from hw import can, drive
 from hw.drive import DRIVE_TICK
-from hw.servo import MACHINE_VDC, load
+from hw.servo import MACHINE_VDC, SERVO_JSON, load
 from source import assetsfresh, provenance
 from source.terms import MACRO_DEFAULT, MULTIRATE_DEFAULTS
 from twin import materials
@@ -30,10 +30,9 @@ WINDOW = 200  # plant steps (20 ms)
 BUILT = (
     "stewart.xml",
     "rig.json",
-    "servo.json",
 )  # the built files the terms read, by name under web/assets (timing(assets) reads them there)
-FILES = (paths.ASSETS / "stewart.xml", paths.rig_json(), paths.ASSETS / "servo.json", materials.PATH)  # the plant's
-# (generated: bit for bit; materials.json, the last, written by hand: its data, not its note)
+FILES = (paths.ASSETS / "stewart.xml", paths.rig_json(), SERVO_JSON, materials.PATH)  # the plant's
+# (the first two generated: bit for bit; the last two in git: their data, not their notes)
 # The G474's code: the core (fw_cfg.h, the drive and bus model's C copy) and the port (src/: hal_core.c turns each frame's SOF into the
 # reply's end time on the real board, hal_can.c sets the bit timing). C has no import closure to walk, so the whole of both
 # directories: a hand list is what drifted (the port's hal_core.c and hal_can.c were missing and edited without a stamp change).
@@ -49,9 +48,9 @@ VERSION = 1
 
 def timing(assets: Path | None = None) -> dict:
     """The model terms the measurement reads: a change makes the stored measurement stale. `assets`: the built assets the terms are read
-    from (default: this checkout's). The judge passes a peer's copy here, so a copy is judged by its own servo, stewart and rig."""
+    from (default: this checkout's). The judge passes a peer's copy here, so a copy is judged by its own stewart and rig."""
     a = paths.ASSETS if assets is None else Path(assets)
-    p, _ = load(a / "servo.json")
+    p, _ = load()
     return {
         "rate": RATE_INT,
         "rest": REST_HOLD_S,
@@ -70,7 +69,7 @@ def timing(assets: Path | None = None) -> dict:
         "servo": {k: p[k] for k in sorted(p)},
         "vdc": MACHINE_VDC,
         "files": {f"web/assets/{n}": (provenance.content if n == "rig.json" else provenance.sha)(a / n) for n in BUILT}
-        | provenance.digests(FILES[-1:]),
+        | provenance.digests(FILES[-2:]),
         "plant": {"macro": MACRO_DEFAULT, **MULTIRATE_DEFAULTS},
     }
 

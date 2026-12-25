@@ -48,9 +48,11 @@ from twin.buildterms import VERSION, build_terms
 # closure is the same 56 files: the built model is unchanged, VERSION kept.
 # 1d9c9a84d, e5cff1131 and this fix: twin/gearbox.py caches its analyzed spec (keyed by STEP hash, code, OCP version and float env) and writes
 # that cache through core.durable; the spec a run builds from is the one analyze() returns, so the built model is unchanged, VERSION kept.
+# 12-25: source/provenance.py terms_now loses its answer for a built servo.json that is missing (the file is hw/servo.json in git now): it judges
+# records, no build code calls it. Of the 56 syntax trees only that one differs from 19be10701: VERSION kept.
 PIN = (
     6,
-    "e0fb5cf5fabda9e3",
+    "c7beb92e0df8c89e",
 )  # (VERSION 6: the rig JSON's legs carry their CAN address; the rebuild is the deploy's prepare)
 
 

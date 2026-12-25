@@ -17,7 +17,6 @@ MADE_BY = {
     "model.glb": "npm run build",
     "stewart.xml": "npm run build",
     "motion_space.json": "npm run space",
-    "servo.json": "npm run servo",
     "clearance.npz": "npm run clearance",
     "joint_limits.json": "npm run limits",
     "ball_lag.json": "npm run lag",
@@ -29,7 +28,7 @@ MADE_BY = {
 # stale model refuses a stale rig as well; the daemon reads it as --rig (tests/rtstub.py sp2_daemon_binary asks rig_path(), #1473).
 JUDGED = frozenset({"stewart.xml", "motion_space.json", "rig.json"})
 # The products `npm run assets` makes and tests read without going through _built() too (production code, hosts in a subprocess).
-CORE = ("rig.json", "stewart.xml", "motion_space.json", "servo.json")
+CORE = ("rig.json", "stewart.xml", "motion_space.json")
 
 
 def missing_note() -> str | None:
@@ -108,10 +107,9 @@ def home() -> np.ndarray:
 
 @cache
 def servo() -> tuple[dict, dict]:
-    """hw/servo.py's load(): (fitted params, fixed bench values) from servo JSON (`npm run servo`)."""
+    """hw/servo.py's load(): (fitted params, fixed bench values) from hw/servo.json."""
     from hw.servo import load
 
-    _built("servo.json")
     return load()
 
 

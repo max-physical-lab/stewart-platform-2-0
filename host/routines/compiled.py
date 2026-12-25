@@ -30,6 +30,7 @@ from typing import Any
 from numpy.typing import ArrayLike
 
 from core import paths
+from hw.servo import SERVO_JSON
 from host.base.refused import is_number
 from host.safety.accel import A_PLAN
 from source import closure
@@ -60,7 +61,7 @@ def _judge() -> str:
 def rig_hash() -> str:
     """The sha256 of the rig and servo files: the rig-and-drive-fit part of a stamp."""
     h = hashlib.sha256()
-    for f in (paths.rig_json(), paths.ASSETS / "servo.json"):
+    for f in (paths.rig_json(), SERVO_JSON):
         h.update(f.name.encode() + b"\0" + f.read_bytes())
     return h.hexdigest()
 

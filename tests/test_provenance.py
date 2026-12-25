@@ -195,24 +195,3 @@ def test_a_staged_copys_built_inputs_are_read_under_its_own_checkout(tmp_path):
     assert provenance.stale("x.json", path=prov) == []
     rig.write_text('{"r": 2}')
     assert provenance.stale("x.json", path=prov) == ["web/assets/rig.json"]
-
-
-def test_a_term_with_an_absent_input_reports_stale_instead_of_crashing(tmp_path):
-    """#167: a fresh checkout has the provenance record but no servo fit, which the delivery product's timing term reads. The term is absent
-    (never a FileNotFoundError), so the report says the product is stale, naming the file, and the report does not raise."""
-    entry = {
-        "producer": "host.session.delivery",
-        "rerun": "npm run delivery",
-        "commit": "abc",
-        "roots": [],
-        "code": provenance.code([]),
-        "inputs": {},
-        "terms": {"rate": 1},
-        "platform": "p",
-    }
-    prov = tmp_path / "provenance.json"
-    prov.write_text(json.dumps({"delivery.json": entry}))
-    assert provenance.terms_now("delivery.json", tmp_path) == {"absent servo.json": True}
-    lines = provenance.report(prov)
-    assert len(lines) == 1 and " stale: term absent servo.json" in lines[0], lines
-    assert provenance.stale_lines(lines) == lines
