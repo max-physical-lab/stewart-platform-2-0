@@ -1,7 +1,9 @@
 """Those of `cases` that the rule for a hand might touch, with more seeds; the first second and a half after the start is not looked at."""
-import cases as c; from loop import *; from more import hit
+import sys; ONLY = sys.argv[1:]; import cases as c; from loop import *; from more import hit
+
 c.BALL = [f"tennis{i}" for i in range(8)] + ["golf", "pingpong"] + [f"rand{i}" for i in range(24)]
 def case(name, f):
+    if ONLY and not any(o in name for o in ONLY): return
     B = [f"tennis{i}" for i in range(8)] * 5 + ["golf", "pingpong"] * 8 + [f"rand{i}" for i in range(24)] * 2; rows = [f(b, 100 + i) for i, b in enumerate(B)]
     print(f"{'new ' if NEW else 'main'} {name:26s} " + " | ".join(f"{n}: rail {sum(r[0] > 0 for r in rr)}/{len(rr)} med {np.median([r[1] for r in rr]):5.1f} p90 {np.percentile([r[1] for r in rr], 90):5.1f} worst {max(r[1] for r in rr):5.1f}" for n, rr in (("tennis", rows[:40]), ("golf/pp", rows[40:56]), ("rand", rows[56:]))), flush=True)
 def leans(deg):
