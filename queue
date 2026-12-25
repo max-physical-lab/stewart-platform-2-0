@@ -1487,3 +1487,9 @@ r1ep-p2 cmd read1-enable-proof r1ep-p2 uv run --frozen python -m read1.phys phas
 r1ep-p3 cmd read1-enable-proof r1ep-p3 uv run --frozen python -m read1.phys hand
 r1ep-p4 cmd read1-enable-proof r1ep-p4 uv run --frozen python -m read1.phys events
 r1ep-cl cmd read1-enable-proof r1ep-cl uv run --frozen python -m read1.clear
+ps-0a cmd cloud/platespeed ps-0a sh evals/simspeed_cases.sh 0 a
+ps-1a cmd cloud/platespeed ps-1a sh evals/simspeed_cases.sh 1 a
+ps-2a cmd cloud/platespeed ps-2a sh evals/simspeed_cases.sh 2 a
+ps-0b cmd cloud/platespeed ps-0b sh evals/simspeed_cases.sh 0 b
+ps-1b cmd cloud/platespeed ps-1b sh evals/simspeed_cases.sh 1 b
+ps-2b cmd cloud/platespeed ps-2b sh evals/simspeed_cases.sh 2 b
