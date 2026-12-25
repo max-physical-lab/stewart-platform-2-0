@@ -259,6 +259,7 @@ hb-f1-r280b cmd cloud/law-held-b-f1 hb-f1-r280b export SP2_NO_JOBDESK='cloud ses
 hb-f1-rand cmd cloud/law-held-b-f1 hb-f1-rand export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H,F 0-19 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-f1-randb cmd cloud/law-held-b-f1 hb-f1-randb export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H,F 20-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-f1-rev cmd cloud/law-held-b-f1 hb-f1-rev export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; (PYTHONPATH=.:lab/rev uv run python lab/rev/cases.py hand hand20 start16 start60 flip lean4 jumps & PYTHONPATH=.:lab/rev uv run python lab/rev/round2.py & PYTHONPATH=.:lab/rev uv run python lab/rev/past.py & uv run python lab/poison.py hold,handend,endheld,kick,taken,swap tennis,golf 0.5,1.5 0-5 -j 1 -o /dev/null; wait) > $OUT/table.txt 2>&1
+hb-g1-1 cmd cloud/law-held-b-g1 hb-g1-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; git fetch -q origin train-camera; BASE=dbe15f54a3e6765c473c395aeba419b350050e09 SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/table.txt 2>&1; echo rc=$? >> $OUT/table.txt
 heldrev-m1 cmd cloud/heldrev heldrev-m1 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 1/3
 heldrev-m2 cmd cloud/heldrev heldrev-m2 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 2/3
 heldrev-m3 cmd cloud/heldrev heldrev-m3 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 3/3
