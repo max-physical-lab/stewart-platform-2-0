@@ -332,3 +332,15 @@ hs-t35 cmd handshake hsT35 sh tools/test-one.sh tests/test_rezero_still.py
 hs-t36 cmd handshake hsT36 sh tools/test-one.sh tests/test_rtclient_board_fw.py
 t7-rollpre2 cmd tests7 t7-rollpre2 sh -c 'printf "import hashlib, os, sys\nsys.path.insert(0, os.getcwd())\nimport numpy as np\nfrom plant.plant import Plant\np = Plant(\"tennis\", fast=False)\np.place_ball((0, 0), 0.0, (80.0, 20.0, 0))\np.advance(3.0)\np.m.opt.gravity[:] = [9.81 * 0.05, 0, -9.81]\np.advance(5.0)\nh = hashlib.sha256()\nfor a in (p.d.qpos.copy(), p.d.qvel.copy(), p.hits.copy()):\n    h.update(np.ascontiguousarray(a).tobytes())\nprint(\"digest\", h.hexdigest())\nprint(p.ball_state())\n" > $OUT/probe.py; uv run python $OUT/probe.py'
 t7-rust2015b cmd tests7 t7-rust2015b sh tools/rust-test.sh -p sp2-core -- traverse_time dt_min turn_ok crank_limited deep_brake
+hs-t37 cmd handshake hsT37 sh tools/test-one.sh tests/test_rtclient_cone.py
+hs-t38 cmd handshake hsT38 sh tools/test-one.sh tests/test_rtclient_config_ref.py
+hs-t39 cmd handshake hsT39 sh tools/test-one.sh tests/test_rtclient_conn.py
+hs-t40 cmd handshake hsT40 sh tools/test-one.sh tests/test_rtclient_e2e.py
+hs-t41 cmd handshake hsT41 sh tools/test-one.sh tests/test_rtclient_events.py
+hs-t42 cmd handshake hsT42 sh tools/test-one.sh tests/test_rtclient_health.py
+hs-t43 cmd handshake hsT43 sh tools/test-one.sh tests/test_rtclient_jumps.py
+hs-t44 cmd handshake hsT44 sh tools/test-one.sh tests/test_rtclient_link_counts.py
+hs-t45 cmd handshake hsT45 sh tools/test-one.sh tests/test_rtclient_open_deadline.py
+hs-t46 cmd handshake hsT46 sh tools/test-one.sh tests/test_rtclient_rawlog_e2e.py
+hs-t47 cmd handshake hsT47 sh tools/test-one.sh tests/test_rtclient_ref_race.py
+hs-t48 cmd handshake hsT48 sh tools/test-one.sh tests/test_rtcore_contract.py
