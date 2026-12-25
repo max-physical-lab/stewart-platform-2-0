@@ -1,0 +1,41 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+not in the code: []
+SURVIVES   43 s the code as it is | 
+SURVIVES   75 s the code as it is | 
+SURVIVES   84 s the code as it is | 
+caught      6 s the way does not wait for the ball | FAILED tests/test_balancer.py::test_a_way_that_waits_for_a_ball_does_not_make_the_push_on_it_smaller
+caught      7 s a throw waits | FAILED tests/test_balancer.py::test_a_way_waits_for_a_ball_that_friction_holds_but_a_path_and_a_throw_do_not
+caught      7 s the next way starts at full speed, however far the ball is behind | FAILED tests/test_balancer.py::test_the_next_way_starts_as_fast_as_the_ball_kept_up_with_the_last[10.0-0.5]
+caught      5 s a rolling ball is left where it is, not where it stops | FAILED tests/test_balancer.py::test_a_ball_that_rolls_there_is_not_left_to_itself_unless_its_drag_stops_it_there
+caught      6 s the push knows only how far the way is ahead | FAILED tests/test_balancer.py::test_a_way_that_waits_for_a_ball_does_not_make_the_push_on_it_smaller
+caught      6 s a ball out of sight is pushed on | FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_left_alone_while_no_frame_shows_it
+caught      6 s the push is kept over a roll | FAILED tests/test_balancer.py::test_the_push_starts_anew_with_each_ball_that_is_held
+caught      5 s the push does not grow | FAILED tests/test_balancer.py::test_a_ball_that_lies_farther_off_than_a_test_allows_is_pushed
+caught     31 s a ball nothing holds is left to its friction | FAILED tests/test_ball_push.py::test_a_ball_held_where_it_lies_and_let_go_does_not_go_far_past_its_target[golf]
+caught     29 s the push does not know how old the sight is | FAILED tests/test_ball_push.py::test_a_ball_carried_off_by_a_hand_and_let_go_stays_off_the_rail[0.6-tennis]
+caught      5 s a ball left alone is left by the plate's level | FAILED tests/test_balancer.py::test_a_ball_that_lies_where_it_may_stay_leaves_the_plate_still[off0]
+SURVIVES   72 s a way walked long ago leads a ball that lies | 
+caught      4 s a frame older than the last is taken | FAILED tests/test_ballfilter.py::test_the_numbers_a_kernel_is_given_are_all_it_reads
+SURVIVES   77 s the push's most is net of the pull, not of the level | 
+SURVIVES   32 s the next ball's level is as unsure as the first's | 
+caught      2 s a ball that lies is taken on by the tilt | FAILED tests/test_ballfilter.py::test_a_ball_that_is_held_is_known_to_lie_and_the_tilt_it_does_not_follow_is_no_pull[0.05]
+SURVIVES   68 s the second stage's rate is not held | 
+caught     74 s a ball found again goes on the old way | FAILED tests/test_pointplan.py::test_a_ball_lost_on_the_way_is_planned_for_from_where_it_is_found
+caught     14 s no frame is odd | FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_changes_nothing[rolls-4.0]
+caught     15 s what the frames miss by is not learnt | FAILED tests/test_ballfilter.py::test_a_frame_beside_the_ball_is_not_followed_and_a_knock_as_small_is
+caught     15 s a hit ball is as fast as its frames say, however close together | FAILED tests/test_ballfilter.py::test_frames_of_nearly_one_instant_tell_no_speed[lies-1e-06]
+caught     27 s one frame off its place lets it roll | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+caught     26 s a ball that lies does not say its pull | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+SURVIVES   52 s two odd frames in a row are believed | 
+caught     46 s the level is taken for any lean | FAILED tests/test_ball_push.py::test_a_ball_carried_off_by_a_hand_and_let_go_stays_off_the_rail[0.6-tennis]
+caught     27 s a frame's blur does not reach the gain | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+caught     19 s the level never changes | FAILED tests/test_kfkernel.py::test_the_step_is_pinned_on_every_platform - As...
+caught     14 s the drag is not learnt | FAILED tests/test_ballfilter.py::test_the_drag_turns_with_the_ball_and_the_level_does_not
+caught     50 s a ball without friction can lie | FAILED tests/test_ball_push.py::test_a_ball_that_nothing_holds_is_kept_at_its_place_on_a_base_that_leans
+SURVIVES   53 s a place pulls without bound | 
+caught     28 s the noise is a mean, not a median | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+caught     28 s a number told alone is as unsure as before | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+caught     28 s the estimate is the last frame's, not now's | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+caught     28 s the first pull does not know that it is the level's | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+clean: ['ok', 'ok', 'ok']
+28 of 34 caught

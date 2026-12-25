@@ -1,0 +1,37 @@
+{"fault": "the code as it is", "file": "control/balancer.py", "red": null, "s": 43}
+{"fault": "the code as it is", "file": "control/balancer.py", "red": null, "s": 75}
+{"fault": "the code as it is", "file": "control/balancer.py", "red": null, "s": 84}
+{"fault": "the way does not wait for the ball", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_way_that_waits_for_a_ball_does_not_make_the_push_on_it_smaller", "s": 6}
+{"fault": "a throw waits", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_way_waits_for_a_ball_that_friction_holds_but_a_path_and_a_throw_do_not", "s": 7}
+{"fault": "the next way starts at full speed, however far the ball is behind", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_the_next_way_starts_as_fast_as_the_ball_kept_up_with_the_last[10.0-0.5]", "s": 7}
+{"fault": "a rolling ball is left where it is, not where it stops", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_that_rolls_there_is_not_left_to_itself_unless_its_drag_stops_it_there", "s": 5}
+{"fault": "the push knows only how far the way is ahead", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_way_that_waits_for_a_ball_does_not_make_the_push_on_it_smaller", "s": 6}
+{"fault": "a ball out of sight is pushed on", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_left_alone_while_no_frame_shows_it", "s": 6}
+{"fault": "the push is kept over a roll", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_the_push_starts_anew_with_each_ball_that_is_held", "s": 6}
+{"fault": "the push does not grow", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_that_lies_farther_off_than_a_test_allows_is_pushed", "s": 5}
+{"fault": "a ball nothing holds is left to its friction", "file": "control/balancer.py", "red": "FAILED tests/test_ball_push.py::test_a_ball_held_where_it_lies_and_let_go_does_not_go_far_past_its_target[golf]", "s": 31}
+{"fault": "the push does not know how old the sight is", "file": "control/balancer.py", "red": "FAILED tests/test_ball_push.py::test_a_ball_carried_off_by_a_hand_and_let_go_stays_off_the_rail[0.6-tennis]", "s": 29}
+{"fault": "a ball left alone is left by the plate's level", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_that_lies_where_it_may_stay_leaves_the_plate_still[off0]", "s": 5}
+{"fault": "a way walked long ago leads a ball that lies", "file": "control/balancer.py", "red": null, "s": 72}
+{"fault": "a frame older than the last is taken", "file": "control/estimator.py", "red": "FAILED tests/test_ballfilter.py::test_the_numbers_a_kernel_is_given_are_all_it_reads", "s": 4}
+{"fault": "the push's most is net of the pull, not of the level", "file": "control/balancer.py", "red": null, "s": 77}
+{"fault": "the next ball's level is as unsure as the first's", "file": "control/estimator.py", "red": null, "s": 32}
+{"fault": "a ball that lies is taken on by the tilt", "file": "control/estimator.py", "red": "FAILED tests/test_ballfilter.py::test_a_ball_that_is_held_is_known_to_lie_and_the_tilt_it_does_not_follow_is_no_pull[0.05]", "s": 2}
+{"fault": "the second stage's rate is not held", "file": "control/balancer.py", "red": null, "s": 68}
+{"fault": "a ball found again goes on the old way", "file": "control/balancer.py", "red": "FAILED tests/test_pointplan.py::test_a_ball_lost_on_the_way_is_planned_for_from_where_it_is_found", "s": 74}
+{"fault": "no frame is odd", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_changes_nothing[rolls-4.0]", "s": 14}
+{"fault": "what the frames miss by is not learnt", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_a_frame_beside_the_ball_is_not_followed_and_a_knock_as_small_is", "s": 15}
+{"fault": "a hit ball is as fast as its frames say, however close together", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_frames_of_nearly_one_instant_tell_no_speed[lies-1e-06]", "s": 15}
+{"fault": "one frame off its place lets it roll", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 27}
+{"fault": "a ball that lies does not say its pull", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 26}
+{"fault": "two odd frames in a row are believed", "file": "control/kfkernel.py", "red": null, "s": 52}
+{"fault": "the level is taken for any lean", "file": "control/kfkernel.py", "red": "FAILED tests/test_ball_push.py::test_a_ball_carried_off_by_a_hand_and_let_go_stays_off_the_rail[0.6-tennis]", "s": 46}
+{"fault": "a frame's blur does not reach the gain", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 27}
+{"fault": "the level never changes", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_step_is_pinned_on_every_platform - As...", "s": 19}
+{"fault": "the drag is not learnt", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_the_drag_turns_with_the_ball_and_the_level_does_not", "s": 14}
+{"fault": "a ball without friction can lie", "file": "control/kfkernel.py", "red": "FAILED tests/test_ball_push.py::test_a_ball_that_nothing_holds_is_kept_at_its_place_on_a_base_that_leans", "s": 50}
+{"fault": "a place pulls without bound", "file": "control/kfkernel.py", "red": null, "s": 53}
+{"fault": "the noise is a mean, not a median", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 28}
+{"fault": "a number told alone is as unsure as before", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 28}
+{"fault": "the estimate is the last frame's, not now's", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 28}
+{"fault": "the first pull does not know that it is the level's", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 28}
