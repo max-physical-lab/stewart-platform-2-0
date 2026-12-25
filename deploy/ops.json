@@ -49,10 +49,10 @@
     "mirror": {"dest": "/Volumes/TOSHIBA EXT/sp2-state", "sentinel": "/Volumes/TOSHIBA EXT/.kg-storage-volume.json"},
     "archive": {"globs": ["links/*.raw.*", "links/*.pin*"], "local_h": 4},
     "retain": [
-      {"glob": "board/*", "cap_mb": 6144},
+      {"glob": "board/*", "cap_mb": 3072},
       {"glob": "runs/*", "keep_newest": 50},
       {"glob": "links/*.raw.*", "cap_mb": 2048},
-      {"glob": "tapes/*", "cap_mb": 2048},
+      {"glob": "tapes/*", "cap_mb": 1024},
       {"glob": "sim/tapes/* sim/runs/*", "cap_mb": 1024},
       {"glob": "agentbench/*", "cap_mb": 1024}
     ]
