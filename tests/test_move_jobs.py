@@ -405,8 +405,6 @@ def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchd
     s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
     live.lease.holder = 1
     s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
-    monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
-    monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
     monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
     if watchdog_first:
         hold = live.hold

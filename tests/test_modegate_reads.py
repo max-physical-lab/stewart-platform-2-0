@@ -13,6 +13,7 @@ import pytest
 from host.safety import ladder
 from host.safety.ladder import Evidence, Ladder
 from host.session import modectx, modegate
+from host.session.scriptrun import ScriptRun
 from tests.readiness_fixtures import readiness_session
 from tests.livestub import live_stub
 
@@ -56,8 +57,6 @@ def test_a_corrupt_calibration_is_refused_with_its_read_error_and_not_as_power_o
     why = doc["modes"]["balance"]["missing"][0]["why"]
     assert "calibration.json" in why and "cannot be read" in why
     assert "power" not in _codes(doc) and "the machine is off" not in json.dumps(doc)
-    refusal = modegate.refusal(doc, "balance")
-    assert refusal is not None and "unreadable" in refusal
 
 
 def test_a_calibration_that_reads_feeds_the_gate_its_steps_and_signature(tmp_path, monkeypatch):
@@ -81,6 +80,16 @@ def test_with_the_link_down_the_supply_switch_is_not_known(tmp_path, monkeypatch
     assert modegate.snapshot(_live(s)).motor == "off"
     s.machine.lost = "silent 250 ms"
     assert modegate.snapshot(_live(s)).motor is None  # (the last word heard is stale)
+
+
+def test_a_running_script_and_proven_whole_turns_are_read_off_the_session():
+    s = readiness_session("on")
+    s.host.mode = object.__new__(ScriptRun)
+    s.machine = SimpleNamespace(
+        **{**vars(s.machine), "zeros_unverified": "a doubt", "turns_proven": True, "turns_epoch": 0}
+    )
+    doc = _rep(_live(s))
+    assert _codes(doc, "move") == ["busy"] and _codes(doc, "stream") == ["zeros", "busy"]
 
 
 def test_the_calibration_is_read_once_per_change_of_its_file(tmp_path, monkeypatch):

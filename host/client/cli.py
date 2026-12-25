@@ -38,7 +38,6 @@ from .asks import (
     hello_said,
     new_emulator,
     readiness_holder,
-    readiness_power,
     route_brief,
     wait_answer,
 )
@@ -395,14 +394,12 @@ def _calrun(x: Ctx) -> object:
 def _readiness(x: Ctx) -> object:
     doc = x.c.readiness(x.timeout)
     f = x.c.frame()
-    p = f["host"]["power"]
-    out = readiness_holder(
+    return readiness_holder(
         doc["modes"][mode] if (mode := x.msg.get("mode")) else doc,
         mode,
         way_out(f, x.c.you, x.c.who),
         busy_why(f["host"]),
     )
-    return readiness_power(out, mode, p["state"], list(p.get("next", [])))
 
 
 def _mode(x: Ctx) -> object:

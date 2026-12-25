@@ -163,13 +163,13 @@ def test_a_loop_with_unmeasured_skipped_names_the_overruns_alone():
 def test_readiness_says_who_is_busy():
     view = {
         "ok": False,
-        "missing": [{"code": "busy", "why": "a move or a script is running"}, {"code": "no_ball", "why": "w"}],
+        "missing": [{"code": "busy", "why": "a script is running"}, {"code": "no_ball", "why": "w"}],
     }
     named = asks.readiness_holder(
         {"modes": {"balance": view}}, None, "page #6 running `run long-sweep` holds the lease"
     )
     why = [m["why"] for m in named["modes"]["balance"]["missing"]]
-    assert why == ["a move or a script is running: page #6 running `run long-sweep` holds the lease", "w"]
+    assert why == ["a script is running: page #6 running `run long-sweep` holds the lease", "w"]
     assert asks.readiness_holder(view, "balance", None) is view
 
 
@@ -251,14 +251,11 @@ def test_a_wait_for_the_drives_names_the_command_that_turns_them_on():
 
 
 def test_readiness_says_what_is_running_with_or_without_another_holder():
-    view = {"ok": False, "missing": [{"code": "busy", "why": "a move or a script is running"}]}
+    view = {"ok": False, "missing": [{"code": "busy", "why": "a script is running"}]}
     what = "Routine wave is running, 12 s left"
-    assert (
-        asks.readiness_holder(view, "balance", None, what)["missing"][0]["why"]
-        == f"a move or a script is running: {what}"
-    )
+    assert asks.readiness_holder(view, "balance", None, what)["missing"][0]["why"] == f"a script is running: {what}"
     both = asks.readiness_holder(view, "balance", "page #6 holds the lease", what)["missing"][0]["why"]
-    assert both == f"a move or a script is running: {what}: page #6 holds the lease"
+    assert both == f"a script is running: {what}: page #6 holds the lease"
 
 
 def test_run_help_says_the_host_takes_the_plate_home_first():
