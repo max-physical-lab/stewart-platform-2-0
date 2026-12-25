@@ -1,0 +1,98 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....F..                                                                 [100%]
+=================================== FAILURES ===================================
+_ test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why[link lost] _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-20/test_a_hold_left_to_run_out_st1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fcf15d61850>
+starved = True
+
+    @pytest.mark.parametrize("starved", [False, True], ids=["link up", "link lost"])
+    def test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why(tmp_path, monkeypatch, starved):
+        """kill -9 of the keeper and its command: nothing runs after it. The hold running out is a fault (#953), not an end of work: no wind-down, the drives
+        stay on where they stand, and `park.why_not` says why. A daemon that got no CPU for 0.4 s on the way lost the link, and the board stopped with the
+        drives on (#1964): that is then what `park.why_not` says, and the fault stands behind it."""
+        released = []
+        real_power = powerverb.power
+        monkeypatch.setattr(powerverb, "power", lambda live, msg, *a: (released.append(msg), real_power(live, msg, *a))[1])
+    
+        async def go():
+            async with emu_server(booted=True) as (c, hub, _):
+                live = await machine_on(c, hub)
+                losses = lambda: len(live.session.machine.log.events("lost"))
+                before = losses()
+                k = await keeper(c, HOLD_WINDOW, tmp_path)
+                await held(tmp_path)
+                if starved:
+                    path = str(live.session.machine.binary.path)
+                    (daemon,) = [p for p in psutil.Process().children(recursive=True) if p.cmdline()[:1] == [path]]
+                    daemon.send_signal(signal.SIGSTOP)
+                    await asyncio.sleep(1.0)
+                    daemon.send_signal(signal.SIGCONT)
+                    await until(lambda: losses() > before, 30)
+                released.clear()
+                os.killpg(k.pid, signal.SIGKILL)
+                await k.wait()
+                await until(lambda: "ran out" in (live.idle.pinned or ""), EXPIRY_S, lambda: as_it_stands(live))
+                await asyncio.sleep(5.0)  # (the watchdog's passes: a wind-down would have begun)
+                mode, st = live.session.host.mode, live.session.status()
+                assert not (isinstance(mode, realmove.Go) and mode.park), mode
+                assert not [m for m in released if m.get("action") == "release"], released
+                state, says = ("stopped", "stopped with the drives on") if losses() > before else ("on", "ran out")
+                assert st.state == state and set(st.drives) == {"on"}, as_it_stands(live)
+                assert says in live.idle.view(live.session)["why_not"], as_it_stands(live)
+    
+>       run(go(), 400)
+
+tests/test_keeper_winddown.py:203: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_keeper_winddown.py:190: in go
+    await until(lambda: losses() > before, 30)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why.<locals>.go.<locals>.<lambda> at 0x7fcf1989c040>
+timeout = 30, say = None
+
+    async def until(pred, timeout=10.0, say: Callable[[], object] | None = None):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it), with what `say`
+        answers then: how things stand instead."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out" if say is None else f"timed out after {timeout:g} s: {say()}"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:163: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T09:25:03.533+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.emurate:jsonlog.py:44 emulated machine rate look failed: OSError: clock: the segment stayed locked past its wait (a stopped process holds it): the scale is not set
+=========================== short test summary info ============================
+FAILED tests/test_keeper_winddown.py::test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why[link lost]
+1 failed, 7 passed in 168.92s (0:02:48)
