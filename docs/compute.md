@@ -39,13 +39,6 @@ run.sh 只留 stewart 才知道、jobdesk 不知道的三件事（素材、釘�
 
 測試：`tests/test_lane_place.py`（假 ssh、假 felix-run、假 jobdesk）。
 
-## 續跑與登記：`stages.py jobs`／`resume`（`tools/jobrec.py`）
-
-- 每個 pipeline run（`stages.py run NAME`，即 `npm run assets` 等）在 `$SP2_STATE_DIR/jobs/<NAME>-<sha12>-<時間>-<pid>.json` 留一份持久記錄（每個 stage 轉換寫一次）：checkout、sha、lane 請求（lane.sh 匯出 `SP2_LANE_REQUEST`）、各 stage 結果、runner 的 pid／啟動時間／開機時間。`exec` 是一次性指令，不記、不續跑。
-- `uv run python tools/stages.py jobs [--json]`：全部記錄一張表（狀態、runner 是否活著、目前 stage、耗時、心跳、CPU、閒置、log）。
-- `uv run python tools/stages.py resume [--dry]`：runner 已死（pid 不在或開機時間變了）且狀態 running／queued 的記錄，在原 checkout、同一 sha 下，從第一個未以 rc 0 完成的 stage 起，分離執行（lane 請求照舊）；舊記錄標 `resumed`。checkout 已換 sha 或 stages 變了 → `interrupted (stale …)`，不跑。只續跑 PIPELINES 內的名字。
-- felix 每次登入時由 `com.stewart2.resume`（`deploy/launchd/com.stewart2.resume.plist.in`，RunAtLoad）跑一次 `resume`。LaunchAgent 只在使用者登入後才起；felix 設自動登入 `chenliangyu`（`defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser`），所以開機後即跑。安裝：`sh deploy/install.sh resume`（felix 上由管家執行）。
-
 ## felix
 
 felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自己的 `jobdesk`；佇列外的行程（即時 hub、訓練）照樣算進可用記憶體與 load。即時 sim hub（Playground，:8730）常駐 felix（launchd，見 [`entrypoints.md`](entrypoints.md)）。

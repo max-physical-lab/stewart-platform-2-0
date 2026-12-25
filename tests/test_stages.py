@@ -154,12 +154,11 @@ def test_the_same_command_from_another_tree_is_not_the_same_job(tmp_path):
     assert stages.run("t", ["echo hi"], tmp_path / "oa", tick=0.2, ident="echo hi", cwd=a) == stages.DUP_RC
 
 
-def test_the_same_job_already_running_at_the_same_commit_is_refused_and_listed(tmp_path, capsys):
+def test_the_same_job_already_running_at_the_same_commit_is_refused(tmp_path, capsys):
     running(stages.ROOT, tmp_path)
     assert stages.run("t", ["echo hi"], tmp_path / "o", tick=0.2, ident="echo hi") == stages.DUP_RC
     assert "REFUSED" in capsys.readouterr().err and not (tmp_path / "o" / "01-echo-hi.log").exists()
     assert stages.run("t", ["echo hi"], tmp_path / "o", tick=0.2, ident="echo hi", allow_dup=True) == 0
-    assert jobreg.jobs_table() == 0 and "echo hi" in capsys.readouterr().out
 
 
 def test_a_dead_runners_record_is_dropped_and_a_finished_job_leaves_none(tmp_path):
@@ -428,7 +427,6 @@ def _printing_run(tmp_path, monkeypatch, cmds, estimate_of, rcs):
     monkeypatch.setattr(stages.estimate, "line", lambda cmd: f"est {cmd}")
     monkeypatch.setattr(stages.estimate, "pipeline_line", lambda name, cs: "PIPE")
     monkeypatch.setattr(stages.estimate_history, "record_stage", lambda *a: None)
-    monkeypatch.setattr(stages.jobrec, "progress", lambda *a, **k: None)
     return stages.run_stages(st, cmds, out, 1, 0.2, 30.0)
 
 

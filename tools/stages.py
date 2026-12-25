@@ -15,8 +15,8 @@ Stall: a stage whose log has not grown AND whose tree used no CPU for `--stall` 
 burning CPU is `silent, busy`; a SIGSTOPped one, the lane's memory watchdog, is `PAUSED`): its group is killed, rc 124, the pipeline stops.
 SIGTERM/SIGINT kill the stage's group (`interrupted`). A runner killed with SIGKILL cannot: its stage's group keeps running with the
 stage's status still `running`, so every `run` first reaps such groups (`reap_orphans`: the group's leader must still be the process
-recorded, same pid and start time). Every runner is in /tmp/sp2-jobs while alive: `ps` lists what runs on this machine,
-and the same job already running is refused at the same commit (DUP_RC 17; SP2_ALLOW_DUP=1 overrides) or reported at another.
+recorded, same pid and start time). Every runner is in /tmp/sp2-jobs while alive: the same
+job already running is refused at the same commit (DUP_RC 17; SP2_ALLOW_DUP=1 overrides) or reported at another.
 `status NAME` prints a pipeline's status JSON; `list` names the pipelines.
 """
 
@@ -45,7 +45,7 @@ LOG_RC = 74  # EX_IOERR: the job ran, its log could not be written
 DUP_RC = 17
 
 from core.proc import kill_group, leader_start
-from jobreg import _now, duplicates, jobs_table, register, same_tree  # beside this file: tools/ is not a package
+from jobreg import _now, duplicates, register, same_tree  # beside this file: tools/ is not a package
 from stage_status import Status, _slug  # the status file (tools/stage_status.py)
 from stage_pump import (
     drain,
@@ -55,7 +55,6 @@ from stage_pump import (
     same_open_file,
     std_fds_valid,
 )  # the process side (tools/stage_pump.py)
-import jobrec
 import estimate
 import estimate_history
 
@@ -250,9 +249,6 @@ def run(
     ident: str | None = None,
     allow_dup: bool = False,
     cwd: Path = ROOT,
-    record: bool = False,
-    resume_of: str | None = None,
-    record_id: str | None = None,
 ) -> int:
     """Run `cmds` as the pipeline `name` from stage `first`; 0 when all pass, else the failing stage's code. `ident` names the job in the
     registry (default `pipeline:name`): the same ident already running on this machine is refused (DUP_RC) on the same tree (this folder,
@@ -272,54 +268,10 @@ def run(
         if same:
             return DUP_RC
     reg = register(name, ident, out, cwd, {"commit": st.data["commit"], "dirty": st.data["dirty"]})
-    rec, carry = None, None
     try:
-        if record:  # a pipeline run is durable (state/jobs, tools/jobrec.py): a reboot leaves what `resume` needs
-            sha = jobrec.head_sha(cwd)
-            if resume_of:
-                carry, why = jobrec.carried(resume_of, sha, cmds, first)
-            if resume_of and carry is None:
-                jobrec.start(
-                    name,
-                    sha,
-                    cwd,
-                    out / "status.json",
-                    *jobrec.rerun(),
-                    st.data["stages"],
-                    first,
-                    rid=record_id,
-                    resume_of=resume_of,
-                    state="interrupted",
-                    note=why,
-                )
-                say(f"[{name}] not resumed: {why}")
-                return jobrec.STALE_RC
-            prefix, lane = jobrec.rerun()
-            rec = jobrec.start(
-                name,
-                sha,
-                cwd,
-                out / "status.json",
-                prefix,
-                lane,
-                st.data["stages"],
-                first,
-                rid=record_id,
-                resume_of=resume_of,
-            )
-        rc = run_stages(st, cmds, out, first, tick, stall_min, cwd, rec=rec, carry=carry)
-    except (
-        BaseException
-    ):  # an exception ends the run for good: its record says failed, not running (else every resume relaunches it)
-        jobrec.finish(rec, "failed")
-        raise
+        return run_stages(st, cmds, out, first, tick, stall_min, cwd)
     finally:
         reg.unlink(missing_ok=True)
-    # A stop by SIGTERM is a machine stop (shutdown, logout) or a kill: the run stays resumable (resume relaunches it from the stage it was in).
-    # A SIGINT (Ctrl-C, kill -INT) is the deliberate stop: interrupted, and never relaunched.
-    stopped_by_term = any(s.get("signal") == signal.SIGTERM for s in st.data["stages"])
-    jobrec.finish(rec, st.data["state"], resumable=stopped_by_term)
-    return rc
 
 
 def _expected_median(cmd: str) -> float:
@@ -347,14 +299,9 @@ def run_stages(
     tick: float,
     stall_min: float,
     cwd: Path = ROOT,
-    rec: dict | None = None,
-    carry: list[dict] | None = None,
 ) -> int:
     name = st.data["name"]
-    if carry is not None:  # a resume keeps the stages its record finished at rc 0 (jobrec.carried)
-        for s, o in zip(st.data["stages"][: first - 1], carry, strict=True):
-            s.update({k: v for k, v in o.items() if k not in ("n", "cmd", "log")})
-    elif first > 1 and (out / "status.json").exists():  # (a manual --from keeps what the earlier stages recorded)
+    if first > 1 and (out / "status.json").exists():  # (a manual --from keeps what the earlier stages recorded)
         old = json.loads((out / "status.json").read_text())
         for s, o in zip(st.data["stages"][: first - 1], old["stages"], strict=False):
             s.update({k: v for k, v in o.items() if k not in ("n", "cmd", "log")})
@@ -363,7 +310,6 @@ def run_stages(
     _pipeline_estimate(name, todo)
     for s in todo:
         t0 = time.time()
-        jobrec.progress(rec, st.data["stages"], s["n"])
         if (
             _expected_median(s["cmd"]) > 60
         ):  # a long stage's estimate is progress; a short one's is only noise before its result
@@ -377,7 +323,6 @@ def run_stages(
             say(
                 f"[{name}] {s['n']}/{len(cmds)} {s['cmd']}: {s['state']} rc={rc} in {s['elapsed_s']:.0f}s  ({s['log']})"
             )
-        jobrec.progress(rec, st.data["stages"])
         if rc != 0:
             st.data.update(state=s["state"], failed=s["n"], ended=_now())
             st.save()
@@ -414,32 +359,19 @@ def main(argv: list[str] | None = None) -> int:
         i = argv.index("--")
         argv, cmd = argv[:i], argv[i + 1 :]
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    ap.add_argument("verb", choices=("run", "exec", "status", "list", "ps", "jobs", "resume"))
+    ap.add_argument("verb", choices=("run", "exec", "status", "list"))
     ap.add_argument("name", nargs="?")
     ap.add_argument("--from", dest="first", type=int, default=1)
     ap.add_argument(
         "--stall", type=float, default=30.0, help="minutes without log growth and CPU before a stage is killed"
     )
     ap.add_argument("--tick", type=float, default=30.0, help="seconds between heartbeats")
-    ap.add_argument(
-        "--resume-of", help="(internal) the interrupted record this run resumes: its finished stages are kept"
-    )
-    ap.add_argument("--record-id", help="(internal) the record this run writes: a resume's queued one")
-    ap.add_argument("--dry", action="store_true", help="resume: say what would be relaunched, change nothing")
-    ap.add_argument("--json", action="store_true", help="jobs: machine-readable")
-    ap.add_argument("--limit", type=int, default=30, help="jobs: the newest N records")
     a = ap.parse_args(argv)
     allow = bool(os.environ.get("SP2_ALLOW_DUP"))
     if a.verb == "list":
         for n, c in PIPELINES.items():
             print(f"{n}: {len(c)} stages")
         return 0
-    if a.verb == "ps":
-        return jobs_table()
-    if a.verb == "jobs":
-        return jobrec.table(a.json, a.limit)
-    if a.verb == "resume":
-        return jobrec.resume(PIPELINES, a.dry)
     if a.verb == "exec":
         if not cmd:
             ap.error("exec needs `-- command …`")
@@ -464,9 +396,6 @@ def main(argv: list[str] | None = None) -> int:
         a.tick,
         a.stall,
         allow_dup=allow,
-        record=True,
-        resume_of=a.resume_of,
-        record_id=a.record_id,
     )
 
 
