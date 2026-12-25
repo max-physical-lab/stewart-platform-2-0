@@ -1,0 +1,372 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F.FF........FFF                                                          [100%]
+=================================== FAILURES ===================================
+_________________ test_two_shards_cover_the_selection_together _________________
+
+repo = <tests.cloud_box.Repo object at 0x7f957ef53770>
+
+    def test_two_shards_cover_the_selection_together(repo: Repo):
+        for shard in ("1/2", "2/2"):
+            repo.tool("run", "feature", "--shard", shard)
+>       assert repo.left() == [SKIPPED, "tests/test_red.py"]
+E       AssertionError: assert ['tests/test_.../test_red.py'] == ['tests/test_.../test_red.py']
+E         
+E         At index 0 diff: 'tests/test_a.py' != 'tests/test_part.py::test_mac'
+E         Left contains 2 more items, first extra item: 'tests/test_part.py'
+E         Use -v to get more diff
+
+tests/test_cloudwork.py:27: AssertionError
+__ test_a_checkout_that_changed_while_it_ran_gets_no_verdict[changes a file] ___
+
+repo = <tests.cloud_box.Repo object at 0x7f957ee18690>, how = 'changes a file'
+
+    @pytest.mark.parametrize("how", ["changes a file", "commits"])
+    def test_a_checkout_that_changed_while_it_ran_gets_no_verdict(repo: Repo, how: str):
+        """Mutant: the checkout looked at before the run only (the verdict is about a commit that nobody ran whole)."""
+        act = (
+            "open('b.py', 'a').write('# more')"
+            if how == "changes a file"
+            else "os.system('git commit -q --allow-empty -m more')"
+        )
+        repo.write("tests/test_a.py", f"import os\n\nimport a\n\n\ndef test_a():\n    assert a.A\n    {act}\n")
+        repo.commit("a run that does more than run")
+        p = repo.tool("run", "feature")
+>       assert p.returncode != 0 and "the checkout changed while" in p.stderr, p.stdout + p.stderr
+E       AssertionError: cloudgreen: 4 of the 4 parts of the 4 files feature reaches, 4 at a time: 15 s
+E         RED tests/test_a.py 0.4 s 30 MB
+E         RED tests/test_b.py 0.4 s 34 MB
+E         RED tests/test_part.py 0.4 s 35 MB
+E         RED tests/test_red.py 0.4 s 30 MB
+E         RED tests/test_a.py 0.4 s 34 MB (again)
+E         RED tests/test_b.py 0.4 s 35 MB (again)
+E         RED tests/test_part.py 0.4 s 34 MB (again)
+E         RED tests/test_red.py 0.4 s 34 MB (again)
+E         cloudgreen: 4 parts, 4 red ['tests/test_a.py', 'tests/test_b.py', 'tests/test_part.py', 'tests/test_red.py']: last part ended at 0 s, pushed at 0 s: cloud/green-feature-f3d65ba49-1of1
+E         cloudgreen: the cores were 25 % busy, memory peaked at 0.8 GB
+E         
+E       assert (1 != 0 and 'the checkout changed while' in '')
+E        +  where 1 = CompletedProcess(args=['/home/user/stewart-platform-2-0/.venv/bin/python', '-m', 'source.cloudgreen', 'run', 'feature'...t 0 s: cloud/green-feature-f3d65ba49-1of1\ncloudgreen: the cores were 25 % busy, memory peaked at 0.8 GB\n", stderr='').returncode
+E        +  and   '' = CompletedProcess(args=['/home/user/stewart-platform-2-0/.venv/bin/python', '-m', 'source.cloudgreen', 'run', 'feature'...t 0 s: cloud/green-feature-f3d65ba49-1of1\ncloudgreen: the cores were 25 % busy, memory peaked at 0.8 GB\n", stderr='').stderr
+
+tests/test_cloudwork.py:51: AssertionError
+______ test_a_checkout_that_changed_while_it_ran_gets_no_verdict[commits] ______
+
+repo = <tests.cloud_box.Repo object at 0x7f957efa3360>, how = 'commits'
+
+    @pytest.mark.parametrize("how", ["changes a file", "commits"])
+    def test_a_checkout_that_changed_while_it_ran_gets_no_verdict(repo: Repo, how: str):
+        """Mutant: the checkout looked at before the run only (the verdict is about a commit that nobody ran whole)."""
+        act = (
+            "open('b.py', 'a').write('# more')"
+            if how == "changes a file"
+            else "os.system('git commit -q --allow-empty -m more')"
+        )
+        repo.write("tests/test_a.py", f"import os\n\nimport a\n\n\ndef test_a():\n    assert a.A\n    {act}\n")
+        repo.commit("a run that does more than run")
+        p = repo.tool("run", "feature")
+>       assert p.returncode != 0 and "the checkout changed while" in p.stderr, p.stdout + p.stderr
+E       AssertionError: cloudgreen: 4 of the 4 parts of the 4 files feature reaches, 4 at a time: 15 s
+E         RED tests/test_a.py 0.4 s 34 MB
+E         RED tests/test_b.py 0.4 s 35 MB
+E         RED tests/test_part.py 0.4 s 35 MB
+E         RED tests/test_red.py 0.4 s 34 MB
+E         RED tests/test_a.py 0.4 s 34 MB (again)
+E         RED tests/test_b.py 0.4 s 35 MB (again)
+E         RED tests/test_part.py 0.4 s 35 MB (again)
+E         RED tests/test_red.py 0.4 s 34 MB (again)
+E         cloudgreen: 4 parts, 4 red ['tests/test_a.py', 'tests/test_b.py', 'tests/test_part.py', 'tests/test_red.py']: last part ended at 0 s, pushed at 0 s: cloud/green-feature-303dba407-1of1
+E         cloudgreen: the cores were 22 % busy, memory peaked at 0.8 GB
+E         
+E       assert (1 != 0 and 'the checkout changed while' in '')
+E        +  where 1 = CompletedProcess(args=['/home/user/stewart-platform-2-0/.venv/bin/python', '-m', 'source.cloudgreen', 'run', 'feature'...t 0 s: cloud/green-feature-303dba407-1of1\ncloudgreen: the cores were 22 % busy, memory peaked at 0.8 GB\n", stderr='').returncode
+E        +  and   '' = CompletedProcess(args=['/home/user/stewart-platform-2-0/.venv/bin/python', '-m', 'source.cloudgreen', 'run', 'feature'...t 0 s: cloud/green-feature-303dba407-1of1\ncloudgreen: the cores were 22 % busy, memory peaked at 0.8 GB\n", stderr='').stderr
+
+tests/test_cloudwork.py:51: AssertionError
+_________________ test_a_test_that_failed_as_expected_has_run __________________
+
+repo = <tests.cloud_box.Repo object at 0x7f957ee91470>
+
+    def test_a_test_that_failed_as_expected_has_run(repo: Repo):
+        """Mutant: counted with the skipped ones, so ship runs it again on a Mac (12-25: fourteen plants)."""
+        repo.write("tests/test_later.py", "import pytest\n\n\ndef test_later():\n    pytest.xfail('not yet')\n")
+>       ran = part(repo, "tests/test_later.py", {})
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_cloudwork.py:220: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_cloudwork.py:213: in part
+    subprocess.run(command, cwd=repo.dir, env=repo.env, check=True, capture_output=True)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+input = None, capture_output = True, timeout = None, check = True
+popenargs = (['sh', 'tools/test-one.sh', 'tests/test_later.py', '-p', 'tests.part', '--part', ...],)
+kwargs = {'cwd': PosixPath('/tmp/pytest-of-root/pytest-350/test_a_test_that_failed_as_exp0/repo'), 'env': {'AI_AGENT': 'claude-...hStencilResolveThroughAttachment', 'ANTHROPIC_BASE_URL': 'https://api.anthropic.com', ...}, 'stdout': -1, 'stderr': -1}
+
+    def run(*popenargs,
+            input=None, capture_output=False, timeout=None, check=False, **kwargs):
+        """Run command with arguments and return a CompletedProcess instance.
+    
+        The returned instance will have attributes args, returncode, stdout and
+        stderr. By default, stdout and stderr are not captured, and those attributes
+        will be None. Pass stdout=PIPE and/or stderr=PIPE in order to capture them,
+        or pass capture_output=True to capture both.
+    
+        If check is True and the exit code was non-zero, it raises a
+        CalledProcessError. The CalledProcessError object will have the return code
+        in the returncode attribute, and output & stderr attributes if those streams
+        were captured.
+    
+        If timeout (seconds) is given and the process takes too long,
+         a TimeoutExpired exception will be raised.
+    
+        There is an optional argument "input", allowing you to
+        pass bytes or a string to the subprocess's stdin.  If you use this argument
+        you may not also use the Popen constructor's "stdin" argument, as
+        it will be used internally.
+    
+        By default, all communication is in bytes, and therefore any "input" should
+        be bytes, and the stdout and stderr will be bytes. If in text mode, any
+        "input" should be a string, and stdout and stderr will be strings decoded
+        according to locale encoding, or by "encoding" if set. Text mode is
+        triggered by setting any of text, encoding, errors or universal_newlines.
+    
+        The other arguments are the same as for the Popen constructor.
+        """
+        if input is not None:
+            if kwargs.get('stdin') is not None:
+                raise ValueError('stdin and input arguments may not both be used.')
+            kwargs['stdin'] = PIPE
+    
+        if capture_output:
+            if kwargs.get('stdout') is not None or kwargs.get('stderr') is not None:
+                raise ValueError('stdout and stderr arguments may not be used '
+                                 'with capture_output.')
+            kwargs['stdout'] = PIPE
+            kwargs['stderr'] = PIPE
+    
+        with Popen(*popenargs, **kwargs) as process:
+            try:
+                stdout, stderr = process.communicate(input, timeout=timeout)
+            except TimeoutExpired as exc:
+                process.kill()
+                if _mswindows:
+                    # Windows accumulates the output in a single blocking
+                    # read() call run on child threads, with the timeout
+                    # being done in a join() on those threads.  communicate()
+                    # _after_ kill() is required to collect that and add it
+                    # to the exception.
+                    exc.stdout, exc.stderr = process.communicate()
+                else:
+                    # POSIX _communicate already populated the output so
+                    # far into the TimeoutExpired exception.
+                    process.wait()
+                raise
+            except:  # Including KeyboardInterrupt, communicate handled that.
+                process.kill()
+                # We don't call process.wait() as .__exit__ does that for us.
+                raise
+            retcode = process.poll()
+            if check and retcode:
+>               raise CalledProcessError(retcode, process.args,
+                                         output=stdout, stderr=stderr)
+E               subprocess.CalledProcessError: Command '['sh', 'tools/test-one.sh', 'tests/test_later.py', '-p', 'tests.part', '--part', '/tmp/pytest-of-root/pytest-350/test_a_test_that_failed_as_exp0/part.json']' returned non-zero exit status 3.
+
+/usr/local/lib/python3.13/subprocess.py:578: CalledProcessError
+______ test_the_part_plugin_tells_what_ran_and_what_a_shared_fixture_cost ______
+
+repo = <tests.cloud_box.Repo object at 0x7f957ee82dd0>
+
+    def test_the_part_plugin_tells_what_ran_and_what_a_shared_fixture_cost(repo: Repo):
+        repo.write(
+            "tests/test_w.py",
+            "import time\n\nimport pytest\n\n\n@pytest.fixture(scope='module', params=['x', 'y'])\ndef world(request):\n    time.sleep(0.3)\n"
+            "    return request.param\n\n\ndef test_w(world):\n    pass\n\n\ndef test_free():\n    time.sleep(0.1)\n\n\n"
+            "def test_skip():\n    pytest.importorskip('no_such_tool')\n\n\n@pytest.mark.timing\ndef test_timed():\n    pass\n",
+        )
+        run = lambda want: part(repo, "tests/test_w.py", want)
+        f = "tests/test_w.py::"
+>       whole = run({})
+                ^^^^^^^
+
+tests/test_cloudwork.py:233: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_cloudwork.py:231: in <lambda>
+    run = lambda want: part(repo, "tests/test_w.py", want)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_cloudwork.py:213: in part
+    subprocess.run(command, cwd=repo.dir, env=repo.env, check=True, capture_output=True)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+input = None, capture_output = True, timeout = None, check = True
+popenargs = (['sh', 'tools/test-one.sh', 'tests/test_w.py', '-p', 'tests.part', '--part', ...],)
+kwargs = {'cwd': PosixPath('/tmp/pytest-of-root/pytest-350/test_the_part_plugin_tells_wha0/repo'), 'env': {'AI_AGENT': 'claude-...hStencilResolveThroughAttachment', 'ANTHROPIC_BASE_URL': 'https://api.anthropic.com', ...}, 'stdout': -1, 'stderr': -1}
+
+    def run(*popenargs,
+            input=None, capture_output=False, timeout=None, check=False, **kwargs):
+        """Run command with arguments and return a CompletedProcess instance.
+    
+        The returned instance will have attributes args, returncode, stdout and
+        stderr. By default, stdout and stderr are not captured, and those attributes
+        will be None. Pass stdout=PIPE and/or stderr=PIPE in order to capture them,
+        or pass capture_output=True to capture both.
+    
+        If check is True and the exit code was non-zero, it raises a
+        CalledProcessError. The CalledProcessError object will have the return code
+        in the returncode attribute, and output & stderr attributes if those streams
+        were captured.
+    
+        If timeout (seconds) is given and the process takes too long,
+         a TimeoutExpired exception will be raised.
+    
+        There is an optional argument "input", allowing you to
+        pass bytes or a string to the subprocess's stdin.  If you use this argument
+        you may not also use the Popen constructor's "stdin" argument, as
+        it will be used internally.
+    
+        By default, all communication is in bytes, and therefore any "input" should
+        be bytes, and the stdout and stderr will be bytes. If in text mode, any
+        "input" should be a string, and stdout and stderr will be strings decoded
+        according to locale encoding, or by "encoding" if set. Text mode is
+        triggered by setting any of text, encoding, errors or universal_newlines.
+    
+        The other arguments are the same as for the Popen constructor.
+        """
+        if input is not None:
+            if kwargs.get('stdin') is not None:
+                raise ValueError('stdin and input arguments may not both be used.')
+            kwargs['stdin'] = PIPE
+    
+        if capture_output:
+            if kwargs.get('stdout') is not None or kwargs.get('stderr') is not None:
+                raise ValueError('stdout and stderr arguments may not be used '
+                                 'with capture_output.')
+            kwargs['stdout'] = PIPE
+            kwargs['stderr'] = PIPE
+    
+        with Popen(*popenargs, **kwargs) as process:
+            try:
+                stdout, stderr = process.communicate(input, timeout=timeout)
+            except TimeoutExpired as exc:
+                process.kill()
+                if _mswindows:
+                    # Windows accumulates the output in a single blocking
+                    # read() call run on child threads, with the timeout
+                    # being done in a join() on those threads.  communicate()
+                    # _after_ kill() is required to collect that and add it
+                    # to the exception.
+                    exc.stdout, exc.stderr = process.communicate()
+                else:
+                    # POSIX _communicate already populated the output so
+                    # far into the TimeoutExpired exception.
+                    process.wait()
+                raise
+            except:  # Including KeyboardInterrupt, communicate handled that.
+                process.kill()
+                # We don't call process.wait() as .__exit__ does that for us.
+                raise
+            retcode = process.poll()
+            if check and retcode:
+>               raise CalledProcessError(retcode, process.args,
+                                         output=stdout, stderr=stderr)
+E               subprocess.CalledProcessError: Command '['sh', 'tools/test-one.sh', 'tests/test_w.py', '-p', 'tests.part', '--part', '/tmp/pytest-of-root/pytest-350/test_the_part_plugin_tells_wha0/part.json']' returned non-zero exit status 3.
+
+/usr/local/lib/python3.13/subprocess.py:578: CalledProcessError
+__________________ test_an_empty_part_keeps_the_files_digest ___________________
+
+repo = <tests.cloud_box.Repo object at 0x7f957eea8600>
+
+    def test_an_empty_part_keeps_the_files_digest(repo: Repo):
+        """Mutant: tools/test-one.sh's timing probe runs with --part too, and its collect-only session overwrites the empty part's answer with the timing tier's, so the file counts as not judged (#2078)."""
+        repo.write("tests/test_w.py", "def test_a():\n    pass\n\n\ndef test_b():\n    pass\n")
+        f = "tests/test_w.py::"
+>       whole = part(repo, "tests/test_w.py", {})
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_cloudwork.py:249: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_cloudwork.py:213: in part
+    subprocess.run(command, cwd=repo.dir, env=repo.env, check=True, capture_output=True)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+input = None, capture_output = True, timeout = None, check = True
+popenargs = (['sh', 'tools/test-one.sh', 'tests/test_w.py', '-p', 'tests.part', '--part', ...],)
+kwargs = {'cwd': PosixPath('/tmp/pytest-of-root/pytest-350/test_an_empty_part_keeps_the_f0/repo'), 'env': {'AI_AGENT': 'claude-...hStencilResolveThroughAttachment', 'ANTHROPIC_BASE_URL': 'https://api.anthropic.com', ...}, 'stdout': -1, 'stderr': -1}
+
+    def run(*popenargs,
+            input=None, capture_output=False, timeout=None, check=False, **kwargs):
+        """Run command with arguments and return a CompletedProcess instance.
+    
+        The returned instance will have attributes args, returncode, stdout and
+        stderr. By default, stdout and stderr are not captured, and those attributes
+        will be None. Pass stdout=PIPE and/or stderr=PIPE in order to capture them,
+        or pass capture_output=True to capture both.
+    
+        If check is True and the exit code was non-zero, it raises a
+        CalledProcessError. The CalledProcessError object will have the return code
+        in the returncode attribute, and output & stderr attributes if those streams
+        were captured.
+    
+        If timeout (seconds) is given and the process takes too long,
+         a TimeoutExpired exception will be raised.
+    
+        There is an optional argument "input", allowing you to
+        pass bytes or a string to the subprocess's stdin.  If you use this argument
+        you may not also use the Popen constructor's "stdin" argument, as
+        it will be used internally.
+    
+        By default, all communication is in bytes, and therefore any "input" should
+        be bytes, and the stdout and stderr will be bytes. If in text mode, any
+        "input" should be a string, and stdout and stderr will be strings decoded
+        according to locale encoding, or by "encoding" if set. Text mode is
+        triggered by setting any of text, encoding, errors or universal_newlines.
+    
+        The other arguments are the same as for the Popen constructor.
+        """
+        if input is not None:
+            if kwargs.get('stdin') is not None:
+                raise ValueError('stdin and input arguments may not both be used.')
+            kwargs['stdin'] = PIPE
+    
+        if capture_output:
+            if kwargs.get('stdout') is not None or kwargs.get('stderr') is not None:
+                raise ValueError('stdout and stderr arguments may not be used '
+                                 'with capture_output.')
+            kwargs['stdout'] = PIPE
+            kwargs['stderr'] = PIPE
+    
+        with Popen(*popenargs, **kwargs) as process:
+            try:
+                stdout, stderr = process.communicate(input, timeout=timeout)
+            except TimeoutExpired as exc:
+                process.kill()
+                if _mswindows:
+                    # Windows accumulates the output in a single blocking
+                    # read() call run on child threads, with the timeout
+                    # being done in a join() on those threads.  communicate()
+                    # _after_ kill() is required to collect that and add it
+                    # to the exception.
+                    exc.stdout, exc.stderr = process.communicate()
+                else:
+                    # POSIX _communicate already populated the output so
+                    # far into the TimeoutExpired exception.
+                    process.wait()
+                raise
+            except:  # Including KeyboardInterrupt, communicate handled that.
+                process.kill()
+                # We don't call process.wait() as .__exit__ does that for us.
+                raise
+            retcode = process.poll()
+            if check and retcode:
+>               raise CalledProcessError(retcode, process.args,
+                                         output=stdout, stderr=stderr)
+E               subprocess.CalledProcessError: Command '['sh', 'tools/test-one.sh', 'tests/test_w.py', '-p', 'tests.part', '--part', '/tmp/pytest-of-root/pytest-350/test_an_empty_part_keeps_the_f0/part.json']' returned non-zero exit status 3.
+
+/usr/local/lib/python3.13/subprocess.py:578: CalledProcessError
+=========================== short test summary info ============================
+FAILED tests/test_cloudwork.py::test_two_shards_cover_the_selection_together
+FAILED tests/test_cloudwork.py::test_a_checkout_that_changed_while_it_ran_gets_no_verdict[changes a file]
+FAILED tests/test_cloudwork.py::test_a_checkout_that_changed_while_it_ran_gets_no_verdict[commits]
+FAILED tests/test_cloudwork.py::test_a_test_that_failed_as_expected_has_run
+FAILED tests/test_cloudwork.py::test_the_part_plugin_tells_what_ran_and_what_a_shared_fixture_cost
+FAILED tests/test_cloudwork.py::test_an_empty_part_keeps_the_files_digest - s...
+6 failed, 9 passed in 38.00s
