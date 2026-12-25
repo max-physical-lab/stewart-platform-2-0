@@ -397,6 +397,17 @@ hbe-h3q cmd cloud/hbe-q4 hbe-h3q sh probes/hubs.sh G1,H2,R 104/tennis/1.5+0,204/
 hbe-h4q cmd cloud/hbe-q4 hbe-h4q sh probes/hubs.sh G3,F5,H4 107/tennis,205/rand,206/rand
 hbe-h5q cmd cloud/hbe-q4 hbe-h5q sh probes/hubs.sh G2,F1,H1 106/rand,108/tennis,207/rand
 hbe-h6q cmd cloud/hbe-q4 hbe-h6q sh probes/hubs.sh R,G1,F7 109/tennis,208/rand,209/rand
+hbe-x1 cmd cloud/hbe-r4 hbe-x1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py calm,rail,railrest,hold,wiggle,taken,swap,swap1,gap,gapm,endheld,handend,step,kick tennis,golf 0.5,1.5 300-305 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
+hbe-x2 cmd cloud/hbe-r4 hbe-x2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py calm,step,kick,calm@shift=-0.3,step@shift=-0.3,kick@shift=-0.3,calm@shift=0.3,step@shift=0.3,kick@shift=0.3,calm@late=10,step@late=10,kick@late=10,calm@fuzz=1.5,step@fuzz=1.5,kick@fuzz=1.5,calm@odd=0.05,step@odd=0.05,kick@odd=0.05 'tennis,hold,tennis:roll=1e-4;roll_s=4.4e-3,tennis:roll=1.87e-3;roll_s=4.4e-3;relief=0.042' 0.5 320-325 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
+hbe-x3 cmd cloud/hbe-r4 hbe-x3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/cause.py base,b300,b500,b1000,boff $OUT hand > $OUT/table.txt 2>&1
+hbe-x4 cmd cloud/hbe-r4 hbe-x4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/cause.py base $OUT F,GH > $OUT/table.txt 2>&1
+hbe-k2r cmd cloud/hbe-r4 hbe-k2r export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/ballclass.py G2,H3,F3 0-1 -j 4 -o $OUT/k.jsonl > $OUT/table.txt 2>&1
+hbe-k3r cmd cloud/hbe-r4 hbe-k3r export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/ballclass.py G2,H3,F3 10-12 --edge -j 4 -o $OUT/k.jsonl > $OUT/table.txt 2>&1
+hbe-k4r cmd cloud/hbe-r4 hbe-k4r export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/ballclass.py G2,H3,F3 20-22 --edge --level 1.5 -j 4 -o $OUT/k.jsonl > $OUT/table.txt 2>&1
+hbe-k3m cmd cloud/hbe-m5 hbe-k3m export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/ballclass.py G2,H3,F3 10-12 --edge -j 4 -o $OUT/k.jsonl > $OUT/table.txt 2>&1
+hbe-k4m cmd cloud/hbe-m5 hbe-k4m export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/ballclass.py G2,H3,F3 20-22 --edge --level 1.5 -j 4 -o $OUT/k.jsonl > $OUT/table.txt 2>&1
+hbe-h7m cmd cloud/hbe-m5 hbe-h7m sh probes/hubs.sh G3,H4,F8 110/tennis,210/rand,211/rand
+hbe-h8m cmd cloud/hbe-m5 hbe-h8m sh probes/hubs.sh G2,H2,F6 111/tennis/0+1.5,212/rand/1.5+0,213/rand/-1.5+0
 pgr-p1 cmd cloud/pushgr pgr-p1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh pgr/run.sh
 pgr-m0 cmd cloud/pushgr pgr-m0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python pgr/mut.py 0 7
 pgr-m1 cmd cloud/pushgr pgr-m1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python pgr/mut.py 8 14
