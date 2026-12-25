@@ -144,10 +144,13 @@ class Machine:
     def runs(self, ex: Executor) -> Runs:
         return lambda test, some, attempt: ex.map(partial(self.run, test, attempt), some)
 
-    def run(self, test: str, attempt: int, seed: int) -> Verdict:
-        """One run, played and judged as a hub's is, from the camera's sightings."""
+    def play(
+        self, test: str, seed: int, attempt: int = 0, orders: int | None = None
+    ) -> tuple[balltests.Program, dict[str, Any], dict[str, Any]]:
+        """One run: its program, its log (evals/scenarios.py run) and the machine it was on. `orders`: the seed of the program, where it is another than
+        that of the machine and its ball."""
         level, camera, build = draw(seed, attempt)
-        p = balltests.program(test, seed)
+        p = balltests.program(test, seed if orders is None else orders)
         control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
         _, log = run(
             {"kind": "test", "program": p, "level": level},
@@ -159,13 +162,18 @@ class Machine:
             perturb=build,
             truth=truth,
         )
-        return {
-            **verdict(p, log),
+        how = {
             "truth": self.spec(seed),
             "level_deg": level,
             "build": {k: getattr(build, k) for k in BUILD},
             "ball": describe(truth),
         }
+        return p, log, how
+
+    def run(self, test: str, attempt: int, seed: int) -> Verdict:
+        """One run, played and judged as a hub's is, from the camera's sightings."""
+        p, log, how = self.play(test, seed, attempt)
+        return {**verdict(p, log), **how}
 
 
 def verdict(p: balltests.Program, log: dict[str, Any]) -> Verdict:
