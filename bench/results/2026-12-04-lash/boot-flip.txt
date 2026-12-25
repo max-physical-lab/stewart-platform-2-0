@@ -1,4 +1,5 @@
 PYTHONPATH=. uv run python bench/results/2026-12-04-lash/boot_flip.py lash=1.2 40   (seed 5 draws, first 40 of the 100)
+The scripts of this folder are in git: git show 48d638897:bench/results/2026-12-04-lash/boot_flip.py (trace_flip.py, trace_leg.py).
 lash=1.2 (boot flip, failed): count {(True, True): 9, (False, False): 30, (False, True): 1}
 boot flip = a leg's crank at the first log row is >5 deg off +-12.4 deg home (one homing turn = 22.5 deg).
 Trial 0 (push, pingpong): leg 2 crank -33.8 deg at t0 against -11.9 deg at lash 0; plate yaw 4.9 deg, z +8 mm off command from t = 0 (read from the run log by hand).

@@ -17,7 +17,7 @@ import math
 from host.base.rate import HOST_HZ
 
 # rad/s: the default, chosen on the page's targets as the filter plays them back (host/rules/playout.py: a staircase drag ~60 Hz and the
-# slider ~30 Hz, jittered; the drives' loop is 250-330 rad/s, ζ 0.3: not binding). Offline (design/motion/2026-12-05-stream/kinks.py, the
+# slider ~30 Hz, jittered; the drives' loop is 250-330 rad/s, ζ 0.3: not binding). Offline (design/motion/2026-12-05-stream/kinks.jsonl, the
 # built rig's filter, crank cap and IK; medians of 5 seeds, smooth hand): at 80 a drag lags 47.5 ms and ripples 174 deg/s², the slider
 # 63.8 ms and 110, where the filter before #390 (each target a step) at 50 lagged 52.5 / 60 ms and rippled 254 / 419: about the same lag
 # (5 ms less on a drag, 4 more on the slider) with 68 % / 26 % of the ripple. Played back, 50 ripples 0.45 times as much as 80 for 15 ms
