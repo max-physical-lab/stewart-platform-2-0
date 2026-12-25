@@ -94,7 +94,7 @@ def _not_its_own(""")
         r = subprocess.run([sys.executable, "probes/carry.py"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
         print(f"== {name} carry ({time.time() - t0:.0f} s)\n" + (r.stdout or r.stderr[-1500:]), flush=True)
         (d / "tests/test_zz_left.py").write_text(LEFT)
-        for what, args in (("left", ["tests/test_zz_left.py", "-s"]), ("tests", ["tests/test_ballplay.py", "tests/test_ballfilter.py"])):
+        for what, args in (("left", ["tests/test_zz_left.py", "-s"]), ("tests", ["tests/test_ballplay.py", "tests/test_ballfilter.py", "tests/test_ball_push.py", "tests/test_held_ball.py", "tests/test_ball_state.py"])):
             r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *args], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
             print(f"== {name} {what} ({time.time() - t0:.0f} s)\n" + "\n".join(l[:260] for l in (r.stdout + r.stderr[-800:]).split("\n") if what == "left" or l.startswith(("FAILED", "ERROR", "E  ")) or " passed" in l or " failed" in l), flush=True)
         shutil.rmtree(d)
