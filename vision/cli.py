@@ -146,7 +146,7 @@ def sensor(
 ) -> VisionSensor | RemoteSensor:
     """The `VisionSensor` for usb:/video:, the `RemoteSensor` for camd: `clock`: the host's (s), else the source's own. Options:
     `DEFAULTS`' keys. Decoys are the host's pose's business: the camd sensor has none. `px_map` (camd only, the host's camera):
-    raw pixels -> the model's ideal pixels. `lazy` (camd only): no subscription until it is acquired (RemoteSensor)."""
+    the detector's pixel -> the model's ideal pixels (host/rules/applied.py `pixel_map`). `lazy` (camd only): no subscription until it is acquired (RemoteSensor)."""
     kind, arg = parse(spec)
     if lazy and kind != "camd":
         raise ValueError(f"{spec}: lazy is the camd sensor's (a usb: or video: source opens when it is made)")

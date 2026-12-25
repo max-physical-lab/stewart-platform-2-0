@@ -14,6 +14,9 @@ from hw.camera import Camera
 from host.rules.applied import TAU_NOMINAL, Applied
 from host.cal import boardstore as BS
 from host.cal.boardfit import BoardCal
+from host.sense.lens import Lens
+from vision import synth
+from vision.detect import Detector, DetectorSpec
 from vision.intrinsics import Intrinsics, to_model
 from host.sense.marker import BOARD
 from vision.target import Target
@@ -60,7 +63,36 @@ def test_real_camera_from_board_model_and_lens(tmp_path, rig_json, stored):
         got.plate_t == cam0.plate_t
     )  # (the mounted board lies on the plate's top: its slab is in the light path, boardfit.lens)
     px = np.array([[100.0, 200.0], [600.0, 480.0]])
-    assert np.allclose(ap.pixel_map(cam0)(px), to_model(intr, px, cam0))
+    assert np.allclose(
+        ap.pixel_map(cam0)(px), to_model(intr, px - 0.5, cam0)
+    )  # (pixel_map takes the detector's pixel; to_model OpenCV's)
+
+
+def test_a_drawn_ball_and_a_corner_at_the_same_place_read_the_same(tmp_path, rig_json):
+    """#2065: the ball's pixel (the model's convention, pixel i covers [i, i+1)) and a corner's (OpenCV's, centered
+    at i) at one plate point read one model pixel through their own maps."""
+    cam0 = Camera(rig_json)
+    K = np.array(
+        [[cam0.f, 0, cam0.cx - 0.5], [0, cam0.f, cam0.cy - 0.5], [0, 0, 1.0]]
+    )  # (the rig's lens in OpenCV's convention: its center is half a pixel before the model's)
+    intr = Intrinsics(K, np.zeros(5), (cam0.w, cam0.h), 0.2, 40, True)
+    path = tmp_path / "calibration.json"
+    with_board(path, {"rms_px": 0.5}, intr.to_json())
+    px_map = Applied.load(path).pixel_map(cam0)
+    R, x = synth.level_plate(cam0)
+    ball = x + np.array([100.0, 0.0, cam0.plate_top + 20.0])
+    m, _ = synth.truth(cam0, R, ball, 20.0)
+    img = synth.render(cam0, R, x, ball, 20.0, synth.Imaging(markers=False, glare=False), np.random.default_rng(0))
+    det = Detector(DetectorSpec(), cam0.f, (cam0.cx, cam0.cy)).detect(img)
+    assert det is not None
+    corner = to_model(intr, m - 0.5, cam0).reshape(-1)  # (the corner OpenCV reports for this point)
+    assert np.hypot(*(px_map(det.px).reshape(-1) - corner)) < 0.15
+    assert np.hypot(*(corner - m)) < 0.01
+    bent = Intrinsics(K, np.array([-0.2, 0.05, 0.001, -0.001, 0.01]), (cam0.w, cam0.h), 0.2, 40, True)
+    with_board(path, {"rms_px": 0.5}, bent.to_json())
+    raw = Lens.of(bent).to_raw(m.reshape(1, 2), cam0)  # (the bent lens's OpenCV pixel for this point)
+    assert np.allclose(Applied.load(path).pixel_map(cam0)(raw + 0.5), to_model(bent, raw, cam0), atol=0.01)
+    assert np.allclose(to_model(bent, raw, cam0).reshape(-1), m, atol=0.01)
 
 
 def test_stale_or_twin_model_falls_back_to_the_rigs_camera(tmp_path, rig_json):
