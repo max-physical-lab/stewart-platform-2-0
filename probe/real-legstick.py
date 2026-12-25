@@ -21,7 +21,7 @@ HUB = sys.argv[2] if len(sys.argv) > 2 else "real"
 HALF = 0.225  # crank deg: half an electrical turn of the motor (3.6 deg of 1.8-deg stepper) behind the 16:1 gear
 STROKE = 2.67  # mm: 1.0 deg of crank at home (0.375 deg/mm), FW_PROVE_DEG
 REST = 0.15  # mm: the height of each release moves on by this, 8 of them = one electrical turn, so the rotors are let go at 8 different places
-T_WANT = 0.75  # s a stroke takes: half of FW_PROVE_T, about 2.5 deg/s of crank at its fastest (the legs that stuck did so below 4)
+T_WANT = 0.9  # s a stroke takes: 2.1 deg/s of crank at its fastest, as in the board's stroke of FW_PROVE_T (the legs that stuck did so below 4)
 STICK = 0.30  # crank deg behind its target, FW_PROVE_LAG: a sound leg starts within 0.17 (measured 12-20), the bad ones stood at 0.6 to 11
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recordings", f"legstick-{re.sub(r"[^a-z0-9]+", "-", HUB)}-{time.strftime('%m%d-%H%M%S')}.jsonl")
 
