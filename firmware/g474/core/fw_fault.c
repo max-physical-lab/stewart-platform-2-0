@@ -22,7 +22,7 @@ void fw_boot_finished(fw_t *f) {
     f->state = FW_FAULT;
     f->has_fault = false;
     fw_say(f, m);
-    f->trip_only = false;
+    f->trip_only = true; /* mutant */
 }
 
 /* into fault (`trip`: a stall trip, which clear can undo); during a fault or clearing the cause is added. The legs in `defer` are not held here: a follow fault
