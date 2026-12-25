@@ -81,3 +81,4 @@ c3a-py2 cmd cut-3a c3a-py2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; pr
 spc-old cmd cloud/silent-pc-probe spc-old sh tools/probe_loop.sh 0
 spc-wait cmd cloud/silent-pc-probe spc-wait sh tools/probe_loop.sh 1
 arm-oneproc-2 cmd cloud/runner arm-oneproc-2 rm -rf /tmp/arm-oneproc-2; git clone -q https://github.com/max-physical-lab/pan-tilt-gimbal /tmp/arm-oneproc-2 && cd /tmp/arm-oneproc-2 && git checkout -q 12ba2c84dae6e36035293e329baefde76be4671a && uv sync -q --python 3.13 && { uv run ruff check . ; uv run pytest -q; }
+heldnew-two cmd cloud/heldnew-two heldnew-two sh review-scripts/heldrev/two.sh $OUT
