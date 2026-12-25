@@ -2,14 +2,14 @@
 one JSON line per frame. Lines are newline-separated JSON; the socket is 0600 (run/camd.sock under the state dir).
 
     -> {"op":"subscribe","head":"ball","spec":{DetectorSpec fields},"f":…,"center":[cx,cy],"stamp_lag":s,"queue":16}
-    <- {"op":"ok","info":{…the camera},"clock":"monotonic"}   or {"op":"error","why":…} (recording: the ball head is refused)
+    <- {"op":"ok","info":{…the camera},"clock":"monotonic"}   or {"op":"error","why":…} (a recording has the camera, or it is gone)
     <- {"k","t","ready","px":[u,v]|null,"d_px","conf","mode","lum","det_ms","drop_q","drop_drv","drop_tap"} per frame; {"op":"hb","mono"} every 0.2 s
     -> {"op":"spot","px":[u,v],"d"} an outline the host proved the room's (vision/still.py): left out from then on
 
 The drop counts are cumulative: `drop_drv` the gaps this subscriber saw in the frames' stamps, `drop_tap` those of them camd had and the detector
 was too busy to take (the rest never left the camera or camd's grab), `drop_q` detected frames the socket was too slow for.
 
-Closing the socket unsubscribes. The first subscriber switches camd to the ball profile; the last one leaving switches it back.
+Closing the socket unsubscribes. The camera is on the ball profile while anyone is subscribed (Camd.hold_ball).
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, cast
 from core import durable, paths
 
 from . import camd_seconds
-from .camd import Busy, Camd
+from .camd import Busy, Camd, Unavailable
 from .detect import Detector, DetectorSpec
 from .lines import send
 from .sensor import VisionSensor
@@ -42,8 +42,6 @@ QUEUE = 16  # frames a subscriber may fall behind before the oldest is dropped (
 class UdsServer:
     def __init__(self, camd: Camd, path: str):
         self.camd, self.path = camd, path
-        self.lock = threading.Lock()  # guards the subscriber count and the profile it drives
-        self.subs = 0
 
     def serve(self) -> None:
         srv, new = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM), self.path + ".new"
@@ -66,17 +64,10 @@ class UdsServer:
                 return send(conn, {"op": "error", "why": "not JSON"})
             if req.get("op") != "subscribe" or req.get("head") != "ball":
                 return send(conn, {"op": "error", "why": "subscribe to head ball"})
-            with self.camd.lock:
-                recording = self.camd.rec is not None
-            if recording:
-                return send(conn, {"op": "error", "why": "recording"})
-            with self.lock:
-                if self.subs == 0:
-                    try:
-                        self.camd.set_profile("ball")
-                    except Busy:
-                        return send(conn, {"op": "error", "why": "recording"})
-                self.subs += 1
+            try:
+                self.camd.hold_ball()
+            except (Busy, Unavailable) as e:
+                return send(conn, {"op": "error", "why": str(e)})
             tap = self.camd.tap()
             sensor = None
             try:
@@ -93,13 +84,7 @@ class UdsServer:
                 if sensor is not None:
                     sensor.stop()
                 self.camd.untap(tap)
-                with self.lock:
-                    self.subs -= 1
-                    if self.subs == 0:
-                        try:
-                            self.camd.set_profile("board")
-                        except Busy:
-                            pass  # a recording started meanwhile: it keeps the ball profile (the next subscriber sees it)
+                self.camd.release_ball()
 
     @staticmethod
     def _sensor(req: dict, tap) -> VisionSensor:

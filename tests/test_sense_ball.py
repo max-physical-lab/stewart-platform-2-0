@@ -237,8 +237,8 @@ def test_a_look_whose_camera_stops_before_its_frame_says_why(monkeypatch):
 
 def test_camd_control_goes_through_the_hub_and_refuses_under_a_recording_or_reader(monkeypatch):
     """#1212: `camd record|stop|profile` is the hub's (host/served/realcmd.py camd_verb, over
-    camdctl.camd_control): refused while a hub recording holds the camera, and a profile switch
-    refused while camd records or a reader is subscribed (never landed under a live view)."""
+    camdctl.camd_control): a record is refused while a hub recording holds the camera, and what camd
+    itself refuses (it records, or a reader has the ball stream) is said in camd's words."""
 
     live = live_stub(recs=SimpleNamespace(recording=SimpleNamespace(name="r1"), session_rec=None))
     with pytest.raises(ValueError, match="recording r1 holds the camera"):
@@ -253,12 +253,9 @@ def test_camd_control_goes_through_the_hub_and_refuses_under_a_recording_or_read
         "ok": True,
         "echo": ("record", {"name": "x", "mode": "plate", "seconds": None}),
     }
-    monkeypatch.setattr(camproxy, "health", lambda: {"subscribers": 1})
-    with pytest.raises(ValueError, match="reader is subscribed"):
-        realcmd.camd_verb(live, None, {"action": "profile", "name": "ball"})
-    monkeypatch.setattr(camproxy, "health", lambda: {"recording": {"name": "c1"}})
-    with pytest.raises(ValueError, match="camd is recording"):
-        realcmd.camd_verb(live, None, {"action": "profile", "name": "ball"})
+    monkeypatch.setattr(camdctl, "camd_control", lambda action, **kw: {"ok": False, "msg": "HTTP 409: a reader has it"})
+    with pytest.raises(ValueError, match="camd profile: HTTP 409: a reader has it"):
+        realcmd.camd_verb(live, None, {"action": "profile", "name": "board"})
 
 
 def _snap_of(picture, monkeypatch):

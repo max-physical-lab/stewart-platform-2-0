@@ -196,7 +196,7 @@ def test_a_subscription_is_refused_while_recording(sock, tmp_path):
     d, path = sock
     assert d.record("rec", "plate", 60)["ok"]
     s, rd = subscribe(path)
-    assert json.loads(rd.readline()) == {"op": "error", "why": "recording"}
+    assert json.loads(rd.readline()) == {"op": "error", "why": "recording: stop it first"}
     s.close()
     d.stop()
 
