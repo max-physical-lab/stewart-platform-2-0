@@ -65,6 +65,7 @@ from scipy.linalg import solve_continuous_are
 
 from control.ctlkernel import tilt_pose
 from control.feasible import crank_limits
+from control.kfkernel import OFF_MM
 from control.pointplan import PointPlan, onward, plan, throw
 from control.reference import Path, check
 from core.angle import DEG
@@ -158,6 +159,19 @@ def _clip(v: NDArray[np.float64], cap: float) -> NDArray[np.float64]:
 def _between(x: float, none: float, all_: float) -> float:
     """0 up to `none`, 1 from `all_` on, linear between."""
     return min(max((x - none) / (all_ - none), 0.0), 1.0)
+
+
+def _goes(at: tuple[NDArray[np.float64], ...], pos: NDArray[np.float64]) -> float:
+    """The share of its own speed that a way goes at while the ball at `pos` is behind its point `at` (r, ṙ, r̈)."""
+    r, v, _ = at
+    speed = math.hypot(v[0], v[1])
+    return 1.0 - _between(float((r - pos) @ v) / speed, *BEHIND_MM) if speed > 1.0 else 1.0
+
+
+def _kept_up(at: tuple[NDArray[np.float64], ...], pos: NDArray[np.float64]) -> tuple[NDArray[np.float64], ...]:
+    """A way's point `at` as fast as the ball at `pos` keeps up with it."""
+    goes = _goes(at, pos)
+    return at[0], goes * at[1], goes * goes * at[2]
 
 
 class Balancer:
@@ -291,7 +305,7 @@ class Balancer:
             on = None
         # (the same target told again: the way to it goes on, unless it is a throw's, which would not stop there)
         if on is None or on.thrown or on.target is None or not np.array_equal(on.target, self.r):
-            on = on and onward(on, tau, self.r, a_max, j_max, self.spec.plan_v)
+            on = on and onward(_kept_up(on.at(tau), est["pos"]), self.r, a_max, j_max, self.spec.plan_v)
             self.way = on or plan(est["pos"], est["vel"], self.r, a_max, j_max, self.spec.plan_v)
             self.way_t0, self.walked = t, None
 
@@ -303,9 +317,7 @@ class Balancer:
             return self.r, none, none, none, none
         goes = 1.0
         if not way.thrown and not isinstance(way, Path):
-            r, rd, _ = way.at(t - self.way_t0)
-            if (speed := math.hypot(rd[0], rd[1])) > 1.0:
-                goes = 1.0 - _between(float((r - est["pos"]) @ rd) / speed, *BEHIND_MM)
+            goes = _goes(way.at(t - self.way_t0), est["pos"])
             self.way_t0 += dt * (1.0 - goes)
         tau = t - self.way_t0
         r, rd, _ = way.at(tau)
@@ -324,7 +336,9 @@ class Balancer:
         return speed < STOP_V and math.hypot(e[0], e[1]) <= STOP_MM
 
     def _past(self, a: float, late: float) -> float:
-        """mm a ball rolls that comes loose under a net pull a, which the plate begins to take back `late` s after, at its rate bound."""
+        """mm a ball rolls that comes loose under a net pull a: the camera sees that it has once it is OFF_MM off its place, and `late` s after that the plate
+        begins to take the pull back, at its rate bound."""
+        late += math.sqrt(2 * OFF_MM / a)
         w, v = self.w_cap, a * late
         s = (a + math.sqrt(a * a + 2 * w * v)) / w  # s more, until it stands
         return v * late / 2 + (v + (a / 2 - w * s / 6) * s) * s

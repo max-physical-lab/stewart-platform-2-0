@@ -234,7 +234,7 @@ def test_at_every_angle_a_way_onward_has_the_whole_bounds_and_no_more() -> None:
     for deg in range(0, 360, 5):
         target = 90.0 * np.array([math.cos(math.radians(deg)), math.sin(math.radians(deg))])
         way, straight = (
-            onward(at_rest, 0.0, target, A_MAX, J_MAX, V_MAX),
+            onward(at_rest.at(0.0), target, A_MAX, J_MAX, V_MAX),
             plan((0, 0), (0, 0), target, A_MAX, J_MAX, V_MAX),
         )
         assert way is not None and straight is not None
