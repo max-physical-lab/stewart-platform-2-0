@@ -19,7 +19,7 @@ from host.rtclient.machine import RtMachine
 
 
 class MachineStub(RtMachine):
-    link: Any = None  # no device (ServedMachine.link)
+    link: Any = None  # no device (RtMachine.link)
     msg: Any = None  # no STATUS message kept
     lost: Any = None
     client: Any = None  # no daemon client
@@ -43,9 +43,6 @@ class MachineStub(RtMachine):
 
     def status(self) -> Status:
         return Status(np.zeros(6), np.zeros(6), state="off")
-
-    def holds(self, cfg: int) -> bool:
-        return False
 
     def health(self) -> list:
         return []

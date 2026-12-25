@@ -33,8 +33,8 @@ from .cmdage import CommandAge
 from .loopstats import LoopStats
 from .realsensor import poll_sensor
 
-KEEP, SYNC_HZ, POSE_TTL_S = 8192, 200.0, 0.05
-Counters = tuple[int, int, int | None, dict[str, int]]  # RtRunner.mark: ticks, overruns, skipped, late by
+SYNC_HZ, POSE_TTL_S = 200.0, 0.05
+Counters = tuple[int, int]  # RtRunner.mark: ticks, overruns
 CAL_ZERO = "set_cal_zero"  # the daemon's command that takes the crank zeros it drives by (`_sync_cal_if_changed`)
 
 
@@ -80,12 +80,11 @@ class RtRunner:
         self.doubt: Callable[[str, bool], None] = lambda why, rotation: (
             None
         )  # the rising edge of a daemon guard trip (#1282): the keeper doubts the pose
-        self.lock, self._rec_lock, self.period = threading.RLock(), threading.Lock(), LoopStats(self.rate)
-        self.stalls, self.late, self.idle = self.period, np.zeros(KEEP), False
+        self.lock, self._rec_lock, self.period = threading.RLock(), threading.Lock(), LoopStats()
+        self.stalls = self.period
         self.ticks = self.overruns = self.trips = self.trips_held = 0
         # the daemon's ticks as its tape brought them (each sample, timed or not): what mark/since count (#1528)
         self.tape_ticks = 0
-        self.late_by: dict[str, int] = {"lock": 0, "work": 0, "wake": 0}
         self._stop = threading.Event()
         self._applied_ticks = -1
         self._traj_id = 0
@@ -167,8 +166,6 @@ class RtRunner:
         self.trips = snap.trips
         self._pending_snap = snap
         self.period.update(snap)
-        if snap.ticks > 0:
-            self.late[snap.ticks % KEEP] = snap.jitter_max_ms * 1e-3
         self.tripped = (
             (self.machine.last_trip or "sp2-daemon guard trip")
             if snap.tripped
@@ -539,23 +536,17 @@ class RtRunner:
             return self._counters()
 
     def _counters(self) -> Counters:
-        # skipped is None, not 0: the daemon's telemetry carries no such count (protocol.py Telemetry: ticks, overruns, trips) and its
-        # rt_loop rebases its grid after a late wake, counting each wake a period late as an overrun, so no never-run tick exists here.
-        return self.tape_ticks + self.machine.tape_dropped, self.overruns, None, dict(self.late_by)
+        # (the daemon's rt_loop rebases its grid after a late wake and counts each wake a period late as an overrun: no tick is never run)
+        return self.tape_ticks + self.machine.tape_dropped, self.overruns
 
     def since(self, m: Counters, to: Counters | None = None) -> dict[str, Any]:
-        """The ticks, overruns, skipped and late-by counts since `m` (mark()), up to `to` (None: now). `skipped` is None: the daemon sends no such count (see
-        `_counters`). `mean_ms` and `max_ms` are NOT the span's: they are the daemon's jitter over its last 512 ticks as of the last
-        telemetry received, `mean_ms` its p50 (the key name is kept: tape meta readers use it), `max_ms` its max; both None when the
-        span had no tick."""
+        """The ticks and overruns since `m` (mark()), up to `to` (None: now). `mean_ms` and `max_ms` are NOT the span's: they are the
+        daemon's jitter over its last 512 ticks as of the last telemetry received, `mean_ms` its p50 (the key name is kept: tape meta
+        readers use it), `max_ms` its max; both None when the span had no tick."""
         now = self.mark() if to is None else to
         dt, ov = now[0] - m[0], now[1] - m[1]
-        sk = None if now[2] is None or m[2] is None else now[2] - m[2]
-        lb, (mm, mx) = (
-            {k: n - m[3][k] for k, n in now[3].items()},
-            (self.period.p50_ms, self.period.max_ms) if dt else (None, None),
-        )
-        return {"ticks": dt, "overruns": ov, "skipped": sk, "late_by": lb, "mean_ms": mm, "max_ms": mx}
+        mm, mx = (self.period.p50_ms, self.period.max_ms) if dt else (None, None)
+        return {"ticks": dt, "overruns": ov, "mean_ms": mm, "max_ms": mx}
 
     def jitter(self) -> dict[str, Any]:
         if self.ticks == 0:
@@ -567,5 +558,4 @@ class RtRunner:
             "p99_ms": p.p99_ms,
             "max_ms": p.max_ms,
             "overruns": self.overruns,
-            "skipped": None,  # (not measured: the daemon sends no skipped count, `_counters`)
         }

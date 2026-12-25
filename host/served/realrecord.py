@@ -316,7 +316,7 @@ class ServedRecording:
             if runner is not None and self._end is None:
                 runner.set_recording(None, None)
         if runner is not None and self._mark is not None and "loop" not in self.meta:
-            # the loop over this run: lateness (ms), overruns, skipped, ticks, and the computer's load as it ended (host/safety/ladder.py loop_health);
+            # the loop over this run: lateness (ms), overruns, ticks, and the computer's load as it ended (host/safety/ladder.py loop_health);
             # its ticks are the ones between the tap's two switches, the span its tape covers (#1528)
             self.meta["loop"] = {**runner.since(self._mark, self._end), "load1": round(os.getloadavg()[0], 2)}
 
