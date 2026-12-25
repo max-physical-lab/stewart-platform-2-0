@@ -4,6 +4,7 @@ emulator's pty is opened."""
 
 import asyncio
 import json
+import os
 import signal
 import socket
 import subprocess
@@ -13,6 +14,7 @@ from pathlib import Path
 import pytest
 from aiohttp import ClientConnectorError, ClientSession, WSMsgType
 
+from core import stateformat
 from tests.emufix import SCALE
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,10 +48,18 @@ async def _built(port: int, proc) -> None:
     raise AssertionError("the server never listened")
 
 
-@pytest.mark.parametrize("sig", [signal.SIGHUP, signal.SIGTERM])
-def test_a_signal_closes_the_link_and_the_server_exits(sig, tmp_path):
-    """The exit is the signal's status (128 + its number, docs/entrypoints.md) and the log names the signal (event signal_received)."""
+@pytest.mark.parametrize(
+    ("sig", "held", "left"),
+    [(signal.SIGHUP, None, stateformat.FORMAT), (signal.SIGTERM, stateformat.FORMAT + 1, stateformat.FORMAT + 1)],
+)
+def test_a_signal_closes_the_link_and_the_server_exits(sig, held, left, tmp_path):
+    """The exit is the signal's status (128 + its number, docs/entrypoints.md) and the log names the signal (event signal_received). While it
+    served, its state folder had its format's number (core/stateformat.py): its own on a new folder, a newer version's never lowered."""
     log, port, err = tmp_path / "link.jsonl", _port(), tmp_path / "server.err"
+    number = tmp_path / "state" / stateformat.NAME
+    if held is not None:
+        number.parent.mkdir()
+        number.write_text(f"{held}\n")
     with err.open("w") as errf:
         proc = subprocess.Popen(
             [
@@ -65,11 +75,13 @@ def test_a_signal_closes_the_link_and_the_server_exits(sig, tmp_path):
                 str(log),
             ],
             cwd=ROOT,
+            env={**os.environ, "SP2_STATE_DIR": str(number.parent)},
             stdout=subprocess.DEVNULL,
             stderr=errf,
         )
         try:
             asyncio.run(_built(port, proc))
+            assert int(number.read_text()) == left
             proc.send_signal(sig)
             proc.wait(timeout=60)
         finally:

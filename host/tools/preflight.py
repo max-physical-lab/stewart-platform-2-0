@@ -6,7 +6,8 @@ hwc/ops/preflight.py. This module composes them with Stewart's, in this order: t
 (core/rig.py) and SP2_RIG names one (host/session/machsel.py rig_kind); the camera spec is one the machine can have (host/served/realsensor.py
 check_spec, the run path's own check); no asset is stale (source/assetsfresh.py refusals: the one freshness judgement); real only, the calibration
 passes the start gate with the same rig the hub gates with (host/session/machsel.py `gate`, at host/paths.calibration_path()); the state dir is
-writable; the endpoint table parses. It never opens a serial port and never builds a session: a real check is safe while another process owns the G474."""
+writable and its files are of a format this version reads (core/stateformat.py); the endpoint table parses. It never opens a serial port and
+never builds a session: a real check is safe while another process owns the G474."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ import sys
 
 from hwc.ops import preflight
 
-from core import paths
+from core import paths, stateformat
 from core.rig import rig_of
 from host.rtclient import env as rtenv
 from host.rules import robotjson
@@ -79,6 +80,16 @@ def _machine(spec, camera: str):
     return stewart
 
 
+def state_format(facts: dict) -> list[str]:
+    facts["state_format"] = found = stateformat.found()
+    if found <= stateformat.FORMAT:
+        return []
+    return [
+        f"the state dir {paths.state_dir()} is of format {found}, written by a newer version; this one reads up to {stateformat.FORMAT} "
+        f"and would read it wrong: deploy a version of format {found}"
+    ]
+
+
 def check(spec, camera: str = "none") -> dict:
     """{"ok", "problems": [str], "facts": {...}}: ok when there is no problem."""
     return preflight.run(
@@ -86,6 +97,7 @@ def check(spec, camera: str = "none") -> dict:
             preflight.imports("host.served.reallive"),
             _machine(spec, camera),
             preflight.writable(paths.state_dir),
+            state_format,
             preflight.table(paths.endpoints, "deploy/ops.json"),
         ],
         {"machine": str(spec), "state_dir": str(paths.state_dir())},

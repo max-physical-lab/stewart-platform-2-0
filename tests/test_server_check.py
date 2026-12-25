@@ -11,7 +11,7 @@ from host.link import calgeom
 from host.session import machsel
 from host.tools import preflight
 from tests import built, rtstub
-from core import paths
+from core import paths, stateformat
 from source import assetsfresh, provenance
 
 FLAT_CALIBRATION = {
@@ -110,6 +110,20 @@ def test_check_reports_an_unwritable_state_dir(monkeypatch, tmp_path):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "file" / "state"))
     r = preflight.check(machsel.parse("emu"))
     assert not r["ok"] and any("not writable" in p for p in r["problems"])
+
+
+def test_check_refuses_a_state_folder_of_a_newer_format(state):
+    """The version a deploy is about to start judges the folder it will serve: files of its own format or an older one pass (no number: from
+    before there was one), a newer one's are refused and left alone."""
+    number = state / stateformat.NAME
+    for held in (None, stateformat.FORMAT - 1, stateformat.FORMAT):
+        if held is not None:
+            number.write_text(f"{held}\n")
+        assert preflight.check(machsel.parse("emu"))["ok"], held
+    number.write_text(f"{stateformat.FORMAT + 1}\n")
+    r = preflight.check(machsel.parse("emu"))
+    assert not r["ok"] and len(r["problems"]) == 1 and f"of format {stateformat.FORMAT + 1}" in r["problems"][0]
+    assert number.read_text() == f"{stateformat.FORMAT + 1}\n"
 
 
 def test_cli_exit_status(state):
