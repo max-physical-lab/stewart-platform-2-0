@@ -99,7 +99,6 @@
     "tools/regen.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/dailyreport.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "tools/debtreport.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
-    "tools/regression_test_check.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/step_trailer_check.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/test_weaken_check.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/score_tapes.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},

@@ -119,8 +119,12 @@
 - **動工前**：先做唯讀影響地圖（誰呼叫、誰寫），再出最小 diff 計畫；不順手改無關檔。閘：process（無檢查：影響地圖是判斷，不可機械化）。
 - **Chesterton 柵欄**：刪奇怪或舊的程式前，讀 `git log`／`blame` 與所有呼叫者；意圖不明就標「unknown」並問 Agent0，不猜。閘：process（無檢查：意圖要讀歷史與呼叫者才知道）。
 - **重構與行為變更分 commit**：重構 commit 不改任何測試斷言；重構中發現的 bug 另開 issue 與 commit。閘：`tools/test_weaken_check.py`（主旨為 `refactor…` 或 trailer `Refactor: true` 的 commit，若改到任何斷言、skip 或測試定義即失敗，無論有無 trailer）。
-- **爆炸半徑**：本地死碼、單模組去重、新測試、過期文件修正可直接做；公開 API／CLI／動詞契約、資料或設定 schema、增刪依賴、跨模組重組，先給 Agent0 一段計畫再 land。REAL 安全與不可逆步驟仍依 §5。閘：process（無檢查：從 diff 分不出是否改了公開契約）。
-- **測試不得為綠而改**：不刪、不弱化斷言。閘：`tools/test_weaken_check.py`（commit 移除或改寫斷言、新增 skip（`pytest.mark.skip`／`skipif`／`xfail`、`pytest.skip(`、`#[ignore]`、`it.skip`、`test.skip`）、或淨減測試定義，需 trailer：整個移除或 skip 用 `Test-removed: <feature gone | covered by <path>::<test>>`（`covered by` 的路徑必須存在於該 commit）；改寫斷言用 `Test-changed: <why> (Fixes #N | Refs #N)`；純搬移與改名不需要）。範圍 `tests/`、`rtcore/**/tests/`、`rtcore/**/src/`（僅含 `#[cfg(test)]` 的檔）、`firmware/*/test/ut_*`，清單在工具的 `SCOPE`。**已知限制**：語意上放寬一條未改的行（例如容差常數）檢查不到，這是 process（無檢查：需要理解數值意義）。
+- **爆炸半徑**：本地死碼、單模組去重、過期文件修正可直接做；公開 API／CLI／動詞契約、資料或設定 schema、增刪依賴、跨模組重組，先給 Agent0 一段計畫再 land。REAL 安全與不可逆步驟仍依 §5。閘：process（無檢查：從 diff 分不出是否改了公開契約）。
+- **測試求做得好，不求多**（使用者 2026-12-25；閘：process，無檢查）：
+  1. 一個測試留下的條件：機器做錯事時它會紅，而且是從外面問的（指令、線上訊息、韌體、別人會讀的檔）或從規則的數字問的，也沒有別的測試為同一個錯變紅。
+  2. 修 bug 先問哪個現有測試本該抓到它，改那一個。沒有任何測試管的那一類錯才加新測試；許多情況寫成一張表，不寫成許多測試。
+  3. 每週整理修補最多的那一組，以它抓得到的錯（種進產品裡的）評斷，抓到的不得變少。
+- **刪或改斷言要寫理由**：移除或新增 skip 用 `Test-removed: <feature gone | covered by <path>::<test>>`，改寫用 `Test-changed: <why> (Fixes #N | Refs #N)`，純搬移不需要。閘：`tools/test_weaken_check.py`（範圍與判法在檔頭；放寬未改那行的容差查不到）。
 - **預設關閉的選項旗標是債**：實驗結束時只留一個實作（預設開並移除旗標，或刪程式）。閘：process（無檢查：「實驗已結束」是判斷；旗標本身可 grep，之後再考慮）。
 - **工具輸出**：成功時安靜；失敗時明確並附修復指令。閘：process（無檢查：輸出格式沒有測試；各工具自己守）。
 - **回報格式**：結尾附前後驗證指令與其輸出、改動摘要、殘餘風險。閘：process（無檢查：回報是散文）。

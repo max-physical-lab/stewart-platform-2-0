@@ -1,5 +1,5 @@
 # The merge gate's static half (#159): tools/lint.sh (ruff, tsc, baseline, import layers, depcruise, knip, basedpyright, and
-# the regression-test (#156) and STEP-trailer range checks over $base..HEAD) runs on a GitHub-hosted runner on the merge
+# the STEP-trailer range check over $base..HEAD) runs on a GitHub-hosted runner on the merge
 # queue's speculative commits (merge_group), so nothing relies on someone running `npm run lint` by hand. Static only: no
 # simulator is imported, so it does not need felix. No push trigger: main advances only through the merge queue, whose
 # merge_group run already judged the tree that lands (the job name `lint` is the required check).
@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
         with:
-          fetch-depth: 0  # lint.sh's changed-file scope diffs from BASE; the regression check reads the queued range
+          fetch-depth: 0  # lint.sh's changed-file scope diffs from BASE; the range checks read the queued commits
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
@@ -53,7 +53,7 @@ jobs:
       - name: Lint (npm run lint)
         env:
           # the changed-file scope: base_sha..head, the queued commits rebased onto it (new shas, same messages and
-          # trees: the regression, STEP-trailer and test-weaken range checks judge exactly those commits, nothing more)
+          # trees: the STEP-trailer and test-weaken range checks judge exactly those commits, nothing more)
           BASE: ${{ github.event.merge_group.base_sha }}
           SP2_LINT_KEEP_GOING: "1"  # no queue to wait in: every tier runs, the run lists every failure (tools/lint.sh)
           SP2_LINT_AT_ONCE: "1"  # and all at once: the runner has four cores and 16 GB for this alone
