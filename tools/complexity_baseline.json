@@ -32,7 +32,7 @@
   "stmts": 65
  },
  "host/contract/verbs.py::hello_verbs": {
-  "cc": 20,
+  "cc": 19,
   "stmts": 0
  },
  "host/contract/verbs.py::refusal": {
@@ -80,7 +80,7 @@
   "stmts": 58
  },
  "host/session/modegate.py::missing": {
-  "cc": 27,
+  "cc": 26,
   "stmts": 0
  },
  "host/shadow/engine.py::Shadow.feed": {
@@ -236,7 +236,7 @@
   "stmts": 0
  },
  "tests/test_bank.py::_run": {
-  "cc": 19,
+  "cc": 16,
   "stmts": 0
  },
  "tests/test_contacts.py::test_the_gimbal_turns_on_its_own_joints": {
@@ -268,8 +268,8 @@
   "stmts": 0
  },
  "tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash": {
-  "cc": 25,
-  "stmts": 61
+  "cc": 24,
+  "stmts": 59
  },
  "tests/test_repo_rules.py::test_no_new_mixin_classes": {
   "cc": 18,
@@ -299,21 +299,9 @@
   "cc": 19,
   "stmts": 0
  },
- "tools/jobrec.py::resume": {
-  "cc": 21,
-  "stmts": 0
- },
- "tools/stages.py::main": {
-  "cc": 16,
-  "stmts": 0
- },
  "tools/stages.py::run_stage": {
   "cc": 21,
   "stmts": 66
- },
- "tools/stages.py::run_stages": {
-  "cc": 17,
-  "stmts": 0
  },
  "twin/bearings.py::install": {
   "cc": 29,
