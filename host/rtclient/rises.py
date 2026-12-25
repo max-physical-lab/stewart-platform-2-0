@@ -33,7 +33,7 @@ class Rises:
         - `rt_stream_expired` (#1876): no pose target came within the last one's TTL, so the daemon braked the plate and held it there; with the
           age the plate's command had reached and the link time of the frame.
         And `firmware` (#1893) when the board's id is first heard or is another than the last (`was`): the image this log is of, which
-        bench/catalog.py and host/analysis/followfault.py read."""
+        bench/catalog.py and host/analysis/followscan.py read."""
         if snap.fw and snap.fw != self._fw:
             log.add("firmware", fw=snap.fw, was=self._fw)
             self._fw = snap.fw
