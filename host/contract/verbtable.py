@@ -268,7 +268,7 @@ _ROWS: tuple[Verb, ...] = (
             "The host takes the plate home first, by a certified way, and ends at the routine's last pose. "
             "A Stop on the way home ends the run. "
             "Every run is recorded under `--record ID` or a stamped name. Give that recording name to `runs get`. "
-            f"Tracking numbers are valid only if no more than {BALANCE_OVERRUN_PCT:g} % of host ticks are late or skipped "
+            f"Tracking numbers are valid only if no more than {BALANCE_OVERRUN_PCT:g} % of host ticks are late "
             f"(emulator {EMU_LATE_PCT:g} %). The run's checks and `ok` are judged independently. "
             "If the computer was overloaded, repeat the run under another name for usable tracking numbers. "
             "A new run is refused while one is under way."

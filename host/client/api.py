@@ -100,7 +100,7 @@ class Client:
         )  # (t, pose, setpoint, readAge ms) of the frames that came: what a motion is scored on
         self.ticks: deque = deque(
             maxlen=TRACE
-        )  # (t, overruns, skipped) of the host's tick as each frame said (what a short move's `why` differences)
+        )  # (t, overruns) of the host's tick as each frame said (what a short move's `why` differences)
         self._session: Any = None  # the aiohttp session, opened by connect
         self._ws: Any = None  # the websocket, opened by connect
         self._seq = 0
@@ -172,9 +172,7 @@ class Client:
         if (h := m.get("host")) and h.get("pose") is not None and h.get("setpoint") is not None:
             self.trace.append((m["t"], h["pose"], h["setpoint"], h.get("readAge")))
         if (tick := (m.get("host") or {}).get("tick")) and "overruns" in tick:
-            self.ticks.append(
-                (m["t"], tick["overruns"], tick.get("skipped"))
-            )  # (skipped None where the hub's tick block carries none: not measured, never a default 0)
+            self.ticks.append((m["t"], tick["overruns"]))
 
     def hear(self, m: dict) -> None:
         with self._cv:
