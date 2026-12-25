@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+H1 tennis 120 at 19 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.0, 0.0, 0.0, 0.0] | ended done late% 0.121 late False lean 7.65 tiltv [23.8, 59.6, 64.4] limits None err None
+H3 tennis 120 at 105 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.5, 0.567, 0.683, 0.442] | ended done late% 0.211 late True lean 9.1 tiltv [30.6, 62.9, 65.7] limits None err None
+H4 tennis 120 at 192 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.692, 0.667, 0.617, 0.733] | ended done late% 0.097 late False lean 15.36 tiltv [31.8, 63.8, 66.5] limits None err None
+H1 tennis 121 at 18 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.0, 0.0, 0.0, 0.0] | ended done late% 0.247 late True lean 9.25 tiltv [27.8, 62.7, 65.1] limits None err None
+H3 tennis 121 at 104 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.466, 0.642, 0.675, 0.675] | ended done late% 0.148 late False lean 10.18 tiltv [30.7, 62.4, 65.8] limits None err None
+H4 tennis 121 at 194 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.658, 0.775, 0.717, 0.683] | ended done late% 0.127 late False lean 13.42 tiltv [33.7, 63.4, 66.3] limits None err None
+H1 tennis 122 at 19 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.0, 0.0, 0.0, 0.0] | ended done late% 0.193 late False lean 11.81 tiltv [27.8, 62.6, 66.5] limits None err None
+H3 tennis 122 at 111 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.8, 0.658, 0.683, 0.633] | ended done late% 0.262 late True lean 11.52 tiltv [26.5, 61.6, 65.9] limits None err None
+H4 tennis 122 at 191 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.7, 0.733, 0.725, 0.583] | ended done late% 0.091 late False lean 13.29 tiltv [30.0, 63.9, 67.3] limits None err None
+-- plate and ball (npz): start tilt, end tilt, most; ball first seen at mm, its speed, farthest, last
+today-H1-tennis-120 start 0.00 end 1.23 most 7.7 | first 59.4 mm 0 mm/s far 66 last 6.0 n 2883
+today-H1-tennis-121 start 0.00 end 1.80 most 9.3 | first 59.2 mm 1 mm/s far 70 last 1.8 n 2883
+today-H1-tennis-122 start 0.00 end 1.52 most 11.8 | first 63.8 mm 6 mm/s far 68 last 7.4 n 2882
+today-H3-tennis-120 start 1.23 end 0.49 most 9.1 | first 90.1 mm 0 mm/s far 95 last 7.7 n 2883
+today-H3-tennis-121 start 1.80 end 1.66 most 10.2 | first 90.0 mm 1 mm/s far 101 last 3.6 n 2882
+today-H3-tennis-122 start 1.52 end 1.58 most 11.5 | first 89.3 mm 2 mm/s far 96 last 4.5 n 2881
+today-H4-tennis-120 start 0.49 end 1.32 most 15.4 | first 90.1 mm 0 mm/s far 97 last 9.7 n 2882
+today-H4-tennis-121 start 1.66 end 1.71 most 13.4 | first 89.9 mm 0 mm/s far 92 last 3.4 n 2882
+today-H4-tennis-122 start 1.59 end 2.07 most 13.3 | first 90.7 mm 1 mm/s far 102 last 6.2 n 2882
