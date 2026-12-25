@@ -22,6 +22,11 @@ bfr-1 cmd bfr-probe bfr-1 sh bfr/line.sh $OUT open shiny dark tennis
 bfr-2 cmd bfr-probe bfr-2 sh bfr/line.sh $OUT motion hand rail leg
 bfr-3 cmd bfr-probe bfr-3 sh bfr/line.sh $OUT edge glare prints ring
 bfr-4 cmd bfr-probe bfr-4 sh -c "sh bfr/mutants.sh $OUT & sh bfr/line.sh $OUT mosaic empty; wait"
+heldrev-jt cmd cloud/heldhand heldrev-jt sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth tennis --seeds 0-7 -j 4 > $OUT/l.jsonl 2> $OUT/err"
+heldrev-jr cmd cloud/heldhand heldrev-jr sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth rand --seeds 0-9 -j 4 > $OUT/l.jsonl 2> $OUT/err"
+heldrev-jh cmd cloud/heldhand heldrev-jh sh review-scripts/heldrev/hands.sh $OUT few
+heldrev-ja cmd cloud/heldhand heldrev-ja sh review-scripts/heldrev/all.sh $OUT
+heldrev-jm cmd cloud/heldhand heldrev-jm uv run python review-scripts/heldrev/handmut.py $OUT
 heldrev-hc cmd cloud/heldhand heldrev-hc sh review-scripts/heldrev/hands.sh $OUT
 heldrev-ha cmd cloud/heldrev heldrev-ha sh review-scripts/heldrev/hands.sh $OUT
 heldrev-hm cmd cloud/heldrev-base heldrev-hm sh review-scripts/heldrev/hands.sh $OUT
