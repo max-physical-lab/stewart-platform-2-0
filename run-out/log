@@ -1,0 +1,110 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T00:15:06.747+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+   2 s  at home
+  44 s  shaking 1 of 2 done, recorded as legcheck-1225-001513-0
+  85 s  shaking 2 of 2 done, recorded as legcheck-1225-001513-1
+leg  spring  camera   verdict
+ 0    1.019    -      tight
+ 1    1.013    -      tight
+ 2    1.008    -      tight
+ 3    0.992    -      tight
+ 4    0.988    -      tight
+ 5    0.983    -      tight
+slide by the IMU: 0.01 deg of crank (bar 0.3), leg 3 would explain it best and leaves 0.00 deg of tilt; lines' sizes [0.87, 1.0, 0.89, 0.75, 0.78, 0.77]; gains [0.944, 0.938, 0.934, 0.927, 0.923, 0.918]
+PASS every leg is tight (without the camera), 87 s
+
+   0 s  at home
+  44 s  shaking 1 of 2 done, recorded as legcheck-1225-001641-0
+  86 s  shaking 2 of 2 done, recorded as legcheck-1225-001641-1
+leg  spring  camera   verdict
+ 0    1.012    -      tight
+ 1    1.011    -      tight
+ 2    1.004    -      tight
+ 3    0.996    -      LOOSE (slide)
+ 4    0.992    -      tight
+ 5    0.982    -      tight
+slide by the IMU: 0.36 deg of crank (bar 0.3), leg 3 would explain it best and leaves 0.01 deg of tilt; lines' sizes [0.62, 1.0, 0.46, 0.8, 0.4, 0.63]; gains [0.942, 0.941, 0.935, 0.931, 0.927, 0.918]
+  88 s  drives released
+FAIL leg 3 (drive 4) is loose: slide; a leg did not swing as asked: the spring reading is void (PRETENDED: a test of the script) (without the camera), 88 s
+
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F..
+=================================== FAILURES ===================================
+_____________ test_a_sound_machine_passes_and_a_loose_leg_is_named _____________
+
+    def test_a_sound_machine_passes_and_a_loose_leg_is_named():
+        async def go():
+            async with emu_server(booted=True, scale=1.0) as (c, hub, live):
+                url = str(c.server.make_url("")).rstrip("/")
+    
+                async def check(*more):
+                    p = await asyncio.create_subprocess_exec(
+                        sys.executable, "probe/real-legcheck.py", "--hub", url, "--secs", "20", "--no-camera", *more,
+                        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env={**os.environ, "PYTHONPATH": "."},
+                    )  # fmt: skip
+                    text = (await p.communicate())[0].decode()
+                    print(text, flush=True)
+                    return p.returncode, text.strip().splitlines()[-1], live.session.machine.status().state
+    
+                rc, last, state = await check()
+                assert rc == 0 and last.startswith("PASS") and state == "on", last
+                rc, last, state = await check("--pretend", "2,0.6,1.0")
+                assert rc == 1 and "leg 2 (drive 3) is loose: slide" in last and last.count("loose") == 1, last
+                assert state == "off"
+                rc, last, state = await check("--pretend", "3,0,1.12")
+                assert rc == 1 and "leg 3 (drive 4) is loose: spring" in last and last.count("loose") == 1, last
+    
+>       run(go(), 420)
+
+tests/test_probe_legcheck.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True, scale=1.0) as (c, hub, live):
+            url = str(c.server.make_url("")).rstrip("/")
+    
+            async def check(*more):
+                p = await asyncio.create_subprocess_exec(
+                    sys.executable, "probe/real-legcheck.py", "--hub", url, "--secs", "20", "--no-camera", *more,
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env={**os.environ, "PYTHONPATH": "."},
+                )  # fmt: skip
+                text = (await p.communicate())[0].decode()
+                print(text, flush=True)
+                return p.returncode, text.strip().splitlines()[-1], live.session.machine.status().state
+    
+            rc, last, state = await check()
+            assert rc == 0 and last.startswith("PASS") and state == "on", last
+            rc, last, state = await check("--pretend", "2,0.6,1.0")
+>           assert rc == 1 and "leg 2 (drive 3) is loose: slide" in last and last.count("loose") == 1, last
+E           AssertionError: FAIL leg 3 (drive 4) is loose: slide; a leg did not swing as asked: the spring reading is void (PRETENDED: a test of the script) (without the camera), 88 s
+E           assert (1 == 1 and 'leg 2 (drive 3) is loose: slide' in 'FAIL leg 3 (drive 4) is loose: slide; a leg did not swing as asked: the spring reading is void (PRETENDED: a test of the script) (without the camera), 88 s')
+
+tests/test_probe_legcheck.py:36: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+=========================== short test summary info ============================
+FAILED tests/test_probe_legcheck.py::test_a_sound_machine_passes_and_a_loose_leg_is_named
+1 failed, 2 passed in 193.01s (0:03:13)
