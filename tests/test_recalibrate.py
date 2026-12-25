@@ -534,7 +534,8 @@ def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, mo
             assert got["result"]["ok"], got
             assert not got["running"] and live.session.status().state == "on"
             pose = await asyncio.to_thread(live.session.host.measured)
-            assert cam.calls == 2
+            # (more: a computer that stood 0.3 s let the camera's word on the move run out, and the job looks again)
+            assert cam.calls >= 2
             assert np.linalg.norm(pose[:3] - home[:3]) < 1.0
 
     run(go(), 300)
