@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+sim5-G1-5 False G1 seed 5: the point told at 16 s was reached after 1.216 s, 10.2 mm off after that (asked: points kept within 10 mm from 1.5 s on) False 
+sim5-H1-5 False H1 seed 5: at the rail at 0.99 s, 120.4 mm out, at 104 mm/s; the tilt asked was 9.5° of 21.2°, the plate up to 0.3° behind False 
