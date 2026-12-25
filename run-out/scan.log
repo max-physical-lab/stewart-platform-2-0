@@ -1,0 +1,17 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+q3 G1 0 ok 73
+q3 G2 0 ok 73
+q3 G1 1 ok 73
+q3 G2 1 ok 77
+q3 G1 2 ok 110
+q3 G2 2 ok 115
+q3 G1 3 ok 115
+q3 G2 3 ok 115
+q3 G1 4 ok 147
+q3 G2 4 ok 147
+q3 G1 5 ok 151
+q3 G2 5 ok 155
+q3 G1 6 ok 184
+q3 G2 6 ok 184
+q3 G1 7 ok 188
+q3 G2 7 ok 189
