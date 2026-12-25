@@ -1,0 +1,13 @@
+==> /tmp/run/sr-ckok3/a.log <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-f2eab6f141a0
+G3 0 True None 0.252 102.0 
+H3 0 True None 0.204 104.4 
+F3 0 True None 0.167 105.0 
+
+==> /tmp/run/sr-ckok3/b.log <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-f2eab6f141a0
+G3 1 True None 0.194 97.9 
+H3 1 True None 0.182 97.2 
+F3 1 True None 0.152 104.0 
