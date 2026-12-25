@@ -149,7 +149,9 @@ def test_a_trial_in_the_dark_is_refused_saying_how_to_light_it_and_nothing_moves
     emu_frame = (
         EmuCam.frame
     )  # the emulator's camera has no picture: give its frames the mean a dark room read on the bench
-    monkeypatch.setattr(EmuCam, "frame", lambda self, row: dataclasses.replace(emu_frame(self, row), det={"lum": 6.0}))
+    monkeypatch.setattr(
+        EmuCam, "frame", lambda self, row: dataclasses.replace(emu_frame(self, row), px=None, det={"lum": 6.0})
+    )
 
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, hub, live):

@@ -57,6 +57,14 @@ def test_one_late_frame_moves_nothing_and_a_new_stream_is_counted_anew() -> None
     assert beat(came[-1] + 5.0) == came[-1] + 5.0
 
 
+def test_a_stream_read_only_now_and_then_is_told_as_it_comes_and_leaves_no_mark_on_the_next() -> None:
+    ready, came = arrivals(1200)
+    beat = Beat(120.0)
+    for t in came[:400:16]:  # (camd at idle: 7.5 reads a second)
+        assert beat(t) == t
+    assert abs(off_ms(ready[400:], came[400:], beat)[KNOWN:]).max() < 0.7
+
+
 def test_the_simulated_camera_brings_its_frames_by_the_wire_and_the_host_is_told_even_times() -> None:
     p = Plant("tennis")
     p.place_ball((0, 0))
