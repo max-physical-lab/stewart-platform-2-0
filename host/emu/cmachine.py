@@ -78,7 +78,7 @@ class CMachine:
     gate: BootReference | None = (
         None  # that same Keeper, for the boot's seed (attach_gate; None: no gate, as before #343)
     )
-    link = None  # (ServedMachine.link: the USB link to a device; the in-process simulator has none)
+    link = None  # (RtMachine.link: the USB link to a device; the in-process simulator has none)
 
     def __init__(
         self,

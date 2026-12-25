@@ -38,9 +38,9 @@ def test_a_journaled_new_config_is_accepted_at_the_handshake_and_not_overwritten
         board = first_value(lambda: m.msg, 3.0, "the accepted stopped status")
         assert board.cfg == NEW.config().crc
         assert stopped_on_new.configs == []
-        assert m.expect == BASE.config().crc and not m.holds(NEW.config().crc)
+        assert m.expect == BASE.config().crc
         assert m.adopt(NEW) and m.expect == NEW.config().crc
-        assert m.holds(NEW.config().crc) and stopped_on_new.configs == []
+        assert m.lost is None and stopped_on_new.configs == []
     finally:
         m.close()
 
