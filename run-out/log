@@ -1,0 +1,45 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S99 7 failed, 85 passed in 16.07s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+== X01 7 failed, 85 passed in 17.15s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E     stopScript, just before (('served/rtrun.py', 201), ('served/rtrun.py', 190)): ['move drives', 'the mode move', 'a Stop refused while something drove']
+LOGgrep E     stopScript, just before (('served/rtrun.py', 234), ('served/rtrun.py', 196)): ['move drives', 'the mode move', 'a Stop refused while something drove']
+LOGgrep E     stopScript, just before (('served/orders.py', 236),): ['move drives', 'the mode move', 'a Stop refused while something drove']
+LOGgrep E     stopScript, just before (('served/realhold.py', 358),): ['move drives', 'the mode move', 'a Stop refused while something drove']
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+== X02 7 failed, 85 passed in 17.77s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+== X03 1 failed, 91 passed in 17.78s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E     stopScript, just before (('rtclient/machine.py', 415), ('rtclient/machine.py', 533), ('served/realsession.py', 525), ('served/reallive.py', 587)): ['a Stop refused while something drove']
+LOGgrep E   assert not ["stopScript, just before (('rtclient/machine.py', 415), ('rtclient/machine.py', 533), ('served/realsession.py', 525), ('served/reallive.py', 587)): ['a Stop refused while something drove']"]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
