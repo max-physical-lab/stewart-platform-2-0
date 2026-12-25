@@ -250,28 +250,28 @@ def _hermite(
 
 
 def _one(
-    tau: float, duration: float, r: list[tuple[float, float]], v: list[tuple[float, float]]
+    tau: float, duration: float, pos: list[tuple[float, float]], vel: list[tuple[float, float]]
 ) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     """`_hermite` at one τ, from the nodes as python floats (the control tick reads a way a few times a tick, one τ at a time)."""
     if not (0 <= tau <= duration):
         z = np.zeros(2)
         return z, z, z
-    i = min(int(tau / GRID_S), len(r) - 2)
+    i = min(int(tau / GRID_S), len(pos) - 2)
     u = (tau - i * GRID_S) / GRID_S
     u2, u3 = u * u, u * u * u
 
     def mix(a: float, b: float, c: float, d: float, j: int) -> float:
-        return a * r[i][j] + b * GRID_S * v[i][j] + c * r[i + 1][j] + d * GRID_S * v[i + 1][j]
+        return a * pos[i][j] + b * GRID_S * vel[i][j] + c * pos[i + 1][j] + d * GRID_S * vel[i + 1][j]
 
     cs = (
         (2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, -2 * u3 + 3 * u2, u3 - u2),
         (6 * u2 - 6 * u, 3 * u2 - 4 * u + 1, -6 * u2 + 6 * u, 3 * u2 - 2 * u),
         (12 * u - 6, 6 * u - 4, -12 * u + 6, 6 * u - 2),
     )
-    r = np.array([mix(*cs[0], j) for j in (0, 1)])
-    v = np.array([mix(*cs[1], j) for j in (0, 1)]) / GRID_S
-    a = np.array([mix(*cs[2], j) for j in (0, 1)]) / GRID_S**2
-    return r, v, a
+    at = np.array([mix(*cs[0], j) for j in (0, 1)])
+    vt = np.array([mix(*cs[1], j) for j in (0, 1)]) / GRID_S
+    acc = np.array([mix(*cs[2], j) for j in (0, 1)]) / GRID_S**2
+    return at, vt, acc
 
 
 def _later(terms: Iterable[tuple[int, float, float]], lap: float, by: float) -> Terms:
