@@ -1,0 +1,1 @@
+{"id": "W122", "rc": 1, "secs": 8.7, "n": 57, "red": ["tests/test_stop_trim_freeze_writes.py::test_a_frozen_trim_of_a_driven_machine_stays_when_its_pose_is_lost"], "again": ["tests/test_stop_trim_freeze_writes.py::test_a_frozen_trim_of_a_driven_machine_stays_when_its_pose_is_lost"]}
