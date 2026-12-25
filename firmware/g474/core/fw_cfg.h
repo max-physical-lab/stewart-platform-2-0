@@ -163,6 +163,15 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
  * 2 mm / 1.1 deg off). Bounds, measured on the real machine's link log (11-30, ~1700 still-read windows, 11 moves and holds): a healthy
  * drive left at most 0.215 deg unanswered (the floor: no false fault); 2.0 deg crank cost 2 mm of pose there, so the most a hang may
  * pull unseen stays under the certified operating error E 1.5 mm (space/error.py) for spans up to ~1.4 deg (the ceiling) */
+/* the check stroke of an Enable (fw_prove.c, #341): 2.7 mm of height at home. The limit is over what a sound drive lags: at most 0.22 deg in 990 000 reads of the real machine's
+ * link logs (12-13 to 12-25, target at 0.5 to 4.5 deg/s, legs loaded and not). The stroke is so long and so slow that the model of a drive with one phase only (hw/drive.py
+ * phase_off, the law that fits the hangs seen; no current was measured) gets over the limit in all but 0.007 % of the cases tried (every place it can stand at, friction 0.03 to
+ * 0.5 N·m and load to 0.6 N·m at the crank); of the strokes tried, 0.9 deg misses 8 times as many and 2 s gains little (1.0 deg / 2.0 s: none) */
+#define FW_PROVE_DEG 1.0 /* crank deg, one way */
+#define FW_PROVE_T 1.5   /* s, out and back */
+#define FW_PROVE_LAG 0.3 /* crank deg behind the target at any read of it */
+#define FW_PROVE_TRIES 3 /* legs enabled again in one Enable */
+#define FW_PROVE_CAP (FW_PROVE_T + 1.0) /* s: one stroke may take this long with legs read late */
 #define FW_READ_FRESH 0.1 /* s: a position read older than this is not where the leg is (nothing is zeroed, resumed or judged at rest on it) */
 #define FW_DIAG_CAP 0.08 /* s: how long a follow fault leaves its leg's hold waiting for the diagnosis reads (#341). Six reads, one per read period 1/read_hz (10 ms at 100 Hz, as a position
  * read is), take 60 ms; two periods more cover one read lost to a bus retry. Under FW_READ_FRESH: the hold then still stands on the position read of the fault, which the

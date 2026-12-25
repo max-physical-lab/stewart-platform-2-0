@@ -13,6 +13,7 @@ class Fake:
     made: list = []
     machine = "emu"
     rig = "platform"
+    job = None  # (no Move planned)
 
     def __init__(self, url, timeout=30.0, who=None):
         self.url, self.who, self.sent, self.claims, self.you = url, who, [], 0, 3

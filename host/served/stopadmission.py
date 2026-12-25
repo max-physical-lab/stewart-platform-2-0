@@ -105,7 +105,7 @@ class StopAdmission:
 
     def run_stop(self, msg: dict) -> str | None:
         """One Stop call's run: the machine is stopped by it (the G474 stop goes out before any lock). Then, still before the Stop's token is
-        given back, the daemon is told to freeze its trim (#1678: only a Stop establishes the freeze, and a Stop held in the host is one the
+        given back, the daemon is told to freeze its trim (#1678: a Stop establishes the freeze, and a Stop held in the host is one the
         daemon never saw): after the run, so the G474 stop is first and the send is under no lock, and even when the run raised (a stopScript
         with nothing running is refused by its run, but it was admitted, and every admitted Stop establishes the freeze). A freeze the daemon
         does not confirm never refuses the Stop: it is recorded (`trim_freeze_error`, and the runner's own record and log row) and the Stop
@@ -187,7 +187,9 @@ class StopAdmission:
         """Reject a trim whose admission was voided or whose freeze is set."""
         self.check(epoch)
         if self._trim.frozen():
-            raise ValueError("vision follow: a Stop froze the trim: a new drive must start before a trim moves a leg")
+            raise ValueError(
+                "vision follow: a Stop, or zeros that fit no pose, froze the trim: a new drive must start before a trim moves a leg"
+            )
 
     def precheck(self, epoch: int | None, *, trim: bool = False) -> None:
         """The Stop check BEFORE a durable write (#264, #262): a write that is not yet in the file must not reach it when a Stop admitted since
@@ -223,6 +225,6 @@ class StopAdmission:
             self.check(epoch)
             if self._trim.frozen():
                 raise ValueError(
-                    "calrun.vision.follow: a Stop froze the trim: a new drive must start before Follow can turn on"
+                    "calrun.vision.follow: a Stop, or zeros that fit no pose, froze the trim: a new drive must start before Follow can turn on"
                 )
             set_follow(True, who, client)

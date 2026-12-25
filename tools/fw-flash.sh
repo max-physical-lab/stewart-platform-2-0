@@ -1,5 +1,6 @@
 #!/bin/sh
 # A planned G474 reset, the one way (#938): settle the plate, stop the real hub, flash, start the hub, wait for it to be up.
+# Which image may be flashed now: the row of this script in docs/hardware/controller-g474.md (a hold stands there until the leg-stick test on REAL has passed, #341).
 #   sh tools/fw-flash.sh <firmware.bin>     (the caller's env: UV_PROJECT_ENVIRONMENT / SP2_STATE_DIR of the deploy, as for any host.client)
 #   sh tools/fw-flash.sh                    (no image: finish a flash that was cut: its recorded image is written again and the hub started)
 # The image needs its `<image>.fw_id` beside it (extra.py writes it after the build; its sha256 must be the image's): a successful flash pins meta.fw to that id, before the hub starts (#1564); none or stale = refused, exit 2, nothing moved.

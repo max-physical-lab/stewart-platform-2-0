@@ -404,15 +404,12 @@ class Session:
         A Stop is never refused (powerrules.verdict), and its view would wait for the runner's lock (round 10 B1)."""
         if action == "stop":
             return False
-        # (a reboot without a leg is never let through while waiting: the G474's Status.back is read only for the one leg it could exempt)
-        back = (
-            self.machine.status().back if self.waiting is not None and action == "reboot" and leg is not None else None
-        )
+        back = self.machine.status().back if action == "reboot" else None
         view = powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock)
         # (a link that is down or a supply switched off is said as such, by the rules or by the machine: not as the wait)
         waiting = powerrules.effective_waiting(view, self.waiting)
         realreprobe.refuse_while_waiting(waiting, action, leg, back, reads_all=view.reads_all)
-        nothing = powerrules.check(action, view, powerrules.Ctx("real", leg=leg))
+        nothing = powerrules.check(action, view, powerrules.Ctx("real", leg=leg, back=back))
         if action == "enable":
             with self.runner.lock:
                 late = self.runner.enable_late
@@ -533,8 +530,9 @@ class Session:
         plan that drives nothing (a dry move) also goes ahead on a lost pose when the camera saw the plate lately (plan_start). `still`: the
         Watch of a start certified from the setpoint, which also waits for a hold's setpoint to stand (wait_still; outside the runner's lock)."""
         realreprobe.refuse_while_waiting(self.waiting, "drive")
-        if self.machine.status().state != "on":
-            raise ValueError(f"the machine is {self.machine.status().state}: Enable it first")
+        if (state := self.machine.status().state) != "on":
+            then = "it is coming on: again once it is on" if state == "enabling" else "Enable it first"
+            raise ValueError(f"the machine is {state}: {then}")
         if self.host.power != "on" and not (settle and self.wait_driving()):
             raise ValueError(
                 "the drives just came on and the host has not taken that in yet: again in a moment (the tick that does would drop a motion)"

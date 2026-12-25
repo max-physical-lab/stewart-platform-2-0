@@ -22,6 +22,7 @@ import re
 import stat
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -217,6 +218,23 @@ def test_3_a_host_killed_between_intent_and_outcome_leaves_the_move_unknown(hub:
     assert len(hub.started()) == sent + 2 and [same(p, up) for p in hub.sent_targets()[-2:]] == [False, True], (
         hub.taps()
     )
+
+
+def test_3_the_command_line_names_the_job_of_a_move_its_hub_died_under(hub: Hub) -> None:
+    """Beside acceptance 3 (#2025): `move` on the command line, its hub killed while it waits for the end: its document carries the job id, and
+    `job <id>` finds that Move after the restart."""
+    ready(hub)
+    up, y = hub.above_home(5.0), who("y")
+    words = ("move", "--target=" + ",".join(f"{v:.4f}" for v in up), "--speed", f"{SLOW:g}")
+    with ThreadPoolExecutor(1) as pool:
+        doc = pool.submit(hub.cli, *words, who=who("x"))
+        hub.watch(under_way, 120.0, "the Move under way")
+        hub.kill()
+        error = doc.result(loaded(120))["error"]
+    assert error["code"] == "connection" and journaled(hub, error["job"]) == ["intent"], (error, hub.journal())
+    hub.start()
+    rec = look(hub, error["job"], y)
+    assert rec["status"] == "unknown" and same(rec["target"], up, 1e-3), rec
 
 
 def test_3_a_host_shut_down_in_order_mid_move_says_so_after_the_restart(hub: Hub) -> None:

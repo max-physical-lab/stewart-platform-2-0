@@ -212,20 +212,20 @@ def test_a_ball_that_leaves_its_point_again_was_not_kept_there():
 
 
 def thrown(
-    p: Program, *, given: float = 1.0, out: float = 40.0, back: float = 1.0, late: float = 0.0
+    p: Program, *, given: float = 1.0, came: float = 1.0, out: float = 40.0, back: float = 1.0, late: float = 0.0
 ) -> tuple[np.ndarray, list[tuple[float, float, float]]]:
-    """A ball that rests at each point, then goes through the centre at `given` of the speed asked, `out` mm past it and straight back to it by `back` s after,
-    and when each push was made (`late` s after its time)."""
+    """A ball that rests at each point, comes from there (`late` s after its time) at `came` of the speed asked, has `given` of it from 0.07 s before it
+    is let go of at the centre, and goes `out` mm past that and straight back to it by `back` s after; and each push: when it was let go of."""
     t = np.arange(0.0, p.secs, 0.008)
     xy, made = np.zeros((len(t), 2)), []
     for (t0, x, y), (when, vx, vy) in zip(p.targets, p.pushes, strict=True):
         v, far = given * np.array([vx, vy]), math.hypot(x, y)
         speed, at = given * math.hypot(vx, vy), when + late
-        through = at + far / speed
-        moves = [t0, at, through + out / speed, through + back, through + back + 0.1]
+        through = at + (far - 0.07 * speed) / (came * math.hypot(vx, vy)) + 0.07
+        moves = [t0, at, through - 0.07, through + out / speed, through + back, through + back + 0.1]
         m = (t >= t0) & (t < t0 + 6.0)
-        xy[m] = np.outer(np.interp(t[m], moves, [-far, -far, out, 20.5, 0.0]), v / speed)
-        made.append((at, vx, vy))
+        xy[m] = np.outer(np.interp(t[m], moves, [-far, -far, -0.07 * speed, out, 20.5, 0.0]), v / speed)
+        made.append((through, vx, vy))
     return np.column_stack([t, xy]), made
 
 
@@ -253,15 +253,51 @@ def test_a_ball_that_is_back_too_late_or_leaves_again_has_failed():
     assert judge(p, s, p.secs, pushed=made)["fail"]["back_s"] > 1.5
 
 
-@pytest.mark.parametrize("weak", [True, False], ids=["too weak", "not made"])
-def test_a_push_that_was_not_the_levels_makes_the_run_void(weak):
+@pytest.mark.parametrize(
+    ("test", "came", "given", "why"),
+    [
+        ("H4", 1.0, 0.7, "push 1 gave the ball 140 mm/s of the 200 asked: too slow"),
+        ("H4", 0.7, 0.8, None),
+        ("H4", 1.6, 1.45, None),
+        ("H4", 1.0, 1.55, "push 1 gave the ball 310 mm/s of the 200 asked: too fast"),
+        ("H2", 1.0, 1.45, None),
+        ("H2", 1.0, 1.55, "push 1 gave the ball 155 mm/s of the 100 asked: too fast"),
+        ("H1", 1.0, 1.9, None),
+        ("H1", 1.0, 2.1, "push 1 gave the ball 105 mm/s of the 50 asked: too fast"),
+    ],
+)
+def test_a_push_is_the_levels_by_the_speed_the_ball_has_from_the_let_go_on(test, came, given, why):
+    p = program(test, 1)
+    s, made = thrown(p, came=came, given=given, out=30.0)
+    v = judge(p, s, p.secs, pushed=made)
+    assert v["void"] == why and v["ok"] is (why is None) and "fail" not in v
+    assert v["pushes"][0]["mm_s"] == pytest.approx(given * 50 * int(test[1]), rel=0.03)
+
+
+def test_a_push_that_was_not_made_makes_the_run_void_and_one_that_waited_for_the_ball_to_rest_does_not():
     p = program("H4", 1)
-    s, made = thrown(p, given=0.7 if weak else 1.0, out=30.0)
-    v = judge(p, s, p.secs, pushed=made if weak else [made[0], *made[2:]])
-    assert not v["ok"] and "fail" not in v
-    assert ("push 1 gave the ball 140 mm/s of the 200 asked" if weak else "push 2 was not made") in v["void"], v["void"]
+    s, made = thrown(p)
+    v = judge(p, s, p.secs, pushed=[made[0], *made[2:]])
+    assert not v["ok"] and "fail" not in v and "push 2 was not made" in v["void"]
     s, made = thrown(p, late=0.5)
-    assert judge(p, s, p.secs, pushed=made)["ok"], "a push that waited for the ball to rest is that push"
+    assert judge(p, s, p.secs, pushed=made)["ok"]
+
+
+@pytest.mark.parametrize(("early", "counts"), [(0.1, True), (0.2, False)])
+def test_a_push_let_go_of_with_the_ball_not_at_the_centre_yet_makes_the_run_void(early, counts):
+    p = program("H4", 1)
+    s, made = thrown(p)
+    v = judge(p, s, p.secs, pushed=[(t - early, vx, vy) for t, vx, vy in made])
+    assert v["ok"] is counts and (counts or "push 1 was let go of with the ball not where" in v["void"]), v["void"]
+
+
+@pytest.mark.parametrize(("early", "counts"), [(0.02, True), (-0.02, False)], ids=["just in time", "too late"])
+def test_a_push_made_too_late_for_the_whole_of_the_time_to_come_back_was_not_made(early, counts):
+    p = program("H4", 1)
+    s, made = thrown(p, late=6.0 - 1.8 - 1.5 - 0.45 - early)  # (let go of after 0.45 s, 1.5 s before the next order)
+    v = judge(p, s, p.secs, pushed=made)
+    assert v["ok"] is counts and (v["void"] is None) is counts
+    assert counts or "push 1 was not made" in v["void"]
 
 
 def test_a_pushed_ball_at_the_rail_has_failed_whatever_the_push_gave_it():

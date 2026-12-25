@@ -25,7 +25,7 @@ def test_a_plate_that_holds_a_tennis_ball_at_the_centre_does_not_swing(ball, tmp
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
 
     async def go():
-        async with emu_server(booted=True, camera="emu", truth=f"tennis:relief_seed={ball}") as (c, _hub, live):
+        async with emu_server(booted=True, camera="emu", ball=f"tennis:relief_seed={ball}") as (c, _hub, live):
             cl = await on_the_plate(c, live)
             try:
                 await off_loop(cl.command, {"type": "sim", "action": "place", "xy": [0, 0]})

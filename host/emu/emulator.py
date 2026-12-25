@@ -13,7 +13,7 @@ when the host's CONFIG comes); `--booted`: on at pose 0.
 
 Faults for tests: SIGUSR1 toggles MUTE (the uplink goes silent, the downlink still works), SIGUSR2 DEAF (host frames are ignored: a
 G474 whose USB RX hung; its USB_FAULT then fires); and, as lines on stdin (host/emu/process.py: the host's side of this process; its EOF stops the emulator), the drives' (host/emu/drivelink.py):
-`fault <leg> mute|frozen_f5|trip|lose_enable [off]`, `ec <bus> <tec> <rec>` (the bus's error counters, as its ECR would read), and `reboot <cause>` (the firmware powers up again, the drives as they were).
+`fault <leg> mute|frozen_f5|trip|lose_enable [off]`, `fault <leg> one_phase <n>` (its next n enables leave it one phase only), `ec <bus> <tec> <rec>` (the bus's error counters, as its ECR would read), and `reboot <cause>` (the firmware powers up again, the drives as they were).
 The world (mujoco plant): `ball <act> [json]` (the hand; needs `--camera-fd N`, whose camera looks at the plant and writes its
 frames to fd N: host/emu/camwire.py, read by host/emu/emucam.py) and `disturb <json>` (host/emu/worldwire.py) are each answered by one
 line on stdout (EMU_BALL, EMU_DISTURB), and every 1/30 plant s an EMU_WORLD line reports what only a simulation knows.
@@ -171,7 +171,7 @@ class Emulator:
         }
 
     def command(self, line: str) -> None:
-        """`fault <leg> <kind> [off]`, `fault <leg> turn <k>`, `fault <leg> relabel <k>`, `spin <deg/s>` or `reboot <cause>`, applied by the serving thread."""
+        """`fault <leg> <kind> [off]`, `fault <leg> turn|one_phase <k>`, `fault <leg> relabel <k>`, `spin <deg/s>` or `reboot <cause>`, applied by the serving thread."""
         self.cmds.put(line)
 
     def _fault(self, a: list[str]) -> None:
@@ -179,8 +179,8 @@ class Emulator:
             if not 0 <= (leg := int(a[1])) < wire.N:
                 raise ValueError(f"fault relabel: leg {leg} is not in 0-{wire.N - 1}")
             self.relabel[leg] = self.relabel.get(leg, 0) + int(a[3])
-        elif a[2] == "turn":
-            self.board.world.fault(int(a[1]), "turn", k=int(a[3]))
+        elif a[2] in ("turn", "one_phase"):
+            self.board.world.fault(int(a[1]), a[2], k=int(a[3]))
         else:
             self.board.world.fault(int(a[1]), a[2], len(a) < 4 or a[3] != "off")
 
@@ -564,7 +564,7 @@ def main(argv=None) -> None:
     print("EMU_CALIB=" + json.dumps({"legmap": c.legmap, "sign": c.sign, "turns": c.turns, "zero": c.zero}), flush=True)
     sys.setswitchinterval(
         5e-4
-    )  # the receive thread gets the GIL within 0.5 ms of a plant step's, not 5 (host/served/rtrun.py does the same)
+    )  # the receive thread gets the GIL within 0.5 ms of a plant step's, not 5 (the hub's is host/server.py main's)
     try:
         emu.serve(tp, stop)
     finally:

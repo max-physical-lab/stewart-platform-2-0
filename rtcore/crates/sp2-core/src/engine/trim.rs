@@ -105,8 +105,9 @@ impl TrimState {
         self.vel = nv;
     }
 
-    /// Freeze the trim where it is (a Stop's freeze): it settles to rest under `update` and stays
-    /// until a motion command `apply_cmd` accepts thaws it (`StartTrajectory`, `SetPoseTarget`).
+    /// Freeze the trim where it is (a Stop's freeze, or a drop's: `apply`): it settles to rest under
+    /// `update` and stays until a motion command `apply_cmd` accepts thaws it (`StartTrajectory`,
+    /// `SetPoseTarget`).
     /// Idempotent: freezing a frozen trim changes nothing.
     pub fn freeze(&mut self) {
         self.frozen = true;
@@ -120,7 +121,10 @@ impl TrimState {
         self.target.unwrap_or([0.0; LEGS])
     }
 
-    /// Apply `-cur` to commanded crank angles and verify FK closure on `sent + target`.
+    /// Apply `-cur` to commanded crank angles and verify FK closure on `sent + target`: where it
+    /// has no pose the trim is dropped, that is frozen at none until a motion command ramps it in
+    /// again. A trajectory that starts there drops it on its first tick and runs on without it.
+    /// The zeros it comes from (`cal`) stay: the host tells them once.
     /// Returns `(sent_q, dropped_now)`.
     pub fn apply(
         &mut self,
@@ -147,8 +151,8 @@ impl TrimState {
                 return (sent, false);
             }
             self.cur = None;
-            self.cal = None;
             self.vel = None;
+            self.freeze();
             self.dropped += 1;
             return (sent, true);
         }

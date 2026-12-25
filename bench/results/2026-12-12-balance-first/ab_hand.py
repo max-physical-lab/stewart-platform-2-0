@@ -4,6 +4,9 @@
 
 Open loop (the recorded plate pose stays the input): it shows what the law commands from the same data, not where the ball
 would then have gone. The rows "with" must reproduce the recorded command, or the replay says nothing.
+
+A record of that day: they do on commit 32a23c04b (0.015 deg rms), under the law the run had. Run it there; under a
+later law it stops or says nothing.
 """
 
 from pathlib import Path

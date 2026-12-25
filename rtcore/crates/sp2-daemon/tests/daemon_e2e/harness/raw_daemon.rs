@@ -6,6 +6,7 @@ use std::thread;
 use sp2_core::LEGS;
 use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::*;
+use sp2_daemon::os_rt::HubClass;
 use sp2_daemon::rawlog::SEGMENT_BYTES;
 use sp2_daemon::serial_io::SerialConfig;
 use sp2_daemon::{DaemonOptions, run_daemon};
@@ -101,6 +102,7 @@ pub(crate) fn start_raw_logged_daemon_marked(
                 clock: None,
                 raw_base: Some(raw_base),
                 raw_segment_bytes,
+                hub: HubClass::Default,
             },
             d_sh,
         )

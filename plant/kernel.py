@@ -18,7 +18,7 @@ Layout: row i of F (float) and I (int) is drive i, columns below; the RX
 FIFO a ring of RX_DEPTH (head I[i, RX_HEAD]); the in-flight commands
 (Drive.queue, a heap there) a list sorted by (due, n) here: the same pop
 order, n being unique. A frame is a float row (t, then an F5's target,
-rad/s, slew: `rxf`, `qf`) and an int row (n, kind, callback id: `rxi`, `qi`). NaN stands for None (over_since, reenable_at).
+rad/s, slew: `rxf`, `qf`) and an int row (n, kind, callback id: `rxi`, `qi`). NaN stands for None (over_since, reenable_at, phase_off).
 The servo's own queue (Drive feeds it commands due at −inf: all due at its
 next step, the last one winning) is one pending command (S_P*).
 """
@@ -32,7 +32,7 @@ import numpy as np
 
 from source.jitcache import fresh
 
-from hw.drive import AT_REST, AT_TARGET, RX_DEPTH
+from hw.drive import AT_REST, AT_TARGET, PHASE_PAIRS, RX_DEPTH
 
 fresh(__file__)  # drive's constants are compiled in: keyed to them too (source/jitcache.py)
 
@@ -67,8 +67,9 @@ fresh(__file__)  # drive's constants are compiled in: keyed to them too (source/
     S_PV,
     S_PS,
     STALL_LAG,
-) = range(29)
-NF = 29
+    PHASE_OFF,
+) = range(30)
+NF = 30
 # I columns
 CLOCKED, ENABLED, TRIPPED, STOPPED, BRAKING, N, DROPPED, REFUSED, PENDING, RX_HEAD, RX_LEN, Q_LEN = range(12)
 NI = 12
@@ -198,6 +199,14 @@ def _f5_act(F, I, i, x, v, slew):
         I[i, PENDING] = 1
 
 
+@numba.njit(inline="always")
+def _by_phase(a, theta, off):  # hw/drive.py by_phase
+    if math.isnan(off):
+        return a
+    s = math.sin(PHASE_PAIRS * (theta - off))
+    return a * s * s
+
+
 @numba.njit
 def drive(F, I, rxf, rxi, qf, qi, P, i, t, alpha, out):
     """Drive STEP of drive i at t on its shaft (F[i, THETA], F[i, OMEGA]):
@@ -251,7 +260,7 @@ def drive(F, I, rxf, rxi, qf, qi, P, i, t, alpha, out):
             return True
     else:
         F[i, OVER_SINCE] = np.nan
-    alpha[i] = a
+    alpha[i] = _by_phase(a, theta, F[i, PHASE_OFF])
     return True
 
 

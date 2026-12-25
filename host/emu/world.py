@@ -331,7 +331,7 @@ class World:
 
     def fault(self, leg: int, kind: str, on: bool = True, k: int = 0) -> None:
         """Give drive `leg` a fault (host/emu/drivelink.py): `mute`, `frozen_f5` (attributes: `on`), `trip`, `lose_enable`, `restart` (acts),
-        `turn` (acts, k whole turns of count)."""
+        `turn` (acts, k whole turns of count), `one_phase` (its next k enables)."""
         dv = self.p.drives[leg]
         if kind in FAULTS:
             setattr(dv, kind, on)
@@ -341,8 +341,12 @@ class World:
             getattr(dv, kind)()
         elif kind == "turn":
             dv.turn(k)
+        elif kind == "one_phase":
+            dv.one_phase = k
         else:
-            raise ValueError(f"fault {kind!r}: one of {FAULTS + ('trip', 'lose_enable', 'restart', 'turn')}")
+            raise ValueError(
+                f"fault {kind!r}: one of {FAULTS + ('trip', 'lose_enable', 'restart', 'turn', 'one_phase')}"
+            )
 
     def usb(self, q, tag):
         self.fw.usb(self.p.t, q, tag)

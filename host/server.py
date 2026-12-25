@@ -104,13 +104,12 @@ async def robot(_request: web.Request) -> web.Response:
 
 @dataclass(frozen=True)
 class MountCtx:
-    """What a mount factory may need: the app, this server's machine (the spec), the rig kind it serves, the runs folder and the sibling hubs' ports."""
+    """What a mount factory may need: the app, this server's machine (the spec), the rig kind it serves and the runs folder."""
 
     app: web.Application
     machine: machsel.MachineSpec
     rig_kind: str
     runs: Path
-    siblings: tuple[int, ...] = ()
     prewarm: bool = False  # the server's own run (not a test's app): what a mount reads once is read at startup
 
 
@@ -159,7 +158,7 @@ MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
     "robot": lambda c: {("/api/robot", "GET"): robot},  # {id, robot_hash}
     "deploy": lambda c: {
         ("/api/deploy", "GET"): deployinfo.handler(
-            c.machine, lambda: c.app[HUB].live, c.rig_kind, c.app, c.siblings, warm=c.prewarm
+            c.machine, lambda: c.app[HUB].live, c.rig_kind, c.app, warm=c.prewarm
         )
     },  # what this server is
     "hubs": lambda c: {
@@ -240,7 +239,7 @@ def make_app(
     )
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
     runs.mkdir(parents=True, exist_ok=True)
-    ctx = MountCtx(app=app, machine=machine, rig_kind=rig_kind, runs=runs, siblings=tuple(sibs), prewarm=prewarm)
+    ctx = MountCtx(app=app, machine=machine, rig_kind=rig_kind, runs=runs, prewarm=prewarm)
     for name in routetable.mounts(
         machine.kind
     ):  # the table's order; what a kind has no business serving is not in its rows
@@ -301,6 +300,8 @@ def main() -> None:
         sys.exit(0 if result["ok"] else 1)
     reallive.FATAL_EXIT = lifecycle.fatal_exit
     heap.enable()  # the heap is frozen at the first session's open (host/base/heap.py), never per session (#398)
+    # a thread out of its pause gets the interpreter within 0.1 ms, not Python's 5: the one that sends a balance its targets shares it with a dozen (#2061)
+    sys.setswitchinterval(1e-4)
     jsonlog.event(
         logging.getLogger(__name__),
         logging.INFO,

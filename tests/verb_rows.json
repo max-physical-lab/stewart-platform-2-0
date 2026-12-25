@@ -185,7 +185,7 @@
     "stop": false,
     "power": "any",
     "args": {},
-    "summary": "the drives on, holding where they stand (also resumes a `stopped` machine)"
+    "summary": "the drives on, holding where they stand. Drives that were off first move the plate about 3 mm out and back (under 2 s): each leg shows that its motor follows; one that does not is enabled again by itself, a few times at most, then the Enable ends in a fault that names it. A crank loose behind its motor is not seen by this. Also resumes a `stopped` machine, where it stands"
   },
   {
     "type": "power",
@@ -262,7 +262,7 @@
     "args": {
       "leg": "leg"
     },
-    "summary": "boot one leg's drive again (LEG 0-5: legs are numbered 0-5 everywhere; its crank angle unknown, its drive off)"
+    "summary": "boot one leg's drive again (LEG 0-5: legs are numbered 0-5 everywhere; its crank angle unknown, its drive off and answering)"
   },
   {
     "type": "power",

@@ -17,7 +17,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from core import durable
+from core import durable, threadqos
 
 from . import protocol as proto
 from .protocol import TapeSample, Telemetry
@@ -74,6 +74,9 @@ class RtDaemonProcess:
         # The raw link log (`<log>.raw`): the daemon records every byte of the link there, from its first byte (#1319).
         if raw_base is not None:
             cmd += ["--raw-base", str(raw_base)]
+        # the daemon's threads that carry this hub's targets and Stops run at this hub's class (rtcore os_rt.rs `HubClass`, #1990)
+        if threadqos.raised():
+            cmd.append("--raised")
         if config is not None:
             self._cfg_path = self._tmpdir / "config.json"
             durable.replace_file(self._cfg_path, json.dumps(config).encode(), fullsync=False)

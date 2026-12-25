@@ -45,6 +45,7 @@ use crate::event_tx::EventTx;
 use crate::health_ring::{DropOldestRing, HEALTH_SLOTS};
 use crate::ipc::{IpcChannels, run_ipc_thread};
 use crate::link_clock::{Floor, LinkClock, LinkTime, monotonic_s};
+use crate::os_rt::HubClass;
 use crate::rawlog::{AnchorLog, QUEUE_BYTES, RawAnchor, RawLog, RawLogConfig};
 use crate::rt_loop::{RtChannels, run_rt_thread};
 use crate::serial_io::{RawWire, SerialChannels, SerialConfig, run_serial_thread};
@@ -65,6 +66,7 @@ pub struct DaemonOptions {
     pub raw_base: Option<PathBuf>,
     /// Bytes at which a raw log segment rotates (`rawlog::SEGMENT_BYTES` in a run; tests make it small to rotate).
     pub raw_segment_bytes: u64,
+    pub hub: HubClass,
 }
 
 /// The daemon's link time over the host's clock file, or over the wall clock when there is none. Each thread holds its own
@@ -182,6 +184,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     // Started before the IPC thread: a daemon that answers a ping has its link watch running, which the host logs as the session's
     // `stall_watch` (host/rtclient/machine.py open, host/analysis/linkstall.py).
     let watch_handle = link_watch::spawn(
+        opts.hub,
         origin,
         open_link_time(origin, opts.clock.as_deref(), &floor)?,
         beat_stream,
@@ -252,6 +255,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
         }
     };
 
+    opts.hub.join("ipc-bridge");
     let ipc_res = run_ipc_thread(
         &opts.sock_path,
         ipc_link,

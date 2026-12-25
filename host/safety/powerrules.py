@@ -92,6 +92,9 @@ class WaitingLike(Protocol):
 class Ctx:
     kind: str  # "emu" | "real"
     leg: int | None = None
+    back: tuple[int, ...] | None = (
+        None  # the legs whose drive answers and that have no angle (the G474's Status.back), for a reboot; None: it does not report them
+    )
 
 
 @dataclass(frozen=True)
@@ -254,9 +257,22 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
         return no
     if action == "clear" and not v.clearable:
         return _no("not_clearable", "clear: no drive is tripped: Release, then Enable")
-    if action == "reboot" and (c.leg is None or not 0 <= c.leg < N):
+    return (_reboot_no(v, c) if action == "reboot" else None) or Verdict(True, "ok")
+
+
+def _reboot_no(v: View, c: Ctx) -> Verdict | None:
+    """The refusals of a reboot that its leg decides: none named, or one with no angle whose drive does not answer (#2026). A leg whose angle is known
+    is the G474's to refuse, in its own words."""
+    if c.leg is None or not 0 <= c.leg < N:
         return _no("needs_leg", "power reboot needs a leg 0-5")
-    return Verdict(True, "ok")
+    # Why: the G474 takes the reboot of a silent drive and answers ok, and nothing comes of it
+    if c.back is not None and c.leg not in c.back and not v.qok >> c.leg & 1:
+        return _no(
+            "no_motor_power",
+            f"reboot: leg {c.leg}'s drive does not answer (no motor power, its CAN cable, or its last reboot still under way): a reboot would "
+            "change nothing. The G474 asks it twice a second, and `next` names its reboot once it answers",
+        )
+    return None
 
 
 def next_steps(v: View, c: Ctx, waiting: WaitingLike | None = None, back: tuple[int, ...] | None = None) -> list[str]:
@@ -271,8 +287,9 @@ def next_steps(v: View, c: Ctx, waiting: WaitingLike | None = None, back: tuple[
     The rotation alarm takes `cal recalibrate`, right in every case, or `cal dismiss` for who knows the machine was turned; on or not.
     An emulator with no calibration file takes `sim reset` instead (#866). With the supply off and a drive still tripped, Clear comes first (#865).
     A platform still moving (the brake's settle after a Stop) comes to rest by itself, so it has the steps it will have at rest, those
-    refused until then marked `once at rest` (#714: read as none, an agent had no way back). While a turn wait holds (`waiting`, `back`: its
-    heartbeat report), the steps are only the ones the wait lets go (wait_refusal, through can_all): a reboot names each leg can_all offers, no other."""
+    refused until then marked `once at rest` (#714: read as none, an agent had no way back). A reboot names each leg can_all offers, no other: only a
+    leg whose drive answers (`back`: the G474's Status.back), so a leg gone silent for good has no power step, its power and cable are the way
+    (frame.board: legs_unread). While a turn wait holds (`waiting`) the steps are only the ones it lets go (wait_refusal, through can_all)."""
     waiting = effective_waiting(v, waiting)
     if (only := _only_step(v, c, waiting)) is not None:
         return only
@@ -374,9 +391,9 @@ def can_all(
     v: View, c: Ctx, waiting: WaitingLike | None = None, back: tuple[int, ...] | None = None
 ) -> dict[str, dict[str, object]]:
     """Every action's verdict now, for the pages (frame.power_can; host/session/hostframe.py encodes it as codes). While a turn wait holds
-    (`waiting`, `back`: its heartbeat report), the wait's refusal is the verdict (wait_refusal, the predicate Session.power_rules raises):
-    the page offers nothing the hub will refuse. Release and Stop are never refused by the wait and stay offered. Reboot is judged leg by
-    leg (_reboot_can): ok only with a leg in `legs`."""
+    (`waiting`), the wait's refusal is the verdict (wait_refusal, the predicate Session.power_rules raises): the page offers nothing the hub
+    will refuse. Release and Stop are never refused by the wait and stay offered. Reboot is judged leg by leg (_reboot_can), by the drives that
+    answer (`back`: the G474's Status.back): ok only with a leg in `legs`."""
     waiting = effective_waiting(v, waiting)
     out: dict[str, dict[str, object]] = {}
     for a in ("enable", "release", "clear"):
@@ -411,6 +428,6 @@ def _reboot_refusal(
 ) -> Verdict | None:
     """The hub's refusal of `power reboot <leg>` in Session.power_rules' order (the wait's, then the rules'); None: it goes."""
     r = wait_refusal("reboot", waiting, leg=leg, back=back, reads_all=v.reads_all) or verdict(
-        "reboot", v, Ctx(c.kind, leg=leg)
+        "reboot", v, Ctx(c.kind, leg=leg, back=back)
     )
     return None if r.ok else r

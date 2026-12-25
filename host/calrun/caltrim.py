@@ -37,7 +37,7 @@ _start = threading.Lock()
 def trim(live, leg: int, deg: float, origin: dict | None = None, epoch: int | None = None, *, source=None) -> str:
     """Leg `leg` moves by `deg` crank degrees: its zero by −deg (the host sends q − zero), now in memory, then in the file. `origin`
     (origin_of) is who asked for it: the page's trim, or the vision follow's loop. `epoch` (the Stop count the caller was admitted under) is
-    checked by the one admission helper, under the runner's lock: a Stop since refuses the increment, a trim a Stop froze too."""
+    checked by the one admission helper, under the runner's lock: a Stop since refuses the increment, a frozen trim too."""
     if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0):
         raise ValueError("trim: a leg (0-5) and a step in degrees (not 0)")
     s = live.session if source is None else source

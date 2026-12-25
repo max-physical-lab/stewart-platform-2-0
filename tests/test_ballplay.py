@@ -1,5 +1,4 @@
-"""host/session/ballplay.py and the end of a Balance (host/session/modes.py `end`): a test's orders on the host's own clock, and a ball put down at rest on
-a level plate whatever it was doing (#1923). The ball rolls on the pose the Balance asks for (a point ball, no plant) unless the test says so."""
+"""host/session/ballplay.py: a test's orders on the host's own clock. The ball rolls on the pose the Balance asks for (tests/ballbench.py)."""
 
 from __future__ import annotations
 
@@ -12,7 +11,6 @@ import numpy as np
 import pytest
 
 from control import reference
-from control.balancer import Balancer, ControlSpec
 from control.balltests import (
     BACK_MM,
     BACK_S,
@@ -28,94 +26,12 @@ from control.balltests import (
     Program,
     program,
 )
-from control.estimator import BallKF, ball_accel
-from evals import scenarios
-from hw.ball import BALLS
-from hw.ballsample import resolve
-from hw.camera import Camera, Frame
+from control.pointplan import LET_GO_MM
 from host.session.ballplay import Play, check
-from host.session.modes import END_S, Balance
+from host.session.modes import END_S
 
+from tests.ballbench import DT, Bench, played
 from tests.estimates import no_ball
-from tests.livestub import host_stub
-
-DT = 1 / 200
-BALL = BALLS["tennis"]
-
-
-class Bench:
-    """A Balance on a plate that does as asked, `late` s after, under a point ball the camera sees at 120 frames/s."""
-
-    def __init__(
-        self,
-        rig,
-        xy=(0.0, 0.0),
-        v=(0.0, 0.0),
-        late: float = 0.0,
-        lean=(0.0, 0.0),
-        drag: float = 0.0,
-        rough: float = 0.0,
-        hold: float = 0.0,
-    ):
-        """`lean`: the acceleration (mm/s²) the ball has on a plate at its base; `drag`: the rolling resistance (mm/s²; it also holds a ball at rest);
-        `rough`: the most that a ball which is not round is pulled along an axis (mm/s²), this way or that by where it is; `hold`: what sets off a ball
-        that lies (mm/s²), where that is more than its `drag`."""
-        self.cam = Camera(rig)
-        self.law = Balancer(BALL.k, (0.0, 0.0, 60.0), 12.0, ControlSpec())
-        self.law.shape(60.0, 9000.0)
-        self.bal = Balance(self.law, BALL.k, BALL.radius_mm, self.cam, log=False)
-        self.t, self.p, self.v = 0.0, np.array(xy, float), np.array(v, float)
-        self.host = host_stub(belief=lambda t: (np.eye(3), self.cam.center.copy(), 0.0))
-        self.asked = [np.zeros(6)] * (1 + round(late / DT))
-        self.blind = False
-        self.lean, self.drag, self.rough, self.hold = np.array(lean, float), drag, rough, hold
-        self.track: list[tuple[float, float, float, float]] = []  # (t, x, y, speed)
-
-    def step(self) -> None:
-        self.host.setpoint = self.bal.pose(self.t, self.host)
-        self.host.ticks.append((self.t, self.host.setpoint))
-        self.asked.append(self.host.setpoint)
-        a = ball_accel(self.asked.pop(0), BALL.k) + self.lean + self.rough * np.sin(self.p / 2.5)
-        if not self.v.any() and float(np.hypot(*a)) <= self.hold:
-            a = np.zeros(2)
-        v = self.v + a * DT
-        speed = float(np.hypot(*v))
-        v = v * max(0.0, 1.0 - self.drag * DT / speed) if speed > 0 else v
-        self.p, self.v = self.p + (self.v + v) * DT / 2, v
-        self.t += DT
-        if not self.blind:
-            at = self.cam.center + np.array([*self.p, self.cam.plate_top + BALL.radius_mm])
-            seen = self.cam.project(at, np.eye(3))
-            self.bal.frame(
-                Frame(self.t, self.t, seen, np.zeros(2), d_px=self.cam.diameter(at, np.eye(3), BALL.radius_mm)),
-                self.host,
-            )
-        self.track.append((self.t, *self.p, float(np.hypot(*self.v))))
-
-    def run(self, secs: float, until=lambda: False) -> None:
-        end = self.t + secs
-        while self.t < end - 1e-9 and not until():
-            self.step()
-
-    def end(self) -> float:
-        """`end`, then on until the plate is level; how long that took (s)."""
-        t0 = self.t
-        self.bal.end()
-        self.run(END_S + 3.0, lambda: self.bal.levelled)
-        assert self.bal.levelled
-        return self.t - t0
-
-
-def played(b: Bench, p: Program) -> list[tuple]:
-    told: list[tuple] = []
-    b.bal.play = Play(
-        p,
-        b.law,
-        lambda t: told.append(("start", t)),
-        lambda x, y: told.append((b.t, x, y)),
-        lambda t, v: told.append(("push", t, *v)),
-    )
-    return told
 
 
 def test_the_orders_come_at_their_times_once_the_ball_has_rested_at_home(rig_json):
@@ -271,11 +187,11 @@ def test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_bring
     told, track = pushed(b, test, PUSH_EVERY_S - 0.1)
     (_, t0), first, home, (_, at, vx, vy) = told
     assert first[1:] == program(test, 0).targets[0][1:] and home[1:] == CENTRE
-    assert PUSH_AT_S - DT <= at - t0 <= PUSH_AT_S + PUSH_WAIT_S and (vx, vy) == program(test, 0).pushes[0][1:]
+    assert PUSH_AT_S - DT <= home[0] - t0 <= PUSH_AT_S + PUSH_WAIT_S and (vx, vy) == program(test, 0).pushes[0][1:]
     asked = math.hypot(vx, vy)
     way = track[:, 1:3] @ [vx / asked, vy / asked]
     k = int(np.argmax((track[:, 0] > at) & (way >= 0)))
-    assert track[k, 3] == pytest.approx(asked, rel=0.15) and way[k] < 3.0, track[k]
+    assert track[k, 3] == pytest.approx(asked, rel=0.15) and way[k] < LET_GO_MM + 3.0, track[k]
     r = np.hypot(track[k:, 1], track[k:, 2])
     assert r.max() < 90.0 and r[int(BACK_S / DT) :].max() <= BACK_MM, (r.max(), r[int(BACK_S / DT) :].max())
 
@@ -297,7 +213,9 @@ def test_a_ball_that_does_not_rest_where_a_push_starts_is_not_pushed(rig_json):
     ids=["not seen", "rolling", "elsewhere"],
 )
 def test_a_push_that_is_due_waits_for_the_ball_to_rest_where_it_starts(off):
-    law: Any = SimpleNamespace(r=np.zeros(2), set_target=lambda xy: None, throw=lambda xy, v: pushes.append(v))
+    law: Any = SimpleNamespace(
+        r=np.zeros(2), set_target=lambda xy: None, throw=lambda xy, v: pushes.append(v), thrown_at=None
+    )
     pushes: list[tuple] = []
     program = Program("wait", 0, 10.0, ((0.0, -60.0, 0.0),), ((1.0, 100.0, 0.0),))
     play = Play(program, law, lambda t: None, lambda x, y: None, lambda t, v: pushes.append((t, v)))
@@ -307,7 +225,11 @@ def test_a_push_that_is_due_waits_for_the_ball_to_rest_where_it_starts(off):
     play.tick(REST_S, at_home)
     for t in np.arange(0.1, 1.4, 0.1):
         play.tick(REST_S + t, {**there, **off} if t < 1.25 else there)
-    assert pushes == [(100.0, 0.0), (pytest.approx(REST_S + 1.3), (100.0, 0.0))]
+        assert pushes == ([(100.0, 0.0)] if t > 1.25 else [])
+    law.thrown_at = 2.5
+    for t in (3.0, 3.1):
+        play.tick(REST_S + t, at_home)
+    assert pushes == [(100.0, 0.0), (2.5, (100.0, 0.0))], "told once, with when the law let go"
 
 
 @pytest.mark.parametrize("then", ["another target", "the ball lost"])
@@ -339,13 +261,13 @@ def test_a_target_told_after_a_push_is_gone_to_from_the_ball_not_from_the_push(r
 def test_a_ball_lost_on_its_run_up_is_not_thrown_when_it_is_found_again(rig_json):
     b = Bench(rig_json, drag=113.0)
     told, _ = pushed(b, "H1", PUSH_AT_S + 0.4)
-    assert told[-1][0] == "push" and b.law.way is not None and b.law.way.thrown
+    assert b.law.way is not None and b.law.way.thrown
     b.blind = True
     b.run(0.7)
     assert b.law.way is None and b.law.thrown is None
     b.blind = False
     b.run(2.0)
-    assert float(np.hypot(*b.p)) <= REST_MM
+    assert float(np.hypot(*b.p)) <= REST_MM and [x for x in told if x[0] == "push"] == []
 
 
 def test_the_end_on_a_run_up_stops_the_ball(rig_json):
@@ -354,192 +276,3 @@ def test_the_end_on_a_run_up_stops_the_ball(rig_json):
     assert b.law.way is not None and b.law.way.thrown and b.end() <= END_S
     b.run(1.0)
     assert float(np.hypot(*b.p)) <= 2 * REST_MM and b.track[-1][3] == 0.0
-
-
-@pytest.mark.parametrize("late", [0.0, 0.04], ids=["prompt", "40 ms late"])
-@pytest.mark.parametrize("v", [(0.0, 0.0), (150.0, 0.0), (-120.0, 200.0)], ids=["at rest", "outward", "across"])
-def test_an_ended_balance_leaves_the_ball_at_rest_near_the_middle(rig_json, v, late):
-    b = Bench(rig_json, late=late, drag=113.0)
-    b.law.set_target((60.0, 0.0))
-    b.run(3.0)
-    b.v = np.array(v)
-    took = b.end()
-    b.run(2.0)
-    r, speed = float(np.hypot(*b.p)), b.track[-1][3]
-    assert took <= END_S and r <= 2 * REST_MM and speed == 0.0, (took, r, speed)
-
-
-def test_level_at_once_would_have_rolled_it_off(rig_json):
-    """The test above can fail: the ball of `outward` on a plate let go level at the clock."""
-    b = Bench(rig_json, drag=113.0)
-    b.law.set_target((60.0, 0.0))
-    b.run(2.0)
-    b.v = np.array([150.0, 0.0])
-    b.bal.end()
-    b.bal.end_by, b.bal.lean = b.t, np.zeros(2)  # (no wait)
-    b.run(2.0)
-    assert float(np.hypot(*b.p)) > 140.0
-
-
-def test_an_unseen_ball_is_not_waited_for(rig_json):
-    b = Bench(rig_json)
-    b.law.set_target((60.0, 0.0))
-    b.run(0.4)
-    b.blind = True
-    assert b.end() < 2.0
-
-
-def test_the_wait_for_the_ball_is_bounded(rig_json, monkeypatch):
-    """For a ball that never comes to rest, to the law."""
-    state = BallKF.state
-    monkeypatch.setattr(BallKF, "state", lambda self: {**state(self), "lies": False, "holds": True})
-    b = Bench(rig_json)
-    b.run(1.0)
-    assert END_S <= b.end() <= END_S + 1.5
-
-
-def test_a_ball_that_nothing_holds_is_let_go_once_it_is_still(rig_json):
-    """It never lies, and the plate under it never stands quite still."""
-    b = Bench(rig_json, drag=2.0)
-    b.law.set_target((60.0, 0.0))
-    b.run(3.0)
-    took = b.end()
-    assert took < 3.0 and float(np.hypot(*b.p)) <= REST_MM and b.track[-1][3] < 30.0, (took, b.p, b.track[-1])
-
-
-@pytest.mark.parametrize("x", [38.0, 40.0, 42.0])
-def test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball(rig_json, x):
-    """A ball lies where it is pulled 2 deg one way, and the next one put on the plate is not pulled so. On a plate that is left level it settles near by."""
-    b = Bench(rig_json, xy=(x, 0.0), lean=(60.0, 0.0), drag=113.0, rough=300.0)
-    b.run(4.0)
-    held = b.p.copy()
-    left = ball_accel(b.host.setpoint, BALL.k) + b.lean
-    b.end()
-    b.run(3.0)
-    level = ball_accel(b.host.setpoint, BALL.k) + b.lean
-    assert np.hypot(*level) < 60.0 and b.track[-1][3] == 0.0 and np.hypot(*b.p) < REST_MM, (held, left, level, b.p)
-
-
-@pytest.mark.parametrize("way", [0.0, 37.0, 160.0])
-def test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball(rig_json, way):
-    """REAL's base leans by up to 2.1 deg, and a tennis ball rolls on from 1.0 deg."""
-    lean, way = 6327.0 * math.sin(math.radians(2.1)), math.radians(way)
-    b = Bench(rig_json, xy=(60.0, 0.0), lean=(lean * math.cos(way), lean * math.sin(way)), drag=113.0)
-    b.run(2.0)
-    b.end()
-    b.run(4.0)
-    left = ball_accel(b.host.setpoint, BALL.k) + b.lean
-    assert np.hypot(*left) < 113.0 and b.track[-1][3] == 0.0 and np.hypot(*b.p) <= REST_MM, (left, b.p)
-
-
-def test_the_end_stops_the_orders_and_the_meter(rig_json):
-    b = Bench(rig_json)
-    told = played(b, program("G5", 0))
-    b.run(2.0)
-    b.bal.on_sight = lambda *_: pytest.fail("a frame after the end was scored")
-    n = len(told)
-    b.end()
-    assert n >= 2 and len(told) == n
-
-
-LEAN = np.array([120.0, -90.0])  # mm/s² a ball feels on the plate's base: 1.4 deg off level (REAL 12-24: 0.7 to 1.8)
-
-
-@pytest.mark.parametrize("learns", [True, False], ids=["learnt", "the base alone rolls it off"])
-def test_the_ball_stays_on_a_plate_whose_base_is_not_level(rig_json, learns):
-    b = Bench(rig_json, lean=LEAN, drag=113.0)
-    told = played(b, program("G2", 0))
-    b.run(14.0)
-    assert len(told) >= 4
-    if learns:
-        b.end()
-    else:
-        b.bal.levelling, b.bal.lean = True, np.zeros(2)
-    b.run(6.0)
-    r = float(np.hypot(*b.p))
-    assert (r <= 2 * REST_MM and b.track[-1][3] == 0.0) if learns else r > 140.0, (r, b.track[-1])
-
-
-def led_about(b: Bench, secs: float) -> None:
-    """The ball brought to and fro: rolling, it shows the plate's level (at rest it shows what pulls it in one place)."""
-    for x, y in ((40.0, 0.0), (0.0, 40.0), (-40.0, 0.0), (0.0, -40.0)) * math.ceil(secs / 4):
-        b.law.set_target((x, y))
-        b.run(1.0)
-
-
-def test_a_plate_that_lost_its_ball_rests_at_the_level_the_ball_had_shown(rig_json):
-    b = Bench(rig_json, lean=LEAN, drag=113.0)
-    led_about(b, 12.0)
-    b.p = np.array([400.0, 0.0])  # (taken away)
-    b.blind = True
-    b.run(3.0)
-    assert np.hypot(*(b.law.a + LEAN)) < 60.0, b.law.a
-
-
-def test_the_plate_goes_by_the_level_the_ball_shows_now(rig_json):
-    """The base comes to lean the other way (the board is moved): 12 s on, that is the level."""
-    b = Bench(rig_json, lean=LEAN, drag=113.0)
-    led_about(b, 12.0)
-    b.lean = -LEAN
-    led_about(b, 12.0)
-    assert b.bal.lean @ LEAN < -0.3 * LEAN @ LEAN, b.bal.lean
-
-
-def test_a_balance_ends_once(rig_json, monkeypatch):
-    b = Bench(rig_json, xy=(60.0, 0.0))
-    b.run(0.5)
-    told: list = []
-    monkeypatch.setattr(b.law, "set_target", told.append)
-    b.bal.end()
-    b.bal.end()
-    assert told == [CENTRE]
-
-
-def test_a_plate_with_no_ball_leans_no_farther_than_the_law_may_whatever_level_it_is_told(rig_json):
-    law = Bench(rig_json).law
-    for k in range(600):
-        law(k * DT, no_ball((-9000.0, 0.0)))
-    assert float(np.hypot(*law.a)) == pytest.approx(law.a_cap, rel=1e-3)
-
-
-@pytest.mark.parametrize("held_s", [1.0, 1.5, 3.0])
-def test_a_ball_held_for_a_moment_does_not_teach_the_plate_a_level_it_has_not(rig_json, held_s):
-    """A hand holds the ball 30 mm out: the law tilts the plate to its cap against it, and none of that tilt is a base that leans."""
-    b = Bench(rig_json, drag=113.0)
-    b.run(3.0)
-    until = b.t + held_s
-    while b.t < until:
-        b.p, b.v = np.array([30.0, 0.0]), np.zeros(2)
-        b.step()
-    n = len(b.track)
-    b.run(1.0)
-    assert max(math.hypot(x, y) for _, x, y, _ in b.track[n:]) < 140.0, "the law has it back before the end"
-    b.end()
-    b.run(4.0)
-    r, speed = float(np.hypot(*b.p)), b.track[-1][3]
-    assert r <= 2 * REST_MM and speed == 0.0, (r, speed, b.bal.lean)
-
-
-@pytest.mark.parametrize("seen_s", [0.4, 0.8])
-def test_a_ball_seen_only_for_a_moment_is_not_left_on_the_level_of_the_base(rig_json, seen_s):
-    """The page leaves soon after the ball came: it is brought to rest first, on a base that is 2.4 deg off level."""
-    b = Bench(rig_json, xy=(60.0, 0.0), lean=(237.0, 178.0), drag=113.0)
-    b.run(seen_s)
-    took = b.end()
-    b.run(5.0)
-    r, speed = float(np.hypot(*b.p)), b.track[-1][3]
-    assert took <= END_S + 1.5 and r <= 2 * REST_MM and speed == 0.0, (took, r, speed, b.bal.lean)
-
-
-@pytest.mark.parametrize(
-    "deg, way, target, secs", [(2.3, 210, 60.0, 0.3), (2.34, 250, 60.0, 0.4), (2.2, 300, 80.0, 0.6)]
-)
-def test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest(deg, way, target, secs):
-    """On the simulated machine, a trial that is over while its ball is on the way to its first target."""
-    level = (deg * math.cos(math.radians(way)), deg * math.sin(math.radians(way)))
-    p = Program("short", 0, secs, ((0.0, target, 0.0),))
-    _, log = scenarios.run(
-        {"kind": "test", "program": p, "level": level}, "tennis", seed=1, truth=resolve("tennis:relief=0")
-    )
-    r, speed = float(np.hypot(*log["pos"][-1])), float(np.hypot(*log["vel"][-1]))
-    assert r <= REST_MM and speed < 1.0, (r, speed, log["level"])

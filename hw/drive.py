@@ -53,6 +53,10 @@ every plant's drives are fresh from the factory, so every cold boot writes):
   tripped: disabled, shaft free, 0x39 frozen, LATCHED until 0x3D (prot §3).
 - 0x98 silence: no frame for this drive (commands and reads alike, prot §6)
   for `silence` s → hard stop in place, still enabled, F5 target dropped.
+One phase (#341, INFERRED from where a hung leg stood still, no phase current was ever measured): an Enable can leave one of the motor's two
+phases without current. The torque is then the servo's times sin^2 of the electrical angle from `phase_off`: none at that shaft angle and every
+half electrical turn from it (PHASE_PAIRS pole pairs: 0.225 deg of crank), so a slow move sticks there. `phase_next` arms it for the next F3 1
+(host/emu/drivelink.py `one_phase`); the F3 0 after it ends it. None: both phases, the torque is the servo's.
 Reads: 0x31 `read_pos`, 0x35 `read_abs` (single turn, untouched by 0x92
 and Δ), 0x39 `read_err` (θ − reference; frozen while tripped), `tripped`
 (0x3E). Not modeled: the 1.5–4° jolt at a re-enable, read quantization (0x31/
@@ -81,6 +85,7 @@ ABS_AXIS = (
 RX_DEPTH = 6  # frames waiting to be served (ASSUMED cap: K1 saw 6 served in order, deeper untested; manual: none)
 BENCH_SERVE = 0.334e-3  # s, bench F5 send → its tick: a 0x31 reply is in 0.41 ms after a tick (REPLY_PROC + its wire), the F5 sent 0.25 later
 BRAKE = 0.1  # s, F7 to a stop (id3 §2)
+PHASE_PAIRS = 50  # pole pairs of the 1.8 deg stepper: electrical turns per turn of the shaft
 STALL_SENT = 19.3e-3  # s, 0x9D trips this long after W counted from the send (21 trips, RMS 10 ms)
 AT_TARGET = 200 / 65535 * 2 * math.pi  # rad, the 0x95 band (default 200)
 AT_REST = 2 * math.pi / 60  # rad/s (1 RPM): the reference is at rest (it settles to ~1e-6, never exactly)
@@ -93,6 +98,14 @@ REPLY_LATE = (
 REPLY_PROC = (
     0.55e-3 - min_frame_time(2) - min_frame_time(8)
 )  # s (0.202), a read served → its reply on the wire: the least round trip (id3 §3) less both wires at their unstuffed least (ASSUMED: all of it after the tick)
+
+
+def by_phase(a: float, theta: float, off: float | None) -> float:
+    """The shaft acceleration `a` the servo asks for, as a drive with no current in one phase gives it (`phase_off`; None: both have theirs)."""
+    if off is None:
+        return a
+    s = math.sin(PHASE_PAIRS * (theta - off))
+    return a * s * s
 
 
 class Drive:
@@ -123,6 +136,10 @@ class Drive:
         self.heard = 0.0  # t of the last frame for this drive
         self.theta = self.omega = 0.0  # the shaft at the last step
         self.refused = 0  # F3 0 refused while running (a firmware fault if it happens)
+        self.phase_off = (
+            None  # rad: enabled with one phase only, no torque at this shaft angle (and every half electrical turn)
+        )
+        self.phase_next: float | None = None  # rad: its next F3 1 leaves it so
 
     # ---- commands ----
     def _send(self, t: float, delay: float, fn, f5: bool = False) -> None:
@@ -279,6 +296,7 @@ class Drive:
         self.delta += self.frozen if cleared else self.read_err()  # the numbers it was told now mean here (§5)
         self._hold_here(th)
         self.enabled, self.stopped, self.over_since = True, False, None
+        self.phase_off, self.phase_next = self.phase_next, None
 
     def _disable(self, th: float) -> None:
         if not self.enabled:
@@ -286,7 +304,7 @@ class Drive:
         if not self._at_rest() or abs(self.read_err()) > AT_TARGET:
             self.refused += 1  # running: refused (§2)
             return
-        self.enabled = False
+        self.enabled, self.phase_off = False, None
 
     # ---- reads ----
     def read_pos(self) -> float:
@@ -343,4 +361,4 @@ class Drive:
                 return 0.0
         else:
             self.over_since = None
-        return a
+        return by_phase(a, theta, self.phase_off)

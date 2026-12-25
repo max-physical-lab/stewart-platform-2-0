@@ -19,10 +19,12 @@ from host.base.clock import Clock
 from host.base.refused import CAL_LATE, Refused, refused_for
 from host.cal import zerogate
 from host.cal.calibrate import HOME
+from host.link.calmodel import COUNT, same_zeros
 from host.rtclient.conn import RtError, RtRpcRefused
 from host.served.realmove import Go
 from host.served.rtrun import RtRunner
 from host.session.host import Follow, Hold
+from kin.lash import LashIK
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 from tests.realws import claimed_ws, emu_server, enable_on, home_on, next_msg, run, until
 from tests.rtstub import sp2_daemon_binary
@@ -31,6 +33,7 @@ from tests.waiting import wait_until
 LATE = RtError("IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s")
 FULL = RtRpcRefused("cmd queue full")
 ZERO, NEW = 0.01, 0.02  # rad, leg 0
+BACKLASH = np.radians([0.8, 2.3, 1.1, 1.6, 0.9, 2.0])  # rad, one a leg: the size the real drives' has
 
 
 class _Daemon:
@@ -286,6 +289,71 @@ def test_a_calibration_that_leaves_the_zeros_as_they_were_told_is_the_daemons(dr
     runner.host.cal = np.full(6, NEW)
     wait_until(lambda: _enable(runner) is None or runner.failed, 5.0, "the Enable")
     assert runner.failed is None and [x for x in daemon.sent if x != "hold"] == [ZERO]
+
+
+def _told(daemon: _Daemon) -> list[float]:
+    return [x for x in daemon.sent if isinstance(x, float)]
+
+
+def test_a_plate_in_motion_does_not_tell_the_daemon_its_zeros_again(driven):
+    """#2035: the backlash's offset comes out with other last bits at each setpoint. It was told each time, 50 times a second on a moving plate, and
+    no target went out before the daemon had answered."""
+    runner, daemon, _rows = driven(Follow(lambda t: np.zeros(6)))
+
+    def rounds() -> None:
+        n = daemon.sent.count("pose") + 2  # (the first may be of the round under way)
+        wait_until(lambda: daemon.sent.count("pose") >= n or runner.failed, 5.0, "two more targets")
+
+    rounds()
+    runner.host.lash = LashIK(runner.host.ik, BACKLASH)
+    rounds()
+    told, offsets = len(_told(daemon)), set()
+    for i in range(30):
+        with runner.lock:
+            runner.host.setpoint = np.array([2 * np.sin(i), np.cos(i), 0.0, 4 * np.sin(i / 3), 3 * np.cos(i / 5), 0.0])
+            offsets.add(runner.host.trim_target().tobytes())
+        rounds()
+    assert runner.failed is None and len(offsets) == 30  # (the premise: no two are bit for bit the same)
+    assert len(_told(daemon)) == told == 2  # (the calibration, and with the backlash)
+
+
+def test_zeros_that_creep_are_told_before_they_are_a_count_off(driven):
+    runner, daemon, _rows = driven(Hold(np.zeros(6), "idle"))
+    wait_until(lambda: _enable(runner) is None, 5.0, "the zeros taken")
+    for i in range(1, 13):
+        runner.host.cal = np.full(6, ZERO + i * COUNT / 5)
+        wait_until(lambda: _enable(runner) is None or runner.failed, 5.0, "the loop's look at them")
+        assert abs(_told(daemon)[-1] - runner.host.cal[0]) <= COUNT / 2 + 1e-6  # (`sent` has six decimals)
+    assert runner.failed is None and len(_told(daemon)) == 5  # (each third step is 0.6 of a count on)
+
+
+def test_a_calibration_a_single_count_away_is_told_and_waited_for(driven):
+    slow = _Slow()
+    runner, daemon, _rows = driven(Follow(lambda t: np.zeros(6)), lambda: None, slow)
+    wait_until(lambda: "pose" in daemon.sent or runner.failed, 5.0, "the stream")
+    runner.host.cal = np.full(6, ZERO + COUNT)
+    try:
+        assert slow.asked.wait(5.0) and _enable(runner) == CAL_LATE
+        assert daemon.sent[-1] == round(ZERO + COUNT, 6)  # (no target after it)
+    finally:
+        slow.answer.set()
+    wait_until(lambda: daemon.sent[-1] == "pose" or runner.failed, 5.0, "the stream again")
+    assert runner.failed is None and _enable(runner) is None and len(_told(daemon)) == 2
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "same"),
+    [
+        (None, None, True),
+        (None, (0.0,) * 6, False),
+        ((0.0,) * 6, None, False),
+        ((ZERO,) * 6, (ZERO,) * 5 + (ZERO + 0.4 * COUNT,), True),
+        ((ZERO,) * 6, (ZERO,) * 5 + (ZERO - 0.6 * COUNT,), False),
+        ((float("nan"),) * 6, (float("nan"),) * 6, False),
+    ],
+)
+def test_zeros_are_the_same_within_half_a_count_of_every_leg(a, b, same):
+    assert same_zeros(a, b) is same
 
 
 def test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub():

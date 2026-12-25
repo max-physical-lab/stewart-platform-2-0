@@ -5,6 +5,8 @@
 VIDEO_DIR: the run's video.avi (half size) and rows.jsonl (the board directory the trial recorded; not committed: camera
 frames), or `-`: the sightings the run itself recorded (pixels only: no diameter, so no height check). Open loop (the recorded plate pose stays the input): it shows what is found, what is refused and what the law would
 command from the same data.
+
+A record of that day: "today's" is commit 08a244c15. Run it there; under a later law it stops.
 """
 
 import json

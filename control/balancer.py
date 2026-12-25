@@ -45,8 +45,9 @@ Without a ball (none yet, or a lost one forgotten) the plate goes to where a bal
 to ṙ. The feedforward is r̈ taken ahead by what each stage lags: a follows r̈(τ + lag), x1 r̈(τ + lag + 1/ω), u r̈(τ + lag + 2/ω) (lag: the drives',
 s), so on the way δ1 = δ2 = 0 and the feedback has nothing to correct. At its end the ball rests on the target, a path's own end point.
 A way to a point is there for the ball, not the other way round: its clock slows down for a ball that is BEHIND_MM[0] behind and stands at BEHIND_MM[1], so
-one that friction held longer than planned is not chased after a point that is long gone, and goes past it. A path has times of its own and a throw
-its speed: they wait for nobody. The next way goes on from where this one has got to, as fast as the ball kept up with it; from the ball itself where it lies.
+one that friction held longer than planned is not chased after a point that is long gone, and goes past it. A path has times of its own. A ball that is
+thrown leads its way itself, which ends where the law lets go of it. The next way goes on from where this one has got to, as fast as the ball kept up with
+it; from the ball itself where it lies.
 
 **Where the plate turns.** A ball rolling on a plate that pitches by θ about a point h below its top obeys (Lagrange, per
 axis; s along the plate, r the ball's radius) (1+k)·s̈ = (h + (1+k)·r)·θ̈ + s·θ̇² − g·sin θ. So every tilt turns about the
@@ -67,7 +68,7 @@ from scipy.linalg import solve_continuous_are
 from control.ctlkernel import tilt_pose
 from control.feasible import crank_limits
 from control.kfkernel import OFF_MM
-from control.pointplan import PointPlan, onward, plan, throw
+from control.pointplan import PointPlan, RunUp, onward, plan, throw
 from control.reference import Path, check
 from core.angle import DEG
 from core.units import G_MM
@@ -230,14 +231,14 @@ class Balancer:
         self.r, self.way_due, self.thrown = r, True, None
 
     def throw(self, xy: ArrayLike, v: ArrayLike) -> None:
-        """From the next tick take the ball, at rest, through `xy` (mm, plate) at the velocity `v` (mm/s), and there let go of it: from then on it is to rest at
-        `xy`, and the feedback alone stops it, as after a flick (mode H of the ball tests, control/balltests.py). A plate that cannot give v gives less: every
-        bound of the law holds on the way."""
+        """From the next tick take the ball, at rest, through `xy` (mm, plate) at the velocity `v` (mm/s), and let go of it there as it has that speed
+        (control/pointplan.py RunUp; `thrown_at`: when it did): from then on it is to rest at `xy`, and the feedback alone stops it, as after a flick
+        (mode H of the ball tests, control/balltests.py). A ball that does not get there in time is not thrown: every bound of the law holds on the way."""
         vel = np.asarray(v, float)
         if vel.shape != (2,) or not np.isfinite(vel).all() or not vel.any():
             raise ValueError(f"throw {v!r}: two finite mm/s, not both 0")
         self.set_target(xy)
-        self.thrown = vel
+        self.thrown, self.thrown_at = vel, None
 
     def check_path(self, path: Path, reach: float) -> None:
         """Infeasible (control/reference.py check), with the numbers, where `path` leaves `reach` mm or needs more tilt than the cone. Milliseconds:
@@ -264,10 +265,11 @@ class Balancer:
         self.x1, self.a, self.w = np.zeros(2), np.zeros(2), np.zeros(2)
         self.t = t
         self.h_prev = 0.0  # s, the step before (0: none, the first step does not move)
-        self.way: PointPlan | Path | None = None  # what the ball is led along, from way_t0
+        self.way: PointPlan | RunUp | Path | None = None  # what the ball is led along, from way_t0
         self.way_t0, self.way_due = 0.0, True  # (due: planned at the next tick, _way)
         self.walked: PointPlan | Path | None = None  # the last to end, until the next, a ball lost or a reset
         self.thrown = None  # mm/s: the next way is to go past the target at this velocity (`throw`)
+        self.thrown_at: float | None = None  # host s it let go of the ball last told to be thrown (None: it has not)
         self.push = 0.0  # mm/s², on a ball that friction holds where it is not to be, besides the feedback's
 
     def warm(self) -> None:
@@ -290,8 +292,10 @@ class Balancer:
         elif self.way_due:
             self._planned(t, est)
         self.way_due = False
+        if isinstance(self.way, RunUp) and self.way.lead(est["pos"], est["vel"], t - self.way_t0):
+            self.way, self.thrown_at = None, t
         if self.way is not None and t - self.way_t0 > self.way.duration:
-            self.way, self.walked = None, None if self.way.thrown else self.way
+            self.way, self.walked = None, None if isinstance(self.way, RunUp) else self.way
 
     def _planned(self, t: float, est: dict) -> None:
         """A way to rest at the target, where `plan` asks for it (0: none, the target steps): on from the way being walked or the end of the one walked
@@ -306,13 +310,12 @@ class Balancer:
             on = None
         # (the same target told again: the way to it goes on, unless it is a throw's, which would not stop there)
         if on is None or on.thrown or on.target is None or not np.array_equal(on.target, self.r):
-            nearer = (
-                on is not None and on is self.way and math.dist(on.at(tau)[0], self.r) < math.dist(est["pos"], self.r)
-            )
+            at = None if on is None else on.left(tau) if isinstance(on, RunUp) else _kept_up(on.at(tau), est["pos"])
+            nearer = at is not None and on is self.way and math.dist(at[0], self.r) < math.dist(est["pos"], self.r)
             if est["lies"] and not nearer:
-                on, self.push = None, 0.0  # (what leads and pushes it does so toward another place)
-            on = on and onward(_kept_up(on.at(tau), est["pos"]), self.r, a_max, j_max, self.spec.plan_v)
-            self.way = on or plan(est["pos"], est["vel"], self.r, a_max, j_max, self.spec.plan_v)
+                at, self.push = None, 0.0  # (what leads and pushes it does so toward another place)
+            onto = at and onward(at, self.r, a_max, j_max, self.spec.plan_v)
+            self.way = onto or plan(est["pos"], est["vel"], self.r, a_max, j_max, self.spec.plan_v)
             self.way_t0, self.walked = t, None
 
     def _led(self, t: float, dt: float, est: dict) -> tuple[NDArray[np.float64], ...]:

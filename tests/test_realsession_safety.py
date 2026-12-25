@@ -8,6 +8,7 @@ from host.link.calmodel import IDENTITY
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.base.linkvocab import Status
+from host.base.refused import Refused
 from host.served.realsession import Session
 from tests.machinestub import MachineStub
 
@@ -66,3 +67,23 @@ def test_a_leg_reaches_the_machine(session):
     m.state = "fault"  # a reboot is for a fault or off machine (host/safety/powerrules.py STATES)
     s.drive_power("reboot", leg=3)
     assert m.powered == [("reboot", 3)]
+
+
+@pytest.mark.parametrize("back, sent", [((), []), ((1,), []), ((3,), [("reboot", 3)]), (None, [("reboot", 3)])])
+def test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing(session, monkeypatch, back, sent):
+    """#2026: refused, not answered ok. A G474 that does not report its drives (None) leaves the one way to find out: it is sent."""
+    s, m = session, session.machine
+    m.powered.clear()
+    lost = Status(
+        np.zeros(6), np.r_[np.zeros(3), np.nan, np.zeros(2)], "off", ("off",) * 6, None, False, 0.0, 0.0, back
+    )
+    monkeypatch.setattr(m, "status", lambda: lost)
+    monkeypatch.setattr(m, "qok", 0x3F & ~(1 << 3))
+    assert s.waiting is None
+    if sent:
+        s.drive_power("reboot", leg=3)
+    else:
+        with pytest.raises(Refused) as e:
+            s.drive_power("reboot", leg=3)
+        assert e.value.code == "no_motor_power"
+    assert m.powered == sent

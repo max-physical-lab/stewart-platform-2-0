@@ -1,6 +1,7 @@
 use sp2_core::LEGS;
 use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::*;
+use sp2_daemon::os_rt::HubClass;
 use sp2_daemon::protocol::*;
 use sp2_daemon::rawlog::SEGMENT_BYTES;
 use sp2_daemon::serial_io::SerialConfig;
@@ -177,6 +178,7 @@ fn a_stop_raised_during_an_outage_reaches_a_faulted_board_on_reconnect() {
                 clock: None,
                 raw_base: raw_base_in(),
                 raw_segment_bytes: SEGMENT_BYTES,
+                hub: HubClass::Default,
             },
             d_sh,
         );

@@ -10,7 +10,19 @@ import pytest
 from ruckig import Ruckig, RuckigError
 
 from control.balancer import ON_WAY_MM, Balancer, ControlSpec
-from control.pointplan import OUT_MM, THROW_JERK, onward, plan, throw
+from control.pointplan import (
+    EASY,
+    HELD_JERK,
+    HELD_MM,
+    HELD_S,
+    LET_GO_MM,
+    OUT_MM,
+    THROW_JERK,
+    RunUp,
+    onward,
+    plan,
+    throw,
+)
 from control.reference import path
 from host.base.tracking import RAIL_MM
 from tests.estimates import ball_at, no_ball
@@ -58,42 +70,125 @@ def test_a_throw_that_is_no_velocity_is_refused_and_changes_nothing() -> None:
 
 
 @pytest.mark.parametrize("speed", [50.0, 300.0])
-def test_a_throw_goes_past_the_point_at_its_speed_and_no_faster_on_the_way(speed) -> None:
-    v = speed * np.array([0.6, 0.8])
-    way = throw((-54.0 + 8.0, -72.0 - 6.0), (0.0, 0.0), v, 2000.0)  # (90 mm before it, the ball 10 mm off the line)
+def test_a_throw_comes_to_its_speed_within_its_bounds_and_the_ball_is_let_go_of_past_the_point(speed) -> None:
+    u, start = np.array([0.6, 0.8]), np.array([-46.0, -78.0])  # (90 mm before the point, 10 mm off the line)
+    way = throw(start, (0.0, 0.0), speed * u, 2000.0)
     assert way is not None and way.thrown
-    _, p, vel, a = _walk(way)
-    assert (
-        np.allclose(p[0], (-46.0, -78.0))
-        and np.allclose(vel[0], 0)
-        and np.allclose(a[0], 0)
-        and np.allclose(a[-1], 0, atol=1e-6)
-    )
-    assert np.allclose(p[-1], (8.0, -6.0), atol=1e-6) and np.allclose(vel[-1], v), (
-        "past the point, as far beside it as the ball began"
-    )
-    assert np.linalg.norm(vel, axis=1).max() <= speed + 1e-6 and (np.diff(p @ v) >= -1e-9).all()
+    p, rows, t = start.copy(), [], 0.0
+    while not way.lead(p, way.at(t)[1], t):  # (a ball that does as it is led)
+        assert t < way.duration
+        rows.append((p, *way.at(t)))
+        p, t = p + way.at(t)[1] * 1e-3, t + 1e-3
+    ball, r, v, a = (np.array(x) for x in zip(*rows, strict=True))
+    assert np.allclose(r, ball) and np.allclose(v[0], 0) and np.allclose(a[0], 0) and np.allclose(v[-1], speed * u)
+    assert 0 <= p @ u <= speed * 1e-3 + 1e-9, "as it goes past the point"
+    assert np.linalg.norm(v, axis=1).max() <= speed + 1e-6
     assert np.linalg.norm(np.diff(a, axis=0), axis=1).max() / 1e-3 <= THROW_JERK * (1 + 1e-3)
+    assert np.allclose(np.diff(v, axis=0) / 1e-3, a[:-1], atol=THROW_JERK * 1e-3), (
+        "the plate is told the speed's own rise"
+    )
     point = plan((0, 0), (0, 0), (60, 0), A_MAX, J_MAX, V_MAX)
     assert point is not None and not point.thrown
 
 
-def test_a_throw_from_too_near_ends_past_the_point_and_never_backs_up() -> None:
-    way = throw((-60.0, 0.0), (0.0, 0.0), (300.0, 0.0), 2000.0)  # (300 mm/s takes 88 mm)
+def _run_up(speed: float = 100.0) -> RunUp:
+    """From 60 mm before the point, along x."""
+    way = throw((-60.0, 0.0), (0.0, 0.0), (speed, 0.0), 2000.0)
     assert way is not None
-    _, p, vel, _ = _walk(way)
-    assert (np.diff(p[:, 0]) >= 0).all() and p[-1, 0] == pytest.approx(27.8, abs=0.1)
-    assert vel[-1, 0] == pytest.approx(300.0, abs=0.01)
+    return way
+
+
+@pytest.mark.parametrize(
+    ("seen", "goes"),
+    [
+        ([(-1.0, 100.0)], False),
+        ([(0.0, 100.0)], True),
+        ([(1.0, 108.0)], True),
+        ([(1.0, 90.0)], False),
+        ([(1.0, 250.0)], True),
+        ([(1.0, 90.0), (2.0, 97.5)], True),
+        ([(-2.0, 120.0), (-1.0, 90.0), (1.0, 90.0)], False),
+        ([(LET_GO_MM - 0.1, 60.0)], False),
+        ([(LET_GO_MM, 60.0)], True),
+    ],
+    ids=[
+        "before the point",
+        "at the point and the speed",
+        "a little fast",
+        "too slow",
+        "much too fast",
+        "got to the speed past the point",
+        "through the speed before the point",
+        "too slow, not far past",
+        "too slow, far past",
+    ],
+)
+def test_a_thrown_ball_is_let_go_of_past_the_point_at_the_speed_asked(seen, goes) -> None:
+    way = _run_up()
+    *before, last = [way.lead((x, 3.0), (v, 80.0), 0.5 + 0.01 * n) for n, (x, v) in enumerate(seen)]
+    assert not any(before) and last is goes, "(80 mm/s across the way are no speed along it)"
+
+
+@pytest.mark.parametrize(
+    ("ball", "asked"), [(0.6, 1.0), (1.2, 1.2), (2.0, EASY)], ids=["slow", "a little fast", "much too fast"]
+)
+def test_a_ball_a_little_fast_on_its_run_up_goes_on_so_and_the_way_stays_on_its_line(ball, asked) -> None:
+    way = _run_up()
+    way.lead((-20.0, 9.0), (100.0 * ball, 30.0), 0.5)
+    r, v, a = way.at(0.5)
+    assert np.allclose(r, (-20.0, 0.0)) and np.allclose(v, (100.0 * asked, 0.0)) and np.allclose(a, 0.0)
+
+
+def test_a_way_told_during_a_run_up_goes_on_from_the_ball_not_from_the_speed_it_should_have() -> None:
+    way = _run_up(300.0)
+    way.lead((-59.5, 4.0), (12.0, -5.0), HELD_S + 0.5)  # (held since the start: 300 mm/s asked by now)
+    assert way.at(HELD_S + 0.5)[1][0] == pytest.approx(300.0)
+    on = onward(way.left(HELD_S + 0.5), (0.0, 0.0), A_MAX, J_MAX, V_MAX)
+    assert on is not None
+    r, v, a = on.at(0.0)
+    assert np.allclose(r, (-59.5, 4.0)) and np.allclose(v, (12.0, -5.0)) and np.allclose(a, (HELD_JERK * 0.5, 0.0))
+
+
+def test_a_throw_on_a_plate_that_leans_little_takes_longer_and_leans_no_more() -> None:
+    way = throw((-60.0, 0.0), (0.0, 0.0), (100.0, 0.0), 150.0)
+    assert way is not None
+    v, a = (np.array([way.at(t)[k][0] for t in np.arange(0.0, 1.0, 1e-3)]) for k in (1, 2))
+    assert a.max() == pytest.approx(150.0) and v[-1] == pytest.approx(100.0) and np.argmax(v > 99.0) > 600
+
+
+def test_the_plate_leans_ever_more_to_a_ball_that_is_held_on_its_run_up_until_it_goes() -> None:
+    way, free = _run_up(), _run_up()
+
+    def lean(x: float, t: float) -> float:
+        way.lead((x, 0.0), (0.0, 0.0), t)
+        assert way.at(t)[0][0] == pytest.approx(x), "the way waits for the ball"
+        return float(way.at(t + 0.1)[2][0] - free.at(t + 0.1)[2][0])
+
+    assert lean(-60.0, 0.0) == lean(-60.0, HELD_S) == 0.0
+    assert lean(-60.0, HELD_S + 0.5) == pytest.approx(HELD_JERK * 0.5)
+    assert lean(-60.0 + 0.9 * HELD_MM, HELD_S + 1.0) == pytest.approx(HELD_JERK), "a ball that gives a little is held"
+    assert lean(-60.0 + HELD_MM, HELD_S + 1.01) == 0.0
+    assert lean(-60.0, 2 * HELD_S + 1.51) == pytest.approx(HELD_JERK * 0.5), "held again, farther on"
+
+
+def test_a_ball_that_does_not_get_to_the_point_is_not_thrown() -> None:
+    law, est = _bench_law(), ball_at((-60.0, 0.0))
+    law.throw((0.0, 0.0), (100.0, 0.0))
+    ends = 2 * (60.0 / 100.0 + 2 * math.sqrt(100.0 / THROW_JERK))
+    for t in np.arange(0.0, ends + 0.01, 0.005):
+        law(t, est)
+        assert (law.way is not None) == (t <= ends) and law.thrown_at is None
+    assert law.walked is None and tuple(law.r) == (0.0, 0.0)
 
 
 def test_the_point_of_a_throw_told_again_on_the_way_is_one_to_stop_at() -> None:
     law, est = _bench_law(), ball_at((-90.0, 0.0))
-    law.throw((0.0, 0.0), (200.0, 0.0))  # (the ball on the line: the way's own end is the point)
+    law.throw((0.0, 0.0), (200.0, 0.0))
     law(0.0, est)
     assert law.way is not None and law.way.thrown
-    law(0.25, {**est, "pos": law.way.at(0.25)[0], "vel": law.way.at(0.25)[1]})
+    law(0.25, {**est, "pos": np.array([-75.0, 0.0]), "vel": law.way.at(0.25)[1]})
     law.set_target((0.0, 0.0))
-    law(0.26, {**est, "pos": law.way.at(0.26)[0], "vel": law.way.at(0.26)[1]})
+    law(0.26, {**est, "pos": np.array([-74.0, 0.0]), "vel": law.way.at(0.26)[1]})
     assert law.way is not None and not law.way.thrown and np.allclose(law.way.at(9.0)[0], 0, atol=1e-6)
 
 

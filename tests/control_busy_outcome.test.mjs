@@ -17,6 +17,8 @@ const { makeLease, WHO } = await import('../web/control/lease.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const { powerCard } = await import('../web/control/power.js');
 const { ARM_MS } = await import('../web/control/ui.js');
+const { movePanel } = await import('../web/control/move.js');
+const { cmd } = await import('../web/control/proto/cmd.js');
 
 const region = () => document.body.children.find((c) => c.getAttribute('role') === 'status');
 // the page timers run on node's mocked clock (the busy announce writes each message in a later task): a tick runs them, no wall time
@@ -160,3 +162,117 @@ test('Take control of a lapsed lease (its key is claim, not claim.take): the end
   said('Take control refused');
 });
 
+// ---- Go across a new connection (#2024): the card is cancelled by the hello; only a Go the host refused is said refused
+const PLAN = { T: 1.25, binding: { kind: 'speed', leg: 2 }, job: 'boot-7' };
+/** the Move card on the page, its Go sent; `asked`: the jobs it looked up, `line`: the window's status line as [words, tone] */
+function moveCard() {
+  const asked = [], heard = [], at = { line: ['', ''] };
+  const p = movePanel({ reason: laneFor(), running: () => true, getTarget: () => [1, 2, 3, 0, 0, 0],
+    go: (target, speed) => cmd.run(() => {}, 'move', null, { target, speed }), look: (job) => asked.push(job), tell: (text, tone) => { at.line = [text, tone]; } });
+  const go = p.tail[1];
+  document.body.append(go);
+  click(go);
+  said('Go: Planning…');
+  return { p, go, asked, heard, line: () => at.line,
+    /** what the page's region says from now on, every message once */
+    listen() { for (let i = 0; i < 200; i++) { const t = region()?.textContent; if (t && heard.at(-1) !== t) heard.push(t); mock.timers.tick(3); } return heard; } };
+}
+const NOT_KNOWN = 'Last move: not known how it ended';
+
+test('Go answered and moving, then a new connection: not said refused; the record it asks for says how it ended', () => {
+  for (const [record, want] of [
+    [{ status: 'unknown' }, [NOT_KNOWN, 'bad']], [{ status: 'ended', outcome: 'done' }, ['Last move arrived', 'ok']],
+    [{ status: 'ended', outcome: 'short' }, ['Last move did not arrive', 'bad']], [{ status: 'ended', outcome: 'dropped' }, ['Last move did not arrive', 'bad']],
+    [{ status: 'not_sent' }, ['Last move was refused', 'bad']]]) {
+    const c = moveCard();
+    c.p.planned(PLAN);
+    c.p.progress({ progress: 0.26 }, null);
+    inflight.clear();
+    c.p.cancel(); // the hello sets the mode anew (web/control/state/modeController.js)
+    c.p.hello();
+    assert.equal(busy(c.go), false, 'Go is free again');
+    assert.deepEqual(c.asked, ['boot-7'], 'the record is asked for by the id the planned reply gave');
+    assert.deepEqual(c.line(), [NOT_KNOWN, 'warn'], 'until it answers');
+    c.p.records([{ job: 'boot-8', status: 'ended', outcome: 'done' }, { job: 'boot-7', ...record }]);
+    assert.deepEqual(c.line(), want);
+    assert.ok(!c.listen().includes('Go refused'), `said: ${c.heard}`);
+  }
+});
+
+test('Go cut off before the host answered: it has no id to ask for, so how it ended is not known; never refused', () => {
+  const c = moveCard();
+  inflight.down('link down');
+  inflight.clear();
+  c.p.cancel();
+  c.p.hello();
+  assert.deepEqual(c.asked, []);
+  assert.deepEqual(c.line(), [NOT_KNOWN, 'bad']);
+  assert.ok(!c.listen().includes('Go refused'), `said: ${c.heard}`);
+});
+
+test('the line came back and the Move is still under way: followed to its end', () => {
+  const c = moveCard();
+  c.p.planned(PLAN);
+  c.p.cancel();
+  c.p.hello();
+  c.p.records([{ job: 'boot-7', status: 'running' }]);
+  assert.deepEqual(c.line(), ['', '']);
+  c.p.progress({ progress: 0.8 }, null);
+  c.p.progress(null, null);
+  assert.equal(c.p.notes[1].textContent, 'Arrived');
+});
+
+test('a record that is not there leaves it not known; the next Go, or another mode, takes the words away', () => {
+  const c = moveCard();
+  c.p.planned(PLAN);
+  c.p.cancel();
+  c.p.hello();
+  c.p.records([{ job: 'boot-8', status: 'ended', outcome: 'done' }]);
+  assert.deepEqual(c.line(), [NOT_KNOWN, 'bad']);
+  c.p.cancel();
+  assert.deepEqual(c.line(), ['', '']);
+  c.p.hello();
+  assert.deepEqual([c.line(), c.asked], [['', ''], ['boot-7']], 'nothing cut off: nothing said, nothing asked');
+});
+
+test('the line drops again before the record came: asked for again, and its answer is still said', () => {
+  const c = moveCard();
+  c.p.planned(PLAN);
+  for (let i = 0; i < 2; i++) {
+    c.p.cancel();
+    c.p.hello();
+    assert.deepEqual(c.line(), [NOT_KNOWN, 'warn']);
+  }
+  assert.deepEqual(c.asked, ['boot-7', 'boot-7']);
+  c.p.records([{ job: 'boot-7', status: 'ended', outcome: 'done' }]);
+  assert.deepEqual(c.line(), ['Last move arrived', 'ok']);
+});
+
+test('the next Go pressed before the record came: the record is no longer said, nor taken for the new Go', () => {
+  const c = moveCard();
+  c.p.planned(PLAN);
+  c.p.cancel();
+  c.p.hello();
+  click(c.go);
+  for (const status of ['ended', 'running']) c.p.records([{ job: 'boot-7', status, outcome: 'done' }]);
+  assert.deepEqual(c.line(), ['', '']);
+  c.p.progress(null, null);
+  assert.match(c.p.notes[0].textContent, /Planning/, 'the new Go is still being planned');
+});
+
+test('controls: a Go that arrived is said done and one the host refused is said refused, and neither is asked for after a new connection', () => {
+  const done = moveCard();
+  done.p.planned(PLAN);
+  inflight.reply('move');
+  done.p.progress({ progress: 0.5 }, null);
+  done.p.progress(null, null);
+  said('Go done');
+  done.p.cancel();
+  done.p.hello();
+  const no = moveCard();
+  no.p.failed('Out of reach');
+  said('Go refused');
+  no.p.cancel();
+  no.p.hello();
+  assert.deepEqual([done.asked, no.asked, done.line(), no.line()], [[], [], ['', ''], ['', '']]);
+});

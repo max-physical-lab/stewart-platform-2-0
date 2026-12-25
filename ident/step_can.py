@@ -132,7 +132,12 @@ def record_h5(ctx: Ctx) -> None:
     home, landed = [], []
     for _ in range(H5_REPEATS):
         machine.power("enable")
-        run.advance(p.t + 0.2)
+        by = p.t + 10.0
+        while machine.status().state != "on":  # (the board's check stroke first: firmware/g474/core/fw_prove.c)
+            if p.t > by:
+                raise RuntimeError(f"h5: the drives did not come on in 10 s: {machine.status()}")
+            run.advance(p.t + 0.05)
+        run.advance(p.t + 0.1)  # (the host's tick that hears `on` puts a Hold in place of its mode)
         start = host.setpoint.copy()
         target = (
             HOME + np.r_[rng.uniform(-3, 3, 2), rng.uniform(-2, 2), rng.uniform(-0.5, 0.5, 2), 0.0]

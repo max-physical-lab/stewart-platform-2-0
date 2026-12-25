@@ -44,6 +44,7 @@ int main(void) {
     ut_isr();
     ut_probe();
     ut_accel_spacing();
+    ut_prove();
     printf("%d checks, %d failed\n", ut_checks, ut_failures);
     return ut_failures ? 1 : 0;
 }

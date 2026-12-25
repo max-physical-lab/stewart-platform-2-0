@@ -1,5 +1,5 @@
 """Every Stop path sends the daemon its trim freeze before the Stop returns (#1678 round 2):
-only a Stop establishes the freeze (docs/pitfalls.md#trim-freeze-rule), and the daemon is its one
+a Stop establishes the freeze (docs/pitfalls.md#trim-freeze-rule), and the daemon is its one
 owner, so a Python Stop (a power Stop, a stopScript) asks the daemon to freeze (`FreezeTrim`)
 from its run, after the stop itself went out and under no lock. A freeze that cannot be sent
 never refuses the Stop: the Stop still stops, and the failure is recorded on the runner and

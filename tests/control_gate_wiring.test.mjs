@@ -138,6 +138,7 @@ const EXEMPT = {
   'lease.js::(anon)::?': 'the lease protocol (take, release): never gated; the lease is what the gate reads',
   'script/main.js::listRuns::runs.list': 'the routines page\'s read of the catalogue (runs list): free and taken while paused (verb table), so only the link holds it; the page sends it at each hello and after a recording',
   'script/compileloop.js::fire::routines.compile': 'a compile is a read of the host\'s planner (lease free, paused ok, nothing driven): it is asked at each pause in editing, and its answer is the form\'s verdict; Save and Run are the gated commands',
+  'page.js::look::job': 'the page\'s read of the host\'s newest moves (job): asked once after a new connection cut a Go off (move.js hello); a read, free in every state (verb table), nothing driven',
   'lease.js::renew::claim': 'the lease renewal on the page\'s own clock while it drives: never gated (the lease is what the gate reads)',
   'page.js::sim::?': 'the simulated world\'s one sender (sim(action, values)): each sim control is bound or gated where it is built (pause.js, catch, disturb)',
   'panels/fan.js::ask::?': 'the Fan card\'s one sender (ask): the switch and the level slider (fan.set) and Read (fan.get) are bindLock\'d where built (panels/fan.js)',

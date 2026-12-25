@@ -117,7 +117,7 @@ test('the host\'s messages reach their handlers (hidden tab: as they come); send
     const push = (k) => (m) => got.push([k, m.type ?? m]);
     const link = makeLink({ onHello: push('hello'), onFrame: push('frame'), onPlan: push('plan'), onRanges: push('ranges'),
       onRefused: (m) => { inflight.refuse(m.re, m.action, m.ask); got.push(['refused', m.message ?? m.type]); }, // the page wires a refusal to the store (refusals.js)
-      onError: push('error'), onWarming: push('warming'),
+      onError: push('error'), onWarming: push('warming'), onJobs: push('job'),
       onThrow: (t) => got.push(['throw', t]), onPreview: (t) => got.push(['preview', t]), now: () => t });
     const a = sockets.at(-1);
     cmd.run(link.send, 'sim', 'pause', { on: true });
@@ -127,9 +127,9 @@ test('the host\'s messages reach their handlers (hidden tab: as they come); send
     cmd.run(link.send, 'sim', 'pause', { on: true });
     link.send({ type: 'mode', mode: 'idle' });
     assert.deepEqual(sent.map(({ ask: _ask, ...m }) => m), [{ type: 'sim', action: 'pause', on: true }, { type: 'mode', mode: 'idle' }]); // ask: web/control/proto/cmd.js (checked by the stale-refusal tests)
-    for (const m of [{ type: 'warming' }, { type: 'hello' }, { type: 'frame', sim: {} }, { type: 'planned' }, { type: 'ranges' },
+    for (const m of [{ type: 'warming' }, { type: 'hello' }, { type: 'frame', sim: {} }, { type: 'planned' }, { type: 'job' }, { type: 'ranges' },
       { type: 'refused' }, { type: 'error' }, { type: 'throw', throw: 1 }, { type: 'preview', throw: 2 }]) a.say(m);
-    assert.deepEqual(got.slice(1).map(([k]) => k), ['warming', 'hello', 'frame', 'plan', 'ranges', 'refused', 'error', 'throw', 'preview']);
+    assert.deepEqual(got.slice(1).map(([k]) => k), ['warming', 'hello', 'frame', 'plan', 'job', 'ranges', 'refused', 'error', 'throw', 'preview']);
     assert.deepEqual(got.at(-2), ['throw', 1]); // the throw's payload, not the envelope
     assert.deepEqual(got.at(-1), ['preview', 2]);
     assert.ok(link.up());

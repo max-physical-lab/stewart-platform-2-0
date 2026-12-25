@@ -26,7 +26,8 @@ def check(program: Program, policy: object) -> None:
 
 class Play:
     """`law`: the Balance's policy, which `check` let the program pass; `start(t)`: called once, at the tick the ball has rested at CENTRE for REST_S and
-    the program's clock begins, with its path if it has one; `told(x, y)`: each target, as it goes to the law; `pushed(t, v)`: each push, as it begins."""
+    the program's clock begins, with its path if it has one; `told(x, y)`: each target, as it goes to the law; `pushed(t, v)`: each push, as made: the
+    law let go of the ball at t."""
 
     def __init__(
         self,
@@ -41,12 +42,14 @@ class Play:
         self.since: float | None = None  # host s the ball has been at CENTRE from (None: it is not there)
         self.at = CENTRE  # the target told last
         self.n = self.m = 0  # targets and pushes done with
+        self.throwing: tuple[float, float] | None = None  # the push the law was told, until it is made
 
     def tick(self, t: float, est: dict) -> None:
         """The orders due at host time t, the ball as `est` has it (control/estimator.py state)."""
         if self.t0 is None and not self._started(t, est):
             return
         assert self.t0 is not None
+        self._made()
         while self.n < len(self.program.targets) and self.program.targets[self.n][0] <= t - self.t0:
             self.at = self.program.targets[self.n][1:]
             self.law.set_target(self.at)
@@ -73,6 +76,12 @@ class Play:
         self.start(t)
         return True
 
+    def _made(self) -> None:
+        """The push the law was told, once it has let go of the ball; one it called off is never made."""
+        if self.throwing is not None and isinstance(self.law, Throws) and self.law.thrown_at is not None:
+            self.pushed(self.law.thrown_at, self.throwing)
+            self.throwing = None
+
     def _push(self, t: float, est: dict) -> None:
         """The push that is due, once the ball rests where it was sent to for it; one that does not within PUSH_WAIT_S is not pushed."""
         assert self.t0 is not None and isinstance(self.law, Throws)
@@ -80,7 +89,7 @@ class Play:
         if est["ok"] and math.dist(est["pos"], self.at) <= REST_MM and math.hypot(*est["vel"]) <= REST_V:
             self.law.throw(CENTRE, (vx, vy))
             self.told(*CENTRE)
-            self.pushed(t, (vx, vy))
+            self.throwing = (vx, vy)
             self.m += 1
         elif t - self.t0 > when + PUSH_WAIT_S:
             self.m += 1

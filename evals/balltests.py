@@ -157,10 +157,8 @@ def raw(p: balltests.Program, log: dict[str, Any], meta: dict[str, Any]) -> dict
         return None
     w = (log["t"] >= t0) & (log["t"] <= t0 + p.secs)
     cut = {k: log[k][w] for k in ("t", "pos", "cmd")}
-    # (from a push on the ball is to be at CENTRE; one not made left the target where it was)
-    marks = sorted([(t0 + t, x, y) for t, x, y in p.targets] + [(t, *balltests.CENTRE) for t, _, _ in log["pushed"]])
     edge = float(rig_of()["platform"]["radius"])
-    return from_log(cut, marks, goal0=balltests.CENTRE, cap_deg=log["cone"], edge_mm=edge, meta=meta).to_dict()
+    return from_log(cut, log["told"], goal0=balltests.CENTRE, cap_deg=log["cone"], edge_mm=edge, meta=meta).to_dict()
 
 
 def verdict(p: balltests.Program, log: dict[str, Any]) -> Verdict:

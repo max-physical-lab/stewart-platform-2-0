@@ -11,6 +11,7 @@ import os
 import numpy as np
 import pytest
 
+from host.base.refused import Refused
 from host.machine.machine import check_enable
 from host.safety import continuity as c
 from host.session import hostframe, machsel
@@ -51,6 +52,10 @@ def _last(s) -> c.LastPose:
     lp = c.read_last_pose(_path(s), s.keeper.frame())
     assert lp is not None, "no last_pose.json in the frame"
     return lp
+
+
+def _reboots(s) -> list[str]:
+    return [x for x in s.report()["next"] if x.startswith("power reboot ")]
 
 
 def test_no_last_q_fails_closed_then_seeds(emu):
@@ -111,6 +116,10 @@ def test_silence_restart_forgets_qok_and_reboot_recovers(emu):
     with pytest.raises(ValueError, match=r"are disabled \(a fault dropped them\): Release, then Enable"):
         s.drive_power("enable")
     s.drive_power("release")  # taken at once over legs of unknown height (#678)
+    assert s.waiting is None and _reboots(s) == []  # #2026: no drive answers, so no reboot is named and none is taken
+    with pytest.raises(Refused, match="leg 2's drive does not answer") as e:
+        s.drive_power("reboot", leg=2)
+    assert e.value.code == "no_motor_power"
     for leg in range(6):  # the supply cut while silent: each 0x31 reads 0 where its shaft stands
         s.emulator.command(f"fault {leg} restart")
     for leg in range(6):
@@ -118,6 +127,7 @@ def test_silence_restart_forgets_qok_and_reboot_recovers(emu):
     s.clock.sleep(1.0)
     assert s.machine.qok == 0  # a restarted drive's 0x31 is not the crank: nothing re-learns it until a POWER reboot
     assert _last(s).seq == seq0 and os.stat(_path(s)).st_mtime_ns == mtime0  # nothing written off a silence
+    assert _reboots(s) == [f"power reboot {leg}" for leg in range(6)]  # they answer
     for leg in range(6):  # each drive's power-up reads its own turn back
         s.drive_power("reboot", leg=leg)
     assert holds_within(lambda: s.machine.qok == ALL, 20.0, clock=s.clock, interval=0.02)

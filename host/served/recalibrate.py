@@ -50,6 +50,7 @@ CODES = {  # code -> what ended the job, in the fewest words (the CLI's; the pag
     "not_settled": "home could not be confirmed",
     "failed": "calibration failed",
 }
+PASSING = ("enabling", "clearing")  # the board's states on the way out of a fault
 FAULT_OUT = {"tripped": "clear", "drives_off": "release"}  # an Enable a fault refuses -> what lets its drives go first
 
 
@@ -215,6 +216,7 @@ class Recalibrate:
             powerverb.motor(self.live, {"state": "on"})
         if s.machine.status().state == "fault":
             self._out_of_fault()
+        self._carried_out(lambda state: state not in ("fault", *PASSING), "the fault did not end")
         if s.machine.status().state not in ("off", "stopped"):
             cut(s.host, "recalibrate")
             self.live.hold()
@@ -278,7 +280,21 @@ class Recalibrate:
                 self._energize("clear")
             else:
                 s.drive_power("release")
-        self._until(lambda: s.machine.status().state != "fault", POWER_S, "no_power", "the fault did not end")
+
+    def _carried_out(self, over: Callable[[str], bool], why: str) -> None:
+        """Until the board is through with an Enable or a Clear, `over(state)`: a Stop sent into one that switches a leg's drive off and on (firmware/g474/core/fw_power.c
+        fw_reenable_legs) leaves that leg off, and the next Enable is refused. A fault it ends in ends the job, in the board's words."""
+        left = False  # (the fault the Enable was sent from is still said until the board has taken it)
+
+        def done() -> bool:
+            nonlocal left
+            st = self._session.machine.status()
+            if st.state == "fault" and left:
+                raise _End("no_power", st.fault or why)
+            left = left or st.state != "fault"
+            return over(st.state)
+
+        self._until(done, POWER_S, "no_power", why)
 
     def _enable(self) -> None:
         s = self._session
@@ -288,7 +304,7 @@ class Recalibrate:
             except ValueError as e:
                 code, why = self._sorted(e)
                 raise _End("no_power" if code == "failed" else code, why) from e
-        self._until(lambda: s.machine.status().state == "on", POWER_S, "no_power", "the machine did not come on")
+        self._carried_out(lambda state: state == "on", "the machine did not come on")
         s.require_on(settle=True)
 
     def _energize(self, action: str) -> None:

@@ -256,8 +256,10 @@ class CMachine:
         try:
             self.configure()
             t_on = self.plant.t
+            self.app.prove(False)  # (a machine that is on already: board.py bring_up)
             self.power("enable")
             B._wait(self.board, "on", BOOT_LIMIT, self.board.ghost)
+            self.app.prove(True)
             # `on` comes before each drive's own arming ends (its ZERO, then its F5 stream): held until every leg streams (let go
             # sooner, the weight moved two legs still arming and their stream began 70 ms late, a step: measured 11-30)
             while {e[1] for e in self.log if e[0] >= t_on and e[2] == "f5"} != set(range(self.plant.n)):

@@ -380,7 +380,9 @@ class Plant:
             elif not dv.enabled:
                 passive = np.zeros(self.n) if passive is None else passive
                 passive[i] = -DETENT * math.sin(DETENTS * (th + dv.abs0))
-            frl[self.a_dof[i]] = 0.0 if dv.enabled else self.hold  # the gearbox's hold, released only (as the kernel)
+            frl[self.a_dof[i]] = (
+                0.0 if dv.enabled and dv.phase_off is None else self.hold
+            )  # the gearbox's hold: a released drive, and one with one phase only (as the kernel)
         d.ctrl[:] = self.j0 * self.alpha
         k, dg = 1, self._drag  # plant/hit.py, as the kernel: the contact spring, sub-steps, the air
         if dg:
