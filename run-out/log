@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S35 1 failed, 91 passed in 15.17s
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+== S36 1 failed, 91 passed in 13.82s
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+== S37 92 passed in 13.82s
+== S40 1 failed, 91 passed in 14.59s
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
