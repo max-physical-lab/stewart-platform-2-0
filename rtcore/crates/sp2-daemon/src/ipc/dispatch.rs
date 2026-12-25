@@ -6,11 +6,11 @@ use sp2_core::wire::PowerAction;
 
 use crate::client_out::ClientOut;
 use crate::protocol::*;
-use crate::rt_loop::StagedTrajectory;
 use crate::serial_io::IpcToSerial;
 use crate::stop_owed::{StopCause, StopSignal};
 
 use super::flush::{forward_serial, send_event};
+use super::upload::{self, Path};
 use super::{IpcChannels, StopWaiters};
 
 pub(super) fn push_rt_cmd(
@@ -41,7 +41,7 @@ pub(super) fn push_rt_action(
     true
 }
 
-fn refuse(out: &mut ClientOut, id: u64, why: &str) -> bool {
+pub(super) fn refuse(out: &mut ClientOut, id: u64, why: &str) -> bool {
     send_event(
         out,
         &IpcEvent::Reply {
@@ -192,47 +192,27 @@ pub(super) fn dispatch_json_cmd(
             id,
             traj_id,
             dt,
+            first,
+            of,
             poses,
             recovery,
         } => {
-            let staged = StagedTrajectory::new(id, traj_id, dt, poses, recovery);
-            if let Some(sample) = ch.ik.first_unreachable(staged.poses()) {
-                return send_event(
-                    out,
-                    &IpcEvent::Reply {
-                        id,
-                        ok: false,
-                        text: format!("trajectory sample {sample} is unreachable"),
-                    },
-                );
-            }
-            if let Some((t, near)) = staged.first_unreachable_tick(&ch.ik, ch.rate_hz) {
-                return send_event(
-                    out,
-                    &IpcEvent::Reply {
-                        id,
-                        ok: false,
-                        text: format!("trajectory is unreachable at {t:.3} s (near sample {near})"),
-                    },
-                );
-            }
-            if ch.traj_tx.push(staged).is_err() {
-                return send_event(
-                    out,
-                    &IpcEvent::Reply {
-                        id,
-                        ok: false,
-                        text: "trajectory queue full".to_string(),
-                    },
-                );
-            }
-            true
+            let path = Path {
+                traj_id,
+                dt,
+                of,
+                recovery,
+            };
+            upload::take(out, ch, id, path, first, &poses)
         }
-        IpcCommand::StartTrajectory { id } => push_rt_cmd(
+        IpcCommand::StartTrajectory { id, traj_id } => push_rt_cmd(
             out,
             id,
             // (the start time is the RT loop's to set: the tick's own time, which is the clock the trajectory is evaluated on)
-            EngineCmd::StartTrajectory { start_t: 0.0 },
+            EngineCmd::StartTrajectory {
+                id: traj_id,
+                start_t: 0.0,
+            },
             ch,
         ),
         IpcCommand::StartRecovery {
@@ -488,45 +468,5 @@ mod tests {
                 .iter()
                 .any(|event| event["event"] == "reply" && event["id"] == 1 && event["ok"] == true)
         );
-    }
-
-    /// A trajectory whose spline leaves reach between reachable samples is refused with its time, and nothing is staged for the RT loop.
-    #[test]
-    fn a_trajectory_that_leaves_reach_between_its_samples_is_refused_and_nothing_is_staged() {
-        let mut ch = quiet_channels();
-        let (traj_tx, mut traj_rx) = RingBuffer::new(1);
-        ch.traj_tx = traj_tx;
-        let at = |z: f64| [0.0, 0.0, z, 0.0, 0.0, 0.0];
-        let mut z_edge = 0.0;
-        while ch.ik.first_unreachable(&[at(z_edge + 0.5)]).is_none() {
-            z_edge += 0.5;
-            assert!(z_edge < 1000.0, "the rig never leaves reach");
-        }
-        let rest = [0.0; sp2_core::LEGS];
-        let poses = vec![rest, rest, at(z_edge), at(z_edge), at(z_edge), rest, rest];
-        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
-        let shutdown = AtomicBool::new(false);
-        let estop = AtomicU64::new(0);
-        let mut stops = StopWaiters::default();
-        let _ = dispatch_json_cmd(
-            &mut out,
-            IpcCommand::LoadTrajectory {
-                id: 7,
-                traj_id: 3,
-                dt: 0.02,
-                poses,
-                recovery: false,
-            },
-            &shutdown,
-            &estop,
-            &mut ch,
-            &mut stops,
-        );
-        let mut wire = Vec::new();
-        out.pump(&mut wire).unwrap();
-        let wire = String::from_utf8_lossy(&wire);
-        assert!(wire.contains("\"ok\":false"), "{wire}");
-        assert!(wire.contains("trajectory is unreachable at"), "{wire}");
-        assert!(traj_rx.pop().is_err(), "a refused trajectory is not staged");
     }
 }

@@ -172,7 +172,10 @@ fn ramp() -> Ramp {
     );
     let mut t = 0.0;
     let mut pose = bring_on(&mut eng, q0, &mut t);
-    assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t + DT }));
+    assert!(eng.apply_cmd(EngineCmd::StartTrajectory {
+        id: RAMP_ID,
+        start_t: t + DT
+    }));
 
     let mut seq: u16 = 100;
     let mut fed = pose;
@@ -443,6 +446,7 @@ fn an_idle_stall_discards_a_loaded_trajectory() {
     assert!(eng.observe_clock(t + 0.3));
     // Discarded, like a link loss: a host that was away cannot vouch for the pose it would start from.
     assert!(!eng.apply_cmd(EngineCmd::StartTrajectory {
+        id: 42,
         start_t: t + 0.3 + DT
     }));
 }

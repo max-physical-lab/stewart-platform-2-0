@@ -4,9 +4,10 @@ tests (tests/test_move_job_emu.py), kept outside the host, so a host that loses 
 Launched in the daemon's place (SP2_DAEMON_BIN names a launcher that runs this file, tests/jobhub.py) with the daemon's own arguments, it
 runs SP2_ACC_DAEMON with `--sock <the host's socket>.inner`, listens on the host's socket once the daemon's is up, and relays bytes both ways.
 The host's frames are read whole (u32 length, kind, body: host/rtclient/protocol.py read_frame); after a JSON command whose `cmd` is in
-TRACKED has gone on to the daemon, one JSON line is appended to SP2_ACC_TAP: {cmd, traj_id, wall, tap (this process's pid)} and, for a load,
-the trajectory's sample count and its first and last pose. The daemon's frames go back unread. The daemon's exit is this process's, with
-its code; TERM, INT and HUP are passed on to it. Standard library only: it runs under `python -I`."""
+TRACKED has gone on to the daemon, one JSON line is appended to SP2_ACC_TAP: {cmd, traj_id, wall, tap (this process's pid)} and, for a load
+(one piece of a trajectory), where the piece begins (`first`), its samples (`n`), the whole trajectory's (`of`) and its last pose. The
+daemon's frames go back unread. The daemon's exit is this process's, with its code; TERM, INT and HUP are passed on to it. Standard library
+only: it runs under `python -I`."""
 
 from __future__ import annotations
 
@@ -39,9 +40,7 @@ def record(fd: int, cmd: dict) -> None:
     """One line for a tracked command, appended whole (O_APPEND): a killed tap leaves every line it finished."""
     row = {"cmd": cmd["cmd"], "traj_id": cmd.get("traj_id"), "wall": time.time(), "tap": os.getpid()}
     if cmd["cmd"] == "load_trajectory":
-        poses = cmd.get("poses") or []
-        row.update(n=len(poses), first=poses[0] if poses else None, last=poses[-1] if poses else None)
-        row["recovery"] = bool(cmd.get("recovery"))
+        row.update(first=cmd["first"], n=len(cmd["poses"]), of=cmd["of"], last=cmd["poses"][-1])
     os.write(fd, (json.dumps(row) + "\n").encode())
 
 

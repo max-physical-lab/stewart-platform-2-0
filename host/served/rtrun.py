@@ -380,7 +380,7 @@ class RtRunner:
                 self._require_recovery_expiry(mode)
             else:
                 client.load_trajectory(self._traj_id, dt, poses)
-                client.rpc("start_trajectory", timeout_s=1.0)
+                client.rpc("start_trajectory", {"traj_id": self._traj_id}, timeout_s=1.0)
             with self.lock:
                 mode.t0 = self.clock.now()
         except RtRpcRefused as e:
