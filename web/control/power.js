@@ -18,7 +18,7 @@ import { stopCues } from './stopcue.js';
 import { BOOTING, CLEARING, ENABLING } from './gate/powerstate.js';
 import { stillOn } from './power/view.js';
 import { makeMotor } from './power/motor.js';
-import { calibrateButton, calibrating, dismissButton, failureOf, offered, restartButton, stepOf, trouble } from './power/recovery.js';
+import { calibrateButton, calibrating, dismissButton, failureOf, offered, restartButton, slidOf, stepOf, trouble } from './power/recovery.js';
 
 export { ARM_MS };
 const NOT_NOW = 'Not possible now';
@@ -197,7 +197,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     if (failed)
       say(failed);
     else if (f.host.recalibrate?.result?.ok)
-      say('Calibrated', { tone: 'ok' });
+      say(['Calibrated', ...slidOf(f)].join('. '), { tone: 'ok', sticky: slidOf(f).length > 0 });
   }
 
   inflight.on((key, entry) => {

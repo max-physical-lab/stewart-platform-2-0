@@ -104,7 +104,7 @@ class World:
         )
         self.machine = machine
         host = host_stub(mode=None, lost=None, measured=lambda: world.pose)
-        self.session = session_stub(machine=machine, host=host)
+        self.session = session_stub(machine=machine, host=host, calib=SimpleNamespace(zero=np.zeros(6)))
         self.session.ready = lambda: (SimpleNamespace(home=HOME),)
         self.session.require_on = lambda settle=False: None
         self.session.drive_power = self._power
@@ -414,6 +414,22 @@ def test_from_the_park_pose_it_ends_holding_at_home_on_trusted_zeros(monkeypatch
     assert w.state == "on" and np.allclose(w.pose, HOME)
     assert zeros.trust_of(w.machine) is zeros.ZeroTrust.HOME_VERIFIED
     assert w.taken == [3]  # (the machine is in use again: the idle park counts from here)
+
+
+def test_a_leg_whose_zero_alone_was_turned_back_is_named(monkeypatch):
+    """REAL, 12-26: leg 4 had turned 4.0 deg on its motor and the others 0.3 at the most; the job said only `calibrated`. All six 2 deg off is no leg's."""
+
+    def write(off):
+        def look(world, m):
+            world.session.calib = SimpleNamespace(zero=np.radians(off))
+            return trusted(world, m)
+
+        return look
+
+    got = World(monkeypatch, looks=(write([0.3, -0.2, 0.1, 0.0, 4.04, -0.3]),), pose=HOME).run()
+    assert got["ok"] and got["slid"] == {"4": 4.0} and "motor 5 (leg 4) had slipped 4.0°" in got["why"], got
+    got = World(monkeypatch, looks=(write([2.0, 2.1, 1.9, 2.0, 2.3, 1.8]),), pose=HOME).run()
+    assert got["ok"] and got["slid"] == {} and "slipped" not in got["why"], got
 
 
 def test_a_look_at_home_that_was_only_coarse_is_looked_at_again(monkeypatch):

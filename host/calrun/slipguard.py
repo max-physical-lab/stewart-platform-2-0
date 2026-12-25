@@ -13,13 +13,28 @@ import numpy as np
 
 from host import jsonlog
 from host.cal.visionlimits import TRUST_PX
+from host.link.calmodel import TURN
 from host.calrun import calreads, consistency, zerocheck
 from host.machine.machine import SLIPPED
 from host.rules import zeros
 
 K = 3  # rows in a row (Live: ~0.2 s at camd's 15 Hz): one row's bad pairing or a stray detection does not stop the machine
+# deg of crank a sound leg does not turn on its motor. Between two stills with the plate in the same place, sound legs read 0.6 apart at the most (1972
+# pairs of REAL's, 12-14 to 12-25; 0.3 in 99 of 100)
+SLID_DEG = 1.0
 REZEROED_DEG = 1.0  # deg: a zero that moved this much is a new zero; a smaller step refines the same one
 SIGMAS = 3.0  # a row's error counts past its limit only beyond this many of its own σ (the crank's speed times the time's uncertainty)
+
+
+def slid(before, after) -> dict[int, float]:
+    """The legs that turned on their motors, by how far (deg of crank), read off the zeros (rad) a calibration found and those it left: a leg whose
+    zero moved SLID_DEG more than the six legs' middle one. What moved them all alike is the camera's or the plate's, no leg's."""
+    d = np.asarray(after, float) - np.asarray(before, float)
+    d = np.degrees(
+        d - TURN * np.round(d / TURN)
+    )  # (a zero is a fraction of a turn: past half of one it comes back from the other side)
+    d -= np.median(d)
+    return {int(i): round(float(d[i]), 1) for i in np.flatnonzero(np.abs(d) > SLID_DEG)}
 
 
 def judged(row: dict) -> bool:
