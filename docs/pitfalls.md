@@ -70,7 +70,7 @@
 - **誤差球上取最小值的量要逐項讀**：最低頂點、最近特徵、最緊的腿，在 12 個極點之間會換手，所以「最小值本身在極點上的變化」不是界（舊 JS 版的距離閉合、LOOSE、只在極點解 IK 的 `slack` 都錯在這：真實球面取樣找到極點之間解不出的腿、相碰的同腿零件）。界要每個頂點、每片三角形、每條腿各自的下降，再取最小（`space/nbgeom.py` `lowest`、`space/nbtree.py`、`space/reach.py`）；每項的下降也不能只取一階：關節在極點之間有曲率，靠近奇異時擺 10–40°（`space/nbfall.py`：15 個兩軸混合給整個曲率，更高階由**該項自己來源**的比值定（`space/error.py` `ratios`：關節取它與上游、本體取機架到它之間的關節、reach 餘量取算出它的關節，不取由它解出的；整條腿取最大時，由餘量解出的 Rc、Rr、R3 撐大了餘量的界，把 10 個 JS 極值擋在 reach 外），比值 ≥ 1 就停；κ 用 `uv run python -m space.calibrate` 重校）；驗證用 `space/oracle.py` 的真實球面取樣（平移球面、轉動球面、邊界混合各 600、加 12 極點，每點 IK + 完整精確檢查），`uv run python -m space.audit` 跑一份 `motion_space.json` 的所有宣稱。12 個極點的凸組合只到內接的十字多面體（對角只有 e/√3），別拿它當球。
 
 <a id="space-signature"></a>
-- **動作空間的簽章（`space/space.py` `space_signature`）只雜湊輸入**（組裝、關節表、間隙、誤差），程式改了它看不出來：曾經極值搜尋整個改寫、極值大幅變寬，簽章卻沒變，舊的 `motion_space.json` 照樣通過每道檢查。改了任何會讓同樣輸入算出不同 `motion_space.json` 的程式（`space/` 的搜尋 `pipeline.py`、`extent.py`、`reseed.py`、`explore.py`，認證判定、home、包絡）就把 `SEARCH`（`space/space.py`）加一，再跑 `npm run space`。`tests/test_space_search.py` 把 SEARCH 與 `space/pipeline.py` 整個 import 閉包的雜湊釘在一起：閉包一改就紅，要嘛加 SEARCH 重算，要嘛確認輸出不變後只更新雜湊（表明意圖）。
+- **動作空間的簽章（`space/space.py` `space_signature`）只雜湊輸入**（組裝、關節表、間隙、誤差），程式改了它看不出來：曾經極值搜尋整個改寫、極值大幅變寬，簽章卻沒變，舊的 `motion_space.json` 照樣通過每道檢查。改了任何會讓同樣輸入算出不同 `motion_space.json` 的程式（`space/` 的搜尋 `pipeline.py`、`extent.py`、`reseed.py`、`explore.py`，認證判定、home、包絡）就把 `SEARCH`（`space/space.py`）加一，再跑 `npm run space`。`tests/test_space_search.py` 把 SEARCH 與搜尋在一個樣本上的輸出（x+ 極值、home 基準）釘在一起：輸出一變就紅，加 SEARCH 重算後再釘新值；樣本以外的極值它看不到。
 
 <a id="collision"></a>
 ## 碰撞與距離查詢

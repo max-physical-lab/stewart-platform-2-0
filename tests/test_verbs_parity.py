@@ -7,10 +7,7 @@ import pytest
 
 from host.contract import verbs
 
-SELECTED_BY = (
-    "*.py",
-    "tests/fixtures/verbs.json",
-)  # the parser's rows and the fixture derive from the verb table
+SELECTED_BY = ("host/*.py",)  # a verb row or a route can come from any module of the host
 
 
 def test_cli_none_has_reason():
@@ -137,30 +134,3 @@ def test_every_camd_post_route_is_a_verb_row():
     rows = {v.action for v in verbs.rows() if v.type == "camd"}
     routes = {p.removeprefix("/") for p in camd_http.POST_PATHS}
     assert rows == routes, rows ^ routes
-
-
-FIXTURE = "tests/fixtures/verbs.json"  # the table, for tests/control_verbs.test.mjs (node reads no Python)
-
-
-def _arg(a) -> dict:
-    """An argument as the page reads it: its type, its enum's values (the table's own list) or its integer bounds."""
-    out = {"type": a.type}
-    if a.source is not None:
-        out["choices"] = list(a.choices())
-    if a.lo is not None:
-        out["lo"], out["hi"] = a.lo, a.hi
-    return out
-
-
-def fixture() -> list[dict]:
-    """Every row of the table: its widget (null: none), and its arguments, which the page's widget placeholders read."""
-    from host.contract import verbs
-
-    return [{"verb": v.name, "widget": v.widget, "args": {a.name: _arg(a) for a in v.args}} for v in verbs.rows()]
-
-
-def generated() -> dict[str, str]:
-    """The page's copy of the verb table: every row of it (tools/regen.py writes it and judges it stale)."""
-    import json
-
-    return {FIXTURE: json.dumps(fixture(), indent=1) + "\n"}

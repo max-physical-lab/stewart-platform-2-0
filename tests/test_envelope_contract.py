@@ -25,7 +25,7 @@ from tests import built
 from tests.test_verbs_parity import example
 from tests.emufix import SCALE
 
-SELECTED_BY = ("*.py", "tests/fixtures/verbs.json")  # any handler can start refusing a field of its own row
+SELECTED_BY = ("*.py",)  # any handler can start refusing a field of its own row
 PAGE = 7
 FIELD_REFUSAL = re.compile(
     r"\bunknown [\w, ]+ \(takes "

@@ -60,7 +60,7 @@ SEARCH = 15  # changes to what the search finds from the same inputs (bump it wi
 
 @cache
 def search_code() -> str:
-    """A hash of the repo files the motion space's search imports (space/pipeline.py's closure, the one the PIN test takes), by syntax
+    """A hash of the repo files the motion space's search imports (space/pipeline.py's closure), by syntax
     tree: a comment or docstring edit leaves it, a change to what the code does moves it (source/closure.py code_fingerprint). It keys the
     shared product cache (space/__main__.py, source/kept.py), so an entry is never reused across code. It is not in the judge
     (space_signature): a code change keeps a stored search, and the behavioral pin (tests/test_space_search.py PIN_OUTPUT, #832) fails
