@@ -1,0 +1,81 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== B01 19 failed, 73 passed in 5.32s
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[power.motor]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[calrun.restore]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+== B03 23 failed, 69 passed in 4.87s
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[power.motor]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[calrun.restore]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+== B08 28 failed, 64 passed in 4.43s
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[power.motor]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.restore]
+== S19 19 failed, 73 passed in 4.95s
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+LOGgrep E   NameError: name 'monkeypatch' is not defined
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[power.motor]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+test_nothing_a_command_does_comes_after_a_stop[calrun.restore]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
