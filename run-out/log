@@ -1,0 +1,2 @@
+tour 3 rc=3 { "total": 20.0, "of": 100, "earned": { "visited": 10.0, "tour_time": 0.0, "evidence": 0.0, "claim": 8.0, "budget": 2.0, "calls": 0.0, "bytes": 0.0, "failed": 0
+limit 1 rc=0 { "total": 77.4, "of": 100, "earned": { "limit": 30.0, "evidence": 8.0, "budget": 4.0, "claim": 8.0, "calls": 9.43, "bytes": 3.01, "failed": 15.0 }, "losses": [

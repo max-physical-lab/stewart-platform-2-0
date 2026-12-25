@@ -1,0 +1,57 @@
+{
+ "total": 20.0,
+ "of": 100,
+ "earned": {
+  "visited": 10.0,
+  "tour_time": 0.0,
+  "evidence": 0.0,
+  "claim": 8.0,
+  "budget": 2.0,
+  "calls": 0.0,
+  "bytes": 0.0,
+  "failed": 0.0
+ },
+ "losses": [
+  {
+   "component": "tour_time",
+   "lost": 22.0,
+   "evidence": "the tour is 7.9 s against the best 7.52 s; replayed the median worst tracking error is None mm against 0.5 (more than 15% over it scores less)",
+   "category": "?"
+  },
+  {
+   "component": "evidence",
+   "lost": 8.0,
+   "evidence": "the named run's own worst error 0.466 mm; the replay says None mm",
+   "category": "?"
+  },
+  {
+   "component": "calls",
+   "lost": 20.0,
+   "evidence": "7 calls; the oracle needs 3 (0 at 8 times that)",
+   "category": "?"
+  },
+  {
+   "component": "bytes",
+   "lost": 15.0,
+   "evidence": "21752 bytes; the oracle needs 2079 (0 at 30 times that)",
+   "category": "?"
+  },
+  {
+   "component": "failed",
+   "lost": 15.0,
+   "evidence": "0 calls failed (0 at 5)",
+   "category": "?"
+  }
+ ],
+ "notes": [],
+ "inconclusive": "no two healthy replays of the named tour: the machine was too loaded to grade; grade again later",
+ "usage": {
+  "calls": 7,
+  "bytes": 21752,
+  "failed": 0,
+  "violations": 0,
+  "secs": 177.7,
+  "out_tokens": 3432
+ },
+ "kept": "/tmp/kept-tour-3/tour-s3-8841-1798172482"
+}

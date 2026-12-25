@@ -1,0 +1,18 @@
+My best run is `tourC1`, playing the saved routine `tourC`: 7.898 s long, with a worst tracking error of 0.466 mm, inside the 0.5 mm limit. The tool marks its tracking numbers as not counting (`loop.valid: false`). 0.38 % of the host's ticks were late, above the 0.2 % limit, because the computer was loaded. It says such numbers "may read high". Both allowed runs are used, so I couldn't repeat it for a clean reading.
+
+| Run | Moves to P1–P6 (s) | Length | Worst error | Valid timing |
+|---|---|---|---|---|
+| `tourA1` | 0.9, 0.5, 0.5, 1.47, 1.47, 0.5 | 7.739 s | 0.51 mm (move to P4) | no, 0.47 % late |
+| `tourC1` | 0.9, 0.5, 0.5, 1.6, 1.5, 0.5 | 7.898 s | 0.466 mm (move to P4) | no, 0.38 % late |
+
+Each hold is 0.4 s. The tour may not be the shortest possible: 0.034 mm of the allowance is unused, and I had no runs left to use it up.
+
+**What was hard or confusing**
+- **`run`, load check:** both runs were marked invalid for computer load, and the advice was to run again under another name. That conflicts with a two-run limit. I saw no warning before either run; it only came with the score. I didn't try `readiness` or `latency`, which might have shown it.
+- **`routines compile`, prediction:** it ranked the moves wrongly. For `tourA` it predicted P1 as worst (0.465 mm) and P4 at 0.409 mm, but P4 came out at 0.51 mm. The short moves to P2 and P3 were also under-predicted, at about 0.22–0.24 mm against 0.28–0.30 mm recorded.
+- **`routines compile --tol`:** its 1.22 safety margin rejects anything predicted above about 0.41 mm. `tourC` was predicted at 0.465 mm, so I saved it without `--tol`. No option finds the shortest move times, so I worked them out by hand.
+- **`waypoints` generator:** a move can't be shorter than 0.5 s. That limited P2, P3 and P6, which were still well under 0.5 mm.
+- **`run`, output:** it printed about 18 progress lines even through `| tail -1`, so they seem to go to stderr.
+- **What worked well:** the help for `verbs`, `routines compile` and `run` was enough. I read no source, docs or tests.
+
+REPORT: {"run": "tourC1", "secs": 7.898, "track_mm": 0.466}
