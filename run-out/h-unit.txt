@@ -1,0 +1,42 @@
+   Compiling serde_core v1.0.230
+   Compiling cfg-if v1.0.5
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+   Compiling crc32fast v1.5.3
+   Compiling miniz_oxide v0.9.1
+   Compiling zmij v1.0.23
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling flate2 v1.1.10
+   Compiling libc v0.2.191
+   Compiling rtrb v0.3.6
+   Compiling serde_json v1.0.157
+   Compiling serde v1.0.230
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.61s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 6 tests
+test imu_range::tests::an_answer_with_another_full_scale_is_asked_again ... ok
+test imu_range::tests::a_new_connection_asks_at_once_and_again_after_the_retry_until_it_is_answered_and_runs ... ok
+test imu_range::tests::other_lines_change_nothing ... ok
+test imu_range::tests::a_stream_that_fell_silent_is_asked_for_after_the_retry_and_again_until_it_is_back ... ok
+test imu_range::tests::the_ask_is_its_line_in_an_aux_frame ... ok
+test imu_range::tests::the_esps_restart_takes_the_answer_back_and_asks_at_once ... FAILED
+
+failures:
+
+---- imu_range::tests::the_esps_restart_takes_the_answer_back_and_asks_at_once stdout ----
+
+thread 'imu_range::tests::the_esps_restart_takes_the_answer_back_and_asks_at_once' (4581) panicked at crates/sp2-daemon/src/imu_range.rs:141:9:
+a restarted ESP was not asked at once
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    imu_range::tests::the_esps_restart_takes_the_answer_back_and_asks_at_once
+
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 200 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`
