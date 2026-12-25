@@ -1,0 +1,102 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...F.FF...................                                               [100%]
+=================================== FAILURES ===================================
+______________ test_a_scripts_own_recording_ends_with_the_script _______________
+
+served = <test_run_replaced.Served object at 0x7f05bd521f30>
+
+    def test_a_scripts_own_recording_ends_with_the_script(served):
+        _moving(served)
+>       served.live.drive(1, _mode(), recording=realrecord.ServedRecording("routine", "a routine", {}))
+
+tests/test_run_replaced.py:96: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/reallive.py:576: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:78: in start
+    check(again=True)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+again = True
+
+    def check(again: bool) -> None:
+        live.check_install(s, page, work, since)
+        why = zerogate.drive_gate(live, installing=True, action=action, rate_deg_s=rate_deg_s, again=again)
+        if why is not None:
+>           raise refused_for("not run", why)
+E           host.base.refused.Refused: not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment
+
+host/served/realstart.py:48: Refused
+_ test_a_move_alone_ends_there_and_is_told_what_took_its_place[a stream took its place] _
+
+served = <test_run_replaced.Served object at 0x7f05bd513890>
+why = 'a stream took its place'
+
+    @pytest.mark.parametrize("why", ["a stream took its place", TRIAL])
+    def test_a_move_alone_ends_there_and_is_told_what_took_its_place(served, why):
+        """No watch has looked for as long as it moved: what takes its place starts from motion, though the machine is held for it on the way."""
+        go = _moving(served)
+        if why == TRIAL:
+            served.trial("one")
+        else:
+>           served.live.drive(1, _mode())
+
+tests/test_run_replaced.py:122: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/reallive.py:576: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:78: in start
+    check(again=True)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+again = True
+
+    def check(again: bool) -> None:
+        live.check_install(s, page, work, since)
+        why = zerogate.drive_gate(live, installing=True, action=action, rate_deg_s=rate_deg_s, again=again)
+        if why is not None:
+>           raise refused_for("not run", why)
+E           host.base.refused.Refused: not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment
+
+host/served/realstart.py:48: Refused
+_ test_a_move_alone_ends_there_and_is_told_what_took_its_place[a balance trial took its place] _
+
+served = <test_run_replaced.Served object at 0x7f05c173f130>
+why = 'a balance trial took its place'
+
+    @pytest.mark.parametrize("why", ["a stream took its place", TRIAL])
+    def test_a_move_alone_ends_there_and_is_told_what_took_its_place(served, why):
+        """No watch has looked for as long as it moved: what takes its place starts from motion, though the machine is held for it on the way."""
+        go = _moving(served)
+        if why == TRIAL:
+>           served.trial("one")
+
+tests/test_run_replaced.py:120: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_run_replaced.py:52: in trial
+    realmodes.start(self.live, 1, {"type": "mode", "mode": "balance"})
+host/served/realmodes.py:172: in start
+    _start(live, page, p, rec, snap, ctx, hold, watch)
+host/served/realmodes.py:217: in _start
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, hold))
+host/served/reallive.py:576: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:78: in start
+    check(again=True)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+again = True
+
+    def check(again: bool) -> None:
+        live.check_install(s, page, work, since)
+        why = zerogate.drive_gate(live, installing=True, action=action, rate_deg_s=rate_deg_s, again=again)
+        if why is not None:
+>           raise refused_for("not run", why)
+E           host.base.refused.Refused: not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment
+
+host/served/realstart.py:48: Refused
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced.py::test_a_scripts_own_recording_ends_with_the_script
+FAILED tests/test_run_replaced.py::test_a_move_alone_ends_there_and_is_told_what_took_its_place[a stream took its place]
+FAILED tests/test_run_replaced.py::test_a_move_alone_ends_there_and_is_told_what_took_its_place[a balance trial took its place]
+3 failed, 23 passed in 1.40s

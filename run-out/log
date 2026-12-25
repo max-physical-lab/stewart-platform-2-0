@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    p18
+    a send waits 2 s for a daemon that does not read
+    FAILED tests/test_rtclient_conn.py::test_a_daemon_that_reads_nothing_ends_the_connection_and_holds_no_sender_up
+CAUGHT
+    p19
+    the heap's hold has no caller
+    FAILED tests/test_watch_session_swap.py::test_no_full_collection_starts_while_the_session_is_powered_and_a_lost_device_gives_the_collector_back
+CAUGHT
+    p21
+    how old the last look is is asked again once what ran is held
+    FAILED tests/test_run_replaced.py::test_a_move_alone_ends_there_and_is_told_what_took_its_place[a balance trial took its place]
+    FAILED tests/test_run_replaced.py::test_a_move_alone_ends_there_and_is_told_what_took_its_place[a stream took its place]
+    FAILED tests/test_run_replaced.py::test_a_scripts_own_recording_ends_with_the_script
+CAUGHT
+    p22
+    a recalibration that is ending keeps the keeper's last park out
+    FAILED tests/test_recalibrate.py::test_while_it_runs_only_a_stop_or_letting_go_gets_through
+missed: []
