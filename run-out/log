@@ -1,0 +1,94 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........F...........F................................................... [ 86%]
+F..........                                                              [100%]
+=================================== FAILURES ===================================
+___ test_a_slip_trip_ends_the_turns_proven_state_before_it_doubts_the_zeros ____
+
+live = <tests.livestub.LiveDouble object at 0x7f5615d8d6a0>
+
+    def test_a_slip_trip_ends_the_turns_proven_state_before_it_doubts_the_zeros(live):
+        """Review #1030: a proof taken before the trip is void, so the state ends before the trip's doubt is written (slipguard consume). Mutant: the
+        end after the write, or none."""
+        m = doubt_recorder()
+        live.session.machine = m
+        _driven(live, "run")
+        g = SG.SlipGuard(live)
+        for _ in range(SG.K):
+            g.consume(_row(SLIP))
+        assert m.zeros_unverified is not None and "legs [2] slipped" in m.zeros_unverified
+        assert m.doubts_seen == [False]
+        doc = CalStore(live.path, fullsync=False).read()  # (#2047: the slipped leg is data in the file, not only words)
+>       assert doc["zeros"]["legs"] == [2] and "legs [2] slipped" in doc["zeros"]["reason"]
+E       assert ([] == [2]
+E         
+E         Right contains one more item: 2
+E         Use -v to get more diff)
+
+tests/test_slipguard.py:114: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.calrun.slipguard:jsonlog.py:44 slip guard: legs [2] slipped: the camera reads them 16.875° or more off their encoders ([0.1, 0.0, 36.0, 0.2, -0.1, 0.0]); the zeros are doubted until a camera still writes them
+__________ test_a_restart_says_the_rotation_alarm_again_with_its_time __________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-134/test_a_restart_says_the_rotati0')
+
+    def test_a_restart_says_the_rotation_alarm_again_with_its_time(tmp_path):
+        """#2047: the doubt's reason and time ride beside `doubt` in last_pose.json; a fresh keeper says them again instead of
+        'leg N turn unknown' for every leg. An older file without them still opens, with the old words."""
+        k, m, path = _keeper(tmp_path)
+        k.trip_driven(TURNED, rotation=True)
+        k.housekeep()
+        last = c.read_last_pose(path, k.frame())
+>       assert last is not None and last.doubt_why and ROTATION_ALARM in last.doubt_why and last.doubt_t
+                                    ^^^^^^^^^^^^^^
+E       AttributeError: 'LastPose' object has no attribute 'doubt_why'
+
+tests/test_rotation_alarm.py:74: AttributeError
+____ test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten _____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-134/test_a_slip_marked_while_the_c0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5615f76e50>
+
+    def test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten(tmp_path, monkeypatch):
+        """#374 review B1: zerocheck.run read the doubted state, then took its still (seconds); the guard marked the zeros unsafe meanwhile. The
+        check's write is a compare-and-set: it writes nothing, and the next check reads the guard's reason and verifies from a clean read."""
+        s, path = rezero_once(tmp_path, monkeypatch)
+        try:
+            row = still_row(s, [0.0] * 6, NEAR_HOME, later_deg=0.0)
+            why = "legs [2] slipped (test)"
+    
+            def still_while_it_slips(_vc, label):
+                # the slip guard's own write, adopted into the session as it does (slipguard.py): the file moved since the check began
+                zerocheck.adopt_rev(s, zerocheck.mark_unsafe(CalStore(path), [2], why))
+                return row
+    
+            monkeypatch.setattr(zerocheck, "trusted_still", still_while_it_slips)
+            out = zerocheck.run(check_vc(s))
+            z = zeros_of(path)
+            assert out["ok"] is False and "changed since this check" in out["msg"]
+>           assert z.state == zeros.DOUBTED and z.reason == why and z.legs == (2,) and s.machine.zeros_unverified is not None
+E           AssertionError: assert ('doubted' == 'doubted'
+E             
+E               doubted and 'legs [2] slipped (test)' == 'legs [2] slipped (test)'
+E             
+E               legs [2] slipped (test) and () == (2,)
+E             
+E             Right contains one more item: 2
+E             Use -v to get more diff)
+
+tests/test_zerocheck.py:294: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T10:33:20.759+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+=========================== short test summary info ============================
+FAILED tests/test_slipguard.py::test_a_slip_trip_ends_the_turns_proven_state_before_it_doubts_the_zeros
+FAILED tests/test_rotation_alarm.py::test_a_restart_says_the_rotation_alarm_again_with_its_time
+FAILED tests/test_zerocheck.py::test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten
+3 failed, 80 passed in 75.89s (0:01:15)
