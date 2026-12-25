@@ -263,7 +263,7 @@ def decode_telemetry(payload: bytes) -> Telemetry:
         _measured(v[66]),
         GYRO_STATES[gyro_code] if gyro_code < len(GYRO_STATES) else f"unknown gyro state {gyro_code}",
         _measured(v[68]),
-        int(v[70]),
+        int(v[69]),
         bool(int(v[71])),
     )
 
