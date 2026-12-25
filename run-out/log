@@ -1,0 +1,35 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[lint] /home/user/stewart-platform-2-0/design/out/stages/jobs/20261225-044926-home-user-stewart-platform-2-0--venv-bi-12821/status.json: stage 1 of the dead runner 12821 reaped (already gone): /home/user/stewart-platform-2-0/.venv/bin/python -m ident.validate --real /tmp/pytest-of-root/pytest-7/state0/board/ab-1 --out /tmp/pytest-of-root/pytest-7/state0/logs/validate --store /tmp/pytest-of-root/pytest-7/state0/calibration.json
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (1 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (2 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (0 s)
+lint: depcruise ok (3 s)
+lint: depcruise-agent ok (3 s)
+lint: strict-js ok (8 s)
+lint: tsc ok (8 s)
+lint: knip ok (4 s)
+lint: eslint ok (4 s)
+lint: lizard ok (2 s)
+lint: rust ok (2 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 569B  cpu 20s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 569B  cpu 61s  silent, busy  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  90s  out 569B  cpu 10s  silent, idle  (idle 30s)
+lint: basedpyright ok (80 s)
+lint: vulture ok (11 s)
+lint: rules ok (27 s)
+lint: write-guard ok (9 s)
+lint: hub-imports ok (4 s)
+lint: real-imports ok (5 s)
+[lint] 1/1 sh tools/lint.sh: done rc=0 in 120s  (01-sh-tools-lint-sh.log)
