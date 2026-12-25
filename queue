@@ -1,6 +1,9 @@
 heldrev-em1 cmd cloud/heldend heldrev-em1 uv run python review-scripts/heldrev/handmut.py $OUT 1 3 new
 heldrev-emr cmd cloud/heldend-base heldrev-emr sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth rand --seeds 0-9 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 heldrev-tw cmd cloud/heldend-two heldrev-tw sh review-scripts/heldrev/two.sh $OUT
+heldrev-oh0 cmd cloud/heldrev-oh heldrev-oh0 uv run python review-scripts/heldrev/ohmut.py $OUT 0 3
+heldrev-oh1 cmd cloud/heldrev-oh heldrev-oh1 uv run python review-scripts/heldrev/ohmut.py $OUT 1 3
+heldrev-oh2 cmd cloud/heldrev-oh heldrev-oh2 uv run python review-scripts/heldrev/ohmut.py $OUT 2 3
 hbe-a3s cmd cloud/hbe-a3 hbe-a3s export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/states3a.py > $OUT/table.txt 2>&1
 hbe-a3b cmd cloud/hbe-a3b hbe-a3b export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/states3a.py > $OUT/table.txt 2>&1
 hbe-a3f cmd cloud/hbe-a3 hbe-a3f export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/faults3a.py none driven > $OUT/table.txt 2>&1
