@@ -3,12 +3,13 @@ state directory, core/paths.py), so a Move one client started can be looked up b
 
 A job's id is `<boot>-<n>`: `boot` names this hub process, a new one at each start (the kernel's boot id, host/session/holding.boot_id, outlives
 a hub restart, so it cannot tell the restarts apart); `n` counts the jobs this process gave. Rows, one JSON object a line (host/cal/calhist.py
-append_log: an append and an fsync, a torn last line repaired): {job, boot, kind: "move", t (wall s), by (page, role, who), target (the pose),
-digest (sha256 of the asked parameters), event, park (a park's only)}, where event is
+append_log: an append and an fsync, a torn last line repaired): {job, boot, git (the commit this hub runs), kind: "move", t (wall s), by (page,
+role, who), target (the pose), digest (sha256 of the asked parameters), event, park (a park's only)}, where event is
   - intent: on disk before the Go is installed (`intent`); one that is not saved within INTENT_WAIT_S refuses the Go (JobRefused);
   - refused (+reason): refused before its install;
-  - outcome (+outcome, stopped, why, pose, run_t): how it ended, host/served/realmove.py `ended`'s verdict; `why`: what ended it, a command, a
-    fault or the daemon's word (left out when its time was up; a park's is its own `power release`); `judged: watchdog` when the Go was
+  - outcome (+outcome, stopped, why, pose, tol, run_t): how it ended, host/served/realmove.py `ended`'s verdict; `tol`: the mm and deg from the
+    target that `pose` was judged by (a park's mm hold on each axis); `why`: what ended it, a command, a fault or the daemon's word (left out
+    when its time was up; a park's is its own `power release`); `judged: watchdog` when the Go was
     replaced without the hold's verdict and the watchdog read it at its next pass (host/served/realhold.py ended_unjudged).
 The writes run on one thread (`_WRITER`), in the order they were asked, the file's read on another (`_READER`): none under the runner's lock or
 on a Stop's thread, a caller that waits waits a bounded time, and a lookup never delays an intent. A row the disk refused is tried again with the
@@ -35,7 +36,10 @@ from typing import Any
 
 from core import paths
 from host import jsonlog
+from host.base.buildid import BUILD
 from host.base.refused import JOURNAL_LATE, Refused, is_int
+from host.base.rigdata import PARK_TOL
+from host.base.tracking import MOVE_TOL_DEG, MOVE_TOL_MM
 from host.cal import calhist
 from host.session import leasing
 
@@ -46,6 +50,7 @@ INTENT_WAIT_S = 1.0
 CLOSE_WAIT_S = 2.0  # s the hub's orderly end waits for the rows to be on disk (a working disk: ms, as above)
 READ_WAIT_S = 2.0  # s a lookup waits for the file's read before it answers with this process's rows alone (and says so); the client waits 10
 LIST_N = 10  # the jobs `job` and `job --list` give when they name no number
+SAME_TARGET = "some of these have the same target, so the target does not say which one is yours: its id does (`job` in the move's answer)"
 _LOG = logging.getLogger("host.served.jobs")
 
 
@@ -206,6 +211,7 @@ class Journal:
             row = {
                 "job": job,
                 "boot": self._boot,
+                "git": BUILD,
                 "kind": "move",
                 "t": _now(),
                 "by": by,
@@ -219,8 +225,18 @@ class Journal:
         if (why := write.wait(INTENT_WAIT_S)) is None:
             return job
         # (no error: the disk has not answered yet, and may a moment later; one that refused the row needs a person)
-        code = JOURNAL_LATE if write.error is None else "journal_unsaved"
-        reason = f"{code}: not run: the job journal {path} could not save the intent ({why}): nothing was sent"
+        code, then = (
+            (JOURNAL_LATE, "The disk did not answer in time: give the move again")
+            if write.error is None
+            else (
+                "journal_unsaved",
+                "Free its disk or make the file writable, then give the move again (no restart); a hold does not park by itself until then",
+            )
+        )
+        reason = (
+            f"{code}: not run: the job journal {path} could not save the intent ({why}): nothing was sent. {then}. "
+            "Stop and Release work"
+        )
         self.refused(go, reason)
         raise JobRefused(reason, job, code=code)
 
@@ -258,7 +274,7 @@ class Journal:
             "outcome": verdict["outcome"],
             "stopped": stopped,
             **({"why": verdict["why"]} if verdict.get("why") else {}),
-            **({"pose": pose} if pose is not None else {}),
+            **({"pose": pose, "tol": PARK_TOL if go.park else (MOVE_TOL_MM, MOVE_TOL_DEG)} if pose is not None else {}),
             **({"run_t": verdict["t"]} if "t" in verdict else {}),
             **({"judged": judged} if judged else {}),
         }
@@ -323,11 +339,16 @@ class Journal:
         return {**_record(job, by_job[job], boot), **({"journal": {"unread": unread}} if unread is not None else {})}
 
     def recent(self, n: int) -> dict:
-        """The newest `n` jobs' records, newest first, and the journal's coverage."""
+        """The newest `n` jobs' records, newest first, the journal's coverage, and a `note` when a target is not enough to tell them apart."""
         rows, unread, boot = self._rows()
         by_job = _grouped(rows)
-        jobs = list(by_job)[-n:][::-1]
-        return {"jobs": [_record(j, by_job[j], boot) for j in jobs], "journal": self._coverage(by_job, unread, boot)}
+        jobs = [_record(j, by_job[j], boot) for j in list(by_job)[-n:][::-1]]
+        alike = len({str(r["target"]) for r in jobs}) < len(jobs)
+        return {
+            "jobs": jobs,
+            "journal": self._coverage(by_job, unread, boot),
+            **({"note": SAME_TARGET} if alike else {}),
+        }
 
 
 def _grouped(rows: list[dict]) -> dict[str, list[dict]]:

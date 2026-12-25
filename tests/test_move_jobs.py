@@ -10,10 +10,12 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from host.base.buildid import BUILD
 from host.base.clock import Clock
 from host.base.linkvocab import Status
 from host.base.refused import JOURNAL_LATE, SETPOINT_MOVED, Refused
-from host.base.rigdata import PARK_POSE
+from host.base.rigdata import PARK_POSE, PARK_TOL
+from host.base.tracking import MOVE_TOL_DEG, MOVE_TOL_MM
 from host.cal import calhist
 from host.client import cli
 from host.contract import verbs
@@ -117,6 +119,7 @@ def test_an_intent_the_journal_cannot_save_refuses_the_move_before_its_install_n
     assert "job journal" in str(e.value) and str(tmp_path / "file" / "jobs.jsonl") in str(e.value)
     refusal = verbs.refusal({"type": "move"}, str(e.value), 1, "real")
     assert refusal["code"] == e.value.code == "journal_unsaved" and "nothing was sent" in refusal["message"]
+    assert "make the file writable, then give the move again" in refusal["message"]
     record = live.jobs.record(_id(e.value))
     assert record["status"] == "not_sent" and all("unsaved" in r for r in record["evidence"])
     assert not [m for m in told if m["type"] == "planned"]
@@ -155,6 +158,7 @@ def test_a_wedged_disk_refuses_within_the_bound_and_its_late_intent_never_reads_
     with pytest.raises(jobs.JobRefused, match="not done within 0.05 s") as e:
         _intent(j)
     assert e.value.code == JOURNAL_LATE  # (a disk that has not answered: #1944)
+    assert "give the move again" in str(e.value) and "writable" not in str(e.value)
     assert not (tmp_path / "jobs.jsonl").exists()  # (refused while the disk was still wedged)
     gate.set()
     deadline = time.monotonic() + 5.0
@@ -280,7 +284,9 @@ def test_the_list_is_newest_first_and_bounded(tmp_path):
     made = [_intent(j, target=[0.0, 0.0, 30.0 + i, 0.0, 0.0, 0.0]) for i in range(12)]
     listed = j.recent(jobs.LIST_N)
     assert [r["job"] for r in listed["jobs"]] == [_id(g) for g in made[::-1][: jobs.LIST_N]]
-    assert listed["jobs"][0]["target"][2] == 41.0 and listed["jobs"][0]["by"] == BY
+    assert listed["jobs"][0]["target"][2] == 41.0 and listed["jobs"][0]["by"] == BY and "note" not in listed
+    _intent(j, target=[0.0, 0.0, 41.0, 0.0, 0.0, 0.0])
+    assert j.recent(jobs.LIST_N)["note"] == jobs.SAME_TARGET
 
 
 def test_the_verb_answers_its_page_and_refuses_both_an_id_and_a_list(tmp_path):
@@ -338,6 +344,7 @@ def test_the_hold_writes_the_outcome_with_stopped_and_the_frames_moved_names_the
     assert (record["status"], record["outcome"], record["stopped"]) == ("ended", "done", True)
     (outcome,) = [r for r in record["evidence"] if r["event"] == "outcome"]
     assert outcome["pose"] == TARGET and "judged" not in outcome
+    assert (outcome["tol"], outcome["git"]) == ((MOVE_TOL_MM, MOVE_TOL_DEG), BUILD)
 
 
 @pytest.mark.parametrize("released, want", [(True, "done"), (False, "short")])
@@ -354,6 +361,7 @@ def test_a_park_is_done_by_its_own_release_and_the_watchdog_skips_one_still_runn
     realhold.ended_unjudged(live)
     record = live.jobs.record(_id(go))
     (outcome,) = [r for r in record["evidence"] if r["event"] == "outcome"]
+    assert outcome["tol"] == PARK_TOL
     assert (record["status"], record["outcome"], outcome["judged"], outcome["park"]) == (
         "ended",
         want,
