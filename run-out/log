@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== N1 no tests ran in 0.69s
+== N1r no tests ran in 0.70s
+== N2 no tests ran in 1.21s
+== N3 no tests ran in 0.79s
