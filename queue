@@ -454,18 +454,14 @@ hb-c1-t-1 cmd cloud/law-held-b-c1 hb-c1-t-1 export SP2_NO_JOBDESK='cloud session
 hb-c1-t-2 cmd cloud/law-held-b-c1 hb-c1-t-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 20-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-c1-t-3 cmd cloud/law-held-b-c1 hb-c1-t-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F 0-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-c1h-1 cmd cloud/law-held-b-c1h hb-c1h-1 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/c7.py 640 80 > $OUT/table.txt 2>&1
-hb-c1h-2 cmd cloud/law-held-b-c1h hb-c1h-2 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/c7.py 640 60,70 > $OUT/table.txt 2>&1
 hb-c1h-3 cmd cloud/law-held-b-c1h hb-c1h-3 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/c10.py 192 > $OUT/table.txt 2>&1
 hb-c1h-4 cmd cloud/law-held-b-c1h hb-c1h-4 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/table.py 8 > $OUT/table.txt 2>&1
-hb-c1h-5 cmd cloud/law-held-b-c1h hb-c1h-5 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/poison.py hold@dwell=0.1,hold@dwell=0.3,hold@dwell=0.6,hold@dwell=1.5 tennis,golf 0.5,1.5 600-629 -j 4 -o $OUT/p.jsonl; python3 -I probes/ptab.py $OUT/p.jsonl >> $OUT/table.txt; uv run python probes/carry.py > $OUT/table.txt 2>&1
 hb-c1-r-1 cmd cloud/law-held-b-c1 hb-c1-r-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 0-19 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-c1-r-2 cmd cloud/law-held-b-c1 hb-c1-r-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 20-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-c1-r-3 cmd cloud/law-held-b-c1 hb-c1-r-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F 0-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-cmh-1 cmd cloud/law-held-b-cmh hb-cmh-1 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/c7.py 640 80 > $OUT/table.txt 2>&1
-hb-cmh-2 cmd cloud/law-held-b-cmh hb-cmh-2 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/c7.py 640 60,70 > $OUT/table.txt 2>&1
 hb-cmh-3 cmd cloud/law-held-b-cmh hb-cmh-3 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/c10.py 192 > $OUT/table.txt 2>&1
 hb-cmh-4 cmd cloud/law-held-b-cmh hb-cmh-4 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/table.py 8 > $OUT/table.txt 2>&1
-hb-cmh-5 cmd cloud/law-held-b-cmh hb-cmh-5 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=.:lab:rev J=4 OUT; uv run python probes/poison.py hold@dwell=0.1,hold@dwell=0.3,hold@dwell=0.6,hold@dwell=1.5 tennis,golf 0.5,1.5 600-629 -j 4 -o $OUT/p.jsonl; python3 -I probes/ptab.py $OUT/p.jsonl >> $OUT/table.txt; uv run python probes/carry.py > $OUT/table.txt 2>&1
 heldrev-hc cmd cloud/heldhand heldrev-hc sh review-scripts/heldrev/hands.sh $OUT
 heldrev-ha cmd cloud/heldrev heldrev-ha sh review-scripts/heldrev/hands.sh $OUT
 heldrev-hm cmd cloud/heldrev-base heldrev-hm sh review-scripts/heldrev/hands.sh $OUT
