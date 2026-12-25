@@ -1,0 +1,4 @@
+test_balancer rc=0 26 passed in 11.85s
+test_pointplan rc=0 71 passed in 17.47s
+test_ballgate rc=0 17 passed in 20.30s
+test_kfkernel rc=0 16 passed in 22.37s
