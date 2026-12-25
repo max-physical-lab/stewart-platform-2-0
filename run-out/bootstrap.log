@@ -1,0 +1,31 @@
+
+> bootstrap
+> sh tools/bootstrap.sh
+
+bootstrap: npm ci
+bootstrap: sp2-daemon (deploy/build-rtcore.sh)
+bootstrap: uv sync --frozen
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Checked 132 packages in 1ms
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+> prepare
+> git config core.hooksPath tools/hooks && git config merge.regen.driver true || true
+
+
+added 161 packages in 5s
+bootstrap: built products are not fresh here: looking on this Mac (tools/assets-pull.sh local)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: hw/servo.json, term servo; code changed since deploy/20261225T072628Z-c42c0768b610-5-g2c38860eabab (host.session.balllag; `npm run lag`)
+delivery.json      stale: hw/servo.json, term files; code changed since deploy/20261225T072628Z-c42c0768b610-5-g2c38860eabab (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: hw/servo.json, term servo; code changed since deploy/20261225T072628Z-c42c0768b610-5-g2c38860eabab (host.session.balllag; `npm run lag`)
+delivery.json      stale: hw/servo.json, term files; code changed since deploy/20261225T072628Z-c42c0768b610-5-g2c38860eabab (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+assets: stale here; 
+bootstrap: none here: trying the newest published copy (tools/products-fetch.sh)
+products-fetch: placed products-20261225T063900Z-ec55024798624fd7cf5381bfe2542338a3887c7e.tar.gz from the published products (fresh for this checkout)
+bootstrap: built products taken, fresh for this checkout
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-a1f00795c057
+bootstrap: ready. The push gate (pre-push hook) is on: commit, `sh tools/ship.sh` (merge queue). ship runs lint and the tests the branch reaches before anything is pushed.
