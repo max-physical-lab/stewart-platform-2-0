@@ -82,7 +82,7 @@ fn run(tape: &Tape, stream: &[(f64, P)], tx: f64, what: What, then: Then, spacin
         let dt = spacing(k); k += 1;
         let was = b.eng.setpoint;
         let out = b.tick_with(dt, BoardState::On, |_| ());
-        if out.tripped.is_some() { row.trips = 1.0; break; }
+        if let Some(why) = &out.tripped { row.trips = 1.0; println!("TRIP {what:?} {then:?} seed {seed} tx {tx:.2} at {:.1} ms after the exit, {:.2} mm off the cone: {why:?}", since * 1e3, region.dist(&cone.coords(&b.eng.setpoint))); break; }
         if since < 0.0 { exits0 = out.tube_exits; continue; }
         let x = b.eng.setpoint;
         let in_cone = region.dist(&cone.coords(&x));
@@ -109,16 +109,19 @@ fn run(tape: &Tape, stream: &[(f64, P)], tx: f64, what: What, then: Then, spacin
 #[test]
 fn zz_ct2() {
     let part: usize = std::env::var("CT2_PART").map_or(0, |s| s.parse().unwrap());
+    let more: i32 = if part == 2 { 10 } else { 1 };
     let mut cases = vec![];
     if part == 0 {
         for w in [What::Nothing, What::NudgeUnderLaw, What::NudgeWhileLevelling, What::WordEnds, What::AnotherCone, What::WordEndsAndStands, What::JumpsNudge, What::JumpsWordEnds] { cases.push((w, Then::GoOn)); }
+    } else if part == 2 {
+        for w in [What::JumpsNudge, What::JumpsWordEnds] { cases.push((w, Then::GoOn)); }
     } else {
         for w in [What::Nothing, What::WordEnds, What::JumpsNudge] { for t in [Then::Stop(0.01), Then::Stop(0.04), Then::Silent(0.01), Then::Silent(0.04)] { cases.push((w, t)); } }
     }
     println!("ROW {:<22}{:<14}{:<28}{:>5}{:>7}|{:>22}|{:>22}|{:>14}|{:>14}|{:>20}|{:>14}|{:>14}|{:>12}|{:>12}|{:>6}", "what", "then", "ticks", "runs", "outs", "held ms p50 p90 max", "age ms p50 p90 max", "over30 p90 max", "still ms p90mx", "ball mm p50 p90 max", "off certified", "off the cone", "exits/false", "rest p50 max", "trips");
     for (what, then) in cases {
         for (name, _, spacing) in spacings().into_iter().filter(|s| ["the grid's", "the greatest now and then", "any"].contains(&s.0)) {
-            let jobs: Vec<(usize, f64)> = (0..2).flat_map(|s| (0..56).map(move |i| (s, 0.45 + 0.1 * f64::from(i)))).collect();
+            let jobs: Vec<(usize, f64)> = (0..2).flat_map(|s| (0..56 * more).map(move |i| (s, 0.45 + 0.1 / f64::from(more) * f64::from(i)))).collect();
             let next = std::sync::atomic::AtomicUsize::new(0);
             let rows: Vec<Row> = std::thread::scope(|sc| {
                 let hs: Vec<_> = (0..4).map(|_| sc.spawn(|| {
