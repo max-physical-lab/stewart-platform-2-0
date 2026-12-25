@@ -11,6 +11,7 @@ CASE (N in link ms):
   camgap:N  once in 3 s no picture comes for N
   N:keep    what a limit from the target's making would do: older than 50 ms when it is read: refused; else the 50 ms after receipt as today
   N:cut     the same, and what is taken lasts to 50 ms after its making, not after its receipt
+  N:cut60   as cut, to 60 ms after its making
   page      a page's stream: 10 targets each sent 0, 80 and 300 after they were made, then 10 s of silence
 Nothing of the program is edited: the cases replace functions in this process."""
 
@@ -51,7 +52,8 @@ def main():
     ap.add_argument("--every", type=float, default=0.0, help="the hub sends a target at most this often, link ms (a slow computer's hub makes far more passes a link second than the machine's)")
     a = ap.parse_args()
     kind, n, form = (a.case.split(":") + ["", ""])[:3]
-    assert form in ("", "keep", "cut"), a.case
+    assert form in ("", "keep", "cut", "cut60"), a.case
+    limit = 0.06 if form == "cut60" else LIMIT_S
     late = float(n or 0) / 1e3
     assert kind in ("delay", "burst", "lock", "cut", "cam", "camgap", "page"), a.case
     d = Path(tempfile.mkdtemp(prefix="sp2-sa-"))
@@ -117,9 +119,9 @@ def main():
                 age = now() - item[0]
                 if not form or not armed.is_set():
                     return item[3]
-                if age > LIMIT_S:
+                if age > limit:
                     return None
-                return item[3] if form == "keep" else max(0.005, min(item[3], LIMIT_S - age))
+                return item[3] if form == "keep" else max(0.005, min(item[3], limit - age))
             held: deque = deque()
             newest = [math.nan]
             gate = threading.Lock()
