@@ -1,0 +1,592 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-fb8a57",
+ "commit": "79fe4b84a2e524850c3e2aa62fe50d713b5fdc44",
+ "ended": 1798236660,
+ "parts": [
+  {
+   "all": "d6f0d147ba8ace4f",
+   "file": "tests/test_trip_doubt_daemon_emu.py",
+   "peak": 714,
+   "rc": 0,
+   "red": [],
+   "s": 169.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_trip_doubt_daemon_emu.py::test_a_daemon_guard_trip_calls_the_doubt_seam_once": [
+     13.27
+    ],
+    "tests/test_trip_doubt_daemon_emu.py::test_a_daemon_guard_trip_is_a_fault_the_drives_stay_on_and_the_next_enable_clears_it": [
+     12.64
+    ]
+   }
+  },
+  {
+   "all": "a02e5997d3bb0102",
+   "file": "tests/test_motor_supply_emu.py",
+   "part": true,
+   "peak": 729,
+   "rc": 0,
+   "red": [],
+   "s": 196.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_motor_supply_emu.py::test_a_drive_with_no_supply_takes_no_enable_zero_or_hold_and_the_power_up_gap_is_the_benchs": [
+     12.83
+    ],
+    "tests/test_motor_supply_emu.py::test_an_emulated_machine_nobody_asked_anything_of_is_fed_by_the_hub_and_a_deliberate_off_stays": [
+     14.14
+    ],
+    "tests/test_motor_supply_emu.py::test_frames_no_powered_drive_acknowledges_are_retransmitted_then_cancelled": [
+     10.63
+    ],
+    "tests/test_motor_supply_emu.py::test_power_motor_on_makes_a_waiting_session_drivable_and_the_host_sends_no_power_command": [
+     15.37
+    ]
+   }
+  },
+  {
+   "all": "252efdace1f5eea8",
+   "file": "tests/test_zerocheck_write.py",
+   "peak": 549,
+   "rc": 0,
+   "red": [],
+   "s": 41.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zerocheck_write.py::test_a_check_that_wakes_behind_a_recovery_move_ends_no_proof_and_takes_no_still": [
+     4.17
+    ],
+    "tests/test_zerocheck_write.py::test_a_check_while_held_on_is_refused_and_stops_nothing": [
+     4.78
+    ],
+    "tests/test_zerocheck_write.py::test_a_still_older_than_the_write_latency_budget_writes_nothing": [
+     2.63
+    ],
+    "tests/test_zerocheck_write.py::test_an_end_during_the_still_voids_the_proof_but_not_the_turns_write": [
+     2.53
+    ],
+    "tests/test_zerocheck_write.py::test_an_end_during_the_write_voids_the_proof_but_not_the_turns_write": [
+     2.71
+    ],
+    "tests/test_zerocheck_write.py::test_an_off_home_still_while_held_on_proves_nothing": [
+     4.07
+    ],
+    "tests/test_zerocheck_write.py::test_an_off_home_still_whose_turns_already_match_proves_without_writing": [
+     3.01
+    ],
+    "tests/test_zerocheck_write.py::test_calwrites_refuses_while_on_without_naming_camera_kinds": [
+     4.55
+    ],
+    "tests/test_zerocheck_write.py::test_motion_between_the_still_and_the_write_refuses_the_write": [
+     2.68
+    ],
+    "tests/test_zerocheck_write.py::test_the_write_match_bound_is_a_quarter_degree_on_both_sides[0.24-True]": [
+     2.6
+    ],
+    "tests/test_zerocheck_write.py::test_the_write_match_bound_is_a_quarter_degree_on_both_sides[0.26-False]": [
+     2.6
+    ],
+    "tests/test_zerocheck_write.py::test_zero_from_truth_names_its_kind_or_it_is_not_called": [
+     2.29
+    ]
+   }
+  },
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 1843,
+   "rc": 0,
+   "red": [],
+   "s": 212.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_has_it_run_to_its_end_held": [
+     55.96
+    ],
+    "tests/test_real_scripts.py::test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline": [
+     5.98
+    ],
+    "tests/test_real_scripts.py::test_record_name_refused_if_either_file_exists": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "a9ee4d26511a41d6",
+   "file": "tests/test_follow_diag_record.py",
+   "peak": 2114,
+   "rc": 0,
+   "red": [],
+   "s": 219.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_follow_diag_record.py::test_every_register_read_at_a_follow_fault_is_in_the_link_log": [
+     12.12
+    ],
+    "tests/test_follow_diag_record.py::test_the_second_fault_has_its_row_too[released and configured]": [
+     31.05
+    ],
+    "tests/test_follow_diag_record.py::test_the_second_fault_has_its_row_too[released]": [
+     31.91
+    ]
+   }
+  },
+  {
+   "all": "383f624cdab7cc6a",
+   "file": "tests/test_r_hold_all_writers.py",
+   "peak": 548,
+   "rc": 0,
+   "red": [],
+   "s": 25.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[camera_zero]": [
+     4.66
+    ],
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[core_rezero]": [
+     4.27
+    ],
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[rezero_direct]": [
+     4.29
+    ],
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[vision_apply]": [
+     4.73
+    ],
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[zero_check]": [
+     4.85
+    ]
+   }
+  },
+  {
+   "all": "93820ae4efd624e9",
+   "file": "tests/test_calgeom_gate.py",
+   "peak": 515,
+   "rc": 0,
+   "red": [],
+   "s": 9.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calgeom_gate.py::test_a_file_made_by_hand_and_a_store_file_open_the_real_machine": [
+     0.01
+    ],
+    "tests/test_calgeom_gate.py::test_geom_detects_crank_rest_deg": [
+     0.01
+    ],
+    "tests/test_calgeom_gate.py::test_geom_mismatch_refused": [
+     0.01
+    ],
+    "tests/test_calgeom_gate.py::test_missing_stamp_warns": [
+     0.0
+    ],
+    "tests/test_calgeom_gate.py::test_rezero_stamps_geom": [
+     7.4
+    ]
+   }
+  },
+  {
+   "all": "8b0dc7fcc8205c30",
+   "file": "tests/control_ghost.test.mjs",
+   "peak": 108,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_ghost.test.mjs::1 show: the plate at its pose, the legs on the joints given, or none": [
+     0.01
+    ],
+    "tests/control_ghost.test.mjs::2 place: the host's target, the same again draws nothing; after a slider show it draws again": [
+     0
+    ],
+    "tests/control_ghost.test.mjs::3 the target ghost is the one ghost: its material, names and draw order": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "cdd4251ac0b4016c",
+   "file": "tests/format_widths.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/format_widths.test.mjs::1 padded readouts keep one length over their range": [
+     0
+    ],
+    "tests/format_widths.test.mjs::2 signed cells: the sign shows only where the rounded value is not zero": [
+     0
+    ],
+    "tests/format_widths.test.mjs::3 an unknown value is a dash at the same width": [
+     0
+    ],
+    "tests/format_widths.test.mjs::4 a value too long for its width is printed whole, not cut": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "8e8513f74f836f23",
+   "file": "tests/test_real_server.py",
+   "peak": 1076,
+   "rc": 0,
+   "red": [],
+   "s": 14.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_server.py::test_a_host_that_died_is_not_rebuilt_by_the_next_page": [
+     2.79
+    ],
+    "tests/test_real_server.py::test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_hold": [
+     8.72
+    ]
+   }
+  },
+  {
+   "all": "b05eb37912434e24",
+   "file": "tests/test_stop_never_lost.py",
+   "peak": 247,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_never_lost.py::test_a_stop_fallback_submits_the_stop_before_it_answers_the_page": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_token": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_admission_raises_still_stops_and_is_reported": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_returns": [
+     0.0
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_inbox_put_raises_still_stops_and_is_reported": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_back": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_thread_cannot_start_still_stops": [
+     0.0
+    ],
+    "tests/test_stop_never_lost.py::test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told_stop": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "73ffb7b863593534",
+   "file": "tests/test_host_server.py",
+   "peak": 336,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_host_server.py::test_every_page_is_stamped_with_the_build_the_host_answers_and_is_never_taken_from_a_cache": [
+     0.4
+    ],
+    "tests/test_host_server.py::test_every_request_is_guarded_the_pages_files_and_runs_too": [
+     0.02
+    ],
+    "tests/test_host_server.py::test_pages_files_are_gzipped_and_decode_to_the_file_itself": [
+     0.06
+    ]
+   }
+  },
+  {
+   "all": "71a907925ce91ab6",
+   "file": "tests/disturb_card_refusal.test.mjs",
+   "peak": 123,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_card_refusal.test.mjs::1 a hand's message that its row refuses goes to refused, and nothing is sent (the handler does not throw)": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::2 sendBuilt: a refusal is handed on and the message is not sent; a built message is sent once; a link that answers false is a refusal": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::3 a refused hand counts the failure and reports it to the card without sending": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::4 no disturb module sends a built message bare: a builder is always the argument of sendBuilt, and its refusal channel is wired": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::5 a refusal says itself on the card status; a new hello clears it, so a restarted host shows no old error (#241)": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "3917cf25d8668fc7",
+   "file": "tests/test_web_fk.py",
+   "peak": 252,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_web_fk.py::test_the_ghosts_plate_and_mounts_from_the_pose_are_where_the_hosts_ik_puts_them": [
+     0.08
+    ],
+    "tests/test_web_fk.py::test_the_pages_forward_chain_is_the_hosts": [
+     0.32
+    ]
+   }
+  },
+  {
+   "all": "d7bc7c3536f13fa5",
+   "file": "tests/test_rezero_still.py",
+   "peak": 515,
+   "rc": 0,
+   "red": [],
+   "s": 9.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rezero_still.py::test_a_camera_still_rezero_never_plans_a_second_round_from_a_newer_read": [
+     2.52
+    ],
+    "tests/test_rezero_still.py::test_a_camera_still_write_without_the_stills_time_or_past_its_budget_refuses": [
+     1.8
+    ],
+    "tests/test_rezero_still.py::test_a_turns_only_camera_rezero_keeps_the_fraction_and_leaves_the_zeros_doubted": [
+     2.23
+    ]
+   }
+  },
+  {
+   "all": "1a6b86f80cfc85e5",
+   "file": "tests/test_vision_still.py",
+   "peak": 173,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at0-51.925000000000004]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at0-None]": [
+     0.07
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at1-51.925000000000004]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at1-None]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at2-51.925000000000004]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at2-None]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_that_rolls_while_the_plate_moves_under_it_is_never_taken_for_the_rooms[golf]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_that_rolls_while_the_plate_moves_under_it_is_never_taken_for_the_rooms[pingpong]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_that_rolls_while_the_plate_moves_under_it_is_never_taken_for_the_rooms[tennis]": [
+     0.03
+    ],
+    "tests/test_vision_still.py::test_a_gap_between_looks_starts_the_wait_over": [
+     0.0
+    ],
+    "tests/test_vision_still.py::test_a_jump_of_the_pose_belief_or_a_lost_sighting_proves_nothing": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_spot_waits_for_the_outline_to_have_stood_still_for_STILL_S": [
+     0.0
+    ],
+    "tests/test_vision_still.py::test_a_tilted_plate_that_does_not_move_proves_nothing": [
+     0.0
+    ],
+    "tests/test_vision_still.py::test_an_outline_is_the_rooms_at_exactly_still_s_and_not_a_moment_before": [
+     0.0
+    ],
+    "tests/test_vision_still.py::test_an_outline_that_stayed_while_the_plate_tilted_is_the_rooms[51.925000000000004]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_an_outline_that_stayed_while_the_plate_tilted_is_the_rooms[None]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_jitter_inside_STILL_PX_is_still_and_a_step_past_it_starts_over": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_the_sensor_is_told_the_spot_once_it_is_proven": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "dbb859dc666c9f14",
+   "file": "tests/test_hold_finish_thread.py",
+   "peak": 314,
+   "rc": 0,
+   "red": [],
+   "s": 2.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_hold_finish_thread.py::test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_the_holds_own_thread": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "4604e677521dbcd2",
+   "file": "tests/control_power_motor.test.mjs",
+   "peak": 88,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_power_motor.test.mjs::1 motor off: one press of Motor on sends the verb and the card says the supply is off": [
+     0.03
+    ],
+    "tests/control_power_motor.test.mjs::2 motor on: Motor off takes two presses; no switch told or no verb: no button": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "aeb0b25b4df04c03",
+   "file": "tests/control_legbars.test.mjs",
+   "peak": 90,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_legbars.test.mjs::1 lag: (qTarget \u2212 q) in degrees per leg, and their rms": [
+     0
+    ],
+    "tests/control_legbars.test.mjs::2 no lag while either side is unknown (a booting machine: the host sends null)": [
+     0
+    ],
+    "tests/control_legbars.test.mjs::3 a simulated frame and a real one give the same lag: only the host block is read": [
+     0
+    ],
+    "tests/control_legbars.test.mjs::4 bars: |deg| against the scale (clipped), the signed value; none drawn for no reading": [
+     0.01
+    ],
+    "tests/control_legbars.test.mjs::5 bars: the width is written as the kit writes a percent; a non-finite value is the dash, not NaN\u00b0": [
+     0
+    ],
+    "tests/control_legbars.test.mjs::6 bars: the container carries the legbars class": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "a2aacd4c32c67f79",
+   "file": "tests/look_kit_locks.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "skipped": [],
+   "tests": {
+    "tests/look_kit_locks.test.mjs::1 a locked tile in a paused dock is dimmed by the kit (the paused rule never lights it), an unlocked one is lit": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::10 Move: no ancestor of a locked action dims it again (one dim, the kit one)": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::11 reduced motion: the tile transform and transition are none, the hover included, in the prefers-reduced-motion block": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::12 every :disabled selector left in web/look is on the allow-list with its reason (a new one is reviewed here)": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::13 the palette: the highlighted row is accent and accent ink on hover; another row takes the kit hover tint": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::14 no palette row rule keys on focus: a row is never focused (tabindex -1, its mousedown is prevented)": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::15 a legbars label is painted in the panel muted ink, the meter value and track are not": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::16 a drives meter label is painted in the panel muted ink, the meter value is not": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::2 a locked tile gets no hover scale; an open one does": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::3 a locked pitcher \u2715 gets no hover colour; an open one takes the bad ink": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::4 a locked console option shows the default cursor; an open one the pointer": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::5 the dock note is ink when the dock is inert (Move); the muted ink otherwise": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::6 the \u2715 keeps its 18 px on the phone: the kit phone rule (40 px for every window button) gives way to the page min-height 0": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::7 the phone rule leaves the action tiles their 44 px": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::8 the pitcher rows: a 9ch label column (the longest caption, distance, is 8 characters), an 8ch value column, and the label font": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::9 a launch row with its hidden label has no caption column: minmax(0, 1fr) 8ch": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "49a7a766e025d477",
+   "file": "tests/script_diag.test.mjs",
+   "peak": 89,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "skipped": [],
+   "tests": {
+    "tests/script_diag.test.mjs::1 a routine inside the crank's limits is ready, and its crank row says how much room it has": [
+     0
+    ],
+    "tests/script_diag.test.mjs::2 past the speed cap it is bad, and names both ways to fit: the scale of its amplitudes, the divisor of its frequency": [
+     0
+    ],
+    "tests/script_diag.test.mjs::3 past the acceleration cap it is as bad, and the crank row shows which limit it is": [
+     0
+    ],
+    "tests/script_diag.test.mjs::4 a walk that leaves the motion space is bad with the second it leaves at": [
+     0
+    ],
+    "tests/script_diag.test.mjs::5 the facts are the length, peaks, crank, and largest scale in reading order": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
