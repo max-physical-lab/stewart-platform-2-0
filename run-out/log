@@ -1,0 +1,83 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....FFFF.....................................                           [100%]
+=================================== FAILURES ===================================
+____ test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle _____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fb6071bf250>
+
+    def test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle(monkeypatch):
+        """#2031: the zeros just written are 11 deg off, so no look has agreed lately; the move home is refused `look_stale` and passes a second later."""
+        w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+        w.refuse_starts = [LOOK_STALE, LOOK_STALE]
+        got = w.run()
+>       assert got["ok"] and w.refused_starts == 2 and len(w.moves) == 1, got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798191416.751925, 'why': 'move: refused for now'}
+E       assert (False)
+
+tests/test_recalibrate.py:238: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: move: refused for now
+_ test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fb60702af30>
+
+    def test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round(monkeypatch):
+        """Not given up and looked at again at once (ROUNDS): the same round's move goes when the refusal passes."""
+        w = World(monkeypatch)
+        w.refuse_starts = [HOST_STALLED] * 3
+        got = w.run()
+>       assert got["ok"] and w.live.vision.calls == 2 and len(w.moves) == 1, got
+E       AssertionError: {'ok': False, 'code': 'not_settled', 'at': 1798191416.813113, 'why': 'no trusted look near home in 4 rounds'}
+E       assert (False)
+
+tests/test_recalibrate.py:246: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: not_settled: no trusted look near home in 4 rounds
+___________ test_the_wait_between_move_tries_ends_at_once_on_a_stop ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fb607045310>
+
+    def test_the_wait_between_move_tries_ends_at_once_on_a_stop(monkeypatch):
+        w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+        w.refuse_starts = [LOOK_STALE] * 99
+        w.start()
+>       wait_until(lambda: w.refused_starts >= 3, 10.0, "the move to be asked again")
+
+tests/test_recalibrate.py:253: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_the_wait_between_move_tries_ends_at_once_on_a_stop.<locals>.<lambda> at 0x7fb607097920>
+timeout = 10.0, what = 'the move to be asked again', clock = None
+interval = 0.01
+
+    def wait_until(
+        pred: Callable[[], Any],
+        timeout: float = 5.0,
+        what: str = "the condition",
+        *,
+        clock: Any = None,
+        interval: float = POLL_S,
+    ) -> None:
+        """Return once `pred()` is truthy; raise AssertionError naming `what` if it is not within `timeout` s."""
+        if not holds_within(pred, timeout, clock=clock, interval=interval):
+>           raise AssertionError(f"{what} did not hold within {timeout:g} s")
+E           AssertionError: the move to be asked again did not hold within 10 s
+
+tests/waiting.py:88: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: move: refused for now
+_________ test_a_passing_refusal_that_outlasts_its_bound_ends_the_job __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fb60700f930>
+
+    def test_a_passing_refusal_that_outlasts_its_bound_ends_the_job(monkeypatch):
+>       monkeypatch.setattr(recalibrate, "PASSING_S", 0.3)
+E       AttributeError: <module 'host.served.recalibrate' from '/home/user/stewart-platform-2-0/host/served/recalibrate.py'> has no attribute 'PASSING_S'
+
+tests/test_recalibrate.py:259: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle
+FAILED tests/test_recalibrate.py::test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round
+FAILED tests/test_recalibrate.py::test_the_wait_between_move_tries_ends_at_once_on_a_stop
+FAILED tests/test_recalibrate.py::test_a_passing_refusal_that_outlasts_its_bound_ends_the_job
+4 failed, 42 passed in 120.03s (0:02:00)
