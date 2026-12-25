@@ -1,0 +1,35 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (0 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (1 s)
+lint: imports ok (0 s)
+lint: lizard ok (0 s)
+lint: rust ok (3 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 291B  cpu 36s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 291B  cpu 14s  silent, idle  (idle 30s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 185 listed paths unchanged since their pass, not checked
+strict: tests/test_ballfilter.py has type errors (2):
+  274: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  274: Object of type "None" is not subscriptable (reportOptionalSubscript)
+strict: tests/test_jobdesk_rules.py has type errors (1):
+  244: Operator "in" not supported for types "Literal['sp2-state/fixtures']" and "_ConstantValue" (reportOperatorIssue)
+strict: 185 listed paths, 5 of 27 candidates checked (failed)
+lint: basedpyright FAILED (34 s)
+lint: vulture ok (6 s)
+lint: rules ok (24 s)
+lint: hub-imports ok (2 s)
+lint: real-imports ok (3 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 62s  (01-sh-tools-lint-sh.log)
