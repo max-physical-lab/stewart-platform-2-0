@@ -128,8 +128,8 @@ async def race():
         cl = s.machine.client
         tap = cl._sock = Tap(cl._sock)
         pts, n = Points(live), 0
-        cases = [(k, st, p) for k in ("move", "stream") for st in STOPS for p in START if not (k == "stream" and "path" in p)]
-        cases += [("a stream that runs", st, p) for st in STOPS for p in STREAM]
+        cases = [("a stream that runs", st, p) for st in STOPS for p in STREAM]
+        cases += [(k, st, p) for k in ("stream", "move") for st in STOPS for p in START if not (k == "stream" and "path" in p)]
         for k, st, p in cases * N:
             n += 1
             await enable_on(a, live, 30)
@@ -144,7 +144,7 @@ async def race():
 
             def fire(st=st, lag=lag):
                 def stop():
-                    answers.append(live.command(dict(STOPS[st]), page=you))
+                    answers.append(live.command(dict(STOPS[st]), page=me if st == "mode idle" else you))  # (a `mode idle` is the leader's)
                     done.set()
 
                 threading.Thread(target=stop, daemon=True).start()
@@ -179,7 +179,7 @@ async def race():
             creep = float(np.abs(late - late[-1]).max()) if len(late) else None
             whole = q[t >= began]
             way = float((whole.max(0) - whole.min(0)).max())
-            sent = [x for _, x in tap.sent[first:]]
+            sent = [x for _, x in tap.sent[first:] if x not in ("light", "aux", "q_ref")]
             seq = [x for i, x in enumerate(sent) if i == 0 or x != sent[i - 1]]
             last = max((i for i, x in enumerate(sent) if x in DRIVES), default=-1)
             after = sent[last + 1 :]
