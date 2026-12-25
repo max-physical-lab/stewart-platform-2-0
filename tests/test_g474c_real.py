@@ -69,9 +69,16 @@ class Rig:
 
     def wire_through_now(self) -> list[tuple[float, int, object]]:
         """Seal the daemon's raw log and exclude shutdown traffic from the test's observations."""
-        end = self.clock.now()
+        end, held = self.clock.now(), self.clock.held()
+        if os.environ.get("PROBE_WAIT") == "1":
+            assert self.until(lambda: self.clock.now() > end)
+        begin = self.clock.now()
         self.m.close(stop=False)
-        return [(t, direction, msg) for t, direction, msg in replay(self.raw_base) if t <= end]
+        rows = list(replay(self.raw_base))
+        power = [(m.action, t - end, t - begin) for t, d, m in rows if d == DOWN and isinstance(m, wire.PowerCmd)]
+        with open(os.environ["PROBE_OUT"], "a") as f:
+            f.write(f"held={held} waited={begin - end!r} power(action, t-end, t-begin)={power!r}\n")
+        return [(t, direction, msg) for t, direction, msg in rows if t <= end]
 
     def close(self) -> None:
         self.m.close()
