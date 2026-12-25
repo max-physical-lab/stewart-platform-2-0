@@ -56,7 +56,6 @@ def waiting_rig(tmp, legs):
     m = boot_machine(Path(tmp))
     rig = Rig(m, str(Path(tmp) / "last_pose.json"), PlantCamera(m, SEED))
     rig.s.host.lost = None
-    rig.s.runner.enable_late = None
     for leg in legs:
         m.world.fault(leg, "mute")
         m.world.fault(leg, "lose_enable")

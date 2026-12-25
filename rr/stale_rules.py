@@ -42,7 +42,6 @@ class Machine:
 
 m = Machine()
 s = session_stub(machine=m, host=SimpleNamespace(lost=None, enc=None))
-s.runner.enable_late = None
 
 
 def wait(legs):
