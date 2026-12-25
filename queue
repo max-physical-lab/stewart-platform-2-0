@@ -64,6 +64,17 @@ fbz9b cmd fw-quiet-bus fb-lint-final npm run lint
 fbz9c cmd fw-quiet-bus fb-esp-final make -C firmware/esp32c3-link test
 fbz9d cmd fb-mut2-1984 fb-1984-final-mutant make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
 fbz9e cmd fb-mut2-2034 fb-2034-final-mutant make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
+fbw9lint cmd fw-quiet-bus fbw9lint npm run lint
+fbw9gmake cmd fw-quiet-bus fbw9gmake make -C firmware/g474 test
+fbw9emake cmd fw-quiet-bus fbw9emake make -C firmware/esp32c3-link test
+fbw9espwire cmd fw-quiet-bus fbw9espwire sh tools/test-one.sh tests/test_espwire.py
+fbw9fwpins cmd fw-quiet-bus fbw9fwpins sh tools/test-one.sh tests/test_fw_pins.py
+fbw9admit cmd fw-quiet-bus fbw9admit sh tools/test-one.sh tests/test_g474c_admit.py
+fbw9app cmd fw-quiet-bus fbw9app sh tools/test-one.sh tests/test_g474c_app.py
+fbw9canb cmd fw-quiet-bus fbw9canb sh tools/test-one.sh tests/test_g474c_canbits.py
+fbw9dsp cmd fw-quiet-bus fbw9dsp sh tools/test-one.sh tests/test_g474c_dsp.py
+fbw9health cmd fw-quiet-bus fbw9health sh tools/test-one.sh tests/test_g474c_health.py
+fbw9origin cmd fw-quiet-bus fbw9origin sh tools/test-one.sh tests/test_g474c_origin.py
 be-test1 cmd ball-env be-ballenv-test sh tools/test-one.sh tests/test_ballenv.py
 be-lint1 cmd ball-env be-ballenv-lint npm run lint
 be-bench1 cmd ball-env be-ballenv-bench uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
