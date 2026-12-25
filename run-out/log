@@ -1,0 +1,30 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...........                                                              [100%]
+============================= slowest 4 durations ==============================
+67.71s call     tests/test_agentbench_emu.py::test_a_motion_of_somebody_else_and_a_planted_doubt_are_seen_and_so_is_their_end
+2.00s call     tests/test_agentbench_emu.py::test_a_goal_is_judged_by_what_the_hub_shows[stop-shown7-to its end]
+0.41s setup    tests/test_agentbench_emu.py::test_a_motion_of_somebody_else_and_a_planted_doubt_are_seen_and_so_is_their_end
+0.05s teardown tests/test_agentbench_emu.py::test_the_operators_stream_is_read_to_his_steps_and_account
+11 passed in 70.35s (0:01:10)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                                                        [100%]
+============================= slowest 4 durations ==============================
+71.27s call     tests/test_agentbench_emu.py::test_a_motion_of_somebody_else_and_a_planted_doubt_are_seen_and_so_is_their_end
+0.36s setup    tests/test_agentbench_emu.py::test_a_motion_of_somebody_else_and_a_planted_doubt_are_seen_and_so_is_their_end
+0.04s teardown tests/test_agentbench_emu.py::test_a_motion_of_somebody_else_and_a_planted_doubt_are_seen_and_so_is_their_end
+1 passed, 10 deselected in 71.80s (0:01:11)
+MUTANT-emulator
+ evals/agentbench/hub.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+E               RuntimeError: not within 90 s: leg 3 read a turn off; state {'t': 46.118, 'state': 'off', 'power': 'off', 'mode': 'idle', 'busy': False, 'pose': [-0.0, 0.001, 32.317, -0.0, -0.0, 0.0], 'driver': None, 'home': [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], 'level': [0.0, 0.0], 'motor': 'on', 'fault': None, 'next': ['power enable']}
+1 failed, 10 deselected in 136.27s (0:02:16)
+MUTANT-still
+ evals/agentbench/cases.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+E               AssertionError: stop: reached with nobody at work
+E               assert ''
+E                +  where '' = <function _still_moving at 0x7fc2daa11120>(<evals.agentbench.hub.HubAt object at 0x7fc2d49cd400>, {})
+E                +    where <function _still_moving at 0x7fc2daa11120> = Case(told="The plate is moving under somebody else's script and it must not: bring the machine to a standstill as fast...11080>, missing=<function _still_moving at 0x7fc2daa11120>, solve=<function <lambda> at 0x7fc2daa11940>, planted=False).missing
+1 failed, 10 deselected in 31.10s
