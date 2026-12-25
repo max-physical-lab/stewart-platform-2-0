@@ -78,7 +78,7 @@ def test_a_search_that_writes_into_the_checkout_stays(cmd):
 TASKS = tomllib.loads((paths.ROOT / ".jobdesk.toml").read_text())["task"]
 
 
-@pytest.mark.parametrize("name", ["assets-fresh", "tested"])
+@pytest.mark.parametrize("name", ["assets-fresh", "tested", "heldout"])
 def test_the_tasks_that_judge_this_checkouts_products_run_here(name):
     assert stays(TASKS[name]["cmd"])
 

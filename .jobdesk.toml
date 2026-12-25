@@ -54,6 +54,12 @@ cpu = 2       # measured 1.46 cores held (13 clips, one score run)
 gb = 1        # measured 0.46 GB held
 needs = ["darwin"]  # the clips live in oscar's ~/sp2-state: a cloud lane (linux) has none and fails verify (12-17)
 
+[[rule]]
+# The clips are on the submitting Mac only (oscar): darwin alone may place this on felix, which has none and refuses every clip (#2050).
+match = 'bench\.heldout check'
+needs = ["darwin"]
+here = true
+
 [task.assets-fresh]     # are this checkout's built products stale for its sources
 cmd = "uv run python -m source.assetsfresh"
 
