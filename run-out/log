@@ -1,0 +1,3 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+digest 3f606d45dbc86db2da2b0ed497c6b65d337236145e5b0a3b527bf6d6c9223d84
+{'pos': array([ 8.52733696e+00,  4.67852935e+00, -6.93832397e-04]), 'vel': array([-6.35211678e-11,  1.36995669e-10,  4.19543622e-10]), 'spin': array([-1.12592529e-09,  2.65435960e-12, -2.88264062e-08]), 'world': array([  8.53134877,   4.67869417, 222.97806848]), 'world_vel': array([-7.05786181e-11,  1.06689223e-10,  5.01677049e-10])}
