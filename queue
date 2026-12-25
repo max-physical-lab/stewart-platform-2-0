@@ -59,6 +59,11 @@ fbfwtg cmd fw-quiet-bus fb-fwtest-green make -C firmware/g474 build/fwtest && ./
 fb1984m cmd fb-mut-1984 fb-1984-mutant make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
 fb2034m cmd fb-mut-2034 fb-2034-mutant make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
 fblint cmd fw-quiet-bus fb-lint npm run lint
+fbz9a cmd fw-quiet-bus fb-fwtest-final make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
+fbz9b cmd fw-quiet-bus fb-lint-final npm run lint
+fbz9c cmd fw-quiet-bus fb-esp-final make -C firmware/esp32c3-link test
+fbz9d cmd fb-mut2-1984 fb-1984-final-mutant make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
+fbz9e cmd fb-mut2-2034 fb-2034-final-mutant make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
 be-test1 cmd ball-env be-ballenv-test sh tools/test-one.sh tests/test_ballenv.py
 be-lint1 cmd ball-env be-ballenv-lint npm run lint
 be-bench1 cmd ball-env be-ballenv-bench uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
