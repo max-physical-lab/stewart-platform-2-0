@@ -1,0 +1,8 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+all: {'F5': '99/100 of 100'} rail 1 stuck > 15 mm 0 of 0 voids []
+roll brk relief k R | passed, void | points stuck (mm) | rail | rest p50/max mm | F max mm | pushes never back
+0 1.7 1.6 0.55 33.5 | 99/100 v0 | 0/0 [] | 1 | nan/nan | [22, 18, 20, 15, 14, 18, 18, 16, 16, 17, 16, 17, 24, 20, 18, 18, 22, 16, 28, 21, 13, 18, 24, 20, 12, 20, 17, 15, 16, 14, 19, 24, 15, 13, 52, 19, 17, 22, 12, 14, 16, 19, 22, 21, 18, 18, 20, 33, 14, 18, 19, 16, 14, 31, 22, 24, 20, 20, 14, 23, 28, 21, 16, 19, 22, 19, 20, 17, 16, 14, 20, 20, 17, 16, 13, 16, 25, 18, 17, 19, 15, 18, 25, 21, 18, 23, 21, 20, 16, 19, 16, 18, 16, 19, 18, 23, 14, 16, 16, 22] | 0/0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+all: {'F5': '100/100 of 100'} rail 0 stuck > 15 mm 0 of 0 voids []
+roll brk relief k R | passed, void | points stuck (mm) | rail | rest p50/max mm | F max mm | pushes never back
+0 1.7 1.6 0.55 33.5 | 100/100 v0 | 0/0 [] | 0 | nan/nan | [23, 21, 19, 14, 21, 19, 15, 24, 20, 16, 17, 40, 15, 19, 15, 15, 16, 21, 31, 20, 12, 23, 18, 20, 18, 18, 16, 15, 16, 16, 18, 16, 15, 15, 31, 20, 27, 21, 14, 25, 17, 18, 20, 21, 19, 17, 17, 33, 18, 20, 15, 16, 14, 21, 26, 20, 17, 20, 14, 28, 24, 22, 31, 18, 18, 19, 23, 14, 16, 15, 17, 19, 19, 22, 20, 22, 25, 18, 17, 15, 15, 15, 22, 17, 20, 22, 21, 17, 17, 19, 26, 18, 20, 29, 18, 16, 19, 23, 12, 18] | 0/0
