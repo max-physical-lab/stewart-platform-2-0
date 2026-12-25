@@ -593,7 +593,14 @@ class RtMachine:
         try:
             return self._require_client().rpc(cmd, params, timeout_s=2.0)
         except RtRpcRefused as e:
-            raise board_refusal(str(e)) from e
+            text = str(e)
+            # sp2-daemon's own no-answer reports, not the board's refusal: its reply timed out (Unanswered, the board may hold the
+            # command), its link to the board was lost, or it was offline and wrote nothing. Only the board's own answer is its refusal.
+            if text == "reply timeout":
+                raise Unanswered(text) from e
+            if text.startswith("link lost:") or text == "refused: link offline":
+                raise LinkError(text) from e
+            raise board_refusal(text) from e
         except RtError as e:
             raise LinkError(str(e)) from e
 
@@ -686,12 +693,12 @@ class RtMachine:
                 self._call_rpc("power", p)
                 if action == "reboot":
                     self.silent_reboots = 0  # (answered: the count is of consecutive silent reboots)
-            except ValueError as e:
+            except Unanswered as e:
                 # the daemon's reply timeout (serial_handshake.rs expire_pending) while STATUS flows: the G474 did not hear the command. Unanswered
                 # is what the caller branches on (host/served/realreprobe.py _reboot waits on a silent drive). An unanswered Enable ends the link
                 # in the daemon (serial_io.rs unanswered_enable), as main's lose(force_stop=enable) does (#1303)
-                if str(e) != "reply timeout" or not up_before:
-                    raise
+                if not up_before:
+                    raise board_refusal(str(e)) from e
                 self._unanswered(action)
         self.link.stopped = stopnote.written(self.link.stopped, action, self.clock.now())
 

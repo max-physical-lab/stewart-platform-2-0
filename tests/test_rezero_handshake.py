@@ -4,10 +4,14 @@ refused as before. A scripted G474 on a pty (tests/fake_g474.py)."""
 
 import pytest
 
+from host.cal import calib as C
+from host.cal.calstore import CalStore
+from host.calrun import reconcile, rezero
 from host.link.calmodel import Calib
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.rtclient.machine import RtMachine
+from tests.calfixtures import seed_cal
 from tests.fake_g474 import FakeG474
 from tests.rtstub import daemon_binary
 from tests.waiting import first_value, wait_until
@@ -43,6 +47,39 @@ def test_a_journaled_new_config_is_accepted_at_the_handshake_and_not_overwritten
         assert m.lost is None and stopped_on_new.configs == []
     finally:
         m.close()
+
+
+def _accepted_stopped(board_crc, adoptable):
+    g = FakeG474(state="stopped", cfg=board_crc)
+    try:
+        m = _machine(g, adoptable).open()
+        try:
+            board = first_value(lambda: m.msg, 3.0, "the accepted stopped status")
+            assert board.cfg == board_crc and g.configs == []
+        finally:
+            m.close(stop=False)
+    finally:
+        g.close()
+
+
+def test_an_open_journal_accepts_either_config_at_the_handshake(tmp_path):
+    """A re-zero whose ORIGIN answer was lost leaves its journal open: the next connection is accepted with the new config (the
+    board carried the write out) and with the file's (it never landed) — journal_crcs names the new one, the expected config is
+    the file's, and neither is overwritten."""
+    path = tmp_path / "cal.json"
+    seed_cal(BASE, path)
+    store = CalStore(path, fullsync=False)
+    store.begin(
+        "rezero",
+        "host:rezero",
+        rezero.payload([5], {5: 6}, [0.0] * 6, NEW, {5: 5}),
+        expect_rev=1,
+        op_id="abc",
+    )
+    adoptable = reconcile.journal_crcs(store, C.load(path))
+    assert adoptable == frozenset({NEW.config().crc})
+    for board_crc in (NEW.config().crc, BASE.config().crc):
+        _accepted_stopped(board_crc, adoptable)
 
 
 def test_without_the_journal_a_stopped_g474_with_another_config_is_refused(stopped_on_new):

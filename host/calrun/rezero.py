@@ -48,7 +48,7 @@ from host.cal.camnoise import (
     STILL,
 )  # a leg that moved more than this while it was watched is not at rest: no zero is taken from it
 from host.safety.continuity import whole_turn  # the one whole-turn rule (host/safety/turnres.py decides with it too)
-from host.base.linkvocab import N
+from host.base.linkvocab import N, LinkError
 
 TOLERANCE = math.radians(
     1.0
@@ -469,7 +469,7 @@ def settle_for_zero(session) -> None:
     if m.status().state == "on":
         try:
             m.power("stop")
-        except ValueError:  # (somebody stopped it a moment ago: the status read here was older)
+        except (ValueError, LinkError):  # (somebody stopped it a moment ago: the status read here was older)
             pass
         for _ in range(100):
             session.clock.sleep(0.02)
@@ -532,6 +532,11 @@ def zero_round(
     try:
         m.origin(k_of, origin=origin)
     except ValueError:  # refused by the G474: this round moved nothing (an earlier one may have)
+        raise
+    except (
+        LinkError
+    ) as e:  # no answer: the G474 may hold the new frame; the journal stays open for reconcile, as after a crash here
+        op.unknown = f"origin outcome unknown ({type(e).__name__}: {e})"
         raise
     except BaseException:  # no answer: the G474 may hold the new frame
         op.moved = True
