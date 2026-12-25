@@ -127,3 +127,15 @@ hvq044 cmd heavy-side hv-jnew-pp-g-s0 uv run python -m evals.balltests G2 G4 --s
 hvq045 cmd heavy-side hv-jnew-pp-g-s5 uv run python -m evals.balltests G2 G4 --seeds 5-9 --truth pingpong -j 4 > $OUT/r.jsonl
 hvq046 cmd heavy-side hv-jnew-pp-h-s0 uv run python -m evals.balltests H3 H6 --seeds 0-4 --truth pingpong -j 4 > $OUT/r.jsonl
 hvq047 cmd heavy-side hv-jnew-pp-h-s5 uv run python -m evals.balltests H3 H6 --seeds 5-9 --truth pingpong -j 4 > $OUT/r.jsonl
+hvq048 cmd heavy-side hv-jnew-pp-f24-s0 uv run python -m evals.balltests F2 F4 --seeds 0-4 --truth pingpong -j 4 > $OUT/r.jsonl
+hvq049 cmd heavy-side hv-jnew-pp-f24-s5 uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth pingpong -j 4 > $OUT/r.jsonl
+hvq050 cmd heavy-side hv-jnew-pp-f56-s0 uv run python -m evals.balltests F5 F6 --seeds 0-4 --truth pingpong -j 4 > $OUT/r.jsonl
+hvq051 cmd heavy-side hv-jnew-pp-f56-s5 uv run python -m evals.balltests F5 F6 --seeds 5-9 --truth pingpong -j 4 > $OUT/r.jsonl
+hvq052 cmd heavy-side hv-jnew-te-g-s0 uv run python -m evals.balltests G2 G4 --seeds 0-4 --truth tennis -j 4 > $OUT/r.jsonl
+hvq053 cmd heavy-side hv-jnew-te-g-s5 uv run python -m evals.balltests G2 G4 --seeds 5-9 --truth tennis -j 4 > $OUT/r.jsonl
+hvq054 cmd heavy-side hv-jnew-te-h-s0 uv run python -m evals.balltests H3 H6 --seeds 0-4 --truth tennis -j 4 > $OUT/r.jsonl
+hvq055 cmd heavy-side hv-jnew-te-h-s5 uv run python -m evals.balltests H3 H6 --seeds 5-9 --truth tennis -j 4 > $OUT/r.jsonl
+hvq056 cmd heavy-side hv-jnew-te-f24-s0 uv run python -m evals.balltests F2 F4 --seeds 0-4 --truth tennis -j 4 > $OUT/r.jsonl
+hvq057 cmd heavy-side hv-jnew-te-f24-s5 uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth tennis -j 4 > $OUT/r.jsonl
+hvq058 cmd heavy-side hv-jnew-te-f56-s0 uv run python -m evals.balltests F5 F6 --seeds 0-4 --truth tennis -j 4 > $OUT/r.jsonl
+hvq059 cmd heavy-side hv-jnew-te-f56-s5 uv run python -m evals.balltests F5 F6 --seeds 5-9 --truth tennis -j 4 > $OUT/r.jsonl
