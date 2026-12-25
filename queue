@@ -742,3 +742,15 @@ ps-bF16r cmd cloud/ps-before ps-bF16r uv run python lab/fast.py main F16 200-259
 ps-aF16r cmd cloud/ps-after ps-aF16r uv run python lab/fast.py main F16 200-259 rand -j 4 --short -o $OUT/ps-aF16r.jsonl
 ps-bF17r cmd cloud/ps-before ps-bF17r uv run python lab/fast.py main F17 200-259 rand -j 4 --short -o $OUT/ps-bF17r.jsonl
 ps-aF17r cmd cloud/ps-after ps-aF17r uv run python lab/fast.py main F17 200-259 rand -j 4 --short -o $OUT/ps-aF17r.jsonl
+ps-iso206b cmd cloud/ps-before ps-iso206b uv run python lab/isolate.py F10 206 tennis 16.0 20.5
+ps-iso206a cmd cloud/ps-after ps-iso206a uv run python lab/isolate.py F10 206 tennis 16.0 20.5
+ps-iso216b cmd cloud/ps-before ps-iso216b uv run python lab/isolate.py F10 216 tennis 9.5 12.5
+ps-iso216a cmd cloud/ps-after ps-iso216a uv run python lab/isolate.py F10 216 tennis 9.5 12.5
+ps-bF6t cmd cloud/ps-before ps-bF6t uv run python lab/fast.py main F6 200-259 tennis -j 4 --short -o $OUT/ps-bF6t.jsonl
+ps-aF6t cmd cloud/ps-after ps-aF6t uv run python lab/fast.py main F6 200-259 tennis -j 4 --short -o $OUT/ps-aF6t.jsonl
+ps-bF7t cmd cloud/ps-before ps-bF7t uv run python lab/fast.py main F7 200-259 tennis -j 4 --short -o $OUT/ps-bF7t.jsonl
+ps-aF7t cmd cloud/ps-after ps-aF7t uv run python lab/fast.py main F7 200-259 tennis -j 4 --short -o $OUT/ps-aF7t.jsonl
+ps-bF12t cmd cloud/ps-before ps-bF12t uv run python lab/fast.py main F12 200-259 tennis -j 4 --short -o $OUT/ps-bF12t.jsonl
+ps-aF12t cmd cloud/ps-after ps-aF12t uv run python lab/fast.py main F12 200-259 tennis -j 4 --short -o $OUT/ps-aF12t.jsonl
+ps-bF14t cmd cloud/ps-before ps-bF14t uv run python lab/fast.py main F14 200-259 tennis -j 4 --short -o $OUT/ps-bF14t.jsonl
+ps-aF14t cmd cloud/ps-after ps-aF14t uv run python lab/fast.py main F14 200-259 tennis -j 4 --short -o $OUT/ps-aF14t.jsonl
