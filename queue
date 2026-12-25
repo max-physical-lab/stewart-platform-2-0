@@ -754,6 +754,7 @@ pb-H6-tennis cmd cloud/push-before pb-H6-tennis export SP2_NO_JOBDESK='cloud ses
 lp-a cmd lint-prof lp-a sh lintprof.sh cold1 pyc1 again
 lp-b cmd lint-prof lp-b sh lintprof.sh pyc2 again cold2
 mf-mut1 cmd mac-free-proof mf-mut1 uv run --frozen python mut8.py
+ct-blind cmd chain-turn-search ct-blind cp review/tube.count.rs rtcore/crates/sp2-core/src/engine/tube.rs; for f in ballfast balljump; do sh review/judge.sh here adv $f 0 3000 > $OUT/$f.txt; echo $f taken $(grep -c TAKEN $OUT/$f.txt) blind $(grep -c BLIND $OUT/$f.txt); grep -v TAKEN $OUT/$f.txt | grep -v BLIND | grep -E '^==|^tripped|OFF what'; rm $OUT/$f.txt; done
 ct-fam cmd chain-turn-search ct-fam for f in balljump nudge take ends; do for s in ee845e625 9dbb15a16; do sh review/judge.sh $s adv $f 0 1500; done; done
 ct-old cmd chain-turn-search ct-old env HI=0.00125 sh review/cbm/cbm.sh 9dbb15a16 hunt chain 120 21; env HI=0.00125 sh review/cbm/cbm.sh ee845e625 hunt chain 120 21
 ct-hunt22 cmd chain-turn-search ct-hunt22 sh review/cbm/cbm.sh here hunt chain 230 22
