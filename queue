@@ -541,3 +541,9 @@ rc-2103r cmd records-red2103 rc-2103r sh tools/test-one.sh tests/test_rtclient_o
 rc-2103 cmd records rc-2103 sh tools/test-one.sh tests/test_rtclient_origin_row.py
 rc-extra cmd records rc-extra sh tools/test-one.sh tests/test_agentbench_emu.py
 ck-1982-a cmd clock ck1982a sh tools/test-one.sh tests/test_powerview.py
+rc-f-lint cmd records rc-f-lint npm run lint
+rc-f-recal cmd records rc-f-recal sh tools/test-one.sh tests/test_recalibrate.py
+rc-f-realemu cmd records rc-f-realemu sh tools/test-one.sh tests/test_real_emu.py
+rc-f-jobs cmd records rc-f-jobs sh tools/test-one.sh tests/test_move_jobs.py tests/test_power_verb.py tests/test_release_patience.py tests/test_client_digest.py
+rc-f-slip cmd records rc-f-slip sh tools/test-one.sh tests/test_slipguard.py tests/test_rotation_alarm.py tests/test_zerocheck.py
+rc-f-rt cmd records rc-f-rt sh tools/test-one.sh tests/test_rtclient_origin_row.py tests/test_agentbench_emu.py
