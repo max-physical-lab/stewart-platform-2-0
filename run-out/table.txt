@@ -1,0 +1,66 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== 50 G
+tennis ok  91/120 v0 G91/120 rail  0 | rest 3.7/7.0/99 >5 28% >10  1% plate 0.00/0.83 | points 799/840 ok; stuck 8 (27 to 100 mm), late 19 (2.0 s), rocked 14 (11 mm) | F nan/nan | H away 0/0 | main
+
+== 50 s17
+tennis  main
+    G1 0/1  | rails 0
+    points 3/6 ok; stuck 3 (12 to 40 mm), late 0 (0.0 s), rocked 0 (0 mm)
+    rest mm (median of each: p50/p90/max) 8.07/26.14/40.51; worst of each 9.13/28.78/41.84; >5 mm 50% >10 mm 50%; plate rms deg 0.92/2.11/2.46, most 2.14/4.38/5.27
+    G1/G2 settle s p50/p90 0.78/0.93, never 3/6, later than 1.5: 3
+
+== 50 s23
+tennis  main
+    G1 1/1  | rails 0
+    points 6/6 ok; stuck 0 (0 to 0 mm), late 0 (0.0 s), rocked 0 (0 mm)
+    rest mm (median of each: p50/p90/max) 5.43/7.97/8.20; worst of each 6.17/9.34/9.44; >5 mm 50% >10 mm 0%; plate rms deg 0.13/0.91/0.92, most 0.87/2.74/3.89
+    G1/G2 settle s p50/p90 0.87/1.23, never 0/6, later than 1.5: 0
+
+== 50 b
+brought@dwell=0.3+more=8 tennis  0.5 new  n 60 runs with a hit  0 (0) out  0 never back  0 back 0.5/0.9 rmax 29/29 rest 2.3/5.0/8 swing 0.00/0.0 | level off: before 0.62/1.2, at 1.46/2.0, most 1.67/2.7, end 0.68/1.6 | tilt at 5.7/7.2 | pull most 578/669 drag 108>101 gain -0.02>0.01
+brought@dwell=0.3+more=8 tennis  1.0 new  n 60 runs with a hit  0 (0) out  0 never back  0 back 0.5/0.9 rmax 29/30 rest 2.5/5.0/8 swing 0.00/0.0 | level off: before 0.99/1.7, at 1.72/2.5, most 1.88/3.2, end 0.61/1.8 | tilt at 5.9/7.6 | pull most 575/695 drag 108>102 gain -0.02>0.01
+brought@dwell=0.3+more=8 tennis  1.5 new  n 60 runs with a hit  0 (0) out  0 never back  0 back 0.6/1.1 rmax 29/30 rest 2.2/4.9/7 swing 0.00/0.0 | level off: before 1.43/2.2, at 2.08/3.0, most 2.31/3.7, end 0.76/2.1 | tilt at 6.3/8.0 | pull most 573/722 drag 108>107 gain -0.02>0.00
+brought@dwell=0.3+more=8 tennis  2.1 new  n 60 runs with a hit  0 (0) out  0 never back  1 back 0.6/1.8 rmax 29/30 rest 2.6/5.4/14 swing 0.00/0.0 | level off: before 2.00/2.8, at 2.59/3.6, most 2.85/4.3, end 0.90/2.1 | tilt at 6.4/8.5 | pull most 591/738 drag 108>101 gain -0.02>0.00
+brought@dwell=2+more=8 tennis  0.5 new  n 60 runs with a hit  0 (0) out  0 never back  0 back 0.5/0.9 rmax 30/30 rest 2.8/4.7/8 swing 0.00/0.0 | level off: before 0.62/1.2, at 1.10/2.7, most 1.44/2.6, end 0.57/1.7 | tilt at 6.6/9.5 | pull most 722/884 drag 155>105 gain -0.02>0.02
+brought@dwell=2+more=8 tennis  1.0 new  n 60 runs with a hit  0 (0) out  0 never back  0 back 0.5/1.0 rmax 30/30 rest 2.5/5.7/8 swing 0.00/0.0 | level off: before 0.99/1.7, at 1.31/3.2, most 1.39/3.1, end 0.61/1.8 | tilt at 6.7/9.9 | pull most 725/884 drag 155>113 gain -0.02>0.01
+brought@dwell=2+more=8 tennis  1.5 new  n 60 runs with a hit  0 (0) out  0 never back  0 back 0.7/1.1 rmax 30/30 rest 3.1/5.5/8 swing 0.00/0.0 | level off: before 1.43/2.2, at 1.77/3.7, most 1.82/3.7, end 0.72/2.3 | tilt at 6.9/10.2 | pull most 726/884 drag 155>117 gain -0.02>0.01
+brought@dwell=2+more=8 tennis  2.1 new  n 60 runs with a hit  0 (0) out  0 never back  0 back 0.7/1.2 rmax 30/34 rest 3.1/6.4/8 swing 0.00/0.0 | level off: before 2.00/2.8, at 2.33/4.3, most 2.40/4.3, end 0.92/2.9 | tilt at 7.3/10.7 | pull most 725/884 drag 155>119 gain -0.02>0.00
+
+== 50 h
+ runs with a hit  0 (0) out  0 never back  0 back 0.4/0.8 rmax 60/60 rest 0.1/0.5/1 swing 0.01/0.0 | level off: before 0.23/0.3, at 1.42/2.6, most 1.39/2.6, end 0.38/0.6 | tilt at 10.1/10.9 | pull most 395/547 drag 18>42 gain -0.02>-0.01
+hold@dwell=0.1 golf    2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.9 rmax 60/60 rest 0.6/0.8/1 swing 0.01/0.0 | level off: before 0.49/0.6, at 2.06/2.9, most 1.46/2.8, end 0.39/0.6 | tilt at 10.2/11.0 | pull most 374/595 drag 17>39 gain -0.05>-0.04
+hold@dwell=0.1 rand    1.0 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.5/1.1 rmax 60/60 rest 2.3/5.3/9 swing 0.00/0.1 | level off: before 0.40/1.3, at 1.36/3.1, most 1.28/2.4, end 0.44/1.5 | tilt at 10.5/11.5 | pull most 457/757 drag 90>80 gain -0.04>-0.05
+hold@dwell=0.1 rand    2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.5/1.2 rmax 60/60 rest 2.3/6.1/9 swing 0.00/0.4 | level off: before 0.74/2.0, at 1.40/3.0, most 1.67/2.9, end 0.45/1.8 | tilt at 10.4/12.2 | pull most 509/914 drag 84>88 gain -0.07>-0.05
+hold@dwell=0.3 tennis  1.0 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.8/1.5 rmax 60/60 rest 2.1/3.8/7 swing 0.00/0.0 | level off: before 0.48/1.1, at 0.54/1.6, most 0.79/1.6, end 0.43/1.3 | tilt at 11.1/12.1 | pull most 515/797 drag 138>122 gain -0.01>0.00
+hold@dwell=0.3 tennis  2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.8/1.1 rmax 60/60 rest 3.3/5.8/7 swing 0.00/0.0 | level off: before 0.67/1.3, at 0.71/2.8, most 1.00/2.8, end 0.33/0.9 | tilt at 11.1/13.5 | pull most 598/882 drag 138>126 gain -0.01>-0.00
+hold@dwell=0.3 golf    1.0 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.7/0.8 rmax 60/60 rest 0.2/0.3/0 swing 0.01/0.0 | level off: before 0.23/0.3, at 0.23/0.3, most 0.54/0.8, end 0.30/0.5 | tilt at 9.7/9.9 | pull most 464/569 drag 13>36 gain -0.01>-0.03
+hold@dwell=0.3 golf    2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.8/0.8 rmax 60/60 rest 0.6/0.9/1 swing 0.01/0.0 | level off: before 0.49/0.6, at 0.49/0.6, most 0.65/1.1, end 0.28/0.6 | tilt at 9.8/10.4 | pull most 451/716 drag 21>33 gain -0.04>-0.05
+hold@dwell=0.3 rand    1.0 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.7/1.1 rmax 60/60 rest 2.8/5.3/9 swing 0.00/0.2 | level off: before 0.40/1.3, at 0.46/2.2, most 0.80/2.2, end 0.43/1.4 | tilt at 10.9/12.3 | pull most 462/757 drag 92>84 gain -0.04>-0.05
+hold@dwell=0.3 rand    2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.7/1.1 rmax 60/60 rest 2.4/5.0/8 swing 0.00/1.3 | level off: before 0.74/2.0, at 0.83/2.1, most 0.94/2.1, end 0.40/1.5 | tilt at 10.6/12.5 | pull most 523/923 drag 101>87 gain -0.04>-0.05
+hold@dwell=0.6 tennis  1.0 new  n 30 runs with a hit  0 (0) out  0 never back  1 back 0.8/1.1 rmax 60/60 rest 3.1/6.3/10 swing 0.00/0.0 | level off: before 0.48/1.1, at 0.54/1.6, most 0.82/1.6, end 0.39/1.5 | tilt at 11.6/12.2 | pull most 511/797 drag 138>125 gain -0.01>0.00
+hold@dwell=0.6 tennis  2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.8/1.0 rmax 60/60 rest 2.7/5.6/7 swing 0.00/0.0 | level off: before 0.67/1.3, at 0.71/2.8, most 0.99/2.8, end 0.35/0.9 | tilt at 11.5/13.6 | pull most 575/882 drag 138>126 gain -0.01>0.01
+hold@dwell=0.6 golf    1.0 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.7/0.8 rmax 60/60 rest 0.2/0.3/0 swing 0.01/0.0 | level off: before 0.23/0.3, at 0.23/0.3, most 0.61/0.9, end 0.29/0.5 | tilt at 10.2/10.4 | pull most 464/569 drag 13>34 gain -0.01>-0.03
+hold@dwell=0.6 golf    2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.8/0.8 rmax 60/60 rest 0.7/0.8/1 swing 0.01/0.0 | level off: before 0.49/0.6, at 0.49/0.6, most 0.67/1.1, end 0.32/0.6 | tilt at 10.3/10.7 | pull most 451/716 drag 21>35 gain -0.04>-0.05
+hold@dwell=0.6 rand    1.0 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.8/1.0 rmax 60/60 rest 2.5/5.3/9 swing 0.00/0.2 | level off: before 0.40/1.3, at 0.46/2.2, most 0.78/2.2, end 0.42/1.4 | tilt at 11.2/12.4 | pull most 462/757 drag 92>87 gain -0.04>-0.05
+hold@dwell=0.6 rand    2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.8/1.1 rmax 60/60 rest 3.0/6.0/8 swing 0.00/0.5 | level off: before 0.74/2.0, at 0.83/2.1, most 0.91/2.1, end 0.41/1.5 | tilt at 11.0/12.6 | pull most 531/925 drag 101>87 gain -0.04>-0.05
+hold@dwell=1.5 tennis  1.0 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.8/1.4 rmax 60/60 rest 2.8/5.9/8 swing 0.00/0.0 | level off: before 0.48/1.1, at 0.54/1.6, most 0.85/1.6, end 0.41/1.3 | tilt at 11.6/12.2 | pull most 510/797 drag 138>123 gain -0.01>0.00
+hold@dwell=1.5 tennis  2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.8/1.0 rmax 60/60 rest 2.7/5.5/7 swing 0.00/0.0 | level off: before 0.67/1.3, at 0.71/2.8, most 1.02/2.8, end 0.35/0.9 | tilt at 11.5/13.6 | pull most 597/882 drag 138>125 gain -0.01>0.00
+hold@dwell=1.5 golf    1.0 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.7/0.8 rmax 60/60 rest 0.2/0.3/0 swing 0.01/0.0 | level off: before 0.23/0.3, at 0.23/0.3, most 0.58/0.8, end 0.23/0.5 | tilt at 10.2/10.4 | pull most 464/569 drag 13>32 gain -0.01>-0.03
+hold@dwell=1.5 golf    2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.8/0.8 rmax 60/60 rest 0.6/0.8/1 swing 0.01/0.0 | level off: before 0.49/0.6, at 0.49/0.6, most 0.63/1.1, end 0.28/0.6 | tilt at 10.3/10.7 | pull most 451/716 drag 21>33 gain -0.04>-0.05
+hold@dwell=1.5 rand    1.0 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.8/1.1 rmax 60/60 rest 2.4/5.3/8 swing 0.00/0.3 | level off: before 0.40/1.3, at 0.46/2.2, most 0.76/2.2, end 0.41/1.4 | tilt at 11.2/12.4 | pull most 462/757 drag 92>89 gain -0.04>-0.05
+hold@dwell=1.5 rand    2.1 new  n 30 runs with a hit  0 (0) out  0 never back  1 back 0.8/1.1 rmax 60/60 rest 2.6/5.1/9 swing 0.00/0.2 | level off: before 0.74/2.0, at 0.83/2.1, most 0.91/2.1, end 0.49/1.5 | tilt at 11.0/12.6 | pull most 526/858 drag 101>93 gain -0.04>-0.04
+
+== 50 e
+endheld        tennis  2.1 new  n 30 runs with a hit  0 (0) out  0 never back 29 back 0.2/0.2 rmax 15/25 rest 14.6/15.1/22 swing 0.00/0.0 | level off: before 0.67/1.3, at 0.70/1.5, most 0.73/1.7, end 0.73/1.5 | tilt at 0.7/1.5 | pull most 497/882 drag 82>85 gain -0.02>-0.01 let_go_tilt 0.7/1.5
+endheld        rand    2.1 new  n 30 runs with a hit  1 (1) out  1 never back 29 back 0.9/0.9 rmax 15/122 rest 15.0/15.0/122 swing 0.00/0.0 | level off: before 0.74/2.0, at 0.78/2.3, most 0.83/2.3, end 0.79/1.6 | tilt at 0.8/2.3 | pull most 456/858 drag 85>87 gain -0.04>-0.04 let_go_tilt 0.8/2.3
+handend        tennis  2.1 new  n 30 runs with a hit  0 (0) out  0 never back  2 back 0.5/0.6 rmax 60/60 rest 3.3/6.9/12 swing 0.00/0.0 | level off: before 0.67/1.3, at 0.71/2.8, most 1.00/2.8, end 0.38/1.9 | tilt at 11.5/13.5 | pull most 570/905 drag 138>118 gain -0.01>0.00
+handend        rand    2.1 new  n 30 runs with a hit  1 (1) out  1 never back  3 back 0.6/0.7 rmax 60/60 rest 4.3/9.4/116 swing 0.00/0.0 | level off: before 0.74/2.0, at 0.83/2.1, most 0.95/2.1, end 0.53/1.8 | tilt at 11.0/12.6 | pull most 495/858 drag 101>88 gain -0.04>-0.04
+taken          tennis  2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.0/0.0 rmax 1/15 rest 0.6/3.4/5 swing 0.00/0.0 | level off: before 0.67/1.3, at 0.71/2.8, most 0.81/2.8, end 0.68/2.7 | tilt at 0.7/2.8 | pull most 570/882 drag nan>120 gain nan>0.00 plate_off 0.7/2.8
+taken          rand    2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.0/0.0 rmax 0/6 rest 0.0/2.2/3 swing 0.00/0.0 | level off: before 0.74/2.0, at 0.83/2.1, most 0.90/2.1, end 0.85/2.0 | tilt at 0.8/2.1 | pull most 502/858 drag nan>121 gain nan>0.00 plate_off 0.8/2.1
+
+== 50 R
+rand   ok 181/205 v5 G55/60 H85/85 F41/60 rail 13 | rest 2.8/6.4/10 >5 21% >10  0% plate 0.08/1.17 | points 413/420 ok; stuck 0 (0 to 0 mm), late 3 (1.5 s), rocked 4 (12 mm) | F 10.8/30 | H away 0/356 | main
+
+== 50 T
+tennis ok 175/175 v5 H85/85 F90/90 rail  0 | rest 3.6/6.5/63 >5 26% >10  0% plate 0.10/0.82 | - | F 4.6/8 | H away 0/357 | main
+
