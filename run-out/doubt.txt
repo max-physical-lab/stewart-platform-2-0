@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  hit at 150, on its way           rail runs: tennis 0/64 | golfpp 0/16 | rand 0/120
+new  hit at 300, on its way           rail runs: tennis 9/64 | golfpp 1/16 | rand 26/120
+new  hit at 300, lies                 rail runs: tennis 0/64 | golfpp 0/16 | rand 0/120
+new  host stands 1 s                  rail runs: tennis 63/64 | golfpp 16/16 | rand 109/120
+new  camera blind 1 s                 rail runs: tennis 0/64 | golfpp 0/16 | rand 2/120
+new  laid at 75, target 100, leans 3  rail runs: tennis 0/64 | golfpp 0/16 | rand 12/120
