@@ -85,24 +85,23 @@ EMU_LATE_MAX = 0.002
 
 def loop_health(loop: Mapping[str, Any] | None, machine: object) -> dict[str, Any]:
     """`{"loop": ...}` to merge into a run's score (`tracking.loop`): how the host loop kept time while it ran, and whether the run's tracking
-    numbers count (`valid`): the share of ticks late or never run within the machine's ceiling (EMU_LATE_MAX, else OVERRUN_MAX). `valid` false:
+    numbers count (`valid`): the share of ticks late within the machine's ceiling (EMU_LATE_MAX, else OVERRUN_MAX). `valid` false:
     do not use them; true is not a proof, a load these counts do not show can still raise them (`load1` is kept beside them). `{}`: the run kept
     no loop counts."""
     if not loop or not loop.get("ticks") or "overruns" not in loop:  # (a tape from before the loop kept these)
         return {}
-    # skipped None (a daemon recording: the daemon counts no never-run ticks, its loop ticks each wake and rebases) adds no term: the
-    # share rests on the measured overruns, and None stays in the block below saying so.
+    # (`skipped`: the ticks never run that a recording from before the realtime daemon counted)
     share = (loop["overruns"] + (loop.get("skipped") or 0)) / loop["ticks"]
     ceiling = EMU_LATE_MAX if str(machine).startswith("emu") else OVERRUN_MAX
     ok = share <= ceiling
     why = (
         None
         if ok
-        else f"{share * 100:.2f} % of the host's ticks ran late or never (more than {ceiling * 100:g} %): the computer was loaded. Only the tracking numbers are in doubt (they may read high; the run's checks and `ok` are judged on their own): for usable numbers, run it again under another name"
+        else f"{share * 100:.2f} % of the host's ticks ran late (more than {ceiling * 100:g} %): the computer was loaded. Only the tracking numbers are in doubt (they may read high; the run's checks and `ok` are judged on their own): for usable numbers, run it again under another name"
     )
     return {
         "loop": {
-            **{k: loop.get(k) for k in ("ticks", "overruns", "skipped", "max_ms", "load1")},
+            **{k: loop.get(k) for k in ("ticks", "overruns", "max_ms", "load1")},
             "valid": ok,
             "why": why,
         }

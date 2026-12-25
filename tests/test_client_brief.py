@@ -6,7 +6,7 @@ from typing import Any
 from host.client import envelope
 from host.client.brief import short
 
-LOOP = {"ticks": 1766, "overruns": 0, "skipped": 0, "max_ms": 0.9, "load1": 15.02, "valid": True, "why": None}
+LOOP = {"ticks": 1766, "overruns": 0, "max_ms": 0.9, "load1": 15.02, "valid": True, "why": None}
 READ = {
     "limit_ms": 100.0,
     "age_ms": {"max": 12.0, "p95": 11.8, "at_s": 1.16},

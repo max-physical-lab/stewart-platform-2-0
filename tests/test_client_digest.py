@@ -156,7 +156,7 @@ class _Seen:
         self.trace = [
             (4.5 + 0.1 * i, pose, pose, 12.0) for i in range(6)
         ]  # (the frames that came: the plate stood where it ends)
-        self.ticks: list = []  # (t, overruns, skipped) of the tick as each frame said
+        self.ticks: list = []  # (t, overruns) of the tick as each frame said
         self._cv = threading.Condition()
 
     def frame(self, fresh=False, timeout=5.0):
@@ -430,29 +430,18 @@ def test_a_late_tick_is_said_only_for_what_ran_late_during_the_motion():
     """#683, #720: the host's tick counts since the hub started; a long-running hub's old overruns are not this move's."""
     from host.client.reasons import behind
 
-    tick = {"n": 5000, "overruns": 112, "skipped": 3, "max_ms": 240.4}
+    tick = {"n": 5000, "overruns": 112, "max_ms": 240.4}
     assert (
-        behind({}, [(1.0, 0, 0)]) is None and behind({"tick": tick}, []) is None
+        behind({}, [(1.0, 0)]) is None and behind({"tick": tick}, []) is None
     )  # (no tick block, or no frame before the motion to difference from)
-    assert behind({"tick": tick}, [(1.0, 112, 3)]) is None  # (all of it was there before the motion began)
-    said = behind({"tick": tick}, [(1.0, 100, 3)]) or ""
-    assert "12 overruns" in said and "0 skipped" in said and "240 ms" in said and "since the hub" not in said
-    m = _Seen([0, 0, 7.0, 0, 0, 0], extra={"tick": {"n": 500, "overruns": 12, "skipped": 0, "max_ms": 80.0}})
-    m.ticks = [(4.0, 2, 0), (5.0, 12, 0)]  # (the frame before t_cmd 4.5 had 2: 10 ran late since)
+    assert behind({"tick": tick}, [(1.0, 112)]) is None  # (all of it was there before the motion began)
+    said = behind({"tick": tick}, [(1.0, 100)]) or ""
+    assert "12 overruns" in said and "240 ms" in said and "since the hub" not in said
+    m = _Seen([0, 0, 7.0, 0, 0, 0], extra={"tick": {"n": 500, "overruns": 12, "max_ms": 80.0}})
+    m.ticks = [(4.0, 2), (5.0, 12)]  # (the frame before t_cmd 4.5 had 2: 10 ran late since)
     assert "10 overruns" in m.stream_to_10()["why"]
-    m.ticks = [(4.0, 12, 0), (5.0, 12, 0)]
+    m.ticks = [(4.0, 12), (5.0, 12)]
     assert "tick ran late" not in m.stream_to_10()["why"]
-
-
-def test_a_late_tick_with_unmeasured_skipped_says_the_overruns_without_inventing_skipped():
-    """#1725: a daemon frame's tick block carries skipped=None (no such count is sent). behind() differences what was measured and says
-    so, instead of arithmetic on None or a fabricated "0 skipped"."""
-    from host.client.reasons import behind
-
-    tick = {"n": 5000, "overruns": 112, "skipped": None, "max_ms": 240.4}
-    assert behind({"tick": tick}, [(1.0, 112, None)]) is None  # (nothing measured ran late during it)
-    said = behind({"tick": tick}, [(1.0, 100, None)]) or ""
-    assert "12 overruns" in said and "0 skipped" not in said and "not measured" in said, said
 
 
 def test_a_recording_without_out_is_its_facts_and_score_not_its_megabytes():
