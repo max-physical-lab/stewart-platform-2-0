@@ -460,3 +460,4 @@ t7f2-test_calstatus_applied cmd tests7 t7f2-test_calstatus_applied sh tools/test
 t7f2-test_camera_authority_ws cmd tests7 t7f2-test_camera_authority_ws sh tools/test-one.sh tests/test_camera_authority_ws.py
 t7f2-test_current_trial_hub cmd tests7 t7f2-test_current_trial_hub sh tools/test-one.sh tests/test_current_trial_hub.py
 ss4d6 cmd ss-mut ss-dbg6 sh mutx/dbg.sh
+t7f3-lint cmd tests7 t7f3-lint npm run lint
