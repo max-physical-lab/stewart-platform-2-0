@@ -632,6 +632,9 @@ pg-t5 cmd push-given pg-t5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; ec
 pg-m1 cmd cloud/pg-mut pg-m1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/pg_mut.py 4 5; a=$?; uv run python tools/pg_mut.py 13 14; b=$?; exit $((a + b))
 pg-a1t2 cmd cloud/push-after pg-a1t2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis 0 19
 pg-a1r2 cmd cloud/push-after pg-a1r2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 rand 0 19
+pg-lint4 cmd push-given pg-lint4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
+pg-m2 cmd cloud/pg-mut pg-m2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/pg_mut.py 0 23
+pg-m3 cmd cloud/pg-mut pg-m3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/pg_mut.py 24 47
 cn-grid cmd cone-bound-nudge cn-grid env KIND=0 sh review/judge.sh here adv ballfast 0 8000
 cn-fast cmd cone-bound-nudge cn-fast sh review/judge.sh here adv ballfast 0 12000; sh review/judge.sh 30e447837 adv ballfast 0 6000
 cn-new cmd cone-bound-nudge cn-new sh review/judge.sh here adv balllaw 0 6000; sh review/judge.sh here adv balljump 0 6000
