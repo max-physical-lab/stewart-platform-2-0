@@ -93,7 +93,16 @@ class UdsServer:
         queue = int(req.get("queue", QUEUE))
         cam = cast("Camera", SimpleNamespace(f=f, w=w, h=h))  # the detector and the sensor read only these three
         det = Detector(DetectorSpec(**req.get("spec", {})), f, (float(cx), float(cy)))
-        return VisionSensor(tap, cam, det, None, float(req.get("stamp_lag", 0.0)), queue, keep=queue)
+        return VisionSensor(
+            tap,
+            cam,
+            det,
+            None,
+            float(req.get("stamp_lag", 0.0)),
+            queue,
+            keep=queue,
+            exposure_s=(tap.info.get("exposure_asked_ms") or 0.0) / 1000,
+        )
 
     def _pump(self, conn: socket.socket, sensor: VisionSensor, tap) -> None:
         k, last, got = 0, time.monotonic(), bytearray()

@@ -79,6 +79,7 @@ class VisionSensor:
         keep: int = 0,
         autostart: bool = True,
         probe: Callable[[np.ndarray, Frame, Grab], None] | None = None,
+        exposure_s: float = 0.0,
     ):
         """clock: the host's (s); None: the source's own. decoys(t) -> (k × 3) markers' (u, v, d px) where the host believes
         the plate was at t (vision/markers.py). keep: how many (Frame, Detection) pairs `log` holds, for tools."""
@@ -94,6 +95,7 @@ class VisionSensor:
             keep,
             probe,
         )  # probe(gray, frame, grab): called on the thread per frame (ident/camlatency.py reads the LED from it)
+        self.exposure_s = exposure_s  # s, asked of the camera (0: not asked: no smear is told the detector)
         self.stamp = "none"
         self.anchor = Anchor()
         self.offset: float | None = None  # host clock − source clock, set at the first frame (`_anchor`)
@@ -207,7 +209,10 @@ class VisionSensor:
         if len(self.hist) == 2 and t1 > self.hist[0][0]:
             t0, u0, v0, d0 = self.hist[0]
             k = (t - t1) / (t1 - t0)
-            return u + k * (u - u0), v + k * (v - v0), min(max(d + k * (d - d0), d / NEAR_D), d * NEAR_D)
+            at = (u + k * (u - u0), v + k * (v - v0), min(max(d + k * (d - d0), d / NEAR_D), d * NEAR_D))
+            if self.exposure_s > 0:
+                return *at, (u - u0) / (t1 - t0) * self.exposure_s, (v - v0) / (t1 - t0) * self.exposure_s
+            return at
         return u, v, d
 
     def _anchor(self) -> None:
