@@ -477,3 +477,4 @@ ss5o04 cmd ss-mut ss-o5-04 sh mutx/runold.sh mutx/old10 N1 N1r N2 N3
 ss5o05 cmd ss-mut ss-o5-05 sh mutx/runold.sh mutx/old10 S01 S02 S03 S04
 ss5o06 cmd ss-mut ss-o5-06 sh mutx/runold.sh mutx/old10 S05 S07 S08 S09
 t7f4-lint cmd tests7 t7f4-lint npm run lint
+t7f4-ballfilter cmd tests7 t7f4-ballfilter sh tools/test-one.sh tests/test_ballfilter.py
