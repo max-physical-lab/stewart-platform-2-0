@@ -197,7 +197,7 @@ class VisionSensor:
             with self.lock:
                 self.spots = tuple(x for x in self.spots if x != s)
 
-    def _prior(self, t: float) -> tuple[float, float, float] | None:
+    def _prior(self, t: float) -> tuple[float, ...] | None:
         """Where the ball should be at t; None: search the whole picture. A ball the frame before had is looked for on its track however late this
         one comes: a search costs ten times a track, so a machine slow enough to exceed a limit once would search, exceed it again, and never leave.
         Its size is not carried on past what the next sighting may have (NEAR_D): over a long gap it has no bound, nor has the detector's work."""
@@ -229,7 +229,7 @@ class VisionSensor:
             self.hist.clear()
         self.offset = self.anchor.offset
 
-    def _told(self, t: float, det: Detection | None, prior: tuple[float, float, float] | None) -> Detection | None:
+    def _told(self, t: float, det: Detection | None, prior: tuple[float, ...] | None) -> Detection | None:
         """Take this frame's sighting into the track; the one to tell the host of (CONFIRM, HOLD above), or None."""
         if det is None:
             if self.hist and t - self.hist[-1][0] > MAX_GAP:

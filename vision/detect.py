@@ -204,7 +204,7 @@ class Detector:
     def detect(
         self,
         gray: np.ndarray,
-        prior: tuple[float, float, float] | None = None,
+        prior: tuple[float, ...] | None = None,
         decoys: np.ndarray | None = None,
         spots=(),
         inside=None,
@@ -364,15 +364,14 @@ class Detector:
         H, W = shape
         (x0, y0), (cx, cy) = origin, seed
         r0 = d0 / 2
-        swept = smear is not None and float(np.hypot(*smear)) >= 2.0
+        slen = float(np.hypot(*smear)) if smear is not None else 0.0
+        swept = slen >= 2.0
         first = self._first_fit(grad, cx - x0, cy - y0, r0, floor, self._shape(cx, cy))
         if first is None:
             return None
         ex, ey, a, b, phi = first  # once more, close around the ellipse found
         rad = _polar(self._ang - phi, a, b).astype(np.float32)
-        pad = (
-            min(0.55, max(0.12, float(np.hypot(*smear)) / (2 * b) + 0.08)) if swept else 0.12
-        )  # (hold the whole smear)
+        pad = min(0.55, max(0.12, slen / (2 * b) + 0.08)) if swept else 0.12  # (hold the whole smear)
         pts, strength = self._edges(
             grad, ex, ey, rad, (1 - pad, 1 + pad), 0.07, floor * 0.6, 1, swept
         )  # (a narrow window: fainter counts)
