@@ -183,7 +183,7 @@ def test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and
     record = tmp_path / holding.FILE
     monkeypatch.setattr(holding, "record_path", lambda: record)
     monkeypatch.setattr(hub.live.session, "host", SimpleNamespace(mode=None))
-    monkeypatch.setattr(hub.live, "hold", lambda *a: None)
+    monkeypatch.setattr(hub.live, "hold", lambda *a, **k: None)
     holding.take(record, "h1", "me", "a window")
     leasing.watch_hold(hub.live)
     hub.join(A, hold="h1")

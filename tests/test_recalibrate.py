@@ -373,6 +373,9 @@ def test_while_it_runs_only_a_stop_or_letting_go_gets_through(monkeypatch):
     assert w.job.refusal({"type": "status"}, p, False) is None
     assert w.job.refusal({"type": "power", "action": "motor", "state": "ask"}, p, False) is None  # a read
     assert "Stop ends it" in w.job.refusal({"type": "power", "action": "motor", "state": "on"}, p, False)
+    assert (
+        w.job.refusal({"type": "park", "after": 0}, p, False) is None
+    )  # it drives nothing: the keeper's last word as its hold ends
     assert w.job.running
 
 
