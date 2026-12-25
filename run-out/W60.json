@@ -1,0 +1,1 @@
+{"id": "W60", "rc": 1, "secs": 11.0, "n": 32, "red": ["tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host"], "again": ["tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host"]}

@@ -1,0 +1,1 @@
+{"id": "W49", "rc": 1, "secs": 8.8, "n": 33, "red": ["tests/test_rtrun_trip_doubt.py::test_a_trip_under_rtcore_leaves_the_pose_doubted_through_the_real_wiring"], "again": ["tests/test_rtrun_trip_doubt.py::test_a_trip_under_rtcore_leaves_the_pose_doubted_through_the_real_wiring"]}

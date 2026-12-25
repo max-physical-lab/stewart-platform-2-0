@@ -1,0 +1,1 @@
+{"id": "W50", "rc": 1, "secs": 16.7, "n": 102, "red": ["tests/test_zero_writes_end_the_state.py::test_a_calibration_write_ends_the_state_before_the_machine_takes_it"], "again": ["tests/test_zero_writes_end_the_state.py::test_a_calibration_write_ends_the_state_before_the_machine_takes_it"]}

@@ -1,0 +1,1 @@
+{"id": "W66", "rc": 1, "secs": 22.4, "n": 62, "red": ["tests/test_stop_sends_trim_freeze.py::test_only_an_answered_refusal_lets_a_pose_target_follow_a_failed_freeze[timed out]"], "again": ["tests/test_stop_sends_trim_freeze.py::test_only_an_answered_refusal_lets_a_pose_target_follow_a_failed_freeze[timed out]"]}
