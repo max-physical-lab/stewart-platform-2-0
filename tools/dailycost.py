@@ -1,7 +1,6 @@
-"""D, the cost of change (#1337): three numbers, each with its 7-day trend, recomputed for each local day from the raw sources, because the saved
+"""D, the cost of change (#1337): two numbers, each with its 7-day trend, recomputed for each local day from the raw sources, because the saved
 daily files hold 24 h rolling values. Tests red on main: the open `test-health` issues, replayed from the sweep's createdAt and closedAt. Lint
-gate: the passing `tools/lint.sh` runs' seconds (p50), queue wait excluded. Land: jobdesk's own wait from land asked to done (p50). A day with
-no source reads "not measured: <why>", never 0."""
+gate: the passing `tools/lint.sh` runs' seconds (p50), queue wait excluded. A day with no source reads "not measured: <why>", never 0."""
 
 from __future__ import annotations
 
@@ -18,7 +17,6 @@ TEST_HEALTH = "test-health"
 SPECS = (  # block key, label, value format, unit
     ("tests_red", "tests red on main (open test-health issues)", "{:d}", ""),
     ("lint_p50_s", "lint gate run p50 (passing runs, queue wait excluded)", "{:.0f}", " s"),
-    ("land_p50_s", "land asked to done p50 (jobdesk's wait)", "{:.0f}", " s"),
 )
 
 
@@ -62,23 +60,6 @@ def lint_p50(runs: list[dict[str, Any]], day: str, cut: float) -> float | str:
     return statistics.median(xs)
 
 
-def land_total(row: dict[str, Any]) -> float:
-    """jobdesk land's wait for one row, summed as its report sums it: `wait_s` plus the precheck seconds `pre.s`."""
-    return float(row["wait_s"]) + float((row.get("pre") or {}).get("s", 0.0))
-
-
-def pick_median(xs: list[float]) -> float:
-    """jobdesk's median (its `pick` at q 0.5: sorted[int(n * q)], the upper middle of an even count), the rule of its Landing line."""
-    return sorted(xs)[len(xs) // 2]
-
-
-def land_p50(rows: list[dict[str, Any]], day: str) -> float | str:
-    xs = [land_total(r) for r in rows if local_day(float(r["at"])) == day]
-    if not xs:
-        return nm("no land asked that day (the land history starts 12-14)")
-    return pick_median(xs)
-
-
 def _trend(days: list[str], value_of: Callable[[str], Any]) -> list[dict[str, Any]]:
     return [{"day": d, "value": value_of(d)} for d in days]
 
@@ -92,10 +73,6 @@ def _tests_red(swept: list[dict[str, Any]], days: list[str], now: datetime) -> d
 
 def _lint(runs: list[dict[str, Any]], days: list[str], cut: float) -> dict[str, Any]:
     return {"trend": _trend(days, lambda d: lint_p50(runs, d, cut))}
-
-
-def _land(rows: list[dict[str, Any]], days: list[str]) -> dict[str, Any]:
-    return {"trend": _trend(days, lambda d: land_p50(rows, d))}
 
 
 def _from_rows(rows: list[dict[str, Any]] | str, why: str, fn: Callable[[list[dict[str, Any]]], Any]) -> Any:
@@ -118,16 +95,14 @@ def collect(
     now: datetime,
     swept: list[dict[str, Any]] | str,
     lint_rows: list[dict[str, Any]] | str,
-    land_rows: list[dict[str, Any]] | str,
     lint_cut: float | str,
 ) -> dict[str, Any]:
-    """The three blocks, oldest day first: {"trend": [{"day", "value"}, ...]}; tests_red also names the numbers open now.
+    """The two blocks, oldest day first: {"trend": [{"day", "value"}, ...]}; tests_red also names the numbers open now.
     Each block reads only its own sources: a source that cannot be read is that block's reason, and the other blocks still read."""
     days = local_days(now)
     return {
         "tests_red": _from_rows(swept, "the GitHub sweep gave no numbers", lambda rows: _tests_red(rows, days, now)),
         "lint_p50_s": _lint_block(lint_rows, lint_cut, days),
-        "land_p50_s": _from_rows(land_rows, "no land history", lambda rows: _land(rows, days)),
     }
 
 

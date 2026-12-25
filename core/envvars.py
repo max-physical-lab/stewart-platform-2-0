@@ -39,7 +39,6 @@ REGISTRY: dict[str, str] = {
     "SP2_CAM_GAIN": "default manual gain in camera units for both profiles",
     "SP2_COMPLEXITY_CACHE": "directory of cached complexity measurements (default ~/.cache/sp2-complexity)",
     "SP2_DAEMON_BIN": "path to the sp2-daemon executable instead of the local Rust build",
-    "SP2_DAILYREPORT_AGENTBENCH": "the agentbench index the daily report copies in (default ~/sp2-state/agentbench/index.jsonl)",
     "SP2_DAILYREPORT_CODE": "a checkout the daily report runs its code from instead of its origin/main clone, to test an unlanded change",
     "SP2_DAILYREPORT_FELIX": "the ssh host the daily report reads felix's cards and links from and copies its saved days to (default felix)",
     "SP2_DAILYREPORT_REPO": "the checkout the report's clone is made from: it shares that checkout's objects and takes origin from it (default ~/project/max-physical-lab/stewart-platform-2-0)",
