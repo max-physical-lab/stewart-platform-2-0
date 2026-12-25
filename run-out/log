@@ -1,0 +1,54 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......F...............                                                  [100%]
+=================================== FAILURES ===================================
+_ test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile[True] _
+
+s = <host.served.realsession.Session object at 0x7f4c2573a7b0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-464/test_an_origin_whose_answer_wa0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4c1c505350>
+took = True
+
+    @pytest.mark.parametrize("took", [True, False])
+    def test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile(
+        s, tmp_path, monkeypatch, took
+    ):
+        """The ORIGIN's answer never comes (took: the board carried it out, its answer was lost on the way back; not took: it never
+        landed): the journal stays open naming the new config, Enable is held, the file is unchanged — and reconcile at the next open
+        settles it by what the board reports (committed when it holds the new frame, aborted when it holds the file's)."""
+        from host.calrun import reconcile
+        from host.rtclient.conn import RtRpcRefused
+    
+        path = tmp_path / "cal.json"
+        monkeypatch.setenv("SP2_CALIBRATION", str(path))
+        wait_booted(s)
+        seed_cal(s.calib, path)  # rev 1: the file the operation starts from
+        file_calib = C.load(path)
+        truth = s.machine.status().q.copy() + np.array([1, 0, 0, 0, 0, 0]) * TURN
+        client = s.machine.client
+        real_rpc = client.rpc
+    
+        def lost_answer(cmd, params=None, timeout_s=2.0):
+            if cmd != "origin":
+                return real_rpc(cmd, params, timeout_s=timeout_s)
+            if took:
+                real_rpc(cmd, params, timeout_s=timeout_s)  # the board carried it out; its answer back is the one lost
+            raise RtRpcRefused("reply timeout")
+    
+        monkeypatch.setattr(client, "rpc", lost_answer)
+        with pytest.raises(LinkError, match="reply timeout"):
+            rezero.rezero(s, truth, [0])
+        doc = CalStore(path).read()
+        assert doc["pending"]["state"] == "unknown" and "last_abort" not in doc  # the journal stayed open
+        assert "outcome unknown" in (s.machine.hold_enable or "")
+        assert C.load(path).turns == file_calib.turns  # the file took nothing
+        out = reconcile.reconcile(s.machine, CalStore(path, geom=s.geom), C.load(path))
+        on_disk = CalStore(path).read()
+        assert "pending" not in on_disk
+        if took:
+>           assert out.turns[0] == file_calib.turns[0] + 1 and on_disk["turns"][0] == out.turns[0]
+E           assert (-1 == (-1 + 1))
+
+tests/test_rezero.py:281: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rezero.py::test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile[True]
+1 failed, 22 passed in 22.93s
