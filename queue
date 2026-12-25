@@ -731,9 +731,6 @@ cvprobe1 cmd cloud/client-versions cvprobe1 sh cv/probe.sh
 cvcli1 cmd cloud/client-versions cvcli1 sh cv/cells.sh new:new old:new plan:new new:plan
 cvcli2 cmd cloud/client-versions cvcli2 sh cv/cells.sh old:old plan:plan old:plan plan:old
 cvswap1 cmd cloud/client-versions cvswap1 S=swap sh cv/cells.sh new:new:old new:old:new old:old:new old:new:old
-cvswap2 cmd cloud/client-versions cvswap2 S=swap sh cv/cells.sh new:new:plan new:plan:new plan:plan:new plan:new:plan
-cvsweep1 cmd cloud/client-versions cvsweep1 S=sweep sh cv/cells.sh new:new:1 new:new:2 old:new:3 new:old:4
-cvpage1 cmd cloud/client-versions cvpage1 S=pagecell P=2 sh cv/cells.sh new:new new:old
 h5c-1 cmd cloud/h5-compare h5c-1 OUT=$OUT sh h5/run.sh "q1 a" "q1 b" "q1 c" "q3" "q4 gate" "q4 disk" "q2 2" "q2 4"
 h5c-2 cmd cloud/h5-compare h5c-2 OUT=$OUT sh h5/run.sh "BREAK=qrow q3" "BREAK=qlease q3" "BREAK=qsend q3" "BREAK=swallow q4 gate" "BREAK=stopwaits q4 gate" "BREAK=other q1 c" "BREAK=fill q2 2" "BREAK=near q2 1"
 h5c-3 cmd cloud/h5-compare h5c-3 OUT=$OUT sh h5/run.sh "q2 1" "q2 3" "q2 2" "q2 4" "q1 b" "q1 c"
