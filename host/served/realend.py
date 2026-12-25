@@ -119,7 +119,7 @@ class SessionEnd:
                 self._end_jobs()
             realmodes.join_finishers(
                 realmodes.close_finishers(self.o)
-            )  # the trial finishes still running: their evidence first (bounded); none starts after
+            )  # the trial finishes still running: their verdicts first (bounded); none starts after
             runfiles.join_saves(
                 self.o
             )  # the run exports a finish or a recording started (bounded): written before the port is let go

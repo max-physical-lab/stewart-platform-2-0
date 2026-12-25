@@ -311,7 +311,7 @@
       "test?": "enum",
       "seed?": "int"
     },
-    "summary": "switch the mode: only `balance` and `idle` need this verb.\n`move`, `stream` and `script` start from their own verbs. `mode` keeps naming the last one: `status.busy` says whether anything moves.\n\nbalance is a ball trial. Example, the ball put down at -35,0 and brought to 20,10:\n  sim place xy=-35,0\n  mode balance --secs 14 --at 20,10 --record NAME\n- the ball must be on the plate first (on the real machine by hand; `sim place xy=X,Y` is where it STARTS). It rests only on a level plate.\n- --at X,Y is the GOAL the ball is brought to from the first tick (not where it is now), within the target's reach; default 0,0.\n- --secs under 10 runs but never passes. --record NAME is used up even by a failed trial.\n- when its time is up the ball is brought to 0,0 and left at rest there on a level plate (5 s at most), which then holds (mode idle).\n- --test G4 --seed N runs a ball test instead of --secs: once the ball rests at 0,0 the hub plays the level's points (G) or path (F), or pushes the ball itself (H), for 24 s; a contact with the rail fails it, a run the camera did not see is void (`trial.test`). `uv run python -m evals.balltests G` (or H, F) climbs the levels.\n- --ctl e=1.5,plan=0.3 sets this trial's balance law (control/balancer.py ControlSpec); its evidence is not kept.\n- check `overrun` (late host ticks, <= 0.75 %) fails a trial on a loaded computer.\nidle is taken at any power state.",
+    "summary": "switch the mode: only `balance` and `idle` need this verb.\n`move`, `stream` and `script` start from their own verbs. `mode` keeps naming the last one: `status.busy` says whether anything moves.\n\nbalance is a ball trial. Example, the ball put down at -35,0 and brought to 20,10:\n  sim place xy=-35,0\n  mode balance --secs 14 --at 20,10 --record NAME\n- the ball must be on the plate first (on the real machine by hand; `sim place xy=X,Y` is where it STARTS). It rests only on a level plate.\n- --at X,Y is the GOAL the ball is brought to from the first tick (not where it is now), within the target's reach; default 0,0.\n- --secs under 10 runs but never passes. --record NAME is used up even by a failed trial.\n- when its time is up the ball is brought to 0,0 and left at rest there on a level plate (5 s at most), which then holds (mode idle).\n- --test G4 --seed N runs a ball test instead of --secs: once the ball rests at 0,0 the hub plays the level's points (G) or path (F), or pushes the ball itself (H), for 24 s; a contact with the rail fails it, a run the camera did not see is void (`trial.test`). `uv run python -m evals.balltests G` (or H, F) climbs the levels.\n- --ctl e=1.5,plan=0.3 sets this trial's balance law (control/balancer.py ControlSpec).\n- check `overrun` (late host ticks, <= 0.75 %) fails a trial on a loaded computer.\nidle is taken at any power state.",
     "choices": {
       "mode": [
         "idle",
@@ -377,21 +377,6 @@
       "y": "num"
     },
     "summary": "where the running Balance rests the ball (mm, plate frame), from its next tick; refused when no Balance runs or the point is beyond the reach (plate radius \u2212 S2's estimate margin \u2212 the approach overshoot: host/served/realtarget.py)"
-  },
-  {
-    "type": "ladder",
-    "action": "status",
-    "lease": "free",
-    "urgent": false,
-    "widget": null,
-    "cli": "ladder",
-    "drives": false,
-    "pausedOk": true,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {},
-    "summary": "the ladder's evidence on this machine: each stage's done scale, allowance and passed"
   },
   {
     "type": "stream",

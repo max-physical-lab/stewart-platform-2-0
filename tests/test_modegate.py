@@ -9,7 +9,6 @@ import pytest
 
 from host.rules import zeros
 from host.session import modegate
-from host.safety.ladder import Ladder
 from host.contract.modereg import MODES
 from tests.livestub import live_stub
 
@@ -31,7 +30,7 @@ def _live(kind=None) -> Any:  # a duck-typed live: the readiness reads only thes
     return live_stub(spec=SimpleNamespace(kind=kind) if kind else None, stage_max=None, session=None)
 
 
-def test_every_code_a_document_carries_is_in_the_table(tmp_path):
+def test_every_code_a_document_carries_is_in_the_table():
     """Each code a readiness document can carry is a key of CODES: the sweep takes each kind, and the states whose rules refuse."""
     seen = set()
     for kind in ("real", "emu", None, "bogus"):
@@ -43,7 +42,7 @@ def test_every_code_a_document_carries_is_in_the_table(tmp_path):
         _ready(power="off", lost="no encoder pose", busy=True, camera="dead", tilt_cap=None, planner=False),
         _ready(camera="live", stage_max=None),
         _ready(camera="live", stage_max="S1"),
-        _ready(camera="live", stage_max="S2", ladder=Ladder(tmp_path / "l.json", "real")),
+        _ready(camera="live", stage_max="S2"),
         _ready(delivery="delivery.json is stale"),
     ]
     for snap in snaps:
@@ -76,7 +75,7 @@ def test_p1_rules():
 
 def _ready(**kw):
     """A real machine that passes every rule for S1 (balance, no camera) with stage_max S1, unless `kw` says otherwise."""
-    base = dict(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1", sig="abc")
+    base = dict(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1")
     return modegate.Snapshot(**{**base, **kw})
 
 
@@ -84,19 +83,17 @@ def _codes(snap, mode):
     return [x["code"] for x in modegate.missing(snap, mode)]
 
 
-def test_s1_balance_runs_on_a_real_machine_that_is_ready(tmp_path):
+def test_s1_balance_runs_on_a_real_machine_that_is_ready():
     assert _codes(_ready(), "balance") == []
 
 
-def test_s2_balance_with_a_camera_needs_it_live_and_no_earlier_pass(tmp_path):
-    lad = Ladder(tmp_path / "l.json", "real")  # (empty: no stage waits for another's trial, #623)
-    assert _codes(_ready(camera="stale", ladder=lad, stage_max="S2"), "balance") == ["camera"]  # (camera set: S2)
-    assert _codes(_ready(camera="live", ladder=lad, stage_max="S2"), "balance") == []
+def test_s2_balance_with_a_camera_needs_it_live_and_no_earlier_pass():
+    assert _codes(_ready(camera="stale", stage_max="S2"), "balance") == ["camera"]  # (camera set: S2)
+    assert _codes(_ready(camera="live", stage_max="S2"), "balance") == []
 
 
-def test_stage_max_stops_a_stage_past_the_deploy(tmp_path):
-    lad = Ladder(tmp_path / "l.json", "real")
-    snap = _ready(camera="live", ladder=lad, stage_max="S1")
+def test_stage_max_stops_a_stage_past_the_deploy():
+    snap = _ready(camera="live", stage_max="S1")
     assert [x for x in modegate.missing(snap, "balance") if x["code"] == "stage_max"][0]["why"].startswith("S2 is past")
 
 
@@ -129,12 +126,9 @@ def test_a_stalled_camera_refuses_the_camera_modes_and_a_dead_one_says_so():
     assert modegate.missing(gone, "balance")[0]["why"] == "camera is dead: OSError: camera unplugged"
 
 
-def test_the_view_gives_stage_and_scale_only_when_ok(tmp_path):
-    lad = Ladder(tmp_path / "l.json", "real")
-    view = modegate._stage_view(_ready(ladder=lad), "balance", modegate.missing(_ready(ladder=lad), "balance"))
-    assert (
-        view["ok"] and view["stage"] == "S1" and "tier" not in view and view["scale"] == {"done": 0.0, "allowed": 0.25}
-    )
+def test_the_view_gives_stage_and_scale_only_when_ok():
+    view = modegate._stage_view(_ready(), "balance", modegate.missing(_ready(), "balance"))
+    assert view["ok"] and view["stage"] == "S1" and "tier" not in view and view["scale"] == 0.25
     bad = modegate._stage_view(_ready(power="off"), "balance", modegate.missing(_ready(power="off"), "balance"))
     assert not bad["ok"] and bad["scale"] is None and bad["stage"] == "S1"
 

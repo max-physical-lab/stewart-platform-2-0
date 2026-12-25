@@ -1,6 +1,6 @@
-"""Item 6: a hold that ends a trial returns without waiting for the trial's finish (its judge and the ladder's F_FULLFSYNC, up to ~260 ms
-measured): the finish runs on its own thread, so a Stop that holds on the StopQueue thread is not delayed by the fsync. The evidence
-message still comes, from that thread."""
+"""Item 6: a hold that ends a trial returns without waiting for the trial's finish (its verdict, and a file written with a full sync): the
+finish runs on its own thread, so a Stop that holds on the StopQueue thread is not delayed by it. The trial's message still comes, from
+that thread."""
 
 from __future__ import annotations
 
@@ -18,23 +18,24 @@ from tests.livestub import runner_stub
 
 
 @pytest.mark.timing  # a latency claim: the hold returns before the slow write (a speed; oscar's clock)
-def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypatch):
+def test_a_hold_that_ends_a_trial_returns_before_its_slow_finish(monkeypatch):
     slow_done = threading.Event()
     emitted: list[dict] = []
 
-    def slow_finish(tr, mt, ended, sig, kind, store, overrun):
-        time.sleep(0.5)  # the Ladder's fsync, as measured on the real machine (up to ~260 ms; slowed here)
-        slow_done.set()
-        return SimpleNamespace(ok=True, checks=[])
+    finish = realmodes.finish_trial
 
-    monkeypatch.setattr(realmodes, "finish", slow_finish)
-    monkeypatch.setattr(realmodes, "store_path", lambda kind: "x")
+    def slow_finish(*a):
+        time.sleep(0.5)  # a full sync, as measured on the real machine (up to ~260 ms; slowed here)
+        slow_done.set()
+        finish(*a)
+
+    monkeypatch.setattr(realmodes, "finish_trial", slow_finish)
     host = SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None)
     runner = runner_stub(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
     live: Any = real_live(None, emitted.append)  # the constructor's own fields (no lagging fixture: tests/livestub.py)
     live.session = session_stub(host=host, runner=runner, mode="trial")
     live.trials.trial = Trial("balance", "S1", 0.25, 0.0, 10.0)
-    live.trials.meter, live.trials.mark, live.trials.sig = None, 0, "sig"
+    live.trials.meter, live.trials.mark = None, 0
     live.recs.recording, live.started_by = None, None
     live.spec = SimpleNamespace(kind="real")
     live.lease = LeaseStub(holder=None)
@@ -46,7 +47,7 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
     deadline = time.monotonic() + 2.0
     while not any(m["type"] == "trial" for m in emitted) and time.monotonic() < deadline:
         time.sleep(0.01)
-    assert any(m["type"] == "trial" for m in emitted), "the evidence message did not come from the finish thread"
+    assert any(m["type"] == "trial" for m in emitted), "the trial's message did not come from the finish thread"
 
 
 def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_the_holds_own_thread(monkeypatch):
@@ -65,7 +66,7 @@ def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_t
 
     def trial_ends():
         live.trials.trial = Trial("balance", "S1", 0.25, 0.0, 10.0)
-        live.trials.mark, live.trials.sig = 0, "sig"
+        live.trials.mark = 0
         reallive.RealLive.hold(cast(Any, live), why="stopped by the page")
 
     trial_ends()

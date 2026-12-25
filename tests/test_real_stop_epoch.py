@@ -103,7 +103,7 @@ def make_live(monkeypatch, build_hook, cmd=None):
         None,
         SimpleNamespace(mode=None, anchor=lambda *a: None, feed=lambda *a: None, stream=lambda t: None),
     )
-    live.trials.trial, live.trials.meter, live.trials.mark, live.trials.sig = None, None, None, "none"
+    live.trials.trial, live.trials.meter, live.trials.mark = None, None, None
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page, code=None: {"to": page, "why": why})
     monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_, *args, **kwargs: None)
@@ -181,7 +181,7 @@ def balance_fakes(monkeypatch, live):
         tape_dropped=0
     )  # (the runner's mark reads the machine's tape count: RtMachine.tape_dropped)
     p = Plan(Request("balance", 1.0, 0.25, None, "home"), "s", 0.25)
-    monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live_: Snapshot(kind="emu", sig="sig"))
+    monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live_: Snapshot(kind="emu"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
     monkeypatch.setattr(certify, "planner", lambda sig: SimpleNamespace(cancel=lambda f: None))
@@ -341,7 +341,6 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
             "page",
             Plan(Request("balance", 1.0, 1.0, None, "home"), "s", 1.0),
             None,
-            "sig",
             epoch,
         )
     assert stub.trials.trial is None and stub.trials.meter is None, "a refused trial installed bookkeeping"
