@@ -1,0 +1,93 @@
+== back left (57 s)
+LEFT base 1.0: not as asked 0 of 18, left most 71, all 31 31 33 36 41 48 57 64 69 71 69 64 57 48 41 36 33 31
+LEFT base 1.5: not as asked 0 of 18, left most 92, all 66 64 64 61 59 61 70 81 88 92 88 81 70 61 59 61 64 64
+LEFT base 2.1: not as asked 3 of 18, left most 117, all 105 103 94 86 81 78 85 104 116 117 116 104 85 78 81 86 94 103
+.
+1 passed in 53.38s
+
+== back tests (165 s)
+E       AssertionError: (array([2.94963926e+00, 5.83134788e-14]), array([-3.69705293e+02, -6.80761248e-12]), array([ 6.60831316e+01, -5.79837226e-12]), array([8.47303893e+00, 2.60775692e-12]))
+E       assert (np.float64(66.08313164861332) < 60.0)
+E        +  where np.float64(66.08313164861332) = <ufunc 'hypot'>(*array([ 6.60831316e+01, -5.79837226e-12]))
+E        +    where <ufunc 'hypot'> = np.hypot
+E       AssertionError: (array([-112.11782014,   28.43859599]), array([-27.94975125,   7.76198732]))
+E       assert (np.float64(115.66831603839093) < 113.0)
+E        +  where np.float64(115.66831603839093) = <ufunc 'hypot'>(*array([-112.11782014,   28.43859599]))
+E        +    where <ufunc 'hypot'> = np.hypot
+E       AssertionError: assert 87.98785756178049 < 75.0
+E        +  where 87.98785756178049 = <built-in function sqrt>((np.float64(3870.931539156086) * 2))
+E        +    where <built-in function sqrt> = math.sqrt
+E        +    and   np.float64(3870.931539156086) = <function mean at 0x7f60151d47b0>(array([[2565.00333695, 1384.60174335],\n       [2691.51875265, 1329.51332056],\n       [2820.71276588, 1275.06763008],\n ...565516, 1247.65275938],\n       [7405.71565516, 12
+E        +      where <function mean at 0x7f60151d47b0> = np.mean
+E        +      and   array([[2565.00333695, 1384.60174335],\n       [2691.51875265, 1329.51332056],\n       [2820.71276588, 1275.06763008],\n ...565516, 1247.65275938],\n       [7405.71565516, 1247.65275938],\n       [7405.71565516, 1247.65275938]], shape=(20
+E        +        where <ufunc 'square'> = np.square
+E       AssertionError: {'ok': True, 'pos': array([-19.28773225,   3.55918997]), 'vel': array([0., 0.]), 'lies': True, ...}
+E       assert (False == (113.0 == 113.0))
+E       AssertionError: assert np.float64(108.14828951705513) < 80.0
+E        +  where np.float64(108.14828951705513) = <built-in method max of numpy.ndarray object at 0x7f5fd44cf990>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7f5fd44cf990> = array([ 0.        ,  0.        ,  0.        , ..., 52.59471354,\n       52.57509624, 52.55606337], shape=(3200,)).max
+E        +      where array([ 0.        ,  0.        ,  0.        , ..., 52.59471354,\n       52.57509624, 52.55606337], shape=(3200,)) = <ufunc 'hypot'>(*array([[  0.        ,   0.        ,   0.        , ..., -52.58412079,\n        -52.56446333, -52.54539193]
+E        +        where <ufunc 'hypot'> = np.hypot
+E        +        and   array([[  0.        ,   0.        ,   0.        , ..., -52.58412079,\n        -52.56446333, -52.54539193],\n       [  0.        ,   0.        ,   0.        , ...,  -1.05552506,\n         -1.05732636,  -1.05904874]], shape=(2, 3200)) = a
+FAILED tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[42.0]
+FAILED tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[160.0]
+FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[20.0-75.0]
+FAILED tests/test_ballfilter.py::test_what_friction_is_known_to_hold_a_ball_is_told[113.0]
+FAILED tests/test_ball_push.py::test_a_camera_that_gets_six_times_worse_during_a_move_does_not_send_the_ball_far_past[tennis]
+5 failed, 167 passed in 105.06s (0:01:45)
+== back G1,G2 (194 s)
+tennis  main
+    G1 12/20  G2 15/20  | rails 0
+    points 256/280 ok; stuck 3 (12 to 17 mm), late 1 (3.0 s), rocked 20 (12 mm)
+    rest mm (median of each: p50/p90/max) 3.54/6.00/8.59; worst of each 4.61/9.26/22.23; >5 mm 21% >10 mm 0%; plate rms deg 0.07/2.17/3.76, most 0.31/4.16/7.97
+    G1/G2 settle s p50/p90 0.67/1.02, never 5/280, later than 1.5: 26
+
+== own left (237 s)
+LEFT base 1.0: not as asked 0 of 18, left most 71, all 32 32 33 37 40 49 57 64 69 71 69 64 57 49 40 37 33 32
+LEFT base 1.5: not as asked 0 of 18, left most 92, all 66 65 65 62 59 61 71 81 88 92 88 81 71 61 59 62 65 65
+LEFT base 2.1: not as asked 3 of 18, left most 117, all 105 103 94 86 81 78 97 104 116 117 116 104 97 78 81 86 94 103
+.
+1 passed in 40.45s
+
+== own tests (333 s)
+E       AssertionError: (array([-112.11782014,   28.43859599]), array([-27.98000255,   7.76966063]))
+E       assert (np.float64(115.66831603839093) < 113.0)
+E        +  where np.float64(115.66831603839093) = <ufunc 'hypot'>(*array([-112.11782014,   28.43859599]))
+E        +    where <ufunc 'hypot'> = np.hypot
+E       assert (np.float64(71.72203106911876) < 70.0)
+E        +  where np.float64(71.72203106911876) = <built-in method max of numpy.ndarray object at 0x7f4dfd86d7d0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7f4dfd86d7d0> = array([8.75000000e-05, 2.62500000e-04, 5.25000000e-04, ...,\n       1.15454013e+00, 1.16264231e+00, 1.17072605e+00], shape=(4480,)).max
+E       assert (np.float64(62.36926679794819) < 70.0 and np.float64(-56.47247324342191) > -55.0)
+E        +  where np.float64(62.36926679794819) = <built-in method max of numpy.ndarray object at 0x7f4dfeba77b0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7f4dfeba77b0> = array([8.75000000e-05, 2.62500000e-04, 5.25000000e-04, ...,\n       6.28028163e-01, 6.28028163e-01, 6.28028163e-01], shape=(4640,)).max
+E        +  and   np.float64(-56.47247324342191) = <built-in method min of numpy.ndarray object at 0x7f4dfdd1fa50>()
+E        +    where <built-in method min of numpy.ndarray object at 0x7f4dfdd1fa50> = array([-8.75000000e-05, -2.62500000e-04, -5.25000000e-04, ...,\n       -6.28027419e-01, -6.28027419e-01, -6.28027419e-01], shape=(4640,)).min
+E       assert (np.float64(62.36926679794819) < 70.0 and np.float64(-58.62965803583852) > -55.0)
+E        +  where np.float64(62.36926679794819) = <built-in method max of numpy.ndarray object at 0x7f4dfdc75f50>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7f4dfdc75f50> = array([8.75000000e-05, 2.62500000e-04, 5.25000000e-04, ...,\n       4.92595315e-01, 4.92595315e-01, 4.92595315e-01], shape=(4880,)).max
+E        +  and   np.float64(-58.62965803583852) = <built-in method min of numpy.ndarray object at 0x7f4dfdd1d350>()
+E        +    where <built-in method min of numpy.ndarray object at 0x7f4dfdd1d350> = array([-8.75000000e-05, -2.62500000e-04, -5.25000000e-04, ...,\n       -4.89968703e-01, -4.89968703e-01, -4.89968703e-01], shape=(4880,)).min
+E       assert (np.float64(62.36926679794819) < 70.0 and np.float64(-58.6705449468036) > -55.0)
+E        +  where np.float64(62.36926679794819) = <built-in method max of numpy.ndarray object at 0x7f4dfde45410>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7f4dfde45410> = array([8.75000000e-05, 2.62500000e-04, 5.25000000e-04, ...,\n       5.60843399e-01, 5.60843399e-01, 5.60843399e-01], shape=(6800,)).max
+E        +  and   np.float64(-58.6705449468036) = <built-in method min of numpy.ndarray object at 0x7f4dfeba77b0>()
+E        +    where <built-in method min of numpy.ndarray object at 0x7f4dfeba77b0> = array([-8.7500000e-05, -2.6250000e-04, -5.2500000e-04, ...,\n       -5.6026748e-01, -5.6026748e-01, -5.6026748e-01], shape=(6800,)).min
+E       assert (np.float64(57.677075355992194) < 70.0 and np.float64(-57.66582519111059) > -55.0)
+E        +  where np.float64(57.677075355992194) = <built-in method max of numpy.ndarray object at 0x7f4dfdd1e2b0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7f4dfdd1e2b0> = array([0.        , 0.        , 0.        , ..., 0.67299612, 0.68412783,\n       0.69524045], shape=(4480,)).max
+E        +  and   np.float64(-57.66582519111059) = <built-in method min of numpy.ndarray object at 0x7f4dfdd1f330>()
+E        +    where <built-in method min of numpy.ndarray object at 0x7f4dfdd1f330> = array([ 0.        ,  0.        ,  0.        , ..., -0.67183892,\n       -0.68306413, -0.69426491], shape=(4480,)).min
+FAILED tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[160.0]
+FAILED tests/test_ball_push.py::test_a_ball_carried_off_by_a_hand_and_let_go_does_not_go_far_past_its_target[leans back-0.1-golf]
+FAILED tests/test_ball_push.py::test_a_ball_carried_off_by_a_hand_and_let_go_does_not_go_far_past_its_target[leans back-0.3-golf]
+FAILED tests/test_ball_push.py::test_a_ball_carried_off_by_a_hand_and_let_go_does_not_go_far_past_its_target[leans back-0.6-golf]
+FAILED tests/test_ball_push.py::test_a_ball_carried_off_by_a_hand_and_let_go_does_not_go_far_past_its_target[leans back-3.0-golf]
+FAILED tests/test_ball_push.py::test_a_ball_carried_off_by_a_hand_and_let_go_does_not_go_far_past_its_target[level-0.1-golf]
+6 failed, 166 passed in 93.05s (0:01:33)
+== own G1,G2 (364 s)
+tennis  main
+    G1 15/20  G2 12/20  | rails 0
+    points 265/280 ok; stuck 1 (13 to 13 mm), late 4 (1.8 s), rocked 10 (11 mm)
+    rest mm (median of each: p50/p90/max) 3.33/6.10/8.80; worst of each 3.86/7.75/16.81; >5 mm 21% >10 mm 0%; plate rms deg 0.06/1.12/3.22, most 0.32/3.12/7.17
+    G1/G2 settle s p50/p90 0.67/0.99, never 1/280, later than 1.5: 19
+
