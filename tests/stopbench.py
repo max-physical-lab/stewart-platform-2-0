@@ -294,7 +294,7 @@ class Bench:
         twin = SimpleNamespace(
             built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
         )
-        monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        self.mp.setattr(realsession, "RtRunner", _Runner)
         self.session = realsession.Session(_Machine(self, calib, log), calib, self.clock, log, twin=cast(Any, twin))
         self.lock = self.session.runner.lock = _Lock(self, self.session.runner.lock)
         with self.lock:
