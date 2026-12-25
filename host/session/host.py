@@ -196,10 +196,8 @@ class Host:
         self.camera = (
             CameraPose()
         )  # the plate's pose the camera saw last (host/sense/campose.py): an FK seed while fresh, the lost report
-        self.lost_camera: dict | None = (
-            None  # the structured lost report: the camera's pose (mm, deg), its crank angles (deg, None: not closed), its age (s)
-        )
-        self._seen: dict | None = None  # _solve_seen's record of the last lost solve, taken by tick at once
+        # _solve_seen's record of the last lost solve: the camera's pose (mm, deg), its crank angles (deg, None: not closed), its age (s)
+        self._seen: dict | None = None
         # (the angles checked, the setpoint) the last `_keep` FK check closed on: the same bits again need no check
         self._kept: tuple[bytes, bytes] | None = None
 
@@ -282,10 +280,9 @@ class Host:
         if why:  # no pose to drive from: the cranks held where they were when it was lost (the reads while not driven: #361; booting: none known)
             if self.lost is None or was != "on" or self.power != "on" or not np.isfinite(self.q).all():
                 self.q = held
-            self.lost, self.lost_camera = why, self._seen
+            self.lost = why
             return self._keep(t)
         self.lost = None
-        self.lost_camera = None
         self.q = held
         self.setpoint = pose
         self.unreachable = False
@@ -471,7 +468,7 @@ class Host:
                 self.folded, self.unsolved = None, 0
                 return self._fk.copy(), None
             except ValueError:
-                why = NO_POSE  # (the exception's numbers change every frame: the readiness document carries the words, see modegate._pose_lost)
+                why = NO_POSE  # (the exception's numbers change every frame)
         self.unsolved += 1
         if (got := self.ik.folded(q, (self._fk, ZERO))) is not None:
             return self._fold(*got)
@@ -488,7 +485,7 @@ class Host:
             try:
                 x = self.ik.forward(q, guess)
             except ValueError:
-                why = NO_POSE  # (the exception's numbers change every frame: the readiness document carries the words, see modegate._pose_lost)
+                why = NO_POSE  # (the exception's numbers change every frame)
                 continue
             if not any(np.abs(x - y).max() < 1e-6 for y in sols):
                 sols.append(x)

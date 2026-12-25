@@ -109,14 +109,3 @@ def test_each_tape_tick_keeps_its_own_pose_and_command_age_not_the_latest_teleme
 def test_a_tick_the_daemon_dropped_from_the_tape_is_one_the_recording_lacks():
     tape, loop = _recorded(_Machine(), drop=2)
     assert len(tape.rows) == 13 and loop["ticks"] == 15, (len(tape.rows), loop)
-
-
-def test_skipped_is_none_not_a_measured_zero():
-    """#1725: the daemon's telemetry carries ticks/overruns/trips and no skipped count (host/rtclient/protocol.py Telemetry), so the
-    runner never measured one: since() and jitter() say None, never a 0 that reads as measured (rule 13)."""
-    runner = RtRunner(host_stub(), cast(Any, _Machine()), ManualClock(), rate=RATE)
-    runner.on_telemetry(_snap(10))
-    mark = runner.mark()
-    runner.on_telemetry(_snap(20))
-    assert runner.since(mark)["skipped"] is None
-    assert runner.jitter()["skipped"] is None

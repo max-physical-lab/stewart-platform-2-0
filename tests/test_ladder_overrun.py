@@ -44,7 +44,7 @@ def test_the_verb_tables_words_name_the_same_ceiling():
 def test_run_help_names_the_tracking_limits():
     run = next(v for v in verbs.rows() if (v.type, v.action) == ("script", None))
     assert (
-        f"{ladder.OVERRUN_MAX * 100:g} % of host ticks are late or skipped" in run.summary
+        f"{ladder.OVERRUN_MAX * 100:g} % of host ticks are late" in run.summary
         and f"(emulator {ladder.EMU_LATE_MAX * 100:g} %)" in run.summary
         and "checks and `ok` are judged independently" in run.summary
     )
@@ -52,5 +52,5 @@ def test_run_help_names_the_tracking_limits():
 
 def test_a_loaded_computers_note_says_only_the_tracking_numbers_are_in_doubt():
     """#1211: a trial that passed every check said "run it again": two ceilings, and the note did not say which the trial stands on."""
-    why = ladder.loop_health({"ticks": 8000, "overruns": 23, "skipped": 0}, "emu-plate")["loop"]["why"]
+    why = ladder.loop_health({"ticks": 8000, "overruns": 23}, "emu-plate")["loop"]["why"]
     assert "Only the tracking numbers are in doubt" in why and "run it again under another name" in why

@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Protocol
+from typing import Protocol
 
 
 from hw.drive import DRIVE_TICK
@@ -37,10 +37,6 @@ from host.link import wire
 from host.link.calmodel import Calib
 from host.base.linkvocab import MpwrState, Status
 from host.machine.silence import HostSilence
-
-if TYPE_CHECKING:
-    from kin.tilt import TiltCone
-    from host.base.linkvocab import StatusMsg
 
 FW_TICK = const("TICK")  # s: the G474's F5 timer
 ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motion)
@@ -194,31 +190,6 @@ class AuxLink(Protocol):
     def _await_reply(self, seq: int) -> wire.Reply: ...
 
     def stats_snapshot(self) -> dict[str, int]: ...
-
-
-class ServedMachine(MachineView, Protocol):
-    """A machine a hub serves over a link: RtMachine (the G474, or the emulator behind its pipe) and AbsentMachine (no device). The
-    hub's tick (host/served/rtrun.py RtRunner) reads these besides the view; the simulated
-    machines (CMachine, ShadowMachine) are never served, so they need not have them."""
-
-    @property
-    def msg(self) -> StatusMsg | None: ...  # the latest STATUS; None before the first
-
-    def holds(self, cfg: int) -> bool: ...  # the G474 holds our CONFIG `cfg` (its crc)
-
-    @property
-    def reader_failed(self) -> str | None: ...  # why the link's reader thread died; None while it runs
-
-    def motion_hold(
-        self,
-    ) -> int | None: ...  # the host-silence hold the G474 says is live (its count); None: none (SC3, #1199)
-
-    def resume_motion(
-        self, cone: TiltCone | None = None
-    ) -> None: ...  # a new motion's explicit request: the MOTION that ends the hold (no hold: nothing sent; SC3, #1199); `cone`: what it is certified for
-
-    @property
-    def link(self) -> AuxLink | None: ...  # the USB link (its `on_aux` hook, the AUX recording's tap); None: no device
 
 
 DRIFT = 0.005  # a drive's clock off by up to ±0.5 % (bench: +0.35 % on one, controller-g474.md §3)
