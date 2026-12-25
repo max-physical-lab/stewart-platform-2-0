@@ -247,7 +247,7 @@ mod tests {
         fake.join().expect("the fake board");
         drop(port);
         pty.close();
-        (stops.load(Ordering::Relaxed), got)
+        (stops.load(Ordering::Relaxed), got.map(|(snap, _)| snap))
     }
 
     /// #2081: the handshake judges the board only by a STATUS decoded after the answer to its own connect probe. An old Off frame
