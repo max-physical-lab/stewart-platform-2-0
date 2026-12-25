@@ -1,0 +1,326 @@
+warningwarningwarningwarning:::   The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.:The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ 
+
+The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......................                                                         [100%]....                                                                     [100%]
+4 passed in 2.51s
+
+16 passed in 2.45s
+.warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.........                                                             [100%]
+12 passed in 5.00s
+.warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.........................                                                                      [100%]..
+3 passed in 1.94s
+...warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                     [100%]
+=================================== FAILURES ===================================
+_____________ test_a_hold_that_ends_the_trial_releases_the_camera ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f2425395f30>
+
+    def test_a_hold_that_ends_the_trial_releases_the_camera(monkeypatch):
+        """host/served/realhold.py locked: the trial's end (a Stop, the watchdog's `over`) takes the camera's hold with it, once."""
+        from host.served import realmodes, reallive
+    
+        monkeypatch.setattr(realmodes, "finish_trial", lambda *a: None)
+        freed: list[int] = []
+        live: Any = real_live(None, lambda m: None)
+>       live.session = session_stub(
+            host=SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None),
+            runner=SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0),
+            mode="trial",
+        )
+
+tests/test_camera_hold.py:363: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fields = {'host': namespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None), 'runner': namespace(lock=<unlocked _thread.R...k=<function test_a_hold_that_ends_the_trial_releases_the_camera.<locals>.<lambda> at 0x7f23cd75e0c0>), 'mode': 'trial'}
+
+    def session_stub(**fields: Any) -> Any:
+        """A served Session (host/served/realsession.py), built by its own constructor, so every field the product reads is there, at rest:
+        `runner` (runner_stub, on the test's `host`), `log` (`add`), `machine`, `host`, `calib`, `geom`, `waiting`, `keeper`, `supply` (none), `clock` (the wall's).
+        A test passes its own fields and methods beside them. The constructor builds no host and reads no rig file: a test that needs one passes it."""
+        from unittest import mock  # lazy: only the stub needs it
+    
+        from host.served import realsession  # lazy: the served session's import is heavy
+    
+        # where the class computes a field from its machine or host, a test's own value stands instead
+        own = {"calib": None, "mode": None} | {k: None for k in ("_twin",) if k in fields}
+        cls = type("SessionStub", (realsession.Session,), own)
+        clock = SimpleNamespace(now=time.monotonic, sleep=time.sleep)
+        log = SimpleNamespace(add=lambda *a, **k: None)
+        with (
+            mock.patch.object(realsession, "rig_of", lambda: {}),
+            mock.patch.object(realsession, "Host", lambda rig, rate: SimpleNamespace(cal=None)),
+        ):
+            session = cls(SimpleNamespace(), SimpleNamespace(zero_error=np.zeros(6)), cast(Any, clock), cast(Any, log))
+        base = {"runner": runner_stub(), "machine": resting_machine(), "host": None, "calib": None}
+        for name, value in {**base, **fields}.items():  # (a test sets its own host, mode or close beside the shape)
+            setattr(session, name, value)
+>       if session.runner.host is None:
+           ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'host'
+
+tests/livestub.py:158: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_a_hold_that_ends_the_trial_releases_the_camera
+1 failed, 19 passed in 5.05s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F..............                                              [100%]
+=================================== FAILURES ===================================
+_ test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f424cbaa650>
+
+    def test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning(monkeypatch):
+        """The hub's own loop, which would sleep for the whole test were it not for the frames."""
+        monkeypatch.setattr(rtrun, "FRAME_S", 10 * WAIT_S)
+        camd, balance, passes = Camd(), Balancing(), []
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        host = host_stub(mode=balance, setpoint=None)
+        host.frame = lambda f: host.mode.frame and host.mode.frame(f, host)
+        runner = rt_runner_stub(host=host, sensor=rs)
+        poll = rs.poll
+        monkeypatch.setattr(rs, "poll", lambda: passes.append(1) or poll())
+        hold = rs.hold()
+        runner.start()
+        try:
+            host.mode = balance
+>           assert until(lambda: balance.seen > 20)
+E           assert False
+E            +  where False = until(<function test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning.<locals>.<lambda> at 0x7f424cbd2660>)
+
+tests/test_camera_lost.py:238: AssertionError
+=============================== warnings summary ===============================
+tests/test_camera_lost.py::test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 256, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 249, in step
+      pose = [float(x) for x in mode.pose(r.clock.now(), r.host)]
+                                ^^^^^^^^^
+  AttributeError: 'Balancing' object has no attribute 'pose'
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning
+1 failed, 26 passed, 1 warning in 6.66s
+.................warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..                                                      [100%]
+19 passed in 1.44s
+......................                                                   [100%]
+22 passed in 1.09s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...........                                                               [100%]
+10 passed in 1.12s
+.warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..                                                                      [100%]
+3 passed in 1.40s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............                                                               [100%]
+10 passed in 1.41s
+.........                                                                [100%]
+9 passed in 1.41s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............................................................              [100%]
+59 passed in 1.35s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..............................................                           [100%]
+46 passed in 2.91s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+................................                                         [100%]
+32 passed in 2.38s
+.warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...                                                                       [100%]
+2 passed in 3.29s
+.warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...............                                                         [100%]
+16 passed in 1.59s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                                                 [100%]
+8 passed in 30.00s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.........                                                                  [100%]
+7 passed in 0.52s
+.warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............                                                          [100%]
+15 passed in 4.28s
+...............                                                          [100%]
+15 passed in 1.19s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......                                                                  [100%]
+7 passed in 1.01s
+.warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......................................................................       [100%]
+66 passed in 10.21s
+......warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....................................                                                                    [100%]...
+5 passed in 1.21s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......................                                                   [100%]
+22 passed in 0.87s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..............................                                           [100%]
+=============================== warnings summary ===============================
+tests/test_rtclient_health.py::test_a_frame_of_the_last_versions_size_ahead_of_the_pong_refuses_the_daemon_and_is_never_read[130-5248]
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-2 (old_daemon)
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_rtclient_health.py", line 541, in old_daemon
+      read_frame(sock)  # until the host closes
+      ~~~~~~~~~~^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/protocol.py", line 301, in read_frame
+      if (hdr := recv_exact(sock, 4)) is None:
+                 ~~~~~~~~~~^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/protocol.py", line 292, in recv_exact
+      if (chunk := sock.recv_into(view[got:])) == 0:
+                   ~~~~~~~~~~~~~~^^^^^^^^^^^^
+  ConnectionResetError: [Errno 104] Connection reset by peer
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+30 passed, 1 warning in 0.88s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...                                                                      [100%]
+3 passed in 1.01s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..........                                                               [100%]
+10 passed in 1.04s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........                                                                  [100%]
+7 passed in 1.11s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..........................                                               [100%]
+26 passed in 1.49s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..............................................                                   [100%]
+38 passed in 29.77s
+..                                                         [100%]
+16 passed in 7.26s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....                                                                    [100%]
+5 passed in 1.17s
+.....                                                                    [100%]
+5 passed in 1.10s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                                                        [100%]
+1 passed in 1.14s
+..                                                                       [100%]
+2 passed in 1.26s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...............                                                                  [100%]
+7 passed in 1.90s
+.                                                                [100%]
+9 passed in 2.09s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.............                                                              [100%]
+11 passed in 1.45s
+Traceback (most recent call last):
+  File "<string>", line 28, in <module>
+    filename = input_func().strip()
+               ~~~~~~~~~~^^
+EOFError: EOF when reading a line
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                                                      [100%]
+3 passed in 69.79s (0:01:09)
+..warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F.....                                                                    [100%]
+5 passed in 1.09s
+...F.                                                                      [100%]
+=================================== FAILURES ===================================
+_______ test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why _______
+
+    def test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why():
+        """#417 review r1: the runner's trip (host/served/rtrun.py _trip) puts the host in Hold itself; the watchdog then holds the session the
+        one way (RealLive.hold: the trial, the leader and the recording ended, the pages told), once per trip, with the guard's words."""
+        from host.served import realhold
+        from host.session.host import Hold
+    
+        run = runner_stub(lock=_Passed(), trips=1, tripped="the commanded crank accelerates 31,000 deg/s²")
+        s = session_stub(host=SimpleNamespace(power="on", mode=Hold([0.0] * 6), t=1.0, lost=None), runner=run)
+        held: list = []
+        live = live_stub(
+            session=s,
+            started_by=None,
+            lease=LeaseStub(holder=None),
+            current_trial=None,
+            _finishing=None,
+            _out=lambda m: held.append(("out", m)),
+            hold=lambda why=None, label="idle", stopped=False: held.append(why),
+        )
+        realhold.watch(live)
+        realhold.watch(live)  # (the same trip: not held again)
+>       assert held == ["guard trip: the commanded crank accelerates 31,000 deg/s²"] and run.trips_held == 1
+E       assert ([('out', {'ty...or): holding'] == ['guard trip:...1,000 deg/s²']
+E         
+E         At index 0 diff: ('out', {'type': 'error', 'message': "watchdog: TypeError: test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why.<locals>.<lambda>() got an unexpected keyword argument 'ends'"}) != 'guard trip: the commanded crank accelerates 31,000 deg/s²'
+E         Left contains one more item: 'the watchdog failed (TypeError): holding'
+E         Use -v to get more diff)
+
+tests/test_watch_session_swap.py:101: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_watch_session_swap.py::test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why
+1 failed, 2 passed in 1.30s
+..                                                               [100%]
+=================================== FAILURES ===================================
+_ test_the_machine_stub_answers_every_fact_a_real_machine_reads_from_its_link __
+
+    def test_the_machine_stub_answers_every_fact_a_real_machine_reads_from_its_link() -> None:
+        methods = _methods(class_def(*MACHINE))
+        assert NOT_FACTS <= set(methods), (
+            f"no such RtMachine method (renamed or removed): {sorted(NOT_FACTS - set(methods))}"
+        )
+        # A property or a parameterless method reading the link provides a fact the stub must also answer.
+        facts = {
+            name
+            for name, f in methods.items()
+            if _decorated(f, "property")
+            or (len(f.args.args) == 1 and not f.args.kwonlyargs and _reads_link(f) and name not in NOT_FACTS)
+        }
+        missing = facts - _class_names(class_def("tests/machinestub.py", "MachineStub"))
+>       assert not missing, (
+            f"tests/machinestub.py MachineStub does not answer (a double would fail reading them, after the merge): {sorted(missing)}"
+        )
+E       AssertionError: tests/machinestub.py MachineStub does not answer (a double would fail reading them, after the merge): ['silent']
+E       assert not {'silent'}
+
+tests/test_stub_conformance.py:201: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_stub_conformance.py::test_the_machine_stub_answers_every_fact_a_real_machine_reads_from_its_link
+1 failed, 9 passed in 8.19s
+..                               [100%]
+42 passed in 109.71s (0:01:49)
