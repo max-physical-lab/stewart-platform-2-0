@@ -55,10 +55,13 @@ class Ball:
         0.0  # m: how far it rolls until all of `roll` resists it, as a spring until then (plant/rolling.py); 0: at once
     )
     relief: float = (
-        0.0  # not round: the slope it adds under itself as it turns, sd per axis (plant/rolling.py); 0: round
+        0.0  # not round: the slope it adds under itself as it turns, sd per axis (plant/rolling.py); 0: round, `steep` or not
     )
     relief_len: float = 4e-3  # m: how far it rolls until that slope is another
-    relief_seed: float = 0.0  # which one of the balls with this relief
+    relief_seed: float = 0.0  # which one of the balls with this relief and these steep places
+    steep: float = 0.0  # pits and bumps at some places of its surface: the slope at their steepest (plant/rolling.py); 0: none
+    steep_len: float = 3.5e-3  # m: from the middle of one to there
+    steep_share: float = 0.3  # of its surface that they take
     spin: float = 1e-4  # m
     cd: float = 0.47
     tau: float = 1.0e-3  # s: contact time on a rigid face at tau_v m/s (Hertzian ∝ v^-1/5; plant/hit.py)

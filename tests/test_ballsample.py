@@ -94,7 +94,7 @@ def test_the_bench_ball_of_a_study_is_the_bench_ball_with_its_unevenness_drawn_a
 
 
 @pytest.mark.parametrize("spec", ["tennis:relief=0", "golf", "rand:3"])
-def test_a_ball_named_whole_is_the_same_in_every_run_of_a_study(spec):
+def test_a_ball_named_whole_is_the_same_in_every_run_of_a_study(spec: str):
     assert of_run(spec, 0) == of_run(spec, 5) == spec
     assert of_run("rand", 5) == "rand:5"
 

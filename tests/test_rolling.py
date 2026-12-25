@@ -162,17 +162,30 @@ def test_the_give_pulls_a_ball_that_stops_back(v0):
     assert back(STIFF, v0)[1] < 0.05
 
 
+def norm(v: np.ndarray) -> np.ndarray:
+    return np.linalg.norm(v, axis=1)
+
+
+def surface(c: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The relief's waves and the steep places in a ball's constants, a row each."""
+    n = rolling.SROW * int(c[rolling.STEEPS - rolling.FS])
+    c = c[rolling.RELIEF - rolling.FS :]
+    return c[: len(c) - n].reshape(-1, rolling.ROW), c[len(c) - n :].reshape(-1, rolling.SROW)
+
+
 def height(p: Plant) -> float:
     """m: the relief at the point the ball stands on (plate level), from the constants the kernel reads."""
     assert p.ball
-    s = p.d.body("ball").xmat.reshape(3, 3)
-    w = p.world.consts[0][rolling.RELIEF :].reshape(-1, rolling.ROW)
-    return float(w[:, 4] @ np.cos(w[:, :3] @ (-p.ball.radius * s[2]) + w[:, 3]))
+    at = -p.ball.radius * p.d.body("ball").xmat.reshape(3, 3)[2]
+    w, steep = surface(p.world.consts[0][rolling.FS :])
+    pits = -steep[:, 3] * p.ball.steep_len * np.exp(0.5 - 0.5 * (norm(at - steep[:, :3]) / p.ball.steep_len) ** 2)
+    return float(w[:, 4] @ np.cos(w[:, :3] @ at + w[:, 3]) + pits.sum())
 
 
-def test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball():
+@pytest.mark.parametrize("steep", [0.0, 0.07])
+def test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball(steep):
     """½m(1+k)v² + N·h stays: h read off the ball's own surface, so a force of the place on the plate would not keep it."""
-    b = replace(ROUND, name="uneven", roll=0.0, roll_s=0.0, give=0.0, relief=BALL.relief)
+    b = replace(ROUND, name="uneven", roll=0.0, roll_s=0.0, give=0.0, relief=0.028, steep=steep)
     p = held(b)
     p.place_ball((0, 0), 0.0, (150.0, 60.0, 0))
     p.advance(p.t + 0.15)  # (put down without spin, it slips at first)
@@ -187,13 +200,28 @@ def test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball():
 def test_the_reliefs_slope_is_the_balls_and_its_seed_is_another_ball():
     rng, rows = np.random.default_rng(0), []
     for seed in range(40):
-        w = rolling.constants(replace(BALL, relief_seed=seed))[rolling.RELIEF - rolling.FS :].reshape(-1, rolling.ROW)
+        w, _ = surface(rolling.constants(replace(BALL, relief_seed=seed)))
         n = rng.normal(size=(50, 3))
         n /= np.linalg.norm(n, axis=1)[:, None]
         g = -(w[:, 4] * np.sin(n * BALL.radius @ w[:, :3].T + w[:, 3])) @ w[:, :3]
         rows.append(np.linalg.norm(g - (g * n).sum(1)[:, None] * n, axis=1))
     assert math.sqrt(np.mean(np.square(rows)) / 2) == pytest.approx(BALL.relief, rel=0.1)
     assert len(rolling.constants(ROUND)) == rolling.RELIEF - rolling.FS
+
+
+def test_the_steep_places_take_their_share_of_the_ball_and_are_as_steep_as_said():
+    rng, slopes = np.random.default_rng(0), []
+    for seed in range(20):
+        b = replace(BALL, relief_seed=seed, steep=0.07, steep_share=0.1, steep_len=3e-3)
+        _, s = surface(rolling.constants(b))
+        assert norm(s[:, :3]) == pytest.approx(b.radius) and (s[:, 3] > 0).any() and (s[:, 3] < 0).any()
+        at = rng.normal(size=(500, 3))
+        d = b.radius * (at / norm(at)[:, None])[:, None] - s[None, :, :3]
+        far = (d**2).sum(-1, keepdims=True) / b.steep_len**2
+        slopes.append(norm((s[None, :, 3:] * d / b.steep_len * np.exp(0.5 - 0.5 * far)).sum(1)))
+    assert np.quantile(slopes, 0.995) == pytest.approx(0.07, rel=0.15)
+    assert np.mean(np.array(slopes) > 0.035) == pytest.approx(0.1, rel=0.2)
+    assert not len(surface(rolling.constants(replace(BALL, relief=0.0, steep=0.07)))[1]), "round is round"
 
 
 def test_the_kernel_breaks_loose_and_rolls_as_the_python_step_does():
