@@ -92,6 +92,17 @@ def test_the_drag_turns_with_the_ball_and_the_level_does_not():
         assert s["drag"] == pytest.approx(drag, abs=30.0) and np.hypot(*(s["level"] - lean)) < 50.0, (drag, s)
 
 
+@pytest.mark.parametrize("drag", [60.0, DRAG, 250.0])
+def test_a_ball_that_its_own_drag_stops_tells_it(drag):
+    """Rolled this way and that and left to come to rest: it stops as a ball in a hand does, but slows down as a ball."""
+    b = Ball(drag=drag, hold=drag)
+    for way in (0.0, 2.0, 4.0):
+        b.v = 150.0 * np.array([math.cos(way), math.sin(way)])
+        b.run(150.0 / drag + 0.5)
+    s = b.kf.state()
+    assert s["lies"] and s["drag"] == pytest.approx(drag, abs=40.0), s
+
+
 @pytest.mark.parametrize("noise", [0.05, 0.3])
 def test_a_ball_that_is_held_is_known_to_lie_and_the_tilt_it_does_not_follow_is_no_pull(noise):
     b = Ball(v=(60.0, 0.0), drag=DRAG, hold=400.0, noise=noise)
