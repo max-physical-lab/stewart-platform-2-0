@@ -95,16 +95,15 @@ def refused(msg, why: str, page, code: str | None = None) -> dict:
 
 
 def mode(live, name: str, msg: dict | None = None, page=None) -> None:
-    """A mode (host/session/modegate.py says which may run): idle holds; move and script hold with their label (Go and Run need no mode
-    switch: modeless; balance is a real trial (host/served/realmodes.py start: its secs, scale and record); the rest is refused with what it misses."""
+    """A mode: balance is a real trial (host/served/realmodes.py start: its secs, scale and record), judged by host/session/modegate.py; idle holds, and
+    stream, move and script hold under their label. A hold starts nothing (a Go, a Run and a stream are their own commands), so what keeps a
+    motion from starting does not refuse it."""
     if name in TRIAL_MODES:
         realmodes.start(live, page, msg or {"mode": name})
         return
     realmodes.at_of(
         (msg or {}).get("at"), name
     )  # (`at` is a balance trial's: on another mode it was dropped silently, the ball not set down, `ok` said)
-    if why := modegate.refusal(modegate.report(live, live.ready.revs), name):
-        raise ValueError(why)
     s = live.snapshot()[0]
     if name == "idle":
         s.set_mode("idle")

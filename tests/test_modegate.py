@@ -59,7 +59,6 @@ def test_an_unknown_or_missing_kind_refuses_every_mode(kind):
     doc = _rep(_live(kind))
     assert doc["kind"] is None and not any(m["ok"] for m in doc["modes"].values())
     assert all([x["code"] for x in m["missing"]] == ["kind"] for m in doc["modes"].values())
-    assert all(modegate.refusal(doc, mode) for mode in MODES)
 
 
 def test_every_hint_parses():
@@ -75,10 +74,9 @@ def test_every_hint_parses():
 def test_p1_rules():
     ok = lambda doc: {n for n, m in doc["modes"].items() if m["ok"]}
     real = _rep(_live("real"))
-    assert ok(real) == set(modegate.RUNS)  # what the real host runs today (Stream since dcc27381)
+    assert ok(real) == {"idle"}  # (no session: off)
     assert [x["code"] for x in real["modes"]["balance"]["missing"]] == ["power", "tilt_cap", "planner", "stage_max"]
     assert set(real["modes"]["balance"]) == {"ok", "stage", "scale", "tiltCapDeg", "missing"}
-    assert modegate.refusal(real, "idle") is None and "stage_max" in (modegate.refusal(real, "balance") or "")
 
 
 # ---- the rules over a snapshot (pure) ----
@@ -110,19 +108,21 @@ def test_stage_max_stops_a_stage_past_the_deploy(tmp_path):
     assert [x for x in modegate.missing(snap, "balance") if x["code"] == "stage_max"][0]["why"].startswith("S2 is past")
 
 
-def test_stream_needs_power_and_a_pose_never_a_camera():
-    """Stream (sliders streamed live) does not use the camera: it was refused 'camera is none' on the real machine (11-30). It is
-    a mode the real host runs (modegate.RUNS), so like Move it is offered whatever the power: entering it refuses an
-    unpowered or lost machine ("Enable it first")."""
-    for cam in ("none", "stale", "dead", "live"):
-        assert _codes(_ready(camera=cam), "stream") == []
-    off = _ready(power="off", lost="no encoder pose")
-    assert _codes(off, "stream") == _codes(off, "move") == []
+def test_what_refuses_any_motion_refuses_every_mode_that_moves():
+    """#2067: readiness said move, stream and script were ok on a machine whose doubted zeros or running script refused them."""
+    snap = _ready(zeros="doubted", power="off", lost="no encoder pose", busy=True)
+    assert {m: _codes(snap, m) for m in MODES} == {
+        m: [] if m == "idle" else ["zeros", "power", "pose", "busy"] for m in MODES
+    }
+    # a move home is the way out of the doubt: the page must not lock it
+    proven = _ready(zeros="doubted", turns_proven=True)
+    assert _codes(proven, "move") == [] and _codes(proven, "stream") == ["zeros"]
 
 
-def test_a_lost_pose_power_off_and_busy_refuse_each_by_its_code():
-    snap = _ready(power="off", lost="no encoder pose", busy=True)
-    assert _codes(snap, "balance") == ["power", "pose", "busy"]
+def test_the_modes_without_a_ball_need_nothing_of_balance():
+    """Stream was refused 'camera is none' on the real machine (11-30)."""
+    bare = _ready(camera="dead", tilt_cap=None, planner=False, stage_max=None)
+    assert {m for m in MODES if not _codes(bare, m)} == set(modegate.RUNS)
 
 
 def test_a_supply_that_is_off_is_named_before_an_enable_that_cannot_be_taken():
@@ -166,7 +166,6 @@ def test_a_stale_delivery_refuses_every_mode_that_moves_in_the_planners_words(mo
     for mode in set(MODES) - {"idle"}:
         first = doc["modes"][mode]["missing"][0]
         assert (first["code"], first["why"]) == ("delivery", words)
-    assert words in (modegate.refusal(doc, "move") or "")
 
 
 def test_the_delivery_judge_is_asked_again_only_when_a_file_changed(monkeypatch, tmp_path):

@@ -492,18 +492,6 @@ def test_a_run_whose_score_rests_on_old_reads_is_marked():
     assert "older than 100 ms for 8% of it" in done["warning"]
 
 
-def test_readiness_beside_the_drives_that_are_not_on():
-    from host.client.asks import readiness_power
-
-    ok = {"ok": True, "missing": []}
-    doc = {"modes": {"idle": ok, "move": ok, "balance": {"ok": False, "missing": [{"code": "ball"}]}}}
-    assert readiness_power(doc, None, "on", []) is doc
-    out = readiness_power(doc, None, "stopped", ["power enable"])["modes"]
-    assert out["idle"] == ok and out["balance"] == doc["modes"]["balance"]  # (balance's own list says its power)
-    off = {"code": "power", "why": "the machine is stopped: `power enable` first"}
-    assert out["move"] == {"ok": False, "missing": [off]} == readiness_power(ok, "move", "stopped", ["power enable"])
-
-
 def test_runs_list_says_outright_whether_a_run_was_tripped():
     from host.client.asks import tripped
 

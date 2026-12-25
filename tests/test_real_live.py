@@ -15,7 +15,6 @@ from host.contract import modereg
 from host.rules import robotjson
 from hw.drop import judge_table
 from host.served import reallive
-from host.session import modegate
 from host.rules.opening import Opening
 from host.session.policy import REAL_POLICY
 from tests import built
@@ -59,9 +58,7 @@ def test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints(session):
         and hello["machine"] == "emu"
         and [m["name"] for m in hello["modes"]] == list(modereg.MODES)
     )
-    assert {n for n, m in hello["readiness"]["modes"].items() if m["ok"]} == set(modegate.RUNS) and frame[
-        "mode"
-    ] == "idle"
+    assert [n for n, m in hello["readiness"]["modes"].items() if m["ok"]] == ["idle"] == [frame["mode"]]  # (off)
     q = np.asarray(frame["q"], float)  # the joint vector the pages draw: 6 legs × 6, solved on the host at base.pose
     assert q.shape == (36,) and np.isfinite(q).all() and "joints" not in frame["host"] and "drawn" not in frame["host"]
     assert len(frame["host"]["pose"]) == 6 and np.isfinite(frame["host"]["pose"]).all() and frame["driver"] is None

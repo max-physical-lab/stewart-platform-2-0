@@ -3,8 +3,9 @@
 `report(live, revs)` is hello.readiness and the `{type: readiness}` message (host/served/readypush.py sends it when its content changes; the request's reply adds `to`).
 `snapshot(live)` reads what the rules need off the live session (read-only, and it never raises: a session that is not up is refused everything); `missing(snap, mode)` is the rule table,
 pure, one list per mode. A machine whose kind is unknown (missing, or not emu or real) is refused every mode (`kind`). The real
-machine and its emulator run the rules: idle, move and script (the S0 modes) at once; a mode with a ladder stage
-(host/safety/ladder.py stage_of) also needs the deploy's `stage_max` to reach it, and no stage waits for another's trial (#623).
+machine and its emulator run the rules: idle holds, and nothing refuses it; stream, move and script (the S0 modes) need what every
+motion does; a mode with a ladder stage (host/safety/ladder.py stage_of) also needs its own things and the deploy's `stage_max` to reach
+it, and no stage waits for another's trial (#623).
 Every `missing[].code` is a key of CODES.
 """
 
@@ -25,7 +26,7 @@ from host.base.rigdata import PLATFORM
 from host.cal.calstore import CalStore
 from host.safety.ladder import FIRST_SCALE, Ladder, scale_ok, signature, stage_of
 from host.machine.machine import zeros_refusal
-from host.rules.zeros import DOUBT, INJECTED, REMEDIES
+from host.rules.zeros import DOUBT, INJECTED, REMEDIES, ZeroTrust, trust_of
 from host.machine.timing import BUILT, FILES, FIRMWARE
 from source.assetsfresh import delivery_check
 from host.base.linkvocab import Status
@@ -36,11 +37,11 @@ from hw.ball import BENCH
 CODES = {
     "kind": "the machine's kind is unknown (not emu or real)",
     "delivery": "delivery.json is missing or stale: no motion can be planned",
-    "zeros": "the zeros are doubted: Enable is refused until the doubt is lifted (host/rules/zeros.py REMEDIES: the why names the remedy)",
+    "zeros": "the zeros are doubted (host/rules/zeros.py REMEDIES: the why names the remedy)",
     "power": "the machine is not on",
     "pose": "the pose is unknown",
     "lease": "this page does not hold the lease",
-    "busy": "a move or a script is running",
+    "busy": "a script is running",
     "step": "a calibration step is not done",
     "camera": "no camera, or a stale, dead or slow one",
     "ball": "not this mode's ball",
@@ -179,6 +180,9 @@ class Snapshot:
     zeros_kind: str | None = (
         None  # the kind of that refusal (zeros.DOUBT | zeros.INJECTED): its remedy is the zeros blocker's hint
     )
+    turns_proven: bool = (
+        False  # doubted, but the whole turns are proven: a move home is let through (zeros.PROVEN_ACTIONS)
+    )
     sig: str = "none"  # the calibration signature the ladder's evidence must match (host/safety/ladder.py signature)
     ladder: Ladder | None = None
     delivery: str | None = (
@@ -225,26 +229,28 @@ def _rank(stage: str | None) -> int:
 
 
 def missing(snap: Snapshot, mode: str) -> list[Missing]:
-    """The codes this mode is refused for on this machine, in the order a page shows them (none: it may run). `delivery` refuses
-    every mode that moves, the S0 modes too: their plans are budgeted on it (host/rules/plan.py)."""
+    """The codes a motion of this mode is refused for on this machine, in the order a page shows them (none: it may start). `delivery` refuses
+    every mode that moves: their plans are budgeted on it (host/rules/plan.py)."""
     if snap.kind not in ("emu", "real"):
         return [_missing("kind")]
-    out: list[Missing] = [_missing("delivery", snap.delivery)] if snap.delivery is not None and mode != "idle" else []
-    if mode in RUNS:
-        return out
+    if mode == "idle":  # a hold: it moves nothing
+        return []
+    out: list[Missing] = [] if snap.delivery is None else [_missing("delivery", snap.delivery)]
     if (
         snap.unread is not None
     ):  # a read failed: nothing about this mode can be judged, and no default (power off) is blamed
         return [_missing("unreadable", snap.unread)]
-    out += _zeros_blocker(
-        snap
-    )  # before power: Enable is refused for the zeros whatever the power, so this is the blocker to name first
+    if not (mode == "move" and snap.turns_proven):
+        # before power: the remedy starts from any power, and an Enable alone still leaves the motion refused
+        out += _zeros_blocker(snap)
     if snap.power != "on":
         out.append(_missing("power", _power_why(snap)))
     if snap.lost:
         out.append(_missing("pose", snap.lost))
     if snap.busy:
         out.append(_missing("busy"))
+    if mode in RUNS:
+        return out
     out += [
         _missing("step", f"calibration step {st} is {snap.steps.get(st, 'todo')}", step=st)
         for st in STEP_NEEDS.get(mode, ())
@@ -261,7 +267,7 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
         out.append(_missing("ball", f"the ball is {snap.ball}: {mode} takes {' or '.join(BALLS[mode])}"))
     if mode in TILT_MODES and snap.tilt_cap is None:
         out.append(_missing("tilt_cap", snap.tilt_why or None))
-    if mode != "idle" and not snap.planner:
+    if not snap.planner:
         out.append(_missing("planner"))
     stage = stage_of(mode, camera_on)
     if stage is None:
@@ -347,6 +353,7 @@ def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
             s.machine.zeros_unverified, s.machine.zeros_injected
         ),  # (what Enable reads: one source for the refusal and this report)
         zeros_kind=zeros_kind_of(s.machine.zeros_unverified, s.machine.zeros_injected),
+        turns_proven=trust_of(s.machine) is ZeroTrust.WHOLE_TURNS,
         sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")),
     )
 
@@ -481,7 +488,7 @@ def report(live: LiveLike, revs: Revisions) -> Readiness:
 
 def require(snap: Snapshot, mode: str, msg: Mapping[str, object]) -> tuple[str | None, float | None]:
     """(stage, scale) a start of `mode` runs at on this machine. ValueError naming EVERY missing item, one line each (nothing
-    changed); a mode with no stage (idle, move, script) runs at (None, None). `msg.scale` (default: the allowance) is checked
+    changed); a mode with no stage (idle, stream, move, script) runs at (None, None). `msg.scale` (default: the allowance) is checked
     against the ladder's allowance (ValueError: the allowance, so the page can say it)."""
     view = _stage_view(snap, mode, missing(snap, mode))
     if not view["ok"]:
@@ -496,11 +503,3 @@ def require(snap: Snapshot, mode: str, msg: Mapping[str, object]) -> tuple[str |
         msg.get("scale", granted["allowed"]), granted["allowed"], f"mode {mode}", f" for {view['stage']} now"
     )
     return view["stage"], scale
-
-
-def refusal(doc: Readiness, mode: str) -> str | None:
-    """Why `mode` may not run now (its missing codes and words), or None."""
-    m = doc["modes"].get(mode)
-    if m is None or m["ok"]:
-        return None
-    return f"mode {mode}: not ready: " + "; ".join(f"{x['code']}: {x['why']}" for x in m["missing"])

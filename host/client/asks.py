@@ -21,7 +21,6 @@ COMPILE_WAIT_S = 250.0  # s a `routines compile` may go without a word from the 
 ESP_FLASH_S = 120.0  # s an `esp flash` may take (espota.flash: ~15 s to send, BOOT to answer; a resend costs STALL)
 
 
-DRIVES_ON = ("move", "stream", "script")  # modes whose verbs need the drives on, which hello.readiness does not say
 WAIT_STATES = (
     "on",
     "off",
@@ -342,16 +341,3 @@ def readiness_holder(out: Any, mode: str | None, holder: str | None, what: str |
         return {**view, "missing": missing} if "missing" in view else view
 
     return named(out) if mode else {**out, "modes": {m: named(v) for m, v in out.get("modes", {}).items()}}
-
-
-def readiness_power(out: Any, mode: str | None, power: str, nxt: list) -> Any:
-    """`readiness`'s answer (every mode's, or `mode`'s) with the drives in it: the hub lists move, stream and script as ok at any power (a page gates
-    those buttons on the power itself), so off `on` they are not ok here and say why."""
-    if power == "on" or not isinstance(out, dict):
-        return out
-    off = {"code": "power", "why": f"the machine is {power}" + (f": `{nxt[0]}` first" if nxt else "")}
-
-    def gated(name: str, view: dict) -> dict:
-        return {**view, "ok": False, "missing": [off, *view.get("missing", [])]} if name in DRIVES_ON else view
-
-    return gated(mode, out) if mode else {**out, "modes": {m: gated(m, v) for m, v in out.get("modes", {}).items()}}

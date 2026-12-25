@@ -97,7 +97,7 @@ _ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         args=args(f"mode?:{MODE_ENUM}@"),
         cli="readiness [MODE]",
-        summary="which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why); `ok` true: every check passed (of the drives' power, zeros, pose, nothing else running, calibration steps, camera, ball, tilt cap, planner and the deploy's stage, those that mode needs). move, stream and script need the drives `on`: while they are not, the command-line client lists them not ok with code `power` (hello.readiness does not)",
+        summary="which modes may run now, and why not (also hello.readiness): per mode `ok` and `missing` (code + why); `ok` true: none of these refuses it now. Every mode that moves needs the zeros trusted (a move home: the whole turns proven), the drives `on`, the pose known and no script running; balance also its calibration steps, camera, ball, tilt cap, planner and the deploy's stage. Not judged here, each refuses in its own words: the lease, a move under way, an Enable hold, a late host",
     ),
     Verb(
         "sense",
