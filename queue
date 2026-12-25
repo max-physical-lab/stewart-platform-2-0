@@ -479,3 +479,5 @@ ss5o06 cmd ss-mut ss-o5-06 sh mutx/runold.sh mutx/old10 S05 S07 S08 S09
 t7f4-lint cmd tests7 t7f4-lint npm run lint
 t7f4-ballfilter cmd tests7 t7f4-ballfilter sh tools/test-one.sh tests/test_ballfilter.py
 t7f4-jobdesk cmd tests7 t7f4-jobdesk sh tools/test-one.sh tests/test_jobdesk_rules.py
+rc-2031red cmd records-red2031 rc-2031red sh tools/test-one.sh tests/test_recalibrate.py
+rc-2031 cmd records rc-2031 sh tools/test-one.sh tests/test_recalibrate.py
