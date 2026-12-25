@@ -481,3 +481,11 @@ hv3zs3 cmd heavy-side hv3zs3 sed -i '/^    h = est\[.heavy.\]/a\    return est["
 hv3zs5 cmd heavy-side hv3zs5 sed -i '/^    h = est\[.heavy.\]/a\    return est["bias"] - (1 - faded) * (est["pull"] - est["level"])' control/balancer.py && grep 'return est.*1 - faded' control/balancer.py && uv run python -m evals.simgap sim F5 --truth tennis --learned --draws 0-9 -j 4 > $OUT/r.jsonl
 hv3zero cmd heavy-side hv3zero sed -i 's/heavy: float = 90.0/heavy: float = 0.0/' control/estimator.py && grep 'heavy: float' control/estimator.py && uv run python -m evals.simgap sim F1 --truth tennis --learned --draws 0-9 -j 4 > $OUT/r.jsonl
 unr2130r1 cmd stale-unread unr2130-red1 git rev-parse HEAD && sh tools/test-one.sh tests/test_emu_stall.py -k off_drives -s
+hv3aoff6 cmd main hv3aoff6 sed -i '/^        xy = self.cam.backproject(f.px, R, x, radius)/i\        if abs(radius - 20.0) < 2.0: radius = 21.0' host/session/modes.py && grep 'radius = 21.0' host/session/modes.py && uv run python -m evals.balltests F5 F6 --seeds 0-4 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
+hv3aoff7 cmd main hv3aoff7 sed -i '/^        xy = self.cam.backproject(f.px, R, x, radius)/i\        if abs(radius - 20.0) < 2.0: radius = 21.0' host/session/modes.py && grep 'radius = 21.0' host/session/modes.py && uv run python -m evals.balltests F5 F6 --seeds 5-9 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
+hv3app0 cmd main hv3app0 uv run python -m evals.balltests G2 G4 --seeds 0-4 --truth pingpong -j 4 > $OUT/r.jsonl
+hv3app1 cmd main hv3app1 uv run python -m evals.balltests G2 G4 --seeds 5-9 --truth pingpong -j 4 > $OUT/r.jsonl
+hv3app2 cmd main hv3app2 uv run python -m evals.balltests H3 H6 --seeds 0-4 --truth pingpong -j 4 > $OUT/r.jsonl
+hv3app3 cmd main hv3app3 uv run python -m evals.balltests H3 H6 --seeds 5-9 --truth pingpong -j 4 > $OUT/r.jsonl
+hv3app4 cmd main hv3app4 uv run python -m evals.balltests F2 F4 --seeds 0-4 --truth pingpong -j 4 > $OUT/r.jsonl
+hv3app5 cmd main hv3app5 uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth pingpong -j 4 > $OUT/r.jsonl
