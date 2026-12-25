@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.calrun import caltrim, calwrites, rezero
+from host.calrun import calwrites, rezero
 from host.calrun.slipguard import SlipGuard
 from host.cal.calstore import CalStore
 from host.camera import visionzero
@@ -133,7 +133,6 @@ def emu(tmp_path, monkeypatch):
         s.calib = replace(s.calib, rev=doc["rev"])
         yield s
     finally:
-        caltrim.flush()
         s.close()
 
 
@@ -199,10 +198,6 @@ def test_vision_apply_writes_every_leg_from_the_camera_and_records_each_residual
     ), out
 
 
-def platform_trim(s, live):
-    return caltrim.trim(live, 2, 0.5, epoch=None)
-
-
 def rezero_direct(s, live):
     before = s.machine.status().q + s.calib.zero_error
     return rezero.rezero(s, before, [1])
@@ -211,7 +206,6 @@ def rezero_direct(s, live):
 PLATFORM_WRITERS = {
     "core_rezero": core_rezero,
     "vision_apply": vision_apply,
-    "platform_trim": platform_trim,
     "rezero_direct": rezero_direct,
 }
 
@@ -283,10 +277,6 @@ def test_rezero_seed_of_the_reference_holds_r_for_o1_only(emu):
     )
 
 
-TRIM_DEG = 0.5  # a trim on leg 0, the leg the re-zero makes read its truth
-PHASES = ("before", "stage", "publish")
-
-
 def _cal_path() -> Path:
     return Path(os.environ["SP2_CALIBRATION"])
 
@@ -304,49 +294,6 @@ def _hook(monkeypatch, name: str, action) -> None:
         return out
 
     monkeypatch.setattr(rezero, name, wrapped)
-
-
-def _phase(monkeypatch, phase: str, action) -> None:
-    if phase == "stage":
-        _hook(monkeypatch, "still", action)  # the first still of the staged phase
-    elif phase == "publish":
-        _hook(monkeypatch, "read_after", action)  # after the machine's ORIGIN, before the commit and the publish
-
-
-@pytest.mark.parametrize("phase", PHASES)
-def test_follow_trim_during_camera_rezero_is_kept(emu, monkeypatch, phase):
-    s = emu
-    live = make_live(s)
-    monkeypatch.setattr(
-        caltrim, "post_job", lambda job: None
-    )  # the trim stays unsaved (its save is the background thread's): an input the stage cannot see
-    trims = []
-
-    def trim() -> None:
-        trims.append(caltrim.trim(live, 0, TRIM_DEG))
-
-    if phase == "before":
-        trim()  # landed before the stage
-    else:
-        _phase(monkeypatch, phase, trim)
-    rev = s.calib.rev
-    out = calwrites.zero_from_truth(
-        s,
-        [0],
-        np.degrees(s.machine.status().q + s.calib.zero_error).tolist(),
-        rev,
-        10.0,
-        None,
-        stops=live.stops,
-        epoch=live.stops.epoch,
-        camera=True,
-        keep_fraction=False,
-    )
-    assert trims, f"the trim did not land in phase {phase}"
-    expected = out["zero"][0] - math.radians(
-        TRIM_DEG
-    )  # the zero the re-zero made, with the operator's increment on top (a trim is -deg on the zero)
-    assert s.host.cal[0] == pytest.approx(expected, abs=1e-9), f"phase {phase}: the trim was lost or overwritten"
 
 
 def test_stop_in_the_staged_phase_discards_before_any_write(emu, monkeypatch):

@@ -205,12 +205,11 @@ def test_every_zero_changing_write_in_host_ends_the_state_first():
         ("host/calrun/rezero.py", "_publish"),
         ("host/calrun/rezero.py", "_restore_memory"),
         ("host/calrun/calwrites.py", "write"),  # restore publishes the restored zero-doubt flags
-        ("host/calrun/caltrim.py", "write"),
         ("host/calrun/reconcile.py", "reconcile"),
         ("host/served/realsession.py", "calib"),
     }
     assert known <= sites
-    assert len(sites) >= 11
+    assert len(sites) >= 10
 
 
 def test_the_scan_flags_an_annotated_doubt_write_and_passes_the_lifts():

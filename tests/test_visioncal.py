@@ -397,20 +397,15 @@ def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch
     assert out["ok"] is False and "nothing was written" in out["msg"] and zeros == []
 
 
-def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_only_the_trip(
-    tmp_path, store, monkeypatch
-):
+def test_live_off_still_guards_a_slipped_leg_holds_and_logs_only_the_trip(tmp_path, store, monkeypatch):
     """#374 review: the page's Live off must not turn the slip guard off (B3), nor may the always-on stream fill the log (B4: 430 B a row,
-    10.6 rows/s); a trip turns Follow off, which would trim the loose crank back (B2)."""
+    10.6 rows/s)."""
     live, held = _tripping(monkeypatch, store)
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
-    vc.follow.on = True
     vc.start()
     try:
-        until(lambda: held and not vc.follow.on)  # (the stream thread holds, then turns Follow off: waited for both)
-        assert (
-            "legs [2]" in held[0] and "legs [2] slipped" in live.session.machine.zeros_unverified and not vc.follow.on
-        )  # (held first, #1120)
+        until(lambda: (tmp_path / visioncal.LOG).exists())  # (the stream thread holds, then logs the trip's row)
+        assert "legs [2]" in held[0] and "legs [2] slipped" in live.session.machine.zeros_unverified
         assert len(vc.rows) == 0 and vc.snapshot()["slip"]["legs"] == [2]
         time.sleep(0.1)
         logged = [json.loads(x) for x in (tmp_path / visioncal.LOG).read_text().splitlines()]

@@ -1,4 +1,4 @@
-"""Round 10 B6: a Stop is never lost. Whatever raises after the Stop is admitted (its freeze and Follow close, the inbox, the queue's
+"""Round 10 B6: a Stop is never lost. Whatever raises after the Stop is admitted (the rest of its admission, the inbox, the queue's
 thread, the machine's stop), the Stop still reaches the machine (its run), its token is given back, and the page is told (an error or
 refusal frame). A Stop that disappears would leave a moving machine with the drives refused for ever (a pending token)."""
 
@@ -34,8 +34,18 @@ def _served(monkeypatch, emit=None, body=None, stop=None):
     )
     live.inbox = SimpleNamespace(put=lambda page, msg: [], empty=lambda: True)
     live.session = session_stub(host=SimpleNamespace(trim_frozen=False), machine=None)
-    live.vision = SimpleNamespace(set_follow=lambda on, *a: None)
     return live, frames, sent
+
+
+def _admission_raises(live) -> None:
+    """The Stop's admission raises after it has bumped the count and taken the Stop's token."""
+    admit = live.stops.admit
+
+    def boom(*a):
+        admit(*a)
+        raise OSError("the admission broke")
+
+    live.stops.admit = boom
 
 
 def _told(frames: list[dict]) -> bool:
@@ -55,13 +65,9 @@ def _assert_never_lost(live, frames, sent, told: bool = True):
     assert _told(frames) is told, "the page was told (or not) about its Stop's failure"
 
 
-def test_a_stop_whose_freeze_raises_still_stops_and_is_reported(monkeypatch):
+def test_a_stop_whose_admission_raises_still_stops_and_is_reported(monkeypatch):
     live, frames, sent = _served(monkeypatch)
-
-    def boom(on, *a):
-        raise OSError("vision closed")
-
-    live.vision = SimpleNamespace(set_follow=boom)
+    _admission_raises(live)
     assert live.command(STOP, page=1) is True
     _settle(live)
     _assert_never_lost(live, frames, sent)
@@ -183,10 +189,7 @@ def test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_tok
 
     live, _frames, sent = _served(monkeypatch, emit=broken_emit)
 
-    def boom(on, *a):
-        raise OSError("vision closed")
-
-    live.vision = SimpleNamespace(set_follow=boom)  # the admission raises: the fallback answers and submits
+    _admission_raises(live)  # the fallback answers and submits
     assert live.command(STOP, page=1) is True, "the fallback's raising answer escaped the command"
     _settle(live)
     assert sent == [STOP], "the Stop never reached the machine"
@@ -199,10 +202,7 @@ def test_a_stop_fallback_submits_the_stop_before_it_answers_the_page(monkeypatch
     order: list[str] = []
     live, _frames, sent = _served(monkeypatch, emit=lambda msg: order.append("answer"))
 
-    def boom(on, *a):
-        raise OSError("vision closed")
-
-    live.vision = SimpleNamespace(set_follow=boom)  # the admission raises: the fallback answers and submits
+    _admission_raises(live)  # the fallback answers and submits
     real_submit = live.stops.submit_stop
 
     def submit(kind, page, msg):
