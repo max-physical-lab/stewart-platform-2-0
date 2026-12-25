@@ -727,6 +727,7 @@ rbk-t1 cmd cloud/rollback rbk-t1 sh rb/run.sh "$OUT" B:midway:4 B:intent:2 B:mid
 rbk-t2 cmd cloud/rollback rbk-t2 sh rb/run.sh "$OUT" B:midway:8 B:intent:6 B:end1:6
 rbk-t3 cmd cloud/rollback rbk-t3 sh rb/run.sh "$OUT" B:midway:10 A:midway:6 B:end1:8
 rbk-t4 cmd cloud/rollback rbk-t4 sh rb/run.sh "$OUT" A:midway:8 B:midway:12 B:intent:8
+rbk-v1 cmd cloud/rollback rbk-v1 env RB_C=e99f4ccc9 RB_LIMIT=230 sh rb/run.sh "$OUT" C:midway:2 C:midway:4 C:end1:2 C:intent:2
 cvprobe1 cmd cloud/client-versions cvprobe1 sh cv/probe.sh
 cvcli1 cmd cloud/client-versions cvcli1 sh cv/cells.sh new:new old:new plan:new new:plan
 cvcli2 cmd cloud/client-versions cvcli2 sh cv/cells.sh old:old plan:plan old:plan plan:old
