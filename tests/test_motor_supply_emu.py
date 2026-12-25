@@ -14,6 +14,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from host.base.fwcfg import const
 from host.emu import world as emu_world
 from host.emu.cmachine import CMachine
 from host.emu.drivelink import Supply
@@ -144,7 +145,7 @@ def test_the_origins_of_a_power_up_stand_and_the_machine_enables(machine):
     assert st.state == "off" and st.fault is None and m.qok == 0b111111  # no drive's count moved under its origin
     assert np.abs(np.array(st.q) - m.truth()).max() < np.radians(0.2)
     m.power("enable")
-    _run(m, 1.0)
+    _run(m, const("PROVE_T") + 1.0)  # (the check stroke of the Enable: #341)
     assert m.status().state == "on"
 
 
