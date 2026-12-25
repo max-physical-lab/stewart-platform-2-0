@@ -15,8 +15,8 @@ Faults for tests: SIGUSR1 toggles MUTE (the uplink goes silent, the downlink sti
 G474 whose USB RX hung; its USB_FAULT then fires); and, as lines on stdin (host/emu/process.py: the host's side of this process; its EOF stops the emulator), the drives' (host/emu/drivelink.py):
 `fault <leg> mute|frozen_f5|trip|lose_enable [off]`, `fault <leg> one_phase <n>` (its next n enables leave it one phase only), `ec <bus> <tec> <rec>` (the bus's error counters, as its ECR would read), and `reboot <cause>` (the firmware powers up again, the drives as they were).
 The world (mujoco plant): `ball <act> [json]` (the hand; needs `--camera-fd N`, whose camera looks at the plant and writes its
-frames to fd N: host/emu/camwire.py, read by host/emu/emucam.py) and `disturb <json>` (host/emu/worldwire.py) are each answered by one
-line on stdout (EMU_BALL, EMU_DISTURB), and every 1/30 plant s an EMU_WORLD line reports what only a simulation knows.
+frames to fd N: host/emu/camwire.py, read by host/emu/emucam.py) and `disturb <json>` (host/emu/worldwire.py). Each line is answered, once
+it is done, by one on stdout (EMU_ANSWER), and every 1/30 plant s an EMU_WORLD line reports what only a simulation knows.
 
 What it does not model: the USB bus (no latency, jitter or loss beyond the pty's; host/link/usb.py has those for the simulated link),
 bus-off and error frames (the buses are hw/can.py's); the ESP32-C3 only as host/emu/espwire.py has it (mujoco plant: its plate IMU, gravity and rate); a wiring other than the identity one only by the drive IDs on the legs (`--addr`: the frames of the IDs a swap names reach the other leg's drive; the CONFIG the host gets stays the identity's).
@@ -191,7 +191,8 @@ class Emulator:
         esp[0].spin[2] = math.radians(deg_s)
 
     def _apply(self, line: str) -> None:
-        a = line.split()
+        """One line done, then its one answer on stdout (EmuProcess.ask waits for it): what it made, or why not."""
+        a, reply = line.split(), {}
         if a[0] == "fault":
             self._fault(a)
         elif a[0] == "ec":  # a bus's error counters (the mock of the G474's ECR): ec <bus> <tec> <rec>
@@ -200,9 +201,7 @@ class Emulator:
             self._spin(float(a[1]))
         elif a[0] == "reboot":
             self.board.reboot(int(a[1]))
-        elif (
-            a[0] == "ball"
-        ):  # one EMU_BALL line answers it on stdout (EmuProcess.ball waits for it): what it let go, or why not
+        elif a[0] == "ball":
             act, msg = parse_ball(line)
             try:
                 if self.cam is None:
@@ -210,19 +209,18 @@ class Emulator:
                 reply = {"info": self.cam.ball(act, msg)}
             except ValueError as e:  # (a flick with no ball, a throw that is not physical: said, the emulator goes on)
                 reply = {"refused": f"{act}: {e}"}
-            print("EMU_BALL " + json.dumps(reply), flush=True)
-        elif a[0] == "disturb":  # one EMU_DISTURB line answers it (host/emu/worldwire.py)
+        elif a[0] == "disturb":
             msg = json.loads(line.split(maxsplit=1)[1])
             reply = (
                 {"refused": "the crude plant has no world to disturb (--plant mujoco)"}
                 if self.world is None
                 else self.world.command(msg)
             )
-            print("EMU_DISTURB " + json.dumps(reply), flush=True)
         else:
             raise ValueError(
                 f"emulator command {line!r}: fault <leg> <kind> [off] | fault <leg> turn <k> | fault <leg> relabel <k> | spin <deg/s> | ec <bus> <tec> <rec> | reboot <cause> | ball <act> [json] (--camera-fd) | disturb <json>"
             )
+        print("EMU_ANSWER " + json.dumps(reply), flush=True)
 
     def _plant_now(self) -> float:
         """The plant s the segment's line is at (where the world should be). Uncapped on purpose: a world that the cap holds back still paces

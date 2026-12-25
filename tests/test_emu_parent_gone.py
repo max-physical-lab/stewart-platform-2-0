@@ -1,11 +1,14 @@
 """An emulator launched by host/emu/process.py ends when its parent goes: the parent holds the write end of the child's stdin, so the
 child's stdin reaching EOF means the parent is gone (host/emu/emulator.py main). Without it an orphaned emulator ran for 2 h on 12-01.
-The other way round, the parent of a dead emulator keeps its device's name from the next one."""
+The other way round, the parent of a dead emulator keeps its device's name from the next one. And what the parent asks on that stdin is done
+when the ask returns."""
 
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
+import threading
 
 import pytest
 
@@ -23,6 +26,22 @@ def test_emulator_exits_when_its_parent_closes_stdin() -> None:
         except subprocess.TimeoutExpired:
             raise AssertionError("the emulator kept running after its stdin reached EOF") from None
         assert rc is not None
+    finally:
+        ep.close()
+
+
+def test_a_fault_is_in_place_when_its_command_returns() -> None:
+    """Its line and the board's commands are two ways in: an Enable sent next came up before the `one_phase` it was to meet."""
+    ep = launch(ball="golf")
+    try:
+        ep.proc.send_signal(signal.SIGSTOP)
+        asked = threading.Thread(target=ep.command, args=("fault 4 one_phase 1",), daemon=True)
+        asked.start()
+        asked.join(0.3)
+        waited = asked.is_alive()
+        ep.proc.send_signal(signal.SIGCONT)
+        asked.join(30)
+        assert waited and not asked.is_alive()
     finally:
         ep.close()
 

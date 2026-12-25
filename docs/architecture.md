@@ -451,7 +451,7 @@ host 回應
 | `deploy.log`（JSONL，每步一行）：`deploy/deploy-felix.sh` 的 `log()`、`deploy/harvest-assets.sh` | `~/sp2-state/deploy.log` | `tests/test_deploy_scripts.py`（`test_harvest_clones_and_logs` 等）；人 |
 | `backup.log`（JSONL，每次執行的步驟）：`deploy/backup.sh` 的 `note()` | `~/sp2-state/backup.log` | 程式無讀者（grep）；人。backup 的 stdout／stderr 另經 launchd（`deploy/launchd/com.stewart2.backup.plist.in` 的 `StandardOutPath`） |
 | 服務的 `.out`／`.err`：real、sim、backup（launchd）、camd（`deploy/camd.command`） | `~/sp2-state/logs/` 與 `~/tmp/sp2/` | 人 |
-| 子行程 stdout 協定（不是 log）：`EMU_WORLD`、`EMU_BALL`、`EMU_DISTURB`（`host/emu/process.py` `EmuProcess._read`） | 父行程記憶體（`world`、`replies`） | `EmuProcess.ask` |
+| 子行程 stdout 協定（不是 log）：`EMU_WORLD`、`EMU_ANSWER`（`host/emu/process.py` `EmuProcess._read`） | 父行程記憶體（`world`、`replies`） | `EmuProcess.ask` |
 
 ## 生成物與測試
 

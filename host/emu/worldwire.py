@@ -2,7 +2,7 @@
 the emulator's plant (the inner plant.plant.Plant: needs --plant mujoco).
 
 `disturb <json>` lines on stdin (host/emu/emuworld.py: the page's sim.disturb and stream as they are, with `band`, Balance's
-settle band while it runs) are answered by one EMU_DISTURB line (the event's id, or why not). The responses are sampled on the
+settle band while it runs) are answered with the event's id, or why not. The responses are sampled on the
 plant's clock (Disturber.tick, each SAMPLE s while one is open) against the pose the drives are told: forward kinematics of the
 crank angles the firmware's TARGETs were admitted at, less the encoders' zero error, the firmware's fault beside it. Every
 FRAME s of plant time an EMU_WORLD line carries what only a simulation knows: the ball, the drives' peak load since the last, the
