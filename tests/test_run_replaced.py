@@ -9,11 +9,13 @@ from typing import Any
 
 import pytest
 
+from host.rtclient.conn import RtRpcRefused
 from host.safety import certify
 from host.served import realcmd, realhold, realmodes, realrecord, realsessionrec, runfiles
 from host.served.realmodes import Plan, Request
 from host.served.realmove import Go
 from host.session.host import Hold
+from tests.machinestub import Answer
 from tests.test_real_stop_epoch import balance_fakes, make_live, plan_stub
 
 TRIAL = "a balance trial took its place"
@@ -175,6 +177,22 @@ def test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on(se
     assert served.tapped() is None
     served.trial("three")
     assert served.tapped() == "three"
+
+
+@pytest.mark.parametrize("asked", ["load_trajectory", "start_trajectory"])
+def test_a_start_that_fails_ends_nothing_of_what_took_the_machine_meanwhile(served, asked):
+    """Two starts at once: the park's path, or its start, is refused because a trial has come in its place."""
+
+    class Beaten(Answer):
+        def wait(self) -> str:
+            served.trial("one")
+            raise RtRpcRefused("another trajectory came in its place")
+
+    served.live.session.runner.machine.client.answers[asked] = [Beaten()]
+    with pytest.raises(ValueError, match="came in its place"):
+        served.live.drive(1, Go(plan_stub(60.0), park=True))
+    assert not served.ends and served.tapped() == "one" and served.live.trials.trial.record == "one"
+    assert not isinstance(served.live.session.host.mode, Hold)
 
 
 def test_a_refused_start_ends_nothing(served):

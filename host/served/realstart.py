@@ -4,7 +4,8 @@
 2. Without the lock: the daemon is made ready for the mode (host/served/orders.py `ready`), for as long as that takes. A Stop comes in as at any hold.
 3. Under the lock: the checks again, what goes in with the mode (its recording, its trial), and the daemon is told to start.
 4. Without it: the daemon's answer.
-A start that is refused or fails from 2 on leaves a hold: what went in is out again (`_failed`), and whoever asked is told why."""
+A start that is refused or fails from 2 on leaves the machine held, what had gone in out again, and whoever asked is told why. Two starts can be under way at
+once (a page's and the idle park's): one that fails ends nothing of the other."""
 
 from __future__ import annotations
 
@@ -69,27 +70,34 @@ def start(
         with s.runner.lock:
             check()
             realhold.make_way(live, s, f"a {what} took its place", given)
-        try:
-            ready = orders.ready(mode)
-            with s.runner.lock:
-                check()
+        ready = orders.ready(mode)
+        with s.runner.lock:
+            check()
+            try:
                 sent = orders.install(ready, go_in)
-                live.started_by, live.started_hold = page, ready.board_hold
-                if isinstance(mode, realmove.Go):
-                    live.jobs.placed(mode, s)
+            except Exception as e:
+                realhold.make_way(live, s, _failed(e), given)
+                raise
+            live.started_by, live.started_hold = page, ready.board_hold
+            if isinstance(mode, realmove.Go):
+                live.jobs.placed(mode, s)
+        try:
             orders.started(mode, sent)
         except Exception as e:
-            _failed(live, s, mode, str(e), given)
+            with s.runner.lock:
+                if s.host.mode is mode:
+                    _not_taken(s, mode, str(e))
+                    realhold.make_way(live, s, _failed(e), given)
             raise
 
 
-def _failed(live, s, mode, why: str, given: list) -> None:
-    """The start of `mode` failed for `why`: the machine holds, and what had gone in with it ends as at any hold. A camera recovery whose start was sent has
-    used up its proof: whether the daemon played it is not known."""
-    with s.runner.lock:
-        if s.host.mode is mode:
-            if isinstance(mode, realmove.Go):
-                mode.dropped = why
-            if zeros.recovering(mode):
-                zeros.end_turns_proven(s.machine)
-        realhold.make_way(live, s, f"its start failed: {why}", given)
+def _failed(e: Exception) -> str:
+    return f"its start failed: {e}"
+
+
+def _not_taken(s, mode, why: str) -> None:
+    """The daemon did not take the start of `mode`, which is the host's. A camera recovery has used up its proof: whether the daemon played it is not known."""
+    if isinstance(mode, realmove.Go):
+        mode.dropped = why
+    if zeros.recovering(mode):
+        zeros.end_turns_proven(s.machine)

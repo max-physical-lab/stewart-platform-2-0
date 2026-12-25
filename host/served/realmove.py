@@ -200,7 +200,7 @@ def start(live, page, msg: dict, park: bool = False) -> None:
 
 def _install(live, page, go: Go, job: str, since, work: certify.Work, **gate) -> None:
     """`go` started (RealLive.drive). A start that raises has left nothing driving, and its job has ended: `not_sent`, or as its hold ended it when the daemon
-    did not play what it was sent (host/served/realstart.py `_failed`). JobRefused: the refusal's words and code, as a command's refusal says them
+    did not play what it was sent (host/served/realstart.py `_not_taken`). JobRefused: the refusal's words and code, as a command's refusal says them
     (host/served/reallive.py run_command)."""
     try:
         live.drive(page, go, None, since, work, **gate)
