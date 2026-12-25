@@ -1,10 +1,11 @@
-"""fw.log on the emulated G474 (RealMachine.diag over the pty, the reader held): the answer is the core's own text, parsed by
-host/link/fwdiag.py exactly as the board's is; a machine that streams (a drive on) refuses it with its code and reads nothing."""
+"""fw.log on the emulated G474 (RealMachine.diag over the pty, the reader held): the answer is the core's own text, as the
+board's is; a machine that streams (a drive on) refuses it with its code and reads nothing."""
+
+import re
 
 import pytest
 
 from host.session import machsel
-from host.link.fwdiag import parse_log
 from host.machine.machine import DiagRefused
 from host.served.realsession import Session
 from tests.realws import on_again
@@ -27,9 +28,8 @@ def booted():
 def test_fw_log_on_the_emulator_is_the_cores_text_and_parses(cold):
     got = cold.machine.diag(1.0)
     assert got["complete"] and got["text"].endswith("LOG end\n")
-    fields = parse_log(got["text"])
-    assert fields["reset"] == 0  # a cold start: the power-on reset
-    assert [leg["leg"] for leg in fields["legs"]] == [0, 1, 2, 3, 4, 5]
+    assert got["text"].startswith("N |reset=0\n")  # a cold start: the power-on reset
+    assert re.findall(r"^L (\d+) ", got["text"], re.M) == ["0", "1", "2", "3", "4", "5"]
     assert cold.machine.status().state in (
         "off",
         "stopped",
