@@ -1,0 +1,2 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+G1 seed 0: 240 steps in 12.75 s (18.8 steps/s, 0.94 s of sim per s; reset took 14.21 s)
