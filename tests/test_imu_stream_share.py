@@ -1,6 +1,6 @@
 """The plate IMU's stream has many readers and one owner (#1065). A recording keeps the 200 Hz stream open for the whole powered time (#1004); the tilt
-watch, the slip guard's IMU veto, the whole-turn judge and the slip flow read a window of it. They listen to a stream that is running and change
-nothing about it (no `imu N`, no `imu 0`, no ranges); with none running they take the share's hold and give it back after, never a rate of their own.
+watch reads a window of it. It listens to a stream that is running and changes
+nothing about it (no `imu N`, no `imu 0`, no ranges); with none running it takes the share's hold and gives it back after, never a rate of its own.
 
 The ESP here is a real `espaux.Heard` on a link whose stream flows while link time passes: `espaux.streaming`, the gate and the listener are the
 production ones (the earlier tests stubbed `streaming`, which is how a stream that never closed went unseen)."""
@@ -16,7 +16,7 @@ import pytest
 
 from host.base.refused import Refused
 from host.cal import imucal
-from host.calrun import imuturn, imuwindow, restwindow, slipsolve, tiltwatch
+from host.calrun import imuwindow, restwindow, tiltwatch
 from host.machine import espaux
 from host.sense import imumount as IM
 from hwc.serve.lease import Lease
@@ -67,8 +67,7 @@ def world(monkeypatch, rig, esp, q_reported, *, mode="idle", fault="", powered=F
     held: list[str] = []
     live = live_stub(session=session, hold=held.append)
     stored = SimpleNamespace(read=lambda: {}, history=lambda: [])
-    for mod in (tiltwatch, restwindow):
-        monkeypatch.setattr(mod, "store", lambda s: stored)
+    monkeypatch.setattr(tiltwatch, "store", lambda s: stored)
     monkeypatch.setattr(imucal, "of", lambda doc: cal)
     monkeypatch.setattr(imucal, "stale", lambda history: False)
     owed: list[str] = []
@@ -165,7 +164,6 @@ def test_the_tail_of_a_stream_that_just_ended_is_not_listened_to_nor_asked_over(
     assert espaux.streaming(session.machine) and not espaux.flowing(session.machine)
     w = tiltwatch.TiltWatch(live, tmp_path)
     assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "stream" and esp.sent == []
-    assert restwindow.gravity_window(session, status) == "stream" and esp.sent == []
     esp.run_for(espaux.STREAM_LIVE_S)
     assert w.sample() == "ok" and esp.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"]
 
@@ -196,42 +194,6 @@ def test_a_stream_that_ends_inside_the_window_gives_no_verdict(monkeypatch, rig,
     assert owed == [] and held == []
 
 
-@pytest.mark.parametrize("mode", ["idle", "run", "move"])
-def test_the_gravity_window_is_had_in_any_mode_with_the_stream_open_as_it_was_before_the_recording(
-    monkeypatch, rig, mode
-):
-    """The whole-turn judge and the slip flow take a window wherever the plate is still; with a recording running they must still get it (no regression
-    from before #1004 in any mode), and a plate that fits its reads reads level while one a crank off does not."""
-    q = np.zeros(6)
-    esp = Esp(counts_at(rig, q))
-    esp.run_for(0.5)
-    _, session, status, *_ = world(monkeypatch, rig, esp, q, mode=mode)
-    fits = restwindow.rest_tilt(session)
-    status.q = q + np.array([0, 0, np.radians(15.0), 0, 0, 0])
-    off = restwindow.rest_tilt(session)
-    assert fits is not None and off is not None and fits < 0.1 < slipsolve.CLEAN_DEG < off, (fits, off)
-    got = restwindow.gravity_window(session, status)
-    assert (
-        isinstance(got, tuple) and esp.sent == [] and esp.stream
-    )  # (a reader only: the recording's stream is untouched)
-
-
-def test_the_rest_reader_does_not_stop_a_stream_a_recording_owns(monkeypatch, rig):
-    """imuturn.rest ended with `imu 0`, which would end a recording's stream: it listens now."""
-    q = np.zeros(6)
-    esp = Esp(counts_at(rig, q))
-    esp.run_for(0.5)
-    live, session, *_ = world(monkeypatch, rig, esp, q)
-    r = imuturn.rest(session.machine, rig[1])
-    assert np.isclose(np.linalg.norm(r.f), 1.0) and esp.sent == [] and esp.stream
-    esp2 = Esp(counts_at(rig, q), stream=False)
-    sends_to(monkeypatch, esp2)
-    imuturn.rest(SimpleNamespace(esp=esp2.esp, link=esp2), rig[1])
-    assert (
-        esp2.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"] and not esp2.stream
-    )  # (no stream running: asked for, stopped after)
-
-
 def test_a_stream_a_recording_holds_is_never_taken_over_when_its_samples_stall(monkeypatch, rig, tmp_path):
     """Review of #1065: ownership was read from the heartbeat. A recording that holds the stream (its `Share`) and whose samples stall past STREAM_LIVE_S
     (a link hiccup, the ESP busy) read as no stream: the reader sent `imu cfg`, `imu 100` over the recording's 200 Hz and `imu 0` after, ending the
@@ -249,7 +211,6 @@ def test_a_stream_a_recording_holds_is_never_taken_over_when_its_samples_stall(m
     assert restwindow.due(live, status) == "stream"
     w = tiltwatch.TiltWatch(live, tmp_path)
     assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "stream"
-    assert restwindow.gravity_window(session, status) == "stream"
     with pytest.raises(Refused, match="holds the stream"):
         imuwindow.read_texts(session.machine)
     assert esp.sent == []  # (nothing: not the ranges, not a rate, not a stop)

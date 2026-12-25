@@ -1,4 +1,4 @@
-"""host/cal/imucal.py (#418): the plate IMU's stored calibration, its one writer, and the rest reader taking the IMU through it."""
+"""host/cal/imucal.py (#418): the plate IMU's stored calibration, and its one writer."""
 
 import numpy as np
 import pytest
@@ -6,8 +6,6 @@ from scipy.spatial.transform import Rotation
 
 from host.cal import imucal
 from host.cal.calstore import CalStore
-from host.calrun import imuturn
-from host.calrun.imuwindow import MIN_SAMPLES
 from host.sense import imumount as IM
 from kin.crank import CrankIK
 from tests.built import fresh_rig
@@ -74,17 +72,8 @@ def test_one_writer(tmp_path):
         store.update("host:trim", "x", lambda d: d["imu"].update({"source": "other"}))
 
 
-def test_mean_gravity_removes_bias_and_gain(setup):
-    _, _, cal, _, raw = setup
-    counts = np.round(raw * 8192).astype(int)  # ±4 g: 8192 counts a g
-    line = f"imu {counts[0]} {counts[1]} {counts[2]} 0 0 0 0 1234567"
-    g = imuturn.mean_gravity([line] * MIN_SAMPLES, cal)
-    want = cal.specific_force(counts / 8192)
-    assert np.allclose(g, want / np.linalg.norm(want))
-
-
 def test_the_attitude_closes_at_the_park_pose_where_newton_from_pose_0_does_not(setup):
-    """The IMU checks' route from the reads to an attitude (slipsolve.tilt_rms: the rest tilt, the slip guard) at the park pose (z 135): Newton
+    """The route from the reads to an attitude at the park pose (z 135): Newton
     from pose 0 alone does not converge there, so every check read `unclosed` while the machine sat parked (REAL, 12-14)."""
     from host.base.rigdata import PARK_POSE
 

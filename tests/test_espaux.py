@@ -101,14 +101,16 @@ def test_the_emulated_esp_answers_through_the_whole_path(emu):
 
 def test_the_sim_plate_imu_gravity_matches_the_reads_as_the_bench_does(emu):
     """The IMU's gravity (the emulated plate's) fits the vertical of the FK of the reads: the same residue the tilt watch judges."""
-    from host.calrun import imuturn
+    from host.calrun import imuwindow
     from host.cal import imucal
     from host.sense import imumount as IM
 
     st = emu.machine.status()
     q = np.asarray(st.q, float) + emu.calib.zero_error
     v = imucal.plate_vertical(emu.host.ik, np.array([0.0, 0.0, 1.0]), q)
-    assert imucal.angle_deg(v, IM.sensor_axes() @ imuturn.gravity(emu.machine)) < 1.0
+    texts, _ = imuwindow.read_texts(emu.machine)
+    f = np.mean([s[0] for s in (IM.parse(t, IM.RANGE) for t in texts) if s is not None], axis=0)
+    assert v @ IM.sensor_axes() @ (f / np.linalg.norm(f)) > np.cos(np.radians(1.0))
 
 
 class _Rows:
