@@ -650,3 +650,4 @@ rc-m9 cmd records-m9 rc-m9 sh tools/test-one.sh tests/test_slipguard.py
 rc-m10 cmd records-m10 rc-m10 sh tools/test-one.sh tests/test_rtclient_origin_row.py
 rc-m11 cmd records-m11 rc-m11 sh tools/test-one.sh tests/test_power_verb.py
 rc-m12 cmd records-m12 rc-m12 sh tools/test-one.sh tests/test_recalibrate.py
+rc-m6b cmd records-m6 rc-m6b sh tools/test-one.sh tests/test_real_emu.py
