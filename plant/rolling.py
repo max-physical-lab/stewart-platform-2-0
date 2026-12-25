@@ -61,7 +61,8 @@ KI = 17  # B slot: plant/impact.py's k
 FS, FK, ONCE, EL = 21, 22, 23, 24
 EASE = EL + 2 * len(GIVES)  # LAB share that eases, 1/s
 SEAM = EASE + 2  # LAB points of the seam, its steepest slope, its half width
-RELIEF = SEAM + 3
+PITS = SEAM + 3  # LAB their number, their half width
+RELIEF = PITS + 2
 ROW = 5
 
 
@@ -73,6 +74,14 @@ def seam_points(ball: Ball, n: int = 300) -> np.ndarray:
     s = np.column_stack([(1 - b) * np.cos(u) + b * np.cos(3 * u), (1 - b) * np.sin(u) - b * np.sin(3 * u), 2 * math.sqrt(b * (1 - b)) * np.sin(2 * u)])
     q, _ = np.linalg.qr(np.random.default_rng([int(ball.relief_seed), 1]).normal(size=(3, 3)))
     return ball.radius * (s / np.linalg.norm(s, axis=1)[:, None]) @ (q * np.linalg.det(q)).T
+
+
+def pit_rows(ball: Ball) -> np.ndarray:
+    """LAB (n, 4): middle (m, the ball's frame) and steepest slope of each pit (negative: a bump), at random places by relief_seed"""
+    n = round(ball.pits_share * (ball.radius / ball.pits_w) ** 2) if ball.pits else 0
+    rng = np.random.default_rng([int(ball.relief_seed), 2])
+    c = rng.normal(size=(n, 3))
+    return np.column_stack([ball.radius * c / np.linalg.norm(c, axis=1)[:, None], ball.pits * rng.choice([-1.0, 1.0], n)])
 
 
 def constants(ball: Ball) -> np.ndarray:
@@ -87,7 +96,7 @@ def constants(ball: Ball) -> np.ndarray:
         rng = np.random.default_rng(int(ball.relief_seed))
         k, phase = rng.normal(0.0, 1.0 / ball.relief_len, (WAVES, 3)), rng.uniform(0.0, 2.0 * math.pi, WAVES)
         waves = np.column_stack([k, phase, np.full(WAVES, ball.relief * ball.relief_len * math.sqrt(2.0 / WAVES))])
-    return np.array([ball.breakaway / ball.radius, fk, ball.prompt, *el, ball.ease, 1.0 / ball.ease_s, len(points := seam_points(ball)), ball.seam, ball.seam_w, *waves.ravel(), *points.ravel()])
+    return np.array([ball.breakaway / ball.radius, fk, ball.prompt, *el, ball.ease, 1.0 / ball.ease_s, len(points := seam_points(ball)), ball.seam, ball.seam_w, len(pits := pit_rows(ball)), ball.pits_w, *waves.ravel(), *points.ravel(), *pits.ravel()])
 
 
 def load(hits: np.ndarray, B: np.ndarray, at: np.ndarray, slope: np.ndarray) -> None:
@@ -160,7 +169,15 @@ def _downhill(B, qpos, a, r, n0, n1, n2):
     p2 = -r * (S02 * n0 + S12 * n1 + S22 * n2)
     g0 = g1 = g2 = 0.0  # −∇h
     n = int(B[SEAM])
-    at = len(B) - 3 * n
+    m = int(B[PITS])
+    end = len(B) - 4 * m
+    at = end - 3 * n
+    for i in range(end, len(B), 4):
+        d0, d1, d2 = p0 - B[i], p1 - B[i + 1], p2 - B[i + 2]
+        q = (d0 * d0 + d1 * d1 + d2 * d2) / (B[PITS + 1] * B[PITS + 1])
+        if q < 25.0:
+            c = -B[i + 3] / B[PITS + 1] * math.exp(0.5 - 0.5 * q)
+            g0, g1, g2 = g0 + c * d0, g1 + c * d1, g2 + c * d2
     if n:
         near, best = 0, 1e9
         for i in range(n):
@@ -173,7 +190,7 @@ def _downhill(B, qpos, a, r, n0, n1, n2):
         c = (d0 * t0 + d1 * t1 + d2 * t2) / (t0 * t0 + t1 * t1 + t2 * t2)
         d0, d1, d2 = d0 - c * t0, d1 - c * t1, d2 - c * t2
         c = -B[SEAM + 1] / B[SEAM + 2] * math.exp(0.5 - 0.5 * (d0 * d0 + d1 * d1 + d2 * d2) / (B[SEAM + 2] * B[SEAM + 2]))
-        g0, g1, g2 = c * d0, c * d1, c * d2
+        g0, g1, g2 = g0 + c * d0, g1 + c * d1, g2 + c * d2
     for i in range(RELIEF, at, ROW):
         c = B[i + 4] * math.sin(B[i] * p0 + B[i + 1] * p1 + B[i + 2] * p2 + B[i + 3])
         g0, g1, g2 = g0 + c * B[i], g1 + c * B[i + 1], g2 + c * B[i + 2]
