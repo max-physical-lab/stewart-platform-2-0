@@ -624,3 +624,4 @@ ck-m9-a cmd clock-m9 ckm9a sh tools/rust-test.sh -p sp2-daemon a_ticks_telemetry
 ck-m10-a cmd clock-m10 ckm10a sh tools/test-one.sh tests/test_rtclient_telemetry_golden.py
 ck-m11-a cmd clock-m11 ckm11a sh tools/test-one.sh tests/test_cal_sync.py
 ck-m12-a cmd clock-m12 ckm12a sh tools/test-one.sh tests/test_cal_sync.py
+rc-f-lint7 cmd records rc-f-lint7 npm run lint
