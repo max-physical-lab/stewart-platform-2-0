@@ -32,6 +32,7 @@ c3b-fit cmd cloud/c3b-fitprobe c3b-fit export SP2_NO_JOBDESK="cloud session: no 
 c3b-lint2 cmd cut-3b c3b-lint2 SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/lint.txt 2>&1; r=$?; grep -vE " ok " $OUT/lint.txt | tail -60; exit $r
 c3b-lint3 cmd cut-3b c3b-lint3 SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/lint.txt 2>&1; r=$?; grep -vE " ok " $OUT/lint.txt | tail -60; exit $r
 c3b-lint4 cmd cut-3b c3b-lint4 SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/lint.txt 2>&1
+c3b-lint5 cmd cut-3b c3b-lint5 SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/lint.txt 2>&1
 da-rs1 cmd direct-ask da-rs1 sh tools/rust_gate.sh && sh tools/rust-test.sh
 da-rs2 cmd direct-ask da-rs2 sh tools/rust-test.sh
 da-lint2 cmd direct-ask da-lint2 npm run lint
