@@ -564,7 +564,7 @@ def main(argv=None) -> None:
     print("EMU_CALIB=" + json.dumps({"legmap": c.legmap, "sign": c.sign, "turns": c.turns, "zero": c.zero}), flush=True)
     sys.setswitchinterval(
         5e-4
-    )  # the receive thread gets the GIL within 0.5 ms of a plant step's, not 5 (host/served/rtrun.py does the same)
+    )  # the receive thread gets the GIL within 0.5 ms of a plant step's, not 5 (the hub's is host/server.py main's)
     try:
         emu.serve(tp, stop)
     finally:
