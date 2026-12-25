@@ -1,0 +1,8 @@
+delay:45 rc=0
+delay:0 rc=0
+delay:300 rc=0
+delay:80 rc=0
+delay:45:keep rc=0
+delay:45:cut rc=0
+delay:55:keep rc=0
+delay:80:keep rc=0
