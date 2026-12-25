@@ -706,3 +706,5 @@ ps-bF16t cmd cloud/ps-before ps-bF16t uv run python lab/fast.py main F16 200-259
 ps-aF16t cmd cloud/ps-after ps-aF16t uv run python lab/fast.py main F16 200-259 tennis -j 4 --short -o $OUT/ps-aF16t.jsonl
 ps-bF17t cmd cloud/ps-before ps-bF17t uv run python lab/fast.py main F17 200-259 tennis -j 4 --short -o $OUT/ps-bF17t.jsonl
 ps-aF17t cmd cloud/ps-after ps-aF17t uv run python lab/fast.py main F17 200-259 tennis -j 4 --short -o $OUT/ps-aF17t.jsonl
+fwc-green3 cmd fw-clear fwc-green3 export SP2_NO_JOBDESK='fwc green3'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+fwc-lint3 cmd fw-clear fwc-lint3 npm run lint; echo LINT_RC=$?
