@@ -79,8 +79,10 @@ class Spots(Protocol):
 @runtime_checkable
 class Holdable(Protocol):
     """A sensor whose frames are held only while a run needs them (vision/remote.py RemoteSensor, lazy): `phase` is idle | opening | live. `error`:
-    why the subscription it has broke, None once the last holder has let go of it; `update` raises for nothing else."""
+    why the subscription it has broke, None once the last holder has let go of it; `update` raises for nothing else. `came`: set while `update` has a
+    frame to give."""
 
+    came: threading.Event
     open_error: str | None
     error: str | None
 
@@ -205,6 +207,13 @@ class RealSensor:
                 return self.held.open_error
             time.sleep(0.005)
         return f"no frame within {timeout:g} s (state {self.state})"
+
+    def wait_frame(self, timeout: float) -> bool:
+        """Until the camera's next frame can be taken, `timeout` s at most. False, at once: this camera does not say when one comes, or sends none now."""
+        if self.held is None or self.state != "live":
+            return False
+        self.held.came.wait(timeout)
+        return True
 
     def age(self, now: float) -> float:
         """Link s since the last frame (since the open, before the first)."""
