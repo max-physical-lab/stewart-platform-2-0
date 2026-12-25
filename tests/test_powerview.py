@@ -56,6 +56,34 @@ def test_a_lost_link_offers_nothing():
     assert R.verdict("stop", v, ctx).ok and R.verdict("release", v, ctx).ok  # (a release is the machine's to refuse)
 
 
+def test_the_view_is_one_instant_not_the_speed_of_one_reading_with_the_pose_of_the_next():
+    """#1982: a tick landing between the speed read and the lost-pose read paired rest (leg 0 unread, the rest still) with the pose it
+    had just found (leg 0 read once, its speed unknown), and Enable passed on a pair that never held together."""
+    st = Status(np.full(6, 1.0), np.zeros(6), state="stopped", drives=("on",) * 6)
+    machine, ctx = resting_machine(status=lambda: st), R.Ctx("real")
+    unread = Reading(np.array([np.nan, 1.0, 1.0, 1.0, 1.0, 1.0]), np.zeros(6), np.array([np.nan, 0.0, 0.0, 0.0, 0.0, 0.0]))
+    read_once = Reading(np.full(6, 1.0), np.zeros(6), np.array([np.nan, 0.0, 0.0, 0.0, 0.0, 0.0]))
+    host = SimpleNamespace(enc=unread, lost="crank angles have no platform pose")
+
+    class TickOnExit:
+        """A lock whose leaving is the tick: what the view reads after it is the next reading (#1982's fake lock)."""
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            host.enc, host.lost = read_once, None
+
+    before = powerview.view(cast(Any, host), machine)
+    after = powerview.view(cast(Any, host), machine)
+    assert R.verdict("enable", before, ctx).code == "pose_unknown"
+    assert R.verdict("enable", after, ctx).code == "moving"  # (one read is no speed, #1924)
+    host.enc, host.lost = unread, "crank angles have no platform pose"
+    mixed = powerview.view(cast(Any, host), machine, lock=TickOnExit())
+    assert mixed.pose_lost == before.pose_lost and mixed.crank_speed == before.crank_speed
+    assert R.verdict("enable", mixed, ctx).code == "pose_unknown"  # (the reading before the tick, whole)
+
+
 def test_a_leg_read_once_is_not_known_to_be_at_rest_so_enable_and_release_wait_for_its_second_read():
     """#1924: one read has no rate; taken as zero, a platform nobody had measured was offered Enable while it moved."""
     first = Status(np.full(6, 1.0), np.zeros(6), state="stopped", drives=("on",) * 6)
