@@ -7,7 +7,7 @@ import math
 import numpy as np
 import pytest
 
-from hw.drive import AT_TARGET, BRAKE, DEAF, REENABLE, STALL_SENT, Drive
+from hw.drive import AT_TARGET, BRAKE, DEAF, PHASE_PAIRS, REENABLE, STALL_SENT, Drive
 from plant.plant import Plant
 from hw.servo import RPM
 from tests.built import servo
@@ -168,6 +168,34 @@ def test_f3_off_on_at_rest_drops_the_lag_without_catching_up():
     s.run(0.3)
     assert s.th == pytest.approx(away, abs=0.05)  # holds where it was enabled
     assert s.d.delta == pytest.approx(away, abs=0.05)  # the target 0 now means `away`
+
+
+def _ramp(s: Shaft, by: float, seconds: float) -> float:
+    """The target led `by` rad farther in `seconds`, an F5 every 1/800 s, then a moment to settle: how far the shaft is from it."""
+    start, n = s.d.read_pos(), round(seconds * 800)
+    for k in range(1, n + 1):
+        s.d.f5(s.t, start + by * k / n, 3000, 0)
+        s.run(1 / 800)
+    s.run(0.1)
+    return abs(start + by - s.d.read_pos())
+
+
+def test_a_drive_with_one_phase_follows_a_fast_move_sticks_in_a_slow_one_and_f3_off_on_cures_it():
+    s = Shaft(enabled=False, load=-100.0)
+    s.d.phase_next = math.pi / PHASE_PAIRS / 4  # no torque here, and every pi / PHASE_PAIRS from here
+    s.d.f3(0.0, True)
+    s.run(0.01)
+    assert s.d.enabled and s.d.phase_off is not None and s.d.phase_next is None
+    assert _ramp(s, 5.6, 0.3) < math.pi / PHASE_PAIRS  # (its inertia carries it over them)
+    assert _ramp(s, 0.3, 1.0) > 0.2
+    s.d.f5(s.t, s.d.read_pos(), 3000, 0)  # (held where it stands: an F3 0 is refused with a lag)
+    s.run(0.05)
+    s.d.f3(s.t, False)
+    s.run(0.01)
+    assert not s.d.enabled and s.d.phase_off is None
+    s.d.f3(s.t, True)
+    s.run(0.01)
+    assert s.d.enabled and _ramp(s, 0.3, 1.0) < 0.02
 
 
 def test_silence_stops_the_drive_in_place_still_enabled():
