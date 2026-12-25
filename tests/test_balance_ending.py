@@ -57,12 +57,32 @@ def test_an_unseen_ball_is_not_waited_for(rig_json):
 
 
 def test_the_wait_for_the_ball_is_bounded(rig_json, monkeypatch):
-    """For a ball that never comes to rest, to the law."""
+    """For a ball that never lies still by the centre: the plate rests at END_S anyway, and says the ball is rolling."""
     state = BallKF.state
-    monkeypatch.setattr(BallKF, "state", lambda self: {**state(self), "lies": False, "holds": True})
+    monkeypatch.setattr(BallKF, "state", lambda self: {**state(self), "vel": np.array([50.0, 0.0])})
     b = Bench(rig_json)
     b.run(1.0)
     assert END_S <= b.end() <= END_S + 1.5
+    assert b.bal.rolling
+
+
+@pytest.mark.parametrize("drag", [0.0, 2.0], ids=["no drag", "faint drag"])
+def test_a_smooth_ball_on_a_leaning_base_is_left_at_rest(rig_json, drag):
+    """A ball nothing holds (golf, ping-pong: drag ~0, breakaway ~4 mm/s²) on a base leaning 2.1 deg: the
+    plate first rests at the filter's level, which stops ~70 mm/s² short of the true one with the ball
+    resting in one place, and the ball rolled off it (576 mm out in 4 s, red on the old end). It is taken
+    back and rested at the tilt that held it still where it lay, which here is the true level."""
+    lean = 6327.0 * math.sin(math.radians(2.1))
+    b = Bench(rig_json, xy=(60.0, 0.0), lean=(lean, 0.0), drag=drag)
+    b.run(3.0)
+    b.end()
+    b.run(4.0)
+    left = ball_accel(b.host.setpoint, BALL.k) + b.lean
+    assert np.hypot(*left) < 60.0 and b.track[-1][3] < 3.0 and np.hypot(*b.p) <= REST_MM and not b.bal.rolling, (
+        left,
+        b.p,
+        b.track[-1],
+    )
 
 
 def test_a_ball_that_nothing_holds_is_let_go_once_it_is_still(rig_json):

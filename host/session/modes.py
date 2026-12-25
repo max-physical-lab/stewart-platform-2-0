@@ -28,11 +28,16 @@ filter's `level`), at the base before any ball. The base itself is not level to 
 on REAL a balancing plate stood 0.7 to 1.8 deg off it on average (10 tapes, 2026-12-24),
 and a slow tennis ball rolls on from about 1 deg.
 
-It ends (`end`: a trial's time is up, its page has left) with the ball at rest on such a
-plate: a plate let go under a rolling ball rolls it off (#1923). The law first takes the
-ball to the centre; the plate goes to rest once the ball has been still there (`_at_rest`), when
-no ball is seen, or END_S after `end` at the latest. The tilt that held that ball in the place it
-lay (up to 4 deg off level) is not kept: the next ball put on the plate would roll off it.
+It ends (`end`: a trial's time is up, its page has left) with the ball at rest on the plate it
+is left on: a plate let go under a rolling ball rolls it off (#1923). The law first takes the
+ball to the centre and rests it at the filter's level, once the ball has lain still there. A
+ball that rolls easily (golf, ping-pong: from about 4 mm/s², 0.04 deg) may roll on such a plate
+anyway: its level is then only known to the pull of the places it has lain, and its rest in one
+place shows that pull exactly, the level included in a smooth ball. A ball that rolls on the
+level plate is taken back and rested at the tilt that held it still where it lay instead (up to
+4 deg off level for a rough ball: the next ball put on such a plate rolls until the law catches
+it). Past END_S the plate rests at what it has and `rolling` says whether the ball is still
+rolling there; the trial's answer then says so instead of ok (host/served/realhold.py).
 """
 
 from __future__ import annotations
@@ -61,6 +66,9 @@ LOST = 0.5  # s without a sighting
 LEVEL_TOL = 0.02  # mm and deg: an ending Balance this close to its base is at rest (a policy that cannot say so itself)
 END_S = 5.0  # s an ending Balance goes on for the ball to come to rest (from the rail it is home in 2.3 s, REAL 12-24)
 END_V = 10.0  # mm/s: a ball that nothing holds is no stiller than this under the law
+SETTLE_V = 3.0  # mm/s: at rest on the plate it is left on (faster than this, it is rolling there)
+SETTLE_MM = 5.0  # mm: having moved this far from where it lay on that plate, it is not at rest there
+BREAK_MM = 10.0  # mm: having moved this far from there under that plate, the plate does not hold it there
 
 
 def _told(host, t: float) -> np.ndarray:
@@ -73,7 +81,8 @@ def _told(host, t: float) -> np.ndarray:
 class Balance:
     label = "balance"  # the session mode it is (host/contract/modereg.py)
     ending = levelling = levelled = False  # `end` was called; the plate goes to rest; it is there
-    put_down = False  # its ball is left to the level plate (`_put_down`)
+    put_down = False  # its ball is left to the plate at `lean` (`_end_rest`)
+    rolling = False  # the plate went to rest (at END_S) with the ball still rolling on it (`_end_rest`)
     left = False  # it ends because its page left, not because its time was up (host/served/realhold.py)
 
     def __init__(
@@ -118,7 +127,11 @@ class Balance:
         self.on_sight: Callable[[float, np.ndarray | None, np.ndarray, bool], None] | None = None
         self.play: Play | None = None  # a ball test's program, played by the ticks
         self.end_by: float | None = None  # host s the plate goes to rest at the latest, once ending
-        self.still = 0.0  # host s since when it could have
+        self.still = 0.0  # host s since when it could have been taken for still by the centre
+        self.rest: np.ndarray | None = None  # mm/s², the level an ending Balance rests its ball at (None: feedback)
+        self.rest_pos: np.ndarray | None = None  # mm, where the ball lay when `rest` was taken
+        self.rest_still = 0.0  # host s since when it lay still on `rest`
+        self.tried = False  # the filter's level was rested at and did not hold the ball: rest at its pull instead
         # mm/s², the ball's acceleration on a plate at `base`: the tilt against it is where the plate rests without a ball to balance
         self.lean = np.zeros(2)
 
@@ -131,23 +144,49 @@ class Balance:
         if isinstance(self.policy, Targets):
             self.policy.set_target(CENTRE)
 
-    def _put_down(self, est: dict) -> bool:
-        """Whether an ending Balance's ball is left to a plate at its level: from when it lies by CENTRE, until it has rolled away from there."""
-        near = est["ok"] and math.dist(est["pos"], CENTRE) <= REST_MM
-        return self.ending and near and (self.put_down or est["lies"])
+    def _end_rest(self, t: float, est: dict) -> np.ndarray | None:
+        """The level an ending Balance rests its ball at from t, or None while feedback still brings the ball there.
 
-    def _at_rest(self, t: float, est: dict) -> bool:
-        """Whether an ending Balance may let go of the plate at t: no ball is seen or the wait is over, or for REST_S the ball was still by CENTRE: one that
-        friction holds, on the plate at its level (a policy that cannot say when that is so is not waited for)."""
+        The filter's level is rested at first (`tried`); a ball that rolls on such a plate is taken back by
+        feedback and rested at the tilt that held it still where it lay (`pull` then): a ball at rest shows
+        that pull exactly, and in a smooth ball the pull is the level. Either is rested at (`levelling`) only
+        once the ball has lain still on it for REST_S. Past `end_by` the plate rests at what it has and
+        `rolling` says whether the ball is still rolling there. No ball seen, or a policy that cannot say
+        when its plate rests (not `Rests`): rested at the filter's level at once."""
         if self.end_by is None:
             self.end_by, self.still = t + END_S, t
-        if t >= self.end_by or not est["ok"] or not isinstance(self.policy, Rests):
-            return True
-        still = math.dist(est["pos"], CENTRE) <= REST_MM and math.hypot(*est["vel"]) <= END_V
-        done = self.policy.rests({"ok": False, "level": est["level"]}) if self.put_down else not est["holds"]
-        if not (still and done):
-            self.still = t
-        return t - self.still >= REST_S
+        if not est["ok"] or not isinstance(self.policy, Rests):
+            self.levelling = True
+            return est["level"] if self.rest is None else self.rest
+        pos, speed = np.asarray(est["pos"], float), math.hypot(*est["vel"])
+        if self.rest is None or self.rest_pos is None:
+            if not (math.dist(pos, CENTRE) <= REST_MM and speed <= SETTLE_V):
+                self.still = t
+            if t - self.still >= REST_S:
+                self.rest = np.asarray(est["level"] if not self.tried else est["pull"], float).copy()
+                self.rest_pos, self.rest_still = pos.copy(), t
+                return self.rest
+            if t >= self.end_by:
+                self.levelling, self.rolling = True, speed > SETTLE_V
+                return np.asarray(est["level"], float)
+            return None
+        drift = math.dist(pos, self.rest_pos)
+        if t >= self.end_by:
+            self.levelling = True
+            self.rolling = speed > SETTLE_V or drift > BREAK_MM
+            return self.rest
+        on = self.policy.rests({"ok": False, "level": self.rest})
+        if on and speed <= SETTLE_V and drift <= SETTLE_MM:
+            if t - self.rest_still >= REST_S:
+                self.levelling = True
+                return self.rest
+        else:
+            self.rest_still = t
+        if drift > BREAK_MM or speed > END_V:
+            self.rest = self.rest_pos = None
+            self.tried = True
+            self.still = self.rest_still = t
+        return self.rest
 
     def loop_margin(self) -> LoopMargin | None:
         """How old the command the plate follows may be while the ball is balanced, and while it is put down (control/loopmargin.py). None: no loop is
@@ -186,14 +225,22 @@ class Balance:
         return pose
 
     def _given(self, t: float) -> dict:
-        """What the law is given at t: the filter's estimate; without a ball, and once an ending Balance has put it down, none, and the plate's level."""
+        """What the law is given at t: the filter's estimate; without a ball, and once an ending Balance has put it down, none, and the level it rests at."""
         state = self.est.state()
         if self.play is not None:
             self.play.tick(t, state)
-        if not self.levelling:
-            self.lean, self.put_down = state["level"], self._put_down(state)
-            self.levelling = self.ending and self._at_rest(t, state)
-        return {"ok": False, "level": self.lean} if self.levelling or self.put_down else state
+        if self.levelling:
+            return {"ok": False, "level": self.lean}
+        if not self.ending:
+            self.lean = state["level"]
+            return state
+        rest = self._end_rest(t, state)
+        self.put_down = rest is not None
+        if rest is None:
+            self.lean = state["level"]
+            return state
+        self.lean = rest
+        return {"ok": False, "level": rest}
 
     def _rests(self, pose: np.ndarray, state: dict) -> bool:
         law = self.policy
