@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+control-stop | nothing planted | rc 0 | GREEN
+    173 passed, 1 deselected in 96.07s (0:01:36)
+no-freeze | a Stop does not tell the daemon to freeze | rc 1 | 11 red
+    FAILED tests/test_real_stop_epoch.py::test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance
+    FAILED tests/test_stop_install_window.py::test_a_stop_in_a_drives_install_window_holds_the_installed_mode
+    FAILED tests/test_stop_sends_trim_freeze.py::test_a_failed_trim_freeze_never_refuses_the_stop
+    FAILED tests/test_stop_sends_trim_freeze.py::test_a_stop_tells_the_daemon_to_freeze_the_trim_before_it_returns
+    FAILED tests/test_stop_sends_trim_freeze.py::test_a_stop_through_the_real_trim_tells_the_runner_and_a_dead_daemon_still_stops
+    FAILED tests/test_stop_sends_trim_freeze.py::test_a_stop_whose_run_raises_still_tells_the_daemon_to_freeze
+    FAILED tests/test_stopnote.py::test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply
+    FAILED tests/test_stopnote.py::test_waiting_stop_does_not_borrow_the_running_stops_board_result
+    FAILED tests/test_stopnote_busy.py::test_busy_runner_preserves_board_refusal_and_pending_hold
+    FAILED tests/test_stopnote_busy.py::test_busy_runner_stop_cannot_report_success_before_host_hold
+    FAILED tests/test_stopnote_busy.py::test_busy_runner_stop_timeout_leaves_background_hold_protected
+    11 failed, 162 passed, 1 deselected in 86.88s (0:01:26)
+no-latch | the freeze latch is not put up | rc 1 | 3 red
+    FAILED tests/test_plate_pose_history.py::test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not
+    FAILED tests/test_stop_sends_trim_freeze.py::test_a_pose_target_decided_before_a_freeze_never_lands_after_it
+    FAILED tests/test_stop_sends_trim_freeze.py::test_only_an_answered_refusal_lets_a_pose_target_follow_a_failed_freeze[timed out]
+    3 failed, 186 passed, 1 deselected in 92.28s (0:01:32)
+ALL AS WANTED []

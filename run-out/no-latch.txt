@@ -1,0 +1,78 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................................ [ 38%]
+..............................................................FF........ [ 76%]
+................................F............                            [100%]
+=================================== FAILURES ===================================
+_______ test_a_pose_target_decided_before_a_freeze_never_lands_after_it ________
+
+    def test_a_pose_target_decided_before_a_freeze_never_lands_after_it():
+        """The forward pass decides under the lock, then sends after it: a freeze that lands in between must stop that send, or the pose target
+        thaws the trim the Stop just froze."""
+        runner, sent = _streaming(lambda cmd, timeout_s=None: "trim frozen")
+        _stop_after_the_decision(runner)
+        runner.forward_mode()
+>       assert sent == [], "a pose target decided before the freeze landed after it"
+E       AssertionError: a pose target decided before the freeze landed after it
+E       assert [[0.0, 0.0, 0....0, 0.0, 0.0]] == []
+E         
+E         Left contains one more item: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+E         Use -v to get more diff
+
+tests/test_stop_sends_trim_freeze.py:179: AssertionError
+_ test_only_an_answered_refusal_lets_a_pose_target_follow_a_failed_freeze[timed out] _
+
+failure = RtError("IPC RPC 'freeze_trim' (id=1) timed out after 1.00 s")
+targets = 0
+
+    @pytest.mark.parametrize(
+        ("failure", "targets"),
+        [(RtError("IPC RPC 'freeze_trim' (id=1) timed out after 1.00 s"), 0), (RtRpcRefused("cmd queue full"), 1)],
+        ids=["timed out", "refused"],
+    )
+    def test_only_an_answered_refusal_lets_a_pose_target_follow_a_failed_freeze(failure, targets):
+        """A timeout after the FreezeTrim went out is ambiguous: the daemon may have applied it, so the latch stays up and a pose target decided
+        before it is not sent. A refusal the daemon answered proves no freeze was applied, so it puts the latch down."""
+    
+        def rpc(cmd, timeout_s=None):
+            if cmd == "freeze_trim":
+                raise failure
+    
+        runner, sent = _streaming(rpc)
+        _stop_after_the_decision(runner)
+        runner.forward_mode()
+        assert runner.trim_freeze_failed is not None
+>       assert len(sent) == targets
+E       assert 1 == 0
+E        +  where 1 = len([[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]])
+
+tests/test_stop_sends_trim_freeze.py:199: AssertionError
+_ test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fbc9bc8de10>
+
+    def test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not(monkeypatch):
+        runner, clock, sent = _streaming()
+        for mode in (Follow(lambda t: plate(t) + 5.0), Follow(plate)):
+            runner.host.mode = mode
+            for _ in range(4):
+                runner.forward_mode()
+                clock.sleep(0.005)
+        decide = runner.decide_forward_mode
+    
+        def then_a_stop():
+            decided = decide()
+            runner.freeze_trim()
+            return decided
+    
+        monkeypatch.setattr(runner, "decide_forward_mode", then_a_stop)
+        runner.forward_mode()
+>       assert len(sent) == 8 and [(t, list(pose)) for t, pose in runner.host.asked] == sent[4:]
+E       assert (9 == 8)
+E        +  where 9 = len([(5.0, [5.0, 5.0, 35.0, 5.0, 9.0, 5.0]), (5.005, [5.0, 5.0, 35.0, 5.2511620781172486, 8.992106913713087, 5.0]), (5.01,... 0.0, 30.0, 0.0, 4.0, 0.0]), (5.0249999999999995, [0.0, 0.0, 30.0, 0.25116207811724817, 3.9921069137130867, 0.0]), ...])
+
+tests/test_plate_pose_history.py:186: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_stop_sends_trim_freeze.py::test_a_pose_target_decided_before_a_freeze_never_lands_after_it
+FAILED tests/test_stop_sends_trim_freeze.py::test_only_an_answered_refusal_lets_a_pose_target_follow_a_failed_freeze[timed out]
+FAILED tests/test_plate_pose_history.py::test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not
+3 failed, 186 passed, 1 deselected in 92.28s (0:01:32)
