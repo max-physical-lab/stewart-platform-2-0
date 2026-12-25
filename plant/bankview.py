@@ -25,6 +25,7 @@ from plant.kernel import (
     OMEGA,
     OVER_SINCE,
     PENDING,
+    PHASE_OFF,
     REENABLE_AT,
     REFUSED,
     S_R,
@@ -83,6 +84,7 @@ class DriveView(Drive):
 
     def __init__(self, b: "DriveBank", i: int, clock):
         self.b, self.i, self.clock, self.servo = b, i, clock, _ServoView(b, i)
+        self.phase_next: float | None = None  # (Drive's own: only its _enable reads it)
 
     abs0, zero_at, delta, theta, omega, frozen, heard, served, busy, td = (
         _field(c) for c in (ABS0, ZERO_AT, DELTA, THETA, OMEGA, FROZEN, HEARD, SERVED, BUSY, TD)
@@ -90,7 +92,7 @@ class DriveView(Drive):
     stall_err, stall_time, silence = (_field(c) for c in (STALL_ERR, STALL_TIME, SILENCE))
     enabled, tripped, stopped, braking = (_field(c, bool, "I") for c in (ENABLED, TRIPPED, STOPPED, BRAKING))
     dropped, refused, n = (_field(c, int, "I") for c in (DROPPED, REFUSED, N))
-    over_since, reenable_at = _opt(OVER_SINCE), _opt(REENABLE_AT)
+    over_since, reenable_at, phase_off = _opt(OVER_SINCE), _opt(REENABLE_AT), _opt(PHASE_OFF)
 
     @property
     def deaf(self) -> tuple[float, float]:

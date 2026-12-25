@@ -6,6 +6,8 @@ attribute (the pty emulator sets them by name, host/emu/emulator.py):
     mute      a request (read, settings) is not answered; F5 and the power frames still act: a drive whose replies stopped
     frozen_f5 an F5 does not move it: on, untripped, deaf to F5, reads still answered (the silent hang of bench 2026-11-25,
               recoverable only by Release + Enable)
+    one_phase its next so many enables (F3 1) leave it one phase only (hw/drive.py), each until the F3 0 after it: on, untripped, following a
+              fast move and stuck in a slow one (#341)
     trip()    the stall guard fired: disabled, shaft free, 0x39 frozen, latched until 0x3D
     lose_enable()  the enable dropped without a word (what the firmware then sees: F5s that bring no motion)
     restart()  the drive restarted where its shaft stands: its 0x31 reads 0 there, the shaft does not move (a supply cut); its next 0x92 is the count's zero again
@@ -26,6 +28,7 @@ from enum import Enum
 import numpy as np
 
 from host.base.fwcfg import const
+from hw.drive import PHASE_PAIRS
 
 from .record import Record
 
@@ -69,6 +72,7 @@ class DriveLink:
         self.log = log
         self.mute = False
         self.frozen_f5 = False
+        self.one_phase = 0
         self.supply = Supply.READY
         self.count_off = 0.0  # rad: the 0x31 read's offset from the shaft that a 0x92 to a drive that is off keeps (turn on such a drive)
         self.live_off = 0.0  # rad: the same, put on an enabled drive: a 0x92 (or a restart) takes it away
@@ -82,7 +86,16 @@ class DriveLink:
         self.__dict__.update(d)
 
     def __setattr__(self, name, value) -> None:
-        if name in ("leg", "log", "mute", "frozen_f5", "supply", "count_off", "live_off") or name.startswith("_"):
+        if name in (
+            "leg",
+            "log",
+            "mute",
+            "frozen_f5",
+            "one_phase",
+            "supply",
+            "count_off",
+            "live_off",
+        ) or name.startswith("_"):
             object.__setattr__(self, name, value)
         else:
             setattr(self._d, name, value)
@@ -108,6 +121,9 @@ class DriveLink:
     def f3(self, t, on):
         self.log.append((t, self.leg, "f3", on))
         if self.takes("f3"):
+            if on and self.one_phase and not self._d.enabled and self._d.phase_next is None:
+                self.one_phase -= 1  # (no torque a quarter of the way to the next such place from where the shaft stands: near, not at it)
+                self._d.phase_next = self._d.theta + math.pi / PHASE_PAIRS / 4
             self._d.f3(t, on)
 
     def f7(self, t):
