@@ -95,6 +95,12 @@ for legs in ((2,), (0, 2), (0, 1, 2, 3, 4, 5)):
                 print(f"   sent at once: {said}; {told(rig)}")
                 run(rig, 3.0)
                 print(f"   3 s later {told(rig)}; next {ask(rig)[0]}")
+                rig.m.world.fault(leg, "mute", on=False)
+                run(rig, 1.0)
+                again = ask(rig)[0]
+                said = send(rig, leg) if f"power reboot {leg}" in again else "not named"
+                run(rig, 3.0)
+                print(f"   the drive answers once more: next {again} -> {said}; 3 s later {told(rig)}")
             else:
                 if change == "supply":
                     rig.m.motor_power(0)
@@ -113,6 +119,9 @@ for legs in ((2,), (0, 2), (0, 1, 2, 3, 4, 5)):
                         said[f"lifted, then {rig.m.status().state}"] = send(rig, leg)
                     if change == "on":
                         run(rig, 0.5)
+                        if rig.m.status().state != "off":
+                            rig.m.power("release")
+                            run(rig, 0.5)
                         rig.m.power("enable")
                         run(rig, 1.5)
                         said[f"then {rig.m.status().state}"] = send(rig, leg)
