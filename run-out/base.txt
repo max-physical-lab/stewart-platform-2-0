@@ -1,0 +1,69 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.38s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/cb90bfabcccaf5b8/out/sp2_core-cb90bfabcccaf5b8)
+
+running 3 tests
+test engine::tick::tests::ipcr1::ipcr1_frozen_by_a_drop ... IPCR1 [5 mm, age 0] hold after the zeros that drop the trim: away 0.0005 deg, step 0.00009 deg/tick, accel 57 deg/s2, trim leg0 None of 25.804, frozen false, cal false, dropped 6, lost false, mode Hold, trip None
+IPCR1   Stop: away 0.0000 deg, step 0.00000 deg/tick, accel 0 deg/s2, trim leg0 None of 25.804, frozen true, cal true, dropped 6, lost false, mode Hold, trip None
+IPCR1   zero write (a fifth) after the Stop: away 0.0000 deg, step 0.00000 deg/tick, accel 0 deg/s2, trim leg0 None of 5.161, frozen true, cal true, dropped 6, lost false, mode Hold, trip None
+IPCR1   targets at rest: the trim comes back: away 5.1608 deg, step 0.00358 deg/tick, accel 57 deg/s2, trim leg0 Some(5.1608235504984785) of 5.161, frozen false, cal true, dropped 6, lost false, mode PoseStream, trip None
+IPCR1 [5 mm, age 0] hold after the zeros that drop the trim: away 0.0005 deg, step 0.00009 deg/tick, accel 57 deg/s2, trim leg0 None of 25.804, frozen false, cal false, dropped 6, lost false, mode Hold, trip None
+IPCR1   off, on: away 0.0000 deg, step 0.00000 deg/tick, accel 0 deg/s2, trim leg0 Some(25.80411775249239) of 25.804, frozen false, cal true, dropped 6, lost true, mode Hold, trip None
+IPCR1 [5 mm, age 0] hold after the zeros that drop the trim: away 0.0005 deg, step 0.00009 deg/tick, accel 57 deg/s2, trim leg0 None of 25.804, frozen false, cal false, dropped 6, lost false, mode Hold, trip None
+IPCR1   guard trip, off, on: away 0.0000 deg, step 0.00000 deg/tick, accel 0 deg/s2, trim leg0 Some(25.80411775249239) of 25.804, frozen false, cal true, dropped 6, lost true, mode Hold, trip Some("NonFiniteClock")
+IPCR1 [5 mm, age 0] hold after the zeros that drop the trim: away 0.0005 deg, step 0.00009 deg/tick, accel 57 deg/s2, trim leg0 None of 25.804, frozen false, cal false, dropped 6, lost false, mode Hold, trip None
+IPCR1   link gone 0.4 s, reads 0 s old: away 0.0000 deg, step 0.00000 deg/tick, accel 0 deg/s2, trim leg0 Some(25.80411775249239) of 25.804, frozen true, cal true, dropped 6, lost true, mode Hold, trip None
+IPCR1 [5 mm, age 0] hold after the zeros that drop the trim: away 0.0005 deg, step 0.00009 deg/tick, accel 57 deg/s2, trim leg0 None of 25.804, frozen false, cal false, dropped 6, lost false, mode Hold, trip None
+IPCR1   silence hold, frames coming, reads 0 s old: away 0.0000 deg, step 0.00000 deg/tick, accel 0 deg/s2, trim leg0 None of 25.804, frozen true, cal true, dropped 6, lost false, mode Hold, trip None
+IPCR1 [5 mm, age 0] hold after the zeros that drop the trim: away 0.0005 deg, step 0.00009 deg/tick, accel 57 deg/s2, trim leg0 None of 25.804, frozen false, cal false, dropped 6, lost false, mode Hold, trip None
+IPCR1   host stall 0.3 s, reads 0 s old: away 0.0000 deg, step 0.00000 deg/tick, accel 0 deg/s2, trim leg0 None of 25.804, frozen true, cal true, dropped 6, lost false, mode Hold, trip None
+IPCR1 [5 mm, age 0.002] hold after the zeros that drop the trim: away 0.0005 deg, step 0.00009 deg/tick, accel 57 deg/s2, trim leg0 None of 25.804, frozen false, cal false, dropped 6, lost false, mode Hold, trip None
+IPCR1   link gone 0.4 s, reads 0.002 s old: away 0.1286 deg, step 0.12862 deg/tick, accel 82315 deg/s2, trim leg0 Some(25.80411775249239) of 25.804, frozen true, cal true, dropped 6, lost true, mode Hold, trip None
+IPCR1 [5 mm, age 0.002] hold after the zeros that drop the trim: away 0.0005 deg, step 0.00009 deg/tick, accel 57 deg/s2, trim leg0 None of 25.804, frozen false, cal false, dropped 6, lost false, mode Hold, trip None
+IPCR1   silence hold, frames coming, reads 0.002 s old: away 0.0003 deg, step 0.00029 deg/tick, accel 183 deg/s2, trim leg0 None of 25.804, frozen true, cal true, dropped 6, lost false, mode Hold, trip None
+IPCR1 [5 mm, age 0.002] hold after the zeros that drop the trim: away 0.0005 deg, step 0.00009 deg/tick, accel 57 deg/s2, trim leg0 None of 25.804, frozen false, cal false, dropped 6, lost false, mode Hold, trip None
+IPCR1   host stall 0.3 s, reads 0.002 s old: away 0.0000 deg, step 0.00000 deg/tick, accel 0 deg/s2, trim leg0 None of 25.804, frozen true, cal true, dropped 6, lost false, mode Hold, trip None
+IPCR1 [5 mm, age 0.005] hold after the zeros that drop the trim: away 0.0005 deg, step 0.00009 deg/tick, accel 57 deg/s2, trim leg0 None of 25.804, frozen false, cal false, dropped 6, lost false, mode Hold, trip None
+IPCR1   link gone 0.4 s, reads 0.005 s old: away 0.3215 deg, step 0.32154 deg/tick, accel 205788 deg/s2, trim leg0 Some(25.80411775249239) of 25.804, frozen true, cal true, dropped 6, lost true, mode Hold, trip None
+IPCR1 [5 mm, age 0.005] hold after the zeros that drop the trim: away 0.0005 deg, step 0.00009 deg/tick, accel 57 deg/s2, trim leg0 None of 25.804, frozen false, cal false, dropped 6, lost false, mode Hold, trip None
+IPCR1   silence hold, frames coming, reads 0.005 s old: away 0.0007 deg, step 0.00072 deg/tick, accel 458 deg/s2, trim leg0 None of 25.804, frozen true, cal true, dropped 6, lost false, mode Hold, trip None
+IPCR1 [5 mm, age 0.005] hold after the zeros that drop the trim: away 0.0005 deg, step 0.00009 deg/tick, accel 57 deg/s2, trim leg0 None of 25.804, frozen false, cal false, dropped 6, lost false, mode Hold, trip None
+IPCR1   host stall 0.3 s, reads 0.005 s old: away 0.0000 deg, step 0.00000 deg/tick, accel 0 deg/s2, trim leg0 None of 25.804, frozen true, cal true, dropped 6, lost false, mode Hold, trip None
+IPCR1 [1 mm, age 0] hold after the zeros that drop the trim: away 0.0000 deg, step 0.00000 deg/tick, accel 0 deg/s2, trim leg0 Some(8.426491686260588) of 8.426, frozen false, cal true, dropped 0, lost true, mode Hold, trip Some("Jump { gap_deg: 8.42649168626059, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false }")
+
+thread 'engine::tick::tests::ipcr1::ipcr1_frozen_by_a_drop' (31903) panicked at crates/sp2-core/src/engine/tick/tests/ipcr1.rs:122:5:
+premise: a drop
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test engine::tick::tests::ipcr1::ipcr1_frozen_by_a_stop_mid_ramp ... IPCR1 Stop mid-ramp, then silence hold (reads 0.002 s old): away 0.3416 deg, step 0.34163 deg/tick, accel 218646 deg/s2, trim leg0 Some(0.5) of 0.500, frozen true, cal true, dropped 0, lost false, mode Hold, trip None
+IPCR1 Stop mid-ramp, then link gone 0.4 s (reads 0.002 s old): away 0.0011 deg, step 0.00106 deg/tick, accel 681 deg/s2, trim leg0 Some(0.5) of 0.500, frozen true, cal true, dropped 0, lost false, mode Hold, trip None
+IPCR1 Stop mid-ramp, then silence hold (reads 0.002 s old): away 1.1416 deg, step 1.14163 deg/tick, accel 730646 deg/s2, trim leg0 Some(1.0) of 1.000, frozen true, cal true, dropped 0, lost false, mode Hold, trip None
+IPCR1 Stop mid-ramp, then link gone 0.4 s (reads 0.002 s old): away 0.0036 deg, step 0.00356 deg/tick, accel 2276 deg/s2, trim leg0 Some(1.0) of 1.000, frozen true, cal true, dropped 0, lost false, mode Hold, trip None
+IPCR1 Stop mid-ramp, then silence hold (reads 0.002 s old): away 1.9416 deg, step 1.94163 deg/tick, accel 1242646 deg/s2, trim leg0 Some(1.5000000000000002) of 1.500, frozen true, cal true, dropped 0, lost false, mode Hold, trip None
+IPCR1 Stop mid-ramp, then link gone 0.4 s (reads 0.002 s old): away 0.0060 deg, step 0.00605 deg/tick, accel 3871 deg/s2, trim leg0 Some(1.5000000000000002) of 1.500, frozen true, cal true, dropped 0, lost false, mode Hold, trip None
+IPCR1 Stop mid-ramp, then silence hold (reads 0.002 s old): away 2.7416 deg, step 2.74163 deg/tick, accel 1754646 deg/s2, trim leg0 Some(2.0) of 2.000, frozen true, cal true, dropped 0, lost false, mode Hold, trip None
+IPCR1 Stop mid-ramp, then link gone 0.4 s (reads 0.002 s old): away 0.0085 deg, step 0.00854 deg/tick, accel 5466 deg/s2, trim leg0 Some(2.0) of 2.000, frozen true, cal true, dropped 0, lost false, mode Hold, trip None
+IPCR1 Stop mid-ramp, then silence hold (reads 0.005 s old): away 0.8541 deg, step 0.85408 deg/tick, accel 546614 deg/s2, trim leg0 Some(0.5) of 0.500, frozen true, cal true, dropped 0, lost false, mode Hold, trip None
+IPCR1 Stop mid-ramp, then link gone 0.4 s (reads 0.005 s old): away 0.0027 deg, step 0.00266 deg/tick, accel 1703 deg/s2, trim leg0 Some(0.5) of 0.500, frozen true, cal true, dropped 0, lost false, mode Hold, trip None
+ok
+test engine::tick::tests::ipcr1::ipcr1_moves_from_the_edge ... IPCR1 [5 mm, age 0] hold after the zeros that drop the trim: away 0.0005 deg, step 0.00009 deg/tick, accel 57 deg/s2, trim leg0 None of 25.804, frozen false, cal false, dropped 6, lost false, mode Hold, trip None
+IPCR1   move 1 (taken true): away 74.3701 deg, step 0.05126 deg/tick, accel 66 deg/s2, trim leg0 Some(8.952465548919129e-5) of 25.804, frozen true, cal true, dropped 6, lost false, mode Hold, trip None
+IPCR1   move 2 (taken true): away 2.2672 deg, step 0.00358 deg/tick, accel 57 deg/s2, trim leg0 Some(9.240824464249068) of 25.804, frozen false, cal true, dropped 6, lost false, mode Hold, trip None
+IPCR1   move 3 (taken true): away 16.2841 deg, step 0.00903 deg/tick, accel 5 deg/s2, trim leg0 Some(18.551388635126294) of 25.804, frozen false, cal true, dropped 6, lost false, mode Hold, trip None
+IPCR1 [5 mm] stream at the edge (refused 0, z 95.120 of 95.120): away 0.0001 deg, step 0.00009 deg/tick, accel 58 deg/s2, trim leg0 None of 25.804, frozen false, cal false, dropped 501, lost false, mode PoseStream, trip None
+IPCR1 [5 mm] stream away from it (refused 0, z 0.000 of 0.000): away 100.1745 deg, step 0.32529 deg/tick, accel 4430 deg/s2, trim leg0 Some(25.80411775249239) of 25.804, frozen false, cal true, dropped 510, lost false, mode PoseStream, trip None
+IPCR1 [1 mm, age 0] hold after the zeros that drop the trim: away 0.0000 deg, step 0.00000 deg/tick, accel 0 deg/s2, trim leg0 Some(8.426491686260588) of 8.426, frozen false, cal true, dropped 0, lost true, mode Hold, trip Some("Jump { gap_deg: 8.42649168626059, limit_deg: 2.0, ticks: 0.9999999999999996, from_reads: false }")
+
+thread 'engine::tick::tests::ipcr1::ipcr1_moves_from_the_edge' (31905) panicked at crates/sp2-core/src/engine/tick/tests/ipcr1.rs:122:5:
+premise: a drop
+FAILED
+
+failures:
+
+failures:
+    engine::tick::tests::ipcr1::ipcr1_frozen_by_a_drop
+    engine::tick::tests::ipcr1::ipcr1_moves_from_the_edge
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 124 filtered out; finished in 1.19s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
