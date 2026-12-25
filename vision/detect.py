@@ -72,7 +72,7 @@ HALO = 0.3  # of the stronger one's strength: the measured halo is under it (96 
 HOUGH_D = 40.0  # px: a spec whose smallest ball is at least this acquires by Hough circles. The hat filters need a background that is
 # flat across a kernel wider than the ball; a tennis ball near the lens (300 px) against a ceiling panel and a wall gave no seed at all
 # (REAL 2026-12-12). Hough by gradient direction on the frame decimated to d_min ≈ 24 px: 98.5 % of balls on random backgrounds
-# get a seed (bench/results/2026-12-12-detect/bgswap.py; 95 % at ≈ 16 px). Under it, a ball is a few px across decimated: the hats.
+# get a seed (2026-12-12; 95 % at ≈ 16 px). Under it, a ball is a few px across decimated: the hats.
 NEAR = (0.75, 1.3)  # × d_expect: the sizes searched at ACQUIRE_CONF (others at OTHER_CONF)
 ACQUIRE_CONF = (
     0.55  # a first acquisition of the expected size needs at least this (a track keeps min_conf): the printed

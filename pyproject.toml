@@ -324,16 +324,13 @@ include_external_packages = true
 # its CAN link and drive, the camera's pinhole, the ball's specs, the flight law), so the simulation and the real path both import it
 # and neither imports the other. source sits below kin (its leaf modules are the kernels' cache plumbing), except the build
 # orchestration in source.assetsfresh, whose lazy twin/space imports are named in the source contract (#1750). bench sits above host
-# (it replays host tapes) and below mech (mech.servo_* fit against bench's metrics); ident reaches evals only through bench's dated
-# result scripts. Every contract below forbids its package importing a higher one, chains included (allow_indirect_imports = false),
+# (it replays host tapes) and below mech (mech.servo_* fit against bench's metrics). Every contract below forbids its package importing a higher one, chains included (allow_indirect_imports = false),
 # except two that check direct imports only: the real machine's modules may not import plant, mujoco or coal, and ident may not
 # import evals. An ignore_imports entry names one measured back-edge that exists today, with its issue in the contract's comment; a
 # back-edge not listed there fails the gate. tools/ is a root package (no __init__.py: a namespace package of entry-point scripts), so
 # tests/test_import_cycles.py and tests/test_lazy_imports.py, which read root_packages, cover it too; tools has no source contract
 # because nothing sits above it and its one upward edge (tools.colliderproof -> tests.coal_oracle) names tests/, which grimp does not
-# see (#1749). The dated scripts under bench/results/ are likewise outside grimp's graph (their directory names are not importable
-# identifiers), so no contract can name their evals edges; they are frozen records, and the first bench product module that imports
-# evals fails the bench contract.
+# see (#1749).
 root_packages = [
     "core",
     "kin",
