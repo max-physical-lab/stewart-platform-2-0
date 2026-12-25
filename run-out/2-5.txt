@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                                                        [100%]
+==================================== PASSES ====================================
+____ test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False] ____
+----------------------------- Captured stdout call -----------------------------
+DIAG 2 [('turns', 0.0, 'stopped', [-0.0, -0.0, -32.58, 0.0, 0.0, -0.0], 'held_back', '', 'moved', 'None', {'ok': True, 'near': False}), ('at_pose', 98.09, 'stopped', [-0.0, 0.0, -0.01, 0.0, -0.0, -0.0], 'held_back', '', 'moved', "{'outcome': 'done', 't': 39.866133, 'job': '6b2e085c683ef5-1'}", {'ok': True, 'near': True})] end [-0.0, 0.0, -0.01, 0.0, -0.0, -0.0]
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T06:08:06.857+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+1 passed, 35 deselected in 137.96s (0:02:17)
