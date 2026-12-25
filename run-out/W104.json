@@ -1,0 +1,1 @@
+{"id": "W104", "rc": 1, "secs": 14.7, "n": 39, "red": ["tests/test_move_settle.py::test_a_plate_that_never_arrives_is_held_after_the_settle_wait_and_its_verdict_says_short"], "again": ["tests/test_move_settle.py::test_a_plate_that_never_arrives_is_held_after_the_settle_wait_and_its_verdict_says_short"]}

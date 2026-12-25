@@ -1,0 +1,1 @@
+{"id": "W101", "rc": 1, "secs": 18.8, "n": 67, "red": ["tests/test_run_replaced.py::test_a_session_goes_whatever_its_recordings_do", "tests/test_run_replaced.py::test_a_session_that_goes_ends_its_trial"], "again": ["tests/test_run_replaced.py::test_a_session_goes_whatever_its_recordings_do", "tests/test_run_replaced.py::test_a_session_that_goes_ends_its_trial"]}

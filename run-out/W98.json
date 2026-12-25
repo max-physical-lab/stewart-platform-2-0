@@ -1,0 +1,1 @@
+{"id": "W98", "rc": 1, "secs": 9.9, "n": 31, "red": ["tests/test_recovery_watch.py::test_watchdog_holds_recovery_when_camera_coverage_is_lost"], "again": ["tests/test_recovery_watch.py::test_watchdog_holds_recovery_when_camera_coverage_is_lost"]}
