@@ -9,6 +9,8 @@ CASE (N in link ms):
   cut:N     once in 1.5 s (4 s from 600 up) no target goes out for N; what goes out is fresh
   cam:N     every picture reaches the hub N later than it does
   camgap:N  once in 3 s no picture comes for N
+  N:keep    what a limit from the target's making would do: older than 50 ms when it is read: refused; else the 50 ms after receipt as today
+  N:cut     the same, and what is taken lasts to 50 ms after its making, not after its receipt
   page      a page's stream: 10 targets each sent 0, 80 and 300 after they were made, then 10 s of silence
 Nothing of the program is edited: the cases replace functions in this process."""
 
@@ -31,6 +33,10 @@ import numpy as np
 sys.path.insert(0, os.getcwd())
 
 
+LIMIT_S = 0.05
+BOARD = ("tgt", "quiet")  # HEALTH: TARGETs dropped late, refused, cut; host silences begun, now, longest ms
+
+
 def spread(x):
     x = np.asarray(x, float)
     x = x[np.isfinite(x)]
@@ -43,12 +49,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("case"), ap.add_argument("out"), ap.add_argument("--secs", type=float, default=10.0)
     a = ap.parse_args()
-    kind, _, n = a.case.partition(":")
+    kind, n, form = (a.case.split(":") + ["", ""])[:3]
+    assert form in ("", "keep", "cut"), a.case
     late = float(n or 0) / 1e3
     assert kind in ("delay", "burst", "lock", "cut", "cam", "camgap", "page"), a.case
     d = Path(tempfile.mkdtemp(prefix="sp2-sa-"))
     os.environ["SP2_STATE_DIR"], os.environ["SP2_CALIBRATION"] = str(d), str(d / "calibration.json")
 
+    from host.rtclient import protocol as proto
     from host.session.basicmodes import Hold
     from host.session.modes import Balance
     from host.session.streammode import Stream
@@ -61,10 +69,12 @@ def main():
     stop = threading.Event()
     sent: list[tuple] = []  # (worked out, newest picture's exposure, written)
     lost: list[tuple] = []  # the same, never written
-    ticks: list[tuple] = []  # (host time of the tick, aim_age_ms, board_state)
+    refused: list[tuple] = []  # the same, refused by the form under test
+    ticks: list[tuple] = []  # (host time of the tick, aim_age_ms, board_state, the six crank commands)
     pics: list[tuple] = []  # (exposure, taken by the hub, used by the filter)
     cam_state: Counter = Counter()
-    said: list[str] = []
+    said: list[dict] = []
+    asked: list[float] = []  # how old a pose is when the hub's sender is called with it, ms
 
     async def go():
         async with emu_server(booted=True, camera=None if kind == "page" else "emu") as (c, hub, live):
@@ -80,7 +90,7 @@ def main():
 
             def tape(samples):
                 tap(samples)
-                ticks.extend((link.host_time(x.link_s), x.aim_age_ms, x.board_state) for x in samples)
+                ticks.extend((link.host_time(x.link_s), x.aim_age_ms, x.board_state, *x.q_cmd) for x in samples)
 
             link.on_tape_cb = tape
 
@@ -98,13 +108,28 @@ def main():
                 return armed.is_set() and t >= t0[0] and (t - t0[0]) % period < late
 
             send = client.send_pose_target
+            made = [math.nan]
+
+            def judged(item):
+                """The ttl a target read now goes on with; None: refused."""
+                age = now() - item[0]
+                if not form or not armed.is_set():
+                    return item[3]
+                if age > LIMIT_S:
+                    return None
+                return item[3] if form == "keep" else max(0.005, min(item[3], LIMIT_S - age))
             held: deque = deque()
             newest = [math.nan]
             gate = threading.Lock()
 
             def write(item):
-                send(item[2], item[3])
-                sent.append((item[0], item[1], now()))
+                if kind == "lock" and form:  # (the wait is inside the sender's lock: judged once it is had)
+                    with client._tx_lock:
+                        if (ttl := judged(item)) is not None:
+                            client._sock.sendall(proto.pack_fast_target(proto.KIND_BIN_POSE, tuple(map(float, item[2])), ttl))
+                elif (ttl := judged(item)) is not None:
+                    send(item[2], ttl)
+                (refused if ttl is None else sent).append((item[0], item[1], now()))
 
             def relay():
                 while not stop.is_set():
@@ -116,7 +141,8 @@ def main():
 
             def give(pose, ttl):
                 t = now()
-                item = (t, newest[0], list(pose), ttl)
+                item = (made[0] if math.isfinite(made[0]) else t, newest[0], list(pose), ttl)
+                asked.append((t - item[0]) * 1e3)
                 if kind == "cut" and window(t):
                     lost.append((t, newest[0], math.nan))
                     return
@@ -156,7 +182,12 @@ def main():
             mode = s.host.mode
             margin = mode.loop_margin()
             out["law_allows_ms"], out["law_turn_s"] = round(margin.max_command_age_s * 1e3, 1), round(margin.period_s, 3)
-            est, frame = mode.est, mode.frame
+            est, frame, pose_of = mode.est, mode.frame, mode.pose
+
+            def posed(t, host):
+                made[0] = t
+                return pose_of(t, host)
+
             correct = est._correct
 
             def looked(f, host):
@@ -192,15 +223,17 @@ def main():
             t1 = s.host.t
             await until(lambda: s.host.t > t1 + 2.0, 60)
             with s.runner.lock:
-                mode.frame, est._correct, source.update = looked, corrected, updated
+                mode.frame, mode.pose, est._correct, source.update = looked, posed, corrected, updated
             await until(lambda: s.host.t > t1 + 2.5, 60)
-            events0 = len(link.log.events())
-            board = lambda: next(({k: getattr(m, k, None) for k in ("tgt_late", "tgt_rejected", "tgt_slewed", "quiet")} for _, m in reversed(link.health())), None)
-            exp0, out["board_before"] = link.stats.get("stream_expiries"), str(board())
-            for x in (sent, lost, ticks, pics):
-                x.clear()
+            board = lambda: next(({k: getattr(m, k, None) for k in BOARD} for _, m in reversed(link.health())), None)
+            out["board_before"] = str(board())
             t0[0] = now()
             armed.set()
+            await until(lambda: now() > t0[0] + 0.7, 60)  # (a delay that begins is a hole of its own length: not part of the case)
+            events0 = len(link.log.events())
+            exp0 = link.stats.get("stream_expiries")
+            for x in (sent, lost, refused, ticks, pics, asked):
+                x.clear()
             w0, l0 = time.monotonic(), now()
             end_at = [None]
 
@@ -211,19 +244,22 @@ def main():
                 return end_at[0] is not None or now() > l0 + a.secs
 
             await until(over, 200)
+            end = now()
+            out["stream_expiries"] = [exp0, link.stats.get("stream_expiries")]
             await asyncio.sleep(0.3)
             out["ran_s"] = round(end_at[0] if end_at[0] is not None else now() - l0, 2)
             out["ended_by_itself"] = end_at[0] is not None
             out["link_per_wall"] = round((now() - l0) / (time.monotonic() - w0), 3)
+            out["clock_offset_ms"] = round((link._link_off or math.nan) * 1e3, 3)  # one clock file for both: the offset is all error
             out["mode_after"], out["state_after"] = type(s.host.mode).__name__, s.status().state
+            rows = link.log.events()[events0:]
             stop.set()
             await asyncio.sleep(0.4)
             out["said"] = said[-4:]
-            rows = [e for e in link.log.events()[events0:]]
             out["log_kinds"] = dict(Counter(e["kind"] for e in rows if e["kind"] not in ("health", "esp")))
             out["log_expired"] = [{k: e.get(k) for k in ("total", "new", "aim_age_ms")} for e in rows if e["kind"] == "rt_stream_expired"][:4]
             out["stats"] = {k: v for k, v in link.stats.items() if any(w in k for w in ("expir", "late", "refus", "aim", "tag"))}
-            out["stream_expiries_before"], out["board_after"] = exp0, str(board())
+            out["board_after"], out["end"] = str(board()), end
             out["camera_seen_as"] = {str(k): v for k, v in cam_state.items()}
             ear.cancel()
             await ws.close()
@@ -275,22 +311,28 @@ def main():
         run(go(), 270)
         if kind != "page":
             tk = np.array([x[:2] for x in ticks], float)
-            ok = np.isfinite(tk).all(1)
+            ok = np.isfinite(tk).all(1) & (tk[:, 0] <= out.pop("end"))
             t, age = tk[ok, 0], tk[ok, 1]
             rx = np.unique(np.round(t - age / 1e3, 4))
             rx = rx[np.r_[True, np.diff(rx) > 6e-4]]
             w = np.array(sent, float)
             i = np.searchsorted(w[:, 2], rx + 1e-4) - 1  # the last target written before the tick that took one
-            i = i[(i >= 0) & (rx > w[0, 2])]
+            keep = (i >= 0) & (rx > w[0, 2])
+            i, rx = i[keep], rx[keep]
             took = np.unique(i)
-            origin = (rx[-len(i):] - w[i, 0]) * 1e3
-            out["targets"] = {"written": len(w), "not_written": len(lost), "taken_by_a_tick": len(took), "replaced_before_a_tick": len(w) - len(took)}
+            origin = (rx - w[i, 0]) * 1e3
+            out["age_when_the_hub_sends_ms"] = spread(asked)
+            q = np.degrees(np.array([x[3:9] for x in ticks], float)[ok])
+            acc = (q[16:] - 2 * q[8:-8] + q[:-16]) / 0.01**2  # over 10 ms each side, 800 Hz ticks
+            even = np.abs(t[16:] - t[:-16] - 0.02) < 1e-3
+            out["crank_acc_rms_deg_s2"], out["crank_acc_max_deg_s2"] = round(float(np.sqrt(np.nanmean(acc[even] ** 2)))), round(float(np.nanmax(np.abs(acc[even]))))
+            out["targets"] = {"written": len(w), "not_written": len(lost), "refused_by_the_form": len(refused), "taken_by_a_tick": len(took), "replaced_before_a_tick": len(w) - len(took)}
             wa = (w[:, 2] - w[:, 0]) * 1e3
             out["written_over_50ms_old"] = int((wa > 50).sum())
             out["taken_over_50ms_old"] = int((origin > 50).sum())
             out["taken_over_law_old"] = int((origin > out["law_allows_ms"]).sum())
             out["age_from_worked_out_ms"] = spread(origin)
-            out["age_from_picture_ms"] = spread((rx[-len(i):] - w[i, 1]) * 1e3)
+            out["age_from_picture_ms"] = spread((rx - w[i, 1]) * 1e3)
             out["age_the_record_shows_ms"] = spread(age)
             out["stretches_over_50ms_shown"] = int(((age[1:] > 50) & (age[:-1] <= 50)).sum())
             out["pictures"] = {"to_the_filter": len(pics), "not_used": sum(not p[2] for p in pics), "age_at_the_filter_ms": spread([(p[1] - p[0]) * 1e3 for p in pics]), "age_of_used_ms": spread([(p[1] - p[0]) * 1e3 for p in pics if p[2]]), "age_of_not_used_ms": spread([(p[1] - p[0]) * 1e3 for p in pics if not p[2]])}
