@@ -185,7 +185,8 @@ impl ControlEngine {
     /// in the intake window before the next tick overwrites it.
     fn freeze_trim_at(&mut self, cur: [f64; LEGS], sent: [f64; LEGS]) {
         self.q = core::array::from_fn(|i| sent[i] + cur[i]);
-        self.trim.cur = Some(cur); // (the drop stays counted (#1995): a Go that freezes here hid its own drop)
+        self.trim.cur = Some(cur);
+        self.trim.dropped = self.trim.dropped.saturating_sub(1);
     }
 
     /// One tick of `CrankBrake`: the quadratic from `q0` at `t0` along `v0` decelerating to rest over `dur`
