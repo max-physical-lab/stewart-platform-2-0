@@ -1,0 +1,1323 @@
+{
+ "base": "2117201a77857c8d6ab1599fe88cfb8b0ddd0ca6",
+ "by": "vm-ecc0db",
+ "commit": "e8e50c4cd90023bd2c45cdc2c6ade005052963aa",
+ "ended": 1798227922,
+ "parts": [
+  {
+   "all": "2bcffe195fbd0552",
+   "file": "tests/test_run_save_peak.py",
+   "peak": 522,
+   "rc": 0,
+   "red": [],
+   "s": 21.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_run_save_peak.py::test_a_legs_run_export_loads_neither_the_simulator_nor_the_server": [
+     1.39
+    ],
+    "tests/test_run_save_peak.py::test_a_recorder_holds_a_tick_in_bytes_not_objects": [
+     0.38
+    ],
+    "tests/test_run_save_peak.py::test_a_run_packed_for_the_child_comes_back_as_it_was": [
+     0.0
+    ],
+    "tests/test_run_save_peak.py::test_a_save_peaks_at_a_bounded_size_per_tick": [
+     15.62
+    ],
+    "tests/test_run_save_peak.py::test_the_run_files_child_loads_neither_the_simulator_nor_the_server": [
+     1.25
+    ]
+   }
+  },
+  {
+   "all": "8e8513f74f836f23",
+   "file": "tests/test_real_server.py",
+   "peak": 1069,
+   "rc": 0,
+   "red": [],
+   "s": 17.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_server.py::test_a_host_that_died_is_not_rebuilt_by_the_next_page": [
+     3.34
+    ],
+    "tests/test_real_server.py::test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_hold": [
+     10.33
+    ]
+   }
+  },
+  {
+   "all": "7faf2356ec9643b8",
+   "file": "tests/test_sim_enable_gate_emu.py",
+   "part": true,
+   "peak": 869,
+   "rc": 0,
+   "red": [],
+   "s": 47.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_enable_gate_emu.py::test_enable_refuses_an_unreadable_leg": [
+     16.22
+    ],
+    "tests/test_sim_enable_gate_emu.py::test_sim_enable_refused_by_a_set_hold": [
+     16.85
+    ],
+    "tests/test_sim_enable_gate_emu.py::test_sim_hub_keeper_lives_in_its_own_state_dir": [
+     11.86
+    ]
+   }
+  },
+  {
+   "all": "f30270735b7e8635",
+   "file": "tests/test_espaux.py",
+   "peak": 589,
+   "rc": 0,
+   "red": [],
+   "s": 12.8,
+   "shared": {
+    "emu": 6.79
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_espaux.py::test_a_gap_in_the_g474s_line_count_is_counted_lost_and_a_restart_is_not": [
+     0.0
+    ],
+    "tests/test_espaux.py::test_a_line_that_is_not_one_is_refused_before_anything_is_sent[]": [
+     0.0
+    ],
+    "tests/test_espaux.py::test_a_line_that_is_not_one_is_refused_before_anything_is_sent[a$b]": [
+     0.0
+    ],
+    "tests/test_espaux.py::test_a_line_that_is_not_one_is_refused_before_anything_is_sent[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]": [
+     0.0
+    ],
+    "tests/test_espaux.py::test_an_answer_is_the_lines_from_our_write_until_a_quiet_spell": [
+     0.0
+    ],
+    "tests/test_espaux.py::test_an_imu_stream_above_what_the_g474_carries_is_refused_before_anything_is_sent": [
+     0.0
+    ],
+    "tests/test_espaux.py::test_recent_lines_are_the_last_n_oldest_first": [
+     0.0
+    ],
+    "tests/test_espaux.py::test_rtmachine_esp_carries_the_line_through_the_daemon_and_logs_each_send": [
+     0.41
+    ],
+    "tests/test_espaux.py::test_the_emulated_esp_answers_through_the_whole_path": [
+     0.76,
+     "emu"
+    ],
+    "tests/test_espaux.py::test_the_sim_plate_imu_gravity_matches_the_reads_as_the_bench_does": [
+     1.73,
+     "emu"
+    ],
+    "tests/test_espaux.py::test_with_no_line_it_listens_until_wait": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "c4c5f1a7071b5ff1",
+   "file": "tests/test_camera_hold.py",
+   "peak": 310,
+   "rc": 0,
+   "red": [],
+   "s": 7.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camera_hold.py::test_a_camd_that_goes_while_held_is_the_cameras_fault": [
+     0.02
+    ],
+    "tests/test_camera_hold.py::test_a_camera_that_is_always_open_is_held_for_nothing": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_a_closed_session_keeps_no_look_and_no_subscription": [
+     0.02
+    ],
+    "tests/test_camera_hold.py::test_a_hold_is_released_once_however_many_ends_say_so": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_hold_that_ends_the_trial_releases_the_camera": [
+     0.69
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[None]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first1]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first2]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_the_last_one_lets_go_gets_a_camera": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_lazy_sensor_holds_no_subscription_at_rest": [
+     0.23
+    ],
+    "tests/test_camera_hold.py::test_a_release_while_it_opens_leaves_nothing_open": [
+     0.42
+    ],
+    "tests/test_camera_hold.py::test_a_stopped_sensor_is_not_opened_again": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_acquire_does_not_wait_for_camd": [
+     0.41
+    ],
+    "tests/test_camera_hold.py::test_acquire_opens_it_and_release_closes_it_and_again": [
+     0.03
+    ],
+    "tests/test_camera_hold.py::test_an_open_that_fails_says_why_and_is_no_fault": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_camd_sees_a_subscriber_leave_at_once_with_nothing_on_the_line": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_the_readiness_sees_idle_opening_and_live": [
+     0.41
+    ],
+    "tests/test_camera_hold.py::test_the_ready_wait_covers_camds_answer_and_a_first_frame": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_the_subscription_lasts_until_the_last_holder_lets_go": [
+     0.12
+    ],
+    "tests/test_camera_hold.py::test_wait_ready_says_why_it_is_not": [
+     0.11
+    ]
+   }
+  },
+  {
+   "all": "a4c26384f9056b62",
+   "file": "tests/test_spawn_main.py",
+   "peak": 514,
+   "rc": 0,
+   "red": [],
+   "s": 4.5,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.34
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_spawn_main.py::test_a_spawn_child_of_the_hub_entry_does_not_load_the_hub": [
+     3.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "0cd8a10d6fd8782b",
+   "file": "tests/test_keeper_winddown.py",
+   "part": true,
+   "peak": 1284,
+   "rc": 0,
+   "red": [],
+   "s": 57.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_keeper_winddown.py::test_a_keeper_command_that_ends_with_rc_1_winds_the_machine_down": [
+     31.38
+    ],
+    "tests/test_keeper_winddown.py::test_a_keeper_sent_sigterm_winds_the_machine_down": [
+     22.52
+    ]
+   }
+  },
+  {
+   "all": "9eeb041d5274359a",
+   "file": "tests/test_home_sends_end_with_the_state.py",
+   "peak": 334,
+   "rc": 0,
+   "red": [],
+   "s": 4.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_home_sends_end_with_the_state.py::test_a_lease_with_no_end_to_come_sends_no_start[0.0]": [
+     0.0
+    ],
+    "tests/test_home_sends_end_with_the_state.py::test_a_lease_with_no_end_to_come_sends_no_start[None]": [
+     0.0
+    ],
+    "tests/test_home_sends_end_with_the_state.py::test_a_lease_with_no_end_to_come_sends_no_start[nan]": [
+     0.0
+    ],
+    "tests/test_home_sends_end_with_the_state.py::test_a_move_home_plays_on_a_lease_that_is_renewed_while_the_evidence_holds": [
+     0.0
+    ],
+    "tests/test_home_sends_end_with_the_state.py::test_an_end_of_the_proof_between_the_starts_check_and_its_write_sends_no_start[end]": [
+     0.0
+    ],
+    "tests/test_home_sends_end_with_the_state.py::test_an_end_of_the_proof_between_the_starts_check_and_its_write_sends_no_start[end_and_prove_again]": [
+     0.0
+    ],
+    "tests/test_home_sends_end_with_the_state.py::test_an_end_waits_for_a_lease_write_in_progress": [
+     0.3
+    ],
+    "tests/test_home_sends_end_with_the_state.py::test_evidence_lost_while_the_path_is_loaded_sends_no_start": [
+     0.0
+    ],
+    "tests/test_home_sends_end_with_the_state.py::test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof[the evidence]": [
+     0.0
+    ],
+    "tests/test_home_sends_end_with_the_state.py::test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof[the proof]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "38ec343ab7c2ce13",
+   "file": "tests/test_real_stop_epoch.py",
+   "peak": 337,
+   "rc": 0,
+   "red": [],
+   "s": 4.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_stop_epoch.py::test_a_hold_that_arose_while_the_start_was_certified_or_built_refuses_the_install[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_hold_that_arose_while_the_start_was_certified_or_built_refuses_the_install[move]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified[move]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified[stream]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install[move]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install[stream]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[move]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[stream]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[move]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[stream]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[balance-left]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[balance-taken over]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[move-left]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[move-taken over]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[script-left]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[script-taken over]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[stream-left]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[stream-taken over]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_way_home_the_worker_never_answers_is_refused_with_its_wording": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_an_idle_park_certified_while_somebody_came_back_to_the_machine_installs_nothing[started]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_an_idle_park_certified_while_somebody_came_back_to_the_machine_installs_nothing[taken]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[move]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[stream]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_idles-superseded by mode idle]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_idles-superseded by mode idle]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[move-certified-_hold_ran_out-the hold on the bench ran out]": [
+     0.03
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[move-certified-_idles-superseded by mode idle]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_hold_ran_out-the hold on the bench ran out]": [
+     0.03
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_idles-superseded by mode idle]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-certified-_hold_ran_out-the hold on the bench ran out]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-certified-_idles-superseded by mode idle]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-not begun-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-not begun-_idles-superseded by mode idle]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_idles-superseded by mode idle]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_idles-superseded by mode idle]": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "9c75718cee9920d1",
+   "file": "tests/test_host_shutdown.py",
+   "peak": 282,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_host_shutdown.py::test_a_session_built_while_the_server_goes_is_never_started": [
+     0.01
+    ],
+    "tests/test_host_shutdown.py::test_a_stop_survives_its_waiter_being_cancelled": [
+     0.01
+    ],
+    "tests/test_host_shutdown.py::test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on": [
+     0.22
+    ]
+   }
+  },
+  {
+   "all": "d4d0d938a07aade4",
+   "file": "tests/test_power_verb.py",
+   "peak": 244,
+   "rc": 0,
+   "red": [],
+   "s": 3.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_power_verb.py::test_a_motor_command_that_could_not_be_saved_is_done_and_says_so[off]": [
+     0.01
+    ],
+    "tests/test_power_verb.py::test_a_motor_command_that_could_not_be_saved_is_done_and_says_so[on]": [
+     0.0
+    ],
+    "tests/test_power_verb.py::test_a_motor_off_whose_page_left_is_logged_as_that_pages": [
+     0.0
+    ],
+    "tests/test_power_verb.py::test_a_platform_action_goes_to_the_session_with_who_asked_and_the_run_holds_after_it_unless_enable": [
+     0.02
+    ],
+    "tests/test_power_verb.py::test_a_release_stops_what_keeps_the_plate_moving_before_it_asks": [
+     0.0
+    ],
+    "tests/test_power_verb.py::test_an_unknown_action_is_refused_before_the_machine": [
+     0.0
+    ],
+    "tests/test_power_verb.py::test_motor_on_is_refused_over_a_drive_that_is_on_while_the_supply_is_on": [
+     0.0
+    ],
+    "tests/test_power_verb.py::test_motor_on_is_taken_when_the_supply_is_off_whatever_the_last_read_of_a_drive_said": [
+     0.0
+    ],
+    "tests/test_power_verb.py::test_power_motor_answers_the_asking_page_with_the_state_the_board_said": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "5a6c5b2a688c69ae",
+   "file": "tests/test_modegate_reads.py",
+   "peak": 307,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_modegate_reads.py::test_a_corrupt_calibration_is_refused_with_its_read_error_and_not_as_power_off": [
+     0.56
+    ],
+    "tests/test_modegate_reads.py::test_a_dead_camera_refuses_balance_with_its_reason": [
+     0.0
+    ],
+    "tests/test_modegate_reads.py::test_a_running_script_and_proven_whole_turns_are_read_off_the_session": [
+     0.0
+    ],
+    "tests/test_modegate_reads.py::test_the_calibration_is_read_once_per_change_of_its_file": [
+     0.01
+    ],
+    "tests/test_modegate_reads.py::test_with_the_link_down_the_supply_switch_is_not_known": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "99b6a880e0620cb0",
+   "file": "tests/test_paths.py",
+   "peak": 348,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.38
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_paths.py::test_bind_addr_rejects_local_tailnet": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_calibration_env_beats_state_dir": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_cli": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_defaults_are_todays_paths": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_endpoints_schema": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_no_felix_literal_in_code": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_paths_imports_stdlib_only": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_report_default_follows_state_dir[evals.fidelity]": [
+     0.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_report_default_follows_state_dir[vision.plate]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_server_runs_dir_follows_state_dir": [
+     0.46,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_state_dir_env_moves_everything": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_state_dir_expands_tilde_and_rejects_relative": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_state_is_the_shell_tools_variable_and_needs_no_table": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_urls_follow_bind": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "13c713453a27b7da",
+   "file": "tests/control_phone.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_phone.test.mjs::1 detents: peek, half, most of the screen, ascending": [
+     0
+    ],
+    "tests/control_phone.test.mjs::2 a slow release settles on the nearest detent; a flick goes one on, never past the ends": [
+     0
+    ],
+    "tests/control_phone.test.mjs::3 a tap on the grabber steps up, from the top back to peek; a press on the tabs stays": [
+     0
+    ],
+    "tests/control_phone.test.mjs::4 dragging is kept between a little under peek and the top": [
+     0
+    ],
+    "tests/control_phone.test.mjs::5 the view is framed between the bar and the sheet, or left of the column on its side": [
+     0
+    ],
+    "tests/control_phone.test.mjs::6 every desk window id is in exactly one phone group, and the groups cover the desk": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f7103780486e6815",
+   "file": "tests/test_imucal.py",
+   "peak": 268,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_imucal.py::test_one_writer": [
+     0.01
+    ],
+    "tests/test_imucal.py::test_section_round_trip": [
+     0.24
+    ],
+    "tests/test_imucal.py::test_section_without_gyro_gain_reads_unknown_not_unit": [
+     0.28
+    ],
+    "tests/test_imucal.py::test_the_attitude_closes_at_the_park_pose_where_newton_from_pose_0_does_not": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "c78c768d06ef4bc5",
+   "file": "tests/test_jsonlog.py",
+   "peak": 205,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_jsonlog.py::test_a_field_that_is_not_json_is_written_as_text": [
+     0.0
+    ],
+    "tests/test_jsonlog.py::test_a_readiness_failure_the_log_cannot_take_is_recorded_in_the_event_log": [
+     0.0
+    ],
+    "tests/test_jsonlog.py::test_configure_twice_leaves_one_host_handler": [
+     0.0
+    ],
+    "tests/test_jsonlog.py::test_every_server_log_line_is_json_with_ts_level_and_event": [
+     0.03
+    ],
+    "tests/test_jsonlog.py::test_no_stderr_means_no_log_line_and_no_error": [
+     0.06
+    ]
+   }
+  },
+  {
+   "all": "4604e677521dbcd2",
+   "file": "tests/control_power_motor.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_power_motor.test.mjs::1 motor off: one press of Motor on sends the verb and the card says the supply is off": [
+     0.02
+    ],
+    "tests/control_power_motor.test.mjs::2 motor on: Motor off takes two presses; no switch told or no verb: no button": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "38d8a366f0a43b45",
+   "file": "tests/eyecam.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/eyecam.test.mjs::1 a first view (nothing remembered) starts collapsed at the bottom left, not over the model": [
+     0
+    ],
+    "tests/eyecam.test.mjs::2 a remembered placement is kept as it was left: no first-view default over it": [
+     0
+    ],
+    "tests/eyecam.test.mjs::3 a defined --dock-w sets the window width (px, as the CSS length reads)": [
+     0
+    ],
+    "tests/eyecam.test.mjs::4 no --dock-w defined: the default 320 px, not NaN and not the canvas size": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a2aacd4c32c67f79",
+   "file": "tests/look_kit_locks.test.mjs",
+   "peak": 142,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/look_kit_locks.test.mjs::1 a locked tile in a paused dock is dimmed by the kit (the paused rule never lights it), an unlocked one is lit": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::10 Move: no ancestor of a locked action dims it again (one dim, the kit one)": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::11 reduced motion: the tile transform and transition are none, the hover included, in the prefers-reduced-motion block": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::12 every :disabled selector left in web/look is on the allow-list with its reason (a new one is reviewed here)": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::13 the palette: the highlighted row is accent and accent ink on hover; another row takes the kit hover tint": [
+     0.02
+    ],
+    "tests/look_kit_locks.test.mjs::14 no palette row rule keys on focus: a row is never focused (tabindex -1, its mousedown is prevented)": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::15 a legbars label is painted in the panel muted ink, the meter value and track are not": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::16 a drives meter label is painted in the panel muted ink, the meter value is not": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::2 a locked tile gets no hover scale; an open one does": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::3 a locked pitcher \u2715 gets no hover colour; an open one takes the bad ink": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::4 a locked console option shows the default cursor; an open one the pointer": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::5 the dock note is ink when the dock is inert (Move); the muted ink otherwise": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::6 the \u2715 keeps its 18 px on the phone: the kit phone rule (40 px for every window button) gives way to the page min-height 0": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::7 the phone rule leaves the action tiles their 44 px": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::8 the pitcher rows: a 9ch label column (the longest caption, distance, is 8 characters), an 8ch value column, and the label font": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::9 a launch row with its hidden label has no caption column: minmax(0, 1fr) 8ch": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "da17853d2c8d92f3",
+   "file": "tests/control_golden_messages.test.mjs",
+   "peak": 132,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_golden_messages.test.mjs::1 the table: ids are unique, and each has a driver": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::10 Clear \u00b7 one press (a fault frame)": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::11 Motor on \u00b7 one press (the supply off)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::12 Motor off \u00b7 first press only: arms, sends nothing": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::13 Motor off \u00b7 second press within ARM_MS": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::14 \u00d7 \u00b7 one press (the machine was turned by hand: the rotation warning stands)": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::15 Restart \u00b7 one press (a doubted position on a machine no camera sees)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::16 Calibrate \u00b7 one press (a doubt about the legs is the alarm, and Calibrate is the way out)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::17 Script Run \u00b7 Run with the picked script": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::18 Script Stop (stopScript) \u00b7 Stop": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::19 Script Run with loop \u00b7 Run, then its recording is written and it finished: the re-run": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::2 lease chip (renew) \u00b7 a frame says this page drives; the renewal sends": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::20 Go (Move) \u00b7 Go, speed 60 %": [
+     0.08
+    ],
+    "tests/control_golden_messages.test.mjs::21 Target sliders (Stream) \u00b7 a slider drag lands (the stream of the pose)": [
+     0.03
+    ],
+    "tests/control_golden_messages.test.mjs::22 Target band walls \u00b7 a slider move in Stream or Move asks the walls": [
+     0.02
+    ],
+    "tests/control_golden_messages.test.mjs::23 Target band walls (paused) \u00b7 a slider move asks the walls while paused: nothing is sent; the ask waits for Resume": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::24 mode switch (bar.modes) \u00b7 switch to Stream": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::25 mode switch (bar.modes): Balance \u00b7 switch to Balance: the trial seconds come from the mode row (hello valueDefaults, 20 s); the host refuses a Balance without them": [
+     0.03
+    ],
+    "tests/control_golden_messages.test.mjs::26 Rate (bar.rate) \u00b7 a rate of 2": [
+     0.02
+    ],
+    "tests/control_golden_messages.test.mjs::27 Pause (bar.pause) \u00b7 press while running": [
+     0.02
+    ],
+    "tests/control_golden_messages.test.mjs::28 Resume (badge) \u00b7 press while paused": [
+     0.02
+    ],
+    "tests/control_golden_messages.test.mjs::29 Stop (Calibrate) \u00b7 Stop pressed while a calibration runs": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::3 Take control \u00b7 another page holds a live lease: two presses within ARM_MS": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::30 ball kind select \u00b7 pick ping-pong": [
+     0.02
+    ],
+    "tests/control_golden_messages.test.mjs::31 \u00d7 (take the ball away) \u00b7 press": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::32 Flick \u00b7 press": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::33 Push \u00b7 press": [
+     0.02
+    ],
+    "tests/control_golden_messages.test.mjs::34 Place \u00b7 press": [
+     0.02
+    ],
+    "tests/control_golden_messages.test.mjs::35 Throw \u00b7 press (the aim as set)": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::36 by select (speed) \u00b7 configure asks the aim (the hello preview), then the by select is set to speed: each preview after its debounce": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::37 \ud83c\udfb2 Roll (verified envelope) \u00b7 a verified drop rolled by the host": [
+     0.02
+    ],
+    "tests/control_golden_messages.test.mjs::38 lease renewal (default 1 s) \u00b7 a frame each 999, 1000, 1999, 2000 ms: a claim at 0, 1000, 2000 (the boundary, both sides)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::39 lease renewal (leaseRenewS 2) \u00b7 hello leaseRenewS 2: a claim at 0, 2000, 4000 only": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::4 Take control \u00b7 the other holder lapsed (ttl 0): one press": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::40 script loop after a run off its path \u00b7 its recording says it left its path: no re-run": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::41 script loop after a stopped run \u00b7 its recording says stopped: no re-run": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::42 throw by speed, arc high \u00b7 by speed with value 9 on a high arc: speed is value \u00d7 1000 (9000), arc high": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::43 throw with spin \u00b7 spin 1 rev/s at azimuth 0: the spin vector is (0, 2\u03c0, 0)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::44 Drag: a drag on the plate \u00b7 press, drag past the threshold, release: start (kind drag, the press point), the level, end": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::45 Drag: the hand resting \u00b7 a drag held still for 600 ms: the level repeats on a beat (three of 200 ms) so the host's TTL never lapses": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::46 stream throttle (SEND_MS 33) \u00b7 moves at 1010, 1040, 1045, 1100 ms: the 1040 move waits its timer (33 ms from the first, not 40), the 1045 move queues behind it, the 1100 move is past the window and sends at once": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::47 stream throttle: the last value is sent on release \u00b7 a move inside the throttle window, then release: the queued level is sent before the end": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::48 rounding \u00b7 a 45\u00b0 drag \u00b7 a 45\u00b0 drag: the level's vector at 4 decimals (not 3)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::49 ball \u00b7 Drag: a drag on the ball \u00b7 a drag on the ball: start (target ball, no point), the level, end": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::5 Enable \u00b7 one press (drives off)": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::50 Rotate: a sweep about the plate's centre \u00b7 the pointer sweeps a quarter turn about the centre (the full torque): start (kind rotate), the level about +z, end": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::51 Rotate: a sweep the other way \u00b7 a quarter turn backwards: the level about -z": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::52 Hit: a click on the plate \u00b7 press and release at once (25 ms held): the impulse, down onto the plate": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::53 rounding \u00b7 a click on a tilted plate \u00b7 a click on a tilted plate: the normal's direction at 4 decimals (-0.1235, not -0.124)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::54 ball \u00b7 Hit: a click on the ball \u00b7 a click on the ball: the impulse along the way away from the hand (+x), no point": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::6 Release \u00b7 first press only: arms, sends nothing": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::7 Release \u00b7 second press within ARM_MS": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::8 E-stop \u00b7 one press (locked only while the link is down)": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::9 Park \u00b7 one press (drives on)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "52c26f04e77826a7",
+   "file": "tests/control_camera_panel.test.mjs",
+   "peak": 105,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_camera_panel.test.mjs::1 a real machine shows the camera stream and builds no model view": [
+     0.01
+    ],
+    "tests/control_camera_panel.test.mjs::2 the sim and the emulator show the model view": [
+     0.01
+    ],
+    "tests/control_camera_panel.test.mjs::3 the real stream is held only while the panel is open and on screen": [
+     0.01
+    ],
+    "tests/control_camera_panel.test.mjs::4 a line moved to another machine shows that machine's picture, and the old stream is freed at once": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a4942ec188a913aa",
+   "file": "tests/control_fan_card.test.mjs",
+   "peak": 114,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_fan_card.test.mjs::1 the rows: fan.set takes a level 0-1 (any power state, the lease), fan.get is a free read; both are on the platform rig": [
+     0.01
+    ],
+    "tests/control_fan_card.test.mjs::2 the switch asks for the level on, and for 0 off; it is repainted from the answer only": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::3 the lamp follows the hand: the newest level each animation frame, none waiting for an answer; the one let go of is the one kept": [
+     0.01
+    ],
+    "tests/control_fan_card.test.mjs::4 the hand turns an output on from off, and off at 0; the switch then brings back a level": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::5 a drag that ends where it began is let go of like any other: its level is the one kept": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::6 the slider starts where the board is": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::7 each output is one line, a switch and its level in percent; a hello asks the board for both, and not while the gate says the fan waits": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::8 a refusal (the G474 did not answer, an old firmware) is said on the card and the board's state is unknown again": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::9 the lamp row: its switch and brightness ask light.set, and it shows the board's duty": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3b4eb15b71d4a004",
+   "file": "tests/control_livecam.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_livecam.test.mjs::1 frames are drawn as they arrive, split by Content-Length, even across chunk edges, and each decoded picture is closed": [
+     0.01
+    ],
+    "tests/control_livecam.test.mjs::10 a failure of a stream that was shut and opened again does not touch the new one": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::11 a failure after the panel was shut is not retried": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::12 a status that never answers does not end the retries": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::13 shut while the retry is waiting: the retry does not fire": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::14 a frame decoded for a stream that was shut and opened again is not drawn on the new one": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::15 the frame is drawn at the canvas size, and the connecting note is gone once a frame is shown": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::16 show(true) again on a live stream asks for nothing and keeps the picture": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::17 the status of an old failed stream, arriving late, does not touch the new stream's picture": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::18 overlay draws the live ball sighting on the stacked overlay canvas and clears on null": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::2 no picture is shown before a frame has come, nor after the panel was shut and opened again": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::3 a frame that was being decoded when the panel was shut is not drawn": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::4 every frame re-arms the stall watch: a healthy stream is not cut after policy.camera.stall": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::5 a stream that cannot be read is let go, not left holding a slot": [
+     0.01
+    ],
+    "tests/control_livecam.test.mjs::6 shut: the stream is aborted (the proxy slot freed) and nothing is retried": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::7 a refused stream says why, asks again after policy.camera.retry, and recovers": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::8 the words: offline when camd is down or the hub does not answer, busy when another tab holds the stream": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::9 a stream that ends, or sends no frame for policy.camera.stall, leaves the words, not the last frame": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b157896fb2c31582",
+   "file": "tests/control_pose_hosts.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_pose_hosts.test.mjs::1 no answer from the host: said, and nothing decided": [
+     0.04
+    ],
+    "tests/control_pose_hosts.test.mjs::2 a dragged plate (follow): its standing at once; Stream sends none of its poses (the drag does), set() leads": [
+     0.02
+    ],
+    "tests/control_pose_hosts.test.mjs::3 a reconnect alone (home) already forgets: the next question walks from pose 0, not an old answer": [
+     0.02
+    ],
+    "tests/control_pose_hosts.test.mjs::4 the walls reply is read as whose the target was when they were asked (askedHosts), not whose it is now": [
+     0.01
+    ],
+    "tests/control_pose_hosts.test.mjs::5 a pose the host refused: neither the target nor pending when it comes again (follow or set)": [
+     0.01
+    ],
+    "tests/control_pose_hosts.test.mjs::6 a sure target refused after a host's own: back to it, streamed again (the host was sent the refused one)": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "55dca5b19b9c3099",
+   "file": "tests/replay_imu.test.mjs",
+   "peak": 108,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/replay_imu.test.mjs::1 the series is two strips, specific force in g and body rate in \u00b0/s, three axes each, on the run's own time axis": [
+     0
+    ],
+    "tests/replay_imu.test.mjs::2 a sample sits in its time bin: the bin of 1.5 s of 3 s is the middle one, and the gyro is in \u00b0/s": [
+     0
+    ],
+    "tests/replay_imu.test.mjs::3 a still plate scales its strips to the floors: 1 g and 10 \u00b0/s": [
+     0
+    ],
+    "tests/replay_imu.test.mjs::4 a run with no series, or an empty one, has no strips": [
+     0
+    ],
+    "tests/replay_imu.test.mjs::5 the plate IMU is loaded for every kind that carries the series, and the playhead moves on every frame": [
+     0.01
+    ],
+    "tests/replay_imu.test.mjs::6 drawn: the strips are labelled with their units and axes, the playhead is drawn at the frame's time, and a run without the series hides them": [
+     0.01
+    ],
+    "tests/replay_imu.test.mjs::7 dispose unwatches the theme: every observer disconnected, every matchMedia listener removed (#1702)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "829ba524ee8ea74b",
+   "file": "tests/control_eyeview.test.mjs",
+   "peak": 108,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_eyeview.test.mjs::1 a shot draws the picture and nothing over it (no overlay, no text)": [
+     0.02
+    ],
+    "tests/control_eyeview.test.mjs::2 the picture is copied out of the main canvas whole (the bottom-left rectangle of the drawing buffer) at the canvas size": [
+     0.01
+    ],
+    "tests/control_eyeview.test.mjs::3 an unchanged pose draws nothing the second time": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "9dc9a1b6fffd422b",
+   "file": "tests/control_modebar.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_modebar.test.mjs::1 modeList: the host's modes, in its order, as the bar takes them": [
+     0
+    ],
+    "tests/control_modebar.test.mjs::2 gate: ok, or the missing words joined; a mode the document lacks may not run": [
+     0
+    ],
+    "tests/control_modebar.test.mjs::3 a mode not ready is disabled with the host's words; the gate's reason comes first; ready ones keep their own title": [
+     0.01
+    ],
+    "tests/control_modebar.test.mjs::4 newer: a readiness message replaces the hello's unless older": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "c46fe4d3a9bb6518",
+   "file": "tests/desk_size_words.test.mjs",
+   "peak": 87,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/desk_size_words.test.mjs::1 grow: its title and aria-label say what a press does, after add() and after each size step": [
+     0.02
+    ],
+    "tests/desk_size_words.test.mjs::2 close: labelled close, titled with what it does (it is hidden until the window has an onClose)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "1171b848a22de13c",
+   "file": "tests/control_ask_hub.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_ask_hub.test.mjs::1 by default a question goes to the hub that served the page (a relative URL), a POST as JSON": [
+     0.01
+    ],
+    "tests/control_ask_hub.test.mjs::2 once the page names its line's hub, every question follows it at the next ask, a switch back included": [
+     0
+    ],
+    "tests/control_ask_hub.test.mjs::3 start.js hands the line's origin to ask before the page asks anything (shared/ does not import control/)": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "2243f910c1fe9d47",
+   "file": "tests/control_eyeproj.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_eyeproj.test.mjs::1 the lens: the focal length in sensor pixels is half the sensor height over the half FOV": [
+     0
+    ],
+    "tests/control_eyeproj.test.mjs::2 the centre pixel's ray is the view direction; a right-of-centre pixel leans right, a pixel above centre leans up": [
+     0
+    ],
+    "tests/control_eyeproj.test.mjs::3 the NDC of the view centre is the origin and of a point on the ray is the pixel\u2019s NDC (three project)": [
+     0
+    ],
+    "tests/control_eyeproj.test.mjs::4 the NDC of world points off the ray: three agrees, and a point behind the eye is not drawn in front (depth sign)": [
+     0
+    ],
+    "tests/control_eyeproj.test.mjs::5 holdDraws: a shot is held until shotMs has passed; then a shadow map pending holds one draw, up to twice shotMs": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "516133f807c9ffe4",
+   "file": "tests/control_rig_rows.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_rig_rows.test.mjs::1 the words of an absent control are the page's: \"Not available\"; isAbsent names exactly them": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::10 the page shows the absent reason nowhere as a lock: the console line, the notice lines and the bound controls read isAbsent": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::11 a reason line bound to an absent row shows nothing; a present reason shows": [
+     0.02
+    ],
+    "tests/control_rig_rows.test.mjs::2 real page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::3 real page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::4 real page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::5 emu page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::6 emu page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::7 emu page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::8 a key and its object form are one control: the stop check follows the name, not the spelling": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::9 a stop with no row on the page is still never locked; a non-stop with no row is not here": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3261ac0236821771",
+   "file": "tests/inspect_report.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "skipped": [],
+   "tests": {
+    "tests/inspect_report.test.mjs::1 a measured clearance is handed on, and null (nothing within the margin) stays the >margin sentinel": [
+     0
+    ],
+    "tests/inspect_report.test.mjs::2 a report with no minClearance is an error, not Infinity": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "8508e544ce21c20e",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 1081,
+   "rc": 0,
+   "red": [],
+   "s": 81.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_every_code_it_ends_with_is_declared": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_the_page_may_leave_and_the_job_goes_on_with_no_lease": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_the_wait_for_an_enable_ends_with_a_stop[a Stop]": [
+     0.06
+    ],
+    "tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True]": [
+     76.87
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
