@@ -143,6 +143,55 @@ def test_a_detector_expecting_a_tennis_ball_finds_any_balls_size(cam, radius):
     assert all(r is not None and np.hypot(*(r.px - px)) < 1.0 and abs(r.d_px - d) < 0.03 * d for r, px, d in res)
 
 
+# The tennis ball as REAL's camera shows it, each number measured on 60 full-size pictures (2026-12-25): its limb a step of about 100 gray levels,
+# noise of 1.6 whatever the level, sharpened. (Imaging's own noise is five times that, and hides the halo.)
+CAMERA_NOISE = 1.6
+REAL_TENNIS = synth.Imaging(
+    markers=False, glare=False, ball_albedo=0.6, ambient=0.95, read_noise=CAMERA_NOISE, shot_gain=0.0, sharpen=1.05
+)
+
+
+def test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline(cam):
+    """#2019: a second edge lies 3 px outside the ball's; the outline, or a part of it, was read from it in some frames, and the ball hopped 0.5 mm.
+    Read from where a moving ball's track looks for it, a pixel off."""
+    places = [(54.4, 16.0), (55.0, 54.0), (-60.0, 40.0), (20.0, -70.0), (-30.0, -30.0), (70.0, 20.0), (0.0, 60.0)]
+    det, rng = Detector(DetectorSpec(**ball_gate(cam, 33.5)), cam.f, (cam.cx, cam.cy)), np.random.default_rng(0)
+    off, wide = [], []
+    for xy in places:
+        R, x, ball = scene(cam, Case(xy, 33.5))
+        px, d = synth.truth(cam, R, ball, 33.5)
+        for _ in range(4):
+            r = det.detect(synth.render(cam, R, x, ball, 33.5, REAL_TENNIS, rng), (px[0] + 0.7, px[1] - 0.7, d))
+            assert r is not None and r.mode == "track"
+            off.append(np.hypot(*(r.px - px)))
+            wide.append(abs(r.d_px - d))
+    assert max(off) < 0.1 and max(wide) < 0.5, (np.round(off, 2), np.round(wide, 1))  # px (0.2 mm is 0.6 px)
+
+
+@pytest.mark.parametrize(
+    "limb, near, radii, arc",
+    [
+        pytest.param(40.0, 100.0, (4.0, 400.0), 180, id="a thing 2.5 times as strong outside it"),
+        pytest.param(110.0, -110.0, (-8.0, -4.0), 180, id="a print as strong inside it"),
+        pytest.param(110.0, 20.0, (-3.5, 0.0), 360, id="the halo's brighter side inside it"),
+    ],
+)
+def test_an_edge_close_to_the_balls_own_is_not_read_for_it(cam, limb, near, radii, arc):
+    """Over `arc` degrees of its outline the ball has an edge of the other sign beside its own: a white bar of the plate behind a faint ball, a dark
+    ring printed on it, or a sixth as strong what the sharpening leaves inside. The ball's own edge is read."""
+    at, radius = np.array([700.0, 450.0]), 105.0
+    v, u = np.mgrid[0 : cam.h, 0 : cam.w].astype(np.float32)
+    out, turn = np.hypot(u - at[0], v - at[1]) - radius, np.degrees(np.arctan2(v - at[1], u - at[0])) % 360
+    img = 100.0 + np.where(out < 0, limb, 0.0) + np.where((out > radii[0]) & (out < radii[1]) & (turn < arc), near, 0.0)
+    img = cv2.GaussianBlur(img.astype(np.float32), (0, 0), 0.7)
+    det = Detector(DetectorSpec(d_min=60.0, d_max=330.0, d_expect=2 * radius, polarity="either"))
+    for seed in range(8):
+        noise = np.random.default_rng(seed).normal(0, CAMERA_NOISE, u.shape)
+        frame = np.clip(np.rint(img + noise), 0, 255).astype(np.uint8)
+        r = det.detect(frame, prior=(at[0] + 1.0, at[1], 2 * radius))
+        assert r is not None and np.hypot(*(r.px - (at + 0.5))) < 0.2 and abs(r.d_px - 2 * radius) < 0.4, (seed, r)
+
+
 def test_no_ball_is_no_detection_even_with_glare_and_markers(cam):
     R, x = synth.level_plate(cam)
     rng = np.random.default_rng(1)
