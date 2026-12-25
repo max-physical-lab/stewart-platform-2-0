@@ -1,0 +1,34 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+mutant 5: SURVIVED rc=0
+...................                                                      [100%]
+19 passed in 1.21s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+mutant 6: SURVIVED rc=0
+...................                                                      [100%]
+19 passed in 0.95s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+mutant 7: killed rc=1
+.................F.                                                      [100%]
+=================================== FAILURES ===================================
+___________________ test_a_stale_level_refuses_balance_only ____________________
+
+    def test_a_stale_level_refuses_balance_only():
+        """A level measured through zeros the store has replaced (DEPENDS) refuses Balance, with recalibrate as the fix; no other mode reads it."""
+        why = "the IMU calibration (rev 1) is older than the zeros (rev 2 changed zero): measure it again (imurec level) first"
+        miss = modegate.missing(_ready(level_stale=why), "balance")
+        assert [x["code"] for x in miss] == ["imu_level"]
+        assert miss[0]["why"] == why and miss[0]["hint"] is not None and miss[0]["hint"].endswith("cal recalibrate")
+>       assert _codes(_ready(level_stale=why), "move") == []
+E       AssertionError: assert ['imu_level'] == []
+E         
+E         Left contains one more item: 'imu_level'
+E         Use -v to get more diff
+
+tests/test_modegate.py:188: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_modegate.py::test_a_stale_level_refuses_balance_only - Asse...
+1 failed, 18 passed in 1.08s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
