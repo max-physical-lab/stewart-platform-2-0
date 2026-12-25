@@ -499,3 +499,15 @@ t7f5-cloudwork cmd tests7 t7f5-cloudwork sh tools/test-one.sh tests/test_cloudwo
 t7f5-rust cmd tests7 t7f5-rust sh tools/rust-test.sh -p sp2-core
 rc-2073 cmd records rc-2073 sh tools/test-one.sh tests/test_recalibrate.py
 rc-2073r cmd records-red2073b rc-2073r sh tools/test-one.sh tests/test_recalibrate.py
+ss5n13 cmd ss-mut ss-n5-13 sh mutx/run.sh mutx/kept10 S49 S51 S52 S53
+ss5n14 cmd ss-mut ss-n5-14 sh mutx/run.sh mutx/kept10 S54 S55 S56 S57
+ss5n15 cmd ss-mut ss-n5-15 sh mutx/run.sh mutx/kept10 S58 S59 S60 S61
+ss5n16 cmd ss-mut ss-n5-16 sh mutx/run.sh mutx/kept10 S62 S63 S64 S65
+ss5n17 cmd ss-mut ss-n5-17 sh mutx/run.sh mutx/kept10 S68 S69 S70 S71
+ss5n18 cmd ss-mut ss-n5-18 sh mutx/run.sh mutx/kept10 S72 S73 S74 S76
+ss5o13 cmd ss-mut ss-o5-13 sh mutx/runold.sh mutx/old10 S49 S51 S52 S53
+ss5o14 cmd ss-mut ss-o5-14 sh mutx/runold.sh mutx/old10 S54 S55 S56 S57
+ss5o15 cmd ss-mut ss-o5-15 sh mutx/runold.sh mutx/old10 S58 S59 S60 S61
+ss5o16 cmd ss-mut ss-o5-16 sh mutx/runold.sh mutx/old10 S62 S63 S64 S65
+ss5o17 cmd ss-mut ss-o5-17 sh mutx/runold.sh mutx/old10 S68 S69 S70 S71
+ss5o18 cmd ss-mut ss-o5-18 sh mutx/runold.sh mutx/old10 S72 S73 S74 S76
