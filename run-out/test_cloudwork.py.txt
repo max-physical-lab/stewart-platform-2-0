@@ -1,0 +1,36 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...........F..                                                           [100%]
+=================================== FAILURES ===================================
+_____________ test_a_page_test_file_has_a_verdict_of_its_own_tests _____________
+
+repo = <tests.cloud_box.Repo object at 0x7f9ae2e6caa0>
+
+    def test_a_page_test_file_has_a_verdict_of_its_own_tests(repo: Repo):
+        """Mutants: a skipped test left out of the record, or counted as passed; the file that node reports in place of tests taken for one."""
+        head = "import { test, describe } from 'node:test';\n"
+        pages = {
+            "ok": head + "test('one', () => {});\ntest('one', async (t) => { await t.test('in', () => {}); });\n",
+            "mac": head + "test('here', () => {});\ntest('there', { skip: 'a Mac' }, () => {});\n",
+            "later": head + "test('here', () => {});\ntest.todo('not yet');\n",
+            "open": head + "test('here', () => {});\ntest.todo('not yet', () => { throw new Error('open'); });\n",
+            "hides": head + "test('here', () => {});\ndescribe.skip('all of it', () => { test('in', () => {}); });\n",
+            "leaves": head + "test('here', () => {});\ntest('gone', () => { process.exit(0); });\n",
+            "empty": "",
+            "red": head + "test('here', () => {});\ntest('bad', () => { throw new Error('told'); });\n",
+            "broken": "not a program\n",
+        }
+        for name, text in pages.items():
+            repo.write(f"tests/{name}.test.mjs", text)
+        repo.commit("page tests")
+        files = [f"tests/{name}.test.mjs" for name in pages]
+        p = repo.tool("run", "feature")
+        got = {r["file"]: r for r in repo.verdict(f"cloud/green-feature-{repo.head()}-1of1")["parts"]}
+        assert set(files) <= set(got), p.stdout + p.stderr
+>       assert list(got["tests/ok.test.mjs"]["tests"]) == [f"tests/ok.test.mjs::{n}" for n in ("1 one", "2 in", "3 one")]
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'tests'
+
+tests/test_cloudwork.py:201: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_cloudwork.py::test_a_page_test_file_has_a_verdict_of_its_own_tests
+1 failed, 13 passed in 30.24s

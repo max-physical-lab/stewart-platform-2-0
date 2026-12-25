@@ -1,0 +1,51 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......F....................                                              [100%]
+=================================== FAILURES ===================================
+___ test_page_tests_are_judged_too_and_run_again_when_what_they_read_changes ___
+
+repo = <tests.cloud_box.Repo object at 0x7f3a35850cd0>
+
+    def test_page_tests_are_judged_too_and_run_again_when_what_they_read_changes(repo: Repo):
+        """Mutants: the page tests left out of `ask`; what a page test, or a module it imports, names not looked for in a change."""
+        head = "import { test } from 'node:test';\nimport { readFileSync } from 'node:fs';\nconst root = new URL('..', import.meta.url);\n"
+        pages = {
+            "alone": "test('t', () => {});\n",
+            "doc": "test('t', () => { readFileSync(new URL('docs/a.md', root)); });\n",
+            "named": "test('t', () => { for (const kind of ['md']) readFileSync(new URL(`docs/a.${kind}`, root)); });\n",
+            "helped": "import './help.mjs';\ntest('t', () => {});\n",
+            "folder": "test('t', () => { readFileSync(new URL('host/' + 'link.py', root)); });\n",
+        }
+        for name, body in pages.items():
+            repo.write(f"tests/{name}.test.mjs", head + body)
+        repo.write("tests/help.mjs", "export const at = '../host';\n")
+        for name in ("docs/a.md", "host/link.py", "web/x.js", "c.md"):
+            repo.write(name, "")
+        repo.commit("page tests")
+        p = repo.tool("ask")
+        assert "asked for 9 test files" in p.stdout, p.stdout + p.stderr
+        repo.work("m1")
+        repo.git("fetch", "-q", "origin")
+        files = {name: f"tests/{name}.test.mjs" for name in pages}
+        base = repo.git("rev-parse", "HEAD")
+        for changed, again in (
+            ("c.md", []),
+            ("docs/a.md", ["doc", "named"]),
+            ("host/link.py", ["helped", "folder"]),
+            ("tests/help.mjs", ["helped"]),
+            ("tests/alone.test.mjs", ["alone"]),
+            ("web/x.js", list(pages)),
+            ("package-lock.json", list(pages)),
+        ):
+            repo.write(changed, "// changed\n")
+            repo.commit(changed)
+>           assert repo.tool("left", "feature", *files.values()).stdout.split() == [files[n] for n in again], changed
+E           AssertionError: c.md
+E           assert ['tests/alone...der.test.mjs'] == []
+E             
+E             Left contains 5 more items, first extra item: 'tests/alone.test.mjs'
+E             Use -v to get more diff
+
+tests/test_cloudgreen.py:94: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_cloudgreen.py::test_page_tests_are_judged_too_and_run_again_when_what_they_read_changes
+1 failed, 26 passed in 51.12s
