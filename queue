@@ -476,3 +476,7 @@ fsx18 cmd fine-sway fsx18 uv run python -m evals.finesway steps G1 0.13
 fsx19 cmd fine-sway fsx19 uv run python -m evals.finesway fast F1 0.13
 fsx20 cmd fine-sway fsx20 uv run python -m evals.finesway wirelimit F1 0.13
 fsx21 cmd fine-sway fsx21 uv run python -m evals.finesway wirejitter F1 0.13
+hv3zs1 cmd heavy-side hv3zs1 sed -i '/^    h = est\[.heavy.\]/a\    return est["bias"] - (1 - faded) * (est["pull"] - est["level"])' control/balancer.py && grep 'return est.*1 - faded' control/balancer.py && uv run python -m evals.simgap sim F1 --truth tennis --learned --draws 0-9 -j 4 > $OUT/r.jsonl
+hv3zs3 cmd heavy-side hv3zs3 sed -i '/^    h = est\[.heavy.\]/a\    return est["bias"] - (1 - faded) * (est["pull"] - est["level"])' control/balancer.py && grep 'return est.*1 - faded' control/balancer.py && uv run python -m evals.simgap sim F3 --truth tennis --learned --draws 0-9 -j 4 > $OUT/r.jsonl
+hv3zs5 cmd heavy-side hv3zs5 sed -i '/^    h = est\[.heavy.\]/a\    return est["bias"] - (1 - faded) * (est["pull"] - est["level"])' control/balancer.py && grep 'return est.*1 - faded' control/balancer.py && uv run python -m evals.simgap sim F5 --truth tennis --learned --draws 0-9 -j 4 > $OUT/r.jsonl
+hv3zero cmd heavy-side hv3zero sed -i 's/heavy: float = 90.0/heavy: float = 0.0/' control/estimator.py && grep 'heavy: float' control/estimator.py && uv run python -m evals.simgap sim F1 --truth tennis --learned --draws 0-9 -j 4 > $OUT/r.jsonl
