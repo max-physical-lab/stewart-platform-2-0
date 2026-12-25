@@ -134,7 +134,11 @@ def tapes(files):
     """Recordings already made, in order: the slide of each against the first."""
     first = None
     for f in files:
-        t, tilt, *_, J = compare(f)
+        try:
+            t, tilt, *_, J = compare(f)
+        except ValueError as e:
+            print(f"{os.path.basename(f)[:48]:48s} {e}", flush=True)
+            continue
         y = tilt[t > 1.0].mean(0)
         first = y if first is None else first
         s, legs = slide_of(y - first, J)
