@@ -1,3 +1,75 @@
+sgm000 cmd cloud/sim-gap sg2-m-pingpong-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm001 cmd cloud/sim-gap sg2-m-pingpong-g2h2-0-15 uv run python -m evals.simgap sim G2 H2 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm002 cmd cloud/sim-gap sg2-m-pingpong-g3h3-0-15 uv run python -m evals.simgap sim G3 H3 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm003 cmd cloud/sim-gap sg2-m-pingpong-g4h4-0-15 uv run python -m evals.simgap sim G4 H4 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm004 cmd cloud/sim-gap sg2-m-pingpong-g5h5-0-15 uv run python -m evals.simgap sim G5 H5 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm005 cmd cloud/sim-gap sg2-m-pingpong-g6h6-0-15 uv run python -m evals.simgap sim G6 H6 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm006 cmd cloud/sim-gap sg2-m-pingpong-f1f2-0-15 uv run python -m evals.simgap sim F1 F2 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm007 cmd cloud/sim-gap sg2-m-pingpong-f3f4-0-15 uv run python -m evals.simgap sim F3 F4 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm008 cmd cloud/sim-gap sg2-m-pingpong-f5-0-15 uv run python -m evals.simgap sim F5 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm009 cmd cloud/sim-gap sg2-m-tennis-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm010 cmd cloud/sim-gap sg2-m-tennis-g2h2-0-15 uv run python -m evals.simgap sim G2 H2 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm011 cmd cloud/sim-gap sg2-m-tennis-g3h3-0-15 uv run python -m evals.simgap sim G3 H3 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm012 cmd cloud/sim-gap sg2-m-tennis-g4h4-0-15 uv run python -m evals.simgap sim G4 H4 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm013 cmd cloud/sim-gap sg2-m-tennis-g5h5-0-15 uv run python -m evals.simgap sim G5 H5 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm014 cmd cloud/sim-gap sg2-m-tennis-g6h6-0-15 uv run python -m evals.simgap sim G6 H6 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm015 cmd cloud/sim-gap sg2-m-tennis-f1f2-0-15 uv run python -m evals.simgap sim F1 F2 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm016 cmd cloud/sim-gap sg2-m-tennis-f3f4-0-15 uv run python -m evals.simgap sim F3 F4 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgm017 cmd cloud/sim-gap sg2-m-tennis-f5-0-15 uv run python -m evals.simgap sim F5 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
+sgw018 cmd cloud/sim-gap sg2-w-pingpong-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-15 --wide -j 4 > $OUT/r.jsonl
+sgw019 cmd cloud/sim-gap sg2-w-pingpong-g2h2-100-115 uv run python -m evals.simgap sim G2 H2 --truth pingpong --draws 100-115 --wide -j 4 > $OUT/r.jsonl
+sgw020 cmd cloud/sim-gap sg2-w-pingpong-g3h3-200-215 uv run python -m evals.simgap sim G3 H3 --truth pingpong --draws 200-215 --wide -j 4 > $OUT/r.jsonl
+sgw021 cmd cloud/sim-gap sg2-w-pingpong-g4h4-300-315 uv run python -m evals.simgap sim G4 H4 --truth pingpong --draws 300-315 --wide -j 4 > $OUT/r.jsonl
+sgw022 cmd cloud/sim-gap sg2-w-pingpong-g5h5-400-415 uv run python -m evals.simgap sim G5 H5 --truth pingpong --draws 400-415 --wide -j 4 > $OUT/r.jsonl
+sgw023 cmd cloud/sim-gap sg2-w-pingpong-g6h6-500-515 uv run python -m evals.simgap sim G6 H6 --truth pingpong --draws 500-515 --wide -j 4 > $OUT/r.jsonl
+sgw024 cmd cloud/sim-gap sg2-w-pingpong-f1f2-600-615 uv run python -m evals.simgap sim F1 F2 --truth pingpong --draws 600-615 --wide -j 4 > $OUT/r.jsonl
+sgw025 cmd cloud/sim-gap sg2-w-pingpong-f3f4-700-715 uv run python -m evals.simgap sim F3 F4 --truth pingpong --draws 700-715 --wide -j 4 > $OUT/r.jsonl
+sgw026 cmd cloud/sim-gap sg2-w-pingpong-f5-800-815 uv run python -m evals.simgap sim F5 --truth pingpong --draws 800-815 --wide -j 4 > $OUT/r.jsonl
+sgw027 cmd cloud/sim-gap sg2-w-tennis-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth tennis --draws 0-15 --wide -j 4 > $OUT/r.jsonl
+sgw028 cmd cloud/sim-gap sg2-w-tennis-g2h2-100-115 uv run python -m evals.simgap sim G2 H2 --truth tennis --draws 100-115 --wide -j 4 > $OUT/r.jsonl
+sgw029 cmd cloud/sim-gap sg2-w-tennis-g3h3-200-215 uv run python -m evals.simgap sim G3 H3 --truth tennis --draws 200-215 --wide -j 4 > $OUT/r.jsonl
+sgw030 cmd cloud/sim-gap sg2-w-tennis-g4h4-300-315 uv run python -m evals.simgap sim G4 H4 --truth tennis --draws 300-315 --wide -j 4 > $OUT/r.jsonl
+sgw031 cmd cloud/sim-gap sg2-w-tennis-g5h5-400-415 uv run python -m evals.simgap sim G5 H5 --truth tennis --draws 400-415 --wide -j 4 > $OUT/r.jsonl
+sgw032 cmd cloud/sim-gap sg2-w-tennis-g6h6-500-515 uv run python -m evals.simgap sim G6 H6 --truth tennis --draws 500-515 --wide -j 4 > $OUT/r.jsonl
+sgw033 cmd cloud/sim-gap sg2-w-tennis-f1f2-600-615 uv run python -m evals.simgap sim F1 F2 --truth tennis --draws 600-615 --wide -j 4 > $OUT/r.jsonl
+sgw034 cmd cloud/sim-gap sg2-w-tennis-f3f4-700-715 uv run python -m evals.simgap sim F3 F4 --truth tennis --draws 700-715 --wide -j 4 > $OUT/r.jsonl
+sgw035 cmd cloud/sim-gap sg2-w-tennis-f5-800-815 uv run python -m evals.simgap sim F5 --truth tennis --draws 800-815 --wide -j 4 > $OUT/r.jsonl
+sgw036 cmd cloud/sim-gap sg2-w-pingpong-g1h1-16-31 uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 16-31 --wide -j 4 > $OUT/r.jsonl
+sgw037 cmd cloud/sim-gap sg2-w-pingpong-g2h2-116-131 uv run python -m evals.simgap sim G2 H2 --truth pingpong --draws 116-131 --wide -j 4 > $OUT/r.jsonl
+sgw038 cmd cloud/sim-gap sg2-w-pingpong-g3h3-216-231 uv run python -m evals.simgap sim G3 H3 --truth pingpong --draws 216-231 --wide -j 4 > $OUT/r.jsonl
+sgw039 cmd cloud/sim-gap sg2-w-pingpong-g4h4-316-331 uv run python -m evals.simgap sim G4 H4 --truth pingpong --draws 316-331 --wide -j 4 > $OUT/r.jsonl
+sgw040 cmd cloud/sim-gap sg2-w-pingpong-g5h5-416-431 uv run python -m evals.simgap sim G5 H5 --truth pingpong --draws 416-431 --wide -j 4 > $OUT/r.jsonl
+sgw041 cmd cloud/sim-gap sg2-w-pingpong-g6h6-516-531 uv run python -m evals.simgap sim G6 H6 --truth pingpong --draws 516-531 --wide -j 4 > $OUT/r.jsonl
+sgw042 cmd cloud/sim-gap sg2-w-pingpong-f1f2-616-631 uv run python -m evals.simgap sim F1 F2 --truth pingpong --draws 616-631 --wide -j 4 > $OUT/r.jsonl
+sgw043 cmd cloud/sim-gap sg2-w-pingpong-f3f4-716-731 uv run python -m evals.simgap sim F3 F4 --truth pingpong --draws 716-731 --wide -j 4 > $OUT/r.jsonl
+sgw044 cmd cloud/sim-gap sg2-w-pingpong-f5-816-831 uv run python -m evals.simgap sim F5 --truth pingpong --draws 816-831 --wide -j 4 > $OUT/r.jsonl
+sgw045 cmd cloud/sim-gap sg2-w-tennis-g1h1-16-31 uv run python -m evals.simgap sim G1 H1 --truth tennis --draws 16-31 --wide -j 4 > $OUT/r.jsonl
+sgw046 cmd cloud/sim-gap sg2-w-tennis-g2h2-116-131 uv run python -m evals.simgap sim G2 H2 --truth tennis --draws 116-131 --wide -j 4 > $OUT/r.jsonl
+sgw047 cmd cloud/sim-gap sg2-w-tennis-g3h3-216-231 uv run python -m evals.simgap sim G3 H3 --truth tennis --draws 216-231 --wide -j 4 > $OUT/r.jsonl
+sgw048 cmd cloud/sim-gap sg2-w-tennis-g4h4-316-331 uv run python -m evals.simgap sim G4 H4 --truth tennis --draws 316-331 --wide -j 4 > $OUT/r.jsonl
+sgw049 cmd cloud/sim-gap sg2-w-tennis-g5h5-416-431 uv run python -m evals.simgap sim G5 H5 --truth tennis --draws 416-431 --wide -j 4 > $OUT/r.jsonl
+sgw050 cmd cloud/sim-gap sg2-w-tennis-g6h6-516-531 uv run python -m evals.simgap sim G6 H6 --truth tennis --draws 516-531 --wide -j 4 > $OUT/r.jsonl
+sgw051 cmd cloud/sim-gap sg2-w-tennis-f1f2-616-631 uv run python -m evals.simgap sim F1 F2 --truth tennis --draws 616-631 --wide -j 4 > $OUT/r.jsonl
+sgw052 cmd cloud/sim-gap sg2-w-tennis-f3f4-716-731 uv run python -m evals.simgap sim F3 F4 --truth tennis --draws 716-731 --wide -j 4 > $OUT/r.jsonl
+sgw053 cmd cloud/sim-gap sg2-w-tennis-f5-816-831 uv run python -m evals.simgap sim F5 --truth tennis --draws 816-831 --wide -j 4 > $OUT/r.jsonl
+sgw054 cmd cloud/sim-gap sg2-w-pingpong-g1h1-32-47 uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 32-47 --wide -j 4 > $OUT/r.jsonl
+sgw055 cmd cloud/sim-gap sg2-w-pingpong-g2h2-132-147 uv run python -m evals.simgap sim G2 H2 --truth pingpong --draws 132-147 --wide -j 4 > $OUT/r.jsonl
+sgw056 cmd cloud/sim-gap sg2-w-pingpong-g3h3-232-247 uv run python -m evals.simgap sim G3 H3 --truth pingpong --draws 232-247 --wide -j 4 > $OUT/r.jsonl
+sgw057 cmd cloud/sim-gap sg2-w-pingpong-g4h4-332-347 uv run python -m evals.simgap sim G4 H4 --truth pingpong --draws 332-347 --wide -j 4 > $OUT/r.jsonl
+sgw058 cmd cloud/sim-gap sg2-w-pingpong-g5h5-432-447 uv run python -m evals.simgap sim G5 H5 --truth pingpong --draws 432-447 --wide -j 4 > $OUT/r.jsonl
+sgw059 cmd cloud/sim-gap sg2-w-pingpong-g6h6-532-547 uv run python -m evals.simgap sim G6 H6 --truth pingpong --draws 532-547 --wide -j 4 > $OUT/r.jsonl
+sgw060 cmd cloud/sim-gap sg2-w-pingpong-f1f2-632-647 uv run python -m evals.simgap sim F1 F2 --truth pingpong --draws 632-647 --wide -j 4 > $OUT/r.jsonl
+sgw061 cmd cloud/sim-gap sg2-w-pingpong-f3f4-732-747 uv run python -m evals.simgap sim F3 F4 --truth pingpong --draws 732-747 --wide -j 4 > $OUT/r.jsonl
+sgw062 cmd cloud/sim-gap sg2-w-pingpong-f5-832-847 uv run python -m evals.simgap sim F5 --truth pingpong --draws 832-847 --wide -j 4 > $OUT/r.jsonl
+sgw063 cmd cloud/sim-gap sg2-w-tennis-g1h1-32-47 uv run python -m evals.simgap sim G1 H1 --truth tennis --draws 32-47 --wide -j 4 > $OUT/r.jsonl
+sgw064 cmd cloud/sim-gap sg2-w-tennis-g2h2-132-147 uv run python -m evals.simgap sim G2 H2 --truth tennis --draws 132-147 --wide -j 4 > $OUT/r.jsonl
+sgw065 cmd cloud/sim-gap sg2-w-tennis-g3h3-232-247 uv run python -m evals.simgap sim G3 H3 --truth tennis --draws 232-247 --wide -j 4 > $OUT/r.jsonl
+sgw066 cmd cloud/sim-gap sg2-w-tennis-g4h4-332-347 uv run python -m evals.simgap sim G4 H4 --truth tennis --draws 332-347 --wide -j 4 > $OUT/r.jsonl
+sgw067 cmd cloud/sim-gap sg2-w-tennis-g5h5-432-447 uv run python -m evals.simgap sim G5 H5 --truth tennis --draws 432-447 --wide -j 4 > $OUT/r.jsonl
+sgw068 cmd cloud/sim-gap sg2-w-tennis-g6h6-532-547 uv run python -m evals.simgap sim G6 H6 --truth tennis --draws 532-547 --wide -j 4 > $OUT/r.jsonl
+sgw069 cmd cloud/sim-gap sg2-w-tennis-f1f2-632-647 uv run python -m evals.simgap sim F1 F2 --truth tennis --draws 632-647 --wide -j 4 > $OUT/r.jsonl
+sgw070 cmd cloud/sim-gap sg2-w-tennis-f3f4-732-747 uv run python -m evals.simgap sim F3 F4 --truth tennis --draws 732-747 --wide -j 4 > $OUT/r.jsonl
+sgw071 cmd cloud/sim-gap sg2-w-tennis-f5-832-847 uv run python -m evals.simgap sim F5 --truth tennis --draws 832-847 --wide -j 4 > $OUT/r.jsonl
 # ID shard BRANCH I K | ID cmd BRANCH NAME CMD...      most urgent first; the runner (branch cloud/runner) takes the first unclaimed one
 pf-001 cmd prepare-flow pf-lint npm run lint
 pf-002 cmd prepare-flow pf-prepfit sh tools/test-one.sh tests/test_prepfit.py
