@@ -456,6 +456,7 @@ tsw-k1 cmd review/tsw-q tsw-k1 env TESTS="test_balancer test_balance_feasible te
 tsw-k2 cmd review/tsw-p tsw-k2 env TESTS="test_camera_lost test_real_camera_fault_emu test_remote_sensor" uv run python lab/mutants.py $OUT/m.jsonl none camera_dead_goes_on
 tsw-ln cmd review/tsw-p tsw-ln sh lab/many.sh 3 "camera_dead:25:cross" "camera_dead:65:flip" "secs:30:cross stall_100:40:flip stall_300:60:flip natural:first_sight:3"
 tsw-lo cmd review/tsw-q tsw-lo sh lab/many.sh 3 "camera_dead:25:cross" "camera_dead:65:flip" "secs:30:cross stall_100:40:flip stall_300:60:flip natural:first_sight:3"
+cn-grid cmd cone-bound-nudge cn-grid env KIND=0 sh review/judge.sh here adv ballfast 0 8000
 cn-fast cmd cone-bound-nudge cn-fast sh review/judge.sh here adv ballfast 0 12000; sh review/judge.sh 30e447837 adv ballfast 0 6000
 cn-new cmd cone-bound-nudge cn-new sh review/judge.sh here adv balllaw 0 6000; sh review/judge.sh here adv balljump 0 6000
 cn-old cmd cone-bound-nudge cn-old sh review/judge.sh 30e447837 adv balllaw 0 6000; sh review/judge.sh 30e447837 adv balljump 0 6000
