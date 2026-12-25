@@ -315,3 +315,4 @@ hs-t22 cmd handshake hsT22 sh tools/test-one.sh tests/test_platform_zero_stop.py
 hs-t23 cmd handshake hsT23 sh tools/test-one.sh tests/test_relabel_origin.py
 hs-t24 cmd handshake hsT24 sh tools/test-one.sh tests/test_rezero_rest.py
 t7-rust2015 cmd tests7 t7-rust2015 sh tools/rust-test.sh -p sp2-core traverse_time dt_min turn_ok crank_limited deep_brake
+t7-rollpre cmd tests7 t7-rollpre sh -c 'printf "import hashlib\nimport numpy as np\nfrom plant.plant import Plant\np = Plant(\"tennis\", fast=False)\np.place_ball((0, 0), 0.0, (80.0, 20.0, 0))\np.advance(3.0)\np.m.opt.gravity[:] = [9.81 * 0.05, 0, -9.81]\np.advance(5.0)\nh = hashlib.sha256()\nfor a in (p.d.qpos.copy(), p.d.qvel.copy(), p.hits.copy()):\n    h.update(np.ascontiguousarray(a).tobytes())\nprint(\"digest\", h.hexdigest())\nprint(p.ball_state())\n" > $OUT/probe.py; uv run python $OUT/probe.py'
