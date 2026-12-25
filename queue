@@ -75,6 +75,13 @@ fbw9canb cmd fw-quiet-bus fbw9canb sh tools/test-one.sh tests/test_g474c_canbits
 fbw9dsp cmd fw-quiet-bus fbw9dsp sh tools/test-one.sh tests/test_g474c_dsp.py
 fbw9health cmd fw-quiet-bus fbw9health sh tools/test-one.sh tests/test_g474c_health.py
 fbw9origin cmd fw-quiet-bus fbw9origin sh tools/test-one.sh tests/test_g474c_origin.py
+fbw9prov cmd fw-quiet-bus fbw9prov sh tools/test-one.sh tests/test_g474c_provision.py
+fbw9real cmd fw-quiet-bus fbw9real sh tools/test-one.sh tests/test_g474c_real.py
+fbw9relsil cmd fw-quiet-bus fbw9relsil sh tools/test-one.sh tests/test_g474c_release_silence.py
+fbw9safety cmd fw-quiet-bus fbw9safety sh tools/test-one.sh tests/test_g474c_safety.py
+fbw9scen cmd fw-quiet-bus fbw9scen sh tools/test-one.sh tests/test_g474c_scenarios.py
+fbw9wire cmd fw-quiet-bus fbw9wire sh tools/test-one.sh tests/test_g474c_wire.py
+fbw9appmain cmd main fbw9appmain sh tools/test-one.sh tests/test_g474c_app.py
 be-test1 cmd ball-env be-ballenv-test sh tools/test-one.sh tests/test_ballenv.py
 be-lint1 cmd ball-env be-ballenv-lint npm run lint
 be-bench1 cmd ball-env be-ballenv-bench uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
