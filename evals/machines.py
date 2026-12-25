@@ -1,0 +1,127 @@
+"""The machine a simulated run stands in for: which ball lies on the plate, how the plate leans, its camera and how it is built, all drawn from the run's
+seed. The one source of it, for the ball tests (evals/balltests.py), the gap to REAL (evals/simgap.py) and whatever learns in simulation.
+
+    measured   the ball as hw/ballsample.py draws it, the machine within what was measured on REAL (MACHINE) and, how it is built, far wider (BUILD)
+    wide       every number that decides how the ball and the plate move, over all that is physically possible (hw/ballsample.py RANGES, WIDE): what REAL's
+               recordings are read against to say which of it they allow
+
+`Drawn.numbers` has every number that was drawn, by name, so a run's row says which machine it was."""
+
+from __future__ import annotations
+
+import math
+from typing import NamedTuple
+
+import numpy as np
+
+from evals.perturb import Perturb
+from hw.ball import BALLS
+from hw.ballsample import RANGES, Range, of_run
+from hw.beat import WIRE_S
+from hw.camera import CameraSpec
+
+# the machine a simulated run stands in for: a run draws its own from these. A measurement on REAL says where a range lies; how the machine is built and ages
+# (springs, drives) is drawn far wider than it was measured, so that a law is judged on machines it was not tuned on
+MACHINE = {
+    "roll_deg": Range(
+        1.1,
+        2.1,
+        "MEASURED, REAL: the lean the plate settled at under a ball at rest, 17 runs of 12-25, 76 rests: roll -1.1 to -2.1, the run's mean",
+    ),
+    "pitch_deg": Range(-0.9, 0.6, "MEASURED with roll_deg: pitch 0.9 to -0.6"),
+    "latency_ms": Range(
+        24.0,
+        26.0,
+        "MEASURED, REAL: exposure to the host, 24.6 to 25.1 the median of each of 20 runs of 12-25, 95 % of the frames under 26.3 at the most",
+    ),
+    "noise_px": Range(
+        0.04,
+        0.15,
+        "MEASURED, REAL: the sightings of a ball at rest scatter by 0.014 to 0.046 mm in 39 of the 40 axes of 20 runs of 12-25, 0.089 in the last (0.33 mm a px)",
+    ),
+}
+BUILD = {  # x the simulated machine's own (evals/perturb.py)
+    "side": Range(
+        0.4,
+        2.5,
+        "MEASURED x 1: the plate rings sideways at 13.5 Hz (plant/sway.py). ASSUMED: 0.63 to 1.6 of that frequency",
+        log=True,
+    ),
+    "tilt": Range(0.4, 2.5, "MEASURED x 1: it rings in tilt near 20 Hz. ASSUMED: as side", log=True),
+    "ring": Range(0.5, 2.0, "MEASURED: 0.07 of critical along x, 0.21 along y, x 1 between them", log=True),
+    "kp": Range(
+        0.4,
+        1.2,
+        "MEASURED, REAL 12-25: asked for 0.2 mm at 12 Hz the encoders follow 45 deg late, the fitted servo (x 1) 17: x 0.4",
+        log=True,
+    ),
+    "kv": Range(0.8, 1.25, "ASSUMED", log=True),
+    "td": Range(0.5, 2.0, "ASSUMED", log=True),
+    "j0": Range(0.8, 1.25, "ASSUMED", log=True),
+}
+
+# `wide`: these of hw/ballsample.py RANGES are what a ball of a known size and weight may still be; its lean and drives as below
+BALL = ("k", "roll_deg", "breakaway_deg", "give_mm", "relief_deg", "relief_mm", "steep_deg", "steep_share", "heavy_mm")
+WIDE = {
+    "roll_deg": Range(-3.0, 3.0, "ASSUMED: twice the lean measured"),
+    "pitch_deg": Range(-3.0, 3.0, "ASSUMED: as roll_deg"),
+    "latency_ms": MACHINE["latency_ms"],
+    "noise_px": Range(0.04, 0.4, "ASSUMED: to four times the measured scatter", log=True),
+    **BUILD,
+}
+
+
+class Drawn(NamedTuple):
+    level: list[float]  # deg, roll and pitch: what the host does not know of the plate's lean
+    camera: CameraSpec
+    build: Perturb
+    ball: str  # the spec of the ball on the plate (hw/ballsample.py)
+    numbers: dict[str, float]
+
+
+def _drawn(m: dict[str, float], ball: str, more: dict[str, float]) -> Drawn:
+    return Drawn(
+        [round(m["roll_deg"], 3), round(m["pitch_deg"], 3)],
+        CameraSpec(latency=m["latency_ms"] / 1000, noise_px=m["noise_px"], wire=WIRE_S),
+        Perturb(**{name: round(m[name], 3) for name in BUILD}),
+        ball,
+        {**{("lean_" + n if n in ("roll_deg", "pitch_deg") else n): v for n, v in m.items()}, **more},
+    )
+
+
+def measured(truth: str, seed: int, attempt: int = 0) -> Drawn:
+    """The machine of run `seed` (a shard or a rerun draws the same) with the ball `truth` (hw/ballsample.py of_run)."""
+    rng = np.random.default_rng([seed, 1, attempt])
+    m = {name: r.draw(rng) for name, r in {**MACHINE, **BUILD}.items()}
+    return _drawn(m, of_run(truth, seed), {})
+
+
+def wide(name: str, seed: int) -> Drawn:
+    """A machine with a ball of the size and weight of `name` (hw/ball.py BALLS) and everything else of it unknown."""
+    rng = np.random.default_rng([seed, 2])
+    m = {n: r.draw(rng) for n, r in WIDE.items()}
+    b = {n: RANGES[n].draw(rng) for n in BALL}
+    return _drawn(m, ball_spec(name, b, seed), b)
+
+
+def ball_spec(name: str, b: dict[str, float], seed: int) -> str:
+    """The spec of a ball `name` with the numbers `b` (BALL); where its unevenness lies is the seed's."""
+    r = BALLS[name].radius
+
+    def slope(deg: float) -> float:
+        return math.tan(math.radians(max(0.0, deg)))
+
+    roll_s = r * slope(b["breakaway_deg"])
+    fields = {
+        "k": b["k"],
+        "roll": min(roll_s, r * slope(b["roll_deg"])),
+        "roll_s": roll_s,
+        "give": max(0.0, b["give_mm"]) * 1e-3,
+        "relief": slope(b["relief_deg"]),
+        "relief_len": b["relief_mm"] * 1e-3,
+        "relief_seed": seed,
+        "steep": slope(b["steep_deg"]),
+        "steep_share": b["steep_share"],
+        "heavy": b["heavy_mm"] * 1e-3,
+    }
+    return f"{name}:" + ",".join(f"{n}={v:.4g}" for n, v in fields.items())

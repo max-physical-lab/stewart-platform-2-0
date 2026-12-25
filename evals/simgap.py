@@ -1,6 +1,6 @@
 """Does the simulator's spread of machines and balls cover the real one? A ruler for what a law, or a policy learned in simulation, will meet on REAL.
 
-The simulator is not fitted to a recording here. A ball test is run on many simulated machines, each drawn as evals/balltests.py draws them, and the same
+The simulator is not fitted to a recording here. A ball test is run on many simulated machines, each drawn by evals/machines.py, and the same
 numbers (`signature`) are read off those runs and off REAL's recordings of the same test, from what both have: the camera's sightings and the tilt asked.
 Where REAL's runs lie among the simulated ones says which it is:
 
@@ -8,7 +8,7 @@ Where REAL's runs lie among the simulated ones says which it is:
   outside    REAL is beyond nearly all simulated runs: the draw lacks something. Widen its range, or add the disturbance that is missing, by its size
   too wide   REAL's runs fill a small part of the spread: the policy is made careful for machines there are none of
 
-    uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-31 [-j N] > rows.jsonl
+    uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-31 [--wide] [-j N] > rows.jsonl
     uv run python -m evals.simgap real pingpong=20.0 TAPE… > real.jsonl          (the ball's name and radius, mm)
     uv run python -m evals.simgap cover rows.jsonl… real.jsonl [-o table.json]
 
@@ -42,12 +42,14 @@ from bench import ballrun, inputs
 from control.balltests import TESTS, Program
 from core import procpool
 from core.units import G_MM
-from evals import balltests
+from evals import balltests, machines
 
 STEP = 0.01  # s, a sample of the fit
 HALF = 9  # samples each side: a parabola through 0.19 s of the ball's way gives its speed and acceleration there
 LAGS = range(0, 16)  # samples the acceleration may be behind the tilt asked
-ROLLS = 15.0  # mm/s: slower than this a ball has no way to be dragged against
+ROLLS = (
+    10.0  # mm/s: slower than this a ball has little of a way to be dragged against (its sightings scatter by up to 4)
+)
 RIM_MM = 105.0  # farther out the rail may push it
 SWAYS = ((1, 3), (3, 6), (6, 15), (15, 40))  # Hz
 RATE = 200.0  # Hz, the tilt is read at
@@ -98,7 +100,7 @@ def _rolls(tr: Trace) -> dict[str, float]:
     """The ball's equation of motion fitted to the run: gain, delay, drag, lean, and what they leave."""
     u = np.arange(-HALF, HALF + 1) * STEP
     fit = np.linalg.pinv(np.column_stack([np.ones_like(u), u, u * u / 2]))
-    # the parabola's acceleration is a weighted mean of the true one: the tilt is weighed alike
+    # the parabola's acceleration is a weighted mean of the true one: the tilt and the drag, which turns with the way, are weighed alike
     weigh = np.array([fit[2] @ np.maximum(u - s, 0) for s in u])
     weigh /= weigh.sum()
 
@@ -110,7 +112,8 @@ def _rolls(tr: Trace) -> dict[str, float]:
     pos, v, a = (slid(x, w) for w in fit)
     speed = np.hypot(*v.T)
     keep = np.hypot(*pos.T) < RIM_MM
-    against = np.where(speed[:, None] > ROLLS, -v / np.maximum(speed, ROLLS)[:, None], 0.0)
+    each = np.gradient(x, STEP, axis=0)
+    against = slid(-each / np.maximum(np.hypot(*each.T), ROLLS)[:, None], weigh)
     one, none = np.ones(keep.sum()), np.zeros(keep.sum())
     y = np.concatenate([a[keep, 0], a[keep, 1]])
     best: tuple[float, int, np.ndarray, np.ndarray] | None = None
@@ -196,10 +199,11 @@ def recorded(name: str, radius_mm: float) -> tuple[str, Trace]:
     return p.test, Trace(b.t[ok], b.xy[ok], goal, tick[on], b.run.setpoint[on, 3:5])
 
 
-def _one(machine: balltests.Machine, job: tuple[str, int]) -> dict[str, Any]:
+def _one(machine: balltests.Machine, wide: bool, job: tuple[str, int]) -> dict[str, Any]:
     test, draw = job
-    p, log, how = machine.play(test, draw, orders=0)
-    row: dict[str, Any] = {"from": "sim", "test": test, "ball": machine.truth, "draw": draw, "how": how}
+    m = machines.wide(machine.truth, draw) if wide else machines.measured(machine.truth, draw)
+    p, log, _ = machine.play(test, draw, orders=0, drawn=m)
+    row: dict[str, Any] = {"from": "sim", "test": test, "ball": machine.truth, "draw": draw, "drawn": m.numbers}
     row["ok"] = balltests.verdict(p, log)["ok"]
     try:
         return {**row, "numbers": signature(simulated(log, p))}
@@ -269,6 +273,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("tests", nargs="+", choices=TESTS, metavar="TEST")
     s.add_argument("--truth", default="tennis", help="the ball on the plate (hw/ballsample.py)")
     s.add_argument("--draws", type=_span, default=_span("0-31"), metavar="A-B")
+    s.add_argument(
+        "--wide", action="store_true", help="every number of the machine and the ball unknown (evals/machines.py wide)"
+    )
     r = sub.add_parser("real", help="read recordings, a row each")
     r.add_argument("ball", metavar="NAME=RADIUS_MM")
     r.add_argument("tapes", nargs="+")
@@ -292,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:
         ball, _, radius = a.ball.partition("=")
         work, jobs = partial(_real, ball, float(radius)), a.tapes
     else:
-        work = partial(_one, balltests.Machine("tennis", a.truth, "", ""))
+        work = partial(_one, balltests.Machine("tennis", a.truth, "", ""), a.wide)
         jobs = [(test, d) for test in a.tests for d in a.draws]
     with procpool.pool(a.j or balltests.workers()) as ex:
         for row in ex.map(work, jobs):

@@ -5,9 +5,9 @@
     uv run python -m evals.balltests G4 --seeds 0-4 [-j N] > g4-0-4.jsonl
     uv run python -m evals.balltests G1 G2 H1 --seeds 0-4 --hub real [--record bal-1224]
 
-Simulated: 20 runs a level, seeds 0 to 19, each on a machine of its own, drawn from its seed out of what was measured on REAL: its lean and its camera
-(MACHINE), how it is built (BUILD: how the plate sways on its legs, its drives; wider than measured) and how uneven its ball is (hw/ballsample.py
-OWN). A run also has to be steady: tilt travelled for nothing fails it (host/base/steady.py). A level is passed when every run passed. The ladder is climbed twice: with the ball the host
+Simulated: 20 runs a level, seeds 0 to 19, each on a machine of its own, drawn from its seed (evals/machines.py): its lean, its camera, how it is built
+and how uneven its ball is. A run also has to be steady: tilt travelled for nothing fails it (host/base/steady.py).
+A level is passed when every run passed. The ladder is climbed twice: with the ball the host
 believes in, which says what the machine may be given, and with a different unknown ball each seed (`rand`: "swap the ball, calibrate nothing"), which says
 whether that holds for any ball and stops nothing. `--truth` climbs it once, with that ball (`tennis`, `rand`, or any spec of hw/ballsample.py;
 `tennis:relief=0` is even). A hub (`--hub sim|real|URL`): one run, through `host.client mode balance --test`, each recorded as
@@ -42,77 +42,21 @@ from control import balltests
 from control.balancer import ControlSpec, overrides
 from control.estimator import KFSpec
 from core import paths, procpool
-from evals import legs
-from evals.perturb import Perturb
+from evals import legs, machines
 from evals.scenarios import run
 from host.base.balljudge import judge, said
 from host.base.ballmarks import precision, precision_said
 from host.base.steady import travel
 from host.base.tracking import path_totals, rail_score, step_totals
 from hw.ball import BALLS, BENCH, Ball
-from hw.ballsample import RAND, Range, is_unknown, of_run, resolve
-from hw.beat import WIRE_S
-from hw.camera import CameraSpec
+from hw.ballsample import RAND, is_unknown, resolve
 from source.provenance import commit
 from space.cores import count, workers
 
-# the machine a simulated run stands in for: a run draws its own from these. A measurement on REAL says where a range lies; how the machine is built and ages
-# (springs, drives) is drawn far wider than it was measured, so that a law is judged on machines it was not tuned on
-MACHINE = {
-    "roll_deg": Range(
-        1.1,
-        2.1,
-        "MEASURED, REAL: the lean the plate settled at under a ball at rest, 17 runs of 12-25, 76 rests: roll -1.1 to -2.1, the run's mean",
-    ),
-    "pitch_deg": Range(-0.9, 0.6, "MEASURED with roll_deg: pitch 0.9 to -0.6"),
-    "latency_ms": Range(
-        24.0,
-        26.0,
-        "MEASURED, REAL: exposure to the host, 24.6 to 25.1 the median of each of 20 runs of 12-25, 95 % of the frames under 26.3 at the most",
-    ),
-    "noise_px": Range(
-        0.04,
-        0.15,
-        "MEASURED, REAL: the sightings of a ball at rest scatter by 0.014 to 0.046 mm in 39 of the 40 axes of 20 runs of 12-25, 0.089 in the last (0.33 mm a px)",
-    ),
-}
-BUILD = {  # x the simulated machine's own (evals/perturb.py)
-    "side": Range(
-        0.4,
-        2.5,
-        "MEASURED x 1: the plate rings sideways at 13.5 Hz (plant/sway.py). ASSUMED: 0.63 to 1.6 of that frequency",
-        log=True,
-    ),
-    "tilt": Range(0.4, 2.5, "MEASURED x 1: it rings in tilt near 20 Hz. ASSUMED: as side", log=True),
-    "ring": Range(0.5, 2.0, "MEASURED: 0.07 of critical along x, 0.21 along y, x 1 between them", log=True),
-    "kp": Range(
-        0.4,
-        1.2,
-        "MEASURED, REAL 12-25: asked for 0.2 mm at 12 Hz the encoders follow 45 deg late, the fitted servo (x 1) 17: x 0.4",
-        log=True,
-    ),
-    "kv": Range(0.8, 1.25, "ASSUMED", log=True),
-    "td": Range(0.5, 2.0, "ASSUMED", log=True),
-    "j0": Range(0.8, 1.25, "ASSUMED", log=True),
-}
 VOIDS_MAX = 3  # void runs in one level: the camera, not the law, is what has to be looked at
-LEVEL = 1.5  # deg: a simulated run's hidden level error, each of roll and pitch within ±
-LATENCY_MS, NOISE_PX = (10.0, 40.0), (0.2, 1.0)  # the range of a simulated run's camera
 
 Verdict = dict[str, Any]
 Runs = Callable[[str, list[int], int], Iterable[Verdict]]  # (test, seeds, attempt) -> a verdict a seed, in order
-
-
-def draw(seed: int, attempt: int = 0) -> tuple[list[float], CameraSpec, Perturb]:
-    """A simulated run's hidden level error (deg), camera (MACHINE) and build (BUILD), from its seed alone (a shard or a rerun draws the same)."""
-    rng = np.random.default_rng([seed, 1, attempt])
-    m = {name: r.draw(rng) for name, r in MACHINE.items()}
-    level = [round(m["roll_deg"], 3), round(m["pitch_deg"], 3)]
-    return (
-        level,
-        CameraSpec(latency=m["latency_ms"] / 1000, noise_px=m["noise_px"], wire=WIRE_S),
-        Perturb(**{name: round(r.draw(rng), 3) for name, r in BUILD.items()}),
-    )
 
 
 def describe(b: Ball) -> dict[str, float]:
@@ -138,34 +82,31 @@ class Machine:
     ctl: str
     kf: str
 
-    def spec(self, seed: int) -> str:
-        return of_run(self.truth, seed)
-
     def runs(self, ex: Executor) -> Runs:
         return lambda test, some, attempt: ex.map(partial(self.run, test, attempt), some)
 
     def play(
-        self, test: str, seed: int, attempt: int = 0, orders: int | None = None
+        self, test: str, seed: int, attempt: int = 0, orders: int | None = None, drawn: machines.Drawn | None = None
     ) -> tuple[balltests.Program, dict[str, Any], dict[str, Any]]:
         """One run: its program, its log (evals/scenarios.py run) and the machine it was on. `orders`: the seed of the program, where it is another than
-        that of the machine and its ball."""
-        level, camera, build = draw(seed, attempt)
+        that of the machine and its ball. `drawn`: this machine and no other."""
+        m = machines.measured(self.truth, seed, attempt) if drawn is None else drawn
         p = balltests.program(test, seed if orders is None else orders)
-        control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+        control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(m.ball)
         _, log = run(
-            {"kind": "test", "program": p, "level": level},
+            {"kind": "test", "program": p, "level": m.level},
             self.ball,
-            camera=camera,
+            camera=m.camera,
             kf=replace(KFSpec(), **overrides(self.kf)),
             control=control,
             seed=seed + 1000 * attempt,
-            perturb=build,
+            perturb=m.build,
             truth=truth,
         )
         how = {
-            "truth": self.spec(seed),
-            "level_deg": level,
-            "build": {k: getattr(build, k) for k in BUILD},
+            "truth": m.ball,
+            "level_deg": m.level,
+            "build": {k: getattr(m.build, k) for k in machines.BUILD},
             "ball": describe(truth),
         }
         return p, log, how
