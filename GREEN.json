@@ -1,0 +1,707 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-37e14c",
+ "commit": "f885fd225b27c84fce01f05a66f9db9f3c3dbe95",
+ "ended": 1798234416,
+ "parts": [
+  {
+   "all": "383f624cdab7cc6a",
+   "file": "tests/test_r_hold_all_writers.py",
+   "peak": 538,
+   "rc": 0,
+   "red": [],
+   "s": 22.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[camera_zero]": [
+     4.02
+    ],
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[core_rezero]": [
+     3.78
+    ],
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[rezero_direct]": [
+     3.83
+    ],
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[vision_apply]": [
+     4.58
+    ],
+    "tests/test_r_hold_all_writers.py::test_platform_writer_holds_r_for_its_o1_part[zero_check]": [
+     4.41
+    ]
+   }
+  },
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 1711,
+   "rc": 0,
+   "red": [],
+   "s": 33.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_run_starts_where_the_plate_stands_and_a_stop_on_its_way_home_ends_it_all": [
+     15.37
+    ],
+    "tests/test_real_scripts.py::test_a_run_the_machine_core_did_not_follow_is_recorded_as_off_its_path": [
+     13.39
+    ]
+   }
+  },
+  {
+   "all": "5697cde68a84fb5b",
+   "file": "tests/test_balance_envelope.py",
+   "peak": 559,
+   "rc": 0,
+   "red": [],
+   "s": 12.3,
+   "shared": {
+    "recorded": 1.75
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_envelope.py::test_a_walk_does_not_depend_on_the_walk_before": [
+     1.6,
+     "recorded"
+    ],
+    "tests/test_balance_envelope.py::test_the_cap_is_certified_and_binds_where_recorded[golf]": [
+     2.52,
+     "recorded"
+    ],
+    "tests/test_balance_envelope.py::test_the_cap_is_certified_and_binds_where_recorded[pingpong]": [
+     2.68,
+     "recorded"
+    ],
+    "tests/test_balance_envelope.py::test_the_cap_is_certified_and_binds_where_recorded[tennis]": [
+     2.28,
+     "recorded"
+    ],
+    "tests/test_balance_envelope.py::test_the_envelope_walks_the_balancers_poses": [
+     0.05
+    ]
+   }
+  },
+  {
+   "all": "dfda5a6a6532489d",
+   "file": "tests/test_rtrun_host_died.py",
+   "part": true,
+   "peak": 595,
+   "rc": 0,
+   "red": [],
+   "s": 39.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtrun_host_died.py::test_a_failed_link_reader_logs_host_died_and_stops_the_drives": [
+     9.49
+    ],
+    "tests/test_rtrun_host_died.py::test_an_unexpected_error_from_the_host_death_stop_still_ends_with_a_stop_failed_row": [
+     9.42
+    ],
+    "tests/test_rtrun_host_died.py::test_an_unexpected_error_in_the_sync_loop_logs_host_died_and_stops_the_drives": [
+     9.22
+    ],
+    "tests/test_rtrun_host_died.py::test_while_the_host_death_stop_is_under_way_failed_never_says_the_drives_were_told_stop": [
+     9.32
+    ]
+   }
+  },
+  {
+   "all": "18203bf4fba66e17",
+   "file": "tests/test_ball_legs.py",
+   "peak": 686,
+   "rc": 0,
+   "red": [],
+   "s": 7.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ball_legs.py::test_a_hub_that_is_not_there_or_lost_the_still_is_no_look_and_no_end_of_the_round[gone0-the connection closed while waiting]": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_a_hub_that_is_not_there_or_lost_the_still_is_no_look_and_no_end_of_the_round[gone1-TimeoutError]": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_a_hub_that_is_not_there_or_lost_the_still_is_no_look_and_no_end_of_the_round[gone2-Server disconnected]": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_a_leg_already_loose_before_the_first_run_lets_none_be_made": [
+     0.1
+    ],
+    "tests/test_ball_legs.py::test_a_leg_is_loose_from_5_deg_on_either_way_and_is_named_with_its_motor": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_a_leg_that_slid_over_1_deg_since_the_round_began_is_loose_however_little_it_stands_off": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_a_look_is_the_row_of_the_still_it_asked_for_not_the_one_before": [
+     0.11
+    ],
+    "tests/test_ball_legs.py::test_a_look_that_tells_nothing_ends_no_round_and_is_said_and_made_again_before_the_next_run": [
+     0.51
+    ],
+    "tests/test_ball_legs.py::test_a_look_waits_for_the_hubs_own_zero_check_and_says_what_else_refused_it": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_a_run_on_a_leg_that_came_loose_is_void_whatever_it_was_and_the_round_is_over": [
+     0.31
+    ],
+    "tests/test_ball_legs.py::test_a_simulated_hubs_legs_are_not_looked_at": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_a_still_is_asked_of_the_hubs_camera_in_its_own_words": [
+     0.4
+    ],
+    "tests/test_ball_legs.py::test_a_still_that_does_not_fit_or_is_of_a_plate_away_from_home_is_kept_as_not_judged_and_accuses_no_leg": [
+     0.0
+    ],
+    "tests/test_ball_legs.py::test_chosen_runs_on_the_real_machine_are_looked_after_too_and_do_not_end_at_a_failure": [
+     0.4
+    ],
+    "tests/test_ball_legs.py::test_the_round_of_12_25_ends_at_its_eighth_run_and_not_at_its_fourteenth": [
+     0.91
+    ],
+    "tests/test_ball_legs.py::test_two_stills_of_a_plate_in_two_places_do_not_say_a_leg_slid": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "c4c5f1a7071b5ff1",
+   "file": "tests/test_camera_hold.py",
+   "peak": 285,
+   "rc": 0,
+   "red": [],
+   "s": 6.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camera_hold.py::test_a_camd_that_goes_while_held_is_the_cameras_fault": [
+     0.02
+    ],
+    "tests/test_camera_hold.py::test_a_camera_that_is_always_open_is_held_for_nothing": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_a_closed_session_keeps_no_look_and_no_subscription": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_hold_is_released_once_however_many_ends_say_so": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_hold_that_ends_the_trial_releases_the_camera": [
+     0.33
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[None]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first1]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first2]": [
+     0.8
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_the_last_one_lets_go_gets_a_camera": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_lazy_sensor_holds_no_subscription_at_rest": [
+     0.19
+    ],
+    "tests/test_camera_hold.py::test_a_release_while_it_opens_leaves_nothing_open": [
+     0.41
+    ],
+    "tests/test_camera_hold.py::test_a_stopped_sensor_is_not_opened_again": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_acquire_does_not_wait_for_camd": [
+     0.41
+    ],
+    "tests/test_camera_hold.py::test_acquire_opens_it_and_release_closes_it_and_again": [
+     0.02
+    ],
+    "tests/test_camera_hold.py::test_an_open_that_fails_says_why_and_is_no_fault": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_camd_sees_a_subscriber_leave_at_once_with_nothing_on_the_line": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_the_readiness_sees_idle_opening_and_live": [
+     0.41
+    ],
+    "tests/test_camera_hold.py::test_the_ready_wait_covers_camds_answer_and_a_first_frame": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_the_subscription_lasts_until_the_last_holder_lets_go": [
+     0.12
+    ],
+    "tests/test_camera_hold.py::test_wait_ready_says_why_it_is_not": [
+     0.11
+    ]
+   }
+  },
+  {
+   "all": "3cb3ed1fafe82cdf",
+   "file": "tests/test_gate_rows.py",
+   "peak": 274,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_gate_rows.py::test_a_bad_state_need_is_refused_at_import": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key0]": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key1]": [
+     0.01
+    ],
+    "tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key2]": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key3]": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key4]": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key5]": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key6]": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_every_row_with_a_machine_state_need_is_probed_or_named_as_unprobed": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_hello_publishes_the_state_need": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_the_host_checks_the_lease_before_the_pause": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_the_mode_row_is_the_strictest_of_its_values": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_the_unprobed_rows_are_the_state_machine_or_stop_an_on_machine_themselves": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "bc00005427883306",
+   "file": "tests/control_target_stream.test.mjs",
+   "peak": 95,
+   "rc": 0,
+   "red": [],
+   "s": 0.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_target_stream.test.mjs::1 a late close after a newer adopted input is not streamed; the user back on it is": [
+     0.01
+    ],
+    "tests/control_target_stream.test.mjs::10 a rebuilt machine (retell): a leading page tells its target again, one that does not leads nothing": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::11 the mode entered on the host's target: a sure input refused goes back to it as the host's, streamed": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::12 the user's input on the host's own target pose changes its owner: told (hosts off), streamed": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::13 the user back on a pose whose old question still flies: its close is the user's newer input, streamed": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::14 a sure input on the pose the drag sent leads (nothing new to send); a revert after it is streamed": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::2 a late close between a adopted input and the user's newer one streams nothing older than it": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::3 a revert after a newer adopted input is not streamed; Home after it is": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::4 a late close after a newer sent input is not streamed; the user back on it is": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::5 a late close between a sent input and the user's newer one streams nothing older than it": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::6 a revert after a newer sent input is not streamed; Home after it is": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::7 a revert while the user leads is streamed (the host was heading to the refused pose)": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::8 paused: not sent, not told; a resume (retell) sends the target": [
+     0
+    ],
+    "tests/control_target_stream.test.mjs::9 leads: the mode entered and the host's own target do not lead; the user's input does, until the host has it": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 308,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_a_command_that_lets_the_drives_go_goes_through_and_ends_the_job[msg2]": [
+     0.06
+    ],
+    "tests/test_recalibrate.py::test_a_job_ended_during_the_level_fit_stores_nothing": [
+     0.27
+    ],
+    "tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw0-before its end]": [
+     0.27
+    ],
+    "tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw2-its session recording ended]": [
+     0.27
+    ],
+    "tests/test_recalibrate.py::test_a_look_at_home_that_was_only_coarse_is_looked_at_again": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[cal_late]": [
+     0.15
+    ],
+    "tests/test_recalibrate.py::test_the_settle_move_is_judged_by_its_job_record[stale-False]": [
+     0.0
+    ],
+    "tests/test_recalibrate.py::test_the_wait_between_move_tries_ends_at_once_on_a_stop": [
+     0.15
+    ],
+    "tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[its hold ran out-mid move]": [
+     0.05
+    ],
+    "tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[stop-mid move]": [
+     0.05
+    ]
+   }
+  },
+  {
+   "all": "64b6552974e5f1b1",
+   "file": "tests/control_link_send.test.mjs",
+   "peak": 97,
+   "rc": 0,
+   "red": [],
+   "s": 0.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_link_send.test.mjs::1 the public Stop waits for its matching board success on the real link dispatch": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::2 each message of the host reaches its handler; a throw and a preview hand on the throw itself": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::3 send goes out on a line that is up; down, it is refused to the page that sent it, not queued": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::4 a command refused while down routes to its own card (action and widget from its verb row)": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::5 an offline press is refused once, on the card it came from; the link does not report it too": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::6 an offline press with no card handler goes to the page sink once, and the link not at all": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "17228d2a6fa6b54c",
+   "file": "tests/test_recovery_coverage.py",
+   "peak": 307,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recovery_coverage.py::test_adopted_session_cannot_start_recovery_on_old_session_row": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::test_adverse_row_revokes_proof_on_first_look": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::test_deadline_inherits_frame_time_and_expires": [
+     0.09
+    ],
+    "tests/test_recovery_coverage.py::test_gap_and_queued_old_frame_cannot_restore_old_epoch": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::test_gap_during_recovery_revokes_proof": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::test_nonfinite_or_missing_exposure_cannot_authorize_or_seed_pose": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::test_one_missing_frame_keeps_only_the_original_authorization_until_a_good_frame": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::test_out_of_order_untrusted_frame_revokes_immediately": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::test_row_without_source_cannot_authorize_recovery": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::test_session_cutover_refuses_old_rows_and_accepts_only_a_new_session_exposure": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::test_session_switch_during_row_judgement_cannot_accept_that_row": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::test_the_cameras_own_error_away_from_home_keeps_the_proof_and_near_home_ends_it": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::test_unset_deadline_never_authorizes": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::test_untrusted_row_never_renews_and_existing_deadline_still_expires": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::test_unusable_frame_then_good_frame_renews_before_deadline": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::testcamera_pose_is_bound_to_source_and_exposure_across_session_change": [
+     0.0
+    ],
+    "tests/test_recovery_coverage.py::testcamera_pose_switch_after_identity_check_writes_only_original_host": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "c117d17b125f59ca",
+   "file": "tests/test_depchange.py",
+   "peak": 257,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.23
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_depchange.py::test_a_file_added_or_removed_is_every_test": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_a_lock_header_change_is_every_test_a_format_revision_is_not": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_a_name_is_normalized_and_the_installed_distributions_name_their_imports": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_a_package_added_to_the_lock_is_that_package_and_its_import_name": [
+     0.51,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_a_requirement_changed_in_pyproject_names_its_package": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_a_source_pin_that_moves_is_a_change_though_the_version_did_not": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_a_version_bump_and_a_removal_are_changes_the_project_itself_is_not": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_an_unchanged_pair_is_nothing": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_lint_settings_are_the_smoke_set_only": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_pytests_own_settings_requires_python_and_the_unknown_are_every_test[[dependency-groups]-[tool.uv]\\ndefault-groups = ['dev']\\n\\n[dependency-groups]]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_pytests_own_settings_requires_python_and_the_unknown_are_every_test[[tool.ruff.lint]-[tool.something.new]\\nx = 1\\n\\n[tool.ruff.lint]]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_pytests_own_settings_requires_python_and_the_unknown_are_every_test[addopts = \"-m 'not slow'\"-addopts = \"-m slow\"]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_pytests_own_settings_requires_python_and_the_unknown_are_every_test[markers = [\"slow: a slow one\"]-markers = [\"slow: a slow one\", \"gpu: another\"]]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_pytests_own_settings_requires_python_and_the_unknown_are_every_test[requires-python = \">=3.13\"-requires-python = \">=3.14\"]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "2ffcc266a4c857d3",
+   "file": "tests/control_pose_collapsed.test.mjs",
+   "peak": 97,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_pose_collapsed.test.mjs::1 a zero-width axis builds without a throw and shows its value": [
+     0.01
+    ],
+    "tests/control_pose_collapsed.test.mjs::2 re-homing with a flat and with an open reach keeps the zero-width axis without a throw": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3cf63015660e5e81",
+   "file": "tests/test_session_snapshot.py",
+   "peak": 262,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_snapshot.py::test_a_release_leaves_the_session_idle_and_a_read_of_the_mode_takes_no_lock": [
+     0.0
+    ],
+    "tests/test_session_snapshot.py::test_hold_after_leaves_a_mode_started_after_locked_releases_runner_lock": [
+     0.0
+    ],
+    "tests/test_session_snapshot.py::test_hold_operates_exclusively_on_snapped_session_even_if_swapped_mid_hold": [
+     0.01
+    ],
+    "tests/test_session_snapshot.py::test_session_mode_stop_never_blocks_on_runner_lock": [
+     0.0
+    ],
+    "tests/test_session_snapshot.py::test_snapshot_always_returns_matching_session_and_spec_across_concurrent_swaps": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "9dc9a1b6fffd422b",
+   "file": "tests/control_modebar.test.mjs",
+   "peak": 99,
+   "rc": 0,
+   "red": [],
+   "s": 2.1,
+   "skipped": [],
+   "tests": {
+    "tests/control_modebar.test.mjs::1 modeList: the host's modes, in its order, as the bar takes them": [
+     0
+    ],
+    "tests/control_modebar.test.mjs::2 gate: ok, or the missing words joined; a mode the document lacks may not run": [
+     0
+    ],
+    "tests/control_modebar.test.mjs::3 a mode not ready is disabled with the host's words; the gate's reason comes first; ready ones keep their own title": [
+     0.01
+    ],
+    "tests/control_modebar.test.mjs::4 newer: a readiness message replaces the hello's unless older": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a22edd5b17d0ff4b",
+   "file": "tests/viewcube_input.test.mjs",
+   "peak": 89,
+   "rc": 0,
+   "red": [],
+   "s": 1.9,
+   "skipped": [],
+   "tests": {
+    "tests/viewcube_input.test.mjs::1 the DOM: six faces of nine cells, a triad of three axes, the Home button, the group is focusable": [
+     0.01
+    ],
+    "tests/viewcube_input.test.mjs::2 the sync: the cube takes the camera\u2019s matrix at once, and again on each orbit change; the triad follows the axes": [
+     0
+    ],
+    "tests/viewcube_input.test.mjs::3 a click on a cell turns to the view its direction names (the press\u2019s view is the start; the orbit stops first)": [
+     0.01
+    ],
+    "tests/viewcube_input.test.mjs::4 a drag orbits from the view the press started at, past 5 px; the release of a drag does not turn to a cell": [
+     0
+    ],
+    "tests/viewcube_input.test.mjs::5 the elevation of a drag is clamped to the pole (89.9\u00b0)": [
+     0
+    ],
+    "tests/viewcube_input.test.mjs::6 a cancel or a lost capture ends the press without a turn; a right button does not press at all": [
+     0
+    ],
+    "tests/viewcube_input.test.mjs::7 the keyboard: arrows step the 26 views from where the turn ends (aim), Home goes home; a modifier or a child target is ignored": [
+     0
+    ],
+    "tests/viewcube_input.test.mjs::8 a held arrow key steps once per turn: a repeat while the turn is under way does nothing; a repeat after it ended steps": [
+     0
+    ],
+    "tests/viewcube_input.test.mjs::9 a lost pointer capture ends the press without a turn: the release after it turns nowhere; a drag\u2019s class goes": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "d9b0c8dbbd95a431",
+   "file": "tests/control_refusal_route.test.mjs",
+   "peak": 95,
+   "rc": 0,
+   "red": [],
+   "s": 1.9,
+   "skipped": [],
+   "tests": {
+    "tests/control_refusal_route.test.mjs::1 a refused mode is announced once: on Now, not on the bar": [
+     0
+    ],
+    "tests/control_refusal_route.test.mjs::2 a rate (timescale) refusal is said on the bar only": [
+     0
+    ],
+    "tests/control_refusal_route.test.mjs::3 a refused pause is said on the bar and shown on the pause control": [
+     0
+    ],
+    "tests/control_refusal_route.test.mjs::4 through the router: a refused mode reaches the console owner and is announced once (not also by the fallback)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "4c871787de7a8ee8",
+   "file": "tests/test_realturn_emu.py",
+   "part": true,
+   "peak": 377,
+   "rc": 1,
+   "red": [
+    "tests/test_realturn_emu.py::test_a_leg_read_a_whole_turn_off_is_never_drivable"
+   ],
+   "s": 37.0,
+   "shared": {},
+   "skipped": [],
+   "tail": "warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n.F..                                                                     [100%]\n=================================== FAILURES ===================================\n______________ test_a_leg_read_a_whole_turn_off_is_never_drivable ______________\n\ntmp_path = PosixPath('/tmp/pytest-of-root/pytest-31/test_a_leg_read_a_whole_turn_o0')\n\n    def test_a_leg_read_a_whole_turn_off_is_never_drivable(tmp_path):\n        \"\"\"#508, the invariant: a session is drivable only when every leg reads on the whole turn the plate is on (within half a turn of the camera's crank). The G474 can\n        take a leg's whole turn wrong without naming it (a plate moved k whole turns reads as a small move: the residue is the same), so the leg the\n        camera does not match is refused and the session waits on it; it is never driven.\"\"\"\n        m = boot_machine(tmp_path)\n        rig = Rig(m, str(tmp_path / \"last_pose.json\"), PlantCamera(m, SEED))\n        power_gap(m, {LEG: 1.6 * TURN})\n        power_back(rig)\n        ready = any(look_once(rig) for _ in range(LOOKS))\n        if ready:\n            off = np.abs(np.asarray(m.status().q, float) - m.truth())\n            assert np.all(off < TURN / 2), f\"drivable with a leg {np.degrees(off.max()):.2f} deg off the plate\"\n        else:\n>           assert LEG in rig.s.turns.refused or LEG in rig.s.turns.bad, rig.s.waiting.why\nE           AssertionError: leg 3: reads 9.4\u00b0, -67.60\u00b0 from the camera's (a whole turn off): cal vision-apply relabels it from the camera\nE           assert (2 in {} or 2 in {3: \"leg 3: reads 9.4\u00b0, -67.60\u00b0 from the camera's (a whole turn off): cal vision-apply relabels it from the camera\"})\nE            +  where {} = <host.served.realturn.Turns object at 0x7f8c54982c40>.refused\nE            +    where <host.served.realturn.Turns object at 0x7f8c54982c40> = <tests.livestub.SessionStub object at 0x7f8c54aff4d0>.turns\nE            +      where <tests.livestub.SessionStub object at 0x7f8c54aff4d0> = <tests.realturn_box.Rig object at 0x7f8c549e2c10>.s\nE            +  and   {3: \"leg 3: reads 9.4\u00b0, -67.60\u00b0 from the camera's (a whole turn off): cal vision-apply relabels it from the camera\"} = <host.served.realturn.Turns object at 0x7f8c54982c40>.bad\nE            +    where <host.served.realturn.Turns object at 0x7f8c54982c40> = <tests.livestub.SessionStub object at 0x7f8c54aff4d0>.turns\nE            +      where <tests.livestub.SessionStub object at 0x7f8c54aff4d0> = <tests.realturn_box.Rig object at 0x7f8c549e2c10>.s\n\ntests/test_realturn_emu.py:230: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_realturn_emu.py::test_a_leg_read_a_whole_turn_off_is_never_drivable\n1 failed, 3 passed, 9 deselected in 35.83s\n",
+   "tests": {
+    "tests/test_realturn_emu.py::test_a_leg_a_whole_turn_off_beside_a_named_one_is_not_trusted": [
+     17.63
+    ],
+    "tests/test_realturn_emu.py::test_the_camera_names_the_whole_turn_even_when_it_is_a_half_turn_from_the_encoders_residue": [
+     3.86
+    ],
+    "tests/test_realturn_emu.py::test_the_same_turn_is_recovered_after_a_short_and_a_long_power_gap[24000]": [
+     4.72
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
