@@ -29,7 +29,7 @@ from host.contract import verbs
 from host.link import stopnote
 from host.rules import zeros
 from host.safety.certify import Work
-from host.served import jobs, realmove, realturn
+from host.served import realmove, realturn
 from host.session import leasing, powerverb
 from host.session.basicmodes import cut
 from host.session.ready import NotReady
@@ -95,7 +95,6 @@ class Recalibrate:
         self._session: Any = None  # the session the job was started on (host/served/realsession.py Session)
         self._near = False
         self._held_back = ""  # why the last move home did not start
-        self._move_outcome: str | None = None  # how the last move home ended, by its job record (host/served/jobs.py)
 
     @property
     def busy(self) -> bool:
@@ -111,10 +110,8 @@ class Recalibrate:
         if not self._seen():
             return None
         result = self.result
-        if result is None and not self.running and (journ := getattr(self.live, "jobs", None)) is not None:
-            last = journ.last_calibration()
-            if last is not None and (said := last.get("result")) and not said.get("ok"):
-                result = said
+        if result is None and not self.running and (last := self.live.jobs.last_calibration()) is not None:
+            result = None if last["result"]["ok"] else last["result"]
         return {"running": self.running, "step": self.step, "result": result}
 
     def refusal(self, msg: dict, policy, stop: bool) -> str | None:
@@ -146,7 +143,7 @@ class Recalibrate:
             if live.session is None:
                 raise ValueError("calrun.recalibrate: no machine is connected")
             self.running, self.result, self.step = True, None, "look"
-            self._by = jobs.by(live, page)
+            self._by = leasing.by(live, page)
             self._held_back = ""
             work.page, work.start = None, False  # (the hub's own: no page's leaving ends it, and no `mode idle`)
             self._page, self._issuer, self._work, self._session = page, issuer, work, live.session
@@ -170,10 +167,7 @@ class Recalibrate:
             self.live.hold()
         self.result = {"ok": code == "done", "code": code, "at": time.time(), "why": why}
         self.step, self.running = None, False
-        if (journ := getattr(self.live, "jobs", None)) is not None:
-            journ.calibration(
-                self.result, self._by
-            )  # (the journal's thread writes it: never this job's, nor a Stop's, path)
+        self.live.jobs.calibration(self.result, self._by)
         jsonlog.event(
             logging.getLogger(__name__),
             logging.INFO if code == "done" else logging.WARNING,
@@ -205,14 +199,9 @@ class Recalibrate:
         self.step = "settle"
         self._enable()
         if not self._at_home():
-            self._move()
-            if self._move_outcome is not None:
-                if (
-                    self._move_outcome != "done"
-                ):  # (its job record, as host/served/realmove.py judges an end: `stale` is not home)
-                    raise _End("not_settled", f"the move home ended {self._move_outcome}")
-            elif not self._at_home():
-                raise _End("not_settled", f"the move home ended {self.live.idle.moved}")
+            outcome = self._outcome(self._move())
+            if outcome != "done":  # (its record's word, not the reads': they may be stale while they show home)
+                raise _End("not_settled", f"the move home ended {outcome}")
         self._check()
         self.live.idle.taken(self.live.admitted_epoch())
 
@@ -346,15 +335,14 @@ class Recalibrate:
         self._carried_out(lambda state: state == "on", "the machine did not come on")
         s.require_on(settle=True)
 
-    def _again(self, attempt: Callable[[], None], codes, bound_s: float) -> None:
-        """`attempt` asked again while it is refused with a code in `codes` (a refusal that passes by itself), at most `bound_s` s: between
+    def _again(self, attempt: Callable[[], Any], codes, bound_s: float) -> Any:
+        """`attempt`'s answer, asked again while it is refused with a code in `codes` (a refusal that passes by itself), at most `bound_s` s: between
         tries `_check` ends the job at once on a Stop or its cancel, as it does everywhere."""
         end = time.monotonic() + bound_s
         while True:
             self._check()
             try:
-                attempt()
-                return
+                return attempt()
             except Refused as e:
                 if e.code not in codes or time.monotonic() > end:
                     raise
@@ -369,41 +357,29 @@ class Recalibrate:
             POWER_S,
         )
 
-    def _move(self) -> None:
+    def _move(self) -> str:
+        """The move home, made: its job."""
         live, s = self.live, self._session
         # (the asking page's lease while it holds it; a page that left leaves the job its own, refused once somebody else has the machine)
         page = self._page if live.lease is not None and live.lease.holder == self._page else None
-        self._again(
+        job = self._again(
             lambda: realmove.start(live, page, {"target": s.ready()[0].home.tolist()}),
             PASSING_CODES,
             PASSING_S,
         )
-        seen: list[realmove.Go] = []
+        self._until(lambda: not isinstance(s.host.mode, realmove.Go), MOVE_S, "failed", "the move home did not end")
+        return job
 
-        def over() -> bool:
-            if isinstance(s.host.mode, realmove.Go):
-                seen.append(s.host.mode)
-            return not isinstance(s.host.mode, realmove.Go)
+    def _outcome(self, job: str) -> str:
+        """How `job` ended, by its record (host/served/jobs.py): the hold writes it just after the mode goes."""
+        record: dict = {}
 
-        self._until(over, MOVE_S, "failed", "the move home did not end")
-        self._move_outcome = self._judged(seen[-1].job if seen else None)
+        def ended() -> bool:
+            record.update(self.live.jobs.record(job))
+            return record["status"] == "ended"
 
-    def _judged(self, job: str | None) -> str | None:
-        """How `job` ended by its record (host/served/jobs.py), waited for (the hold writes it as the mode goes); None: no job, or none ended within POWER_S."""
-        if not job:
-            return None
-        end = time.monotonic() + POWER_S
-        while True:
-            self._check()
-            try:
-                record = self.live.jobs.record(job)
-            except ValueError:
-                record = None
-            if record is not None and record.get("status") == "ended":
-                return record.get("outcome")
-            if time.monotonic() > end:
-                return None
-            time.sleep(POLL_S)
+        self._until(ended, POWER_S, "failed", "the move home's end was not recorded")
+        return record["outcome"]
 
     def _at_home(self) -> bool:
         s = self._session

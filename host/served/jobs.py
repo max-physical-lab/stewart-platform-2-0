@@ -43,7 +43,6 @@ from host.base.refused import JOURNAL_LATE, Refused, is_int
 from host.base.rigdata import PARK_TOL
 from host.base.tracking import MOVE_TOL_DEG, MOVE_TOL_MM
 from host.cal import calhist
-from host.session import leasing
 
 FILE = "jobs.jsonl"
 # s an intent may take to be on disk before its Go is refused: append + fsync measured 0.06 ms median, 0.22 ms worst of 300 (felix, 12-24);
@@ -140,11 +139,6 @@ def new_boot() -> str:
     return f"{int(time.time()):08x}{secrets.token_hex(3)}"
 
 
-def by(live, page) -> dict:
-    """Who asked for a job, as the journal rows it (host/session/leasing.py `by`: the one owner, below this layer too)."""
-    return leasing.by(live, page)
-
-
 def params_digest(**params: Any) -> str:
     return calhist.digest(json.dumps(params, sort_keys=True).encode())
 
@@ -173,7 +167,8 @@ class Journal:
         self._unsaved: deque[_Row] = deque()
         self._open: dict[str, _Open] = {}
         self._read: _Task | None = None  # the file's read (again at the next lookup when it failed)
-        self._cal_cache: tuple = (None, None)  # ((rows, boot), the last calibration row at that count): rows only grow
+        self._cal: dict | None = None  # the newest calibration row known (`last_calibration`)
+        self._cal_read = False  # the file's rows have been looked through for it
 
     @property
     def path(self) -> Path:
@@ -244,47 +239,39 @@ class Journal:
         """How a calibration ended (`result`: {ok, code, at, why}, host/served/recalibrate.py), handed to the writer like a job's end: no disk
         access here, so it never holds back whoever ended it. `status` reads the last one back (`last_calibration`), across a restart."""
         with self._lock:
-            if self._boot is None:
-                self._boot = new_boot()
-            self._append_locked(
-                {
-                    "boot": self._boot,
-                    "git": BUILD,
-                    "kind": "calibration",
-                    "t": _now(),
-                    "by": by,
-                    "result": result,
-                }
-            )
+            self._cal = {**self._head_locked("calibration"), "by": by, "result": result}
+            self._append_locked(self._cal)
 
     def last_calibration(self) -> dict | None:
-        """The newest calibration row, or None (never one): the file's of earlier boots and this process's, in the order they were written."""
-        rows, _unread, boot = self._rows()
-        if self._cal_cache[0] == (len(rows), boot):
-            return self._cal_cache[1]
-        last = next((r for r in reversed(rows) if r.get("kind") == "calibration"), None)
-        self._cal_cache = ((len(rows), boot), last)
-        return last
+        """The newest calibration row, or None (never one, or the file is not read yet). Asked at every frame: it never waits for the file and
+        looks through its rows once."""
+        with self._lock:
+            read = self._read_locked()
+            if self._cal is None and not self._cal_read and read.done.is_set() and read.error is None:
+                self._cal = next((r for r in reversed(read.result) if r.get("kind") == "calibration"), None)
+                self._cal_read = True
+            return self._cal
 
     def power(self, action: str, by: dict, answer: str, leg: int | None = None) -> None:
         """One power command of `action` (enable, release, clear, reboot: host/served/realsession.py `send_power`) and the board's answer
         (`ok`, its refusal's words, or `already off` when the rules had nothing to send), handed to the writer like a job's end: no disk
         access here, so a Release never waits for it. `job --list` shows these rows (`recent`'s `power`)."""
         with self._lock:
-            if self._boot is None:
-                self._boot = new_boot()
             self._append_locked(
                 {
-                    "boot": self._boot,
-                    "git": BUILD,
-                    "kind": "power",
-                    "t": _now(),
+                    **self._head_locked("power"),
                     "action": action,
                     **({"leg": leg} if leg is not None else {}),
                     "by": by,
                     "answer": answer,
                 }
             )
+
+    def _head_locked(self, kind: str) -> dict:
+        """What a row that is no job's begins with."""
+        if self._boot is None:
+            self._boot = new_boot()
+        return {"boot": self._boot, "git": BUILD, "kind": kind, "t": _now()}
 
     def placed(self, go, session) -> None:
         """`go` is installed on `session` (RealLive.drive, under the runner's lock: no disk access): a Go's job's end is from now the hold's or the
@@ -343,16 +330,20 @@ class Journal:
 
     def _rows(self) -> tuple[list[dict], str | None, str | None]:
         """(every row: the file's of earlier boots, then this process's; why the file was not read, None: it was; this process's boot)."""
-        path = self.path
         with self._lock:
-            if self._read is None or (self._read.done.is_set() and self._read.error is not None):
-                self._read = _READER.submit(lambda: calhist.read_log(path))
-            read = self._read
+            read = self._read_locked()
         why = read.wait(READ_WAIT_S)
         with self._lock:
             boot, own = self._boot, [r.shown() for r in self._mine]
         disk = read.result if why is None and isinstance(read.result, list) else []
         return [r for r in disk if r.get("boot") != boot] + own, why, boot
+
+    def _read_locked(self) -> _Task:
+        """The file's read: started at the first lookup, and again when it had failed."""
+        path = self.path
+        if self._read is None or (self._read.done.is_set() and self._read.error is not None):
+            self._read = _READER.submit(lambda: calhist.read_log(path))
+        return self._read
 
     def _coverage(self, by_job: dict[str, list[dict]], unread: str | None, boot: str | None) -> dict:
         first = next(iter(by_job.values()), [{}])[0]

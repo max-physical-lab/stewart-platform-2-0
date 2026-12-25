@@ -45,6 +45,7 @@ HOUSEKEEP = (
 )
 ROTATION_ALARM = "rotation_alarm"  # the hold's code: the plate IMU turned and the encoders did not
 NO_REFERENCE = "turn_doubt: no last_q"
+Since = tuple[str | None, float | None]  # why and when (utc s) a doubt began
 SETTLE_S = 0.5  # s of STATUS time the reads must hold still, in one state, to be at rest
 FLUSH_WAIT_S = 3.0  # s (wall) `flush` waits at most for that: the supply's cut is never held longer
 
@@ -160,10 +161,10 @@ class Keeper:
         self.mark: tuple[
             int, ...
         ] = ()  # legs the reference file is yet to be marked in doubt for (the next pass writes it)
-        self._doubt_why: str | None = (
-            None  # the standing hold's words, for the file's doubt reason (host/safety/continuity.py)
-        )
-        self._doubt_t: float | None = None  # when that hold was set (utc s)
+        self._since: Since = (
+            None,
+            None,
+        )  # why and when the standing doubt began, for the file (LastPose.doubt_why, doubt_t)
         self._lk = threading.Lock()  # the in-memory state and check (Enable): never held across a durable write (its fsync can take hundreds of ms)
         self._wlk = threading.Lock()  # every write of the reference (a pass, a seed), one at a time: a seed never lands between a pass's sample and its write
         self._stop = threading.Event()
@@ -264,7 +265,7 @@ class Keeper:
         if self.held is not None and self.machine.hold_enable == self.held:
             self.machine.hold_enable = None
         self.held, self.doubted = None, ()
-        self._doubt_why, self._doubt_t = None, None
+        self._since = (None, None)
 
     def _alarm_seen(self, st: Status | None) -> None:
         """Under `_lk`, each pass: angles not followed without a break since a rotation alarm say nothing of the cranks, even once they read again
@@ -289,8 +290,9 @@ class Keeper:
             if judged is not None:
                 self._hold(*judged)
 
-    def _judge(self) -> tuple[str, tuple[int, ...]] | None:
-        """None: the G474 stands where the reference says (or cannot be judged yet); else the hold's message and the legs in doubt."""
+    def _judge(self) -> tuple[str, tuple[int, ...]] | tuple[str, tuple[int, ...], Since] | None:
+        """None: the G474 stands where the reference says (or cannot be judged yet); else what `_hold` takes: its message, the legs in doubt and,
+        for a doubt the file kept, why and when it began."""
         m = self.machine
         if m.qok != wire.QOK_ALL:
             return None
@@ -299,16 +301,7 @@ class Keeper:
         if last is None:
             return NO_REFERENCE, ()
         if last.doubt:  # (marked by a run before this one: the reads may well agree with it)
-            if (
-                last.doubt_why
-            ):  # (the reason and its time the file kept: said again, not replaced by a generic turn unknown)
-                at = (
-                    f" (at {datetime.fromtimestamp(last.doubt_t, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')})"
-                    if last.doubt_t is not None
-                    else ""
-                )
-                return f"{last.doubt_why}{at}", last.doubt
-            return _left_why(last.doubt), last.doubt
+            return _kept_why(last), last.doubt, (last.doubt_why, last.doubt_t)
         if not self.paused and self._followed(m.jumps):
             return (
                 None  # (the writes' own rule: an Enable may come before the pass that writes where a move ended, #944)
@@ -318,14 +311,15 @@ class Keeper:
             return None
         return "turn_doubt: continuity " + "; ".join(_word(i, v) for i, v in bad), tuple(i for i, _ in bad)
 
-    def _hold(self, msg: str, doubted: tuple[int, ...] = ()) -> None:
+    def _hold(self, msg: str, doubted: tuple[int, ...] = (), since: Since | None = None) -> None:
+        """Enable is held with `msg`. `since`: why and when the doubt began, where it is older than this hold."""
         ours = self.machine.hold_enable in (
             None,
             self.held,
         )  # (a reconcile hold already says why: it stands, and this one is the same refusal)
         self.held, self.doubted = msg, tuple(doubted)
         if doubted:
-            self._doubt_why, self._doubt_t = msg, time.time()
+            self._since = since or (msg, time.time())
         if ours:
             self.machine.hold_enable = msg
         self._note("hold", why=msg)
@@ -416,6 +410,7 @@ class Keeper:
         """Under `_wlk`: the reference keeps its pose and names the legs in doubt, so a session after this one holds them too."""
         if not (legs := self.mark) or (last := c.read_last_pose(self.path, self.frame())) is None:
             return
+        why, at = self._since if self._since[0] is not None else (last.doubt_why, last.doubt_t)
         try:
             c.write_last_pose(
                 self.path,
@@ -425,8 +420,8 @@ class Keeper:
                 time.time(),
                 last.rest,
                 tuple(sorted({*last.doubt, *legs})),
-                doubt_why=self._doubt_why if self._doubt_why is not None else last.doubt_why,
-                doubt_t=self._doubt_t if self._doubt_t is not None else last.doubt_t,
+                doubt_why=why,
+                doubt_t=at,
             )
         except (OSError, ValueError) as e:  # (owed still: the next pass tries again)
             self._note("write_failed", why=repr(e))
@@ -524,9 +519,7 @@ class Keeper:
         end_turns_proven(m)
         with self._wlk:
             left = self._unproved(proved)
-            why, at = (
-                (self._doubt_why, self._doubt_t) if left else (None, None)
-            )  # (the doubt's own reason survives a commit that leaves it)
+            since = self._since  # (the doubt's own reason survives a commit that leaves it)
             try:
                 q = _legs(m.status().q if angles is None else np.asarray(angles, float))
                 c.seed_last_pose(
@@ -537,8 +530,8 @@ class Keeper:
                     time.time(),
                     qok=m.qok,
                     doubt=left,
-                    doubt_why=why,
-                    doubt_t=at if at is not None else (time.time() if why is not None else None),
+                    doubt_why=since[0],
+                    doubt_t=since[1],
                 )
             except Exception as e:  # noqa: BLE001 (any failure: the commit stands, the hold is what is left to do)
                 with self._lk:
@@ -558,11 +551,7 @@ class Keeper:
                 self._marked = False  # (seed_last_pose writes it unmarked: the plate may still move)
                 self._lift()
                 if left:
-                    self._hold(_left_why(left), left)
-                    if (
-                        why is not None
-                    ):  # (the file keeps the doubt's reason: this keeper keeps it too, not the generic words)
-                        self._doubt_why, self._doubt_t = why, at if at is not None else self._doubt_t
+                    self._hold(_left_why(left), left, since)
                 self._note("seed", seq=self.seq, rev=rev)
             self._ref_moved()
 
@@ -601,6 +590,15 @@ def is_rotation_alarm(held: str | None) -> bool:
 
 def _left_why(legs: Sequence[int]) -> str:
     return "turn_doubt: continuity " + "; ".join(f"leg {i} turn unknown, re-zero it" for i in legs)
+
+
+def _kept_why(last: c.LastPose) -> str:
+    """A doubt from before this process, with the reason the file kept. It is a turn_doubt whatever raised it: nobody followed the angles across
+    the restart, so a rotation alarm can no longer be dismissed (`_alarm_seen`), only calibrated away."""
+    if last.doubt_why is None:
+        return _left_why(last.doubt)
+    at = "" if last.doubt_t is None else f"{datetime.fromtimestamp(last.doubt_t, timezone.utc):%Y-%m-%dT%H:%M:%SZ}, "
+    return f"turn_doubt: {last.doubt_why.removeprefix('turn_doubt: ')} ({at}before a restart)"
 
 
 def _word(i: int, v: c.Verdict) -> str:

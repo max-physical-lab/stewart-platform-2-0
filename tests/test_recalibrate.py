@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -89,6 +88,7 @@ class World:
         self.refuse_starts: list[str] = []  # move starts refused for now, with their codes
         self.refused_starts = 0
         self.move_ends = lambda go: self.arrive()
+        self.outcome: str | None = None  # how a move's record says it ended (None: as the pose shows)
         world = self
         machine = resting_machine(
             status=self._status,
@@ -118,6 +118,7 @@ class World:
         monkeypatch.setattr(recalibrate.leasing, "holder", lambda live: None)
         monkeypatch.setattr(recalibrate.powerverb, "energize_locked", self._energize)
         monkeypatch.setattr(recalibrate.realmove, "start", self._start)
+        monkeypatch.setattr(self.live.jobs, "record", self._record)
         monkeypatch.setattr(recalibrate, "LOOK_S", 5.0)
         monkeypatch.setattr(recalibrate, "POWER_S", 1.0)
         self.job = self.live.recal
@@ -163,6 +164,11 @@ class World:
         self.moves.append((page, msg["target"]))
         self.session.host.mode = go
         self.move_ends(go)
+        return f"boot-{len(self.moves)}"
+
+    def _record(self, job):
+        assert job == f"boot-{len(self.moves)}"
+        return {"status": "ended", "outcome": self.outcome or ("done" if np.allclose(self.pose, HOME) else "short")}
 
     def arrive(self):
         self.pose, self.session.host.mode = HOME.copy(), None
@@ -269,15 +275,7 @@ def test_a_passing_refusal_that_outlasts_its_bound_ends_the_job(monkeypatch):
 def test_the_settle_move_is_judged_by_its_job_record(monkeypatch, outcome, ok):
     """#2073: the plate stands at home on the reads, but its own move's record says the reads were stale: not calibrated."""
     w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
-
-    def start(live, page, msg):
-        go = realmove.Go(SimpleNamespace(T=1.0))
-        go.job = "boot-1"
-        w.session.host.mode, w.pose = go, HOME.copy()
-        threading.Timer(0.2, lambda: setattr(w.session.host, "mode", None)).start()
-
-    monkeypatch.setattr(recalibrate.realmove, "start", start)
-    monkeypatch.setattr(w.live.jobs, "record", lambda job: {"status": "ended", "outcome": outcome})
+    w.outcome = outcome
     got = w.run()
     assert got["ok"] is ok, got
     if not ok:
@@ -346,7 +344,9 @@ def test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal(monk
     assert w.run()["code"] == "not_settled"
     assert w.live.jobs.close("restart") is None  # (the rows on disk, as a clean end leaves them)
     w.live.jobs = jobs.Journal(w.live.jobs.path)
-    view = recalibrate.Recalibrate(w.live).view()
+    fresh = recalibrate.Recalibrate(w.live)
+    wait_until(lambda: (fresh.view() or {})["result"] is not None, 5.0, "the file to be read")
+    view = fresh.view()
     assert view is not None and (said := view["result"]) is not None and (mine := w.job.result) is not None
     assert said["code"] == "not_settled" and said["why"] == mine["why"] and said["at"] == mine["at"]
 

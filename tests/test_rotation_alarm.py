@@ -65,18 +65,26 @@ def test_a_dismissal_lets_the_machine_move_again_and_takes_the_reads_as_they_are
 
 
 def test_a_restart_says_the_rotation_alarm_again_with_its_time(tmp_path):
-    """#2047: the doubt's reason and time ride beside `doubt` in last_pose.json; a fresh keeper says them again instead of
-    'leg N turn unknown' for every leg. An older file without them still opens, with the old words."""
+    """#2047: a restart says why and when the doubt began, the same after a second one. It is a doubt then, not a warning to dismiss: nobody
+    followed the angles while no hub ran. An older file without the reason still opens, with the legs alone."""
     k, m, path = _keeper(tmp_path)
     k.trip_driven(TURNED, rotation=True)
     k.housekeep()
     last = c.read_last_pose(path, k.frame())
     assert last is not None and last.doubt_why and ROTATION_ALARM in last.doubt_why and last.doubt_t
-    m.hold_enable = None  # (a fresh hub's machine carries no hold yet)
-    fresh = Keeper(m, path)
-    fresh.check()
-    assert fresh.held is not None and ROTATION_ALARM in fresh.held and "5.02 deg" in fresh.held, fresh.held
-    assert "turn unknown" not in fresh.held and fresh.doubted == tuple(range(6))
+    for legs in (tuple(range(6)), tuple(range(1, 6))):
+        m.hold_enable = None  # (a fresh hub's machine carries no hold yet)
+        fresh = Keeper(m, path)
+        fresh.check()
+        assert fresh.held is not None and fresh.held.startswith(f"turn_doubt: {ROTATION_ALARM}: {TURNED}"), fresh.held
+        assert fresh.held.count("before a restart") == 1 and fresh.doubted == legs
+        assert (kept := c.read_last_pose(path, k.frame())) and (kept.doubt_why, kept.doubt_t) == (
+            last.doubt_why,
+            last.doubt_t,
+        )
+        with pytest.raises(ValueError, match="not a warning that can be dismissed"):
+            fresh.dismiss()
+        fresh.seed(m.calib, None, proved=(0,))  # (a calibration that settles one leg: the file is written again)
     # (an older file: legs only, no reason kept)
     c.write_last_pose(path, last.q, last.frame, last.seq + 1, last.t, last.rest, doubt=(2,))
     old = c.read_last_pose(path, fresh.frame())
