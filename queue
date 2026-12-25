@@ -24,6 +24,7 @@ recal-diag4 cmd flaky-recal recal-diag4 export SP2_NO_JOBDESK='cloud session: no
 c3b-fit cmd cloud/c3b-fitprobe c3b-fit export SP2_NO_JOBDESK="cloud session: no jobdesk"; export SP2_STATE_DIR=/tmp/c3bstate; mkdir -p $SP2_STATE_DIR; (uv run python -m host.server 8710 --powered > $OUT/hub.txt 2>&1 & echo $! > /tmp/c3b.pid); C="uv run python -m host.client --hub emu:8710 --timeout 60"; for i in $(seq 60); do $C status > $OUT/status0.txt 2>&1 && break; sleep 2; done; for a in "power enable" "routines compile excite --params secs=7 --save excite" "run excite --record c3bfast" "sim timescale --k 0.4" "run excite --record c3bslow"; do echo "== $a"; $C $a; echo "rc=$?"; done > $OUT/steps.txt 2>&1; kill $(cat /tmp/c3b.pid); find $SP2_STATE_DIR -name "*c3b*" > $OUT/tapes.txt; uv run python c3b_probe.py $(grep mcap $OUT/tapes.txt | sort) > $OUT/probe.txt 2>&1; r=$?; tail -60 $OUT/probe.txt; exit $r
 c3b-lint2 cmd cut-3b c3b-lint2 SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/lint.txt 2>&1; r=$?; grep -vE " ok " $OUT/lint.txt | tail -60; exit $r
 c3b-lint3 cmd cut-3b c3b-lint3 SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/lint.txt 2>&1; r=$?; grep -vE " ok " $OUT/lint.txt | tail -60; exit $r
+c3b-lint4 cmd cut-3b c3b-lint4 SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/lint.txt 2>&1
 da-rs1 cmd direct-ask da-rs1 sh tools/rust_gate.sh && sh tools/rust-test.sh
 da-rs2 cmd direct-ask da-rs2 sh tools/rust-test.sh
 da-lint2 cmd direct-ask da-lint2 npm run lint
