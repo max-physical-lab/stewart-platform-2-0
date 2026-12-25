@@ -224,12 +224,18 @@ class CameraSpec:
     fps: float = field(
         default_factory=lambda: camera_fps(rig_of())
     )  # DECXIN-2633V2 at 1280×960: the served rig's rate (a Sensor on a plant takes the plant's)
-    latency: float = 0.020  # s, exposure -> result at the host (ASSUMED)
-    noise_px: float = 0.3  # ball-center noise, px rms per axis (ASSUMED: a fitted outline)
+    latency: float = 0.020  # s, exposure -> result at the host (ASSUMED; the ball's stream: `ball_stream`)
+    noise_px: float = 0.3  # a point's noise, px rms per axis (ASSUMED; the ball's: `ball_stream`)
     noise_d_px: float = 0.5  # apparent-diameter noise, px rms (ASSUMED: 3417ee79^:catching/observe.py)
     stamp: float = (
         0.0  # s: the exposure stamps the host reads are off by this (its clock against the camera's; evals/perturb.py)
     )
+
+
+def ball_stream(fps: float | None = None) -> CameraSpec:
+    """The ball's stream as MEASURED on REAL, 20 runs of 12-25 (docs/simulation.md): 24.6 ms from the exposure to the host, 0.024 mm an axis on a ball
+    at rest. `fps` None: the served rig's."""
+    return CameraSpec(camera_fps(rig_of()) if fps is None else fps, latency=0.0246, noise_px=0.07)
 
 
 @dataclass(frozen=True)
