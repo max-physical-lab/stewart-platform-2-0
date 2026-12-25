@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok   the scan counts no second stroke: rc=1
+     FAILED tests/test_followscan.py::test_scan_counts_the_enables_that_took_a_second_check_stroke_and_the_faults_they_end_in
+     1 failed, 2 passed in 1.43s
+     1 failed, 2 passed in 1.43s
+ok   the client waits for one stroke only: rc=1
+     FAILED tests/test_client_power_wait.py::test_an_enable_is_waited_for_as_long_as_the_board_may_take
+     1 failed, 9 passed in 16.66s
+     1 failed, 9 passed in 16.66s
+ok   one phase: full torque: rc=1
+     FAILED tests/test_drive.py::test_a_drive_with_one_phase_follows_a_fast_move_sticks_in_a_slow_one_and_f3_off_on_cures_it
+     1 failed, 18 passed in 2.03s
+     1 failed, 18 passed in 2.03s
+3 cases, not as they must be: 0
