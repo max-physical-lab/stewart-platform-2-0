@@ -465,14 +465,11 @@ forbidden_modules = ["plant", "mujoco", "coal"]
 allow_indirect_imports = true  # direct imports only: the transitive closure (lazy imports included) is tests/test_real_no_sim_imports.py
 
 [[tool.importlinter.contracts]]
-name = "host is below bench, mech, ident and evals (a client estimate reaches up today, #1749)"
+name = "host is below bench, mech, ident and evals"
 type = "forbidden"
 source_modules = ["host"]
 forbidden_modules = ["bench", "mech", "ident", "evals", "tools"]
 allow_indirect_imports = false
-ignore_imports = [
-    "host.client.asks -> tools.estimate",
-]
 
 [[tool.importlinter.contracts]]
 name = "bench is above host and below mech, ident and evals (bench.simreplay reaches tools today, #1749)"

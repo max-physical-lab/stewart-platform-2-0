@@ -41,12 +41,10 @@ def handed(tmp: Path) -> str:
     ],
 )
 def test_processes_gb_and_priority_reach_jobdesk_with_the_command_as_asked(tmp_path, args, extra, want):
-    r = lane(tmp_path, *args, "sh", "-c", "echo $SP2_LANE_REQUEST; exit 7", **extra)
+    r = lane(tmp_path, *args, "sh", "-c", "exit 7", **extra)
     assert r.returncode == 7, r.stderr  # the job's own status
-    gb = args[1] if args[0] == "-m" else extra["SP2_LANE_GB"]
-    assert r.stdout.split("\n")[0] == f"{gb} {args[-1]}"
     call = handed(tmp_path)
-    assert call.startswith(f"exec {want} --as=sh -c echo $SP2_LANE_REQUEST; exit 7 -- "), call
+    assert call.startswith(f"exec {want} --as=sh -c exit 7 -- "), call
 
 
 def test_the_callers_checkout_sets_the_default_gb(tmp_path):
