@@ -448,3 +448,4 @@ ss4d3 cmd ss-mut ss-dbg3 SP2_NO_JOBDESK='mutx dbg' sh tools/test-one.sh tests/te
 ss4d4 cmd ss-mut ss-dbg4 sh mutx/dbg.sh
 ss4d5 cmd ss-mut ss-dbg5 sh mutx/dbg.sh
 t7f2-lint cmd tests7 t7f2-lint npm run lint
+t7f-test_keeper_winddown cmd tests7 t7f-test_keeper_winddown sh tools/test-one.sh tests/test_keeper_winddown.py
