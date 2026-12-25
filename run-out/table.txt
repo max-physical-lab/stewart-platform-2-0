@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+pullpath       tennis ok  62/80 v0 G62/80 rail  0 | rest 3.8/6.1/9 >5 25% >10  0% plate 0.10/0.62 | points 539/560 ok; stuck 1 (12 to 12 mm), late 8 (1.8 s), rocked 12 (11 mm) | F nan/nan | H away 0/0
+rand   ok  59/80 v0 G59/80 rail  0 | rest 2.8/6.2/16 >5 20% >10  1% plate 0.03/1.06 | points 526/560 ok; stuck 2 (11 to 11 mm), late 15 (1.9 s), rocked 17 (11 mm) | F nan/nan | H away 0/0
+pullpath       tennis ok  72/72 v8 H72/72 rail  0 | rest 4.5/7.0/9 >5 40% >10  0% plate 0.66/2.32 | - | F nan/nan | H away 0/320
+rand   ok  68/69 v11 H68/69 rail  0 | rest 4.1/7.8/12 >5 38% >10  2% plate 0.39/1.79 | - | F nan/nan | H away 3/320
