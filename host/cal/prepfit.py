@@ -15,9 +15,6 @@ from scipy.spatial.transform import Rotation
 
 from host.cal import imudyn as D
 from host.cal import imuid
-from host.routines.model import Routine, from_offsets
-from host.rules.scriptmath import offsets as script_offsets
-from host.session.posehold import waypoints
 
 YAW_DEG, TILT_DEG = 18.0, 6.0  # deg: the yaw telling level from bias, the tilts against it
 MOVE_S, DWELL_S = 0.8, 0.8  # s per point: move, then dwell (10 points: 16.0 s)
@@ -36,18 +33,10 @@ POSES = np.array(
     ],
     float,
 )  # (mm, deg) about home: stills 0-4 turn with roll, 5-9 with pitch (the halves)
-DT_US = 10_000  # µs: the routine table's spacing
 SPLIT = 5  # the halves boundary: stills 0-4 and 5-9
 TURN_BAR_DEG = 1.0  # deg: a move's gyro-against-encoders turn error past this names its worst-gain leg a slip
 STILL_SKIP_S = 0.3  # s at a dwell's head left out (the move's tail still settling)
 STILL_MIN_S = 0.4  # s: a found still shorter than this is no dwell
-
-
-def routine() -> Routine:
-    """The prepare motion as a routine's table (what `realscripts.start` plays and certifies)."""
-    s = waypoints(POSES, [MOVE_S] * len(POSES), [DWELL_S] * len(POSES))
-    ts = np.arange(0.0, s.duration + 1e-9, DT_US * 1e-6)
-    return from_offsets(script_offsets(s, ts), DT_US)
 
 
 def stills(run, stamp, arrive, f, w, ik, trim) -> dict:
