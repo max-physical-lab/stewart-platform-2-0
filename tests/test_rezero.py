@@ -15,7 +15,7 @@ from host.link import calmodel
 from host.calrun import rezero
 from host.cal.calstore import CalStore, Conflict
 from host.calrun.rezero import TURN
-from host.base.linkvocab import Status
+from host.base.linkvocab import LinkError, Status
 from tests.calfixtures import check_vc, seed_cal, trusted_row
 from tests.emufix import crude_session, sent_with_status, wait_booted
 from tests.livestub import resting_machine, session_stub
@@ -239,6 +239,87 @@ def test_a_failed_commit_rolls_the_origin_back(s, tmp_path, monkeypatch):
     assert s.calib.turns == before.turns and s.calib.zero == before.zero
     on_disk = CalStore(tmp_path / "cal.json").read()
     assert "pending" not in on_disk and on_disk["last_abort"]["rolled_back"] is True
+
+
+@pytest.mark.parametrize("took", [True, False])
+def test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile(
+    s, tmp_path, monkeypatch, took
+):
+    """The ORIGIN's answer never comes (took: the board carried it out, its answer was lost on the way back; not took: it never
+    landed): the journal stays open naming the new config, Enable is held, the file is unchanged — and reconcile at the next open
+    settles it by what the board reports (committed when it holds the new frame, aborted when it holds the file's)."""
+    from host.calrun import reconcile
+    from host.rtclient.conn import RtRpcRefused
+
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    wait_booted(s)
+    seed_cal(s.calib, path)  # rev 1: the file the operation starts from
+    file_calib = C.load(path)
+    truth = s.machine.status().q.copy() + np.array([1, 0, 0, 0, 0, 0]) * TURN
+    client = s.machine.client
+    real_rpc = client.rpc
+
+    def lost_answer(cmd, params=None, timeout_s=2.0):
+        if cmd != "origin":
+            return real_rpc(cmd, params, timeout_s=timeout_s)
+        if took:
+            real_rpc(cmd, params, timeout_s=timeout_s)  # the board carried it out; its answer back is the one lost
+        raise RtRpcRefused("reply timeout")
+
+    monkeypatch.setattr(client, "rpc", lost_answer)
+    with pytest.raises(LinkError, match="reply timeout"):
+        rezero.rezero(s, truth, [0])
+    doc = CalStore(path).read()
+    assert doc["pending"]["state"] == "unknown" and "last_abort" not in doc  # the journal stayed open
+    assert "outcome unknown" in (s.machine.hold_enable or "")
+    assert C.load(path).turns == file_calib.turns  # the file took nothing
+    out = reconcile.reconcile(s.machine, CalStore(path, geom=s.geom), C.load(path))
+    on_disk = CalStore(path).read()
+    assert "pending" not in on_disk
+    if took:
+        assert out.turns[0] == file_calib.turns[0] + 1 and on_disk["turns"][0] == out.turns[0]
+    else:
+        assert out.turns == file_calib.turns and on_disk["last_abort"]["rolled_back"] is True
+
+
+def test_a_rollback_whose_answer_was_lost_leaves_the_journal_open(s, tmp_path, monkeypatch):
+    """The operation's ORIGINs land and read wrong, then the rollback ORIGIN's answer is lost: the journal stays open (outcome
+    unknown, Enable held) instead of closing as rolled back."""
+    from host.rtclient.conn import RtRpcRefused
+
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    wait_booted(s)
+    seed_cal(s.calib, path)
+    q0 = s.machine.status().q.copy()
+    truth = q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN
+    real_plan = rezero.plan
+
+    def wrong_zero(calib, q, want, legs):  # ORIGIN lands, the leg reads two degrees out, every round
+        k, new = real_plan(calib, q, want, legs)
+        return k, replace(new, zero=tuple(z + math.radians(2.0) for z in new.zero))
+
+    monkeypatch.setattr(rezero, "plan", wrong_zero)
+    client = s.machine.client
+    real_rpc = client.rpc
+    calls = []
+
+    def rpc(cmd, params=None, timeout_s=2.0):
+        if cmd != "origin":
+            return real_rpc(cmd, params, timeout_s=timeout_s)
+        calls.append(cmd)
+        if len(calls) == 4:  # the three rounds landed; the rollback is the fourth ORIGIN, its answer lost
+            raise RtRpcRefused("reply timeout")
+        return real_rpc(cmd, params, timeout_s=timeout_s)
+
+    monkeypatch.setattr(client, "rpc", rpc)
+    with pytest.raises(ValueError, match="off after three tries"):
+        rezero.rezero(s, truth, [0])
+    assert len(calls) == 4
+    doc = CalStore(path).read()
+    assert "pending" in doc and doc["pending"]["state"] == "unknown"
+    assert "rollback outcome unknown" in (s.machine.hold_enable or "")
 
 
 def test_writes_per_round_two_for_a_clean_round_and_one_more_for_each_retry(s, tmp_path, monkeypatch):
