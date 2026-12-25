@@ -1,0 +1,3 @@
+tennis:relief=0.0157main                                         G1  30/30  G2  29/30  H1  26/30  H6    -    F1  30/30  rail  0 err 0 | swing    0% late>10   0% rate still  0.1 wobble 1.0
+tennis:relief=0.0203main                                         G1  30/30  G2  30/30  H1  24/30  H6    -    F1  30/30  rail  0 err 0 | swing    0% late>10   0% rate still  0.5 wobble 1.2
+tennis:relief=0.028main                                         G1  27/30  G2  24/30  H1  24/30  H6    -    F1  29/30  rail  0 err 0 | swing    5% late>10   2% rate still  1.5 wobble 1.6
