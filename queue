@@ -583,3 +583,12 @@ ck-fix-cal cmd clock ckfxcal sh tools/test-one.sh tests/test_cal_sync.py
 ck-fix-gold cmd clock ckfxgold sh tools/test-one.sh tests/test_rtclient_telemetry_golden.py
 ck-fix-sp cmd clock ckfxsp sh tools/test-one.sh tests/test_script_pause.py
 rc-f-lint3 cmd records rc-f-lint3 npm run lint
+ss9x1 cmd ss-mut ss-spot2 sh mutx/run.sh mutx/kept10 B01 B03 B08 S19
+ss9l1 cmd sharp-stop ss-lint3 npm run lint
+ss9t1 cmd sharp-stop ss-rule5 sh tools/test-one.sh tests/test_stop_rule.py
+ss9t2 cmd sharp-stop ss-epoch3 sh tools/test-one.sh tests/test_real_stop_epoch.py
+ss9t3 cmd sharp-stop ss-modes3 sh tools/test-one.sh tests/test_real_stop_modes.py
+ss9t4 cmd sharp-stop ss-admcom3 sh tools/test-one.sh tests/test_stop_admission_commit.py
+ss9t5 cmd sharp-stop ss-zerocon3 sh tools/test-one.sh tests/test_stop_zero_consistency.py
+ss9t6 cmd sharp-stop ss-drive3 sh tools/test-one.sh tests/test_real_drive_guard.py
+ss9t7 cmd sharp-stop ss-turn3 sh tools/test-one.sh tests/test_turn_apply.py
