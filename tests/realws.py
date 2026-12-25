@@ -269,11 +269,13 @@ async def emu_server(
     scale: float = SCALE,
     dark: bool = False,
     hello_s: float = 120.0,
+    ball: str | None = None,
 ):
     """(client, hub, the RealLive once built) of the server on `--machine emu`, through its own app. `booted`: the emulated machine starts
     on at home (host/emu/emulator.py --booted): a cold one rests on its blocks, outside the motion space, where a script has no way home.
     `addr`: the drive ID of each leg (the emulator's --addr: a wiring the firmware's CONFIG does not know). `dark`: the motor supply is off at
-    the start, as the bench's is (#511). `hello_s`: how long the first page may wait for the build."""
+    the start, as the bench's is (#511). `hello_s`: how long the first page may wait for the build. `ball`: the one on its plate
+    (hw/ballsample.py's spec), when it is not the one the host believes in."""
     app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(scale))
     real = Session.open.__func__
     extra: dict = {
@@ -281,6 +283,8 @@ async def emu_server(
     }  # (a cold machine is fed: the bench's dark start, #511, is for the tests of the power-up)
     if addr:
         extra["emu"]["addr"] = addr
+    if ball:
+        extra["emu"]["ball"] = ball
     if camera:
         extra["camera"] = camera
     Session.open = classmethod(lambda cls, *a, **k: real(cls, *a, **{**k, **extra}))  # pyright: ignore[reportAttributeAccessIssue] -- a test patch of the classmethod
