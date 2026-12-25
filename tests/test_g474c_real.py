@@ -70,6 +70,8 @@ class Rig:
     def wire_through_now(self) -> list[tuple[float, int, object]]:
         """Seal the daemon's raw log and exclude shutdown traffic from the test's observations."""
         end = self.clock.now()
+        # link time stands still while the emulator is behind: the shutdown's Stop would carry `end` too
+        assert self.until(lambda: self.clock.now() > end)
         self.m.close(stop=False)
         return [(t, direction, msg) for t, direction, msg in replay(self.raw_base) if t <= end]
 
