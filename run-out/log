@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..F........                                                              [100%]
+=================================== FAILURES ===================================
+_ test_the_host_decodes_the_age_of_the_command_the_plate_follows_and_that_its_stream_expired _
+
+    def test_the_host_decodes_the_age_of_the_command_the_plate_follows_and_that_its_stream_expired():
+        """#1876: the flag's bit was sent and nothing on the host read it. No stream followed is no age (None), never an age of 0."""
+        payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
+        t = decode_telemetry(payload)
+        assert (t.aim_age_ms, t.stream_expired) == (f["aim_age_ms"], True) == (62.5, True)
+>       none = decode_telemetry(payload[:-20] + struct.pack("<d", float("nan")) + payload[-20:])
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_rtclient_telemetry_golden.py:103: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+payload = b'\x00\x00\x00\x00\x00\x00\xf8?\x05\x03\x00?\t\x00\x00\x00\x00\x00\x00\x00\x00\x00\xf0?\x00\x00\x00\x00\x00\x00\x00@\x...0\x00\x00@O@\x00\x00\x00\x00\x00\x00\xf8\x7fk(\x02\x99\x02\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00'
+
+    def decode_telemetry(payload: bytes) -> Telemetry:
+        if len(payload) != TELEMETRY_BYTES:
+>           raise ValueError(
+                f"telemetry payload length {len(payload)} != {TELEMETRY_BYTES} ({PROTOCOL}): the daemon speaks another protocol version"
+            )
+E           ValueError: telemetry payload length 492 != 484 (sp2.rt/19): the daemon speaks another protocol version
+
+host/rtclient/protocol.py:202: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_telemetry_golden.py::test_the_host_decodes_the_age_of_the_command_the_plate_follows_and_that_its_stream_expired
+1 failed, 10 passed in 1.02s
