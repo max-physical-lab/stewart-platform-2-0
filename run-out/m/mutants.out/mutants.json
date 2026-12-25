@@ -1,0 +1,258 @@
+[
+  {
+    "diff": "--- crates/sp2-core/src/engine/tick/brake.rs\n+++ replace - with + in ControlEngine::sent_cranks_now\n@@ -15,17 +15,17 @@\n         let v_max = A_G.to_radians() / self.rate_hz;\n         self.raw_vel.iter().all(|v| v.abs() <= v_max)\n     }\n \n     /// The cranks the last tick sent (raw `q` less the live trim): what a new command must\n     /// continue from, and what the measured cranks of a resting machine agree with.\n     fn sent_cranks_now(&self) -> [f64; LEGS] {\n         match self.trim.cur {\n-            Some(cur) => core::array::from_fn(|i| self.q[i] - cur[i]),\n+            Some(cur) => core::array::from_fn(|i| self.q[i] + /* ~ changed by cargo-mutants ~ */ cur[i]),\n             None => self.q,\n         }\n     }\n \n     /// Whether the staged trajectory's first point continues the cranks last sent: its IK,\n     /// less the live trim the first tick will send it under, within one tick's accel-guard\n     /// step (`A_G` over `DT`-squared) of them on every leg. A first point farther away steps\n     /// the sent command by the gap in one tick. The host plans from its own pose estimate,\n",
+    "file": "crates/sp2-core/src/engine/tick/brake.rs",
+    "function": {
+      "function_name": "ControlEngine::sent_cranks_now",
+      "return_type": "-> [f64; LEGS]",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 26
+        },
+        "start": {
+          "column": 5,
+          "line": 19
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/sp2-core/src/engine/tick/brake.rs:23:61: replace - with + in ControlEngine::sent_cranks_now",
+    "package": "sp2-core",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 62,
+        "line": 23
+      },
+      "start": {
+        "column": 61,
+        "line": 23
+      }
+    }
+  },
+  {
+    "diff": "--- crates/sp2-core/src/engine/tick/brake.rs\n+++ replace - with / in ControlEngine::sent_cranks_now\n@@ -15,17 +15,17 @@\n         let v_max = A_G.to_radians() / self.rate_hz;\n         self.raw_vel.iter().all(|v| v.abs() <= v_max)\n     }\n \n     /// The cranks the last tick sent (raw `q` less the live trim): what a new command must\n     /// continue from, and what the measured cranks of a resting machine agree with.\n     fn sent_cranks_now(&self) -> [f64; LEGS] {\n         match self.trim.cur {\n-            Some(cur) => core::array::from_fn(|i| self.q[i] - cur[i]),\n+            Some(cur) => core::array::from_fn(|i| self.q[i] / /* ~ changed by cargo-mutants ~ */ cur[i]),\n             None => self.q,\n         }\n     }\n \n     /// Whether the staged trajectory's first point continues the cranks last sent: its IK,\n     /// less the live trim the first tick will send it under, within one tick's accel-guard\n     /// step (`A_G` over `DT`-squared) of them on every leg. A first point farther away steps\n     /// the sent command by the gap in one tick. The host plans from its own pose estimate,\n",
+    "file": "crates/sp2-core/src/engine/tick/brake.rs",
+    "function": {
+      "function_name": "ControlEngine::sent_cranks_now",
+      "return_type": "-> [f64; LEGS]",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 26
+        },
+        "start": {
+          "column": 5,
+          "line": 19
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/sp2-core/src/engine/tick/brake.rs:23:61: replace - with / in ControlEngine::sent_cranks_now",
+    "package": "sp2-core",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 62,
+        "line": 23
+      },
+      "start": {
+        "column": 61,
+        "line": 23
+      }
+    }
+  },
+  {
+    "diff": "--- crates/sp2-core/src/engine/tick/brake.rs\n+++ replace ControlEngine::trajectory_starts_at_command -> bool with true\n@@ -26,30 +26,17 @@\n     }\n \n     /// Whether the staged trajectory's first point continues the cranks last sent: its IK,\n     /// less the live trim the first tick will send it under, within one tick's accel-guard\n     /// step (`A_G` over `DT`-squared) of them on every leg. A first point farther away steps\n     /// the sent command by the gap in one tick. The host plans from its own pose estimate,\n     /// but only this check sees the command the brake actually left behind.\n     pub fn trajectory_starts_at_command(&self) -> bool {\n-        if self.traj.is_empty() {\n-            return false;\n-        }\n-        let (pose0, _) = self.traj.eval(0.0);\n-        let Ok(q_first) = self.ik.solve(&pose0, Some(&self.q), None) else {\n-            return false;\n-        };\n-        let sent = self.sent_cranks_now();\n-        let first_sent: [f64; LEGS] = match self.trim.cur {\n-            Some(cur) => core::array::from_fn(|i| q_first[i] - cur[i]),\n-            None => q_first,\n-        };\n-        let tol = A_G.to_radians() / (self.rate_hz * self.rate_hz);\n-        (0..LEGS).all(|i| wrap(first_sent[i] - sent[i]).abs() <= tol)\n+        true /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// Whether the held cranks have no platform pose: in `CrankHold` the last tick's FK\n     /// failed, so `setpoint` is the last solvable pose, not the pose of the held `q`.\n     pub fn held_without_pose(&self) -> bool {\n         matches!(self.mode, ControlMode::CrankHold { .. }) && self.unreachable\n     }\n \n",
+    "file": "crates/sp2-core/src/engine/tick/brake.rs",
+    "function": {
+      "function_name": "ControlEngine::trajectory_starts_at_command",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 48
+        },
+        "start": {
+          "column": 5,
+          "line": 28
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/sp2-core/src/engine/tick/brake.rs:34:9: replace ControlEngine::trajectory_starts_at_command -> bool with true",
+    "package": "sp2-core",
+    "replacement": "true",
+    "span": {
+      "end": {
+        "column": 70,
+        "line": 47
+      },
+      "start": {
+        "column": 9,
+        "line": 34
+      }
+    }
+  },
+  {
+    "diff": "--- crates/sp2-core/src/engine/tick/brake.rs\n+++ replace ControlEngine::trajectory_starts_at_command -> bool with false\n@@ -26,30 +26,17 @@\n     }\n \n     /// Whether the staged trajectory's first point continues the cranks last sent: its IK,\n     /// less the live trim the first tick will send it under, within one tick's accel-guard\n     /// step (`A_G` over `DT`-squared) of them on every leg. A first point farther away steps\n     /// the sent command by the gap in one tick. The host plans from its own pose estimate,\n     /// but only this check sees the command the brake actually left behind.\n     pub fn trajectory_starts_at_command(&self) -> bool {\n-        if self.traj.is_empty() {\n-            return false;\n-        }\n-        let (pose0, _) = self.traj.eval(0.0);\n-        let Ok(q_first) = self.ik.solve(&pose0, Some(&self.q), None) else {\n-            return false;\n-        };\n-        let sent = self.sent_cranks_now();\n-        let first_sent: [f64; LEGS] = match self.trim.cur {\n-            Some(cur) => core::array::from_fn(|i| q_first[i] - cur[i]),\n-            None => q_first,\n-        };\n-        let tol = A_G.to_radians() / (self.rate_hz * self.rate_hz);\n-        (0..LEGS).all(|i| wrap(first_sent[i] - sent[i]).abs() <= tol)\n+        false /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// Whether the held cranks have no platform pose: in `CrankHold` the last tick's FK\n     /// failed, so `setpoint` is the last solvable pose, not the pose of the held `q`.\n     pub fn held_without_pose(&self) -> bool {\n         matches!(self.mode, ControlMode::CrankHold { .. }) && self.unreachable\n     }\n \n",
+    "file": "crates/sp2-core/src/engine/tick/brake.rs",
+    "function": {
+      "function_name": "ControlEngine::trajectory_starts_at_command",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 48
+        },
+        "start": {
+          "column": 5,
+          "line": 28
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/sp2-core/src/engine/tick/brake.rs:34:9: replace ControlEngine::trajectory_starts_at_command -> bool with false",
+    "package": "sp2-core",
+    "replacement": "false",
+    "span": {
+      "end": {
+        "column": 70,
+        "line": 47
+      },
+      "start": {
+        "column": 9,
+        "line": 34
+      }
+    }
+  },
+  {
+    "diff": "--- crates/sp2-core/src/engine/tick/brake.rs\n+++ replace - with + in ControlEngine::trajectory_starts_at_command\n@@ -35,17 +35,17 @@\n             return false;\n         }\n         let (pose0, _) = self.traj.eval(0.0);\n         let Ok(q_first) = self.ik.solve(&pose0, Some(&self.q), None) else {\n             return false;\n         };\n         let sent = self.sent_cranks_now();\n         let first_sent: [f64; LEGS] = match self.trim.cur {\n-            Some(cur) => core::array::from_fn(|i| q_first[i] - cur[i]),\n+            Some(cur) => core::array::from_fn(|i| q_first[i] + /* ~ changed by cargo-mutants ~ */ cur[i]),\n             None => q_first,\n         };\n         let tol = A_G.to_radians() / (self.rate_hz * self.rate_hz);\n         (0..LEGS).all(|i| wrap(first_sent[i] - sent[i]).abs() <= tol)\n     }\n \n     /// Whether the held cranks have no platform pose: in `CrankHold` the last tick's FK\n     /// failed, so `setpoint` is the last solvable pose, not the pose of the held `q`.\n",
+    "file": "crates/sp2-core/src/engine/tick/brake.rs",
+    "function": {
+      "function_name": "ControlEngine::trajectory_starts_at_command",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 48
+        },
+        "start": {
+          "column": 5,
+          "line": 28
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/sp2-core/src/engine/tick/brake.rs:43:62: replace - with + in ControlEngine::trajectory_starts_at_command",
+    "package": "sp2-core",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 63,
+        "line": 43
+      },
+      "start": {
+        "column": 62,
+        "line": 43
+      }
+    }
+  },
+  {
+    "diff": "--- crates/sp2-core/src/engine/tick/brake.rs\n+++ replace - with / in ControlEngine::trajectory_starts_at_command\n@@ -35,17 +35,17 @@\n             return false;\n         }\n         let (pose0, _) = self.traj.eval(0.0);\n         let Ok(q_first) = self.ik.solve(&pose0, Some(&self.q), None) else {\n             return false;\n         };\n         let sent = self.sent_cranks_now();\n         let first_sent: [f64; LEGS] = match self.trim.cur {\n-            Some(cur) => core::array::from_fn(|i| q_first[i] - cur[i]),\n+            Some(cur) => core::array::from_fn(|i| q_first[i] / /* ~ changed by cargo-mutants ~ */ cur[i]),\n             None => q_first,\n         };\n         let tol = A_G.to_radians() / (self.rate_hz * self.rate_hz);\n         (0..LEGS).all(|i| wrap(first_sent[i] - sent[i]).abs() <= tol)\n     }\n \n     /// Whether the held cranks have no platform pose: in `CrankHold` the last tick's FK\n     /// failed, so `setpoint` is the last solvable pose, not the pose of the held `q`.\n",
+    "file": "crates/sp2-core/src/engine/tick/brake.rs",
+    "function": {
+      "function_name": "ControlEngine::trajectory_starts_at_command",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 48
+        },
+        "start": {
+          "column": 5,
+          "line": 28
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/sp2-core/src/engine/tick/brake.rs:43:62: replace - with / in ControlEngine::trajectory_starts_at_command",
+    "package": "sp2-core",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 63,
+        "line": 43
+      },
+      "start": {
+        "column": 62,
+        "line": 43
+      }
+    }
+  },
+  {
+    "diff": "--- crates/sp2-core/src/engine/tick/brake.rs\n+++ replace / with % in ControlEngine::trajectory_starts_at_command\n@@ -38,17 +38,17 @@\n         let Ok(q_first) = self.ik.solve(&pose0, Some(&self.q), None) else {\n             return false;\n         };\n         let sent = self.sent_cranks_now();\n         let first_sent: [f64; LEGS] = match self.trim.cur {\n             Some(cur) => core::array::from_fn(|i| q_first[i] - cur[i]),\n             None => q_first,\n         };\n-        let tol = A_G.to_radians() / (self.rate_hz * self.rate_hz);\n+        let tol = A_G.to_radians() % /* ~ changed by cargo-mutants ~ */ (self.rate_hz * self.rate_hz);\n         (0..LEGS).all(|i| wrap(first_sent[i] - sent[i]).abs() <= tol)\n     }\n \n     /// Whether the held cranks have no platform pose: in `CrankHold` the last tick's FK\n     /// failed, so `setpoint` is the last solvable pose, not the pose of the held `q`.\n     pub fn held_without_pose(&self) -> bool {\n         matches!(self.mode, ControlMode::CrankHold { .. }) && self.unreachable\n     }\n",
+    "file": "crates/sp2-core/src/engine/tick/brake.rs",
+    "function": {
+      "function_name": "ControlEngine::trajectory_starts_at_command",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 48
+        },
+        "start": {
+          "column": 5,
+          "line": 28
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/sp2-core/src/engine/tick/brake.rs:46:36: replace / with % in ControlEngine::trajectory_starts_at_command",
+    "package": "sp2-core",
+    "replacement": "%",
+    "span": {
+      "end": {
+        "column": 37,
+        "line": 46
+      },
+      "start": {
+        "column": 36,
+        "line": 46
+      }
+    }
+  },
+  {
+    "diff": "--- crates/sp2-core/src/engine/tick/brake.rs\n+++ replace / with * in ControlEngine::trajectory_starts_at_command\n@@ -38,17 +38,17 @@\n         let Ok(q_first) = self.ik.solve(&pose0, Some(&self.q), None) else {\n             return false;\n         };\n         let sent = self.sent_cranks_now();\n         let first_sent: [f64; LEGS] = match self.trim.cur {\n             Some(cur) => core::array::from_fn(|i| q_first[i] - cur[i]),\n             None => q_first,\n         };\n-        let tol = A_G.to_radians() / (self.rate_hz * self.rate_hz);\n+        let tol = A_G.to_radians() * /* ~ changed by cargo-mutants ~ */ (self.rate_hz * self.rate_hz);\n         (0..LEGS).all(|i| wrap(first_sent[i] - sent[i]).abs() <= tol)\n     }\n \n     /// Whether the held cranks have no platform pose: in `CrankHold` the last tick's FK\n     /// failed, so `setpoint` is the last solvable pose, not the pose of the held `q`.\n     pub fn held_without_pose(&self) -> bool {\n         matches!(self.mode, ControlMode::CrankHold { .. }) && self.unreachable\n     }\n",
+    "file": "crates/sp2-core/src/engine/tick/brake.rs",
+    "function": {
+      "function_name": "ControlEngine::trajectory_starts_at_command",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 48
+        },
+        "start": {
+          "column": 5,
+          "line": 28
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/sp2-core/src/engine/tick/brake.rs:46:36: replace / with * in ControlEngine::trajectory_starts_at_command",
+    "package": "sp2-core",
+    "replacement": "*",
+    "span": {
+      "end": {
+        "column": 37,
+        "line": 46
+      },
+      "start": {
+        "column": 36,
+        "line": 46
+      }
+    }
+  }
+]

@@ -1,0 +1,664 @@
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+────────────
+ Nextest run ID a026aeb2-2d94-4e07-b2fe-888d21e0c9ce with nextest profile: default
+    Starting 550 tests across 38 binaries
+        PASS [   0.005s] (  1/550) sp2-core clock::tests::device_reboot_rebases_uplink
+        PASS [   0.006s] (  2/550) sp2-core clock::tests::theta_is_unknown_until_the_first_sample
+        PASS [   0.006s] (  3/550) sp2-core clock::tests::symmetric_latency_recovers_exact_offset
+        PASS [   0.012s] (  4/550) sp2-core engine::crank_check::tests::a_step_never_ends_at_a_speed_that_leaves_the_reach_in_the_longest_frame
+        PASS [   0.015s] (  5/550) sp2-core engine::crank_check::tests::a_filter_seated_anew_starts_from_rest_there
+        PASS [   0.007s] (  6/550) sp2-core engine::crank_check::tests::the_plan_from_before_a_region_is_not_followed_in_it
+        PASS [   0.029s] (  7/550) sp2-core engine::crank_check::tests::a_filter_off_its_region_comes_back
+        PASS [   0.070s] (  8/550) sp2-core engine::crank_check::tests::a_late_frame_at_nearly_the_whole_speed_is_not_cut
+        PASS [   0.005s] (  9/550) sp2-core engine::crank_check::tests::with_no_stop_within_the_budget_the_gentlest_one_is_taken
+        PASS [   0.005s] ( 10/550) sp2-core engine::crank_check::tests::with_no_stop_within_the_budget_the_straight_one_is_taken_in_a_region
+        PASS [   0.005s] ( 11/550) sp2-core engine::gyro::tests::a_frozen_stream_never_alarms_on_what_it_last_said
+        PASS [   0.005s] ( 12/550) sp2-core engine::gyro::tests::a_gap_just_under_the_limit_is_not_a_gap
+        PASS [   0.008s] ( 13/550) sp2-core engine::gyro::tests::a_gap_over_the_limit_blinds_until_a_whole_clean_window_has_passed
+        PASS [   0.089s] ( 14/550) sp2-core engine::crank_check::tests::the_cranks_get_the_whole_budget_and_the_whole_speed
+        PASS [   0.006s] ( 15/550) sp2-core engine::gyro::tests::a_residual_over_the_threshold_alarms_when_the_window_is_whole_and_not_before
+        PASS [   0.010s] ( 16/550) sp2-core engine::gyro::tests::a_still_gyro_at_the_constant_bias_has_no_residual
+        PASS [   0.015s] ( 17/550) sp2-core engine::gyro::tests::a_residual_under_the_threshold_never_alarms
+        PASS [   0.005s] ( 18/550) sp2-core engine::gyro::tests::bit_identical_samples_blind_it_at_the_third
+        PASS [   0.004s] ( 19/550) sp2-core engine::gyro::tests::the_status_codes_name_each_state_once
+        PASS [   0.009s] ( 20/550) sp2-core engine::gyro::tests::the_encoders_rotation_is_taken_out_of_the_gyros
+        PASS [   0.005s] ( 21/550) sp2-core engine::modes::tests::a_stop_that_ends_inside_a_step_ends_at_the_target
+        PASS [   0.006s] ( 22/550) sp2-core engine::modes::tests::a_step_from_rest_takes_the_whole_budget_of_its_stream
+        PASS [   0.005s] ( 23/550) sp2-core engine::modes::tests::an_axis_leaving_its_target_slows_down
+        PASS [   0.005s] ( 24/550) sp2-core engine::modes::tests::an_axis_without_a_target_goes_on_and_dust_at_the_target_does_not
+        PASS [   0.004s] ( 25/550) sp2-core engine::modes::tests::stops_that_owe_more_than_the_budget_get_the_budget
+        PASS [   0.005s] ( 26/550) sp2-core engine::modes::tests::the_fastest_way_in_is_the_one_that_can_still_stop
+        PASS [   0.005s] ( 27/550) sp2-core engine::modes::tests::the_stop_an_axis_owes_ends_at_its_target_or_in_one_step
+        PASS [   0.004s] ( 28/550) sp2-core engine::modes::tests::trajectory_store_interpolates_and_completes
+        PASS [   0.030s] ( 29/550) sp2-core engine::modes::tests::load_only_copies_and_refuses_a_plan_without_its_solve
+        PASS [   0.005s] ( 30/550) sp2-core engine::region::tests::a_tilt_past_the_cap_is_measured_with_the_way_it_moves_the_plate
+        PASS [   0.103s] ( 31/550) sp2-core engine::region::tests::no_crank_turns_more_than_the_gains_anywhere_in_the_cone
+        PASS [   0.007s] ( 32/550) sp2-core engine::region::tests::the_gains_are_those_of_the_whole_cone_or_none
+        PASS [   0.005s] ( 33/550) sp2-core engine::region::tests::the_kinematics_are_asked_for_the_pose_of_the_coordinates
+        PASS [   0.005s] ( 34/550) sp2-core engine::region::tests::the_lean_is_the_normals_angle_whichever_way_it_tilts
+        PASS [   0.005s] ( 35/550) sp2-core engine::region::tests::what_is_no_cone_is_no_region
+        PASS [   0.008s] ( 36/550) sp2-core engine::tick::tests::brake_tests::a_brake_at_a_wide_spacing_window_plans_at_the_spacing_ratio_cap
+        PASS [   0.008s] ( 37/550) sp2-core engine::tick::tests::brake_tests::a_non_finite_link_time_resets_the_raw_velocity_tracker_before_abandoning
+        PASS [   0.005s] ( 38/550) sp2-core engine::tick::tests::brake_tests::a_non_finite_tick_resets_the_raw_velocity_tracker
+        PASS [   0.007s] ( 39/550) sp2-core engine::tick::tests::brake_tests::a_relabel_resets_the_raw_velocity_tracker
+        PASS [   0.005s] ( 40/550) sp2-core engine::tick::tests::brake_tests::an_emergency_stop_resets_the_raw_velocity_tracker
+        PASS [   0.007s] ( 41/550) sp2-core engine::tick::tests::brake_tests::brake_end_holds_the_final_crank_bits
+        PASS [   0.010s] ( 42/550) sp2-core engine::tick::tests::brake_tests::brake_past_the_fk_edge_keeps_commanding_the_brake_curve
+        PASS [   0.008s] ( 43/550) sp2-core engine::tick::tests::brake_tests::brake_velocity_from_a_jumped_reading_is_clamped
+        PASS [   0.007s] ( 44/550) sp2-core engine::tick::tests::clocks::the_gyro_alarms_clock_takes_the_link_clocks_rise_and_rebase
+        PASS [   0.005s] ( 45/550) sp2-core engine::tick::tests::during_brake::a_pose_stream_during_crank_brake_is_refused
+        PASS [   0.006s] ( 46/550) sp2-core engine::tick::tests::during_brake::a_second_hold_during_crank_brake_reenters_the_brake
+        PASS [   0.006s] ( 47/550) sp2-core engine::tick::tests::during_brake::a_trajectory_start_during_the_brake_tail_is_refused
+        PASS [   0.005s] ( 48/550) sp2-core engine::tick::tests::starts_a::a_trajectory_must_start_at_the_commanded_cranks
+        PASS [   0.005s] ( 49/550) sp2-core engine::tick::tests::starts_a::a_trajectory_must_start_at_the_sent_cranks_when_the_trim_is_live
+        PASS [   0.006s] ( 50/550) sp2-core engine::tick::tests::starts_a::a_trajectory_starting_at_the_held_crank_pose_is_accepted_without_a_seeded_pose
+        PASS [   0.009s] ( 51/550) sp2-core engine::tick::tests::starts_a::pose_targets_are_refused_while_the_held_crank_has_no_pose
+        PASS [   0.008s] ( 52/550) sp2-core engine::tick::tests::starts_a::trajectories_are_refused_from_held_crank_without_pose_on_a_far_first_point
+        PASS [   0.006s] ( 53/550) sp2-core engine::tick::tests::starts_b::a_pose_stream_mid_trajectory_is_refused_until_rest
+        PASS [   0.006s] ( 54/550) sp2-core engine::tick::tests::starts_b::a_trajectory_may_start_while_the_trim_is_mid_ramp
+        PASS [   0.005s] ( 55/550) sp2-core engine::tick::tests::starts_b::a_trajectory_start_from_moving_cranks_is_refused_on_velocity_alone
+        PASS [   0.005s] ( 56/550) sp2-core engine::tick::tests::starts_b::a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks
+        PASS [   0.005s] ( 57/550) sp2-core engine::tick::tests::starts_b::trim_drop_in_crank_hold_keeps_the_sent_command
+        PASS [   0.451s] ( 58/550) sp2-core engine::crank_check::tests::the_stop_a_step_in_a_region_leaves_is_the_straight_one
+        PASS [   0.008s] ( 59/550) sp2-core engine::tick::tests::trimdrop_b::a_hold_reentering_right_after_a_trim_drop_brake_does_not_step
+        PASS [   0.010s] ( 60/550) sp2-core engine::tick::tests::trimdrop_b::a_region_is_not_taken_with_corners_ahead
+        PASS [   0.007s] ( 61/550) sp2-core engine::tick::tests::trimdrop_b::a_trim_drop_during_crank_brake_folds_into_q0_and_keeps_the_raw_velocity
+        PASS [   0.007s] ( 62/550) sp2-core engine::tick::tests::trimdrop_b::a_trim_drop_in_hold_past_the_fk_edge_reseats_to_crank_hold_without_a_pose
+        PASS [   0.007s] ( 63/550) sp2-core engine::tick::tests::trimdrop_b::a_trim_drop_in_pose_stream_reseats_the_filter_at_the_sent_pose
+        PASS [   0.007s] ( 64/550) sp2-core engine::tick::tests::trimdrop_b::the_filter_is_seated_in_the_coordinates_of_its_region
+        PASS [   0.020s] ( 65/550) sp2-core engine::tick::tests::trimdrop_b::the_filter_s_steps_are_checked_in_the_coordinates_of_its_region
+        PASS [   0.007s] ( 66/550) sp2-core engine::trim::tests::a_freeze_holds_the_trim_where_it_is
+        PASS [   0.006s] ( 67/550) sp2-core engine::trim::tests::the_frame_is_where_the_ramp_ends_not_where_it_has_got_to
+        PASS [   0.006s] ( 68/550) sp2-core engine::trim::tests::with_no_trim_the_frame_is_the_reads
+        PASS [   0.006s] ( 69/550) sp2-core engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it
+        PASS [   0.021s] ( 70/550) sp2-core engine::tube::age_tests::the_age_of_the_aim_counts_from_when_its_vertex_was_received
+        PASS [   0.005s] ( 71/550) sp2-core engine::tube::region_tests::a_filter_free_in_the_region_stays_free
+        PASS [   0.005s] ( 72/550) sp2-core engine::tube::region_tests::a_stream_that_starts_outside_the_region_is_not_free_in_it
+        PASS [   0.005s] ( 73/550) sp2-core engine::tube::region_tests::the_chain_out_of_the_region_starts_on_the_cone
+        PASS [   0.008s] ( 74/550) sp2-core engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region
+        PASS [   0.006s] ( 75/550) sp2-core engine::tube::region_tests::the_straight_stop_ends_where_it_was_planned_at_every_spacing
+        PASS [   0.006s] ( 76/550) sp2-core engine::tube::tests::a_later_branch_is_not_taken_at_a_speed_the_filter_cannot_shed_for_it
+        PASS [   0.005s] ( 77/550) sp2-core engine::tube::tests::stops_are_payable_together_up_to_the_budget
+        PASS [   0.050s] ( 78/550) sp2-core engine::tube::tests::targets_dropped_for_want_of_room_are_counted
+        PASS [   0.007s] ( 79/550) sp2-core imu::tests::a_line_that_is_not_a_whole_sample_is_nothing
+        PASS [   0.006s] ( 80/550) sp2-core imu::tests::a_sample_line_is_its_gyro_counts_and_the_esp_clock
+        PASS [   0.005s] ( 81/550) sp2-core imu::tests::the_esps_restart_lines_say_its_ranges_are_gone
+        PASS [   0.005s] ( 82/550) sp2-core imu::tests::the_range_answer_names_the_gyro_full_scale
+        PASS [   0.007s] ( 83/550) sp2-core kin::rot::tests::rpy_roundtrip
+        PASS [   0.006s] ( 84/550) sp2-core kin::rot::tests::solve_6x6_identity_and_general
+        PASS [   0.006s] ( 85/550) sp2-core linkclock::tests::a_nan_reading_is_nan_with_progress_too
+        PASS [   0.006s] ( 86/550) sp2-core linkclock::tests::a_silent_world_releases_the_cap_after_emu_hang
+        PASS [   0.009s] ( 87/550) sp2-core linkclock::tests::a_starved_world_caps_link_time_at_world_plus_ahead
+        PASS [   0.005s] ( 88/550) sp2-core linkclock::tests::a_world_ahead_of_the_line_does_not_pull_link_time_forward
+        PASS [   0.007s] ( 89/550) sp2-core linkclock::tests::a_world_behind_for_hold_max_releases_the_cap
+        PASS [   0.005s] ( 90/550) sp2-core linkclock::tests::no_progress_is_the_segment_line
+        PASS [   0.005s] ( 91/550) sp2-core linkclock::tests::scale_applies_to_the_line
+        PASS [   0.004s] ( 92/550) sp2-core linkclock::tests::the_bounds_are_inclusive_of_the_hold
+        PASS [   0.008s] ( 93/550) sp2-core safety::accel::tests::a_frame_over_one_tick_is_refused_after_a_late_tick
+        PASS [   0.005s] ( 94/550) sp2-core safety::accel::tests::a_frame_within_one_tick_is_sent_after_a_late_tick
+        PASS [   0.005s] ( 95/550) sp2-core safety::accel::tests::accel_guard_passes_clean_and_trips_above_limit
+        PASS [   0.005s] ( 96/550) sp2-core safety::accel::tests::an_enable_frame_more_than_the_enable_gap_from_the_reads_is_refused
+        PASS [   0.005s] ( 97/550) sp2-core safety::accel::tests::the_limit_is_one_tick_for_any_span_of_one_tick_or_less
+        PASS [   0.005s] ( 98/550) sp2-core safety::level::tests::ramp_converges_smoothly_within_accel_cap
+        PASS [   0.009s] ( 99/550) sp2-core safety::turnjump::tests::a_driven_step_across_lost_status_is_motion_when_the_crank_could_make_it
+        PASS [   0.009s] (100/550) sp2-core safety::turnjump::tests::a_half_turn_under_drive_is_a_relabel_however_long_the_gap
+        PASS [   0.007s] (101/550) sp2-core safety::turnjump::tests::a_repeated_stamp_is_no_going_back_so_it_does_not_reopen_the_settle
+        PASS [   0.010s] (102/550) sp2-core safety::turnjump::tests::a_stamp_that_went_back_opens_a_new_settle
+        PASS [   0.007s] (103/550) sp2-core safety::turnjump::tests::a_turn_one_status_after_a_gap_is_a_relabel_though_the_crank_could_move_it
+        PASS [   0.006s] (104/550) sp2-core safety::turnjump::tests::a_wrapped_sequence_number_is_no_loss_and_a_skip_across_the_wrap_is
+        PASS [   0.007s] (105/550) sp2-core safety::turnjump::tests::lost_status_excuses_only_what_the_crank_could_have_moved
+        PASS [   0.007s] (106/550) sp2-core safety::turnjump::tests::the_drives_of_the_previous_frame_count_as_driven
+        PASS [   0.006s] (107/550) sp2-core safety::turnjump::tests::the_first_read_of_a_session_opens_the_settle_too
+        PASS [   0.006s] (108/550) sp2-core safety::turnjump::tests::the_same_step_after_the_settle_is_motion_when_the_crank_could_make_it
+        PASS [   0.004s] (109/550) sp2-core safety::turnjump::tests::v_max_is_the_shared_f5_ceiling_through_the_gearbox
+        PASS [   0.006s] (110/550) sp2-core tag_grid::tests::a_crank_at_the_greatest_speed_is_no_jump_at_any_spacing
+        PASS [   0.004s] (111/550) sp2-core tag_grid::tests::a_g_is_the_firmwares_derivation
+        PASS [   0.008s] (112/550) sp2-core tag_grid::tests::the_cap_is_the_budget_over_the_boards_factor
+        PASS [   0.005s] (113/550) sp2-core tag_grid::tests::the_guard_is_the_firmwares
+        PASS [   0.005s] (114/550) sp2-core tag_grid::tests::the_window_at_800_hz_is_half_a_period_to_the_longest_span
+        PASS [   0.006s] (115/550) sp2-core tests::constants_match_platform_topology
+        PASS [   0.005s] (116/550) sp2-core wire::framing::tests::cobs_roundtrip_edge_cases
+        PASS [   0.006s] (117/550) sp2-core wire::framing::tests::crc16_standard_check_value
+        PASS [   0.007s] (118/550) sp2-core wire::framing::tests::crc32_standard_check_value
+        PASS [   0.010s] (119/550) sp2-core wire::msg::tests::config_crc_matches_the_golden_frame
+        PASS [   0.008s] (120/550) sp2-core wire::tests::an_overrun_without_a_delimiter_is_counted_and_cleared
+        PASS [   0.006s] (121/550) sp2-core wire::tests::back_to_back_delimiters_before_a_frame_are_not_bad_frames
+        PASS [   0.005s] (122/550) sp2-core::accel_golden accel_guard_matches_the_shared_vectors
+        PASS [   0.674s] (123/550) sp2-core engine::tick::tests::trimdrop_b::a_dropped_trim_is_back_after_the_motion_that_leaves_the_edge
+        PASS [   0.014s] (124/550) sp2-core::command_age a_machine_off_and_on_again_holds_no_expired_stream
+        PASS [   0.018s] (125/550) sp2-core::command_age the_followed_commands_age_counts_on_past_the_streams_ttl_until_another_command
+        PASS [   1.199s] (126/550) sp2-core engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way
+        PASS [   1.534s] (127/550) sp2-core engine::crank_check::tests::the_tick_after_a_stop_reads_within_the_budget
+        PASS [   0.900s] (128/550) sp2-core::command_age a_balance_follows_the_newest_command_in_its_cone_and_an_older_one_only_off_it
+        PASS [   0.120s] (129/550) sp2-core::cone_ball the_stream_that_once_left_the_ball_stays_in_it
+        PASS [   0.011s] (130/550) sp2-core::crank_lash_golden crank_lash_match_the_shared_golden
+        PASS [   0.015s] (131/550) sp2-core::enable_continuity a_resting_plate_across_on_reads_nothing_near_the_guard
+        PASS [   0.399s] (132/550) sp2-core::enable_continuity creep_that_stops_at_any_tick_after_on_is_bridged
+        PASS [   0.078s] (133/550) sp2-core::enable_continuity reads_creeping_across_on_the_python_runners_step_is_not_in_the_engine
+        PASS [   0.008s] (134/550) sp2-core::engine_link_time a_host_stall_is_a_gap_in_link_time
+        PASS [   0.007s] (135/550) sp2-core::engine_link_time a_link_time_that_reads_again_drives_on_with_no_trip
+        PASS [   0.007s] (136/550) sp2-core::engine_link_time a_measured_pose_is_sampled_at_link_time_and_sent_under_the_tag
+        PASS [   0.006s] (137/550) sp2-core::engine_link_time a_nan_protocol_time_under_a_readable_link_clock_trips_and_latches
+        PASS [   0.006s] (138/550) sp2-core::engine_link_time a_non_finite_link_time_is_not_a_tick
+        PASS [   0.010s] (139/550) sp2-core::engine_link_time a_streams_ttl_counts_link_time
+        PASS [   2.681s] (140/550) sp2-core::engine_link_time a_swing_on_jittered_tags_is_no_accel_trip
+        PASS [   0.076s] (141/550) sp2-core::engine_link_time a_tag_spacing_outside_the_window_is_counted_once_per_step
+        PASS [   0.172s] (142/550) sp2-core::engine_link_time tags_anywhere_in_the_loops_window_are_no_spacing_violation_and_the_stream_stops_at_its_target
+        PASS [   0.038s] (143/550) sp2-core::engine_link_time the_guards_read_protocol_time_while_link_time_holds_and_jitters
+        PASS [   0.006s] (144/550) sp2-core::engine_link_time the_jump_limit_does_not_grow_with_a_gap_in_link_time
+        PASS [   0.010s] (145/550) sp2-core::engine_zero_alloc halting_holds_the_trip_until_the_next_driven_tick_and_link_drop_invariants
+        PASS [   0.758s] (146/550) sp2-core::engine_zero_alloc hot_path_80000_ticks_with_lash_trim_and_lost_pose_zero_alloc
+        PASS [   0.006s] (147/550) sp2-core::engine_zero_alloc non_finite_commands_and_ticks_are_rejected_without_panic
+        PASS [   0.037s] (148/550) sp2-core::engine_zero_alloc pose_stream_120hz_staircase_tracks_smoothly_without_tripping_accel_guard
+        PASS [   0.006s] (149/550) sp2-core::engine_zero_alloc qok_fault_resyncs_and_drops_stale_stream_on_recovery
+        PASS [   0.005s] (150/550) sp2-core::engine_zero_alloc stop_freezes_a_moving_trim_with_bounded_deceleration
+        PASS [   0.005s] (151/550) sp2-core::engine_zero_alloc trim_freeze_on_stop_unfreeze_on_motion_and_offline_cal_zero
+        PASS [   0.005s] (152/550) sp2-core::freeze_trim a_hold_does_not_thaw_a_frozen_trim
+        PASS [   0.005s] (153/550) sp2-core::freeze_trim a_stop_freeze_suppresses_a_trim_drop
+        PASS [   0.005s] (154/550) sp2-core::freeze_trim freeze_trim_freezes_the_trim_and_answers_true
+        PASS [   0.005s] (155/550) sp2-core::fw_cfg_build build_rs::tests::a_float_for_an_integer_constant_is_an_error_naming_header_name_and_value
+        PASS [   0.005s] (156/550) sp2-core::gyro_alarm a_blind_that_outlasts_a_gap_and_its_refill_is_told_once_with_its_cause_and_start
+        PASS [   0.005s] (157/550) sp2-core::gyro_alarm a_gyro_range_nobody_confirmed_blinds_it_and_says_so
+        PASS [   0.009s] (158/550) sp2-core::gyro_alarm a_gyro_that_goes_silent_blinds_it_and_it_must_refill_when_it_returns
+        PASS [   0.005s] (159/550) sp2-core::gyro_alarm a_machine_that_is_not_driven_is_idle_and_compares_nothing
+        PASS [   0.011s] (160/550) sp2-core::gyro_alarm a_second_blind_after_watching_is_told_again
+        PASS [   0.010s] (161/550) sp2-core::gyro_alarm a_step_of_the_plates_frame_refills_the_window_and_a_drift_does_not
+        PASS [   0.008s] (162/550) sp2-core::gyro_alarm a_still_plate_is_watched_after_one_whole_window_and_does_not_alarm
+        PASS [   0.007s] (163/550) sp2-core::gyro_alarm encoder_reads_that_stop_blind_it
+        PASS [   0.008s] (164/550) sp2-core::gyro_alarm leaving_the_driven_state_forgets_the_window
+        PASS [   0.010s] (165/550) sp2-core::gyro_alarm one_gap_and_the_refill_after_it_are_not_told
+        PASS [   0.010s] (166/550) sp2-core::gyro_alarm the_esp_restarting_takes_the_confirmed_range_back
+        PASS [   0.009s] (167/550) sp2-core::gyro_constants the_bias_and_the_gains_are_the_fit
+        PASS [   0.005s] (168/550) sp2-core::gyro_constants the_range_line_the_daemon_sends_is_the_hosts_range
+        PASS [   0.008s] (169/550) sp2-core::gyro_constants the_rule_is_the_one_the_measurement_recommended
+        PASS [   0.009s] (170/550) sp2-core::gyro_engine a_gyro_range_nobody_confirmed_does_not_trip_the_engine_and_the_state_says_why
+        PASS [   0.013s] (171/550) sp2-core::gyro_engine a_plate_that_turns_on_standing_cranks_trips_the_engine_and_stops_the_board
+        PASS [   0.014s] (172/550) sp2-core::gyro_engine a_step_of_the_zero_error_while_driven_refills_the_window_and_does_not_trip
+        PASS [   0.012s] (173/550) sp2-core::gyro_engine a_still_plate_on_still_cranks_is_watched_after_a_window_and_the_engine_does_not_trip
+        PASS [   0.012s] (174/550) sp2-core::gyro_engine the_alarm_is_given_the_trims_target_not_the_trim_reached
+        PASS [   0.008s] (175/550) sp2-core::host_stall_reseat a_fresh_sample_on_the_stall_tick_is_re_seated_not_extrapolated
+        PASS [   0.007s] (176/550) sp2-core::host_stall_reseat a_gap_just_under_the_stall_threshold_is_judged_by_the_jump_limit
+        PASS [   0.005s] (177/550) sp2-core::host_stall_reseat a_gap_of_exactly_the_threshold_is_a_stall_and_just_under_is_not
+        PASS [   0.005s] (178/550) sp2-core::host_stall_reseat a_late_tick_does_not_admit_a_jump_the_nominal_limit_refuses
+        PASS [   0.005s] (179/550) sp2-core::host_stall_reseat a_late_tick_sends_a_jump_within_the_nominal_limit
+        PASS [   0.006s] (180/550) sp2-core::host_stall_reseat a_link_drop_after_a_stall_holds_the_last_sample
+        PASS [   0.008s] (181/550) sp2-core::host_stall_reseat a_link_time_nan_mid_trajectory_abandons_it_with_no_trip
+        PASS [   0.008s] (182/550) sp2-core::host_stall_reseat a_non_finite_clock_during_a_trip_keeps_the_first_cause
+        PASS [   0.006s] (183/550) sp2-core::host_stall_reseat a_non_finite_clock_on_an_idle_engine_trips_and_keeps_the_drives_on
+        PASS [   0.008s] (184/550) sp2-core::host_stall_reseat a_non_finite_tick_halts_on_a_clock_fault_and_holds_the_last_command
+        PASS [   0.006s] (185/550) sp2-core::host_stall_reseat a_non_finite_tick_is_not_observed
+        PASS [   0.006s] (186/550) sp2-core::host_stall_reseat a_short_stall_keeps_the_trajectory
+        PASS [   0.006s] (187/550) sp2-core::host_stall_reseat a_stall_counts_the_motion_it_abandons_and_none_in_a_hold
+        PASS [   0.006s] (188/550) sp2-core::host_stall_reseat a_stall_during_a_trip_halt_reseats_on_release
+        PASS [   0.006s] (189/550) sp2-core::host_stall_reseat a_stall_during_an_emergency_stop_reseats_on_release
+        PASS [   0.005s] (190/550) sp2-core::host_stall_reseat an_idle_stall_discards_a_loaded_trajectory
+        PASS [   0.005s] (191/550) sp2-core::host_stall_reseat an_unsolvable_sample_on_a_stall_holds_without_extrapolation
+        PASS [   0.013s] (192/550) sp2-core::host_stall_reseat four_link_time_nans_mid_trajectory_abandon_it_with_no_trip
+        PASS [   0.008s] (193/550) sp2-core::host_stall_reseat stall_on_a_live_link_reseats_to_the_last_sample
+        PASS [   0.006s] (194/550) sp2-core::host_stall_reseat stall_with_a_link_drop_does_not_reverse
+        PASS [   0.008s] (195/550) sp2-core::pose_filter_brake hold_during_a_trajectory_brakes_without_tripping
+        PASS [   0.008s] (196/550) sp2-core::pose_filter_brake stop_during_a_trajectory_brakes_without_tripping
+        PASS [   0.207s] (197/550) sp2-core::pose_filter_coordinated a_step_to_a_far_pose_follows_its_segment_inside_the_error_ball
+        PASS [   0.196s] (198/550) sp2-core::pose_filter_coordinated a_target_moving_along_the_segment_is_followed_inside_the_error_ball
+        PASS [   0.027s] (199/550) sp2-core::pose_filter_coordinated one_axis_alone_moves_as_it_did_on_its_own
+        PASS [   0.223s] (200/550) sp2-core::pose_filter_coordinated the_coordinated_streams_never_trip_the_guard_or_leave_a_step_unproven
+        PASS [   1.362s] (201/550) sp2-core::pose_filter_cranks a_brake_from_any_tick_of_the_edge_approach_stops_under_the_guard
+        PASS [   0.013s] (202/550) sp2-core::pose_filter_cranks a_step_whose_stop_was_not_verified_leaves_no_plan_to_keep
+        PASS [   1.166s] (203/550) sp2-core::pose_filter_cranks a_stream_into_a_steep_pose_stays_under_the_guard_where_fixed_gains_trip
+        PASS [   0.216s] (204/550) sp2-core::pose_filter_cranks a_tick_whose_work_runs_out_takes_the_plans_step_and_stays_under_the_guard
+        SLOW [> 10.000s] (───────) sp2-core::cone_ball eight_edge_patterns_stay_in_the_ball
+        SLOW [> 10.000s] (───────) sp2-core::cone_ball targets_that_jump_anywhere_in_the_cone_stay_in_the_ball
+        SLOW [> 10.000s] (───────) sp2-core::cone_ball targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball
+        PASS [   4.067s] (205/550) sp2-core::pose_filter_cranks an_approach_to_the_certified_margin_at_changing_spacings_never_trips
+        PASS [  14.611s] (206/550) sp2-core::cone_ball eight_edge_patterns_stay_in_the_ball
+        PASS [   0.444s] (207/550) sp2-core::pose_filter_cranks an_approach_to_the_edge_of_the_reach_never_loses_its_stop_plan
+        PASS [   3.239s] (208/550) sp2-core::pose_filter_cranks the_filter_stops_short_of_the_edge_by_less_than_the_certified_margin
+        PASS [   0.031s] (209/550) sp2-core::pose_filter_cranks where_the_budget_holds_the_check_changes_nothing
+        PASS [   0.956s] (210/550) sp2-core::pose_filter_edges a_rest_farther_from_the_edge_than_a_step_does_not_trip_the_guard_toward_a_target_across_it
+        PASS [   6.903s] (211/550) sp2-core::pose_filter_cranks an_approach_to_the_edge_at_every_steady_spacing_of_the_window_never_trips
+        PASS [   0.084s] (212/550) sp2-core::pose_filter_edges fast_step_and_wave_converge_with_zero_overshoot_and_zero_trips
+        PASS [   0.025s] (213/550) sp2-core::pose_filter_edges hold_during_pose_stream_brakes_smoothly_without_tripping
+        PASS [   0.082s] (214/550) sp2-core::pose_filter_edges six_dof_combo_200hz_staircase_never_trips_accel_guard
+ TERMINATING [> 20.000s] (───────) sp2-core::cone_ball targets_that_jump_anywhere_in_the_cone_stay_in_the_ball
+     TIMEOUT [  20.003s] (215/550) sp2-core::cone_ball targets_that_jump_anywhere_in_the_cone_stay_in_the_ball
+  stdout ───
+
+    running 1 test
+    a jump every 0.05 s, seed 1, the least: 0.000 mm, 3793 deg/s^2
+    a jump every 0.05 s, seed 2, the greatest now and then: 0.000 mm, 3586 deg/s^2
+    a jump every 0.05 s, seed 3, the least and the greatest: 0.000 mm, 3563 deg/s^2
+    a jump every 0.05 s, seed 4, any: 0.000 mm, 3547 deg/s^2
+    a jump every 0.05 s, seed 5, the grid's: 0.000 mm, 3765 deg/s^2
+    a jump every 0.05 s, seed 6, the least: 0.000 mm, 3405 deg/s^2
+    a jump every 0.05 s, seed 7, the greatest now and then: 0.000 mm, 3767 deg/s^2
+    a jump every 0.05 s, seed 8, the least and the greatest: 0.000 mm, 3528 deg/s^2
+    a jump every 0.05 s, seed 9, any: 0.000 mm, 3715 deg/s^2
+    a jump every 0.05 s, seed 10, the grid's: 0.000 mm, 3555 deg/s^2
+    a jump every 0.1 s, seed 1, the least: 0.000 mm, 3844 deg/s^2
+    a jump every 0.1 s, seed 2, the greatest now and then: 0.000 mm, 3586 deg/s^2
+    a jump every 0.1 s, seed 3, the least and the greatest: 0.000 mm, 3455 deg/s^2
+    a jump every 0.1 s, seed 4, any: 0.000 mm, 3828 deg/s^2
+    a jump every 0.1 s, seed 5, the grid's: 0.000 mm, 3872 deg/s^2
+    a jump every 0.1 s, seed 6, the least: 0.000 mm, 3567 deg/s^2
+    a jump every 0.1 s, seed 7, the greatest now and then: 0.000 mm, 3776 deg/s^2
+    a jump every 0.1 s, seed 8, the least and the greatest: 0.000 mm, 3531 deg/s^2
+    a jump every 0.1 s, seed 9, any: 0.000 mm, 3889 deg/s^2
+    a jump every 0.1 s, seed 10, the grid's: 0.000 mm, 3709 deg/s^2
+    a jump every 0.15 s, seed 1, the least: 0.000 mm, 4219 deg/s^2
+    a jump every 0.15 s, seed 2, the greatest now and then: 0.000 mm, 3571 deg/s^2
+    a jump every 0.15 s, seed 3, the least and the greatest: 0.000 mm, 3991 deg/s^2
+    a jump every 0.15 s, seed 4, any: 0.000 mm, 3960 deg/s^2
+    a jump every 0.15 s, seed 5, the grid's: 0.000 mm, 3798 deg/s^2
+
+    (test timed out)
+
+        PASS [   0.990s] (216/550) sp2-core::pose_filter_edges an_unreachable_target_winds_nothing_up
+ TERMINATING [> 20.000s] (───────) sp2-core::cone_ball targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball
+     TIMEOUT [  20.004s] (217/550) sp2-core::cone_ball targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball
+  stdout ───
+
+    running 1 test
+    seed 0: 0.000 mm, 3850 deg/s^2
+    seed 1: 0.000 mm, 3728 deg/s^2
+    seed 2: 0.000 mm, 3664 deg/s^2
+    seed 3: 0.000 mm, 3827 deg/s^2
+    seed 4: 0.000 mm, 4034 deg/s^2
+    seed 5: 0.000 mm, 3830 deg/s^2
+    seed 6: 0.000 mm, 4101 deg/s^2
+    seed 7: 0.000 mm, 4146 deg/s^2
+    seed 8: 0.000 mm, 3810 deg/s^2
+    seed 9: 0.294 mm, 3925 deg/s^2
+    seed 10: 0.000 mm, 3493 deg/s^2
+    seed 11: 0.000 mm, 3514 deg/s^2
+    seed 12: 0.202 mm, 4042 deg/s^2
+    seed 13: 0.000 mm, 4145 deg/s^2
+    seed 14: 0.000 mm, 4066 deg/s^2
+    seed 15: 0.000 mm, 3732 deg/s^2
+    seed 16: 0.000 mm, 3674 deg/s^2
+    seed 17: 0.000 mm, 3630 deg/s^2
+    seed 18: 0.000 mm, 3835 deg/s^2
+    seed 19: 0.000 mm, 3652 deg/s^2
+    seed 20: 0.000 mm, 3780 deg/s^2
+    seed 21: 0.000 mm, 4132 deg/s^2
+    seed 22: 0.750 mm, 3792 deg/s^2
+    seed 23: 0.000 mm, 3633 deg/s^2
+    seed 24: 0.000 mm, 3819 deg/s^2
+    seed 25: 0.098 mm, 3932 deg/s^2
+    seed 26: 0.000 mm, 3961 deg/s^2
+    seed 27: 0.000 mm, 3605 deg/s^2
+    seed 28: 0.000 mm, 3407 deg/s^2
+    seed 29: 0.000 mm, 4177 deg/s^2
+    seed 30: 0.000 mm, 3860 deg/s^2
+    seed 31: 0.750 mm, 4041 deg/s^2
+    seed 32: 0.000 mm, 3696 deg/s^2
+    seed 33: 0.000 mm, 4130 deg/s^2
+    seed 34: 0.000 mm, 3719 deg/s^2
+    seed 35: 0.000 mm, 4065 deg/s^2
+    seed 36: 0.000 mm, 4005 deg/s^2
+    seed 37: 0.295 mm, 3836 deg/s^2
+    seed 38: 0.000 mm, 3302 deg/s^2
+    seed 39: 0.132 mm, 4090 deg/s^2
+    seed 40: 0.000 mm, 4063 deg/s^2
+    seed 41: 0.000 mm, 3858 deg/s^2
+    seed 42: 0.000 mm, 3658 deg/s^2
+    seed 43: 0.000 mm, 3994 deg/s^2
+    seed 44: 0.000 mm, 3961 deg/s^2
+    seed 45: 0.000 mm, 3825 deg/s^2
+    seed 46: 0.000 mm, 3793 deg/s^2
+    seed 47: 0.000 mm, 3823 deg/s^2
+    seed 48: 0.000 mm, 3725 deg/s^2
+    seed 49: 0.008 mm, 4195 deg/s^2
+    seed 50: 0.000 mm, 3736 deg/s^2
+
+    (test timed out)
+
+        PASS [   0.341s] (218/550) sp2-core::pose_filter_overshoot a_brake_started_at_any_tick_of_the_approach_never_passes_the_target
+        PASS [   0.009s] (219/550) sp2-core::pose_filter_overshoot a_target_jumped_nearer_than_the_fastest_stop_counts_as_a_shortfall
+        PASS [   0.101s] (220/550) sp2-core::pose_filter_overshoot a_stream_that_keeps_moving_its_target_never_passes_the_last_one_when_it_stops
+        PASS [   0.006s] (221/550) sp2-core::pose_filter_overshoot the_filter_counts_each_step_outside_its_declared_window
+        PASS [   0.478s] (222/550) sp2-core::pose_filter_overshoot a_multi_axis_approach_never_passes_its_target
+        PASS [   0.471s] (223/550) sp2-core::pose_filter_overshoot an_axis_that_starts_during_another_axes_stop_does_not_take_its_deceleration
+        PASS [   0.771s] (224/550) sp2-core::region_ends a_region_ended_in_motion_leaves_the_chain
+        PASS [   0.233s] (225/550) sp2-core::region_ends a_stream_that_starts_during_the_brake_goes_on_from_its_speed
+        PASS [   0.006s] (226/550) sp2-core::safety_and_wire_edges accel_guard_rejects_nan_timestamp_without_blinding
+        PASS [   0.005s] (227/550) sp2-core::safety_and_wire_edges check_jump_handles_low_and_non_finite_rates_without_panic
+        PASS [   0.005s] (228/550) sp2-core::safety_and_wire_edges clock_model_ignores_non_finite_samples_and_pings
+        PASS [   0.005s] (229/550) sp2-core::safety_and_wire_edges fan_level_refusal_names_the_level_like_the_python_wire
+        PASS [   0.005s] (230/550) sp2-core::safety_and_wire_edges level_ramp_settle_and_switch_ignore_non_finite_dt_or_rate
+        PASS [   0.005s] (231/550) sp2-core::safety_and_wire_edges wire_config_rejects_invalid_q_ref_mask
+        PASS [   0.005s] (232/550) sp2-core::safety_and_wire_edges wire_encode_rejects_timestamp_and_f32_overflow
+        PASS [   0.005s] (233/550) sp2-core::safety_and_wire_edges wire_health_all_ten_additive_tail_lengths_roundtrip
+        PASS [   0.005s] (234/550) sp2-core::safety_and_wire_edges wire_status_pings_back_mask_and_utf8_truncation
+        PASS [   0.017s] (235/550) sp2-core::tag_grid_qpaths a_brake_never_reads_over_the_budget_at_any_spacing_change
+        PASS [   0.006s] (236/550) sp2-core::tag_grid_qpaths a_steady_spacing_reads_the_whole_budget
+        PASS [   0.010s] (237/550) sp2-core::tag_grid_qpaths a_step_never_reads_over_the_budget_at_any_spacing_change
+        PASS [   0.007s] (238/550) sp2-core::tag_grid_qpaths the_budget_binds_where_the_spacing_grows
+        PASS [   0.005s] (239/550) sp2-core::tag_grid_qpaths the_first_step_after_a_held_stretch_reads_within_the_budget
+        PASS [   0.011s] (240/550) sp2-core::tick_time_split_parity with_link_time_equal_to_tick_time_the_engine_gives_what_it_gave_before
+        PASS [   0.005s] (241/550) sp2-core::trajectory_reach a_non_finite_sample_is_left_to_the_store_to_refuse
+        PASS [   0.005s] (242/550) sp2-core::trajectory_reach a_reachable_trajectory_is_not_refused
+        PASS [   0.005s] (243/550) sp2-core::trajectory_reach a_spline_that_leaves_reach_between_reachable_samples_is_refused
+        PASS [   0.005s] (244/550) sp2-core::trajectory_reach a_spline_that_stays_in_reach_is_not_refused
+        PASS [   0.005s] (245/550) sp2-core::trajectory_reach an_unreachable_last_sample_is_named
+        PASS [   0.005s] (246/550) sp2-core::trajectory_reach the_far_pose_is_outside_the_toy_rig_reach
+        PASS [   0.005s] (247/550) sp2-core::trajectory_reach the_first_unreachable_sample_is_named
+        PASS [   0.123s] (248/550) sp2-core::trajectory_reading a_120_s_plan_reads_the_plans_own_acceleration_at_the_tick_spacing
+        PASS [   0.082s] (249/550) sp2-core::trajectory_reading a_75_s_plan_reads_the_plans_own_acceleration_at_the_tick_spacing
+        PASS [   1.969s] (250/550) sp2-core::region_ends a_balance_goes_on_in_its_cone_after_a_pause
+        PASS [   0.585s] (251/550) sp2-core::trajectory_reading a_minimum_jerk_move_reads_its_own_acceleration_at_every_tag_spacing_and_stored_spacing
+        PASS [   0.402s] (252/550) sp2-core::trajectory_reading a_plan_with_acceleration_at_its_ends_is_not_given_a_velocity_step_by_the_curve
+        PASS [   0.073s] (253/550) sp2-core::trajectory_reading a_short_plan_reads_the_plans_own_acceleration_at_every_tag_spacing
+        PASS [   0.005s] (254/550) sp2-core::trim_ramp a_gap_moves_the_trim_and_the_switch_as_the_longest_tick_does
+        PASS [   0.120s] (255/550) sp2-core::trajectory_reading the_curve_stays_inside_the_plans_envelope
+        PASS [   0.038s] (256/550) sp2-core::trim_ramp the_ramp_does_not_pass_a_target_that_stays
+        PASS [   0.078s] (257/550) sp2-core::trim_ramp the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps
+        PASS [   0.006s] (258/550) sp2-core::trim_ramp the_trim_and_the_switch_go_on_by_the_time_that_passed
+        PASS [   0.243s] (259/550) sp2-core::tube_follow a_brake_on_a_stale_stream_stays_on_the_chord
+        PASS [   0.008s] (260/550) sp2-core::tube_follow a_chord_is_not_taken_while_the_filter_carries_speed_across_it
+        PASS [   6.836s] (261/550) sp2-core::region_ends a_region_does_not_outlive_its_stream
+        PASS [   0.113s] (262/550) sp2-core::tube_follow a_straight_stream_is_aimed_at_its_latest_target
+        PASS [   6.887s] (263/550) sp2-core::trim_ramp a_trim_that_moves_under_a_balance_stays_in_its_share
+        SLOW [> 10.000s] (───────) sp2-core::pose_filter_overshoot a_spacing_that_changes_within_the_declared_window_during_a_stop_does_not_pass_the_target
+        PASS [   0.860s] (264/550) sp2-core::tube_follow corner_streams_stay_inside_the_ball
+        PASS [   0.767s] (265/550) sp2-core::tube_follow the_corners_are_sharp_enough_to_leave_the_ball_without_the_tube
+        PASS [   0.084s] (266/550) sp2-core::tube_follow the_engine_follows_a_corner_inside_the_tube
+        PASS [   0.005s] (267/550) sp2-core::tube_follow the_tube_counts_ticks_outside_and_tells_each_excursion_once
+        PASS [   0.476s] (268/550) sp2-core::tube_region a_balance_enters_and_leaves_its_region_without_a_jump
+        PASS [   0.806s] (269/550) sp2-core::tube_region a_brake_of_a_balance_stays_on_the_cone
+        SLOW [> 10.000s] (───────) sp2-core::tube_follow a_reversal_of_all_axes_stays_on_the_certified_line_without_a_stall
+        SLOW [> 10.000s] (───────) sp2-core::tube_follow a_stream_that_reverses_on_its_own_line_is_followed_without_a_stall
+        PASS [   7.098s] (270/550) sp2-core::tube_region a_real_balance_stream_is_followed_without_falling_behind
+ TERMINATING [> 20.000s] (───────) sp2-core::pose_filter_overshoot a_spacing_that_changes_within_the_declared_window_during_a_stop_does_not_pass_the_target
+     TIMEOUT [  20.003s] (271/550) sp2-core::pose_filter_overshoot a_spacing_that_changes_within_the_declared_window_during_a_stop_does_not_pass_the_target
+  stdout ───
+
+    running 1 test
+
+    (test timed out)
+
+        PASS [  16.934s] (272/550) sp2-core::tube_follow a_reversal_of_all_axes_stays_on_the_certified_line_without_a_stall
+        PASS [   0.008s] (273/550) sp2-core::tube_region the_tube_counts_against_the_region_while_it_is_in_force
+        PASS [   0.367s] (274/550) sp2-core::tube_region the_region_s_distance_bounds_the_distance_to_a_certified_pose
+        PASS [   0.012s] (275/550) sp2-core::turn_relabel_trip a_half_turn_on_the_first_on_frame_after_off_trips_and_the_drives_run_once_the_board_is_off_and_on_again
+        PASS [   0.011s] (276/550) sp2-core::turn_relabel_trip a_relabel_on_the_first_on_frame_after_a_trip_is_a_new_trip_before_the_host_clears_it
+        PASS [   0.011s] (277/550) sp2-core::turn_relabel_trip a_relabel_while_an_earlier_trip_holds_the_drives_off_is_no_new_trip
+        PASS [   0.011s] (278/550) sp2-core::turn_relabel_trip a_step_across_lost_status_under_drive_is_motion_when_the_crank_could_make_it
+        PASS [   0.011s] (279/550) sp2-core::turn_relabel_trip a_step_the_crank_could_make_across_lost_status_is_not_counted
+        PASS [   0.011s] (280/550) sp2-core::turn_relabel_trip a_whole_turn_read_step_under_drive_trips_and_stops_the_drives
+        PASS [   0.011s] (281/550) sp2-core::turn_relabel_trip an_estop_tick_alone_trips_nothing_and_a_relabel_after_it_trips_once
+        PASS [   0.011s] (282/550) sp2-core::turn_relabel_trip an_estop_tick_that_reads_a_relabel_is_the_trip_and_the_first_cause_latches
+        PASS [   0.015s] (283/550) sp2-core::turn_relabel_trip every_relabel_is_counted_per_leg_with_the_drives_off_and_on_and_the_count_stays
+        PASS [   0.011s] (284/550) sp2-core::turn_relabel_trip the_same_step_with_the_drives_off_trips_nothing
+        PASS [   0.011s] (285/550) sp2-core::turn_relabel_trip two_frames_drained_in_one_tick_are_judged_in_arrival_order
+        PASS [   0.007s] (286/550) sp2-core::wire_golden a_follow_diagnosis_that_cannot_be_is_dropped
+        PASS [   0.007s] (287/550) sp2-core::wire_golden a_frame_type_this_host_does_not_know_costs_that_frame_alone
+        PASS [   0.007s] (288/550) sp2-core::wire_golden golden_cobs_vectors
+        PASS [   0.007s] (289/550) sp2-core::wire_golden golden_crc16_vectors
+        PASS [   0.008s] (290/550) sp2-core::wire_golden golden_frames_byte_for_byte
+        PASS [   0.007s] (291/550) sp2-core::wire_golden golden_frames_cover_every_wiremsg_variant_and_power_action
+        PASS [   0.006s] (292/550) sp2-core::wire_tag_time a_time_the_wire_refuses_is_returned_as_it_is
+        PASS [   0.027s] (293/550) sp2-core::wire_tag_time tag_time_is_the_time_the_wire_reads_back
+        PASS [   0.008s] (294/550) sp2-daemon client_out::tests::a_frame_the_socket_took_in_parts_arrives_whole_and_in_order
+        PASS [   0.007s] (295/550) sp2-daemon client_out::tests::a_hard_write_error_is_the_clients_end
+        PASS [   0.006s] (296/550) sp2-daemon client_out::tests::a_newer_telemetry_frame_replaces_the_one_not_begun_and_each_replaced_is_counted
+        PASS [   0.006s] (297/550) sp2-daemon client_out::tests::a_telemetry_frame_already_begun_is_finished_and_the_newer_one_follows
+        PASS [   0.006s] (298/550) sp2-daemon client_out::tests::telemetry_that_does_not_fit_is_dropped_and_counted_but_a_reply_that_does_not_fit_ends_the_session
+        PASS [   0.006s] (299/550) sp2-daemon client_out::tests::the_drop_count_is_reported_once_a_second_when_there_is_room
+        PASS [   0.006s] (300/550) sp2-daemon client_out::tests::the_drop_count_waits_until_the_queue_has_room_for_it
+        PASS [   0.006s] (301/550) sp2-daemon client_out::tests::the_tape_waits_for_room_instead_of_being_dropped
+        PASS [   0.006s] (302/550) sp2-daemon diag::tests::warn_survives_a_failed_write
+        PASS [   0.008s] (303/550) sp2-daemon event_tx::tests::an_event_a_full_ring_refuses_is_handed_back_and_counted
+        PASS [   0.006s] (304/550) sp2-daemon event_tx::tests::events_the_ring_takes_are_not_counted
+        PASS [   0.006s] (305/550) sp2-daemon event_tx::tests::producers_that_share_a_counter_add_up_into_one_total
+        PASS [   0.008s] (306/550) sp2-daemon health_ring::tests::a_full_ring_evicts_its_oldest_entry_and_counts_it
+        PASS [   0.005s] (307/550) sp2-daemon health_ring::tests::a_ring_with_room_keeps_every_entry_in_order
+        PASS [   0.007s] (308/550) sp2-daemon health_ring::tests::an_eviction_is_counted_in_the_refusal_counter_the_daemon_shares
+        PASS [   0.006s] (309/550) sp2-daemon imu_range::tests::a_new_connection_asks_at_once_and_again_after_the_retry_until_it_is_answered
+        PASS [   0.004s] (310/550) sp2-daemon imu_range::tests::an_answer_with_another_full_scale_is_asked_again
+        PASS [   0.004s] (311/550) sp2-daemon imu_range::tests::other_lines_change_nothing
+        PASS [   0.005s] (312/550) sp2-daemon imu_range::tests::the_ask_is_the_range_line_in_an_aux_frame
+        PASS [   0.004s] (313/550) sp2-daemon imu_range::tests::the_esps_restart_takes_the_answer_back_and_asks_at_once
+        PASS [   0.005s] (314/550) sp2-daemon ipc::dispatch::tests::a_trajectory_that_leaves_reach_between_its_samples_is_refused_and_nothing_is_staged
+        PASS [   0.007s] (315/550) sp2-daemon ipc::dispatch::tests::confirmed_stop_coalescing_never_answers_a_different_request
+        PASS [   0.008s] (316/550) sp2-daemon ipc::dispatch::tests::full_confirmation_table_does_not_prevent_an_urgent_stop
+        PASS [   0.005s] (317/550) sp2-daemon ipc::dispatch::tests::old_session_stop_outcome_cannot_answer_reused_ipc_id
+        PASS [   0.005s] (318/550) sp2-daemon ipc::dispatch::tests::resume_motion_tells_the_engine_the_cone_before_it_asks_the_board
+        PASS [   0.006s] (319/550) sp2-daemon ipc::flush::tests::a_count_that_rises_while_the_queue_has_no_room_is_told_when_room_returns
+        PASS [   0.012s] (320/550) sp2-daemon ipc::flush::tests::a_health_frame_sent_carries_the_daemons_drop_counts
+        PASS [   0.008s] (321/550) sp2-daemon ipc::flush::tests::a_report_is_at_most_once_a_second_and_the_next_one_carries_every_rise_in_between
+        PASS [   0.005s] (322/550) sp2-daemon ipc::flush::tests::a_rising_count_of_refused_events_is_told_to_the_client_as_a_running_total_since_it_connected
+        PASS [   0.005s] (323/550) sp2-daemon ipc::flush::tests::a_snapshot_a_newer_one_replaces_before_it_is_sent_is_counted_and_told
+        PASS [   0.005s] (324/550) sp2-daemon ipc::flush::tests::an_anchor_whose_link_clock_was_unreadable_is_sent_with_null_time_and_scale
+        PASS [   0.005s] (325/550) sp2-daemon ipc::tests::a_binary_target_whose_link_clock_is_unreadable_is_counted_for_the_client
+        PASS [   0.005s] (326/550) sp2-daemon ipc::tests::a_fast_target_the_command_ring_refuses_is_counted_for_the_client
+        PASS [   0.005s] (327/550) sp2-daemon ipc::tests::a_held_board_state_never_takes_the_place_of_a_stop_outcome
+        PASS [   0.005s] (328/550) sp2-daemon ipc::tests::binary_targets_expire_on_the_link_clock
+        PASS [   0.006s] (329/550) sp2-daemon ipc::tests::stop_outcomes_no_client_heard_are_told_to_the_next_one_in_order
+        PASS [   0.005s] (330/550) sp2-daemon ipc::tests::the_newest_board_state_no_client_heard_is_told_to_the_next_one
+        PASS [   0.207s] (331/550) sp2-daemon link_clock::link_time::tests::a_carried_time_goes_on_through_read_errors_and_the_file_read_again_is_the_time
+        PASS [   0.108s] (332/550) sp2-daemon link_clock::link_time::tests::a_stopped_emulator_is_no_silence_until_emu_hang_then_it_trips
+        PASS [   0.007s] (333/550) sp2-daemon link_clock::link_time::tests::a_tick_is_timed_on_link_time_at_the_scale_the_file_runs
+        PASS [   0.087s] (334/550) sp2-daemon link_clock::link_time::tests::an_unreadable_clock_file_still_trips_a_silence
+        PASS [   0.007s] (335/550) sp2-daemon link_clock::link_time::tests::an_unreadable_file_keeps_the_loops_time_but_not_the_judged_time
+        PASS [   0.086s] (336/550) sp2-daemon link_clock::link_time::tests::with_no_clock_file_a_silence_is_the_wall_time_since_the_status_as_before
+        PASS [   0.007s] (337/550) sp2-daemon link_clock::link_time::tests::with_no_clock_file_a_tick_is_timed_on_the_wall
+        PASS [   0.207s] (338/550) sp2-daemon link_clock::tests::a_failed_first_read_does_not_wait_again
+        PASS [   0.005s] (339/550) sp2-daemon link_clock::tests::a_file_that_is_not_a_link_clock_is_refused
+        PASS [   0.025s] (340/550) sp2-daemon link_clock::tests::a_first_read_under_a_held_lock_fails_after_the_wait
+        PASS [   0.005s] (341/550) sp2-daemon link_clock::tests::a_held_lock_gives_the_last_values_read
+        PASS [   0.005s] (342/550) sp2-daemon link_clock::tests::a_lock_held_for_good_releases_the_hold_to_a_reader_that_kept_looking
+        PASS [   0.005s] (343/550) sp2-daemon link_clock::tests::a_nan_reading_is_nan_and_leaves_the_floor_alone
+        PASS [   0.005s] (344/550) sp2-daemon link_clock::tests::a_nan_reading_with_progress_is_nan_and_leaves_the_floor_alone
+        PASS [   0.005s] (345/550) sp2-daemon link_clock::tests::a_rare_reader_that_finds_the_lock_held_does_not_release_the_hold
+        PASS [   0.005s] (346/550) sp2-daemon link_clock::tests::a_starved_world_holds_link_time_at_world_plus_ahead
+        PASS [   0.005s] (347/550) sp2-daemon link_clock::tests::link_time_never_goes_backwards
+        PASS [   0.005s] (348/550) sp2-daemon link_clock::tests::raise_keeps_the_largest_value_across_negative_and_positive_times
+        PASS [   0.006s] (349/550) sp2-daemon link_clock::tests::readers_of_one_file_in_one_process_share_one_floor
+        PASS [   0.006s] (350/550) sp2-daemon link_clock::tests::the_monotonic_base_is_finite_and_non_decreasing
+        PASS [   0.006s] (351/550) sp2-daemon link_clock::tests::the_monotonic_base_is_the_clock_cpython_reads
+        PASS [   0.006s] (352/550) sp2-daemon link_clock::tests::the_segment_line_when_nothing_was_published
+        PASS [   0.006s] (353/550) sp2-daemon link_stats::tests::a_seq_gap_counts_the_frames_between_and_a_restart_counts_none
+        PASS [   0.008s] (354/550) sp2-daemon link_stats::tests::an_ack_at_or_past_the_seq_acknowledges_it_across_the_wrap
+        PASS [   0.005s] (355/550) sp2-daemon link_stats::tests::the_counts_read_back_what_was_counted_and_the_gap_keeps_its_largest
+        PASS [   0.005s] (356/550) sp2-daemon link_watch::tests::a_daemon_stopped_for_300_ms_reports_the_silence_once_it_runs_again
+        PASS [   0.005s] (357/550) sp2-daemon link_watch::tests::a_hole_keeps_the_history_before_it_and_forgets_the_silence_under_way
+        PASS [   0.005s] (358/550) sp2-daemon link_watch::tests::a_look_run_gap_s_after_its_period_is_a_run_gap_with_its_counters
+        PASS [   0.008s] (359/550) sp2-daemon link_watch::tests::a_pause_shorter_than_the_hold_is_neither_held_nor_reported
+        PASS [   0.006s] (360/550) sp2-daemon link_watch::tests::a_silence_between_two_looks_is_reported_as_it_ends_with_the_time_the_watch_was_blind
+        PASS [   0.009s] (361/550) sp2-daemon link_watch::tests::a_silence_is_counted_from_its_start_and_keeps_the_phase_it_was_held_in
+        PASS [   0.006s] (362/550) sp2-daemon link_watch::tests::a_silence_that_does_not_end_is_reported_once_while_it_is_still_open
+        PASS [   0.008s] (363/550) sp2-daemon link_watch::tests::a_watch_blind_for_a_while_while_the_reader_keeps_passing_reports_no_silence
+        PASS [   0.006s] (364/550) sp2-daemon link_watch::tests::a_watch_started_before_the_reader_counts_a_silence_from_the_counters_it_started_with
+        PASS [   0.005s] (365/550) sp2-daemon link_watch::tests::a_watch_that_looks_again_past_both_cuts_holds_and_opens_the_silence_at_once_with_its_counters
+        PASS [   0.008s] (366/550) sp2-daemon link_watch::tests::after_a_hole_the_silence_under_way_is_forgotten_and_its_end_is_not_reported
+        PASS [   0.008s] (367/550) sp2-daemon link_watch::tests::an_unheld_pause_of_the_hold_length_is_reported_with_no_phase_and_asks_no_picture
+        PASS [   0.006s] (368/550) sp2-daemon link_watch::tests::silence_with_no_beat_after_it_is_still_reported_with_the_counters_and_asks_for_the_picture
+        PASS [   0.005s] (369/550) sp2-daemon link_watch::tests::the_reader_leaving_its_loop_ends_the_silence_counted_to_there_and_a_return_is_no_silence
+        PASS [   0.005s] (370/550) sp2-daemon link_watch::tests::two_silences_in_a_row_are_each_held_opened_and_reported
+        PASS [   0.005s] (371/550) sp2-daemon os_rt::tests::mach_units_converts_seconds_by_the_timebase_ratio
+        PASS [   0.008s] (372/550) sp2-daemon process_usage::tests::a_core_wait_that_reads_lower_than_before_is_not_measured_and_not_zero
+        PASS [   0.008s] (373/550) sp2-daemon process_usage::tests::faults_and_switches_never_read_negative
+        PASS [   0.005s] (374/550) sp2-daemon process_usage::tests::off_macos_the_core_wait_is_not_measured
+        PASS [   0.005s] (375/550) sp2-daemon process_usage::tests::the_growth_is_the_difference_and_no_core_wait_unless_both_readings_have_one
+        PASS [   0.005s] (376/550) sp2-daemon protocol::commands::tests::a_cone_is_named_whole
+        PASS [   0.004s] (377/550) sp2-daemon protocol::commands::tests::a_freeze_trim_command_is_the_hosts_word_with_its_id
+        PASS [   0.005s] (378/550) sp2-daemon protocol::commands::tests::a_gyro_blind_goes_out_with_its_state_code_and_times
+        PASS [   0.009s] (379/550) sp2-daemon protocol::commands::tests::a_load_refused_for_driving_says_driving_not_allowed
+        PASS [   0.006s] (380/550) sp2-daemon protocol::commands::tests::a_tube_exit_goes_out_with_its_pose_and_distance
+        PASS [   0.005s] (381/550) sp2-daemon protocol::commands::tests::an_abandon_goes_out_with_fixed_mode_words_and_its_trajectory_id
+        PASS [   0.005s] (382/550) sp2-daemon protocol::commands::tests::the_clear_trip_command_is_gone
+        PASS [   0.005s] (383/550) sp2-daemon protocol::events::tests::a_board_state_goes_out_with_its_drives_and_fault
+        PASS [   0.005s] (384/550) sp2-daemon protocol::events::tests::a_follow_diag_event_carries_every_register_and_null_for_what_never_happened
+        PASS [   0.005s] (385/550) sp2-daemon protocol::events::tests::a_health_event_has_the_host_fields_and_the_ambiguity_in_radians
+        PASS [   0.008s] (386/550) sp2-daemon protocol::events::tests::a_health_frame_keeps_its_receipt_on_the_wall_clock
+        PASS [   0.008s] (387/550) sp2-daemon protocol::events::tests::a_stalled_consumer_gets_each_frame_with_its_own_receipt
+        PASS [   0.006s] (388/550) sp2-daemon protocol::tape::tests::a_tape_sample_is_its_size_and_ends_with_the_read_times_the_link_time_the_pose_and_the_age
+        PASS [   0.077s] (389/550) sp2-daemon rawlog::tests::a_push_allocates_nothing
+        PASS [   0.006s] (390/550) sp2-daemon rawlog::tests::a_record_with_no_link_time_is_kept_with_a_nan_time
+        PASS [   0.065s] (391/550) sp2-daemon rawlog::tests::a_stalled_writer_holds_at_most_the_byte_budget
+        PASS [   0.063s] (392/550) sp2-daemon rawlog::tests::a_writer_pass_takes_one_chunk_not_the_whole_ring
+        PASS [   0.012s] (393/550) sp2-daemon rawlog::tests::golden_rotation_matches_the_fixture
+        PASS [   0.035s] (394/550) sp2-daemon rawlog::tests::long_data_splits_and_empty_data_is_one_record
+        PASS [   0.012s] (395/550) sp2-daemon rawlog::tests::numbering_never_overwrites_a_segment_already_there
+        PASS [   0.006s] (396/550) sp2-daemon rawlog::tests::open_segment_names_are_the_ones_sweep_takes
+        PASS [   0.005s] (397/550) sp2-daemon rawlog::tests::record_layout_is_the_python_head
+        PASS [   0.112s] (398/550) sp2-daemon rawlog::tests::records_larger_than_a_pass_are_written_whole
+        PASS [   0.068s] (399/550) sp2-daemon rawlog::tests::rotation_keeps_whole_records_in_order
+        PASS [   0.009s] (400/550) sp2-daemon rawlog::tests::seal_keeps_the_bytes_and_the_mtime
+        PASS [   0.007s] (401/550) sp2-daemon rawlog::tests::sweep_seals_only_parts_nobody_holds_and_that_have_bytes
+        PASS [   0.005s] (402/550) sp2-daemon rawlog::tests::the_anchor_log_drops_the_oldest_at_its_cap_and_counts_each
+        PASS [   0.005s] (403/550) sp2-daemon rawlog::tests::the_anchor_log_gives_a_reader_the_segments_from_where_it_stands
+        PASS [   0.011s] (404/550) sp2-daemon rawlog::tests::the_replay_fixture_round_trips_through_the_writer
+        PASS [   0.005s] (405/550) sp2-daemon rawlog::watch::tests::health_watch_offers_a_report_again_until_it_was_sent
+        PASS [   0.005s] (406/550) sp2-daemon rawlog::watch::tests::health_watch_reports_a_failed_log_once_with_its_reason
+        PASS [   0.005s] (407/550) sp2-daemon rawlog::watch::tests::health_watch_reports_a_growing_drop_count_at_most_once_a_second
+        PASS [   0.005s] (408/550) sp2-daemon rawlog::watch::tests::quiet_watch_reports_a_silence_once_and_its_clearing
+        PASS [   0.010s] (409/550) sp2-daemon reader_history::tests::a_history_one_entry_past_its_ring_overflows_once_and_the_flag_is_taken_once
+        PASS [   0.005s] (410/550) sp2-daemon reader_history::tests::the_reader_records_each_pass_and_its_exit_in_order_and_the_watch_sees_its_phase
+        PASS [   0.006s] (411/550) sp2-daemon reader_history::tests::the_target_history_ends_once_when_the_board_is_seen_not_on_and_not_again_until_a_target_is_written
+        PASS [   0.008s] (412/550) sp2-daemon rig::tests::a_config_file_without_the_wiring_is_refused
+        PASS [   0.005s] (413/550) sp2-daemon rig::tests::the_hub_config_keeps_the_expected_firmware
+        PASS [   0.005s] (414/550) sp2-daemon rt_loop::frames::tests::a_ticks_frames_carry_the_commands_age_in_ms
+        PASS [   0.008s] (415/550) sp2-daemon rt_loop::frames::tests::the_board_clock_is_each_drives_read_time_and_the_statuss_now_and_off_and_nan_with_no_status
+        PASS [   0.007s] (416/550) sp2-daemon rt_loop::recovery::tests::a_discontinuous_trajectory_start_names_its_refusal
+        PASS [   0.009s] (417/550) sp2-daemon rt_loop::recovery::tests::start_recovery_from_crank_hold_at_rest_is_accepted
+        PASS [   0.006s] (418/550) sp2-daemon rt_loop::recovery::tests::start_recovery_refusal_names_a_discontinuous_first_point
+        PASS [   0.006s] (419/550) sp2-daemon rt_loop::recovery::tests::start_recovery_with_no_staged_trajectory_says_empty
+        PASS [   0.006s] (420/550) sp2-daemon rt_loop::tests::a_board_hold_abandons_the_motion_and_refuses_a_start_until_it_ends
+        PASS [   0.036s] (421/550) sp2-daemon rt_loop::tests::a_clock_that_resumes_ahead_of_the_carried_time_is_not_a_late_tick
+        PASS [   0.038s] (422/550) sp2-daemon rt_loop::tests::a_clock_that_resumes_behind_the_carried_time_is_not_a_late_tick
+        PASS [   0.006s] (423/550) sp2-daemon rt_loop::tests::a_jump_in_link_time_alone_is_a_host_stall
+        PASS [   0.005s] (424/550) sp2-daemon rt_loop::tests::a_jump_in_protocol_time_alone_is_not_a_host_stall
+        PASS [   0.014s] (425/550) sp2-daemon rt_loop::tests::a_plate_that_turns_on_standing_cranks_stops_the_board_and_the_trip_is_told
+        PASS [   0.007s] (426/550) sp2-daemon rt_loop::tests::a_recovery_plan_cannot_start_in_the_same_batch_as_a_stop_or_after_it
+        PASS [   0.007s] (427/550) sp2-daemon rt_loop::tests::a_recovery_plan_starts_only_with_its_live_authorization_and_expires_without_the_host
+        PASS [   0.007s] (428/550) sp2-daemon rt_loop::tests::a_recovery_plan_that_reaches_its_end_holds_during_the_hosts_settling_check
+        PASS [   0.012s] (429/550) sp2-daemon rt_loop::tests::a_relabel_in_a_frame_drained_behind_a_later_one_of_the_same_tick_still_trips
+        PASS [   0.007s] (430/550) sp2-daemon rt_loop::tests::a_snapshot_the_telemetry_ring_has_no_room_for_is_counted
+        PASS [   0.006s] (431/550) sp2-daemon rt_loop::tests::a_start_drained_on_a_stall_tick_is_refused_and_the_next_one_runs
+        PASS [   0.005s] (432/550) sp2-daemon rt_loop::tests::a_stop_raised_by_the_ipc_thread_is_decided_with_its_cause
+        PASS [   2.807s] (433/550) sp2-core::tube_region the_whole_cone_is_swept_and_stopped_within_the_budget_at_every_spacing
+        PASS [   0.309s] (434/550) sp2-daemon rt_loop::tests::a_tick_almost_a_period_late_leaves_no_two_tags_a_few_us_apart
+        PASS [   0.006s] (435/550) sp2-daemon rt_loop::tests::a_trajectory_starts_at_the_ticks_own_time_not_the_commands
+        PASS [   0.005s] (436/550) sp2-daemon rt_loop::tests::confirmed_stop_keeps_token_and_sends_no_replacement_target
+        PASS [   0.005s] (437/550) sp2-daemon rt_loop::tests::hold_during_recovery_stops_the_board_without_a_target
+        PASS [   0.005s] (438/550) sp2-daemon rt_loop::tests::recovery_lease_rejects_expired_and_overlong_deadlines
+        PASS [   0.232s] (439/550) sp2-daemon rt_loop::tests::a_ticks_time_is_its_targets_tag_so_the_board_reads_the_pose_at_the_time_it_was_computed_for
+        PASS [   0.254s] (440/550) sp2-daemon rt_loop::tests::the_loop_judges_a_host_stall_on_the_link_clock_it_reads
+        PASS [   0.087s] (441/550) sp2-daemon rt_loop::tests::the_loop_paces_on_link_time_at_the_scale_the_clock_file_runs
+        PASS [   0.626s] (442/550) sp2-daemon rt_loop::tests::the_loop_writes_its_targets_tagged_on_link_time_at_the_scale_the_clock_file_runs
+        PASS [   0.013s] (443/550) sp2-daemon serial_handshake::connect::tests::a_connect_to_another_firmware_is_refused_before_any_config
+        PASS [   0.135s] (444/550) sp2-daemon serial_handshake::connect::tests::the_handshake_judges_the_board_only_after_the_answer_to_its_own_probe
+        PASS [   0.048s] (445/550) sp2-daemon serial_handshake::connect::tests::the_handshake_sends_nothing_before_the_first_status
+        PASS [   0.008s] (446/550) sp2-daemon serial_handshake::console::tests::diag_a_frame_between_two_pieces_of_the_text_is_taken_out_and_the_text_joins
+        PASS [   0.006s] (447/550) sp2-daemon serial_handshake::console::tests::diag_a_stream_of_frames_alone_has_no_text
+        PASS [   0.016s] (448/550) sp2-daemon serial_handshake::console::tests::diag_bytes_after_the_terminator_are_not_text
+        PASS [   0.006s] (449/550) sp2-daemon serial_handshake::console::tests::diag_text_alone_is_text
+        PASS [   0.005s] (450/550) sp2-daemon serial_handshake::console::tests::diag_text_comes_out_of_a_stream_of_frames_exactly
+        PASS [   0.005s] (451/550) sp2-daemon serial_handshake::console::tests::diag_text_without_the_terminator_is_all_text
+        PASS [   0.005s] (452/550) sp2-daemon serial_handshake::probe::tests::a_probe_seq_is_never_one_this_process_used
+        PASS [   0.005s] (453/550) sp2-daemon serial_handshake::tests::a_link_loss_fails_a_steady_config_as_a_config_reply
+        PASS [   0.005s] (454/550) sp2-daemon serial_handshake::tests::a_power_reply_supersedes_the_owed_stop_only_when_its_command_came_after_the_stop
+        PASS [   0.005s] (455/550) sp2-daemon serial_handshake::tests::a_steady_config_never_goes_to_a_board_under_power
+        PASS [   0.005s] (456/550) sp2-daemon serial_handshake::tests::a_written_stop_ends_as_taken_refused_or_failed_by_its_reply
+        PASS [   0.005s] (457/550) sp2-daemon serial_handshake::tests::adopt_refuses_a_patch_the_board_does_not_report_and_changes_nothing
+        PASS [   0.005s] (458/550) sp2-daemon serial_handshake::tests::adopt_takes_the_patch_the_board_reports_as_the_expected_config
+        PASS [   0.887s] (459/550) sp2-daemon rt_loop::tests::the_tube_overflow_of_the_last_tick_is_kept_for_the_host
+        PASS [   0.005s] (460/550) sp2-daemon serial_handshake::tests::aux_events_keep_the_serial_link_receipt_or_explicit_unknown
+        PASS [   0.006s] (461/550) sp2-daemon serial_handshake::tests::enable_is_refused_unless_the_board_reports_the_expected_config
+        PASS [   0.008s] (462/550) sp2-daemon serial_handshake::tests::steady_config_timeout_is_a_config_reply_and_a_client_timeout_stays_a_reply
+        PASS [   0.006s] (463/550) sp2-daemon serial_handshake::tests::stop_reply_keeps_the_token_of_its_own_wire_sequence
+        PASS [   0.006s] (464/550) sp2-daemon serial_handshake::tests::unrelated_state_with_stop_sequence_cannot_confirm_stop
+        PASS [   0.005s] (465/550) sp2-daemon serial_io::freshness_tests::a_health_report_waiting_for_room_is_not_counted_as_a_lost_event
+        PASS [   0.006s] (466/550) sp2-daemon serial_io::offline_tests::a_new_fault_text_under_the_same_state_is_told_and_an_unchanged_one_is_not
+        PASS [   0.008s] (467/550) sp2-daemon serial_io::offline_tests::a_q_ref_in_an_outage_is_taken_and_one_the_config_cannot_carry_is_refused
+        PASS [   0.005s] (468/550) sp2-daemon serial_io::offline_tests::a_read_is_counted_when_it_is_decoded
+        PASS [   0.006s] (469/550) sp2-daemon serial_io::offline_tests::a_shutdown_counts_no_loss_and_a_lost_link_counts_one
+        PASS [   0.005s] (470/550) sp2-daemon serial_io::offline_tests::a_status_that_changes_the_boards_state_is_told_once_with_its_drives_and_fault
+        PASS [   0.006s] (471/550) sp2-daemon serial_io::offline_tests::an_adoptable_set_in_an_outage_is_taken_and_a_board_command_is_refused
+        PASS [   0.005s] (472/550) sp2-daemon serial_io::offline_tests::an_unanchored_connection_holds_the_enable_alone_and_writes_no_target
+        PASS [   0.005s] (473/550) sp2-daemon serial_io::offline_tests::an_unanswered_enable_past_its_deadline_is_a_lost_link_and_nothing_else_is
+        PASS [   0.007s] (474/550) sp2-daemon serial_io::offline_tests::each_target_a_pass_does_not_write_counts_as_dropped
+        PASS [   0.006s] (475/550) sp2-daemon serial_io::offline_tests::targets_drained_in_an_outage_count_as_dropped
+        PASS [   0.006s] (476/550) sp2-daemon serial_io::offline_tests::the_connect_report_names_the_board_fw_and_the_expected_one
+        PASS [   0.006s] (477/550) sp2-daemon serial_io::status_clock::tests::a_reconnect_on_an_unreadable_link_clock_is_unanchored_and_judges_nothing_fresh
+        PASS [   0.005s] (478/550) sp2-daemon serial_io::status_clock::tests::a_reconnect_re_anchors_the_status_clock_and_a_delayed_frame_stays_stale
+        PASS [   0.006s] (479/550) sp2-daemon serial_io::status_clock::tests::a_stale_reason_names_an_unreadable_clock_and_an_old_status_apart
+        PASS [   0.005s] (480/550) sp2-daemon serial_io::status_clock::tests::a_stale_status_is_published_with_no_valid_leg_and_a_fresh_one_is_unchanged
+        PASS [   0.006s] (481/550) sp2-daemon serial_io::status_clock::tests::a_status_is_stale_however_late_on_the_clocks_the_daemon_begins
+        PASS [   0.006s] (482/550) sp2-daemon serial_io::status_clock::tests::age_includes_both_backlog_and_time_since_read
+        PASS [   0.005s] (483/550) sp2-daemon serial_io::status_clock::tests::motion_budget_matches_firmware
+        PASS [   0.006s] (484/550) sp2-daemon serial_io::status_clock::tests::the_first_readable_frame_after_an_unanchored_connect_anchors_the_status_clock
+        PASS [   0.005s] (485/550) sp2-daemon serial_io::status_clock::tests::the_link_clocks_take_the_firmwares_rise_and_rebase
+        PASS [   0.008s] (486/550) sp2-daemon serial_port::tests::the_bytes_held_at_the_open_go_to_the_raw_log_and_never_to_the_reader
+        PASS [   0.006s] (487/550) sp2-daemon stop_owed::tests::a_board_still_on_or_with_a_drive_on_has_not_taken_the_stop
+        PASS [   0.005s] (488/550) sp2-daemon stop_owed::tests::a_board_that_already_stopped_releases_the_stop_on_reconnect
+        PASS [   0.006s] (489/550) sp2-daemon stop_owed::tests::a_cause_raised_on_a_flag_keeps_the_first_until_it_is_taken
+        PASS [   0.005s] (490/550) sp2-daemon stop_owed::tests::a_confirmed_stop_keeps_its_token_atomic_with_its_cause
+        PASS [   0.006s] (491/550) sp2-daemon stop_owed::tests::a_raised_stop_is_due_until_written_and_stays_owed_until_the_board_takes_it
+        PASS [   0.005s] (492/550) sp2-daemon stop_owed::tests::a_stopped_board_has_taken_the_stop_whatever_its_drives_hold
+        PASS [   0.005s] (493/550) sp2-daemon stop_owed::tests::an_accepted_host_power_command_supersedes_the_owed_stop
+        PASS [   0.006s] (494/550) sp2-daemon stop_owed::tests::an_operator_stop_coalesced_behind_a_trip_does_not_become_an_operator_outcome
+        PASS [   0.005s] (495/550) sp2-daemon stop_owed::tests::an_outcome_is_ok_only_when_taken_and_refused_only_when_refused
+        PASS [   0.005s] (496/550) sp2-daemon stop_owed::tests::an_owed_stop_is_due_again_on_the_next_connection
+        PASS [   0.005s] (497/550) sp2-daemon stop_owed::tests::confirmed_stop_stays_owed_on_reconnect_without_fabricating_an_answer
+        PASS [   0.005s] (498/550) sp2-daemon stop_owed::tests::the_due_stop_carries_the_cause_of_its_latest_raise_until_the_board_takes_it
+        PASS [   0.787s] (499/550) sp2-daemon::daemon_e2e config_resend::a_resent_config_names_the_reference_the_host_last_sent_never_the_reads
+        PASS [   3.012s] (500/550) sp2-daemon serial_io::offline_tests::an_ipc_request_is_answered_during_a_handshake_on_a_silent_board
+        PASS [  19.838s] (501/550) sp2-core::tube_follow a_stream_that_reverses_on_its_own_line_is_followed_without_a_stall
+        PASS [   0.079s] (502/550) sp2-daemon::daemon_e2e driving::daemon_drives_fake_g474_and_brakes_on_client_eof
+        PASS [   0.310s] (503/550) sp2-daemon::daemon_e2e driving::daemon_stops_sending_targets_while_the_board_status_stream_is_behind
+        PASS [   2.594s] (504/550) sp2-daemon::daemon_e2e config_resend::a_steady_config_is_resent_about_every_0_2_s_and_each_is_acked
+        PASS [   0.233s] (505/550) sp2-daemon::daemon_e2e driving::enable_is_refused_while_the_board_status_stream_is_behind
+        PASS [   0.384s] (506/550) sp2-daemon::daemon_e2e lifecycle::a_daemon_whose_owner_dies_writes_its_stop_then_lets_the_port_go
+        PASS [   0.401s] (507/550) sp2-daemon::daemon_e2e lifecycle::a_daemon_whose_stderr_is_gone_serves_the_next_client
+        PASS [   0.645s] (508/550) sp2-daemon::daemon_e2e lifecycle::a_follow_diagnosis_of_the_board_reaches_the_client
+        PASS [   9.867s] (509/550) sp2-core::tube_region a_stream_that_takes_over_in_motion_stays_within_the_budget_off_the_cone
+        PASS [   1.345s] (510/550) sp2-daemon::daemon_e2e lifecycle::a_frame_the_daemon_does_not_know_never_costs_the_link
+        PASS [   2.600s] (511/550) sp2-daemon::daemon_e2e config_resend::a_steady_config_is_still_resent_while_the_status_stream_is_stale
+        PASS [   1.664s] (512/550) sp2-daemon::daemon_e2e lifecycle::a_link_time_the_emulator_holds_is_no_target_silence
+        PASS [   2.650s] (513/550) sp2-daemon::daemon_e2e lifecycle::a_paused_daemon_driving_the_board_reports_the_target_silence
+        PASS [   1.815s] (514/550) sp2-daemon::daemon_e2e lifecycle::a_target_silence_on_an_emulators_clock_is_held_and_measured_in_link_time
+        PASS [   2.712s] (515/550) sp2-daemon::daemon_e2e lifecycle::a_paused_daemon_on_an_emulators_clock_reports_the_target_silence_in_link_time
+        PASS [   0.132s] (516/550) sp2-daemon::daemon_e2e rawlog::a_connected_client_hears_each_new_raw_segment_and_a_later_one_hears_them_all
+        PASS [   0.007s] (517/550) sp2-daemon::daemon_e2e rawlog::a_raw_log_that_cannot_be_opened_stops_the_daemon_at_start
+        PASS [   2.649s] (518/550) sp2-daemon::daemon_e2e lifecycle::a_paused_daemon_reports_the_link_stall_once_it_runs_again
+        PASS [   0.332s] (519/550) sp2-daemon::daemon_e2e rawlog::a_client_that_connects_late_is_told_the_raw_segment_it_missed
+        PASS [   0.877s] (520/550) sp2-daemon::daemon_e2e rawlog::the_raw_log_holds_every_byte_that_crossed_the_serial_link
+        PASS [   1.066s] (521/550) sp2-daemon::daemon_e2e rawlog::a_raw_log_that_fails_to_write_tells_the_client_why_and_counts_what_it_drops
+        PASS [   1.094s] (522/550) sp2-daemon::daemon_e2e rawlog::a_connected_daemon_asks_the_esp_for_the_imu_ranges_once
+        PASS [   0.154s] (523/550) sp2-daemon::daemon_e2e slow_client::a_client_whose_replies_cannot_be_queued_is_disconnected_and_the_next_client_is_served
+        PASS [   0.602s] (524/550) sp2-daemon::daemon_e2e stop_owed::a_stop_raised_during_an_outage_reaches_a_faulted_board_on_reconnect
+        PASS [   1.202s] (525/550) sp2-daemon::daemon_e2e stop_owed::rig::a_board_still_on_at_reconnect_gets_one_stop_on_the_new_connection
+        PASS [   2.094s] (526/550) sp2-daemon::daemon_e2e slow_client::a_client_that_stopped_reading_is_told_how_many_telemetry_frames_it_missed
+        PASS [   1.208s] (527/550) sp2-daemon::daemon_e2e stop_owed::rig::a_board_stopped_on_reconnect_takes_the_owed_stop_and_later_commands_pass
+        PASS [   0.607s] (528/550) sp2-daemon::daemon_e2e stop_owed::rig::a_driving_link_lost_without_an_operator_stop_brakes_the_board_on_reconnect
+        PASS [   1.884s] (529/550) sp2-daemon::daemon_e2e stop_owed::rig::a_board_that_goes_off_ends_the_target_silence_unreported
+        PASS [   0.090s] (530/550) sp2-daemon::daemon_e2e stop_owed::rig::a_stop_on_a_live_link_beats_the_link_loss_deadline_with_the_raw_log_on
+        PASS [   4.109s] (531/550) sp2-daemon::daemon_e2e slow_client::a_slow_but_live_client_keeps_its_session_when_its_socket_stalls
+        PASS [   0.367s] (532/550) sp2-daemon::daemon_e2e stop_owed::rig::a_stop_raised_before_the_link_ever_came_up_reaches_the_board_when_it_does
+        PASS [   0.195s] (533/550) sp2-daemon::daemon_e2e stop_owed::rig::the_next_client_is_told_the_outcome_of_the_stop_a_departed_client_caused
+        PASS [   0.056s] (534/550) sp2-daemon::gyro_replay a_gap_of_half_a_second_leaves_it_blind_and_it_never_alarms_across_it
+        PASS [   0.381s] (535/550) sp2-daemon::daemon_e2e stop_owed::rig::a_stop_raised_on_a_connected_link_reaches_the_board_at_once
+        PASS [   0.078s] (536/550) sp2-daemon::gyro_replay the_clean_stretch_is_watched_and_never_alarms
+        PASS [   0.007s] (537/550) sp2-daemon::link_clock_golden the_reader_reproduces_every_golden_value
+        PASS [   0.008s] (538/550) sp2-daemon::telemetry_golden the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_config_crc
+        PASS [   0.007s] (539/550) sp2-daemon::telemetry_golden the_golden_names_the_protocol_the_daemon_speaks
+        PASS [   0.020s] (540/550) sp2-daemon::turnjump_replay_1109 rtcore_judges_the_1109_step_across_lost_status_as_motion_and_relabels_nothing
+        PASS [   0.021s] (541/550) sp2-daemon::turnjump_replay_1109 the_recording_holds_a_half_turn_step_with_the_drives_on_after_lost_status
+        PASS [   0.023s] (542/550) sp2-daemon::turnjump_replay_1109 the_same_reads_with_no_status_lost_are_a_driven_relabel_of_legs_0_3_4_at_that_frame
+        PASS [   0.008s] (543/550) sp2-daemon::bin/sp2-daemon tests::a_daemon_started_by_pid_1_never_loses_its_owner
+        PASS [   0.006s] (544/550) sp2-daemon::bin/sp2-daemon tests::a_daemon_whose_parent_changed_has_lost_its_owner
+        PASS [   0.007s] (545/550) sp2-daemon::bin/sp2-daemon tests::missing_args_exits_usage
+        PASS [   0.007s] (546/550) sp2-daemon::bin/sp2-daemon tests::non_finite_or_non_positive_rate_and_timeout_rejected
+        PASS [   0.007s] (547/550) sp2-daemon::bin/sp2-daemon tests::version_flag_succeeds
+        PASS [   0.901s] (548/550) sp2-daemon::daemon_e2e stop_owed::rig::a_stop_owed_across_an_outage_beats_the_link_loss_deadline_with_the_raw_log_on
+        PASS [   0.468s] (549/550) sp2-daemon::gyro_replay a_three_tooth_crank_slip_alarms_within_100_ms_for_slips_of_10_to_100_ms
+        SLOW [> 10.000s] (───────) sp2-daemon::daemon_e2e slow_client::a_client_that_stopped_reading_is_told_how_many_tape_samples_it_missed
+        PASS [  13.134s] (550/550) sp2-daemon::daemon_e2e slow_client::a_client_that_stopped_reading_is_told_how_many_tape_samples_it_missed
+────────────
+     Summary [  67.044s] 550 tests run: 547 passed (4 slow), 3 timed out, 0 skipped
+     TIMEOUT [  20.003s] (215/550) sp2-core::cone_ball targets_that_jump_anywhere_in_the_cone_stay_in_the_ball
+     TIMEOUT [  20.004s] (217/550) sp2-core::cone_ball targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball
+     TIMEOUT [  20.003s] (271/550) sp2-core::pose_filter_overshoot a_spacing_that_changes_within_the_declared_window_during_a_stop_does_not_pass_the_target
+error: test run failed

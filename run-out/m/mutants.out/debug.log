@@ -1,0 +1,8 @@
+   0.214055645s DEBUG cargo_mutants::lab: src/lab.rs:56: starting jobserver n_tasks=4
+   0.214102876s DEBUG cargo_mutants::lab: src/lab.rs:270: test_packages=Explicit([Package { name: "sp2-core", version: "0.1.0", relative_dir: "crates/sp2-core", top_sources: ["crates/sp2-core/src/lib.rs"] }])
+   0.214120853s DEBUG run{phase=Build}: cargo_mutants::process: src/process.rs:81: start process quoted_argv=/root/.rustup/toolchains/1.100.1-x86_64-unknown-linux-gnu/bin/cargo nextest run --no-run --verbose --package=sp2-core@0.1.0
+   2.124269202s DEBUG run{phase=Build}: cargo_mutants::cargo: src/cargo.rs:68: process_status=Success elapsed=1.910153704s
+   2.124349470s DEBUG run{phase=Test}: cargo_mutants::process: src/process.rs:81: start process quoted_argv=/root/.rustup/toolchains/1.100.1-x86_64-unknown-linux-gnu/bin/cargo nextest run --verbose --package=sp2-core@0.1.0
+  54.169502806s DEBUG run{phase=Test}: cargo_mutants::cargo: src/cargo.rs:68: process_status=Failure(100) elapsed=52.045178579s
+  54.169836631s DEBUG cargo_mutants::lab: src/lab.rs:321: outcome=Failure
+  54.170111756s ERROR cargo_mutants::lab: src/lab.rs:75: cargo test failed in an unmutated tree, so no mutants were tested
