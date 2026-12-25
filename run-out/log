@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+planx0.5: 302 s
+planx2: 308 s
+plan_jerkx0.5: 281 s
+plan_jerkx2: 306 s
+plan_vx0.5: 280 s
+plan_vx2: 283 s
+ON_WAY_MMx0.5: 274 s
+ON_WAY_MMx2: 269 s
+BEHIND_0x0.5: 261 s
+BEHIND_0x2: 278 s
+BEHIND_1x0.5: 294 s
+BEHIND_1x2: 297 s
+STOP_MMx0.5: 272 s
+STOP_MMx2: 305 s
+STOP_Vx0.5: 281 s
