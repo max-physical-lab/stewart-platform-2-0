@@ -1,0 +1,189 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.74s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/cb90bfabcccaf5b8/out/sp2_core-cb90bfabcccaf5b8)
+
+running 1 test
+test engine::tick::tests::starts_b::a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 128 filtered out; finished in 0.00s
+
+     Running tests/accel_golden.rs (rtcore/target/debug/build/sp2-core/1711d7d9e197dcd2/out/accel_golden-1711d7d9e197dcd2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/command_age.rs (rtcore/target/debug/build/sp2-core/dfac1bf22bf41106/out/command_age-dfac1bf22bf41106)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/cone_ball.rs (rtcore/target/debug/build/sp2-core/2da2087a1b59fa98/out/cone_ball-2da2087a1b59fa98)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/crank_lash_golden.rs (rtcore/target/debug/build/sp2-core/17e73a437d2051c9/out/crank_lash_golden-17e73a437d2051c9)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/enable_continuity.rs (rtcore/target/debug/build/sp2-core/7de1019a7d2a1e80/out/enable_continuity-7de1019a7d2a1e80)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/engine_link_time.rs (rtcore/target/debug/build/sp2-core/29fe7fd4b486895a/out/engine_link_time-29fe7fd4b486895a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+     Running tests/engine_zero_alloc.rs (rtcore/target/debug/build/sp2-core/2fd1717136edb754/out/engine_zero_alloc-2fd1717136edb754)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+     Running tests/freeze_trim.rs (rtcore/target/debug/build/sp2-core/859127c897e42141/out/freeze_trim-859127c897e42141)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/fw_cfg_build.rs (rtcore/target/debug/build/sp2-core/6868f6918c620340/out/fw_cfg_build-6868f6918c620340)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/gyro_alarm.rs (rtcore/target/debug/build/sp2-core/92af5b82ab7dea41/out/gyro_alarm-92af5b82ab7dea41)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+     Running tests/gyro_constants.rs (rtcore/target/debug/build/sp2-core/c2555c111ffeba11/out/gyro_constants-c2555c111ffeba11)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/gyro_engine.rs (rtcore/target/debug/build/sp2-core/b5815d0bc1fcfd9b/out/gyro_engine-b5815d0bc1fcfd9b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/host_stall_reseat.rs (rtcore/target/debug/build/sp2-core/a642e7637501ee3c/out/host_stall_reseat-a642e7637501ee3c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 0.00s
+
+     Running tests/pose_filter_brake.rs (rtcore/target/debug/build/sp2-core/a2314b03858adcb9/out/pose_filter_brake-a2314b03858adcb9)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/pose_filter_coordinated.rs (rtcore/target/debug/build/sp2-core/997dd0444d71c043/out/pose_filter_coordinated-997dd0444d71c043)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/pose_filter_cranks.rs (rtcore/target/debug/build/sp2-core/829fee18b00da83d/out/pose_filter_cranks-829fee18b00da83d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests/pose_filter_edges.rs (rtcore/target/debug/build/sp2-core/d436d6d71c95ed0f/out/pose_filter_edges-d436d6d71c95ed0f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/pose_filter_overshoot.rs (rtcore/target/debug/build/sp2-core/c68239169e075f2c/out/pose_filter_overshoot-c68239169e075f2c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+     Running tests/region_ends.rs (rtcore/target/debug/build/sp2-core/27910e37582f810e/out/region_ends-27910e37582f810e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/safety_and_wire_edges.rs (rtcore/target/debug/build/sp2-core/4c6fdab0f8021b53/out/safety_and_wire_edges-4c6fdab0f8021b53)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests/tag_grid_qpaths.rs (rtcore/target/debug/build/sp2-core/624d9aa8c6d6a5ae/out/tag_grid_qpaths-624d9aa8c6d6a5ae)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tick_time_split_parity.rs (rtcore/target/debug/build/sp2-core/fec0b377a23875eb/out/tick_time_split_parity-fec0b377a23875eb)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/trajectory_reach.rs (rtcore/target/debug/build/sp2-core/ecd8f8920b14088e/out/trajectory_reach-ecd8f8920b14088e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+     Running tests/trajectory_reading.rs (rtcore/target/debug/build/sp2-core/a159113adf33f77a/out/trajectory_reading-a159113adf33f77a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests/trim_ramp.rs (rtcore/target/debug/build/sp2-core/f1efc4e89f0cbca1/out/trim_ramp-f1efc4e89f0cbca1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/tube_follow.rs (rtcore/target/debug/build/sp2-core/980466baa442f4f1/out/tube_follow-980466baa442f4f1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests/tube_region.rs (rtcore/target/debug/build/sp2-core/87a1217aa35e6942/out/tube_region-87a1217aa35e6942)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+     Running tests/turn_relabel_trip.rs (rtcore/target/debug/build/sp2-core/906bcfea04cccf19/out/turn_relabel_trip-906bcfea04cccf19)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+     Running tests/wire_golden.rs (rtcore/target/debug/build/sp2-core/6f7d73239a20344f/out/wire_golden-6f7d73239a20344f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests/wire_tag_time.rs (rtcore/target/debug/build/sp2-core/ea310d8264135f27/out/wire_tag_time-ea310d8264135f27)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
