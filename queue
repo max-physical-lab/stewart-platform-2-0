@@ -805,3 +805,15 @@ pl-b-f cmd cloud/plate-law pl-b-f uv run python -m evals.balltests F1 F3 --seeds
 pl-c-f cmd cloud/plate-law pl-c-f uv run python -m evals.balltests F1 F3 --seeds 0-7 -j 4 --ctl e=2.9,v=350,u=96,calm=39 --kf uneven=180 > "$OUT/r.jsonl" 2> "$OUT/r.err"
 pl-a-gh cmd cloud/plate-law pl-a-gh uv run python -m evals.balltests G1 G3 H1 H3 --seeds 0-3 -j 4 --kf uneven=180 > "$OUT/r.jsonl" 2> "$OUT/r.err"
 pl-c-gh cmd cloud/plate-law pl-c-gh uv run python -m evals.balltests G1 G3 H1 H3 --seeds 0-3 -j 4 --ctl e=2.9,v=350,u=96,calm=39 --kf uneven=180 > "$OUT/r.jsonl" 2> "$OUT/r.err"
+er2071g1t cmd end-rest er2071g1t uv run python -m evals.balltests G1 --seeds 0-29 --truth tennis -j 4
+er2071g1r cmd end-rest er2071g1r uv run python -m evals.balltests G1 --seeds 0-29 --truth rand -j 4
+er2071g2t cmd end-rest er2071g2t uv run python -m evals.balltests G2 --seeds 0-29 --truth tennis -j 4
+er2071g2r cmd end-rest er2071g2r uv run python -m evals.balltests G2 --seeds 0-29 --truth rand -j 4
+er2071g3t cmd end-rest er2071g3t uv run python -m evals.balltests G3 --seeds 0-29 --truth tennis -j 4
+er2071g3r cmd end-rest er2071g3r uv run python -m evals.balltests G3 --seeds 0-29 --truth rand -j 4
+er2071g4t cmd end-rest er2071g4t uv run python -m evals.balltests G4 --seeds 0-29 --truth tennis -j 4
+er2071g4r cmd end-rest er2071g4r uv run python -m evals.balltests G4 --seeds 0-29 --truth rand -j 4
+er2071g5t cmd end-rest er2071g5t uv run python -m evals.balltests G5 --seeds 0-29 --truth tennis -j 4
+er2071g5r cmd end-rest er2071g5r uv run python -m evals.balltests G5 --seeds 0-29 --truth rand -j 4
+er2071g6t cmd end-rest er2071g6t uv run python -m evals.balltests G6 --seeds 0-29 --truth tennis -j 4
+er2071g6r cmd end-rest er2071g6r uv run python -m evals.balltests G6 --seeds 0-29 --truth rand -j 4
