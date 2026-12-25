@@ -72,16 +72,9 @@ da-nr cmd da-next da-nr export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh to
 da-age0 cmd cloud/da-age da-age0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; time uv run python lab/late.py 0,T80:8-13 G1,H1 0-3 tennis,rand -j 4 -o $OUT/late.jsonl
 shp-m16 cmd cloud/sharp-mut shp-m16 uv run python mut/run.py W220 W221 W222 W223 W224 W225 W226 W227 W228 W230 W231 W232 W233 W234 W235 W236
 shp-m17 cmd cloud/sharp-mut shp-m17 uv run python mut/run.py W237 W238 W240 W241 W242 W243 W244 W250 W251 W252 W253 W254 W255 W256 W260 W261 W262
-shp-u0 cmd cloud/sharp-tab shp-u0 env SEL=table uv run python mut/run.py S01 S02 S03 S04 S05 S07 S08 S09 S10 S11 S12 S13 S14 S15 S16
-shp-u1 cmd cloud/sharp-tab shp-u1 env SEL=table uv run python mut/run.py S17 S18 S19 S20 S21 S22 S24 S25 S26 S27 S30 S31 S32 S33 S34
-shp-u2 cmd cloud/sharp-tab shp-u2 env SEL=table uv run python mut/run.py S35 S36 S37 S40 S42 S43 S44 S46 S47 S48 S49 S51 S52 S53 S54
-shp-u3 cmd cloud/sharp-tab shp-u3 env SEL=table uv run python mut/run.py S55 S56 S57 S58 S59 S60 S61 S62 S63 S64 S65 S66 S67 S68 S69
-shp-u4 cmd cloud/sharp-tab shp-u4 env SEL=table uv run python mut/run.py S70 S71 S72 S73 S74 S76 S77 S78 S79 S80 S81 S82 S83 S84 S85
-shp-u5 cmd cloud/sharp-tab shp-u5 env SEL=table uv run python mut/run.py S86 S87 S88 S89 S91 S92 S97 S98 S99 N1 N2 N3
 shp-g0 cmd cloud/sharp-tab shp-g0 env SEL=wpg uv run python mut/run.py S01 S02 S03 S04 S05 S07 S08 S09 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S24 S25 S26 S27 S30 S31 S32 S33 S34 S35 S36 S37 S40 S42 S43 S44 S46 S47 S48 S49 S51 S52 S53 
 shp-g1 cmd cloud/sharp-tab shp-g1 env SEL=wpg uv run python mut/run.py S54 S55 S56 S57 S58 S59 S60 S61 S62 S63 S64 S65 S66 S67 S68 S69 S70 S71 S72 S73 S74 S76 S77 S78 S79 S80 S81 S82 S83 S84 S85 S86 S87 S88 S89 S91 S92 S97 S98 S99 N1 N2 N3 
 shp-fl cmd cloud/sharp-tab shp-fl sh -c 'for i in 1 2 3 4 5 6 7 8; do SP2_NO_JOBDESK=cloud uv run python -m pytest -q -p no:cacheprovider -n 12 tests/test_stop_rule.py tests/test_stop_rule.py --tb=short 2>&1 | tail -30; done'
-shp-u6 cmd cloud/sharp-tab shp-u6 env SEL=table uv run python mut/run.py NONE X01 X02 X03 X05 X08 X09 X11 X13
 shp-w0 cmd cloud/sharp-mut shp-w0 env SEL=slowp uv run python mut/run.py W102 W170 S81 W61
 shp-w1 cmd cloud/sharp-mut shp-w1 env SEL=slowp uv run python mut/run.py W107 W161 W81
 shp-w2 cmd cloud/sharp-mut shp-w2 env SEL=slowp uv run python mut/run.py W124 W82 W78
