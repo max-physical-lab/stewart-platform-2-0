@@ -1,5 +1,5 @@
 """host/session/modegate.py reads the machine's files through the real snapshot: a calibration the host cannot read is a refusal that says
-why (code unreadable), never a silent 'the machine is off'; a calibration that reads feeds the gate (steps, signature); and the
+why (code unreadable), never a silent 'the machine is off'; a calibration that reads gives the signature; and the
 per-file reads are cached by the file's identity (inode, mtime, size), so a rewritten file is read again and an unchanged one is not."""
 
 import json
@@ -37,16 +37,8 @@ def _codes(doc: Any, mode: str = "balance") -> list[str]:
     return [x["code"] for x in doc["modes"][mode]["missing"]]
 
 
-def _cal(tmp_path: Path, steps: list[str], zero: list[float] | None = None) -> None:
-    doc = {
-        "version": 1,
-        "kind": "real",
-        "seq": 1,
-        "steps": {k: {"status": "done", "seq": i + 1} for i, k in enumerate(steps)},
-    }
-    if zero is not None:
-        doc["zero"] = zero
-    (tmp_path / "calibration.json").write_text(json.dumps(doc))
+def _cal(tmp_path: Path, zero: list[float]) -> None:
+    (tmp_path / "calibration.json").write_text(json.dumps({"version": 1, "zero": zero}))
 
 
 def test_a_corrupt_calibration_is_refused_with_its_read_error_and_not_as_power_off(tmp_path):
@@ -59,19 +51,13 @@ def test_a_corrupt_calibration_is_refused_with_its_read_error_and_not_as_power_o
     assert "power" not in _codes(doc) and "the machine is off" not in json.dumps(doc)
 
 
-def test_a_calibration_that_reads_feeds_the_gate_its_steps_and_signature(tmp_path, monkeypatch):
+def test_a_calibration_that_reads_is_in_the_signature(tmp_path):
     """Finding 5: the calibration is an input to the gate through the real snapshot (not a monkeypatched document)."""
-    monkeypatch.setitem(modegate.STEP_NEEDS, "balance", ("can",))
-    doc_none = _rep(_live(readiness_session("on")))
-    assert "step" in _codes(doc_none)  # no file: the step is todo
-    _cal(tmp_path, ["can"], zero=[0.0])
-    snap = modegate.snapshot(_live(readiness_session("on")))
-    assert snap.steps.get("can") == "done" and snap.sig != "none"
-    doc = _rep(_live(readiness_session("on")))
-    assert "step" not in _codes(doc)
-    sig_a = snap.sig
-    _cal(tmp_path, ["can"], zero=[1.0])
-    assert modegate.snapshot(_live(readiness_session("on"))).sig != sig_a  # what the ladder's evidence must match
+    _cal(tmp_path, [0.0])
+    sig = modegate.snapshot(_live(readiness_session("on"))).sig
+    assert sig != "none" and "unreadable" not in _codes(_rep(_live(readiness_session("on"))))
+    _cal(tmp_path, [1.0])
+    assert modegate.snapshot(_live(readiness_session("on"))).sig != sig  # what the ladder's evidence must match
 
 
 def test_with_the_link_down_the_supply_switch_is_not_known(tmp_path, monkeypatch):
@@ -92,7 +78,7 @@ def test_a_running_script_and_proven_whole_turns_are_read_off_the_session():
 
 def test_the_calibration_is_read_once_per_change_of_its_file(tmp_path, monkeypatch):
     """Finding 7: unchanged bytes are not re-read per frame; a rewritten file (new mtime) is read again."""
-    _cal(tmp_path, ["can"])
+    _cal(tmp_path, [0.0])
     reads = {"n": 0}
     real = modegate.CalStore.read
 
@@ -101,15 +87,15 @@ def test_the_calibration_is_read_once_per_change_of_its_file(tmp_path, monkeypat
         return real(self)
 
     monkeypatch.setattr(modegate.CalStore, "read", counting)
-    modegate.snapshot(_live(readiness_session("on")))
-    first = reads["n"]  # (the store's read and the bring-up file's own read: a miss costs these)
+    sig = modegate.snapshot(_live(readiness_session("on"))).sig
+    first = reads["n"]
     for _ in range(3):
         modegate.snapshot(_live(readiness_session("on")))
     assert reads["n"] == first
-    _cal(tmp_path, [])  # rewritten: no steps now
+    _cal(tmp_path, [1.0])
     st = os.stat(tmp_path / "calibration.json")
     os.utime(tmp_path / "calibration.json", ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
-    assert modegate.snapshot(_live(readiness_session("on"))).steps.get("can") in (None, "todo")
+    assert modegate.snapshot(_live(readiness_session("on"))).sig != sig
     assert reads["n"] > first
 
 

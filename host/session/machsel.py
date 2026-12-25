@@ -6,7 +6,7 @@
 
 `real` is refused unless the machine's calibration is present and valid (host/link/calmodel.py: the CAN leg map and
 directions, the homing turn counts, the encoders' zero error): without them the host would drive the wrong leg,
-or the right one the wrong way. The refusal names the bring-up step that makes the missing part; a file made for another geometry is
+or the right one the wrong way. The refusal names what makes the missing part; a file made for another geometry is
 refused too (host/link/calgeom.py). `emu` is wired as the plant is (identity), so it needs no file; the calibration it is driven by is its own (the turns of where it landed).
 """
 

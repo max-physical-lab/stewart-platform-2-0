@@ -1,13 +1,9 @@
-"""calibration JSON -> the parameters the host uses: the one place (docs/bringup.md "Runbook").
+"""calibration JSON -> the parameters the host uses: the one place.
 
     ap = Applied.load(path)
-    ap.trim(host)                      # homing offsets -> Host.cal / Host.trim
-    cam = ap.camera(Camera(rig))       # the camera the host reads frames with: the board's model, else the camera step's delta
-    kf = ap.kf_noise(cam)              # the measured noise as the ball's Kalman filter wants it, or None
+    cam = ap.camera(Camera(rig))       # the camera the host reads frames with: the board's model, else the rig's
 
-Only what a step has FITTED (status `done`, host/cal/calfile.py) is applied; the rest stays the nominal model and is named in
-`placeholders()` with why, so a sim that is refit and validated is never mistaken for one that is not. The sim's builders are in
-ident/sim.py (`world_of`). The leg table and signs (`legmap`, `sign`) are the firmware's: not applied here.
+What the file does not hold stays the nominal model. The leg table and signs (`legmap`, `sign`) are the firmware's: not applied here.
 Nothing here imports plant.camera at the top (it loads mujoco): the camera and lens models are imported where they are used.
 """
 
@@ -19,8 +15,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from host.cal.calfile import CalFile
-from host.cal.calfile import STEPS
 from host.emu import geomread
 
 
@@ -51,38 +45,12 @@ def latency_of(doc: dict) -> tuple[float, float] | None:
     return None
 
 
-# placeholder -> (the step that replaces it, what it stands for). `None`: nothing built replaces it yet (an open item).
-PLACEHOLDERS = {
-    "encoder zero error": ("zero", "0 (an uncalibrated plate stands 0.5-1 deg off level)"),
-    "drive kp, kv, td, J0, ceilings": ("servo", "the bench-fitted SERVO42D (hw/servo.py)"),
-    "camera latency": ("latency", "20 ms (plant/sensor.py CameraSpec)"),
-    "camera pose, focal scale, principal point": ("camera", "the rig's pinhole (rig.json camera)"),
-    "camera noise": ("camera", "0.3 px"),
-    "leg table and signs signed off": ("legmap", "the CAD's order"),
-    "rolling dead band (level.FLOOR)": (
-        None,
-        "0.03 deg assumed [open] 8 #4: a tilt ladder of 0.05-0.2 deg on the real ball",
-    ),
-    "back-drive friction, belt compliance, plate mass": (None, "0 / CAD [open] 8 #6: not extracted from the logs yet"),
-    "lens distortion, acrylic index and thickness": (None, "a distortion-free pinhole + the rig's slabs [open] 8 #9"),
-    "rim cameras: mounts (jig fit)": (None, "the CAD's [open] 8 #8, H1/H2: no rim cameras or jig on the machine"),
-    "tennis contact time, C_d": (None, "literature (hw/ball.py) [open] bringup 5.2"),
-    "camera ball-diameter noise": (None, "0.5 px / the 5/3 ratio: markers cannot measure the ball's apparent diameter"),
-}
-
-
 @dataclass(frozen=True)
 class Applied:
-    zero: np.ndarray | None = None  # crank rad: the host's trim (the `zero` step: the vision zero)
-    cam_delta: np.ndarray | None = None  # (9,) eye mm, turn deg, focal scale, principal point px (the camera step)
-    tau: float | None = None  # s: the latency the host stamps board frames with (the latency step's tau_use)
+    zero: np.ndarray | None = None  # crank rad: the encoders' zero (the vision zero), as the log of a start says it
+    tau: float | None = None  # s: the latency the host stamps board frames with (`latency.tau_use`)
     ball_tau: float | None = None  # s: the ball head's stamp lag (`latency.ball`)
-    noise_px: float | None = None  # px: the camera step's measured noise
-    servo: dict | None = None  # {"kp", "kv", "td"} absolute, the plant's
-    j0: float | None = None
-    balls: dict | None = None  # name -> the fit's record (3417ee79^:returning/fit.py)
-    wall: dict | None = None
-    model: dict | None = None  # board.model, when the baseline is done and the model is neither stale nor a twin's case
+    model: dict | None = None  # board.model, when it is neither stale nor a twin's case
     lens: dict | None = None  # the lens section the model was fitted through (vision/intrinsics json)
     geom: dict | None = (
         None  # the accepted geometric identification's sections {sense, mech, geomfit} (host/cal/geomstore.py): the legs the
@@ -91,30 +59,18 @@ class Applied:
     stickers: dict | None = (
         None  # where the plate's stickers are (host/cal/stickerfit.py, geomstore.stickers): the judge places the plate by them with the board off (#1030)
     )
-    done: tuple = ()  # the steps whose results are in here
     rev: int | None = (
         None  # the store's rev these sections were read at (`cal status`'s applied rev: a write after it leaves the file ahead)
     )
 
     @classmethod
     def load(cls, path, log=None) -> Applied:
-        """From the calibration store's file (a missing file: nothing is applied, every value is a placeholder); `log` (an EventLog)
+        """From the calibration store's file (a missing file: nothing is applied); `log` (an EventLog)
         gets what is applied, once."""
-        if isinstance(path, CalFile):
-            f = path
-        else:
-            path = Path(path)
-            if not path.exists():
-                return cls()
-            if (
-                kind := _kind(path)
-            ) is None:  # a flat file (the hubs' store: host/link/calmodel.py's, no bring-up steps)
-                ap = cls._flat(json.loads(path.read_text()))
-                if log is not None:
-                    log.add("applied", text=ap.describe())
-                return ap
-            f = CalFile(path, kind)
-        ap = cls._from(f)
+        path = Path(path)
+        if not path.exists():
+            return cls()
+        ap = cls._flat(json.loads(path.read_text()))
         if log is not None:
             log.add("applied", text=ap.describe())
         return ap
@@ -126,7 +82,7 @@ class Applied:
 
     @classmethod
     def _flat(cls, doc: dict) -> Applied:
-        """A flat store: its zero, its identification, and its camera: the board's model with its lens, the camera the vision judge reads the same
+        """Its zero, its identification, and its camera: the board's model with its lens, the camera the vision judge reads the same
         store with (boardstore.mounted, as `camera` below). Without it Balance read the ball with the CAD's camera, 240 deg off about
         its axis on REAL (2026-12-12)."""
         model = (doc.get("board") or {}).get("model")
@@ -152,41 +108,7 @@ class Applied:
             lens=lens if ok else None,
             tau=None if lat is None else lat[0],
             ball_tau=ball_latency_of(doc),
-            done=("zero",) if has_zero else (),
             rev=doc.get("rev"),
-        )
-
-    @classmethod
-    def _from(cls, f) -> Applied:
-        d = f.data
-        ok = {
-            s for s in STEPS if f.status(s) == "done"
-        }  # (the store's other steps, e.g. baseline, are not bring-up steps)
-        pick = lambda step, key: d.get(key) if step in ok else None
-        sv = pick("servo", "servo")
-        cam, lat = pick("camera", "camera"), pick("latency", "latency")
-        z = d.get("zero") if "zero" in ok else None
-        rally, balls = None, None  # (ball and wall fits: no step produces them since the ball modes left)
-        geom = _geom_of(d)
-        bm = (d.get("board") or {}).get("model")
-        base = (d.get("steps") or {}).get("baseline", {}).get("status") == "done"
-        model_ok = base and isinstance(bm, dict) and not bm.get("stale") and not bm.get("twin_suspect")
-        return cls(
-            zero=None if z is None else np.asarray(z, float),
-            cam_delta=None if cam is None else np.asarray(cam["delta"], float),
-            tau=None if lat is None else lat["tau_use"],
-            ball_tau=ball_latency_of(d),
-            noise_px=None if cam is None else cam["noise_px"],
-            servo=None if sv is None else {k: sv[k] for k in ("kp", "kv", "td")},
-            j0=None if sv is None else sv["j0"],
-            balls=balls or None,
-            wall=None if rally is None else rally["wall"],
-            model=bm if model_ok else None,
-            lens=d.get("lens") if model_ok else None,
-            geom=geom,
-            stickers=d.get("stickers"),
-            done=tuple(sorted(ok)),
-            rev=d.get("rev"),
         )
 
     # the host
@@ -199,16 +121,10 @@ class Applied:
 
         return GS.ik(self.geom, rig)
 
-    def trim(self, host) -> None:
-        if self.zero is not None:
-            host.cal = self.zero.copy()
-            host.trim = self.zero.copy()
-
     def camera(self, cam):
         """The camera the host reads frames with. The board's model (lens, then the pose the board's fit found, built as
-        BoardCal.of_baseline builds it) when it is applied; else the camera step's delta; else the rig's own."""
+        BoardCal.of_baseline builds it) when it is applied; else the rig's own."""
         from host.cal.boardfit import BoardCal  # plant.camera: mujoco  # lazy: defers cv2/numba
-        from host.sense.geometry import moved  # lazy: defers cv2/numba
 
         intr = self._board_lens()
         if self.model is not None and intr is not None:
@@ -218,7 +134,7 @@ class Applied:
             return BoardCal.of_baseline(
                 m["cam"], m["board"], m["rms_px"], m["stills"], m.get("target"), intr.through_cover
             ).camera(cam)
-        return cam if self.cam_delta is None else moved(cam, self.cam_delta)
+        return cam
 
     def _board_lens(self):
         """The lens the board's model was fitted through (None unless both the model and its lens are applied)."""
@@ -245,37 +161,11 @@ class Applied:
         """s: the ball head's stamp lag: the measured one, else TAU_NOMINAL."""
         return TAU_NOMINAL if self.ball_tau is None else self.ball_tau
 
-    def stamp(self, true_latency: float) -> float:
-        """The exposure stamps are off by this much (s): the camera's true latency less what the host takes it to be."""
-        return true_latency - self.latency
-
-    def kf_noise(self, cam):
-        """control.estimator.KFSpec with the camera step's noise, px → mm at the plate by the pinhole (mm per px = distance / f),
-        or None when the camera step has not measured it (the caller keeps its defaults)."""
-        from control.estimator import KFSpec  # balance: mujoco  # lazy: defers numba
-
-        if self.noise_px is None:
-            return None
-        plate = cam.center + np.array([0.0, 0.0, cam.plate_top])
-        dist = float(np.linalg.norm(cam.eye - plate))
-        return KFSpec(meas_mm=float(self.noise_px) * dist / cam.f)
-
-    def placeholders(self) -> dict[str, str]:
-        """What is still the nominal model, and why: {name: the value it stands for}."""
-        out = {}
-        for k, (step, what) in PLACEHOLDERS.items():
-            if step is None or step not in self.done:
-                out[k] = what if step is None else f"{what} (step {step} not done)"
-        return out
-
     def describe(self) -> str:
         z = "-" if self.zero is None else " ".join(f"{x:+.3f}" for x in np.degrees(self.zero))
         rows = [
             f"homing offsets (deg)   {z}",
-            f"camera                 {'board model' if self.model else 'rig' if self.cam_delta is None else np.round(self.cam_delta, 3).tolist()}  latency {self.tau}  noise {self.noise_px}",
-            f"drive                  {'nominal' if self.servo is None else {k: round(v, 5) for k, v in self.servo.items()}}  J0 {self.j0}",
-            f"balls fitted           {sorted(self.balls or {})}",
-            f"wall                   {self.wall}",
+            f"camera                 {'board model' if self.model else 'rig'}  latency {self.tau}",
             f"legs                   {_legs_text(self.geom)}",
         ]
         return "\n".join(rows)
@@ -311,8 +201,3 @@ def _legs_text(geom: dict | None) -> str:
 
 def _tip95(card: dict):
     return (card.get("tip_mm") or [None] * 2)[1]
-
-
-def _kind(path) -> str | None:
-    """The bring-up file's kind (sim | emu | real); None for a flat calibration (no bring-up steps in it: its identification only)."""
-    return json.loads(Path(path).read_text()).get("kind")

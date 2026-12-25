@@ -20,11 +20,9 @@ from tests.livestub import session_stub
 ROOT = Path(__file__).resolve().parents[1]
 SELECTED_BY = ("host/*.py",)
 DOUBT_ATTRS = ("zeros_unverified", "zeros_injected")  # a doubt of the zeros (host/rules/zeros.py)
-# (file, function) -> why its writes need no end: the emulator and the simulator never take the state; a fresh session has no proof yet
+# (file, function) -> why its writes need no end: the emulator never takes the state; a fresh session has no proof yet
 EXEMPT: dict[tuple[str, str], str] = {
     ("host/served/realsession.py", "__init__"): "the session's own construction: a fresh machine, no proof yet",
-    ("host/rules/applied.py", "trim"): "no production caller (a dead-code candidate for the zero-writer map)",
-    ("host/session/siminproc.py", "assemble"): "the simulator's host: the simulated machine never takes the state",
     ("host/emu/cmachine.py", "calibrate_host"): "the emulator never takes the state",
 }
 _SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
@@ -213,7 +211,7 @@ def test_every_zero_changing_write_in_host_ends_the_state_first():
         ("host/served/realsession.py", "calib"),
     }
     assert known <= sites
-    assert len(sites) >= 14
+    assert len(sites) >= 12
 
 
 def test_the_scan_flags_an_annotated_doubt_write_and_passes_the_lifts():

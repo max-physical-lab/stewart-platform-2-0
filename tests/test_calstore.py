@@ -16,7 +16,6 @@ from host.cal import calhist, calib, calstore
 from host.link import calmodel
 from host.cal.calrules import HOST_KEYS, STORE_KEYS
 from host.cal.calstore import CalStore, Conflict, ForeignWrite
-from host.cal.calfile import CalFile, Outcome
 from tests.calfixtures import seed_cal
 
 GOOD = {
@@ -44,66 +43,18 @@ def written(tmp_path, name="c.json"):
     return path, calib.load(path)
 
 
-def bringup_file(path):
-    f = CalFile(path, "real")
-    steps = {
-        "can": {"can": {"addresses": [1, 2, 3, 4, 5, 6]}},
-        "h5": {"h5": {"ok": True}},
-        "legmap": {
-            "leg_map": {
-                "leg_of_address": [1, 0, 2, 3, 4, 5],
-                "sign_of_address": [1, -1, 1, -1, 1, -1],
-                "confirmed": True,
-            }
-        },
-        "homing": {"homing": {"turns": [0, 1, -2, 0, 0, 3]}},
-        "zero": {
-            "vision_zero": {"stills": 2},
-            "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1],
-            "zero_cov": [[0.0] * 6] * 6,
-        },
-        "servo": {"servo": {"kp": 1}},
-        "latency": {"latency": {"ms": 3}},
-        "camera": {"camera": {"fx": 1}},
-        "ball": {"ball": {"golf": {}}},
-        "rally": {"rally": {"n": 1}},
-        "validate": {"validation": {"pass": True}},
-    }
-    for step, sections in steps.items():
-        f.record(step, Outcome(sections=sections), "test")
-    return f
-
-
-def test_host_save_keeps_every_bringup_section(tmp_path):
-    path = tmp_path / "calibration.json"
-    bringup_file(path)
+def test_host_save_keeps_every_section_it_does_not_own(tmp_path):
+    path, _ = written(tmp_path)
+    sections = {"lens": {"K": [1]}, "board": {"model": {"cam": [0.1]}}, "steps": {"baseline": {"status": "done"}}}
+    store(path).update("import:skip-baseline", "the vision fits' sections", lambda d: d.update(sections))
     before = json.loads(path.read_text())
-    assert {
-        "can",
-        "h5",
-        "leg_map",
-        "homing",
-        "vision_zero",
-        "zero_cov",
-        "servo",
-        "latency",
-        "camera",
-        "ball",
-        "rally",
-        "validation",
-        "steps",
-        "seq",
-    } <= set(before)
-    c = calib.load(path)
-    seed_cal(replace(c, turns=(1, 1, -2, 0, 0, 3)), path)
+    seed_cal(replace(calib.load(path), turns=(1, 1, -2, 0, 0, 3)), path)
     after = json.loads(path.read_text())
-    assert (
-        after["turns"] == [1, 1, -2, 0, 0, 3] and after["rev"] == before["rev"] + 1
-    )  # (one rev for each bring-up record, then the host's)
+    assert after["turns"] == [1, 1, -2, 0, 0, 3] and after["rev"] == before["rev"] + 1
     skip = {*HOST_KEYS, *STORE_KEYS}
-    assert calhist.canonical({k: v for k, v in before.items() if k not in skip}) == calhist.canonical(
-        {k: v for k, v in after.items() if k not in skip}
-    )
+    kept = {k: v for k, v in before.items() if k not in skip}
+    assert set(sections) <= set(kept)
+    assert calhist.canonical(kept) == calhist.canonical({k: v for k, v in after.items() if k not in skip})
 
 
 def test_actor_cannot_write_keys_it_does_not_own(tmp_path):

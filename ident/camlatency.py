@@ -4,7 +4,6 @@ lab: a second camera opener. It runs only while camd is stopped: usb: is refused
 
     uv run python -m ident.camlatency flash --camera usb:0 --serial <device> [--n 40]
     uv run python -m ident.camlatency flash --selftest [--tau-ms 24]       # a software camera and LED of known latency
-    uv run python -m ident.camlatency shake DIR [DIR …]                    # the §4 method on recorded dossiers (ident/dossier.py)
     uv run python -m ident.camlatency lamp [--hub real] [--profile ball] [--n 40] [--save]  # on the camera's machine, camd and the hub running
 
 **flash**: an LED in the camera's view is switched on, `n` times at random times (never aligned with the frame clock), and the
@@ -17,8 +16,6 @@ random phase after the switch makes the first lit frame's middle fall on average
 `stamp lag`, what `--stamp-lag` takes). Spread: the median's standard error over n flashes (robust per-flash sd ≈ Tf/√12 plus USB jitter) and the
 flasher's declared delay uncertainty. A **screen** is not a flasher here: a display adds 30–60 ms of unmeasured delay (more than
 the gate) and the headless OpenCV has no window; use an LED on a GPIO (the G474's, or a serial board: `SerialFlasher`).
-**shake**: `ident/latency.py` on the dossier's `latency` run (markers on the plate shaken by the multisine against the encoders'
-prediction); several dossiers give the spread of repeats.
 
 **lamp**: flash's estimate on the served pipeline, the machine's own lamp (`light set`) as the LED and camd's video as the
 frames (their `mono` is the stamp the hub's ball head gets). The camera's two modes (`--profile`) are stored apart: `--save` writes
@@ -279,25 +276,6 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2, profile: str = "board")
     return res
 
 
-def shake(dirs: list[Path]) -> dict:
-    """ident/latency.py on each dossier's `latency` run: τ̂ per dossier and across repeats."""
-    from ident import latency  # lazy: defers numba
-    from ident.dossier import Dossier  # lazy: defers cv2/numba
-    from host.sense.marker import local_of  # lazy: defers cv2/numba
-    from ident.validate import _env  # lazy: defers cv2/numba/scipy
-
-    rig, ik, cam = _env()[:3]
-    local = local_of(cam)
-    taus = [latency.estimate(Dossier(d).run("latency"), ik, cam, local)["tau"] for d in dirs]
-    sd = float(np.std(taus, ddof=1)) if len(taus) > 1 else float("nan")
-    return {
-        "taus": taus,
-        "tau": float(np.mean(taus)),
-        "sd": sd,
-        "verdict": verdict(float(np.mean(taus)), sd if sd == sd else 0.0),
-    }
-
-
 def _code(v: str) -> int:
     """The exit status of a verdict: 0 PASS, 2 STOP, 3 marginal."""
     return 0 if v == "PASS" else 2 if v.startswith("STOP") else 3
@@ -327,8 +305,6 @@ def _args() -> argparse.Namespace:
         default="board",
         help="camd's camera mode to measure (the two are stored apart)",
     )
-    s = sub.add_parser("shake")
-    s.add_argument("dirs", nargs="+", type=Path)
     return ap.parse_args()
 
 
@@ -341,12 +317,6 @@ def main() -> int:
         res = lamp(a.hub, a.n, a.save, profile=a.profile)
         print("\n".join(res.lines()))
         return _code(res.verdict)
-    if a.cmd == "shake":
-        r = shake(a.dirs)
-        print(
-            f"tau per dossier (ms): {[round(1e3 * t, 2) for t in r['taus']]}  mean {1e3 * r['tau']:.2f}  sd of repeats {1e3 * r['sd']:.2f}\nverdict: {r['verdict']}"
-        )
-        return _code(r["verdict"])
     from hw.camera import Camera  # lazy: defers numba
 
     cam = Camera(rig_of())
