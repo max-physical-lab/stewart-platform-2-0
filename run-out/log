@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== X05 2 failed, 128 passed, 2 warnings in 12.02s
+LOGgrep E   AssertionError: assert [('check', Tr...write', True)] == [('check', Fa...rite', False)]
+LOGgrep E   AttributeError: 'types.SimpleNamespace' object has no attribute 'runner'
+LOGgrep E   AttributeError: 'types.SimpleNamespace' object has no attribute 'runner'
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_camera_zero_precheck_precedes_staging_outside_runner_lock
+test_a_zero_without_an_admission_commits_unguarded
+== X08 2 failed, 128 passed, 2 warnings in 12.04s
+LOGgrep E   AssertionError: the runner lock was not taken before S: []
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_commit_runs_the_write_under_the_writer_lock_it_is_given
+test_the_admission_lock_is_never_held_over_another_lock
+== X09 130 passed, 2 warnings in 12.29s
+LOGgrep   TypeError: cannot unpack non-iterable NoneType object
+== X10 4 failed, 126 passed, 2 warnings in 72.87s (0:01:12)
+LOGgrep E   AssertionError: E-stop: admission waited 1450.1 ms behind the platform write
+LOGgrep E   AssertionError: power stop: admission waited 1450.0 ms behind the platform write
+LOGgrep E   AssertionError: stopScript: admission waited 1450.2 ms behind the platform write
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_platform_stop_is_admitted_within_50_ms_while_the_commit_write_is_blocked[E-stop]
+test_platform_stop_is_admitted_within_50_ms_while_the_commit_write_is_blocked[power stop]
+test_platform_stop_is_admitted_within_50_ms_while_the_commit_write_is_blocked[stopScript]
+test_a_stop_admitted_during_the_write_is_linearized_after_it_and_the_write_completes
