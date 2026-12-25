@@ -301,3 +301,4 @@ c3c-m2 cmd cut-3c-mut c3c-m2 uv run --no-sync python mut.py no-count no-token
 c3c-m3 cmd cut-3c-mut c3c-m3 uv run --no-sync python mut.py follow-first follow-last follow-run
 c3c-m4 cmd cut-3c-mut c3c-m4 uv run --no-sync python mut.py control-rest no-camera old-pause ended
 c3c-m5 cmd cut-3c-mut c3c-m5 uv run --no-sync python mut.py rust
+arm-jobs-5 cmd cloud/runner arm-jobs-5 rm -rf /tmp/arm-jobs-5; git clone -q https://github.com/max-physical-lab/pan-tilt-gimbal /tmp/arm-jobs-5 && cd /tmp/arm-jobs-5 && git checkout -q 1f2380c1ee3d21764b5923ae3bb872841b1a25a5 && uv sync -q --python 3.13 && { uv run ruff check .; uv run pytest -q; R=$?; uv run pytest -q tests/e2e || R=1; uv run pytest -q tests/e2e || R=1; uv run python mutants_tmp.py; exit $R; }
