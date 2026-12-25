@@ -1,0 +1,479 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................................ [ 41%]
+...............F....F.FFFFF.F.........................F................. [ 83%]
+................FF.........FF                                            [100%]
+=================================== FAILURES ===================================
+_ test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9125741780>
+
+    def test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile(monkeypatch):
+        """Round 10 (d): stopScript takes the same pending token as a power Stop (every Stop does). A drive admitted after it and before its state
+        applies is refused (the trim's thaw would otherwise run before the trailing hold re-freezes); the token is given back once applied."""
+        from host.contract import verbs
+        from host.served import realcmd
+        from tests.livestub import double_live
+    
+        gate = threading.Event()
+        said: list[dict] = []
+        live = double_live(
+            said.append, body={"run_command": lambda self, page, msg, epoch=None: (gate.wait(2.0), None)[1]}
+        )  # the Stop's state: applied when the test sets the gate
+        live.policy = verbs.policy_for("real")
+        live.vision = None
+        monkeypatch.setattr(realcmd, "admit", lambda live_, msg, page: True)
+        assert live.command({"type": "stopScript"}, page=1) is True
+>       assert live.stops.pending() is True, "a stopScript took no pending token"
+E       AssertionError: a stopScript took no pending token
+E       assert False is True
+E        +  where False = pending()
+E        +    where pending = <host.served.stopadmission.StopAdmission object at 0x7f91105e28f0>.pending
+E        +      where <host.served.stopadmission.StopAdmission object at 0x7f91105e28f0> = <tests.livestub.LiveDouble object at 0x7f91255d0830>.stops
+
+tests/test_stop_admission_latency.py:40: AssertionError
+_______ test_a_stop_in_a_drives_install_window_holds_the_installed_mode ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f91257540c0>
+
+    def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch):
+        from host.served import realhold
+    
+        monkeypatch.setattr(
+            realhold.runfiles, "save_soon", lambda *a, **k: None
+        )  # the recording's save is not what this test is about
+        runner = runner_stub(lock=threading.RLock())
+        host = SimpleNamespace(
+            ticks=(), mode=Hold(np.zeros(6)), setpoint=np.zeros(6), trim_frozen=False, trim=None, freeze=FreezeCell()
+        )
+        runner.host = host
+        runner.machine.client = SimpleNamespace(connected=True, rpc=lambda cmd, timeout_s=None: "trim frozen")
+        session = session_stub(runner=runner, host=host, machine=MachineStub())
+        live = double_live(lambda m: None, session=session)
+        live.consistency.look("camera", True)
+        live.vision = None
+        live.session = session
+        live.planning = certify.Watch({"kind": "script"})  # the start's Watch (set until its drive returns)
+        live.stops.queue = StopQueue(
+            run=live.stops.run_stop, answer=lambda p, m, why: None, start=lambda fn: None
+        )  # the Stop runs on the test's thread below
+        result: dict = {}
+        stop_thread: list[threading.Thread] = []
+    
+        class Recording:  # attach runs inside drive's locked section, after its check and before its install
+            def attach(self, h, machine, _runner, camera=None, *, ball=None):
+                live.stops.admit(
+                    "stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset()
+                )  # admitted now (the admission lock only)
+    
+                def stop_run():
+                    out = live.stops.run_stop({"type": "stopScript"})
+                    result["stop"] = "ok" if out is None else f"refused: {out}"
+    
+                t = threading.Thread(target=stop_run)
+                stop_thread.append(t)
+                t.start()  # not joined here: the Stop waits for the runner's lock, which drive holds until the install
+    
+            def detach(self):  # the install window's recording is detached by the Stop's hold
+                pass
+    
+        script_mode = SimpleNamespace(label="script")
+        live.drive(page=1, mode=script_mode, recording=Recording(), since=None, epoch=None)
+        stop_thread[0].join(5)
+        assert not stop_thread[0].is_alive(), "the Stop never finished"
+        assert result.get("stop") == "ok"
+        assert host.mode is not script_mode, "a Stop answered ok while the script it saw installed still runs"
+        assert isinstance(host.mode, Hold)
+        assert host.freeze.value, "run_stop's freeze_trim was not acknowledged and mirrored by the daemon"
+>       assert live.stops.tokens == 0
+E       assert -1 == 0
+E        +  where -1 = <host.served.stopadmission.StopAdmission object at 0x7f9125596f30>.tokens
+E        +    where <host.served.stopadmission.StopAdmission object at 0x7f9125596f30> = <tests.livestub.LiveDouble object at 0x7f91255d0ec0>.stops
+
+tests/test_stop_install_window.py:69: AssertionError
+________ test_a_stop_whose_admission_raises_still_stops_and_is_reported ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f91257dc210>
+
+    def test_a_stop_whose_admission_raises_still_stops_and_is_reported(monkeypatch):
+        live, frames, sent = _served(monkeypatch)
+        _admission_raises(live)
+        assert live.command(STOP, page=1) is True
+        _settle(live)
+>       _assert_never_lost(live, frames, sent)
+
+tests/test_stop_never_lost.py:73: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+live = <tests.livestub.LiveDouble object at 0x7f91255d12b0>
+frames = [{'type': 'refused', 'to': 1, 're': 'power', 'message': 'OSError: the admission broke', ...}]
+sent = [{'type': 'power', 'action': 'stop'}], told = True
+
+    def _assert_never_lost(live, frames, sent, told: bool = True):
+        assert sent == [STOP], "the Stop never reached the machine (its G474 stop was not sent)"
+>       assert live.stops.tokens == 0, "the Stop's token leaked: drives are refused for ever"
+E       AssertionError: the Stop's token leaked: drives are refused for ever
+E       assert -1 == 0
+E        +  where -1 = <host.served.stopadmission.StopAdmission object at 0x7f91255b99f0>.tokens
+E        +    where <host.served.stopadmission.StopAdmission object at 0x7f91255b99f0> = <tests.livestub.LiveDouble object at 0x7f91255d12b0>.stops
+
+tests/test_stop_never_lost.py:64: AssertionError
+________ test_a_stop_whose_inbox_put_raises_still_stops_and_is_reported ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9125757e00>
+
+    def test_a_stop_whose_inbox_put_raises_still_stops_and_is_reported(monkeypatch):
+        live, frames, sent = _served(monkeypatch)
+    
+        def boom(page, msg):
+            raise RuntimeError("inbox broke")
+    
+        live.inbox = SimpleNamespace(put=boom, empty=lambda: True)
+        assert live.command(STOP, page=1) is True
+        _settle(live)
+>       _assert_never_lost(live, frames, sent)
+
+tests/test_stop_never_lost.py:86: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+live = <tests.livestub.LiveDouble object at 0x7f91255d0d70>
+frames = [{'type': 'refused', 'to': 1, 're': 'power', 'message': 'RuntimeError: inbox broke', ...}]
+sent = [{'type': 'power', 'action': 'stop'}], told = True
+
+    def _assert_never_lost(live, frames, sent, told: bool = True):
+        assert sent == [STOP], "the Stop never reached the machine (its G474 stop was not sent)"
+>       assert live.stops.tokens == 0, "the Stop's token leaked: drives are refused for ever"
+E       AssertionError: the Stop's token leaked: drives are refused for ever
+E       assert -1 == 0
+E        +  where -1 = <host.served.stopadmission.StopAdmission object at 0x7f91255b84b0>.tokens
+E        +    where <host.served.stopadmission.StopAdmission object at 0x7f91255b84b0> = <tests.livestub.LiveDouble object at 0x7f91255d0d70>.stops
+
+tests/test_stop_never_lost.py:64: AssertionError
+______________ test_a_stop_whose_thread_cannot_start_still_stops _______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f91257774d0>
+
+    def test_a_stop_whose_thread_cannot_start_still_stops(monkeypatch):
+        live, frames, sent = _served(monkeypatch)
+    
+        def no_thread(fn):
+            raise RuntimeError("can't start new thread")
+    
+        live.stops.queue.start_fn = no_thread  # (the queue's own run gives the token back: only its thread start fails)
+        assert live.command(STOP, page=1) is True
+        _settle(live)
+>       _assert_never_lost(live, frames, sent, told=False)  # the Stop ran inline: nothing failed for its page
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_stop_never_lost.py:98: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+live = <tests.livestub.LiveDouble object at 0x7f91255d0980>, frames = []
+sent = [{'type': 'power', 'action': 'stop'}], told = False
+
+    def _assert_never_lost(live, frames, sent, told: bool = True):
+        assert sent == [STOP], "the Stop never reached the machine (its G474 stop was not sent)"
+>       assert live.stops.tokens == 0, "the Stop's token leaked: drives are refused for ever"
+E       AssertionError: the Stop's token leaked: drives are refused for ever
+E       assert -1 == 0
+E        +  where -1 = <host.served.stopadmission.StopAdmission object at 0x7f9125594410>.tokens
+E        +    where <host.served.stopadmission.StopAdmission object at 0x7f9125594410> = <tests.livestub.LiveDouble object at 0x7f91255d0980>.stops
+
+tests/test_stop_never_lost.py:64: AssertionError
+_ test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_back _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9125777e00>
+
+    def test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_back(monkeypatch):
+        sent: list[dict] = []
+    
+        def machine_boom(self, page, msg, epoch=None):
+            sent.append(msg)
+            raise RuntimeError("no pipe")
+    
+        live, frames, _ = _served(monkeypatch, body={"run_command": machine_boom})
+        assert live.command(STOP, page=1) is True
+        _settle(live)
+        assert sent == [STOP], "the Stop's machine stop was not attempted"
+>       assert live.stops.tokens == 0, "the token leaked"
+E       AssertionError: the token leaked
+E       assert -1 == 0
+E        +  where -1 = <host.served.stopadmission.StopAdmission object at 0x7f9125602e90>.tokens
+E        +    where <host.served.stopadmission.StopAdmission object at 0x7f9125602e90> = <tests.livestub.LiveDouble object at 0x7f91255d1a90>.stops
+
+tests/test_stop_never_lost.py:112: AssertionError
+_ test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_returns _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9125774bb0>
+
+    def test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_returns(monkeypatch):
+        """Round 11 #137: the Stop answers the drives it drops (their refusals) before it is submitted. An emit that raises there (the page's socket
+        gone) must not skip the Stop's submit: the Stop reaches the machine, its token is given back, and a later drive is not refused."""
+    
+        def broken_emit(msg):
+            raise OSError("hub socket gone")  # the emit of the dropped drive's refusal
+    
+        live, frames, sent = _served(monkeypatch, emit=broken_emit)
+        drive = {"type": "power", "action": "enable"}
+        live.policy = SimpleNamespace(
+            key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key", drives=frozenset({"power"})
+        )
+        live.inbox = SimpleNamespace(
+            put=lambda page, msg: [(2, drive, "dropped: a Stop came after it")], empty=lambda: True
+        )
+        assert live.command(STOP, page=1) is True, "the Stop's command raised instead of going on"
+        _settle(live)
+>       _assert_never_lost(live, frames, sent, told=False)
+
+tests/test_stop_never_lost.py:133: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+live = <tests.livestub.LiveDouble object at 0x7f91255d23c0>, frames = []
+sent = [{'type': 'power', 'action': 'stop'}], told = False
+
+    def _assert_never_lost(live, frames, sent, told: bool = True):
+        assert sent == [STOP], "the Stop never reached the machine (its G474 stop was not sent)"
+>       assert live.stops.tokens == 0, "the Stop's token leaked: drives are refused for ever"
+E       AssertionError: the Stop's token leaked: drives are refused for ever
+E       assert -1 == 0
+E        +  where -1 = <host.served.stopadmission.StopAdmission object at 0x7f9125600230>.tokens
+E        +    where <host.served.stopadmission.StopAdmission object at 0x7f9125600230> = <tests.livestub.LiveDouble object at 0x7f91255d23c0>.stops
+
+tests/test_stop_never_lost.py:64: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.reallive:jsonlog.py:44 dropped command's refusal not sent: OSError: hub socket gone
+_ test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_token _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9125757bd0>
+
+    def test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_token(monkeypatch):
+        """Round 12 #149: the fallback (a Stop whose admission raised) submits the Stop before it answers the page; a raising answer cannot
+        strand the admitted token (the same class as #137)."""
+    
+        def broken_emit(msg):
+            raise OSError("hub socket gone")
+    
+        live, _frames, sent = _served(monkeypatch, emit=broken_emit)
+    
+        _admission_raises(live)  # the fallback answers and submits
+        assert live.command(STOP, page=1) is True, "the fallback's raising answer escaped the command"
+        _settle(live)
+        assert sent == [STOP], "the Stop never reached the machine"
+>       assert live.stops.tokens == 0, "the admitted token is pending for ever"
+E       AssertionError: the admitted token is pending for ever
+E       assert -1 == 0
+E        +  where -1 = <host.served.stopadmission.StopAdmission object at 0x7f91255bafd0>.tokens
+E        +    where <host.served.stopadmission.StopAdmission object at 0x7f91255bafd0> = <tests.livestub.LiveDouble object at 0x7f910c67b8c0>.stops
+
+tests/test_stop_never_lost.py:196: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.reallive:jsonlog.py:44 dropped command's refusal not sent: OSError: hub socket gone
+____________ test_a_drive_is_refused_while_a_stop_is_still_pending _____________
+
+    def test_a_drive_is_refused_while_a_stop_is_still_pending():
+        live = _live()
+        assert live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset()) is None
+>       assert live.stops.admit("drive", "move", False, {"type": "move"}, DRIVE) == PENDING_WHY
+E       AssertionError: assert None == 'a Stop is still being applied: the machine is stopping; send it again once it has stopped'
+E        +  where None = admit('drive', 'move', False, {'type': 'move'}, frozenset({'move'}))
+E        +    where admit = <host.served.stopadmission.StopAdmission object at 0x7f910ef36990>.admit
+E        +      where <host.served.stopadmission.StopAdmission object at 0x7f910ef36990> = <tests.livestub.LiveDouble object at 0x7f91255d16a0>.stops
+
+tests/test_stop_scenarios.py:42: AssertionError
+_ test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply _
+
+    def test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply():
+        sent, waiting, release = threading.Event(), threading.Event(), threading.Event()
+        host = host_stub()
+        old_mode = Follow(lambda t: [0.0] * 6, 1.0)
+        host.mode = old_mode
+        session = session_stub(host=host)
+        live = live_stub(session=session)
+    
+        def send(action, leg=None):
+            assert action == "stop"
+            sent.set()
+    
+            def finish():
+                waiting.set()
+                assert release.wait(5)
+    
+            stopnote.defer_confirmation(finish, lambda: None)
+    
+        session.drive_power = send
+        live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
+        live.stops.bind(session)
+        msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
+        assert live.stops.admit(1, "power.stop", True, msg, frozenset()) is None
+>       assert live.stops.pending() and not host.trim_frozen  # (admission never writes the freeze: the daemon's, #1678)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert (False)
+E        +  where False = pending()
+E        +    where pending = <host.served.stopadmission.StopAdmission object at 0x7f910efbd270>.pending
+E        +      where <host.served.stopadmission.StopAdmission object at 0x7f910efbd270> = <tests.livestub.LiveDouble object at 0x7f90ff160c20>.stops
+
+tests/test_stopnote.py:105: AssertionError
+_______ test_waiting_stop_does_not_borrow_the_running_stops_board_result _______
+
+    def test_waiting_stop_does_not_borrow_the_running_stops_board_result():
+        waiting, release, answered = threading.Event(), threading.Event(), threading.Event()
+        host = host_stub()
+        session = session_stub(host=host)
+        live = live_stub(session=session)
+        calls, answers = [], []
+    
+        def send(action, leg=None):
+            calls.append(action)
+            n = len(calls)
+    
+            def finish():
+                if n == 1:
+                    waiting.set()
+                    assert release.wait(5)
+                else:
+                    raise ValueError("second stop refused")
+    
+            stopnote.defer_confirmation(finish, lambda: None)
+    
+        def answer(page, msg, why):
+            answers.append((page, why))
+            answered.set()
+    
+        def run(msg):
+            try:
+                powerverb.power(live, msg)
+            except ValueError as exc:
+                return str(exc)
+            return None
+    
+        session.drive_power = send
+        live.stops = stops_for(live, run=run)
+        live.stops.queue = StopQueue(
+            live.stops.run_stop, answer, lambda fn: threading.Thread(target=fn, daemon=True).start()
+        )
+        actions = freeze_ack_client(session, host)
+        first = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "one")}
+        second = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "two")}
+        assert live.stops.admit(1, "power.stop", True, first, frozenset({"move"})) is None
+        live.stops.submit_stop("power.stop", 1, first)
+        try:
+            assert waiting.wait(2)
+>           assert isinstance(host.mode, Hold) and live.stops.pending()  # (the FreezeTrim goes out when each run returns)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           assert (True and False)
+E            +  where True = isinstance(<host.session.basicmodes.Hold object at 0x7f91255ca990>, Hold)
+E            +    where <host.session.basicmodes.Hold object at 0x7f91255ca990> = <tests.livestub.host_stub.<locals>.Still object at 0x7f91255d01a0>.mode
+E            +  and   False = pending()
+E            +    where pending = <host.served.stopadmission.StopAdmission object at 0x7f910efd6ad0>.pending
+E            +      where <host.served.stopadmission.StopAdmission object at 0x7f910efd6ad0> = <tests.livestub.LiveDouble object at 0x7f910c67aba0>.stops
+
+tests/test_stopnote.py:165: AssertionError
+________ test_busy_runner_stop_timeout_leaves_background_hold_protected ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9125ec2900>
+
+    def test_busy_runner_stop_timeout_leaves_background_hold_protected(monkeypatch):
+        monkeypatch.setattr(stopnote, "CONFIRM_TIMEOUT_S", 0.35)
+        sent, board_answered, done = threading.Event(), threading.Event(), threading.Event()
+        host = host_stub()
+        host.mode = Follow(lambda t: [0.0] * 6, 1.0)
+        session = session_stub(host=host)
+        live = live_stub(session=session)
+        errors = []
+    
+        def send(action, leg=None):
+            sent.set()
+            stopnote.defer_confirmation(lambda: board_answered.set(), lambda: None)
+    
+        session.drive_power = send
+        live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
+        actions = freeze_ack_client(session, host)
+        msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
+        assert live.stops.admit(1, "power.stop", True, msg, frozenset({"move"})) is None
+    
+        def run():
+            try:
+                live.stops.run_stop(msg)
+            except Exception as exc:
+                errors.append(exc)
+            finally:
+                done.set()
+    
+        with session.runner.lock:
+            thread = threading.Thread(target=run)
+            thread.start()
+            assert sent.wait(2) and board_answered.wait(2) and done.wait(2)
+            assert (
+                len(errors) == 1
+                and "board accepted Stop" in str(errors[0])
+                and "Hold is not yet confirmed" in str(errors[0])
+            )
+>           assert (
+                host.trim_frozen and live.stops.pending()
+            )  # (the timed-out run still sent its FreezeTrim in run_stop's finally)
+E           assert (True and False)
+E            +  where True = <tests.livestub.host_stub.<locals>.Still object at 0x7f910c67aba0>.trim_frozen
+E            +  and   False = pending()
+E            +    where pending = <host.served.stopadmission.StopAdmission object at 0x7f910e5d9310>.pending
+E            +      where <host.served.stopadmission.StopAdmission object at 0x7f910e5d9310> = <tests.livestub.LiveDouble object at 0x7f910c67be00>.stops
+
+tests/test_stopnote_busy.py:90: AssertionError
+__________ test_busy_runner_preserves_board_refusal_and_pending_hold ___________
+
+    def test_busy_runner_preserves_board_refusal_and_pending_hold():
+        done = threading.Event()
+        host = host_stub()
+        host.mode = Follow(lambda t: [0.0] * 6, 1.0)
+        session = session_stub(host=host)
+        live = live_stub(session=session)
+        errors = []
+    
+        def send(action, leg=None):
+            def finish():
+                raise ValueError("board refused this Stop")
+    
+            stopnote.defer_confirmation(finish, lambda: None)
+    
+        session.drive_power = send
+        live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
+        actions = freeze_ack_client(session, host)
+        msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
+        assert live.stops.admit(1, "power.stop", True, msg, frozenset()) is None
+    
+        def run():
+            try:
+                live.stops.run_stop(msg)
+            except Exception as exc:
+                errors.append(exc)
+            finally:
+                done.set()
+    
+        with session.runner.lock:
+            thread = threading.Thread(target=run)
+            thread.start()
+            assert done.wait(2)
+            assert len(errors) == 1 and str(errors[0]) == "board refused this Stop"
+>           assert (
+                host.trim_frozen and live.stops.pending()
+            )  # (a refused run still sends its FreezeTrim in run_stop's finally)
+E           assert (True and False)
+E            +  where True = <tests.livestub.host_stub.<locals>.Still object at 0x7f910c67b770>.trim_frozen
+E            +  and   False = pending()
+E            +    where pending = <host.served.stopadmission.StopAdmission object at 0x7f910efbd590>.pending
+E            +      where <host.served.stopadmission.StopAdmission object at 0x7f910efbd590> = <tests.livestub.LiveDouble object at 0x7f91255d0d70>.stops
+
+tests/test_stopnote_busy.py:136: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_stop_admission_latency.py::test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile
+FAILED tests/test_stop_install_window.py::test_a_stop_in_a_drives_install_window_holds_the_installed_mode
+FAILED tests/test_stop_never_lost.py::test_a_stop_whose_admission_raises_still_stops_and_is_reported
+FAILED tests/test_stop_never_lost.py::test_a_stop_whose_inbox_put_raises_still_stops_and_is_reported
+FAILED tests/test_stop_never_lost.py::test_a_stop_whose_thread_cannot_start_still_stops
+FAILED tests/test_stop_never_lost.py::test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_back
+FAILED tests/test_stop_never_lost.py::test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_returns
+FAILED tests/test_stop_never_lost.py::test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_token
+FAILED tests/test_stop_scenarios.py::test_a_drive_is_refused_while_a_stop_is_still_pending
+FAILED tests/test_stopnote.py::test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply
+FAILED tests/test_stopnote.py::test_waiting_stop_does_not_borrow_the_running_stops_board_result
+FAILED tests/test_stopnote_busy.py::test_busy_runner_stop_timeout_leaves_background_hold_protected
+FAILED tests/test_stopnote_busy.py::test_busy_runner_preserves_board_refusal_and_pending_hold
+13 failed, 160 passed, 1 deselected in 92.57s (0:01:32)

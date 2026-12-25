@@ -1,0 +1,229 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...................F.................................................... [ 41%]
+..........F...........F..............................F...............F.. [ 83%]
+....FF..F....................                                            [100%]
+=================================== FAILURES ===================================
+_ test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4f9253ff70>
+
+    def test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance(monkeypatch):
+        """Round 9 (nit 5), rewritten for round 10: a Stop's admission takes the admission lock alone, so a Stop that comes while the Balance's
+        install holds the runner's lock is admitted at once (its epoch written then), without waiting for the install. The Stop's run then holds
+        the Balance it found installed and sends the daemon its FreezeTrim: the freeze is the daemon's (#1678), acknowledged by that send and
+        mirrored into the host's freeze cell, and the Balance left held forwards no pose target to thaw it."""
+        from host.session.host import FreezeCell, Hold
+    
+        live, _ = make_live(monkeypatch, lambda live_: None)
+        balance_fakes(monkeypatch, live)
+        sent: list[str] = []
+        live.session.host.freeze = FreezeCell()  # the mirror the runner writes the daemon's bit into (freeze_trim's ack)
+        live.session.runner.host = live.session.host
+        live.session.runner.machine.client = SimpleNamespace(
+            connected=True, rpc=lambda cmd, timeout_s=None: sent.append(cmd) or "trim frozen"
+        )
+        stops: list[threading.Thread] = []
+    
+        def trial_while_a_stop_comes(page, p, rec, sig, epoch=None):
+            th = threading.Thread(target=live.command, args=(STOP, 2), daemon=True)  # the Stop: admitted on its own thread
+            stops.append(th)
+            th.start()
+            th.join(0.5)
+            assert not th.is_alive(), "a Stop's admission waited for the install's runner lock"
+            assert live.stops.epoch == 1, "the Stop was not admitted during the install"
+    
+        monkeypatch.setattr(live, "start_trial", trial_while_a_stop_comes)
+>       realmodes.start(live, 1, {"type": "mode", "mode": "balance", "secs": 1.0})
+
+tests/test_real_stop_epoch.py:247: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/realmodes.py:175: in start
+    _start(live, page, p, rec, snap, ctx, hold, watch)
+host/served/realmodes.py:236: in _start
+    live.start_trial(page, p, rec, epoch)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+page = 1
+p = Request(mode='balance', secs=1.0, scale=0.25, record=None, base='home', at=None, ctl='', test=None, asked=None)
+rec = None, sig = 0, epoch = None
+
+    def trial_while_a_stop_comes(page, p, rec, sig, epoch=None):
+        th = threading.Thread(target=live.command, args=(STOP, 2), daemon=True)  # the Stop: admitted on its own thread
+        stops.append(th)
+        th.start()
+        th.join(0.5)
+        assert not th.is_alive(), "a Stop's admission waited for the install's runner lock"
+>       assert live.stops.epoch == 1, "the Stop was not admitted during the install"
+E       AssertionError: the Stop was not admitted during the install
+E       assert 0 == 1
+E        +  where 0 = <host.served.stopadmission.StopAdmission object at 0x7f4f95a2d010>.epoch
+E        +    where <host.served.stopadmission.StopAdmission object at 0x7f4f95a2d010> = <tests.livestub.LiveDouble object at 0x7f4f95d11a90>.stops
+
+tests/test_real_stop_epoch.py:244: AssertionError
+_ test_a_stop_admitted_during_the_write_is_linearized_after_it_and_the_write_completes _
+
+    def test_a_stop_admitted_during_the_write_is_linearized_after_it_and_the_write_completes():
+        """Round 18 (no rollback): a Stop admitted during a write does not undo it. The write completes in full; the Stop is counted, and a write that
+        checked the epoch before the Stop is the last one before the Stop's hold."""
+        store: dict = {"v": "old"}
+        stops = stops_for(SimpleNamespace(vision=None, session=None))
+        epoch = stops.epoch
+    
+        def write():
+            store["v"] = "new"
+            stops.admit(1, "stop", True, STOPS["power stop"], frozenset())  # a Stop admitted while the value is written
+            return "new"
+    
+        assert stops.commit(epoch, _LOCK, write) == "new"
+        assert store["v"] == "new", "the completed write was undone"
+>       assert stops.epoch == epoch + 1, "the Stop was not admitted"
+E       AssertionError: the Stop was not admitted
+E       assert 0 == (0 + 1)
+E        +  where 0 = <host.served.stopadmission.StopAdmission object at 0x7f4f9567da90>.epoch
+
+tests/test_stop_admission_commit.py:70: AssertionError
+________ test_a_stop_whose_admission_raises_still_stops_and_is_reported ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4f86bb2660>
+
+    def test_a_stop_whose_admission_raises_still_stops_and_is_reported(monkeypatch):
+        live, frames, sent = _served(monkeypatch)
+        _admission_raises(live)
+        assert live.command(STOP, page=1) is True
+        _settle(live)
+        _assert_never_lost(live, frames, sent)
+>       assert live.stops.epoch == 1, "the admission did not bump the Stop count"
+E       AssertionError: the admission did not bump the Stop count
+E       assert 0 == 1
+E        +  where 0 = <host.served.stopadmission.StopAdmission object at 0x7f4f95647bb0>.epoch
+E        +    where <host.served.stopadmission.StopAdmission object at 0x7f4f95647bb0> = <tests.livestub.LiveDouble object at 0x7f4f83c9cd70>.stops
+
+tests/test_stop_never_lost.py:74: AssertionError
+_____________ test_a_drive_admitted_before_a_stop_is_voided_by_it ______________
+
+    def test_a_drive_admitted_before_a_stop_is_voided_by_it():
+        live = _live()
+        assert live.stops.admit("drive", "move", False, {"type": "move"}, DRIVE) is None
+        epoch = live.stops.admitted_epoch(0)  # the command's epoch (the drive's)
+        _stop(live)
+>       with pytest.raises(ValueError, match="Stop came"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_stop_scenarios.py:35: Failed
+_ test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_lock_is_held _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4f97233620>
+
+    def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_lock_is_held(monkeypatch):
+        """Round 10 BLOCK (rewrite of round 9 nit 5, which took the runner's lock in admit): a Stop's epoch bump and token are written under the admission lock (`_stops`) alone, so a Stop is admitted at once while an install or a zero holds the runner's lock."""
+    
+        from host.served import reallive
+        from host.served.realstops import StopQueue
+        from host.contract import verbs
+        from tests.livestub import real_live
+    
+        runner_lock = threading.Lock()
+        host = SimpleNamespace(trim_frozen=False)
+        session = session_stub(host=host)
+        session.runner.lock = runner_lock  # the lock the test holds
+        live = real_live(session, lambda msg: None)
+        live.policy = verbs.policy_for("real")
+        live.vision = None
+        live.stops.queue = StopQueue(
+            run=lambda msg: None, answer=lambda p, m, why: None, start=lambda fn: None
+        )  # (the Stop's call is not the test's)
+        monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
+        runner_lock.acquire()  # a drive's install (or a zero) holds the runner's lock
+        try:
+            t = threading.Thread(target=live.command, args=({"type": "power", "action": "stop"}, 1), daemon=True)
+            t.start()
+            t.join(30)  # the runner's lock stays held until finally: a Stop that waited for it would still be alive here
+            assert not t.is_alive(), "the Stop's admission waited for the runner's lock"
+>           assert live.stops.epoch == 1, "the Stop was not admitted while the runner's lock was held"
+E           AssertionError: the Stop was not admitted while the runner's lock was held
+E           assert 0 == 1
+E            +  where 0 = <host.served.stopadmission.StopAdmission object at 0x7f4f83cc3890>.epoch
+E            +    where <host.served.stopadmission.StopAdmission object at 0x7f4f83cc3890> = <host.served.reallive.RealLive object at 0x7f4f9564fd90>.stops
+
+tests/test_stop_trim_freeze_writes.py:49: AssertionError
+_ test_a_stop_admitted_during_the_round_discards_the_zero_and_leaves_consistent_state _
+
+cal_file = PosixPath('/tmp/pytest-of-root/pytest-106/test_a_stop_admitted_during_th0/calibration.json')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4f95551e10>
+
+    def test_a_stop_admitted_during_the_round_discards_the_zero_and_leaves_consistent_state(cal_file, monkeypatch):
+        """#230: a Stop admitted after ORIGIN, before the publish, is in the staged phase: the zero is discarded (the file, the session and host.cal
+        go back, the journal is closed, the G474's ORIGIN is undone); no stray hold is set; the Stop stands."""
+        session, live = _session(cal_file)
+        _reads(session, [0.0] * 6, monkeypatch)
+        before = CalStore(cal_file).read()
+        m = session.machine
+        fired: list = []
+    
+        def stop_once():  # (the revert's own ORIGIN calls on_origin too: the Stop is admitted once)
+            if not fired:
+                fired.append(True)
+                live.stops.admit(1, "stop", True, STOP, frozenset())
+    
+        m.on_origin = stop_once  # a Stop admitted after the check, before the publish
+        stops = live.stops
+>       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_stop_zero_consistency.py:92: Failed
+________ test_a_zero_admitted_before_a_stop_is_refused_before_it_moves _________
+
+cal_file = PosixPath('/tmp/pytest-of-root/pytest-106/test_a_zero_admitted_before_a_0/calibration.json')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4f97230bb0>
+
+    def test_a_zero_admitted_before_a_stop_is_refused_before_it_moves(cal_file, monkeypatch):
+        """The Stop count is checked before the round's first move: a zero admitted before a Stop moves nothing, and the file is as it was."""
+        session, live = _session(cal_file)
+        _reads(session, [0.0] * 6, monkeypatch)
+        before = CalStore(cal_file).rev()
+        epoch = live.stops.epoch
+        live.stops.admit(1, "stop", True, STOP, frozenset())
+>       with pytest.raises(ValueError, match="Stop came"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_stop_zero_consistency.py:120: Failed
+__ test_repro_207_a_stop_voiding_a_committed_zero_restores_host_cal_and_zeros __
+
+cal_file = PosixPath('/tmp/pytest-of-root/pytest-106/test_repro_207_a_stop_voiding_0/calibration.json')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4f97441710>
+
+    def test_repro_207_a_stop_voiding_a_committed_zero_restores_host_cal_and_zeros(cal_file, monkeypatch):
+        """#207 (reproduction): the Stop is admitted after the file took the zero, before its publish. The voided commit must leave the running
+        zero (host.cal), the machine's zeros_unverified and the file's zeros marker as they were before it."""
+        session, live = _session(cal_file)
+        _reads(session, [0.0] * 6, monkeypatch)
+        pre_zeros = CalStore(cal_file).read().get("zeros")
+        real_commit = CalStore.commit
+    
+        def commit_then_stop(self, op_id, *a, **k):
+            doc = real_commit(self, op_id, *a, **k)
+            live.stops.admit(
+                1, "stop", True, STOP, frozenset()
+            )  # the Stop lands between the file's write and the publish's check
+            return doc
+    
+        monkeypatch.setattr(CalStore, "commit", commit_then_stop)
+        epoch = live.stops.epoch
+>       with pytest.raises(ValueError, match="Stop came"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_stop_zero_consistency.py:202: Failed
+=========================== short test summary info ============================
+FAILED tests/test_real_stop_epoch.py::test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance
+FAILED tests/test_stop_admission_commit.py::test_a_stop_admitted_during_the_write_is_linearized_after_it_and_the_write_completes
+FAILED tests/test_stop_never_lost.py::test_a_stop_whose_admission_raises_still_stops_and_is_reported
+FAILED tests/test_stop_scenarios.py::test_a_drive_admitted_before_a_stop_is_voided_by_it
+FAILED tests/test_stop_trim_freeze_writes.py::test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_lock_is_held
+FAILED tests/test_stop_zero_consistency.py::test_a_stop_admitted_during_the_round_discards_the_zero_and_leaves_consistent_state
+FAILED tests/test_stop_zero_consistency.py::test_a_zero_admitted_before_a_stop_is_refused_before_it_moves
+FAILED tests/test_stop_zero_consistency.py::test_repro_207_a_stop_voiding_a_committed_zero_restores_host_cal_and_zeros
+8 failed, 165 passed, 1 deselected in 103.64s (0:01:43)
