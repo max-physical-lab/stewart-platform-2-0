@@ -236,12 +236,15 @@ def _hermite(
 ) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     """(r, ṙ, r̈) of the cubic through (r0, v0) and (r1, v1) at u of the way from the first to the second (GRID_S apart); 0 outside [0, duration]."""
     u2, u3 = u * u, u * u * u
-    c = lambda a, b, c, d: (
-        a[..., None] * r0 + b[..., None] * (GRID_S * v0) + c[..., None] * r1 + d[..., None] * (GRID_S * v1)
-    )
-    r = c(2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, -2 * u3 + 3 * u2, u3 - u2)
-    v = c(6 * u2 - 6 * u, 3 * u2 - 4 * u + 1, -6 * u2 + 6 * u, 3 * u2 - 2 * u) / GRID_S
-    a = c(12 * u - 6, 6 * u - 4, -12 * u + 6, 6 * u - 2) / GRID_S**2
+
+    def mix(
+        a: NDArray[np.float64], b: NDArray[np.float64], c: NDArray[np.float64], d: NDArray[np.float64]
+    ) -> NDArray[np.float64]:
+        return a[..., None] * r0 + b[..., None] * (GRID_S * v0) + c[..., None] * r1 + d[..., None] * (GRID_S * v1)
+
+    r = mix(2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, -2 * u3 + 3 * u2, u3 - u2)
+    v = mix(6 * u2 - 6 * u, 3 * u2 - 4 * u + 1, -6 * u2 + 6 * u, 3 * u2 - 2 * u) / GRID_S
+    a = mix(12 * u - 6, 6 * u - 4, -12 * u + 6, 6 * u - 2) / GRID_S**2
     m = ((tau >= 0) & (tau <= duration))[..., None]
     return np.where(m, r, 0.0), np.where(m, v, 0.0), np.where(m, a, 0.0)
 
@@ -256,14 +259,17 @@ def _one(
     i = min(int(tau / GRID_S), len(r) - 2)
     u = (tau - i * GRID_S) / GRID_S
     u2, u3 = u * u, u * u * u
-    c = lambda a, b, c, d, j: a * r[i][j] + b * GRID_S * v[i][j] + c * r[i + 1][j] + d * GRID_S * v[i + 1][j]
+
+    def mix(a: float, b: float, c: float, d: float, j: int) -> float:
+        return a * r[i][j] + b * GRID_S * v[i][j] + c * r[i + 1][j] + d * GRID_S * v[i + 1][j]
+
     cs = (
         (2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, -2 * u3 + 3 * u2, u3 - u2),
         (6 * u2 - 6 * u, 3 * u2 - 4 * u + 1, -6 * u2 + 6 * u, 3 * u2 - 2 * u),
         (12 * u - 6, 6 * u - 4, -12 * u + 6, 6 * u - 2),
     )
     return tuple(
-        np.array([c(*coef, j) for j in (0, 1)]) / s for coef, s in zip(cs, (1.0, GRID_S, GRID_S**2), strict=True)
+        np.array([mix(*coef, j) for j in (0, 1)]) / s for coef, s in zip(cs, (1.0, GRID_S, GRID_S**2), strict=True)
     )
 
 
