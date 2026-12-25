@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cut:plan_v: 282 s
+cut:on_way: 214 s
+cut:blind: 231 s
+cut:stops: 284 s
+cut:stop_v: 215 s
+cut:ramp: 249 s
+cut:waits: 191 s
+cut:gain: 230 s
+cut:drag: 278 s
+cut:walks: 294 s
+cut:clips: 310 s
+cut:creep: 316 s
+cut:unsure: 221 s
+cut:faint: 247 s
+cut:stops_v: 267 s
