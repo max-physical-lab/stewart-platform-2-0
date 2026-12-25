@@ -288,3 +288,81 @@ fn the_stop_a_step_in_a_region_leaves_is_the_straight_one() {
         assert_eq!(counts, (0, 0), "{steep}");
     }
 }
+
+/// `crank_limited` counts each step the check had to cut back, and `crank_work_max` the most solves any one step made: a step cut back
+/// (the gentlest-stop scenario) counts once, the same step again counts again, and a still step counts neither (#2015).
+#[test]
+fn crank_limited_counts_each_cut_step_and_work_max_counts_the_most_solves() {
+    let mut still = following();
+    still.step_with(&[0.0; LEGS], DT, &cranks(1.0));
+    assert_eq!(still.crank_limited(), 0);
+    for way in [1.0, -1.0] {
+        let mut f = following();
+        for want in [1, 2] {
+            f.x = [0.0; LEGS];
+            f.v = [0.0; LEGS];
+            f.v[ROLL] = way * 20.0;
+            f.hist = None;
+            f.plan_tgt = None;
+            f.step_with(&roll(way * 0.5), DT, &cranks(1.0));
+            assert_eq!(f.crank_limited(), want, "way {way}");
+            assert_eq!(f.crank_shortfalls(), want, "way {way}");
+        }
+        assert!(
+            f.crank_work_max() > still.crank_work_max(),
+            "cut steps {} of still {}",
+            f.crank_work_max(),
+            still.crank_work_max()
+        );
+    }
+}
+
+/// The deep step a brake takes when no verified plan is kept is verified at `A_G`: on cranks steep enough that the hardest braking step
+/// reads just over `A_G`, the step taken reads at most `A_G` — the hardest is refused, a gentler sigma taken (#2015).
+#[test]
+fn the_deep_brake_step_is_verified_at_a_g() {
+    let reading = |steep: f64, f: &PoseFilter| {
+        let map = cranks(steep);
+        let mut c = *f;
+        c.tgt = roll(0.0);
+        let (x, _) = c.brake_scaled(DT, 1.0);
+        let q = degrees(map.cranks(&x).unwrap());
+        let q0 = degrees(map.cranks(&roll(10.0)).unwrap());
+        let v0 = degrees(map.cranks(&roll(30.0)).unwrap());
+        let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - q0[i]);
+        guard_reading(&dq, DT, &v0, DT)
+            .iter()
+            .cloned()
+            .reduce(f64::max)
+            .unwrap()
+    };
+    let base = in_motion(roll(10.0), roll(30.0), &cranks(1.0));
+    let mut found = None;
+    for k in 1..=4000u32 {
+        let steep = 0.005 * f64::from(k);
+        let hardest = reading(steep, &base);
+        if hardest > A_G * 1.02 && hardest < A_G * 1.08 {
+            found = Some((steep, hardest));
+            break;
+        }
+    }
+    let (steep, hardest) = found.expect("a steepness whose hardest step reads just over A_G");
+    let map = cranks(steep);
+    let mut f = in_motion(roll(10.0), roll(30.0), &map);
+    f.plan_tgt = Some(roll(0.0));
+    let q0 = degrees(map.cranks(&roll(10.0)).unwrap());
+    let v0 = degrees(map.cranks(&roll(30.0)).unwrap());
+    let (to, _) = f.brake_with(DT, &map);
+    let q = degrees(map.cranks(&to).unwrap());
+    let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - q0[i]);
+    let taken = guard_reading(&dq, DT, &v0, DT)
+        .iter()
+        .cloned()
+        .reduce(f64::max)
+        .unwrap();
+    assert!(
+        taken <= A_G * (1.0 + 1e-9),
+        "steep {steep}: hardest {hardest} of A_G, taken {taken}"
+    );
+    assert!(taken > 0.4 * A_G, "a verified step was taken: {taken} of {hardest}");
+}

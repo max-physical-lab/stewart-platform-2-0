@@ -221,3 +221,39 @@ fn an_axis_leaving_its_target_slows_down() {
         assert!(near(way * f.v[3], shed - v), "{} deg/s", f.v[3]);
     }
 }
+
+/// The spacing a stop is planned for: the window's least spacing, or the step's own when it is shorter; with no window, the step's own (#2015).
+#[test]
+fn dt_min_is_the_least_of_the_window_and_the_step() {
+    let (least, greatest) = filter_spacing_window(800.0);
+    let f = following(Some(CONE));
+    assert_eq!(f.dt_min(least), least);
+    assert_eq!(f.dt_min(least * 0.5), least * 0.5);
+    assert_eq!(f.dt_min(greatest), least);
+    assert_eq!(PoseFilter::new().dt_min(least * 0.5), least * 0.5);
+}
+
+/// `traverse_time` for its number: the time to cover `dist` toward a target behind (a negative way, so a dropped `.abs()` answers infinity or
+/// nothing), at the allowance along the way, counting a speed already along it; or `1 / omega` where that is longer (#2015).
+#[test]
+fn traverse_time_is_the_covering_time_at_the_allowance_along_the_way() {
+    let scale = [1.0; LEGS];
+    for (v, v_along) in [(-30.0, 30.0), (0.0, 0.0), (30.0, -30.0)] {
+        let mut f = following(Some(CONE));
+        f.v[3] = v;
+        let mut tgt = [0.0; LEGS];
+        tgt[3] = -40.0;
+        let mut dir = [0.0; LEGS];
+        dir[3] = -1.0;
+        let active: [bool; LEGS] = std::array::from_fn(|i| {
+            f.v[i].abs() > ACTIVE_EPS || (tgt[i] - f.x[i]).abs() > ACTIVE_EPS
+        });
+        let lim = f.allowed(&tgt, &active, f.dt_min(DT));
+        let a = lim[3] * scale[3] / dir[3].abs();
+        assert!(a > 0.0, "the allowance along the way: {a}");
+        let v0 = v_along.max(0.0);
+        let want = ((-v0 + (v0 * v0 + 2.0 * a * 40.0).sqrt()) / a).max(1.0 / f.omega);
+        let got = f.traverse_time(&tgt, DT, &scale, 40.0, &dir, v_along);
+        assert!(near(got, want), "v {v}: {got} of {want}");
+    }
+}
