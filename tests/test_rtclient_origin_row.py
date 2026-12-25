@@ -13,8 +13,9 @@ import numpy as np
 import pytest
 
 from core.rig import rig_of
-from host.base.linkvocab import LinkError
+from host.base.linkvocab import LinkError, Unanswered
 from host.cal.calstore import origin_of
+from host.rtclient.conn import RtRpcRefused
 from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.rtclient.machine import RtMachine
@@ -72,6 +73,67 @@ def test_a_refused_origin_is_logged_as_refused_and_moves_no_zero():
         _origin_row(machine)
         assert _replies(machine) == [("origin", False, "origin: not while on")]
         assert machine.calib.turns == IDENTITY.turns
+
+
+class _StubClient:
+    """A daemon client whose every RPC is refused with `text`, as sp2-daemon refuses in words."""
+
+    connected = True
+
+    def __init__(self, text: str) -> None:
+        self._text = text
+
+    def rpc(self, cmd, params=None, timeout_s=2.0):
+        raise RtRpcRefused(self._text)
+
+
+class _StubMachine(RtMachine):
+    """An RtMachine never opened, its daemon client the stub above: `origin`/`_call_rpc` run, nothing is sent."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__("stub", IDENTITY, named(sp2_daemon_binary()), rate_hz=400.0, link_timeout=0.3)
+        self._stub = _StubClient(text)
+
+    def _require_client(self):
+        return self._stub
+
+
+@pytest.mark.parametrize(
+    "text,exc",
+    [
+        ("reply timeout", Unanswered),
+        ("link lost: port closed", LinkError),
+        ("refused: link offline", LinkError),
+    ],
+)
+def test_a_lost_origin_answer_is_unknown_not_the_boards_refusal(text, exc):
+    """#2080: sp2-daemon's no-answer reports reach `origin` as LinkError (Unanswered for its reply timeout), never as the board's
+    refusal: no `reply ok=False` row says the zero did not move, and the calibration is unpublished."""
+    m = _StubMachine(text)
+    with pytest.raises(exc):
+        m.origin({0: 1}, origin=ASKED)
+    assert m.log.events("reply") == []
+    assert m.calib.turns == IDENTITY.turns
+
+
+def test_the_boards_own_refusal_keeps_its_type_and_row():
+    m = _StubMachine("origin: not while on")
+    with pytest.raises(ValueError, match="not while on"):
+        m.origin({0: 1}, origin=ASKED)
+    assert _replies(m) == [("origin", False, "origin: not while on")]
+    assert m.calib.turns == IDENTITY.turns
+
+
+@pytest.mark.parametrize("text,exc", [("reply timeout", LinkError), ("origin: not while on", ValueError)])
+def test_the_kv_callers_see_the_same_two_outcomes(text, exc):
+    """`fan`/`light`/`motor_power` read `_call_rpc` too: a lost answer is a LinkError (and caches no supply), the board's refusal
+    stays a ValueError."""
+    m = _StubMachine(text)
+    with pytest.raises(exc):
+        m.fan(wire.FAN_QUERY)
+    with pytest.raises(exc):
+        m.motor_power(wire.MPWR_ON)
+    assert m.motor_supply() is None
 
 
 def test_an_origin_with_no_daemon_has_no_row():
