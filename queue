@@ -569,3 +569,11 @@ ck-final-dmn2 cmd clock ckfdmn2 sh tools/rust-test.sh -p sp2-daemon golden
 rc-f-lint2 cmd records rc-f-lint2 npm run lint
 rc-f-jobs2 cmd records rc-f-jobs2 sh tools/test-one.sh tests/test_move_jobs.py tests/test_power_verb.py tests/test_release_patience.py tests/test_client_digest.py tests/test_recalibrate.py
 ss8x1 cmd ss-mut ss-spot sh mutx/run.sh mutx/kept10 B01 B03 B08 S19
+ss8l1 cmd sharp-stop ss-lint2 npm run lint
+ss8t1 cmd sharp-stop ss-rule4 sh tools/test-one.sh tests/test_stop_rule.py
+ss8t2 cmd sharp-stop ss-epoch2 sh tools/test-one.sh tests/test_real_stop_epoch.py
+ss8t3 cmd sharp-stop ss-modes2 sh tools/test-one.sh tests/test_real_stop_modes.py
+ss8t4 cmd sharp-stop ss-admcom2 sh tools/test-one.sh tests/test_stop_admission_commit.py
+ss8t5 cmd sharp-stop ss-zerocon2 sh tools/test-one.sh tests/test_stop_zero_consistency.py
+ss8t6 cmd sharp-stop ss-drive2 sh tools/test-one.sh tests/test_real_drive_guard.py
+ss8t7 cmd sharp-stop ss-turn2 sh tools/test-one.sh tests/test_turn_apply.py
