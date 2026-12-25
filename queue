@@ -463,3 +463,4 @@ ss4d6 cmd ss-mut ss-dbg6 sh mutx/dbg.sh
 t7f3-lint cmd tests7 t7f3-lint npm run lint
 t7f3-keeper cmd tests7 t7f3-keeper sh tools/test-one.sh tests/test_keeper_winddown.py
 t7f3-hold_hub cmd tests7 t7f3-hold_hub sh tools/test-one.sh tests/test_hold_hub.py
+ss4d7 cmd ss-mut ss-dbg7 sh mutx/dbg.sh
