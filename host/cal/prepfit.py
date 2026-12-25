@@ -61,6 +61,8 @@ def stills(run, stamp, arrive, f, w, ik, trim) -> dict:
         if m.sum() < 10:
             continue
         q = np.array([np.mean(v[(u > ta) & (u < tb)]) for u, v in (run.reads(i) for i in range(6))]) + trim
+        if not np.isfinite(q).all():
+            continue
         guess = sp[int(np.searchsorted(run.tick_t, (lo + tb) / 2))]
         R.append(D.rotations(np.asarray(ik.forward(q, guess), float)[None])[0])
         F.append(f[m].mean(0))
@@ -104,14 +106,21 @@ def _turns(got: dict, A: np.ndarray, kg: np.ndarray, ik, home: np.ndarray) -> di
         for i in range(6):
             q = Q[n + 1].copy()
             q[i] += 1e-3
-            J[:, i] = Rotation.from_matrix(R[n + 1].T @ D.rotations(np.asarray(ik.forward(q, g), float)[None])[0]).as_rotvec() / 1e-3
+            J[:, i] = (
+                Rotation.from_matrix(R[n + 1].T @ D.rotations(np.asarray(ik.forward(q, g), float)[None])[0]).as_rotvec()
+                / 1e-3
+            )
         X.append(J * (Q[n + 1] - Q[n]))
     sol, *_ = np.linalg.lstsq(np.concatenate(X), np.concatenate(Y), rcond=None)
     err = np.array(err)
     worst = int(np.argmax(np.linalg.norm(err, axis=1)))
     dq = Q[worst + 1] - Q[worst]
-    J = np.divide(X[worst], dq, out=np.zeros_like(X[worst]), where=dq != 0)  # (per rad of crank; a leg that did not turn explains nothing)
-    slip = np.divide(J.T @ Y[worst], np.einsum("ij,ij->j", J, J), out=np.zeros(6), where=np.einsum("ij,ij->j", J, J) > 0)
+    J = np.divide(
+        X[worst], dq, out=np.zeros_like(X[worst]), where=dq != 0
+    )  # (per rad of crank; a leg that did not turn explains nothing)
+    slip = np.divide(
+        J.T @ Y[worst], np.einsum("ij,ij->j", J, J), out=np.zeros(6), where=np.einsum("ij,ij->j", J, J) > 0
+    )
     return {"err_deg": err, "gains": 1.0 + sol, "slip_rad": slip}
 
 
