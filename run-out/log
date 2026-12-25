@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+--- A-kept10-noN
+rc=4
+
+no tests ran in 0.00s
+ERROR: file or directory not found: tests/test_stop_gaps_round7.py
+
+--- F-kept10-N2-noaddopts
+rc=5
+bringing up nodes...
+bringing up nodes...
+
+
+no tests ran in 0.56s
+--- G-two-files-N2
+rc=0
+bringing up nodes...
+bringing up nodes...
+
+.....................................................................    [100%]
+69 passed in 15.15s
