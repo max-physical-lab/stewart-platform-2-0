@@ -1,0 +1,865 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-37e14c",
+ "commit": "f885fd225b27c84fce01f05a66f9db9f3c3dbe95",
+ "ended": 1798234260,
+ "parts": [
+  {
+   "all": "745986b12f48fd14",
+   "file": "tests/test_ballplay.py",
+   "part": true,
+   "peak": 560,
+   "rc": 0,
+   "red": [],
+   "s": 20.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ballplay.py::test_a_ball_lost_on_its_run_up_is_not_thrown_when_it_is_found_again": [
+     0.14
+    ],
+    "tests/test_ballplay.py::test_a_ball_that_does_not_rest_where_a_push_starts_is_not_pushed": [
+     0.12
+    ],
+    "tests/test_ballplay.py::test_a_ball_that_never_comes_home_starts_nothing": [
+     0.02
+    ],
+    "tests/test_ballplay.py::test_a_path_begins_when_the_ball_has_rested_at_home_and_the_ball_follows_it_home_again": [
+     0.93
+    ],
+    "tests/test_ballplay.py::test_a_program_the_law_may_not_run_is_refused_with_the_numbers": [
+     0.01
+    ],
+    "tests/test_ballplay.py::test_a_push_called_off_before_the_law_begins_it_is_not_made[another target]": [
+     0.08
+    ],
+    "tests/test_ballplay.py::test_a_push_called_off_before_the_law_begins_it_is_not_made[the ball lost]": [
+     0.07
+    ],
+    "tests/test_ballplay.py::test_a_push_off_the_path_is_told_as_the_ball_leaves_it_and_the_law_brings_it_back": [
+     1.25
+    ],
+    "tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H1-40 ms late]": [
+     0.17
+    ],
+    "tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H1-prompt]": [
+     0.17
+    ],
+    "tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H3-40 ms late]": [
+     0.16
+    ],
+    "tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H3-prompt]": [
+     0.15
+    ],
+    "tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H6-40 ms late]": [
+     0.16
+    ],
+    "tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H6-prompt]": [
+     0.16
+    ],
+    "tests/test_ballplay.py::test_a_target_told_after_a_push_is_gone_to_from_the_ball_not_from_the_push": [
+     0.16
+    ],
+    "tests/test_ballplay.py::test_the_end_on_a_run_up_stops_the_ball": [
+     0.19
+    ],
+    "tests/test_ballplay.py::test_the_orders_come_at_their_times_once_the_ball_has_rested_at_home": [
+     0.33
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-a target]": [
+     0.48
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-not]": [
+     0.48
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-the ball lost]": [
+     0.5
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-the ball on the far side]": [
+     0.48
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-the end]": [
+     0.48
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-a target]": [
+     0.57
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-not]": [
+     0.58
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-the ball lost]": [
+     0.6
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-the ball on the far side]": [
+     0.57
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-the end]": [
+     0.58
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-a target]": [
+     0.32
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-not]": [
+     0.36
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-the ball lost]": [
+     0.38
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-the ball on the far side]": [
+     0.36
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-the end]": [
+     0.32
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-a target]": [
+     0.55
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-not]": [
+     0.56
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-the ball lost]": [
+     0.57
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-the ball on the far side]": [
+     0.55
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-the end]": [
+     0.55
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-a target]": [
+     0.38
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-not]": [
+     0.39
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-the ball lost]": [
+     0.4
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-the ball on the far side]": [
+     0.39
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-the end]": [
+     0.39
+    ]
+   }
+  },
+  {
+   "all": "b355d4335fa9e69f",
+   "file": "tests/test_zerocheck.py",
+   "part": true,
+   "peak": 619,
+   "rc": 0,
+   "red": [],
+   "s": 26.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zerocheck.py::test_1559_a_whole_turn_doubt_at_the_rest_pose_is_lifted_by_a_camera_still_with_no_board": [
+     2.38
+    ],
+    "tests/test_zerocheck.py::test_a_camera_still_3_46_off_at_home_is_written_and_trusted": [
+     2.03
+    ],
+    "tests/test_zerocheck.py::test_a_camera_still_clears_a_tilt_doubt_without_an_imu_read": [
+     2.02
+    ],
+    "tests/test_zerocheck.py::test_a_camera_twenty_degrees_off_the_encoder_relabels_the_leg_and_trusts_it": [
+     2.04
+    ],
+    "tests/test_zerocheck.py::test_a_gap_the_camera_can_make_by_itself_is_no_turn_and_a_larger_one_is_the_nearest_turn": [
+     0.0
+    ],
+    "tests/test_zerocheck.py::test_a_near_home_check_after_a_turns_only_check_completes_the_trust": [
+     2.35
+    ],
+    "tests/test_zerocheck.py::test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten": [
+     2.05
+    ],
+    "tests/test_zerocheck.py::test_a_slip_refusal_is_not_cleared_by_a_check_with_no_still": [
+     1.69
+    ],
+    "tests/test_zerocheck.py::test_a_still_with_no_plate_pose_gets_its_plate_from_the_cranks_the_camera_implies": [
+     0.0
+    ],
+    "tests/test_zerocheck.py::test_a_write_that_leaves_the_reads_keeps_their_verdict": [
+     2.38
+    ],
+    "tests/test_zerocheck.py::test_gate_names_camd_when_it_is_not_running": [
+     1.8
+    ],
+    "tests/test_zerocheck.py::test_no_plate_pose_at_the_park_cranks_writes_turns_only": [
+     1.99
+    ],
+    "tests/test_zerocheck.py::test_rezero_leaves_the_zeros_doubted_in_file_and_machine": [
+     1.78
+    ],
+    "tests/test_zerocheck.py::test_the_bound_near_home_is_half_a_turn_and_elsewhere_clears_the_cameras_own_error": [
+     0.0
+    ],
+    "tests/test_zerocheck.py::test_the_camera_write_moves_the_sessions_rev_with_the_files": [
+     2.03
+    ],
+    "tests/test_zerocheck.py::test_the_flags_of_a_doubted_and_a_trusted_zero": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "58d866a61b585189",
+   "file": "tests/test_zeros_frame_log.py",
+   "peak": 913,
+   "rc": 0,
+   "red": [],
+   "s": 28.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zeros_frame_log.py::test_frame_host_carries_the_zeros_state": [
+     18.96
+    ],
+    "tests/test_zeros_frame_log.py::test_the_link_logs_the_origin_with_its_source_who_and_client": [
+     6.61
+    ]
+   }
+  },
+  {
+   "all": "1b38b7de45cd0d05",
+   "file": "tests/test_real_fatal_exit.py",
+   "peak": 1292,
+   "rc": 0,
+   "red": [],
+   "s": 10.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_fatal_exit.py::test_a_fatal_session_tells_the_pages_and_exits_75": [
+     8.67
+    ]
+   }
+  },
+  {
+   "all": "9839d75a2b25177e",
+   "file": "tests/test_rtcore_contract.py",
+   "peak": 309,
+   "rc": 0,
+   "red": [],
+   "s": 11.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtcore_contract.py::test_a_cached_daemon_for_the_key_is_used_and_not_marked": [
+     0.1
+    ],
+    "tests/test_rtcore_contract.py::test_a_cached_daemon_with_no_stamp_is_stale_and_still_runs": [
+     0.38
+    ],
+    "tests/test_rtcore_contract.py::test_a_change_to_any_one_input_file_outside_rtcore_changes_the_key[firmware/g474/core/fw_cfg.h]": [
+     0.16
+    ],
+    "tests/test_rtcore_contract.py::test_a_change_to_any_one_input_file_outside_rtcore_changes_the_key[rust-toolchain.toml]": [
+     0.16
+    ],
+    "tests/test_rtcore_contract.py::test_a_failed_lookup_is_asked_again_and_not_kept": [
+     0.18
+    ],
+    "tests/test_rtcore_contract.py::test_a_local_build_stamped_for_another_key_is_stale_with_the_fix_and_is_not_refused": [
+     0.58
+    ],
+    "tests/test_rtcore_contract.py::test_a_local_build_stamped_with_head_is_current": [
+     0.51
+    ],
+    "tests/test_rtcore_contract.py::test_a_local_build_the_cache_lacks_names_the_miss": [
+     0.46
+    ],
+    "tests/test_rtcore_contract.py::test_a_local_build_with_no_stamp_is_stale_and_its_key_is_unknown": [
+     0.26
+    ],
+    "tests/test_rtcore_contract.py::test_a_lookup_that_runs_and_fails_names_its_cause": [
+     0.01
+    ],
+    "tests/test_rtcore_contract.py::test_a_missing_daemon_has_no_digest_and_a_checkout_outside_git_has_no_sha": [
+     0.0
+    ],
+    "tests/test_rtcore_contract.py::test_a_real_start_asks_the_daemon_afresh_while_the_status_keeps_the_hubs_start_record": [
+     0.28
+    ],
+    "tests/test_rtcore_contract.py::test_a_refusal_names_a_failed_lookup": [
+     0.0
+    ],
+    "tests/test_rtcore_contract.py::test_a_refusal_with_no_local_build_names_the_cache_miss": [
+     0.23
+    ],
+    "tests/test_rtcore_contract.py::test_a_session_launch_in_a_test_run_builds_a_missing_daemon": [
+     0.72
+    ],
+    "tests/test_rtcore_contract.py::test_a_session_launch_in_a_test_run_takes_a_current_daemon_as_resolved": [
+     0.44
+    ],
+    "tests/test_rtcore_contract.py::test_a_stamp_names_its_bytes_so_a_binary_replaced_after_its_build_has_no_key": [
+     0.27
+    ],
+    "tests/test_rtcore_contract.py::test_an_absent_hubs_status_reads_the_record_resolved_at_start_and_spawns_nothing": [
+     0.32
+    ],
+    "tests/test_rtcore_contract.py::test_an_env_daemon_named_for_head_with_no_stamp_is_stale_by_rule_one": [
+     0.24
+    ],
+    "tests/test_rtcore_contract.py::test_an_env_daemon_stamped_for_another_key_is_stale_and_names_both_keys": [
+     0.24
+    ],
+    "tests/test_rtcore_contract.py::test_an_env_daemon_stamped_with_head_is_current_whatever_its_name": [
+     0.2
+    ],
+    "tests/test_rtcore_contract.py::test_an_env_daemon_with_no_head_key_is_stale_and_names_why": [
+     0.0
+    ],
+    "tests/test_rtcore_contract.py::test_an_uncommitted_change_to_an_input_file_is_refused_like_one_in_rtcore": [
+     0.14
+    ],
+    "tests/test_rtcore_contract.py::test_cached_daemon_for_this_key_is_found_where_env_sh_finds_it": [
+     0.17
+    ],
+    "tests/test_rtcore_contract.py::test_daemon_bin_falls_back_to_the_local_build_and_names_the_cache_miss": [
+     0.53
+    ],
+    "tests/test_rtcore_contract.py::test_daemon_bin_falls_through_when_the_lookup_has_no_script": [
+     0.01
+    ],
+    "tests/test_rtcore_contract.py::test_each_hub_carries_the_runner_it_reports": [
+     0.0
+    ],
+    "tests/test_rtcore_contract.py::test_every_input_file_is_in_lints_rust_stage_and_in_the_workflow_paths_and_the_build_script_reads_only_listed_files": [
+     0.04
+    ],
+    "tests/test_rtcore_contract.py::test_explicit_daemon_bin_wins_over_the_cache": [
+     0.11
+    ],
+    "tests/test_rtcore_contract.py::test_no_cached_daemon_leaves_no_daemon_for_the_refusal": [
+     0.04
+    ],
+    "tests/test_rtcore_contract.py::test_runner_names_the_cached_daemon_key": [
+     0.06
+    ],
+    "tests/test_rtcore_contract.py::test_runner_says_missing_when_the_named_daemon_is_not_there": [
+     0.04
+    ],
+    "tests/test_rtcore_contract.py::test_the_e2e_daemon_is_not_rebuilt_when_the_stamp_names_head": [
+     0.37
+    ],
+    "tests/test_rtcore_contract.py::test_the_e2e_daemon_is_rebuilt_when_the_stamp_names_another_key": [
+     0.79
+    ],
+    "tests/test_rtcore_contract.py::test_the_e2e_daemon_named_by_env_must_be_current_too": [
+     0.26
+    ],
+    "tests/test_rtcore_contract.py::test_the_e2e_daemon_of_a_dirty_rtcore_tree_is_refused_not_guessed": [
+     0.39
+    ],
+    "tests/test_rtcore_contract.py::test_the_launch_record_carries_the_sha_the_key_and_the_bytes_digest": [
+     0.32
+    ],
+    "tests/test_rtcore_contract.py::test_the_rtcore_workflow_runs_the_one_rust_gate_script": [
+     0.0
+    ],
+    "tests/test_rtcore_contract.py::test_the_status_reports_the_daemon_a_machine_launched_with": [
+     0.46
+    ],
+    "tests/test_rtcore_contract.py::test_the_status_reports_the_sha_and_key_a_machine_launched_for_after_head_moves": [
+     0.32
+    ]
+   }
+  },
+  {
+   "all": "e2122ef80d87cdce",
+   "file": "tests/test_realbuild_companions.py",
+   "peak": 332,
+   "rc": 0,
+   "red": [],
+   "s": 4.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realbuild_companions.py::test_a_platform_hub_doubts_its_zeros_on_three_looks_over_the_threshold_and_refuses_enable": [
+     0.18
+    ],
+    "tests/test_realbuild_companions.py::test_a_platform_hub_that_started_absent_has_its_parts_and_serves_cal_vision": [
+     0.01
+    ],
+    "tests/test_realbuild_companions.py::test_a_powerup_whose_look_outlives_the_stop_wait_says_it_did_not_stop": [
+     2.0
+    ],
+    "tests/test_realbuild_companions.py::test_an_adopted_session_runs_with_the_hubs_parts_and_a_demote_and_an_adopt_again_add_none": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "f34c0d1b3122ae38",
+   "file": "tests/test_camera_lost.py",
+   "peak": 311,
+   "rc": 0,
+   "red": [],
+   "s": 3.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camera_lost.py::test_a_broken_subscription_leaves_the_next_one_no_frame_and_no_spot": [
+     0.03
+    ],
+    "tests/test_camera_lost.py::test_a_camd_that_goes_before_a_frame_time_after_time_is_in_the_log_once_and_each_asker_is_told": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_breaks_before_its_first_frame_says_why_at_once[False]": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_breaks_before_its_first_frame_says_why_at_once[True]": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_is_gone_says_why_at_each_try[False]": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_is_gone_says_why_at_each_try[True]": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[False]": [
+     0.03
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[True]": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning": [
+     0.44
+    ],
+    "tests/test_camera_lost.py::test_a_guard_trip_is_the_reason_of_a_trial_that_lost_its_camera_in_the_same_pass": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_a_held_camera_that_breaks_during_the_ticks_read_is_whole_for_the_next_run": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_a_kept_look_lets_go_of_a_camera_that_broke_under_a_run": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one": [
+     0.26
+    ],
+    "tests/test_camera_lost.py::test_a_silent_camera_ends_its_trial_within_the_life_of_the_filters_estimate": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[False]": [
+     0.06
+    ],
+    "tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[True]": [
+     0.05
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but0-True]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but1-False]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but2-True]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but3-False]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but4-False]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but5-False]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_the_loss_stops_the_mode_with_a_second_run_waiting_for_the_camera": [
+     0.04
+    ],
+    "tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped0-late0-dropped]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped1-late1-late]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped2-late2-the camera stopped: gone]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "2b0dcfaaac704f4d",
+   "file": "tests/theme_rules.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/theme_rules.test.mjs::1 the detector sees the bug it is for, and passes the rules that are right": [
+     0
+    ],
+    "tests/theme_rules.test.mjs::2 a state rule sets its fill and its ink together; a fill ink only goes with its fill; no literal white or black": [
+     0.01
+    ],
+    "tests/theme_rules.test.mjs::3 every SAFE entry still names a rule that exists (a stale entry hides nothing, but misleads)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ffc86fc2fb6f3d8e",
+   "file": "tests/test_power_dispatch.py",
+   "peak": 226,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_power_dispatch.py::test_a_platform_enable_written_stands_as_the_hosts_own_request_for_as_long_as_a_drive_waits_on_it": [
+     0.0
+    ],
+    "tests/test_power_dispatch.py::test_platform_enable_goes_to_the_machine_only_when_the_pose_is_known": [
+     0.0
+    ],
+    "tests/test_power_dispatch.py::test_platform_reboot_needs_a_leg_and_is_refused_on_a_running_machine": [
+     0.03
+    ],
+    "tests/test_power_dispatch.py::test_platform_refuses_an_enable_before_the_machine_is_told_when_the_state_forbids_it": [
+     0.0
+    ],
+    "tests/test_power_dispatch.py::test_platform_releases_once_the_rules_pass_and_holds_after": [
+     0.0
+    ],
+    "tests/test_power_dispatch.py::test_platform_treats_a_release_with_the_drives_off_as_done_and_tells_the_machine_nothing": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "a9ee4d26511a41d6",
+   "file": "tests/test_follow_diag_record.py",
+   "part": true,
+   "peak": 1783,
+   "rc": 0,
+   "red": [],
+   "s": 109.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_follow_diag_record.py::test_every_register_read_at_a_follow_fault_is_in_the_link_log": [
+     9.01
+    ],
+    "tests/test_follow_diag_record.py::test_the_second_fault_has_its_row_too[released]": [
+     24.51
+    ]
+   }
+  },
+  {
+   "all": "b05eb37912434e24",
+   "file": "tests/test_stop_never_lost.py",
+   "peak": 235,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_never_lost.py::test_a_stop_fallback_submits_the_stop_before_it_answers_the_page": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_token": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_admission_raises_still_stops_and_is_reported": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_returns": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_inbox_put_raises_still_stops_and_is_reported": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_back": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_thread_cannot_start_still_stops": [
+     0.0
+    ],
+    "tests/test_stop_never_lost.py::test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told_stop": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "cd68aff131641da8",
+   "file": "tests/test_ball_state.py",
+   "peak": 282,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ball_state.py::test_ball_state_is_its_lookup_by_name": [
+     0.55
+    ]
+   }
+  },
+  {
+   "all": "45d0009004b0b5ae",
+   "file": "tests/control_cmd_default.test.mjs",
+   "peak": 98,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_cmd_default.test.mjs::1 a refusal with no onRefused goes to the page sink in the host's shape: nothing is sent, and the route is the card's": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::10 power.js:45: a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::11 power/recovery.js (\u00d7): a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::12 power/recovery.js (Calibrate): a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::13 the Script card's Stop, end to end: the host-less refusal lands in the card (refusals.js \u2192 scriptCard.failed)": [
+     0.01
+    ],
+    "tests/control_cmd_default.test.mjs::14 the guard reads an empty-function refusal as silent, and not an explicit sink": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::15 no cmd.run under web/control hides a refusal with an empty function": [
+     0.15
+    ],
+    "tests/control_cmd_default.test.mjs::2 with no sink and no onRefused a refused command throws: the page never drops one silently": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::3 a call's own onRefused takes the refusal instead of the page sink": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::4 lease.js:51: a machine without the row shows the refusal on its route (console)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::5 scriptcard.js:25 (Run): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::6 scriptcard.js:28 (Stop): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::7 scriptcard.js:52 (loop): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::8 main.js:92 (ranges): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::9 main.js:151 (stream): a machine without the row shows the refusal on its route (target)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "02602bc483486f49",
+   "file": "tests/control_palette_filter.test.mjs",
+   "peak": 132,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_palette_filter.test.mjs::1 typing filters the controls and resets the selection to the first hit (an input event)": [
+     0.01
+    ],
+    "tests/control_palette_filter.test.mjs::10 the rows are the controls on show, by their own words and window; a hidden one is not there, and a pick only moves to it": [
+     0.01
+    ],
+    "tests/control_palette_filter.test.mjs::11 a group is its controls, not one row of their words run together; an icon and a list go by their label": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::12 a control in a window that is off the desk is found, and picking it opens the window; what the window itself hides, or a window that waits for its mode, is not": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::13 the light goes by itself, at once at a press or a key, and there is one at a time": [
+     1.3
+    ],
+    "tests/control_palette_filter.test.mjs::14 the Enter that picks, held or not, never reaches the control it moved to; the next press does": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::15 picking a control leaves what has the page to itself (a recording playing) before it lights the control; opening and closing the palette does not": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::16 what is typed is a control's own name before its window's": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::2 the rows are out of the tab order: the input is the palette's only tab stop": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::3 a press on a row keeps the focus in the input (its mousedown is prevented), and the click still picks it": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::4 the highlighted row carries aria-current=\"true\" and no other row does; the arrows move it": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::5 Tab and Shift+Tab in the input are prevented: the palette stays open and the focus stays on the input (a modal)": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::6 while an IME composes (isComposing), the input keys are not the palette's: no preventDefault, no move, no pick": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::7 closing the palette gives the focus back to the element that had it when it opened": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::8 with no element of its own (the body had the focus), closing puts the focus back on the body": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::9 an opener that has left the page is not focused on close": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3222e1b33de31c2d",
+   "file": "tests/control_phone_tools.test.mjs",
+   "peak": 104,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_phone_tools.test.mjs::1 the tools row the fixture models is labelled as the console labels it: Drag and Disturb": [
+     0.01
+    ],
+    "tests/control_phone_tools.test.mjs::2 a tool picked from the \u22ef menu (a press on its pictogram inside the seg) shuts the menu": [
+     0
+    ],
+    "tests/control_phone_tools.test.mjs::3 a press on the tools row that is not a tool option, or outside the row, leaves the menu as it is": [
+     0
+    ],
+    "tests/control_phone_tools.test.mjs::4 a press on a button of the menu outside the tools row, or on a range in it, leaves the menu open": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "c696f90a70fd8be1",
+   "file": "tests/control_readiness_fresh.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_readiness_fresh.test.mjs::1 hello with the power off locks Balance with the host's words (the page's own gate is open)": [
+     0
+    ],
+    "tests/control_readiness_fresh.test.mjs::2 a pushed readiness after the power comes on unlocks Balance, with no reload": [
+     0
+    ],
+    "tests/control_readiness_fresh.test.mjs::3 an older document never replaces a newer one; an equal revision (a repeat) is taken": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ff0b7df14bc7839e",
+   "file": "tests/control_frameq.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_frameq.test.mjs::1 the flat joint vector is the legs' rows, in order": [
+     0
+    ],
+    "tests/control_frameq.test.mjs::2 a vector that is not a whole number per leg is an error that says so": [
+     0
+    ],
+    "tests/control_frameq.test.mjs::3 the modes are the hello's registry, in its order": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "74f51806d02023a0",
+   "file": "tests/control_target_cases.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_target_cases.test.mjs::1 a sure pose that gets no answer leaves no legs up and says so; the next input is asked": [
+     0.01
+    ],
+    "tests/control_target_cases.test.mjs::10 a revert to the host's own pose: owned by the host (hosts)": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::11 a pose the user took over from the host's question is the user's when the target goes back to it": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::2 a question replaced before it is asked is asked once the shown pose needs it": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::3 question(): no answer is never a refusal; a refusal stays one when the try from pose 0 gets none": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::4 back on the target that closed: its legs at once, nothing asked; the next in-reach input is not held": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::5 a target refused while the input is the host's own goes back, as whose that pose was": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::6 a late refusal of an overtaken input does not move the plate off the newer one": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::7 a sure drag: the legs trail by one answer, the next question walks from it (never frozen at the start)": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::8 a sure input while the mode's first question flies: its refusal goes back to home, not left on it": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::9 after a revert the same input again is not the target: its standing says so": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a1c34e4393f367f4",
+   "file": "tests/test_balance_ending_emu.py",
+   "part": true,
+   "peak": 1090,
+   "rc": 0,
+   "red": [],
+   "s": 119.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_ending_emu.py::test_a_stop_after_the_clock_does_not_finish_a_trial_its_page_had_left": [
+     42.92
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 1240,
+   "rc": 0,
+   "red": [],
+   "s": 173.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_through_the_hub_the_level_step_stores_the_level": [
+     97.04
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
