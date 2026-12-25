@@ -1,0 +1,120 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+   --> host/cal/imuid.py:185:19
+    |
+184 | TILT_GATE_DEG = 1.0  # deg: a still's tilt (IMU against encoders) past this keeps the level out (prepare motion, real machine: ≤ 0.53°)
+    - HALVES_GATE_DEG = 0.5  # deg: the two halves' levels differ past this (the same motion repeats to 0.05° sd, halves within 0.17°)
+185 + HALVES_GATE_DEG = (
+186 +     0.5  # deg: the two halves' levels differ past this (the same motion repeats to 0.05° sd, halves within 0.17°)
+187 + )
+188 |
+--------------------------------------------------------------------------------
+202 |     else:
+    -         halves = [D.fit_static(R[:split], f[:split], A, given).level, D.fit_static(R[split:], f[split:], A, given).level]
+203 +         halves = [
+204 +             D.fit_static(R[:split], f[:split], A, given).level,
+205 +             D.fit_static(R[split:], f[split:], A, given).level,
+206 +         ]
+207 |     tilt, gap = float(np.degrees(st.tilt.max())), float(np.degrees(np.abs(halves[0] - halves[1]).max()))
+    |
+
+unformatted: File would be reformatted
+   --> host/cal/prepfit.py:107:23
+    |
+106 |             q[i] += 1e-3
+    -             J[:, i] = Rotation.from_matrix(R[n + 1].T @ D.rotations(np.asarray(ik.forward(q, g), float)[None])[0]).as_rotvec() / 1e-3
+107 +             J[:, i] = (
+108 +                 Rotation.from_matrix(R[n + 1].T @ D.rotations(np.asarray(ik.forward(q, g), float)[None])[0]).as_rotvec()
+109 +                 / 1e-3
+110 +             )
+111 |         X.append(J * (Q[n + 1] - Q[n]))
+--------------------------------------------------------------------------------
+115 |     dq = Q[worst + 1] - Q[worst]
+    -     J = np.divide(X[worst], dq, out=np.zeros_like(X[worst]), where=dq != 0)  # (per rad of crank; a leg that did not turn explains nothing)
+    -     slip = np.divide(J.T @ Y[worst], np.einsum("ij,ij->j", J, J), out=np.zeros(6), where=np.einsum("ij,ij->j", J, J) > 0)
+116 +     J = np.divide(
+117 +         X[worst], dq, out=np.zeros_like(X[worst]), where=dq != 0
+118 +     )  # (per rad of crank; a leg that did not turn explains nothing)
+119 +     slip = np.divide(
+120 +         J.T @ Y[worst], np.einsum("ij,ij->j", J, J), out=np.zeros(6), where=np.einsum("ij,ij->j", J, J) > 0
+121 +     )
+122 |     return {"err_deg": err, "gains": 1.0 + sol, "slip_rad": slip}
+    |
+
+unformatted: File would be reformatted
+   --> host/served/recalibrate.py:250:29
+    |
+249 |
+    -         _script = waypoints(prepfit.POSES, [prepfit.MOVE_S] * len(prepfit.POSES), [prepfit.DWELL_S] * len(prepfit.POSES))
+250 +         _script = waypoints(
+251 +             prepfit.POSES, [prepfit.MOVE_S] * len(prepfit.POSES), [prepfit.DWELL_S] * len(prepfit.POSES)
+252 +         )
+253 |         _ts = np.arange(0.0, _script.duration + 1e-9, 0.01)
+--------------------------------------------------------------------------------
+285 |         span = (mode.t0 + mode.home.T, mode.t0 + mode.progress.duration)
+    -         self._until(
+    -             lambda: not isinstance(s.host.mode, ScriptRun), LEVEL_S, "failed", "the level motion did not end"
+    -         )
+286 +         self._until(lambda: not isinstance(s.host.mode, ScriptRun), LEVEL_S, "failed", "the level motion did not end")
+287 |         st = s.machine.status()
+--------------------------------------------------------------------------------
+308 |             return
+    -         rows = imutape.samples(
+    -             [(e["t"], e["seq"], e["text"]) for e in events if e["kind"] == "aux"], cfg or IM.RESET
+    -         )
+309 +         rows = imutape.samples([(e["t"], e["seq"], e["text"]) for e in events if e["kind"] == "aux"], cfg or IM.RESET)
+310 |         got = prepfit.stills(
+    |
+
+unformatted: File would be reformatted
+   --> host/session/modegate.py:142:31
+    |
+141 |     )
+    -     level_stale: str | None = None  # why the stored IMU level no longer stands (imuid.DEPENDS), or None: it stands, or none is stored
+142 +     level_stale: str | None = (
+143 +         None  # why the stored IMU level no longer stands (imuid.DEPENDS), or None: it stands, or none is stored
+144 +     )
+145 |     turns_proven: bool = (
+    |
+
+unformatted: File would be reformatted
+   --> tests/test_recalibrate.py:619:31
+    |
+618 |             await ws.send_str(json.dumps({"type": "power", "action": "stop"}))
+    -         f = await frame_where(ws, lambda f: fresh(f, time.perf_counter() - 1) and f["host"]["recalibrate"]["result"] is not None, 240)
+619 +         f = await frame_where(
+620 +             ws, lambda f: fresh(f, time.perf_counter() - 1) and f["host"]["recalibrate"]["result"] is not None, 240
+621 +         )
+622 |         sec = store.read().get("imu") or {}
+    |
+
+5 files would be reformatted, 1583 files already formatted
+lint: ruff-format FAILED (1 s)
+lint: baseline ok (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+complexity: new offender host/served/recalibrate.py::Recalibrate._level: cc 33, statements 76
+complexity: new offender host/session/modegate.py::missing: cc 16, statements <=50
+complexity: 79 offenders (failed)
+lint: complexity FAILED (13 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (3 s)
+lint: regen ok (3 s)
+lint: imports ok (1 s)
+lint: depcruise ok (4 s)
+lint: depcruise-agent ok (1 s)
+lint: strict-js ok (9 s)
+lint: tsc ok (8 s)
+lint: knip ok (3 s)
+lint: eslint ok (4 s)
+lint: lizard ok (2 s)
+lint: failed: ruff-format complexity (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 22s  (01-sh-tools-lint-sh.log)
