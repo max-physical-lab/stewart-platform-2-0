@@ -103,3 +103,15 @@ hvq020 cmd heavy-base hv-jbase-te-f24-s0 uv run python -m evals.balltests F2 F4 
 hvq021 cmd heavy-base hv-jbase-te-f24-s5 uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth tennis -j 4 > $OUT/r.jsonl
 hvq022 cmd heavy-base hv-jbase-te-f56-s0 uv run python -m evals.balltests F5 F6 --seeds 0-4 --truth tennis -j 4 > $OUT/r.jsonl
 hvq023 cmd heavy-base hv-jbase-te-f56-s5 uv run python -m evals.balltests F5 F6 --seeds 5-9 --truth tennis -j 4 > $OUT/r.jsonl
+hvq024 cmd heavy-base hv-jbase-go-g-s0 uv run python -m evals.balltests G2 G4 --seeds 0-4 --truth golf -j 4 > $OUT/r.jsonl
+hvq025 cmd heavy-base hv-jbase-go-g-s5 uv run python -m evals.balltests G2 G4 --seeds 5-9 --truth golf -j 4 > $OUT/r.jsonl
+hvq026 cmd heavy-base hv-jbase-go-h-s0 uv run python -m evals.balltests H3 H6 --seeds 0-4 --truth golf -j 4 > $OUT/r.jsonl
+hvq027 cmd heavy-base hv-jbase-go-h-s5 uv run python -m evals.balltests H3 H6 --seeds 5-9 --truth golf -j 4 > $OUT/r.jsonl
+hvq028 cmd heavy-base hv-jbase-go-f24-s0 uv run python -m evals.balltests F2 F4 --seeds 0-4 --truth golf -j 4 > $OUT/r.jsonl
+hvq029 cmd heavy-base hv-jbase-go-f24-s5 uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth golf -j 4 > $OUT/r.jsonl
+hvq030 cmd heavy-base hv-jbase-go-f56-s0 uv run python -m evals.balltests F5 F6 --seeds 0-4 --truth golf -j 4 > $OUT/r.jsonl
+hvq031 cmd heavy-base hv-jbase-go-f56-s5 uv run python -m evals.balltests F5 F6 --seeds 5-9 --truth golf -j 4 > $OUT/r.jsonl
+hvq032 cmd heavy-base hv-jbase-ra-g-s0 uv run python -m evals.balltests G2 G4 --seeds 0-4 --truth rand -j 4 > $OUT/r.jsonl
+hvq033 cmd heavy-base hv-jbase-ra-g-s5 uv run python -m evals.balltests G2 G4 --seeds 5-9 --truth rand -j 4 > $OUT/r.jsonl
+hvq034 cmd heavy-base hv-jbase-ra-h-s0 uv run python -m evals.balltests H3 H6 --seeds 0-4 --truth rand -j 4 > $OUT/r.jsonl
+hvq035 cmd heavy-base hv-jbase-ra-h-s5 uv run python -m evals.balltests H3 H6 --seeds 5-9 --truth rand -j 4 > $OUT/r.jsonl
