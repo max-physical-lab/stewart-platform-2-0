@@ -485,6 +485,7 @@ heldrev-Gnr cmd cloud/heldrev heldrev-Gnr sh -c "SP2_NO_JOBDESK=cloud uv run pyt
 heldrev-Gnt cmd cloud/heldrev heldrev-Gnt sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth tennis --seeds 0-7 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 h5c-probe cmd cloud/h5-compare h5c-probe sh h5/probe.sh
 h3r1 cmd cloud/h3-reorder h3r-smoke1 sh h3r/run.sh smoke
+h3r2 cmd cloud/h3-reorder h3r-smoke2 sh h3r/run.sh smoke2
 tz-cam-hb cmd cloud/rest-cmp3-hb tz-cam-hb export SP2_NO_JOBDESK='cloud session: no jobdesk' OPENBLAS_NUM_THREADS=1; for n in 0.05 0.12; do NOISE_PX=$n,$n uv run python lab/tilt.py 'main' G1,G2,H1,F1,F6,R 0-19 tennis:relief=0.0157,tennis:relief=0.0175,tennis:relief=0.0203 -j 4 -o $OUT/n$n.jsonl >> $OUT/log.txt 2>&1; done
 tz-cam-mn cmd cloud/rest-cmp2 tz-cam-mn export SP2_NO_JOBDESK='cloud session: no jobdesk' OPENBLAS_NUM_THREADS=1; for n in 0.05 0.12; do NOISE_PX=$n,$n uv run python lab/tilt.py 'main' G1,G2,H1,F1,F6,R 0-19 tennis:relief=0.0157,tennis:relief=0.0175,tennis:relief=0.0203 -j 4 -o $OUT/n$n.jsonl >> $OUT/log.txt 2>&1; done
 tz-hop4-hb cmd cloud/rest-cmp3-hb tz-hop4-hb export SP2_NO_JOBDESK='cloud session: no jobdesk' OPENBLAS_NUM_THREADS=1; for h in 0 1; do HOPS=$h uv run python lab/tilt.py 'main' G1,G2,H1,F1,F6,R 0-19 tennis:relief=0.0157,tennis:relief=0.0175,tennis:relief=0.0203 -j 4 -o $OUT/h$h.jsonl >> $OUT/log.txt 2>&1; done
