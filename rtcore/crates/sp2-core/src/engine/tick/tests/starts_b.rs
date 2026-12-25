@@ -185,6 +185,11 @@ fn a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks() {
         eng.trim.cur.is_some() && eng.trim.frozen,
         "premise: the Trajectory arm must have frozen the trim at the dropped cur"
     );
+    assert_eq!(
+        eng.trim_drops(),
+        1,
+        "the freeze at the dropped value must not take the drop back (#1995: a Go in Trajectory hid its own drop)"
+    );
     assert!(
         matches!(eng.mode, ControlMode::Trajectory { .. }),
         "premise: the drop must land in the Trajectory freeze arm"

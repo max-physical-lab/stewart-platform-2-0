@@ -272,11 +272,11 @@ def _telemetry(*head: object) -> bytes:
     alarm, no stream followed and firmware id 1 (#1860): the tests below are about the fields they pack; the layout itself is held by
     tests/test_rtclient_telemetry_golden.py."""
     nan = float("nan")
-    return struct.pack("<d5BHB18dd3f3QI9dQ6I8Qd7QdQdI", *head, *(0,) * 8, 0.0, *(0,) * 7, nan, 0, nan, 1)
+    return struct.pack("<d5BHB18dd3f3QI9dQ6I8Qd7QdQdI2Q", *head, *(0,) * 8, 0.0, *(0,) * 7, nan, 0, nan, 1, 0, 0)
 
 
 def test_protocol_constants_match_rust_layout() -> None:
-    assert TELEMETRY_BYTES == 468  # the layout itself is held by tests/test_rtclient_telemetry_golden.py
+    assert TELEMETRY_BYTES == 484  # the layout itself is held by tests/test_rtclient_telemetry_golden.py
     assert (
         TAPE_SAMPLE_BYTES == 168
     )  # includes each tick's f64 engine setpoint (#1614) and the age of the command followed

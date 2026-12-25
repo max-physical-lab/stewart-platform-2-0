@@ -185,8 +185,7 @@ impl ControlEngine {
     /// in the intake window before the next tick overwrites it.
     fn freeze_trim_at(&mut self, cur: [f64; LEGS], sent: [f64; LEGS]) {
         self.q = core::array::from_fn(|i| sent[i] + cur[i]);
-        self.trim.cur = Some(cur);
-        self.trim.dropped = self.trim.dropped.saturating_sub(1);
+        self.trim.cur = Some(cur); // (the drop stays counted (#1995): a Go that freezes here hid its own drop)
     }
 
     /// One tick of `CrankBrake`: the quadratic from `q0` at `t0` along `v0` decelerating to rest over `dur`
@@ -253,6 +252,18 @@ impl ControlEngine {
 
     pub fn is_trim_frozen(&self) -> bool {
         self.trim.frozen
+    }
+
+    /// How many times the trim was dropped since the engine was made (`TrimState::apply`): nothing takes a drop back, not a
+    /// freeze at the dropped value either (#1995).
+    pub fn trim_drops(&self) -> u64 {
+        self.trim.dropped
+    }
+
+    /// Whether the engine drives with no trim at all while one is owed: the dropped trim's `cur` is none and its target (the
+    /// calibrated zeros, with any backlash) stands (#1995). A freeze at the dropped value is not this: it still subtracts it.
+    pub fn drives_without_trim(&self) -> bool {
+        self.trim.cur.is_none() && self.trim.target.is_some()
     }
 
     /// Commands `pose` in cranks (`step_mode`'s Hold and Trajectory arms, the brake's reseats):
