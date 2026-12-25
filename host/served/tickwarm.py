@@ -32,7 +32,7 @@ def warm() -> None:
     cam.diameter(p, R, 10.0, px)
     cam.backproject(px, R, cam.center, 10.0)
     cam.point(px, 20.0, 10.0, R)
-    kf = BallKF(0.4)  # (any ball: only the calls matter)
+    kf = BallKF(0.4, radius_mm=20.0)  # (any ball: only the calls matter)
     still = np.zeros(2)
     kf.predict(0.0, still)
     kf.correct(0.0, still.copy())  # the first frame

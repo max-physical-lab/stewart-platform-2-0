@@ -13,6 +13,11 @@ balancer turns the plate about the point where its rotation leaves the ball alon
   in motion and reading noise at rest: one of 500 mm/s² per √s is off by as much as the whole pull while a tennis ball moves (tests/test_ballfilter.py).
 - f, the drag of its rolling, which turns with the way it goes: kept apart from g, since it turns at once when the ball does.
 - c, by how much the ball feels a tilt more than one of the host's k.
+- h, the pull of its heavy side (its centre of mass off its middle): three numbers in the plate frame (the plane part in
+  the pull, the normal part held for when it rolls down into the plane) that turn with the way rolled, w = z×v/r, r in mm
+  as the trial reads the ball with. Constant in the ball's own frame, so it is told apart from the place's pull, which
+  changes every few mm rolled, by that alone. The turn is only as good as r (and slip and spin): after an angle rolled it
+  keeps exp(-angle/HEAVY_RAD) of itself (control/kfkernel.py), its prior given back in its covariance and the pull's.
 
 **A ball that lies** says only that friction holds it: the tilt does not move it, so the frames say nothing about g, and a filter that goes on would take
 its hold for a pull. It is said to lie once its frames show no speed (control/kfkernel.py `_stands`), and that is the one time it tells of its pull: nothing
@@ -46,6 +51,7 @@ from dataclasses import astuple, dataclass, fields
 import numpy as np
 
 from control import kfkernel
+from control.ballgate import GAP_S, SAME
 from core.angle import DEG
 from core.units import G_MM
 
@@ -66,9 +72,10 @@ class KFSpec:
     gain_sd: float = 0.1  # initial uncertainty of c
     adapt: float = 0.02  # per frame: how fast the noise follows what four successive frames show (≥ meas_mm)
     adapt_scale: float = 1.5  # × the σ the frames show, for the gain: the loop wants more smoothing than the noise
+    heavy: float = 90.0  # mm/s², σ per axis of a heavy side's pull: the sampled balls' pull rms (hw/ballsample.py heavy 0-0.6 mm over r 20-34 mm: 76 rms, 174 at most; a component may carry the whole pull)
 
 
-_Numbers = namedtuple("_Numbers", [f.name for f in fields(KFSpec)])  # (what a kernel can be given)
+_Numbers = namedtuple("_Numbers", [f.name for f in fields(KFSpec)] + ["radius_mm"])  # (what a kernel can be given)
 
 
 def ball_accel(pose, k: float) -> np.ndarray:
@@ -81,11 +88,17 @@ def ball_accel(pose, k: float) -> np.ndarray:
     return np.array([g0 / (1 + k), g1 / (1 + k)])
 
 
+def _radius(mm: float) -> float:
+    if not math.isfinite(mm) or mm <= 0:
+        raise ValueError(f"ball radius {mm} mm: supply a finite positive radius")
+    return float(mm)
+
+
 class BallKF:
-    def __init__(self, k: float, spec: KFSpec = KFSpec()):
+    def __init__(self, k: float, spec: KFSpec = KFSpec(), *, radius_mm: float):
         self.k, self.spec = k, spec
-        self._s = _Numbers(*map(float, astuple(spec)))
         self.x: np.ndarray | None = None  # control/kfkernel.py's x, now
+        self._s = _Numbers(*map(float, astuple(spec)), _radius(radius_mm))
         self._hit = -np.inf  # until when x is a ball just hit, as one frame has it (kfkernel `_hit`), not _x taken on
         self.t = 0.0
         self.seen = -np.inf  # exposure time of the last frame with the ball
@@ -138,14 +151,20 @@ class BallKF:
         self._late = max((gap if gap > FRAME_S / 2 else self._late + gap) - FRAME_S, 0.0)
         return t - self._late / 2, self._late**2 / 12
 
-    def correct(self, t_meas: float, xy: np.ndarray, blur: float = 0.0) -> None:
-        """A frame exposed at t_meas (<= self.t) saw the ball at xy (mm); `blur` (mm²): this one's noise beyond every frame's. One older than the frame before it, or
+    def correct(self, t_meas: float, xy: np.ndarray, blur: float = 0.0, *, radius_mm: float | None = None) -> None:
+        """A frame exposed at t_meas (<= self.t) saw the ball at xy (mm); `blur` (mm²): this one's noise beyond every frame's.
+        An accepted radius applies from this frame on. One older than the frame before it, or
         than HISTORY, is too late to use. A frame whose position is not finite saw nothing: one such number would stay in the state for good (every later
         correction of a NaN is NaN)."""
         if t_meas > self.t + 1e-12:
             raise ValueError(f"frame at {t_meas} s is ahead of the filter ({self.t} s): predict first")
         if not np.isfinite(xy).all() or (self.x is not None and t_meas <= max(self._at, self.seen)):
             return
+        previous = self._s
+        if radius_mm is not None and radius_mm != previous.radius_mm:
+            self._s = previous._replace(radius_mm=_radius(radius_mm))
+            if abs(radius_mm - previous.radius_mm) > SAME * previous.radius_mm:
+                self.restart()
         z0, z1 = float(xy[0]), float(xy[1])
         inputs = np.array(self._in).reshape(-1, 4)
         if self.x is None:
@@ -158,7 +177,21 @@ class BallKF:
             v, P = self._x[2:4], self.P
             blur += float(v @ v + P[2, 2] + P[3, 3]) * unsure
             hit = kfkernel.seen(
-                self._x, self.P, self._m, self._Z, inputs, self._at, taken, t_meas, z0, z1, blur, self.x, self._s
+                self._x,
+                self.P,
+                self._m,
+                self._Z,
+                inputs,
+                self._at,
+                taken,
+                t_meas,
+                z0,
+                z1,
+                blur,
+                self.x,
+                previous,
+                self._s,
+                t_meas - self.seen > GAP_S,
             )
             self._hit = self.t + 2 * FRAME_S if hit else -np.inf
         self.seen, self._at = t_meas, taken
@@ -173,7 +206,9 @@ class BallKF:
 
     def state(self) -> dict:
         """Now: `ok`, whether there is a ball; `level` (mm/s²; (2,)), the pull of the plate that the host takes for level. With a ball also its position and
-        velocity (mm, mm/s), whether it `lies`, the `pull` of the place it is at, its `gain` (by how much the
+        velocity (mm, mm/s), whether it `lies`, the `pull` it is under at its place (the place's pull, its heavy side's plane part in it),
+        its `heavy` side's pull (mm/s², plate frame: plane and normal), its `heavy_var` (sum of planar variances at the last correction),
+        the `radius` (mm) it is turned with, its `gain` (by how much the
         ball feels a tilt more than one of the host's k) and its `drag` (mm/s²), whether that is known to be enough
         that it `holds` the ball, `bias` (both together: what of its acceleration a
         ball rolling so does not owe to the tilt), how fast it rolls out of that place's pull (`fades`, 1/s), `sigma` (1σ of the position) and when it was `seen` last."""
@@ -185,6 +220,9 @@ class BallKF:
             "vel": x[2:4].copy(),
             "lies": self.lies,
             "pull": x[4:6].copy(),
+            "heavy": x[13:16].copy(),
+            "heavy_var": float(self.P[13, 13] + self.P[14, 14]),
+            "radius": float(self._s.radius_mm),
             "gain": float(x[9]),
             "drag": float(x[8]),
             "holds": bool(kfkernel.holds(x, self.P)),
