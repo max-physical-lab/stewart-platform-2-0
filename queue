@@ -530,3 +530,4 @@ hv3rpp6 cmd main hv3rpp6 uv run python -m evals.balltests F5 F6 --seeds 0-4 --tr
 hv3rpp7 cmd main hv3rpp7 uv run python -m evals.balltests F5 F6 --seeds 5-9 --truth pingpong -j 4 > $OUT/r.jsonl
 hv3rgo0 cmd main hv3rgo0 uv run python -m evals.balltests G2 G4 --seeds 0-4 --truth golf -j 4 > $OUT/r.jsonl
 hv3rgo1 cmd main hv3rgo1 uv run python -m evals.balltests G2 G4 --seeds 5-9 --truth golf -j 4 > $OUT/r.jsonl
+unr2130r3 cmd stale-unread unr2130-red3 git rev-parse HEAD && sh tools/test-one.sh tests/test_emu_stall.py -k "off_drives or balance" -s
