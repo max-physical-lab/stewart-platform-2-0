@@ -94,6 +94,8 @@ class LastPose:
     doubt: tuple[
         int, ...
     ] = ()  # legs whose turn is unknown (a jump under drive, #929; a doubted leg a commit did not re-zero, #935): held whatever the reads say; absent = none
+    doubt_why: str | None = None  # doubted: the hold's words when the doubt was marked (absent in an older file)
+    doubt_t: float | None = None  # doubted: when it was marked (utc s; absent in an older file)
 
 
 N_LEGS = 6  # the length a file read without a frame must have (with one: len(sign) == len(turns) == len(q))
@@ -125,6 +127,11 @@ def read_last_pose(path: str, frame: Frame | None = None) -> LastPose | None:
         if frame is not None and (fr["sign"], fr["turns"]) != (list(frame["sign"]), list(frame["turns"])):
             return None
         doubt = tuple(int(i) for i in d.get("doubt", ()))
+        why, at = d.get("doubt_why"), d.get("doubt_t")
+        if (why is not None and not isinstance(why, str)) or (
+            at is not None and (not isinstance(at, (int, float)) or isinstance(at, bool) or not math.isfinite(at))
+        ):
+            return None  # (a malformed reason: the file is unknown, fail closed as any other bad field)
         return LastPose(
             q,
             Frame(sign=fr["sign"], turns=fr["turns"], cal_rev=fr.get("cal_rev")),
@@ -132,19 +139,34 @@ def read_last_pose(path: str, frame: Frame | None = None) -> LastPose | None:
             float(d["t"]),
             d.get("rest") is True,
             doubt,
+            why,
+            None if at is None else float(at),
         )
     except (OSError, ValueError, KeyError, TypeError, OverflowError):  # (OverflowError: int(inf), a "seq" of 1e400)
         return None
 
 
 def write_last_pose(
-    path: str, q: Sequence[float], frame: Frame, seq: int, t: float, rest: bool = False, doubt: Sequence[int] = ()
+    path: str,
+    q: Sequence[float],
+    frame: Frame,
+    seq: int,
+    t: float,
+    rest: bool = False,
+    doubt: Sequence[int] = (),
+    doubt_why: str | None = None,
+    doubt_t: float | None = None,
 ) -> None:
     """Durable through core/durable.py: a crash leaves the old file whole. Owner process only; the caller checks `may_write` and the pacer.
-    A non-finite q (or t) raises ValueError before any file is made: the file never holds a NaN."""
+    A non-finite q (or t) raises ValueError before any file is made: the file never holds a NaN. A doubt's reason and time ride beside
+    `doubt` when given, so the next open says them again instead of a generic turn unknown."""
     rec = {"v": 1, "t": t, "seq": seq, "frame": frame, "q_rad": [float(x) for x in q], "rest": rest} | (
         {"doubt": list(doubt)} if doubt else {}
     )
+    if doubt and doubt_why is not None:
+        rec["doubt_why"] = doubt_why
+    if doubt and doubt_t is not None:
+        rec["doubt_t"] = float(doubt_t)
     body = json.dumps(rec, separators=(",", ":"), allow_nan=False)
     durable.replace_file(Path(path), body.encode("utf-8"))
 
@@ -175,10 +197,19 @@ def may_write(*, linked: bool, state: str, qok: int, q: Sequence[float], age_s: 
 
 
 def seed_last_pose(
-    path: str, q: Sequence[float], frame: Frame, seq: int, t: float, *, qok: int, doubt: Sequence[int] = ()
+    path: str,
+    q: Sequence[float],
+    frame: Frame,
+    seq: int,
+    t: float,
+    *,
+    qok: int,
+    doubt: Sequence[int] = (),
+    doubt_why: str | None = None,
+    doubt_t: float | None = None,
 ) -> None:
     """The only way a reference starts (or is replaced against a disagreeing one): at a rezero commit (`calrun.zero.apply`, an ORIGIN the
     operator confirmed), with every leg's angle known. Not from the periodic path (`may_write` needs `reference_ok`)."""
     if qok != QOK_ALL or not all(math.isfinite(x) for x in q):
         raise ValueError(f"seed_last_pose: every leg's angle must be known and finite (qok {qok:#x}, q {list(q)})")
-    write_last_pose(path, q, frame, seq, t, doubt=doubt)
+    write_last_pose(path, q, frame, seq, t, doubt=doubt, doubt_why=doubt_why, doubt_t=doubt_t)
