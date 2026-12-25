@@ -5,6 +5,10 @@ heldrev-emr cmd cloud/heldend-base heldrev-emr sh -c "SP2_NO_JOBDESK=cloud uv ru
 heldrev-eh cmd cloud/heldend heldrev-eh sh review-scripts/heldrev/hands.sh $OUT few
 heldrev-fb cmd cloud/heldrev-base heldrev-fb sh review-scripts/heldrev/sticky.sh $OUT
 heldrev-fn cmd cloud/heldhand heldrev-fn sh review-scripts/heldrev/sticky.sh $OUT
+hbe-er25 cmd cloud/hbe-er hbe-er25 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/reach.py $OUT 25 > $OUT/table.txt 2>&1
+hbe-er50 cmd cloud/hbe-er hbe-er50 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/reach.py $OUT 50 > $OUT/table.txt 2>&1
+hbe-er100 cmd cloud/hbe-er hbe-er100 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/reach.py $OUT 100 > $OUT/table.txt 2>&1
+hbe-erS cmd cloud/hbe-er hbe-erS export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/stuckpoint.py G1/17 > $OUT/a-table.txt 2>&1 & uv run python probes/stuckpoint.py G1/120-179 > $OUT/b-table.txt 2>&1 & uv run python probes/stuckpoint.py G2/120-179 > $OUT/c-table.txt 2>&1; wait
 hbe-efT cmd cloud/hbe-ef hbe-efT export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py main G1,G2,F6,F7 120-179 tennis -j 4 --short -o $OUT/T.jsonl > $OUT/table.txt 2>&1; uv run python lab/fast.py main G1 17-17 tennis -o $OUT/s17.jsonl >> $OUT/table.txt; uv run python lab/fast.py main G1 23-23 tennis -o $OUT/s23.jsonl >> $OUT/table.txt; uv run python probes/stuckpoint.py G1/17 G1/169 G2/122 G2/134 G2/138 G2/175 > $OUT/stuck-table.txt 2>&1
 hbe-efV cmd cloud/hbe-ef hbe-efV export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py main H1,H2,H3,H4,H5,H6 120-149 tennis -j 4 --short -o $OUT/T.jsonl > $OUT/table.txt 2>&1
 hbe-ebV cmd cloud/hbe-eb hbe-ebV export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py main H1,H2,H3,H4,H5,H6 120-149 tennis -j 4 --short -o $OUT/T.jsonl > $OUT/table.txt 2>&1
