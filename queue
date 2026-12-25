@@ -228,6 +228,8 @@ tune-s6 cmd cloud/tune-law tune-s6 export SP2_NO_JOBDESK='cloud session: no jobd
 tune-s7 cmd cloud/tune-law tune-s7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tune/run.py tune 12 goal,fast,push,path,turn,lies,hand,hard $OUT -j 4 $(uv run python tune/lines.py 7 14) > $OUT/log 2>&1
 spc-old cmd cloud/silent-pc-probe spc-old sh tools/probe_loop.sh 0
 spc-wait cmd cloud/silent-pc-probe spc-wait sh tools/probe_loop.sh 1
+hs-m9 cmd handshake-m9 hsM9 sh tools/rust-test.sh -p sp2-daemon serial_handshake::connect::tests
+hs-ok9 cmd handshake hsOK9 sh tools/rust-test.sh -p sp2-daemon serial_handshake::connect::tests
 rm-old cmd cloud/rm-old rm-old sh tools/test-one.sh tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does; sh tools/test-one.sh tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does
 rm-new1 cmd cut-3a rm-new1 for i in 1 2 3; do sh tools/test-one.sh tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does; done
 rm-new0 cmd cut-3a rm-new0 for i in 1 2 3; do sh tools/test-one.sh tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does; done
