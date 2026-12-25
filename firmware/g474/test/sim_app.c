@@ -306,6 +306,8 @@ void sa_set_busy(sa *s, int busy) {
     if (!s->busy) s->status_waits = false; /* the endpoint took what waited */
 }
 void sa_set_room(sa *s, int room) { s->room = room < 0 ? 0 : (size_t)room < SA_UP ? (size_t)room : SA_UP; }
+/* off: an Enable is on without its check stroke (firmware/g474/core/fw_prove.c), for a start that is a machine already on */
+void sa_set_prove(sa *s, int on) { s->app.core.cfg.prove = on != 0; }
 void sa_set_ec(sa *s, int bus, int tec, int rec) { s->ec[bus][0] = (uint8_t)tec; s->ec[bus][1] = (uint8_t)rec; }
 double sa_next_wake(sa *s) { return fw_next_wake(&s->app.core); }
 

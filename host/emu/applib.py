@@ -119,6 +119,7 @@ _SIG = {
     "sa_set_busy": (None, [vp, C.c_int]),
     "sa_set_room": (None, [vp, C.c_int]),
     "sa_set_ec": (None, [vp, C.c_int, C.c_int, C.c_int]),
+    "sa_set_prove": (None, [vp, C.c_int]),
     "sa_next_wake": (C.c_double, [vp]),
     "sa_tx_done": (None, [vp, C.c_int, C.c_double]),
     "sa_tx_lost": (None, [vp, C.c_double, C.c_int, C.c_int, C.c_char_p, C.c_int]),
@@ -394,6 +395,10 @@ class AppC:
 
     def run(self, t: float) -> None:
         self.L.sa_run(self.h, t)
+
+    def prove(self, on: bool) -> None:
+        """Whether an Enable makes its check stroke (firmware/g474/core/fw_prove.c) before it is on: off only for a start that is a machine already on."""
+        self.L.sa_set_prove(self.h, int(on))
 
     def set_esp(self, on: bool) -> None:
         """An ESP32-C3 on USART3 from now on (`on`), or none (AUX refused: "no ESP link on this machine")."""

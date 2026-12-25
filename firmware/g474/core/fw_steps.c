@@ -4,7 +4,7 @@
 #include "fw_core.h"
 
 
-/* The enable check, 50 ms after F3 1 to the legs in en_mask: each enabled (0x3A = 1), asked again if not, then zeroed and held here, and on. */
+/* The enable check, 50 ms after F3 1 to the legs in en_mask: each enabled (0x3A = 1), asked again if not, then zeroed and held here, then the check stroke (fw_prove.c) and on. */
 static void enabled_step(fw_t *f, double until) {
     if (f->state != FW_ENABLING && f->state != FW_STOPPED) return; /* released or failed meanwhile */
     unsigned all = f->en_mask;
@@ -44,10 +44,8 @@ static void enabled_step(fw_t *f, double until) {
             fw_zero_here(f, i); /* where it stands now, lag cleared: 0x92 (0x39 ~ 0), then the F5 that holds there */
             fw_f5(f, i, 0.0);
         }
-        fw_admit_reset(f);
         f->follow_mask &= ~all;
-        f->state = FW_ON;
-        f->usb_t = f->now;
+        fw_prove_start(f);
     }
 }
 
@@ -105,6 +103,7 @@ static void cleared(fw_t *f, unsigned which, double until) {
             fw_expect(f, 1u << i);
             l->drive = DV_OFF;
         } else {
+            f->unproven |= 1u << i; /* enabled again, by itself: it shows that it follows before the machine is on (fw_prove.c) */
             fw_zero_here(f, i); /* resync: the lag it dropped shifted the coordinates (servo42d-model §5) */
             fw_f5(f, i, 0.0);
             l->drive = DV_ON;

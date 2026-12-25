@@ -175,6 +175,7 @@ void fw_got_pos(fw_t *f, int i, double r, double t) {
     if (t > l->t_read) l->qd = (q - l->q) / (t - l->t_read);
     l->t_read = t;
     l->q = q;
+    if (fw_proving(f)) fw_prove_got(f, i, r);
 }
 
 /* a drive the core holds (driven or held, en_watch) reads 0x3A = 0 and is not tripped: its supply was cut, so it restarted, its
