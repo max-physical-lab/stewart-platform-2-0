@@ -1,0 +1,71 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (0 s)
+lint: complexity ok (10 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (2 s)
+lint: regression ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: depcruise ok (2 s)
+lint: depcruise-agent ok (1 s)
+lint: strict-js ok (5 s)
+lint: tsc ok (5 s)
+lint: knip ok (2 s)
+lint: eslint ok (3 s)
+lint: lizard ok (0 s)
+lint: rust ok (7 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 596B  cpu 13s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 596B  cpu 50s  silent, busy  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  90s  out 596B  cpu 14s  silent, idle  (idle 30s)
+[lint] 1/1 sh tools/lint.sh  120s  out 596B  cpu 31s  silent, busy  (idle 0s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 199 listed paths unchanged since their pass, not checked
+strict: tests/test_card.py passes strict with 0 diagnostics: add it to [tool.basedpyright] strict
+strict: tests/test_fwdiag_emu.py passes strict with 0 diagnostics: add it to [tool.basedpyright] strict
+strict: 199 listed paths, 27 of 83 candidates checked (failed)
+lint: basedpyright FAILED (60 s)
+lint: vulture ok (7 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....................................................................F.. [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+.............................................................            [100%]
+=================================== FAILURES ===================================
+_ test_function_level_first_party_imports_carry_a_reason_and_the_count_is_ratcheted _
+
+    def test_function_level_first_party_imports_carry_a_reason_and_the_count_is_ratcheted():
+        counts = unannotated_lazy_imports()
+        off = {p: (counts[p], BUDGET.get(p, 0)) for p in sorted(set(counts) | set(BUDGET)) if counts[p] != BUDGET.get(p, 0)}
+>       assert not off, (
+            "unannotated function-level first-party imports (measured, budget): "
+            + "; ".join(f"{p} {got} vs {want}" for p, (got, want) in off.items())
+            + (
+                ". More than the budget: hoist the import to the top of its module, or give it `# lazy: <heavy library or cycle>`. Fewer: lower BUDGET to the measured count (tests/test_lazy_imports.py)."
+            )
+        )
+E       AssertionError: unannotated function-level first-party imports (measured, budget): host/client 0 vs 1; space 22 vs 25. More than the budget: hoist the import to the top of its module, or give it `# lazy: <heavy library or cycle>`. Fewer: lower BUDGET to the measured count (tests/test_lazy_imports.py).
+E       assert not {'host/client': (0, 1), 'space': (22, 25)}
+
+tests/test_lazy_imports.py:70: AssertionError
+============================ missing build products ============================
+/tmp/tmp.CVaUpghmhd/no-assets lacks rig.json, stewart.xml, motion_space.json, servo.json: run `npm run bootstrap` (takes a built copy) or `npm run assets` (builds) first: the failures above may be from this alone
+=========================== short test summary info ============================
+FAILED tests/test_lazy_imports.py::test_function_level_first_party_imports_carry_a_reason_and_the_count_is_ratcheted
+1 failed, 348 passed in 51.80s
+lint: rules FAILED (53 s)
+lint: write-guard ok (8 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (4 s)
+lint: failed: basedpyright rules
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 136s  (01-sh-tools-lint-sh.log)
