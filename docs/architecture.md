@@ -35,7 +35,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - `client/`、`analysis/`、`tools/`（hubs、routetable、deploygate、deployinfo、preflight、inspect、busload、calcli、assetspair）：服務層（其中 hubs、deploygate、deployinfo、preflight 的通用部分在 hw-console `hwc.ops`／`hwc.serve`，這裡是薄轉接）。
 - **介面**
   - `web/control.html`（playground，使用者操作頁）：操作面板，不是控制器。經 `/ws` 送命令、畫主機回報的 frame。
-  - `web/agent.html`（agent 頁）：純觀看，沒有互動元件；只經 `window.twin` 與 URL 操作，只問主機（`/api/place`、`/api/report`、`/api/simulate`）。
+  - `web/agent.html`（agent 頁）：純觀看，沒有互動元件；只經 `window.twin` 與 URL 操作，只問主機（`/api/place`、`/api/report`）。
   - `web/script.html`（Routine 規劃頁，程式在 `web/control/script/`）：選生成器與參數、看主機編譯出的預覽與曲柄檢查、存檔、看該動作的 run；**只規劃、編譯、存檔與讀紀錄，不下令給機器**：執行在 control.html 的 Script 卡（選已存的 Routine、Run／Stop，沒有參數；顯示該動作編譯時的條件；`web/control/scriptcard.js`）；與 control.html 共用同一條線路與動詞列（`routines`、`runs`；皆免租約、不看電源），兩台 hub 的 run 另由 `/api/runs`（`host/tools/runsinfo.py`）列出、跨 hub 讀取（`web/control/script/hubdata.js`），頁面不跑 IK。
   - `web/replay.html`：回放 hwc.run/1 錄製檔（`host/served/tape_export.py` 匯出；實機與 emu 的錄製為 `host/served/realrecord.py`，先寫 sp2.tape/1（MCAP）再匯出）。control.html 的 Recorder 不再嵌它：Play 是頁內回放（「4D 影片」，`web/control/playback/`）。主機把 run 的 hwc.run/1 文件組成與即時 frame 同信封的 frames（`host/served/playframe.py`，`GET /api/runs/{name}/frames`，CLI `runs frames NAME [--t T] [--t0 A --t1 B] [--full]`：預設只印每幀的時間與命令／量測姿態，`--full` 印與頁面同一份的整幀），頁面的 hwc 播放器依時間走，每個 frame 交給 bus 的 view 步驟（`kin` 板、`ball`、`readouts` 讀數與時間圖：與即時 frame 同一條管線，只換來源；電源、租約、gate 仍跟即時 host）；播放中 `gate` 的 `playback` 事實鎖住所有指令，只留 stop 與 `data` 列（`routines.*`、`runs.*`），在 `web/control/gate/gate.js` 一處決定。run 只由同種機器的 hub 播（SIM 播 emu、REAL 播 real，主機拒絕另一種，`wrong_kind`）。`/replay.html` 保留僅供它獨有的用途：`?vs=` 比較、evals 試驗、legs-run、離線檔。
   - `host.client`（`host/client/`）：腳本與代理的同步 API 與 CLI，就是一個頁面的客戶端，沒有旁路。`python -m host.client verbs` 列出這個 hub 接受的動詞。
@@ -50,7 +50,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - 校正：`host/cal/calstore.py` 是校正檔唯一寫入者；`host/cal/calib.py` 讀；`host/session/machsel.py` 的閘門沒有合法校正檔就拒絕啟動 real。
   - 時鐘：`host/served/rtrun.py` 的 `RtRunner`（牆鐘 800 Hz 由 daemon 的 `rt-tick` 執行，`host/base/rate.py`）；emu 的暫停與倍速作用在連線時鐘（`host/emu/emutime.py`，模擬器行程同讀）。
 - **機器**（`host/session/machsel.py` 依 `--machine` 選；細節見〈實機與模擬機〉）
-  - `emu`（預設）：與 real 同一條路（`host/served/reallive.py` 的 `RealLive` 包 `host/served/realsession.py` 的 `Session` + `host/rtclient/machine.py` 的 `RtMachine`），接子行程 `host/emu/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`，`host/emu/lib.py` 按需 `make` 出 `libg474sim`）加 plant（`plant/plant.py`，MuJoCo `stewart.xml`，伺服換成擬合模型）與六顆驅動器模型（`host/emu/`）；世界與擾動走 `host/emu/worldwire.py`，手與相機走 `host/emu/camwire.py`。研究與 agent 頁的模擬（`host/session/simulate.py`、`host/session/simtrial.py`、測試的 `tests/simworld.py`）在行程內組同一台機器（`host/session/siminproc.py` `assemble`）。
+  - `emu`（預設）：與 real 同一條路（`host/served/reallive.py` 的 `RealLive` 包 `host/served/realsession.py` 的 `Session` + `host/rtclient/machine.py` 的 `RtMachine`），接子行程 `host/emu/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`，`host/emu/lib.py` 按需 `make` 出 `libg474sim`）加 plant（`plant/plant.py`，MuJoCo `stewart.xml`，伺服換成擬合模型）與六顆驅動器模型（`host/emu/`）；世界與擾動走 `host/emu/worldwire.py`，手與相機走 `host/emu/camwire.py`。研究與 routine 的預測（`host/session/simulate.py`、`host/session/simtrial.py`、測試的 `tests/simworld.py`）在行程內組同一台機器（`host/session/siminproc.py` `assemble`）。
   - `real`：`host/served/reallive.py` 的 `RealLive`（包 `realsession.Session`）+ `host/rtclient/machine.py` 的 `RtMachine` 經 `sp2-daemon` 接 serial/CDC 上的實機 G474（`firmware/g474/`）。
   - 只有一個 session 類別（`RealLive`）：emu 與 real 共用動詞表（`host/served/realcmd.py`）、frame（`host/served/realframe.py`）與安全。
 - **camd**（`vision/camd.py`）：板上相機的常駐 daemon，在 felix 上由人在 Terminal 啟動一次（macOS 的相機權限只給人允許的行程）。`vision/` 的偵測與 tap 經 camd 的 HTTP 與 socket 提供給主機。主機的相機來源由 `--camera none|emu|emu-marks|usb:<n>|video:<file>|camd` 選（`host/served/realsensor.py`、`vision/cli.py`）；emu 的相機是模擬器行程的 sensor，沒有 camd。
@@ -108,7 +108,6 @@ IK 只在主機（`space/ik.py`、`space/tracked_platform.py`）。頁面畫機�
 | 即時 frame（`q`，hwc/1 頂層，36 個 leg-major） | MuJoCo qpos 直讀（`twin/mjcf.py` 的 `ref` 讓 qpos 就是 rig 的 q）；迴路柔性與塌陷照實畫 | `plant/joints.py`、`host/served/realframe.py` |
 | ghost（Idle、Script、Balance） | `host.targetJoints`：主機對 `host.target` 的完整 IK，每個 plant 一個 Platform 逐 frame 追蹤分支 | `host/served/realframe.py` |
 | agent 頁 `twin.setPose` | `POST /api/place` | `host/rules/place.py` |
-| agent 頁 `?sim=` | `/api/simulate` 每幀的 `joints` | `host/session/simulate.py` |
 | 回放頁 | hwc.run/1 錄製檔：`q`、`base[].pose`、`extra.setpoint_joints`（主機沿整段 run 追蹤分支解、unwrap，頁面內插）；session 錄製另帶 `meta.events`（事件日誌，頁面在播放頭旁列出） | `host/served/tape_export.py`、`host/served/realrecord.py`、`host/served/realsessionrec.py` |
 
 - `/api/place` 的分支追蹤無狀態：請求帶 `from`（頁面上一個答案），主機 `Platform.restore` 到那裡再走；沒有 `from` 就從零位。主機不存每頁狀態，重啟不丟。每個答案都驗閉合。
@@ -127,8 +126,7 @@ IK 只在主機（`space/ik.py`、`space/tracked_platform.py`）。頁面畫機�
 | `POST /api/joint {leg, joint, qDeg}` | 從 CAD 擺位單獨轉一個關節，只查它的兩個剛體（關節表掃的就是這個） | `Inspector.joint` |
 | `POST /api/place {pose, from?}` | 主機 IK → `{ok, joints, failed, why}` | `host/rules/place.py` |
 | `GET /api/robot` | `{id, robot_hash}`：rig 的 hwc.robot/1 id 與雜湊（錄製檔與 hello 帶同一個） | `host/rules/robotjson.py`、`host/server.py` |
-| `GET`／`POST /api/simulate {scenario}` | 腳本清單；在模擬機器上跑腳本，回 60 fps 取樣 `{name, label, T, fps, frames:[{t, pose, joints, setpoint, q, qTarget, qd, load}]}` | `host/session/simulate.py` |
-| `POST /api/simulate {predict: {gen, params}}` | 一支 routine 的預測追蹤誤差：同一台模擬機器跑它，照錄影的算法評分，全程與每段（waypoint 的 move＋dwell）；`routines compile` 的 `predicted` 由此來；每一種 hub 都提供，實機 hub 只答 `predict`（子行程 utility QoS、閒置即結束，不放場景、不動機器），並回 `allow_mm`（實機錄影比預測多讀的 95 百分位，`holds` 用它相加；模擬 hub 是預測 × 1.22） | `host/routines/predict.py` |
+| `POST /api/simulate {predict: {gen, params}}` | 一支 routine 的預測追蹤誤差：同一台模擬機器跑它，照錄影的算法評分，全程與每段（waypoint 的 move＋dwell）；`routines compile` 的 `predicted` 由此來；每一種 hub 都提供，在子行程裡跑、不動機器（實機 hub 的是 utility QoS、閒置即結束），實機 hub 並回 `allow_mm`（實機錄影比預測多讀的 95 百分位，`holds` 用它相加；模擬 hub 是預測 × 1.22） | `host/routines/predict.py` |
 
 ## 動作空間的 Python 實作（`space/`）
 
@@ -181,10 +179,9 @@ IK 只在主機（`space/ik.py`、`space/tracked_platform.py`）。頁面畫機�
 
 agent 頁（`web/agent.html`）**畫面純觀看，沒有任何 UI 互動**，所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者操作與回放各有自己的頁，各頁各一份場景。
 
-- URL：`?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1&sim=<情境>&playback=0.25&eye`
+- URL：`?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1&eye`
 - `await twin.setPose([x,y,z,roll,pitch,yaw])` → `{ok, crankDeg[6], failed[], why, stale?}`：從上一個畫出的姿態走過去，走不過去就從零位解。失敗保持原狀；被之後的操作超過的答案不畫（`stale: true`）。
 - `await twin.inspect(pose, {ghost})` → `{collisions, near, minClearance, contacts, place}`：碰撞零件紅、近距離琥珀，畫交線。`await twin.inspectJoint(leg, 'R2', 128)` 單獨轉一個關節看它撞到什麼。`twin.clearCollision()`。
-- `await twin.simulate('sway', {playback, loop})`：主機在模擬機器上跑情境（`host/session/scenarios.py`，清單 `GET /api/simulate`），回 60 fps 取樣後播放。`twin.simFrame(res, t)` 定格；`twin.stopSim()`。
 - `twin.eye()`：從相機看出去（`rig.camera`，針孔、4:3 letterbox，不畫折射）；`twin.view()` 回一般視角；`twin.view(az, el, dist, [tx,ty,tz])`（az 從 +X 往 +Y 量，度；dist mm）。
 - 零件選取（glob：`*` 不跨 `/`、`**` 跨層）：`find`、`isolate(pattern, ghost)`、`colorize(pattern, ghost)`、`style(pattern, {color, opacity, visible, finish})`、`reset()`、`tree()`。pattern 連同整棵子樹比對，`legs/leg_0/rod` 即整個 rod 剛體。
 - 也暴露 `catalog`、`rig`、`kin`、`scene`、`camera`、`target`。直接改 `twin.scene` 或零件之後要呼叫 `twin.moved()` 再 `twin.render()`，否則陰影是舊的（API 呼叫自己處理）。API 細節以 hw-console 的 `hwc/web/shared/parts.js` 與 `web/main.js` 檔頭為準。
