@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_the_still_window_skips_its_head_for_encoders_and_imu_alike ________
+
+    def test_the_still_window_skips_its_head_for_encoders_and_imu_alike():
+        got = prepfit.stills(*_motion(), IK, None)
+        assert got["why"] == [], got["why"]
+        out = prepfit.fit(got, A, KA, KG, IK, HOME)
+        assert out["why"] == [], out
+>       assert np.allclose(out["level_deg"], np.degrees(LEVEL), atol=0.15), out["level_deg"]
+E       AssertionError: [0.6292919399660798, 0.278898176517803]
+E       assert False
+E        +  where False = <function allclose at 0x7f8f5a16b730>([0.6292919399660798, 0.278898176517803], array([ 0.4, -0.3]), atol=0.15)
+E        +    where <function allclose at 0x7f8f5a16b730> = np.allclose
+E        +    and   array([ 0.4, -0.3]) = <ufunc 'degrees'>(array([ 0.00698132, -0.00523599]))
+E        +      where <ufunc 'degrees'> = np.degrees
+
+tests/test_prepfit.py:178: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_prepfit.py::test_the_still_window_skips_its_head_for_encoders_and_imu_alike
+1 failed, 10 deselected in 2.66s
