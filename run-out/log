@@ -1,0 +1,82 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok   control: rc=0
+     4323 checks, 0 failed
+     4323 checks, 0 failed
+ok   way outward: rc=1
+     test/ut_prove.c:82: CHECK(far[i] > FW_PROVE_DEG - 0.001 && far[i] < FW_PROVE_DEG + 1e-9) failed
+     test/ut_prove.c:82: CHECK(far[i] > FW_PROVE_DEG - 0.001 && far[i] < FW_PROVE_DEG + 1e-9) failed
+     test/ut_prove.c:82: CHECK(far[i] > FW_PROVE_DEG - 0.001 && far[i] < FW_PROVE_DEG + 1e-9) failed
+     4323 checks, 36 failed
+ok   no leg judged: rc=1
+     test/ut_prove.c:124: CHECK(w.f.state == FW_ON && !w.f.has_fault && !b.d[LEG].hung && b.d[LEG].enabled && w.f.follow_mask == 0 && w.f.unproven == 0) failed
+     test/ut_prove.c:125: CHECK(motor_deg(most) > FW_PROVE_LAG && motor_deg(most) < FW_PROVE_LAG + 0.05) failed
+     test/ut_prove.c:129: CHECK(strstr(w.log, "E enable: leg 4: its motor was 0.3") != NULL && strstr(w.log, "enabled again (1 of 3)") != NULL) failed
+     3803 checks, 14 failed
+ok   every drive enabled again: rc=1
+     test/ut_prove.c:126: CHECK(step < 0.05) failed
+     test/ut_prove.c:131: CHECK(frames(0, i, 0xF3, 0) == (i == LEG) && frames(0, i, 0xF3, 1) == 1 + (i == LEG)) failed
+     test/ut_prove.c:136: CHECK(w.t[k] - last < 0.05) failed
+     4088 checks, 21 failed
+ok   no limit of tries: rc=1
+     test/ut_prove.c:147: CHECK(enabling_over(8.0) && w.f.state == FW_FAULT) failed
+     test/ut_prove.c:148: CHECK(strstr(w.f.fault, "leg 4: drive does not follow the check stroke of the Enable (its motor 0.3") != NULL && strstr(w.f.fault, "enabled again 3 times") != NULL) failed
+     test/ut_prove.c:149: CHECK(frames(0, LEG, 0xF3, 0) == FW_PROVE_TRIES && frames(0, LEG, 0xF3, 1) == 1 + FW_PROVE_TRIES) failed
+     4323 checks, 8 failed
+ok   tries never begin anew: rc=1
+     test/ut_prove.c:156: CHECK(enabling_over(5.0) && w.f.state == FW_ON && !w.f.has_fault && w.f.unproven == 0) failed
+     test/ut_prove.c:157: CHECK(frames(n0, i, 0xF3, -1) == (i == LEG ? 4 : 0)) failed
+     4323 checks, 2 failed
+     4323 checks, 2 failed
+ok   the fault names no leg to start at: rc=1
+     test/ut_prove.c:152: CHECK(w.f.state == FW_FAULT && w.f.follow_mask == 1u << LEG && !w.f.leg[LEG].hold_wait) failed
+     4323 checks, 1 failed
+     4323 checks, 1 failed
+ok   ends where the retry began: rc=1
+     test/ut_prove.c:127: CHECK(far < 1.3 * FW_PROVE_DEG) failed
+     test/ut_prove.c:128: CHECK(fabs(deg(w.f.leg[i].q) - HOME[i]) < 0.02) failed
+     test/ut_prove.c:128: CHECK(fabs(deg(w.f.leg[i].q) - HOME[i]) < 0.02) failed
+     4327 checks, 6 failed
+ok   a retry starts with a jump: rc=1
+     test/ut_prove.c:124: CHECK(w.f.state == FW_ON && !w.f.has_fault && !b.d[LEG].hung && b.d[LEG].enabled && w.f.follow_mask == 0 && w.f.unproven == 0) failed
+     test/ut_prove.c:126: CHECK(step < 0.05) failed
+     test/ut_prove.c:128: CHECK(fabs(deg(w.f.leg[i].q) - HOME[i]) < 0.02) failed
+     2481 checks, 16 failed
+ok   goes on over a late read: rc=1
+     test/ut_prove.c:227: CHECK(fw_proving(&w.f) && w.f.pv_s == s && w.f.leg[0].target == at) failed
+     test/ut_prove.c:227: CHECK(fw_proving(&w.f) && w.f.pv_s == s && w.f.leg[0].target == at) failed
+     test/ut_prove.c:246: CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "the check stroke did not end in 2.5 s: legs [") != NULL && (w.f.pv_late >> LEG & 1)) failed
+     4323 checks, 3 failed
+ok   no time limit: rc=1
+     test/ut_prove.c:246: CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "the check stroke did not end in 2.5 s: legs [") != NULL && (w.f.pv_late >> LEG & 1)) failed
+     test/ut_prove.c:247: CHECK(w.now - t0 < FW_PROVE_CAP + 0.4) failed
+     4323 checks, 2 failed
+     4323 checks, 2 failed
+LIVE the time limit names every leg: rc=0
+     4323 checks, 0 failed
+     4323 checks, 0 failed
+ok   no stroke after a Stop or a fault in it: rc=1
+     test/ut_prove.c:192: CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE) && w.f.state == FW_ENABLING) failed
+     test/ut_prove.c:193: CHECK(enabling_over(3.0) && w.f.state == FW_ON && w.now - t0 > FW_PROVE_T && !w.f.has_fault) failed
+     test/ut_prove.c:192: CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE) && w.f.state == FW_ENABLING) failed
+     4323 checks, 5 failed
+ok   a stroke at every resume: rc=1
+     test/ut_prove.c:78: CHECK(w.f.state == FW_ON && !w.f.has_fault && w.f.unproven == 0) failed
+     test/ut_prove.c:124: CHECK(w.f.state == FW_ON && !w.f.has_fault && !b.d[LEG].hung && b.d[LEG].enabled && w.f.follow_mask == 0 && w.f.unproven == 0) failed
+     test/ut_prove.c:156: CHECK(enabling_over(5.0) && w.f.state == FW_ON && !w.f.has_fault && w.f.unproven == 0) failed
+     4323 checks, 6 failed
+ok   a cleared leg counts as proven: rc=1
+     test/ut_prove.c:259: CHECK(w.f.state == FW_STOPPED && w.f.unproven == 1u << LEG) failed
+     test/ut_prove.c:261: CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE) && enabling_over(3.0) && w.f.state == FW_ON && w.now - t0 > FW_PROVE_T) failed
+     4323 checks, 2 failed
+     4323 checks, 2 failed
+ok   on without a stroke: rc=1
+     test/ut_prove.c:79: CHECK(w.now - t0 > FW_PROVE_T && w.now - t0 < FW_PROVE_T + 0.3) failed
+     test/ut_prove.c:82: CHECK(far[i] > FW_PROVE_DEG - 0.001 && far[i] < FW_PROVE_DEG + 1e-9) failed
+     test/ut_prove.c:82: CHECK(far[i] > FW_PROVE_DEG - 0.001 && far[i] < FW_PROVE_DEG + 1e-9) failed
+     296 checks, 74 failed
+ok   half the stroke: rc=1
+     test/ut_prove.c:82: CHECK(far[i] > FW_PROVE_DEG - 0.001 && far[i] < FW_PROVE_DEG + 1e-9) failed
+     test/ut_prove.c:82: CHECK(far[i] > FW_PROVE_DEG - 0.001 && far[i] < FW_PROVE_DEG + 1e-9) failed
+     test/ut_prove.c:82: CHECK(far[i] > FW_PROVE_DEG - 0.001 && far[i] < FW_PROVE_DEG + 1e-9) failed
+     4519 checks, 36 failed
+17 cases, not as they must be: 1

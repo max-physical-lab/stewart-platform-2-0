@@ -1,0 +1,1 @@
+m341-c cmd enable-proof-mutants 46713a508c59dd6058da2de0741db084352bae1d rc=1 ready_s=33 run_s=17 host=vm ended=01:18:48Z cpu_s=57 cores=3.39 mem_mb=3
