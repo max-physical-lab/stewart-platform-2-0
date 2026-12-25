@@ -91,12 +91,6 @@ def test_one_abandon_is_read_once():
     assert daemon_dropped(machine, runner, go) is None, "one abandon was read twice"
 
 
-def test_a_runner_that_names_no_trajectories_ends_nothing():
-    """The frozen Python runner loads no trajectories in a daemon: no abandon of the daemon's can be its run's."""
-    go = _go()
-    assert daemon_dropped(_machine("Trajectory"), runner_stub(), go) is None and go.dropped is None
-
-
 def test_the_watchdog_ends_a_move_the_daemon_dropped_once_with_its_reason():
     """The pass itself (realhold.watch): a Go under way, not over, that the daemon dropped is held at once with the daemon's reason, and
     the Go reads `dropped`; the next pass, with nothing new abandoned, holds nothing."""

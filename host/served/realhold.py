@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from functools import partial
 import logging
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from host import jsonlog
 from host.base.linkvocab import LinkError
@@ -21,9 +20,6 @@ from host.session.modes import Balance
 from host.session.scriptrun import ScriptRun
 
 from . import realmodes, realmove, realpark, realsessionrec, runfiles
-
-if TYPE_CHECKING:
-    from host.rtclient.machine import Abandon
 
 _LOG = logging.getLogger("host.served.reallive")
 CLOSED = "closed"  # how a recording or a trial ended whose machine's session went (host/served/realsessionrec.py)
@@ -263,28 +259,14 @@ def _new_trip(run) -> str | None:
     return run.tripped or "a runtime guard stopped the drives"
 
 
-@runtime_checkable
-class _ReportsAbandons(Protocol):
-    """A machine whose real-time core says when it abandoned the motion in hand (the rtcore machine, #1525); the frozen Python runner's does not."""
-
-    def take_abandon(self) -> Abandon | None: ...
-
-
-@runtime_checkable
-class _LoadsTrajectories(Protocol):
-    """A runner that names the trajectories it loads (RtRunner, #1525)."""
-
-    def traj_id_of(self, mode: object) -> int | None: ...
-
-
 def daemon_dropped(machine, runner, mode) -> str | None:
     """The run `mode` ended by the daemon (#1525): its why, once; None: none. A Go is marked dropped, so its verdict says `dropped` with the
     daemon's reason (realmove.ended) instead of running out its time and reading `short`. Only the abandon of `mode`'s own trajectory ends it:
     the id it names is the one the runner loaded `mode` under (RtRunner.traj_id_of), so an abandon read late never ends a later run, and a
     stream's (no id) is only the machine's log row. Each abandon is taken once, read or not. Under the runner's lock."""
-    if not isinstance(machine, _ReportsAbandons) or (got := machine.take_abandon()) is None:
+    if (got := machine.take_abandon()) is None:
         return None
-    if not isinstance(runner, _LoadsTrajectories) or got.traj_id is None or runner.traj_id_of(mode) != got.traj_id:
+    if got.traj_id is None or runner.traj_id_of(mode) != got.traj_id:
         return None
     if isinstance(mode, realmove.Go):
         mode.dropped = got.why
