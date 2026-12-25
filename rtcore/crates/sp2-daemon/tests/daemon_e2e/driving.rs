@@ -2,6 +2,7 @@ use sp2_core::LEGS;
 use sp2_core::engine::MachineState;
 use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::*;
+use sp2_daemon::os_rt::HubClass;
 use sp2_daemon::protocol::*;
 use sp2_daemon::rawlog::SEGMENT_BYTES;
 use sp2_daemon::serial_io::SerialConfig;
@@ -170,6 +171,7 @@ fn exercise_daemon(slow_status: bool) {
                 clock: None,
                 raw_base: raw_base_in(),
                 raw_segment_bytes: SEGMENT_BYTES,
+                hub: HubClass::Default,
             },
             d_sh,
         );
@@ -400,6 +402,7 @@ fn enable_is_refused_while_the_board_status_stream_is_behind() {
                 clock: None,
                 raw_base: raw_base_in(),
                 raw_segment_bytes: SEGMENT_BYTES,
+                hub: HubClass::Default,
             },
             d_sh,
         );

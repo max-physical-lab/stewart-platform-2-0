@@ -19,7 +19,6 @@ use sp2_core::engine::{
 use sp2_core::kin::CrankIK;
 use sp2_core::tag_grid::LATE_REBASE_FRACTION;
 
-use crate::diag::warn;
 use crate::link_clock::{LinkTime, monotonic_s};
 use crate::link_stats::LinkStats;
 use crate::os_rt::promote_rt_tick;
@@ -431,12 +430,7 @@ pub fn run_rt_thread(
     power_stop_pending: Arc<AtomicU64>,
     mut ch: RtChannels,
 ) {
-    match promote_rt_tick(engine.rate_hz) {
-        Ok(class) => warn(&format!("sp2-daemon rt-tick: scheduling class {class}")),
-        Err(msg) => warn(&format!(
-            "sp2-daemon rt-tick: {msg} (continuing without the full real-time class)"
-        )),
-    }
+    promote_rt_tick(engine.rate_hz);
 
     let period_s = 1.0 / engine.rate_hz;
     // The loop keeps time on link time: a tick's tag, its pacing and the plant's STATUS times are then one clock, and the board's clock fit
