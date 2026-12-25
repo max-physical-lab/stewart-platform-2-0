@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    r6
+    a path that another replaced is not told so
+    test ipc::upload::tests::a_path_that_begins_takes_the_place_of_the_one_under_way ... FAILED
+CAUGHT
+    s2
+    a second source change drops the speed (engine)
+    test the_trim_and_the_switch_go_on_by_the_time_that_passed ... FAILED
+missed: []
