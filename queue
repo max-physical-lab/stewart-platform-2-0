@@ -360,6 +360,7 @@ hb-q4-r-offforget cmd cloud/law-held-b-q4 hb-q4-r-offforget export SP2_NO_JOBDES
 hb-q4-t-offforget cmd cloud/law-held-b-q4 hb-q4-t-offforget export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/vary.py 'G,H 0-19 tennis' offforget > $OUT/table.txt 2>&1
 hb-q4-v-offsure cmd cloud/law-held-b-q4 hb-q4-v-offsure export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/vrev.py offsure > $OUT/table.txt 2>&1
 hb-q4-r-offsure cmd cloud/law-held-b-q4 hb-q4-r-offsure export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/vary.py 'G,H 0-19 rand' offsure > $OUT/table.txt 2>&1
+hb-q4-t-offsure cmd cloud/law-held-b-q4 hb-q4-t-offsure export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/vary.py 'G,H 0-19 tennis' offsure > $OUT/table.txt 2>&1
 hbe-p1n cmd cloud/hbe-n1 hbe-p1n export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py calm,rail,railrest,hold,wiggle,taken,swap,swap1,gap,gapm,endheld,handend tennis,golf 0.5,1.5 300-305 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
 hbe-h1n cmd cloud/hbe-n1 hbe-h1n export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh probes/hubs.sh G1,H2,F2,R 101/tennis,102/tennis,201/rand
 hbe-p1m cmd cloud/hbe-m1 hbe-p1m export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py calm,rail,railrest,hold,wiggle,taken,swap,swap1,gap,gapm,endheld,handend tennis,golf 0.5,1.5 300-305 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
