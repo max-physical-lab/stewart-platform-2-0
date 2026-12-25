@@ -4,7 +4,7 @@ import numba
 import numpy as np
 from hw.ball import Ball
 from plant import rolling
-from plant.rolling import EL, FK, FS, GIVES, LAID, ONCE, ONCE_S, RELIEF, ROW, W, WAY, constants
+from plant.rolling import EL, FK, FS, GIVES, LAID, ONCE_S, RELIEF, ROW, W, WAY, constants
 
 AGE_S, AGE_DECADES = 0.036, 4.1  # (plant/rolling.py's literals, aged = log10(1+lain/AGE_S)/AGE_DECADES)
 
@@ -27,7 +27,7 @@ def params(b: Ball, way: float = WAY) -> tuple[np.ndarray, np.ndarray]:
     if n:
         waves[len(w) :, :4] = rest[cut:].reshape(-1, 4) * [1e3, 1e3, 1e3, 1.0 / length]
         waves[len(w) :, 5] = length
-    return np.array([b.k, b.radius * 1e3, c[0], c[1], c[2], way * 1e3, *el]), waves
+    return np.array([b.k, b.radius * 1e3, c[0], c[1], 1.0, way * 1e3, *el]), waves  # (once=1: aged is min(1, lain/ONCE_S), as plant/rolling.py now has it)
 
 
 def start(x, y, seed: int) -> np.ndarray:
