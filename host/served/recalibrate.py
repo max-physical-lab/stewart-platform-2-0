@@ -281,9 +281,6 @@ class Recalibrate:
         from host.tapes import imutape
 
         cfg = IM.parse_cfg(str(meta.get("imu_cfg") or ""))
-        if cfg is None and not simulated:
-            self._level_note = "the IMU ranges were never heard"
-            return None
         rows = imutape.samples([(e["t"], e["seq"], e["text"]) for e in events if e["kind"] == "aux"], cfg or IM.RESET)
         return (
             np.array([r[5] for r in rows], float),
