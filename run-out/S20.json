@@ -1,0 +1,1 @@
+{"id": "S20", "rc": 1, "secs": 22.6, "n": 103, "red": ["tests/test_enable_admission_epoch.py::test_an_enable_admitted_before_a_stop_is_refused_at_dequeue_and_never_runs"], "again": ["tests/test_enable_admission_epoch.py::test_an_enable_admitted_before_a_stop_is_refused_at_dequeue_and_never_runs"]}

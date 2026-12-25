@@ -1,0 +1,1 @@
+{"id": "S16", "rc": 1, "secs": 14.2, "n": 36, "red": ["tests/test_stop_trim_freeze_writes.py::test_follow_cannot_be_on_while_the_trim_is_frozen"], "again": ["tests/test_stop_trim_freeze_writes.py::test_follow_cannot_be_on_while_the_trim_is_frozen"]}
