@@ -1,0 +1,39 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................F.                                               [100%]
+=================================== FAILURES ===================================
+_ test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_enable_is _
+
+fake = <tests.fake_g474.FakeG474 object at 0x7f375f7652b0>
+
+    def test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_enable_is(fake):
+        """A leg whose drive has no power does not answer a reboot; the link is fine (STATUS flows), and the host asks again each period. Any other
+        power command nobody answers still drops the link (the G474 does not hear us)."""
+        clock = Clock()
+        m = RtMachine(fake.device, IDENTITY, daemon_binary(), clock, EventLog(clock=clock), link_timeout=3.0).open()
+        try:
+            fake.power_deaf = True
+            for n in range(1, 4):
+                _await_up(m)
+                with pytest.raises(Unanswered):
+                    m.power("reboot", 2)
+>               assert m.link.lost is None and m.silent_reboots == n  # (up: the next period asks again)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               assert (None is None and 0 == 1)
+E                +  where None = <host.rtclient.machine._AuxLink object at 0x7f375f736e70>.lost
+E                +    where <host.rtclient.machine._AuxLink object at 0x7f375f736e70> = <host.rtclient.machine.RtMachine object at 0x7f375ff7b770>.link
+E                +  and   0 = <host.rtclient.machine.RtMachine object at 0x7f375ff7b770>.silent_reboots
+
+tests/test_realpowerup.py:380: AssertionError
+----------------------------- Captured stderr call -----------------------------
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_failed (operator): written, no reply: reply timeout
+=========================== short test summary info ============================
+FAILED tests/test_realpowerup.py::test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_enable_is
+1 failed, 25 passed in 3.23s
