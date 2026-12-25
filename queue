@@ -511,3 +511,5 @@ ss5o15 cmd ss-mut ss-o5-15 sh mutx/runold.sh mutx/old10 S58 S59 S60 S61
 ss5o16 cmd ss-mut ss-o5-16 sh mutx/runold.sh mutx/old10 S62 S63 S64 S65
 ss5o17 cmd ss-mut ss-o5-17 sh mutx/runold.sh mutx/old10 S68 S69 S70 S71
 ss5o18 cmd ss-mut ss-o5-18 sh mutx/runold.sh mutx/old10 S72 S73 S74 S76
+rc-2045r cmd records-red2045 rc-2045r sh tools/test-one.sh tests/test_recalibrate.py tests/test_client_digest.py
+rc-2045 cmd records rc-2045 sh tools/test-one.sh tests/test_recalibrate.py tests/test_client_digest.py
