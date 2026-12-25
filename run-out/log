@@ -1,0 +1,37 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+stroke    park leg 1 place 0.1   | a over 1 ms   1808, over 10 ms    221, other legs   3238,    928 deg/s2 | at 0.303 s with 0.30 deg behind (most 0.30) | on
+stroke    park leg 1 place 0.101 | a over 1 ms  10378, over 10 ms   4045, other legs   4290,   1642 deg/s2 | at 0.304 s with 0.26 deg behind (most 0.30) | on
+stroke    park leg 1 place 0.102 | a over 1 ms  10077, over 10 ms   3937, other legs   4177,   1604 deg/s2 | at 0.300 s with 0.26 deg behind (most 0.30) | on
+stroke    park leg 1 place 0.103 | a over 1 ms  10242, over 10 ms   3835, other legs   4240,   1628 deg/s2 | at 0.298 s with 0.25 deg behind (most 0.30) | on
+stroke    park leg 1 place 0.104 | a over 1 ms   9743, over 10 ms   3825, other legs   4089,   1642 deg/s2 | at 0.296 s with 0.25 deg behind (most 0.30) | on
+stroke    park leg 1 place 0.105 | a over 1 ms   9706, over 10 ms   3771, other legs   3817,   1601 deg/s2 | at 0.294 s with 0.25 deg behind (most 0.30) | on
+stroke    park leg 1 place 0.106 | a over 1 ms   9289, over 10 ms   3734, other legs   4244,   1587 deg/s2 | at 0.293 s with 0.24 deg behind (most 0.30) | on
+stroke    park leg 1 place 0.107 | a over 1 ms   9004, over 10 ms   3673, other legs   4020,   1499 deg/s2 | at 0.289 s with 0.25 deg behind (most 0.31) | on
+stroke    park leg 1 place 0.108 | a over 1 ms   8691, over 10 ms   3573, other legs   3792,   1472 deg/s2 | at 0.286 s with 0.24 deg behind (most 0.31) | on
+stroke    park leg 1 place 0.109 | a over 1 ms   8417, over 10 ms   3538, other legs   3686,   1423 deg/s2 | at 0.284 s with 0.23 deg behind (most 0.31) | on
+stroke    park leg 1 place 0.11  | a over 1 ms   8151, over 10 ms   3469, other legs   3498,   1405 deg/s2 | at 0.281 s with 0.22 deg behind (most 0.31) | on
+stroke    park leg 3 place 0.1   | a over 1 ms    835, over 10 ms    213, other legs   3227,    930 deg/s2 | at 0.359 s with 0.00 deg behind (most 0.30) | on
+stroke    park leg 3 place 0.101 | a over 1 ms    835, over 10 ms    213, other legs   3227,    930 deg/s2 | at 0.359 s with 0.00 deg behind (most 0.30) | on
+stroke    park leg 3 place 0.102 | a over 1 ms  10558, over 10 ms   3990, other legs   4040,   1614 deg/s2 | at 0.302 s with 0.27 deg behind (most 0.30) | on
+stroke    park leg 3 place 0.103 | a over 1 ms  10104, over 10 ms   3883, other legs   4105,   1626 deg/s2 | at 0.299 s with 0.25 deg behind (most 0.30) | on
+stroke    park leg 3 place 0.104 | a over 1 ms   9428, over 10 ms   3796, other legs   3930,   1597 deg/s2 | at 0.294 s with 0.25 deg behind (most 0.30) | on
+stroke    park leg 3 place 0.105 | a over 1 ms   8882, over 10 ms   3721, other legs   3644,   1569 deg/s2 | at 0.292 s with 0.25 deg behind (most 0.30) | on
+stroke    park leg 3 place 0.106 | a over 1 ms   8989, over 10 ms   3709, other legs   4137,   1528 deg/s2 | at 0.292 s with 0.23 deg behind (most 0.30) | on
+stroke    park leg 3 place 0.107 | a over 1 ms   8957, over 10 ms   3683, other legs   4042,   1515 deg/s2 | at 0.290 s with 0.25 deg behind (most 0.30) | on
+stroke    park leg 3 place 0.108 | a over 1 ms   8932, over 10 ms   3610, other legs   3789,   1499 deg/s2 | at 0.287 s with 0.24 deg behind (most 0.30) | on
+stroke    park leg 3 place 0.109 | a over 1 ms   8197, over 10 ms   3530, other legs   3706,   1465 deg/s2 | at 0.284 s with 0.24 deg behind (most 0.30) | on
+stroke    park leg 3 place 0.11  | a over 1 ms   8451, over 10 ms   3470, other legs   3440,   1432 deg/s2 | at 0.283 s with 0.23 deg behind (most 0.30) | on
+stroke    park leg 5 place 0.1   | a over 1 ms    833, over 10 ms    204, other legs   3012,    760 deg/s2 | at 0.449 s with 0.00 deg behind (most 0.30) | on
+stroke    park leg 5 place 0.101 | a over 1 ms    833, over 10 ms    204, other legs   2973,    760 deg/s2 | at 0.449 s with 0.00 deg behind (most 0.30) | on
+stroke    park leg 5 place 0.102 | a over 1 ms  10555, over 10 ms   3950, other legs   4141,   1644 deg/s2 | at 0.302 s with 0.26 deg behind (most 0.31) | on
+stroke    park leg 5 place 0.103 | a over 1 ms  10179, over 10 ms   3925, other legs   4291,   1623 deg/s2 | at 0.300 s with 0.26 deg behind (most 0.31) | on
+stroke    park leg 5 place 0.104 | a over 1 ms   9868, over 10 ms   3834, other legs   4219,   1609 deg/s2 | at 0.297 s with 0.25 deg behind (most 0.31) | on
+stroke    park leg 5 place 0.105 | a over 1 ms   9548, over 10 ms   3730, other legs   3753,   1557 deg/s2 | at 0.293 s with 0.25 deg behind (most 0.31) | on
+stroke    park leg 5 place 0.106 | a over 1 ms   9348, over 10 ms   3709, other legs   3904,   1530 deg/s2 | at 0.292 s with 0.23 deg behind (most 0.31) | on
+stroke    park leg 5 place 0.107 | a over 1 ms   9055, over 10 ms   3680, other legs   3987,   1493 deg/s2 | at 0.290 s with 0.25 deg behind (most 0.31) | on
+stroke    park leg 5 place 0.108 | a over 1 ms   8713, over 10 ms   3595, other legs   3843,   1466 deg/s2 | at 0.288 s with 0.23 deg behind (most 0.31) | on
+stroke    park leg 5 place 0.109 | a over 1 ms   8913, over 10 ms   3559, other legs   3623,   1492 deg/s2 | at 0.286 s with 0.23 deg behind (most 0.31) | on
+stroke    park leg 5 place 0.11  | a over 1 ms   8619, over 10 ms   3532, other legs   3582,   1484 deg/s2 | at 0.284 s with 0.23 deg behind (most 0.31) | on
+WORST stroke park leg 1: 10378 over 1 ms (place 0.101), 4045 over 10 ms; the other legs 4290, 1642
+WORST stroke park leg 3: 10558 over 1 ms (place 0.102), 3990 over 10 ms; the other legs 4137, 1626
+WORST stroke park leg 5: 10555 over 1 ms (place 0.102), 3950 over 10 ms; the other legs 4291, 1644
