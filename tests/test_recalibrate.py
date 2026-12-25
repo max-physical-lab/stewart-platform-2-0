@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -262,6 +263,25 @@ def test_a_passing_refusal_that_outlasts_its_bound_ends_the_job(monkeypatch):
     w.refuse_starts = [HOST_STALLED] * 999
     got = w.run()
     assert got["code"] == "failed" and w.refused_starts > 1 and not w.moves, got
+
+
+@pytest.mark.parametrize(("outcome", "ok"), [("stale", False), ("done", True)])
+def test_the_settle_move_is_judged_by_its_job_record(monkeypatch, outcome, ok):
+    """#2073: the plate stands at home on the reads, but its own move's record says the reads were stale: not calibrated."""
+    w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+
+    def start(live, page, msg):
+        go = realmove.Go(SimpleNamespace(T=1.0))
+        go.job = "boot-1"
+        w.session.host.mode, w.pose = go, HOME.copy()
+        threading.Timer(0.2, lambda: setattr(w.session.host, "mode", None)).start()
+
+    monkeypatch.setattr(recalibrate.realmove, "start", start)
+    monkeypatch.setattr(w.live.jobs, "record", lambda job: {"status": "ended", "outcome": outcome})
+    got = w.run()
+    assert got["ok"] is ok, got
+    if not ok:
+        assert got["code"] == "not_settled" and outcome in got["why"]
 
 
 @pytest.mark.parametrize("why", ["moving", CAL_LATE])
