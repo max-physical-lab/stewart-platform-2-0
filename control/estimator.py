@@ -82,7 +82,7 @@ class BallKF:
         self._at = 0.0  # s: the instant of _x and P
         # as the last frame left them, taken on by the inputs that no later one can come before
         self._x, self.P = np.zeros(kfkernel.N), np.zeros((kfkernel.N, kfkernel.N))
-        self._m, self._Z = np.zeros(kfkernel.M), np.zeros((kfkernel.FRAMES, 3))
+        self._m, self._Z = np.zeros(kfkernel.M), np.zeros((kfkernel.FRAMES, 7))
         self._m[kfkernel.NOISE] = (spec.meas_mm / spec.adapt_scale) ** 2  # (the gain starts at meas_mm's)
         self._in: deque[tuple[float, float, float, float]] = deque()  # (from, to, input) of each step since then
         self._level = np.array([0.0, 0.0, spec.level0**2])  # mm/s², and its variance: the plate's, of any ball
