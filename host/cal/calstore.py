@@ -11,7 +11,7 @@ import os
 import socket
 import uuid
 from collections.abc import Callable, Iterable
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -34,7 +34,7 @@ from host.cal.calrules import (
 # How long a caller waits for the calhist lock (lock_timeout) when a writer holds it. CalStore.update, fullsync on, 100 updates per run,
 # 2026-12-01 on oscar: at load ~110 (4 runs) median 14 ms, p99 39–66 ms, max 48–143 ms; at load 1.5 (1 run) median 10 ms, p99 16 ms,
 # max 17 ms. The old 0.05 s is under the loaded p99; 0.25 s is ~4× the worst loaded p99 and ~1.7× the worst loaded max. A waiter waits
-# only while the lock is held (a free lock is taken at once). Who waits for how long: caltrim's worker and the current writer
+# only while the lock is held (a free lock is taken at once). Who waits for how long: the current writer
 # under the runner lock (the check and the save are one step: correctness over tick latency) use LOCK_WAIT_S, so the 1 kHz tick may wait
 # that long for a contended calhist lock; calwrites.zero_apply's store write under the tick's lock uses 0.05 s (a contended lock is refused,
 # not waited on; its measured stall is in calwrites.zero_apply); the CLI uses the default.
@@ -44,7 +44,7 @@ LOCK_WAIT_S = 0.25
 class Conflict(RuntimeError):
     """kind: "rev" (another writer changed what this one guards), "locked" (the lock stayed taken), "foreign" (the file was rewritten by a
     program that does not know the store), "journal" (a pending operation is in the way, or is not the one named), "held" (a hub holds the
-    serial port and this process is not the hub nor its job: the calibration the hub has in memory would go stale), "busy" (a publish kept racing the running zero)."""
+    serial port and this process is not the hub nor its job: the calibration the hub has in memory would go stale)."""
 
     def __init__(
         self,
@@ -81,7 +81,7 @@ def _error(msg: str) -> Exception:
 
 def origin_of(source: str, verb: str | None = None, who: str | None = None, client: str | None = None, **extra) -> dict:
     """Who wrote a calibration version, recorded on it (`write.origin`, the history index row, a journal entry): `source` is what the
-    write is for (manual, landing, vision, trim, skip, fold, restore, reconcile, rollback, or an actor); `verb` the
+    write is for (manual, landing, vision, skip, fold, restore, reconcile, rollback, or an actor); `verb` the
     page's verb when a page asked; `who` the lease holder's name and `client` its page (None when nothing asked, as a job's own write)."""
     return {"source": source, "verb": verb, "who": who, "client": client, **extra}
 
@@ -239,15 +239,11 @@ class CalStore:
         guard: Iterable[str] = (),
         create: bool = False,
         origin: dict | None = None,
-        publication=None,
     ) -> dict:
         """Run fn on a copy of the file under the lock; write it back as rev+1. `expect_rev` (the rev the caller loaded) with `guard` (the host
         keys it writes): Conflict if another writer changed one of those after it; without `guard`, if the rev moved at all; None = unchecked
-        (a Calib built in code was never loaded). ValueError: the actor changed a key that is not its own (a programming error).
-        `publication`, when supplied, is entered only after acquiring the store lock, before any history or file write."""
-        return self._update(
-            actor, reason, fn, expect_rev=expect_rev, guard=guard, create=create, origin=origin, publication=publication
-        )
+        (a Calib built in code was never loaded). ValueError: the actor changed a key that is not its own (a programming error)."""
+        return self._update(actor, reason, fn, expect_rev=expect_rev, guard=guard, create=create, origin=origin)
 
     def adopt(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_digest: str | None) -> dict:
         """Only `calcli adopt` uses this: the file was rewritten by a program that does not know the store (ForeignWrite otherwise), and is
@@ -267,7 +263,6 @@ class CalStore:
         accept_foreign: bool = False,
         expect_digest: str | None = None,
         origin: dict | None = None,
-        publication=None,
     ) -> dict:
         prefix, allowed = rule(actor)
         org = origin_of(actor) if origin is None else origin
@@ -294,9 +289,7 @@ class CalStore:
                 raise _error(f"{actor}: a calibration needs legmap, sign, turns and zero")
             new_rev, at = have + 1, calhist.now()
             doc, keys = self._stamp(doc, before, keys, actor, prefix, reason, new_rev, at, org)
-            # The fence covers the complete durable publication, including history, but not waiting for this store lock.
-            with publication() if publication is not None else nullcontext():
-                return self._persist(raw, before, doc, keys, actor, reason, at, org)
+            return self._persist(raw, before, doc, keys, actor, reason, at, org)
 
     def _base_rev(self, before: dict, accept_foreign: bool) -> int:
         """The rev the next write goes after: the file's own, unless the file was rewritten by a program that does not know the store
@@ -494,20 +487,12 @@ class CalStore:
     def commit(
         self, op_id: str, actor: str, apply: Callable[[dict], None], reason: str, origin: dict | None = None
     ) -> dict:
-        """Apply the operation and drop `pending`. The legs it names (`pending.legs`) are folded: their trimmed zero (trim_pending) is
-        superseded by the zero just set, so they leave trim_pending (the whole of it when none is left)."""
+        """Apply the operation and drop `pending`."""
 
         def fn(doc: dict) -> None:
-            p = self._pending(doc, op_id)
+            self._pending(doc, op_id)
             apply(doc)
             del doc["pending"]
-            tp = doc.get("trim_pending")
-            if tp and p.get("legs"):
-                left = [j for j in tp.get("legs", []) if j not in p["legs"]]
-                if left:
-                    doc["trim_pending"] = {**tp, "legs": left}
-                else:
-                    del doc["trim_pending"]
 
         return self.update(actor, reason, fn, origin=origin)
 

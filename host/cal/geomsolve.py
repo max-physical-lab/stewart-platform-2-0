@@ -263,7 +263,7 @@ def _summarise(prob: Problem, stills: list[Still], fit: Fit) -> None:
 
 def camera_cranks(prob: Problem, values: dict, source: str, obs, guess=None) -> np.ndarray:
     """The encoder angles (rad) the camera implies for one observation: the pose it sees, through the identified mechanism's IK.
-    A still's crank error (Follow's, the skip watch's) is this less the encoders' reading."""
+    A still's crank error (the skip watch's) is this less the encoders' reading."""
     return camera_view(prob, values, source, obs, guess)[0]
 
 
