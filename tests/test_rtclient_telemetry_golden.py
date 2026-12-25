@@ -100,7 +100,7 @@ def test_the_host_decodes_the_age_of_the_command_the_plate_follows_and_that_its_
     payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
     t = decode_telemetry(payload)
     assert (t.aim_age_ms, t.stream_expired) == (f["aim_age_ms"], True) == (62.5, True)
-    none = decode_telemetry(payload[:-20] + struct.pack("<d", float("nan")) + payload[-20:])
+    none = decode_telemetry(payload[:-28] + struct.pack("<d", float("nan")) + payload[-20:])
     assert none.aim_age_ms is None and not replace(none, flags=f["flags"] & ~8).stream_expired
 
 

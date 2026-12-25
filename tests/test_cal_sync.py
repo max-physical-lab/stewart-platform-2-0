@@ -247,12 +247,24 @@ def test_a_trim_drop_the_daemon_tells_is_logged_once_shown_and_the_zeros_count_a
     from host.session import hostframe
 
     runner, daemon, rows = _runner()
-    runner.host.measured = lambda: np.zeros(6)  # (the stub's sync reads no local time: the frame here says the trim count)
+    runner.host.measured = lambda: np.zeros(
+        6
+    )  # (the stub's sync reads no local time: the frame here says the trim count)
+    runner.host.read_age_ms = lambda: None
     _passes(runner)
     assert runner.orders.cal_late is None and len(_told(daemon)) == 1
     snap = decode_telemetry(bytes(TELEMETRY_BYTES))._replace(
-        ticks=1, trim_drops=1, trim_without=True, flags=FLAG_LINK_UP, state="on", qok=0x3F,
-        drives=("on",) * 6, t_read=(0.0,) * 6, q_read=(0.0,) * 6, pose=(0.0,) * 6, q_cmd=(0.0,) * 6,
+        ticks=1,
+        trim_drops=1,
+        trim_without=True,
+        flags=FLAG_LINK_UP,
+        state="on",
+        qok=0x3F,
+        drives=("on",) * 6,
+        t_read=(0.0,) * 6,
+        q_read=(0.0,) * 6,
+        pose=(0.0,) * 6,
+        q_cmd=(0.0,) * 6,
     )
     runner.on_telemetry(snap)
     runner.mirror_host()
