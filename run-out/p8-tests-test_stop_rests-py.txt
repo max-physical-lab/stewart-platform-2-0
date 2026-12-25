@@ -1,0 +1,23 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.................F                                                       [100%]
+=================================== FAILURES ===================================
+_ test_a_hold_that_was_taken_or_a_motion_between_two_lost_ones_starts_the_count_over _
+
+    def test_a_hold_that_was_taken_or_a_motion_between_two_lost_ones_starts_the_count_over():
+        """A hold after a motion is told whether or not the answer to the one before it has come."""
+        lost = Answer(UNHEARD["timed out"])
+        runner, daemon, rows = _runner(hold=[lost, Answer(), lost, Answer(comes=threading.Event()), lost])
+        _hold(runner, passes=2)  # (sent again, and taken)
+        _hold(runner, passes=2)
+        started(runner, Go(plan_stub()))
+        _hold(runner, passes=2)
+>       assert daemon.sent == ["hold", "hold", "hold", "hold", *MOVE, "hold", "hold"]
+E       AssertionError: assert ['hold', 'hol...t_trajectory'] == ['hold', 'hol...jectory', ...]
+E         
+E         Right contains 2 more items, first extra item: 'hold'
+E         Use -v to get more diff
+
+tests/test_stop_rests.py:277: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_stop_rests.py::test_a_hold_that_was_taken_or_a_motion_between_two_lost_ones_starts_the_count_over
+1 failed, 17 passed in 69.79s (0:01:09)

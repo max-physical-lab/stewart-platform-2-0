@@ -1,0 +1,64 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F......FF.                                                               [100%]
+=================================== FAILURES ===================================
+__ test_a_move_home_plays_on_a_lease_that_is_renewed_while_the_evidence_holds __
+
+    def test_a_move_home_plays_on_a_lease_that_is_renewed_while_the_evidence_holds():
+        home = Home()
+        started(home.runner, home.go)
+        home.runner.orders.step()
+        (path,) = home.daemon.of("load_trajectory")
+>       (start,), (renewal,) = home.daemon.of("start_recovery"), home.daemon.of("renew_recovery")
+                  ^^^^^^^^^^
+E       ValueError: not enough values to unpack (expected 1, got 0)
+
+tests/test_home_sends_end_with_the_state.py:66: ValueError
+_ test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof[the proof] _
+
+what = 'the proof'
+
+    @pytest.mark.parametrize("what", ["the proof", "the evidence"])
+    def test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof(what: str):
+        home = Home()
+        started(home.runner, home.go)
+        if what == "the proof":
+            home.does[2] = lambda: end(home)  # (after the renewal's check)
+        else:
+            home.evidence = EVIDENCE
+        home.runner.orders.step()
+>       assert home.leases() == ["start_recovery"] and home.daemon.sent[-1] == "hold"
+E       AssertionError: assert (['start_recovery'] == ['start_recovery']
+E         
+E         Use -v to get more diff and 'start_recovery' == 'hold'
+E         
+E         - hold
+E         + start_recovery)
+
+tests/test_home_sends_end_with_the_state.py:107: AssertionError
+_ test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof[the evidence] _
+
+what = 'the evidence'
+
+    @pytest.mark.parametrize("what", ["the proof", "the evidence"])
+    def test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof(what: str):
+        home = Home()
+        started(home.runner, home.go)
+        if what == "the proof":
+            home.does[2] = lambda: end(home)  # (after the renewal's check)
+        else:
+            home.evidence = EVIDENCE
+        home.runner.orders.step()
+>       assert home.leases() == ["start_recovery"] and home.daemon.sent[-1] == "hold"
+E       AssertionError: assert (['start_recovery'] == ['start_recovery']
+E         
+E         Use -v to get more diff and 'start_recovery' == 'hold'
+E         
+E         - hold
+E         + start_recovery)
+
+tests/test_home_sends_end_with_the_state.py:107: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_home_sends_end_with_the_state.py::test_a_move_home_plays_on_a_lease_that_is_renewed_while_the_evidence_holds
+FAILED tests/test_home_sends_end_with_the_state.py::test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof[the proof]
+FAILED tests/test_home_sends_end_with_the_state.py::test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof[the evidence]
+3 failed, 7 passed in 1.54s

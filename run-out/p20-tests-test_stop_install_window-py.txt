@@ -1,0 +1,75 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+______ test_a_stop_in_a_starts_last_window_holds_what_was_started[a move] ______
+
+kind = 'a move'
+
+    @pytest.mark.parametrize("kind", ["a move", "a stream"])
+    def test_a_stop_in_a_starts_last_window_holds_what_was_started(kind):
+        runner = rt_runner_stub(host=host_stub())
+        live = double_live(lambda m: None, session=session_stub(runner=runner, host=runner.host))
+        live.consistency.look("camera", True)
+        live.stops.queue = StopQueue(
+            run=live.stops.run_stop, answer=lambda p, m, why: None, start=lambda fn: None
+        )  # the Stop runs on the test's thread below
+        answers: list = []
+        stop = threading.Thread(target=lambda: answers.append(live.stops.run_stop({"type": "stopScript"})))
+    
+        def a_stop_comes() -> None:  # (what goes in with a trial's mode: after the start's last look, under its lock)
+            live.stops.admit("stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset())
+            stop.start()  # (not joined here: it waits for the runner's lock)
+    
+        mode = Go(plan_stub()) if kind == "a move" else Follow(lambda t: runner.host.setpoint)
+        live.drive(1, mode, trial=a_stop_comes)
+        stop.join(5)
+        assert answers == [None], "the Stop never finished, or was refused"
+        for _ in range(3):
+            runner.orders.step()
+        path = ["load_trajectory", "start_trajectory"] if kind == "a move" else []
+>       assert runner.machine.client.sent == [*path, "hold", "freeze_trim"]
+E       AssertionError: assert ['load_trajec...'freeze_trim'] == ['load_trajec...'freeze_trim']
+E         
+E         At index 2 diff: 'freeze_trim' != 'hold'
+E         Right contains one more item: 'freeze_trim'
+E         Use -v to get more diff
+
+tests/test_stop_install_window.py:41: AssertionError
+_____ test_a_stop_in_a_starts_last_window_holds_what_was_started[a stream] _____
+
+kind = 'a stream'
+
+    @pytest.mark.parametrize("kind", ["a move", "a stream"])
+    def test_a_stop_in_a_starts_last_window_holds_what_was_started(kind):
+        runner = rt_runner_stub(host=host_stub())
+        live = double_live(lambda m: None, session=session_stub(runner=runner, host=runner.host))
+        live.consistency.look("camera", True)
+        live.stops.queue = StopQueue(
+            run=live.stops.run_stop, answer=lambda p, m, why: None, start=lambda fn: None
+        )  # the Stop runs on the test's thread below
+        answers: list = []
+        stop = threading.Thread(target=lambda: answers.append(live.stops.run_stop({"type": "stopScript"})))
+    
+        def a_stop_comes() -> None:  # (what goes in with a trial's mode: after the start's last look, under its lock)
+            live.stops.admit("stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset())
+            stop.start()  # (not joined here: it waits for the runner's lock)
+    
+        mode = Go(plan_stub()) if kind == "a move" else Follow(lambda t: runner.host.setpoint)
+        live.drive(1, mode, trial=a_stop_comes)
+        stop.join(5)
+        assert answers == [None], "the Stop never finished, or was refused"
+        for _ in range(3):
+            runner.orders.step()
+        path = ["load_trajectory", "start_trajectory"] if kind == "a move" else []
+>       assert runner.machine.client.sent == [*path, "hold", "freeze_trim"]
+E       AssertionError: assert ['freeze_trim'] == ['hold', 'freeze_trim']
+E         
+E         At index 0 diff: 'freeze_trim' != 'hold'
+E         Right contains one more item: 'freeze_trim'
+E         Use -v to get more diff
+
+tests/test_stop_install_window.py:41: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_stop_install_window.py::test_a_stop_in_a_starts_last_window_holds_what_was_started[a move]
+FAILED tests/test_stop_install_window.py::test_a_stop_in_a_starts_last_window_holds_what_was_started[a stream]
+2 failed in 1.20s
