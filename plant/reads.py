@@ -112,6 +112,10 @@ class Reads:
             ids = self._ballids = (int(j.qposadr[0]), int(j.dofadr[0]), m.body("ball").id, m.body("plate").id)
         return ids
 
+    def ball_axes(self) -> np.ndarray:
+        """The ball's own axes in the world, its columns."""
+        return self.view().xmat[self._ball_ids()[2]].reshape(3, 3).copy()
+
     def ball_state(self) -> dict:
         """Ball on the plate, in the plate frame: position (mm; z = gap from the
         top surface to the ball's bottom), velocity (mm/s) and spin (rad/s),

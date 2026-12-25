@@ -5,7 +5,8 @@ host `latency` s after the exposure (USB transfer + detection), or with a `wire`
 the end of the transfer under way, and its time is then what the host makes of its
 arrival, as on the machine (hw/beat.py). The plant renders
 the frame truthfully: the ball's center through the real plate pose and
-both acrylic slabs (hw/camera.py), plus pixel noise. The frame carries
+both acrylic slabs (hw/camera.py), plus pixel noise and, for a ball that is not alike all round
+(hw/ball.py `sight`), an error that turns with it. The frame carries
 the pixel; reading it back onto the plate is the host's (host/session/modes.py
 Balance, with its belief of the plate pose: host/session/host.py), which fills `xy`.
 A ball outside the image or hidden by the machine, or not yet placed
@@ -22,10 +23,12 @@ from dataclasses import replace
 
 import numpy as np
 
+from hw.ball import Ball
 from hw.beat import Beat
 from hw.camera import Camera, CameraSpec, Frame, ball_stream, camera_fps
 from plant.sightline import Sightline
 from plant.plant import Plant
+from plant.rolling import surface
 
 
 class Sensor:
@@ -39,6 +42,7 @@ class Sensor:
         self.next = plant.t + phase  # first exposure, s
         self.queue: deque[Frame] = deque()
         self.beat = Beat(self.spec.fps)
+        self._seen_of: tuple[Ball, np.ndarray] | None = None  # the ball and its `sight` over its surface
 
     @classmethod
     def _spec(cls, plant: Plant, spec: CameraSpec | None) -> CameraSpec:
@@ -63,13 +67,25 @@ class Sensor:
             return Frame(t, ready, None, s["pos"][:2].copy())
         R, _ = p.plate_frame()
         center = s["world"]
-        px = self.cam.project(center, R)
+        px = self.cam.project(center + self._astray(p.ball, R[:, 2]), R)
         if not (self.cam.in_image(px) and self.sight.visible(p.view(), center)):
             return Frame(t, ready, None, s["pos"][:2].copy())
         ball = p.ball
         assert ball is not None  # placed
         d_px = self.cam.diameter(center, R, ball.radius_mm, px) + self.rng_d.normal(0, self.spec.noise_d_px)
         return Frame(t, ready, px + self.rng.normal(0, self.spec.noise_px, 2), s["pos"][:2].copy(), d_px=d_px)
+
+    def _astray(self, ball: Ball, up: np.ndarray) -> np.ndarray:
+        """How far off its middle the ball is taken to be (world, mm), by the side it turns `up` to the camera: the slope of a height over its surface."""
+        if not ball.sight:
+            return np.zeros(3)
+        if self._seen_of is None or self._seen_of[0] is not ball:
+            rng = np.random.default_rng([int(ball.relief_seed), 3])
+            self._seen_of = ball, surface(ball.sight * 1e3, ball.sight_len, rng)
+        waves, axes = self._seen_of[1], self.plant.ball_axes()
+        k = waves[:, :3]
+        off = axes @ (waves[:, 4] * np.sin(k @ (ball.radius * up @ axes) + waves[:, 3]) @ k)
+        return off - (off @ up) * up
 
     def _told(self, t: float) -> tuple[float, float]:
         """(when the frame exposed at `t` is at the host, the exposure the host makes of that)."""

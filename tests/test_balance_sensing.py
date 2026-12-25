@@ -5,6 +5,7 @@
 frame: each frame's position against where the ball was at its exposure; estimate: the filter's position and velocity for now;
 latest: the newest frame taken as now (no latency compensation)."""
 
+import mujoco
 import numpy as np
 import pytest
 
@@ -142,6 +143,30 @@ def test_a_parked_ball_is_not_seen():
         p.step()
         frames += s.update()
     assert frames and all(f.px is None for f in frames + list(s.queue))
+
+
+def test_a_ball_unlike_all_round_is_seen_off_its_middle_by_the_side_it_shows():
+    """0.4 mm an axis, another after 5 mm of way, and the same again on the same side; the ball itself lies still."""
+    p = Plant("tennis:sight=4e-4,sight_len=5e-3,relief_seed=3")
+    p.place_ball((20, -10))
+    s = Sensor(p, CameraSpec(noise_px=0.0))
+    qa = p.reads._ball_ids()[0]
+
+    def off(turn: np.ndarray) -> np.ndarray:
+        p.d.qpos[qa + 3 : qa + 7] = turn / np.linalg.norm(turn)
+        mujoco.mj_forward(p.m, p.d)
+        f = s._expose(p.t)
+        assert f.px is not None and p.ball is not None and np.allclose(f.truth, (20, -10), atol=0.01)
+        R, x = p.plate_frame()
+        return s.cam.backproject(f.px, R, 1e3 * x, p.ball.radius_mm)[:2] - f.truth
+
+    turns = np.random.default_rng(0).normal(size=(300, 4))
+    errors = np.array([off(q) for q in turns])
+    assert np.sqrt((errors**2).mean(0)) == pytest.approx([0.4, 0.4], rel=0.25)
+    assert off(turns[0]) == pytest.approx(errors[0], abs=1e-9)
+    one = turns[0] / np.linalg.norm(turns[0])
+    small = off(one + 0.005 * np.array([-one[1], one[0], one[3], -one[2]]))  # 0.01 rad: 0.3 mm of way
+    assert np.abs(small - errors[0]).max() < 0.1
 
 
 def test_frames_must_come_after_the_filter_and_within_its_history():
