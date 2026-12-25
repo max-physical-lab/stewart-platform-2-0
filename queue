@@ -139,3 +139,4 @@ tz-cam-mn cmd cloud/rest-cmp2 tz-cam-mn export SP2_NO_JOBDESK='cloud session: no
 spc-old cmd cloud/silent-pc-probe spc-old sh tools/probe_loop.sh 0
 spc-wait cmd cloud/silent-pc-probe spc-wait sh tools/probe_loop.sh 1
 # ID shard BRANCH I K | ID cmd BRANCH NAME CMD...      most urgent first; the runner (branch cloud/runner) takes the first unclaimed one
+hwcsilent-1 cmd cloud/runner hwcsilent-1 rm -rf /tmp/hwcs; git clone -q https://github.com/max-physical-lab/hw-console /tmp/hwcs && cd /tmp/hwcs && git checkout -q 736afc2f1d5e568889ec1049921f1852d4a016cd && uv sync -q && uv run pytest -q tests/test_ops_sh.py tests/test_ops_service_host.py tests/test_ops_crashreport.py
