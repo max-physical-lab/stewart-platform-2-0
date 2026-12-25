@@ -41,7 +41,6 @@ BESIDE = 15.0  # mm: a frame no farther off than this, less than the smallest ba
 MISS_MIN = 0.01  # the least that MISS is taken for: 0.04 mm of 0.36, a camera's best
 
 STILL_S, STILL_V = 0.1, 8.0  # s, mm/s: a ball whose frames of so long show no more speed than this lies
-FAINT = 50.0  # mm/s²: a ball with less drag than this is held by nothing: it shows no speed only while it turns round
 # mm/s: one whose drag may still turn out to be less lies once its frames show less than this for twice as long
 UNSURE_V = 3.0
 STOPS_V = 25.0  # mm/s: a ball that the filter has faster than this does not lie
@@ -347,23 +346,23 @@ def _hit(x, P, m, Z, said, z0, z1, R, now, s):
 
 
 @numba.njit(cache=True)
-def holds(x, P):
+def holds(x, P, s):
     """Whether the ball is known to have a friction that can hold it."""
-    return x[8] - math.sqrt(P[8, 8]) >= FAINT
+    return x[8] - math.sqrt(P[8, 8]) >= s.faint
 
 
 @numba.njit(cache=True)
-def _stands(x, P, m, Z, t):
+def _stands(x, P, m, Z, t, s):
     """Whether a ball's last frames show no speed, and where they have it: (yes, x, y)."""
     n = int(m[COUNT])
     on = line(Z, n, t - STILL_S, t)
     v = math.sqrt(on[2] * on[2] + on[3] * on[3])
-    if holds(x, P):
+    if holds(x, P, s):
         yes = v < STILL_V + 1.5 * on[4] * math.sqrt(m[NOISE]) < math.inf
     else:
         was = line(Z, n, t - 2 * STILL_S, t - STILL_S)
         v = max(v, math.sqrt(was[2] * was[2] + was[3] * was[3]))
-        yes = x[8] >= FAINT and v < UNSURE_V and max(on[4], was[4]) < math.inf
+        yes = x[8] >= s.faint and v < UNSURE_V and max(on[4], was[4]) < math.inf
     return yes, on[0] - on[2] * STILL_S / 2, on[1] - on[3] * STILL_S / 2
 
 
@@ -411,7 +410,7 @@ def frame(x, P, m, Z, t, z0, z1, R, blur, a0, a1, s):
         x[6], x[7] = x[6] * s.level0 / lean, x[7] * s.level0 / lean
     if x[2] * x[2] + x[3] * x[3] >= STOPS_V * STOPS_V:
         return
-    yes, px, py = _stands(x, P, m, Z, t)
+    yes, px, py = _stands(x, P, m, Z, t, s)
     if yes:
         elsewhere = math.hypot(px - m[AT], py - m[AT + 1]) > 2 * s.uneven_mm
         m[LIES], m[AT], m[AT + 1], m[SINCE] = 1.0, px, py, t

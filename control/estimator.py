@@ -63,6 +63,7 @@ class KFSpec:
     level0: float = 240.0  # mm/s², initial uncertainty of the level and the most it is taken for: REAL's base leans by up to 2.1° (17 runs of 12-25)
     drag0: float = 120.0  # mm/s², the drag of a ball nothing is known of,
     drag_sd: float = 250.0  # and how far off it may be
+    faint: float = 50.0  # mm/s²: a ball with less drag than this is held by nothing: it shows no speed only while it turns round
     gain_sd: float = 0.1  # initial uncertainty of c
     adapt: float = 0.02  # per frame: how fast the noise follows what four successive frames show (≥ meas_mm)
     adapt_scale: float = 1.5  # × the σ the frames show, for the gain: the loop wants more smoothing than the noise
@@ -187,7 +188,7 @@ class BallKF:
             "pull": x[4:6].copy(),
             "gain": float(x[9]),
             "drag": float(x[8]),
-            "holds": bool(kfkernel.holds(x, self.P)),
+            "holds": bool(kfkernel.holds(x, self.P, self._s)),
             "bias": x[4:6] - x[8] * x[2:4] / math.hypot(x[2], x[3], kfkernel.SLOW),
             "level": x[6:8].copy(),
             "fades": 0.0 if self.lies else math.hypot(x[2], x[3]) / self.spec.uneven_mm,

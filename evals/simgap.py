@@ -320,6 +320,8 @@ def main(argv: list[str] | None = None) -> int:
             const=name,
             help=f"evals/machines.py {name} (else measured)",
         )
+    for name in ("ctl", "kf"):
+        s.add_argument(f"--{name}", default="", help="as evals.balltests: another law on the same machines")
     r = sub.add_parser("real", help="read recordings, a row each")
     r.add_argument("ball", metavar="NAME=RADIUS_MM")
     r.add_argument("tapes", nargs="+")
@@ -347,7 +349,7 @@ def main(argv: list[str] | None = None) -> int:
         ball, _, radius = a.ball.partition("=")
         work, jobs = partial(_real, ball, float(radius)), a.tapes
     else:
-        work = partial(_one, balltests.Machine("tennis", a.truth, "", ""), getattr(machines, a.machine or "measured"))
+        work = partial(_one, balltests.Machine("tennis", a.truth, a.ctl, a.kf), getattr(machines, a.machine or "measured"))
         jobs = [(test, d) for test in a.tests for d in a.draws]
     with procpool.pool(a.j or balltests.workers()) as ex:
         for row in ex.map(work, jobs):
