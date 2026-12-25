@@ -1,0 +1,120 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+___ test_a_run_starts_where_it_is_installed_and_goes_home_before_its_script ____
+
+    def test_a_run_starts_where_it_is_installed_and_goes_home_before_its_script():
+        class Home:
+            T, end = 2.0, np.zeros(6)
+    
+            def __call__(self, tau):
+                return np.full(6, tau)
+    
+        run, still = ScriptRun("sway", Home(), t0=0.0), SimpleNamespace(setpoint=np.zeros(6))
+        run.rebase(1.0)  # (built a second before it was installed: its first pose is still the way's first)
+        assert np.allclose(run.pose(1.0, still), 0.0) and run.elapsed(1.0) == -2.0
+        t = 1.0
+        for _ in range(500):
+            t += 0.001
+            run.pose(t, still)
+>       assert np.allclose(run.pose(t, still), 0.5) and run.elapsed(t) == pytest.approx(-1.5)
+E       assert (False)
+E        +  where False = <function allclose at 0x7fcbd7d177b0>(array([0., 0., 0., 0., 0., 0.]), 0.5)
+E        +    where <function allclose at 0x7fcbd7d177b0> = np.allclose
+E        +    and   array([0., 0., 0., 0., 0., 0.]) = pose(1.499999999999945, namespace(setpoint=array([0., 0., 0., 0., 0., 0.])))
+E        +      where pose = <host.session.scriptrun.ScriptRun object at 0x7fcbc29f6270>.pose
+
+tests/test_script_pause.py:26: AssertionError
+_______________ test_a_run_asks_for_the_table_s_pose_to_the_bit ________________
+
+    def test_a_run_asks_for_the_table_s_pose_to_the_bit():
+        """What the host sends is the script at the run's clock about the pose it starts from, not a copy resampled on the way
+        (what the daemon makes of it: tests/test_routine_emu.py)."""
+        start = np.array([0.1, -0.2, 32.5, 0.3, 0.0, 0.7])
+        run, still = ScriptRun("sway", AtHome(start), 14.249634486), SimpleNamespace(setpoint=start)
+        t = 14.249634486
+        while not run.over(t):
+            t += 0.0051
+            asked = run.pose(t, still)
+            at = min(t - 14.249634486, run.script.duration)
+>           assert run.elapsed(t) == pytest.approx(at, abs=1e-9)
+E           assert 0.0 == 0.00510000000...5485 ± 1.0e-09
+E             
+E             comparison failed
+E             Obtained: 0.0
+E             Expected: 0.0051000000000005485 ± 1.0e-09
+
+tests/test_script_pause.py:43: AssertionError
+________ test_a_run_the_machine_followed_is_done_with_the_filter_s_lag _________
+
+    def test_a_run_the_machine_followed_is_done_with_the_filter_s_lag():
+>       assert played(lambda t, asks: asks[-1]).outcome() == "done"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_script_pause.py:64: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+command = <function test_a_run_the_machine_followed_is_done_with_the_filter_s_lag.<locals>.<lambda> at 0x7fcbc27080e0>
+
+    def played(command):
+        """`sway` run from home at 200 looks a second; `command(t, asks)` is where the machine's setpoint is, from what was asked so far. -> the run"""
+        run, host, asks = (
+            ScriptRun("sway", AtHome(np.zeros(6)), 0.0),
+            SimpleNamespace(setpoint=np.zeros(6)),
+            [],
+        )
+        t = 0.0
+        while not run.over(t) and t < 60.0:
+            t += 0.005
+            asks.append(run.pose(t, host))
+            host.setpoint = command(t, asks)
+>       assert run.over(t)
+E       assert False
+E        +  where False = over(60.00000000001224)
+E        +    where over = <host.session.scriptrun.ScriptRun object at 0x7fcbc283e990>.over
+
+tests/test_script_pause.py:59: AssertionError
+________ test_a_run_whose_command_froze_or_ended_elsewhere_is_not_done _________
+
+    def test_a_run_whose_command_froze_or_ended_elsewhere_is_not_done():
+        """#1811: the daemon's command stood still for 1.6 s of a sweep (#1809) and came to rest 3.3 mm off; both runs were recorded `done`."""
+        frozen: list = []
+    
+        def freeze(t, asks):
+            if 0.6 < t < 1.4:
+                frozen.append(asks[-1]) if not frozen else None
+                return frozen[0]
+            return asks[-1]
+    
+>       said = played(freeze)
+               ^^^^^^^^^^^^^^
+
+tests/test_script_pause.py:78: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+command = <function test_a_run_whose_command_froze_or_ended_elsewhere_is_not_done.<locals>.freeze at 0x7fcbc27085e0>
+
+    def played(command):
+        """`sway` run from home at 200 looks a second; `command(t, asks)` is where the machine's setpoint is, from what was asked so far. -> the run"""
+        run, host, asks = (
+            ScriptRun("sway", AtHome(np.zeros(6)), 0.0),
+            SimpleNamespace(setpoint=np.zeros(6)),
+            [],
+        )
+        t = 0.0
+        while not run.over(t) and t < 60.0:
+            t += 0.005
+            asks.append(run.pose(t, host))
+            host.setpoint = command(t, asks)
+>       assert run.over(t)
+E       assert False
+E        +  where False = over(60.00000000001224)
+E        +    where over = <host.session.scriptrun.ScriptRun object at 0x7fcbc28076f0>.over
+
+tests/test_script_pause.py:59: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_script_pause.py::test_a_run_starts_where_it_is_installed_and_goes_home_before_its_script
+FAILED tests/test_script_pause.py::test_a_run_asks_for_the_table_s_pose_to_the_bit
+FAILED tests/test_script_pause.py::test_a_run_the_machine_followed_is_done_with_the_filter_s_lag
+FAILED tests/test_script_pause.py::test_a_run_whose_command_froze_or_ended_elsewhere_is_not_done
+4 failed in 1.16s
