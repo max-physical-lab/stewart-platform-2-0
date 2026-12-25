@@ -1,0 +1,529 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-960e42",
+ "commit": "79fe4b84a2e524850c3e2aa62fe50d713b5fdc44",
+ "ended": 1798236520,
+ "parts": [
+  {
+   "all": "3de3556676dd1bc1",
+   "file": "tests/test_report_next.py",
+   "peak": 715,
+   "rc": 0,
+   "red": [],
+   "s": 11.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_report_next.py::test_a_booted_machines_report_names_enable_and_the_enable_goes_through": [
+     1.8
+    ],
+    "tests/test_report_next.py::test_the_frames_next_and_the_reports_next_are_one_answer": [
+     7.21
+    ]
+   }
+  },
+  {
+   "all": "9cbe9e9c0c47eec4",
+   "file": "tests/test_batch_parity.py",
+   "peak": 352,
+   "rc": 0,
+   "red": [],
+   "s": 21.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_batch_parity.py::test_the_batched_live_session_is_the_stepwise_one_bit_for_bit": [
+     19.45
+    ]
+   }
+  },
+  {
+   "all": "67a8442e1e2612b5",
+   "file": "tests/test_real_move.py",
+   "part": true,
+   "peak": 1123,
+   "rc": 0,
+   "red": [],
+   "s": 37.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_move.py::test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_and_a_go_runs_to_a_hold": [
+     17.24
+    ],
+    "tests/test_real_move.py::test_park_moves_to_the_park_pose_then_releases_also_when_its_page_has_left": [
+     16.65
+    ]
+   }
+  },
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 1488,
+   "rc": 0,
+   "red": [],
+   "s": 37.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_wave_routine_runs_on_the_served_machine_to_a_hold_at_home": [
+     30.8
+    ]
+   }
+  },
+  {
+   "all": "5c50dd0e02ed5de5",
+   "file": "tests/test_release_hold.py",
+   "peak": 351,
+   "rc": 0,
+   "red": [],
+   "s": 4.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_release_hold.py::test_a_released_platform_is_held_by_its_gearbox[home]": [
+     0.94
+    ],
+    "tests/test_release_hold.py::test_a_released_platform_is_held_by_its_gearbox[yaw+15]": [
+     0.73
+    ],
+    "tests/test_release_hold.py::test_without_the_hold_it_falls": [
+     0.56
+    ]
+   }
+  },
+  {
+   "all": "30cdf09226a6776c",
+   "file": "tests/test_brake_jump.py",
+   "peak": 351,
+   "rc": 0,
+   "red": [],
+   "s": 4.1,
+   "shared": {
+    "bound": 1.57
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_brake_jump.py::test_a_brake_takes_the_fastest_crank_of_the_last_two_ticks": [
+     0.0
+    ],
+    "tests/test_brake_jump.py::test_a_host_put_in_hold_at_a_pose_one_tick_away_is_held_there": [
+     0.01
+    ],
+    "tests/test_brake_jump.py::test_a_stop_at_a_moves_pace_brakes_within_its_bound": [
+     0.01,
+     "bound"
+    ],
+    "tests/test_brake_jump.py::test_ticks_close_in_time_at_a_moves_pace_brake_no_further_than_that_pace": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "64b6552974e5f1b1",
+   "file": "tests/control_link_send.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_link_send.test.mjs::1 the public Stop waits for its matching board success on the real link dispatch": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::2 each message of the host reaches its handler; a throw and a preview hand on the throw itself": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::3 send goes out on a line that is up; down, it is refused to the page that sent it, not queued": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::4 a command refused while down routes to its own card (action and widget from its verb row)": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::5 an offline press is refused once, on the card it came from; the link does not report it too": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::6 an offline press with no card handler goes to the page sink once, and the link not at all": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "d9b0c8dbbd95a431",
+   "file": "tests/control_refusal_route.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_refusal_route.test.mjs::1 a refused mode is announced once: on Now, not on the bar": [
+     0
+    ],
+    "tests/control_refusal_route.test.mjs::2 a rate (timescale) refusal is said on the bar only": [
+     0
+    ],
+    "tests/control_refusal_route.test.mjs::3 a refused pause is said on the bar and shown on the pause control": [
+     0
+    ],
+    "tests/control_refusal_route.test.mjs::4 through the router: a refused mode reaches the console owner and is announced once (not also by the fallback)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "62619108d60d9c6c",
+   "file": "tests/test_real_hub_routes.py",
+   "peak": 851,
+   "rc": 0,
+   "red": [],
+   "s": 17.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_hub_routes.py::test_the_real_hub_predicts_in_a_low_child": [
+     14.18
+    ]
+   }
+  },
+  {
+   "all": "0074fe58f0ef4a66",
+   "file": "tests/test_relink_backoff.py",
+   "peak": 322,
+   "rc": 0,
+   "red": [],
+   "s": 3.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relink_backoff.py::test_a_device_node_that_is_gone_is_a_look_too": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_g474_that_sends_no_status_waits_as_long_as_its_handshake_took": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_look_that_raises_does_not_end_the_unplug_watch": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_port_another_process_holds_is_looked_at_every_look": [
+     0.15
+    ],
+    "tests/test_relink_backoff.py::test_a_restarting_emulator_says_so_for_its_first_tries": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_try_stopped_while_it_opened_leaves_the_hubs_session_alone": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_try_that_spent_a_handshake_waits_as_long_as_it_spent": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_try_that_spent_nothing_is_tried_again_every_look": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_an_adoption_that_fails_before_it_installs_the_session_is_tried_again": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_an_unnamed_failure_backs_off_to_the_cap_and_a_named_one_resets_it": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_an_unnamed_failure_does_not_end_the_relink": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_every_cause_the_relink_gives_is_one_the_pages_know": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "5b3497f6b29a6b5b",
+   "file": "tests/test_caljobs_stop_real_child.py",
+   "peak": 242,
+   "rc": 0,
+   "red": [],
+   "s": 2.9,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.36
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_caljobs_stop_real_child.py::test_a_stop_after_a_child_wrote_its_section_reports_the_write": [
+     0.27,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "31915cab743e9750",
+   "file": "tests/test_web_scene.py",
+   "peak": 436,
+   "rc": 0,
+   "red": [],
+   "s": 3.1,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.38
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_web_scene.py::test_the_scene_is_matrix_for_matrix_what_it_was": [
+     0.68,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "839b78202876e33a",
+   "file": "tests/test_relabel_reach_emu.py",
+   "peak": 638,
+   "rc": 0,
+   "red": [],
+   "s": 17.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relabel_reach_emu.py::test_one_relabelled_status_under_drive_reaches_the_detector_and_stops_the_drives": [
+     14.14
+    ]
+   }
+  },
+  {
+   "all": "9e64126e03d2ef1b",
+   "file": "tests/test_heldout_gate.py",
+   "peak": 275,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_heldout_gate.py::test_a_scene_without_its_ball_or_with_another_balls_radius_is_flagged": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_check_refuses_a_scene_without_its_ball_before_it_scores": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_every_scene_names_the_ball_its_trial_ran_with_at_that_balls_radius": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_groups_takes_only_the_group_lines_of_a_score_run": [
+     0.01
+    ],
+    "tests/test_heldout_gate.py::test_the_clip_checksums_name_exactly_the_scored_clips": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_comparison_names_a_missing_scene_and_a_renamed_one": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_comparison_passes_within_the_tolerance_and_fails_outside_it": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_expected_table_has_one_group_line_per_scene": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_scene_list_is_thirteen_scenes_and_no_tuning_scene": [
+     0.02
+    ],
+    "tests/test_heldout_gate.py::test_the_scorer_is_given_the_ball_each_clip_was_recorded_with": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_scorer_refuses_a_clip_that_names_no_ball": [
+     0.0
+    ],
+    "tests/test_heldout_gate.py::test_the_source_checksums_cover_every_trial_file": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "2ffcc266a4c857d3",
+   "file": "tests/control_pose_collapsed.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_pose_collapsed.test.mjs::1 a zero-width axis builds without a throw and shows its value": [
+     0.02
+    ],
+    "tests/control_pose_collapsed.test.mjs::2 re-homing with a flat and with an open reach keeps the zero-width axis without a throw": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "124855b5fad91431",
+   "file": "tests/test_strict_gate.py",
+   "peak": 271,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.35
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_strict_gate.py::test_a_basedpyright_that_failed_itself_passes_nothing": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_a_failing_strict_check_still_removes_its_config": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_a_file_that_may_be_strict_clean_is_checked[# type: ignore\\ndef f(x):\\n    return x\\n]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_a_file_that_may_be_strict_clean_is_checked[class A:\\n    def m(self) -> int:\\n        return 1\\n]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_a_file_that_may_be_strict_clean_is_checked[def f(_):\\n    return 1\\n]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_a_file_that_may_be_strict_clean_is_checked[def f(x):  # pyright: ignore[reportMissingParameterType]\\n    return x\\n]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_a_file_that_may_be_strict_clean_is_checked[def f(x: int) -> int:\\n    return x\\n]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_a_file_that_may_be_strict_clean_is_checked[def f(x:\\n]": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_a_nested_js_candidate_check_leaves_the_outer_config_alone": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_a_nested_strict_check_leaves_the_outer_config_alone": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_all_candidates_are_judged_in_one_basedpyright_run": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_an_unannotated_parameter_is_certainly_not_strict[class A:\\n    @staticmethod\\n    def s(x):\\n        return x\\n]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_an_unannotated_parameter_is_certainly_not_strict[class A:\\n    def m(self, x):\\n        return x\\n]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_an_unannotated_parameter_is_certainly_not_strict[def f(*, k):\\n    return k\\n]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_an_unannotated_parameter_is_certainly_not_strict[def f(*args):\\n    return args\\n]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_an_unannotated_parameter_is_certainly_not_strict[def f(x):\\n    return x\\n]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_an_unannotated_parameter_is_certainly_not_strict[def f(x=1):\\n    return x\\n]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_an_unannotated_parameter_is_certainly_not_strict[def outer(a: int) -> int:\\n    def inner(b):\\n        return b\\n    return inner(a)\\n]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_main_classifies_both_checks_from_one_tsc_run[False-False-1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_main_classifies_both_checks_from_one_tsc_run[False-True-0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_main_classifies_both_checks_from_one_tsc_run[True-False-1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_main_classifies_both_checks_from_one_tsc_run[True-True-1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_gate.py::test_one_run_judges_the_changes_scope_and_the_stale_listed_paths": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "bab9b3874baf39d3",
+   "file": "tests/control_kit_inputs.test.mjs",
+   "peak": 94,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_kit_inputs.test.mjs::1 the move speed is the kit slider: a 5 % grid from 5 to 100, its readout a percentage that follows the drag": [
+     0.01
+    ],
+    "tests/control_kit_inputs.test.mjs::2 Rest and the six sliders are locked with the reason as their title; unlocked, their own titles come back": [
+     0.01
+    ],
+    "tests/control_kit_inputs.test.mjs::3 Rest: toggling streaming while locked keeps the lock reason as the title; unlocked, the streaming-aware title shows": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3b6eb9c7bf503fc6",
+   "file": "tests/desk_dispose.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 3.3,
+   "skipped": [],
+   "tests": {
+    "tests/desk_dispose.test.mjs::1 dispose removes every listener the desk added (window resize, the phone and the narrow view), and the late font relayout is dropped": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3261ac0236821771",
+   "file": "tests/inspect_report.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "skipped": [],
+   "tests": {
+    "tests/inspect_report.test.mjs::1 a measured clearance is handed on, and null (nothing within the margin) stays the >margin sentinel": [
+     0
+    ],
+    "tests/inspect_report.test.mjs::2 a report with no minClearance is an error, not Infinity": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "408b716ca150d17b",
+   "file": "tests/test_balltest_emu.py",
+   "part": true,
+   "peak": 1369,
+   "rc": 0,
+   "red": [],
+   "s": 72.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balltest_emu.py::test_the_host_leads_the_ball_along_a_path_and_refuses_one_the_plate_cannot_give": [
+     69.47
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
