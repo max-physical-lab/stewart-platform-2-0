@@ -1,0 +1,4 @@
+clean green
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+l  sense shows a sample of any age  |  window  rc  1  |  E       AttributeError: 'types.SimpleNamespace' object has no attribute 'calib_path'  FAILED tests/test_imu_stream_share.py::test_a_stream_that_ends_inside_the_window_gives_no_verdict
+CAUGHT by l sense shows a sample of any age ['window']

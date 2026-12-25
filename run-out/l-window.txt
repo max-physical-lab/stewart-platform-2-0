@@ -1,0 +1,44 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....F..........................                                          [100%]
+=================================== FAILURES ===================================
+__________ test_a_stream_that_ends_inside_the_window_gives_no_verdict __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fceb59e7350>
+rig = (<kin.crank.CrankIK object at 0x7fceb55fec40>, Cal(A=array([[ 0.       , -0.5      ,  0.8660254],
+       [ 0.       , ...), ka=array([1., 1., 1.]), ba=array([0., 0., 0.]), level=array([0., 0.]), rev=None, kg=None, r_mm=array([0., 0., 0.])))
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-173/test_a_stream_that_ends_inside0')
+
+    def test_a_stream_that_ends_inside_the_window_gives_no_verdict(monkeypatch, rig, tmp_path):
+        """The ESP restarts while the watch listens: the short window is refused, not judged."""
+        q_enc, counts = ten_degrees_off(rig)
+        esp = Esp(counts)
+        esp.run_for(0.5)
+        esp.dies_at = esp.t + 0.1  # (20 samples: under MIN_SAMPLES)
+        live, _, _, owed, held = world(monkeypatch, rig, esp, q_enc)
+        with pytest.raises(ValueError, match="IMU samples"):
+            tiltwatch.TiltWatch(live, tmp_path).sample()
+        assert owed == [] and held == []
+>       assert set(realsense.imu(live.session)) == {"why"}  # (nor does `sense` show the last sample as the present)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_imu_stream_share.py:147: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/realsense.py:64: in imu
+    return {"age_ms": round(age * 1000), **reading(f, w, temp, imucal.of(store(session).read()))}
+                                                                         ^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = namespace(mode='idle', machine=namespace(status=<function world.<locals>.<lambda> at 0x7fceb556a3e0>, link=<tests.esps...ec40>, cad=<kin.crank.CrankIK object at 0x7fceb55fec40>, mode=<host.session.basicmodes.Hold object at 0x7fceb55ff230>))
+
+    def store(session=None) -> CalStore:
+        """The calibration store the writes use: the session's own file (realsession `calib_path`), else the environment default."""
+        if session is None:
+            return CalStore(_calib.default_path())
+>       return CalStore(session.calib_path or _calib.default_path(), geom=session.geom)
+                        ^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'calib_path'
+
+host/calrun/calreads.py:24: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_imu_stream_share.py::test_a_stream_that_ends_inside_the_window_gives_no_verdict
+1 failed, 30 passed in 1.32s
