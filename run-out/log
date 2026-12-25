@@ -1,0 +1,148 @@
+signs 00 cut 1: on step 0.011 err 0.002 at 0.967 end 0.967 most 1.967 
+signs 01 cut 1: on step 0.011 err 0.001 at 0.967 end 0.967 most 1.967 
+signs 02 cut 1: on step 0.010 err 0.001 at 0.967 end 0.967 most 1.967 
+signs 03 cut 1: on step 0.010 err 0.001 at 0.967 end 0.967 most 1.967 
+signs 04 cut 1: on step 0.011 err 0.002 at 0.967 end 0.967 most 1.967 
+signs 05 cut 1: on step 0.011 err 0.001 at 0.967 end 0.967 most 1.967 
+signs 06 cut 1: on step 0.010 err 0.001 at 0.967 end 0.967 most 1.967 
+signs 07 cut 1: on step 0.011 err 0.001 at 0.967 end 0.967 most 1.967 
+signs: 64 bad of 192
+fw_run late by   1 ms: 41 of 41 on; largest F5 step 0.032 deg, target from shaft 0.043 deg
+fw_run late by   4 ms: 41 of 41 on; largest F5 step 0.032 deg, target from shaft 0.044 deg
+fw_run late by   7 ms: 41 of 41 on; largest F5 step 0.034 deg, target from shaft 0.048 deg
+fw_run late by  10 ms: 41 of 41 on; largest F5 step 0.036 deg, target from shaft 0.051 deg
+fw_run late by  20 ms: 41 of 41 on; largest F5 step 0.054 deg, target from shaft 0.058 deg
+fw_run late by  40 ms: 41 of 41 on; largest F5 step 0.102 deg, target from shaft 0.106 deg
+fw_run late by  80 ms: 41 of 41 on; largest F5 step 0.190 deg, target from shaft 0.195 deg
+fw_run late by 160 ms: 41 of 41 on; largest F5 step 0.052 deg, target from shaft 0.056 deg
+a Stop at each 2 ms of an Enable whose leg 4 comes up deaf once: 959 moments; stopped with 0 off: 934; stopped with 1 off: 25; one drive left without torque: 25 (from 316 to 364 ms); a Release was needed: 76; never on: 0
+   refused    26  enable: legs [, , , , , ] re-enabled but not zeroed: Release, t
+   refused    25  enable: legs [] are disabled (a fault that dropped them): Relea
+   refused    25  enable: legs [] re-enabled but not zeroed: Release, then Enable
+  0 ms: never on: off release: not while off legs [2]: no reply 3× 150 ms (§6)
+  2 ms: never on: off release: not while off legs [2]: no reply 3× 150 ms (§6)
+  4 ms: never on: off release: not while off legs [2]: no reply 3× 150 ms (§6)
+  6 ms: never on: off release: not while off legs [2]: no reply 3× 150 ms (§6)
+leg 2 silent at each 2 ms of an Enable whose leg 4 comes up deaf once: 959 moments; fault with 0 off: 958; fault with 1 off: 1; one drive left without torque: 1 (from 0 to 0 ms); a Release was needed: 959; never on: 959
+   refused   876  enable: legs [] have not answered a position read for  ms: not 
+   refused 190924  enable: legs [] have no crank angle (qok ): Release, then reboo
+   refused 189965  release: not while off
+a fault at each 2 ms of an Enable whose leg 4 comes up deaf once: 959 moments; fault with 0 off: 934; fault with 1 off: 25; one drive left without torque: 25 (from 316 to 364 ms); a Release was needed: 76; never on: 0
+   refused    26  enable: legs [, , , , , ] re-enabled but not zeroed: Release, t
+   refused    25  enable: legs [] are disabled (a fault that dropped them): Relea
+   refused    25  enable: legs [] re-enabled but not zeroed: Release, then Enable
+seed 901 t 2.801: fault with 6 drives off
+seed 901: not on again after all was well: off unproven 3f unzeroed 0 follow 0 err 'release: not while off' fault ''
+seed 902 t 3.152: fault with 4 drives off
+seed 903 t 2.843: fault with 4 drives off
+seed 904 t 1.151: fault with 5 drives off
+seed 905 t 1.040: fault with 5 drives off
+seed 906 t 1.790: fault with 4 drives off
+seed 907 t 3.898: fault with 2 drives off
+seed 907: an F3 0 with another drive off
+seed 908 t 2.686: fault with 4 drives off
+seed 909 t 2.653: fault with 4 drives off
+seed 910 t 3.491: fault with 5 drives off
+fuzz 901-1200: bad 410; ms by state booting 0 off 57406 enabling 199825 on 0 stopped 199034 fault 134221 clearing 0; strokes 372; ms in fault or stopped with one drive off 57189; releases needed 300; longest enabling 1.71 s; largest F5 step 1.148, target from shaft 1.026, travel 2.791 deg
+   refused  9743  enable: legs [] have no crank angle (qok ): Release, then reboo
+   refused 22639  release: not while off
+   refused    55  enable: legs [, , , ] are disabled (a fault that dropped them):
+   refused    70  enable: legs [, , , , ] are disabled (a fault that dropped them
+   refused    28  enable: legs [, ] are disabled (a fault that dropped them): Rel
+   refused    10  enable: legs [, ] have not answered a position read for  ms: no
+   refused  8744  enable: legs [, ] have no crank angle (qok ): Release, then reb
+   refused    28  enable: legs [, , , , , ] are disabled (a fault that dropped th
+   refused    28  enable: legs [, , ] are disabled (a fault that dropped them): R
+   refused    59  enable: legs [] have not answered a position read for  ms: not 
+   refused  2246  enable: legs [, , ] have no crank angle (qok ): Release, then r
+   refused   750  enable: legs [, , , , ] have no crank angle (qok ): Release, th
+   refused  1247  enable: legs [, , , ] have no crank angle (qok ): Release, then
+   refused     1  enable: legs [, , ] have not answered a position read for  ms: 
+seed 301 t 2.755: fault with 5 drives off
+seed 301: not on again after all was well: off unproven 3f unzeroed 0 follow 0 err 'release: not while off' fault ''
+seed 302 t 2.459: fault with 5 drives off
+seed 303 t 1.129: fault with 5 drives off
+seed 304 t 1.613: fault with 5 drives off
+seed 305 t 5.147: fault with 3 drives off
+seed 306 t 2.790: fault with 5 drives off
+seed 307 t 2.001: fault with 3 drives off
+seed 307: not on again after all was well: off unproven 3f unzeroed 0 follow 0 err 'release: not while off' fault ''
+seed 308 t 2.856: stopped with 2 drives off
+seed 308: an F3 0 with another drive off
+seed 309 t 3.238: fault with 4 drives off
+fuzz 301-600: bad 418; ms by state booting 0 off 53746 enabling 225130 on 0 stopped 209545 fault 135990 clearing 0; strokes 374; ms in fault or stopped with one drive off 52396; releases needed 300; longest enabling 1.70 s; largest F5 step 0.519, target from shaft 0.608, travel 2.354 deg
+   refused 10996  enable: legs [] have no crank angle (qok ): Release, then reboo
+   refused 24629  release: not while off
+   refused    83  enable: legs [, , , , ] are disabled (a fault that dropped them
+   refused    57  enable: legs [] have not answered a position read for  ms: not 
+   refused    29  enable: legs [, , ] are disabled (a fault that dropped them): R
+   refused    23  enable: legs [, ] are disabled (a fault that dropped them): Rel
+   refused  8739  enable: legs [, ] have no crank angle (qok ): Release, then reb
+   refused    21  enable: legs [, , , , , ] are disabled (a fault that dropped th
+   refused    43  enable: legs [, , , ] are disabled (a fault that dropped them):
+   refused  3246  enable: legs [, , ] have no crank angle (qok ): Release, then r
+   refused    11  enable: legs [, ] have not answered a position read for  ms: no
+   refused     2  enable: legs [] are disabled (a fault that dropped them): Relea
+   refused  1247  enable: legs [, , , ] have no crank angle (qok ): Release, then
+   refused   500  enable: legs [, , , , ] have no crank angle (qok ): Release, th
+   refused     3  enable: legs [, , ] have not answered a position read for  ms: 
+seed 601 t 1.510: fault with 4 drives off
+seed 602 t 3.602: fault with 4 drives off
+seed 603 t 3.121: fault with 4 drives off
+seed 603: not on again after all was well: off unproven 3f unzeroed 0 follow 0 err 'release: not while off' fault ''
+seed 604 t 1.987: fault with 6 drives off
+seed 605 t 3.109: fault with 2 drives off
+seed 605: not on again after all was well: off unproven 3f unzeroed 20 follow 0 err 'release: not while off' fault ''
+seed 606 t 2.793: fault with 4 drives off
+seed 607 t 2.332: fault with 4 drives off
+seed 607: not on again after all was well: off unproven 3f unzeroed 0 follow 0 err 'release: not while off' fault ''
+seed 608 t 4.691: fault with 5 drives off
+seed 609 t 2.024: fault with 4 drives off
+fuzz 601-900: bad 423; ms by state booting 0 off 52369 enabling 219683 on 0 stopped 204803 fault 130326 clearing 0; strokes 412; ms in fault or stopped with one drive off 44451; releases needed 300; longest enabling 1.47 s; largest F5 step 1.125, target from shaft 1.125, travel 3.374 deg
+   refused    50  enable: legs [, , , ] are disabled (a fault that dropped them):
+   refused  9986  enable: legs [, ] have no crank angle (qok ): Release, then reb
+   refused 27354  release: not while off
+   refused    33  enable: legs [, , , , , ] are disabled (a fault that dropped th
+   refused    65  enable: legs [] have not answered a position read for  ms: not 
+   refused 12486  enable: legs [] have no crank angle (qok ): Release, then reboo
+   refused    72  enable: legs [, , , , ] are disabled (a fault that dropped them
+   refused    18  enable: legs [, , ] are disabled (a fault that dropped them): R
+   refused  2746  enable: legs [, , ] have no crank angle (qok ): Release, then r
+   refused     7  enable: legs [, ] have not answered a position read for  ms: no
+   refused    14  enable: legs [, ] are disabled (a fault that dropped them): Rel
+   refused     2  enable: legs [, , ] have not answered a position read for  ms: 
+   refused  1747  enable: legs [, , , ] have no crank angle (qok ): Release, then
+   refused     2  enable: legs [, , , , , ] re-enabled but not zeroed: Release, t
+   refused     2  enable: legs [, , , ] have not answered a position read for  ms
+   refused   499  enable: legs [, , , , ] have no crank angle (qok ): Release, th
+   refused     1  enable: legs [] re-enabled but not zeroed: Release, then Enable
+seed 1 t 1.915: fault with 6 drives off
+seed 2 t 1.230: fault with 6 drives off
+seed 3 t 3.060: fault with 3 drives off
+seed 4 t 0.883: fault with 6 drives off
+seed 5 t 1.577: fault with 6 drives off
+seed 6 t 4.752: fault with 5 drives off
+seed 7 t 2.630: fault with 5 drives off
+seed 7: not on again after all was well: off unproven 3f unzeroed 0 follow 0 err 'release: not while off' fault ''
+seed 8 t 1.540: fault with 6 drives off
+seed 8: not on again after all was well: off unproven 3f unzeroed 0 follow 0 err 'release: not while off' fault ''
+seed 9 t 4.346: fault with 6 drives off
+seed 9: not on again after all was well: off unproven 3f unzeroed 3f follow 0 err 'release: not while off' fault ''
+fuzz 1-300: bad 413; ms by state booting 0 off 50362 enabling 209187 on 0 stopped 201762 fault 137625 clearing 0; strokes 382; ms in fault or stopped with one drive off 56410; releases needed 300; longest enabling 1.54 s; largest F5 step 1.180, target from shaft 1.250, travel 2.387 deg
+   refused    58  enable: legs [] have not answered a position read for  ms: not 
+   refused    34  enable: legs [, , , , , ] are disabled (a fault that dropped th
+   refused    21  enable: legs [, , ] are disabled (a fault that dropped them): R
+   refused    11  enable: legs [, ] have not answered a position read for  ms: no
+   refused    78  enable: legs [, , , , ] are disabled (a fault that dropped them
+   refused  2247  enable: legs [, , ] have no crank angle (qok ): Release, then r
+   refused 22390  release: not while off
+   refused 10741  enable: legs [] have no crank angle (qok ): Release, then reboo
+   refused    58  enable: legs [, , , ] are disabled (a fault that dropped them):
+   refused     1  enable: legs [, , , ] have not answered a position read for  ms
+   refused    16  enable: legs [, ] are disabled (a fault that dropped them): Rel
+   refused  7244  enable: legs [, ] have no crank angle (qok ): Release, then reb
+   refused     3  enable: legs [, , , , , ] re-enabled but not zeroed: Release, t
+   refused  1498  enable: legs [, , , ] have no crank angle (qok ): Release, then
+   refused   250  enable: legs [, , , , , ] have no crank angle (qok ): Release, 
+   refused     2  enable: legs [, , ] have not answered a position read for  ms: 
+   refused   500  enable: legs [, , , , ] have no crank angle (qok ): Release, th
