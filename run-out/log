@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+W=/home/user/stewart-platform-2-0 D=/tmp/tmp.iRu682r21d PY=/home/user/stewart-platform-2-0/.venv/bin/python3
+T=[tests/test_stop_rule.py tests/test_real_stop_epoch.py tests/test_real_stop_modes.py tests/test_stop_admission_commit.py tests/test_stop_zero_consistency.py tests/test_stop_gaps_round7.py tests/test_stop_never_lost.py tests/test_stop_queue_start.py tests/test_stop_lock_order.py tests/test_stop_admission_latency.py ]
+rc=5
+bringing up nodes...
+bringing up nodes...
+
+
+no tests ran in 0.89s
