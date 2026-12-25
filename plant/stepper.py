@@ -222,8 +222,8 @@ def steps(
             a, om = alpha[i], F[i, K.OMEGA]
             passive[i], frl[dof[i]] = (
                 0.0,
-                G[HOLD] * (1 - I[i, K.ENABLED]),
-            )  # (frl: the gearbox's hold, released only: hw/params.py HOLD)
+                G[HOLD] * (1 - I[i, K.ENABLED] * math.isnan(F[i, K.PHASE_OFF])),
+            )  # (frl: the gearbox's hold, on a released drive and on one with one phase only: hw/params.py HOLD)
             if a:
                 x = abs(a) / K.ceiling(P, a, om)
                 load[i] = K._max(load[i], x)

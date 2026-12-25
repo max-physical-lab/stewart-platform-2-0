@@ -35,6 +35,7 @@ from plant.kernel import (
     OMEGA,
     OVER_SINCE,
     PERIOD,
+    PHASE_OFF,
     Q_LEN,
     QCAP,
     REENABLE_AT,
@@ -57,7 +58,7 @@ class DriveBank:
         F, I = self.F, self.I = np.zeros((n, K.NF)), np.zeros((n, K.NI), np.int64)
         F[:, TD] = [p["td"] if x is None else x for x in td]
         F[:, ABS0] = abs0
-        F[:, [OVER_SINCE, REENABLE_AT]] = np.nan
+        F[:, [OVER_SINCE, REENABLE_AT, PHASE_OFF]] = np.nan
         F[:, DEAF0], F[:, DEAF1], F[:, BUSY] = math.inf, -math.inf, -math.inf
         F[:, S_V] = F[:, S_SLEW] = math.inf  # Servo(p, 0, 0): target, r, rd 0
         for i, c in enumerate(clocks):  # the delays a Drive derives, from a Drive (hw/drive.py owns them)
