@@ -70,17 +70,12 @@ def stops_for(live: Any, run: Any = None, start: Any = None) -> Any:
     )
 
 
-def freeze_ack_client(session: Any, host: Any) -> list:
-    """A stub session's runner given a daemon client that acknowledges every rpc and records the commands
-    it was sent (`freeze_trim` and `target` pose traffic): the mirror a Stop's FreezeTrim lands in."""
-    actions: list = []
-    session.runner.host = host
-    session.runner.machine.client = SimpleNamespace(
-        connected=True,
-        rpc=lambda cmd, **kwargs: actions.append(cmd),
-        send_pose_target=lambda *args: actions.append("target"),
-    )
-    return actions
+def started(runner: Any, mode: Any) -> None:
+    """`mode` started on `runner` as host/served/realstart.py starts it, with no check of the caller's."""
+    ready = runner.orders.ready(mode)
+    with runner.lock:
+        start = runner.orders.install(ready)
+    runner.orders.started(mode, start)
 
 
 def snapshot_of(stub: Any) -> Any:
@@ -95,13 +90,14 @@ def runner_stub(**fields: Any) -> Any:
 
 
 def rt_runner_stub(**fields: Any) -> Any:
-    """The daemon's runner (host/served/rtrun.py RtRunner), built by its own constructor, no machine or host, not started. A test passes
-    what it drives (traj_id_of: the id a Go was loaded under, #1525)."""
+    """The daemon's runner (host/served/rtrun.py RtRunner), built by its own constructor, no host, not started: its daemon takes every order
+    (tests/machinestub.py DaemonStub). A test passes what it drives."""
     from host.served.rtrun import RtRunner  # lazy: the served session's import is heavy
+    from tests.machinestub import DaemonStub  # lazy: the link's import is heavy
 
     runner = RtRunner(None, cast(Any, None), cast(Any, SimpleNamespace(now=lambda: 0.0)), 400.0)
     # A runner always has its machine: its tape count reads `machine.tape_dropped` (RtRunner._counters, #1528), so a mark without one fails.
-    runner.machine = resting_machine(tape_dropped=0)
+    runner.machine = resting_machine(tape_dropped=0, client=DaemonStub())
     for name, value in fields.items():
         setattr(runner, name, value)
     return runner
@@ -156,9 +152,11 @@ def session_stub(**fields: Any) -> Any:
         mock.patch.object(realsession, "Host", lambda rig, rate: SimpleNamespace(cal=None)),
     ):
         session = cls(SimpleNamespace(), SimpleNamespace(zero_error=np.zeros(6)), cast(Any, clock), cast(Any, log))
-    base = {"runner": runner_stub(host=fields.get("host")), "machine": resting_machine(), "host": None, "calib": None}
+    base = {"runner": runner_stub(), "machine": resting_machine(), "host": None, "calib": None}
     for name, value in {**base, **fields}.items():  # (a test sets its own host, mode or close beside the shape)
         setattr(session, name, value)
+    if session.runner.host is None:
+        session.runner.host = session.host
     return session
 
 

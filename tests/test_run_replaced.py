@@ -14,8 +14,7 @@ from host.served import realcmd, realhold, realmodes, realrecord, realsessionrec
 from host.served.realmodes import Plan, Request
 from host.served.realmove import Go
 from host.session.host import Hold
-from tests.livestub import host_stub
-from tests.test_real_stop_epoch import balance_fakes, make_live
+from tests.test_real_stop_epoch import balance_fakes, make_live, plan_stub
 
 TRIAL = "a balance trial took its place"
 
@@ -29,7 +28,6 @@ class Served:
         self.patch, self.ends, self.under_lock = monkeypatch, [], []
         self.live, self.said = make_live(monkeypatch, lambda live: None)
         balance_fakes(monkeypatch, self.live)
-        self.live.session.host = host_stub(setpoint=self.live.session.host.setpoint, power="on")
         monkeypatch.setattr(self.live.trials.finishes, "run", lambda job: job())
         monkeypatch.setattr(
             realmodes, "finish_trial", lambda live, tr, mt, why, *a: self.end(tr.record, "verdict", why)
@@ -101,25 +99,25 @@ def test_a_scripts_own_recording_ends_with_the_script(served):
 
 def test_a_park_is_named_as_one(served):
     served.trial("one")
-    served.live.drive(1, Go(SimpleNamespace(T=60.0, end=[0.0] * 6), park=True))
+    served.live.drive(1, Go(plan_stub(60.0), park=True))
     assert {why for _, _, why in served.ends} == {"a park took its place"}
 
 
 def _moving(served) -> Go:
     """A Move under way with no trial and no recording."""
-    go = Go(SimpleNamespace(T=60.0, end=[0.0] * 6), t0=0.0)
+    go = Go(plan_stub(60.0), t0=0.0)
     served.live.session.host.mode = go
     return go
 
 
 @pytest.mark.parametrize("why", ["a stream took its place", TRIAL])
-def test_a_move_alone_is_told_what_took_its_place_and_its_end_is_the_watchdogs_to_judge(served, why):
+def test_a_move_alone_ends_there_and_is_told_what_took_its_place(served, why):
     go = _moving(served)
     if why == TRIAL:
         served.trial("one")
     else:
         served.live.drive(1, _mode())
-    assert go.cut == why and served.live.idle.moved is None and not served.ends
+    assert go.cut == why and served.live.idle.moved["why"] == why and not served.ends
 
 
 def test_a_second_trial_takes_the_tap_from_the_first(served):
@@ -153,27 +151,25 @@ def test_a_save_that_fails_after_a_start_leaves_the_next_one_made(served):
     assert made == ["the automatic recording"] and "ZeroDivisionError" in served.said[-1]["message"]
 
 
-@pytest.mark.parametrize("fails", ["attach", "motion_hold"])
+@pytest.mark.parametrize("fails", ["the daemon", "its recording", "its trial"])
 def test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on(served, monkeypatch, fails):
-    """Before its recording is on the tap (`attach`), or after (`motion_hold`): the plate holds, no tap is left, and the next recorded trial starts."""
+    """Before anything of it is in, before its recording is on the tap, or after: the plate holds, no tap is left, and the next recorded trial starts."""
 
     def broken(*a, **k):
         raise RuntimeError("probe: half way")
 
     served.trial("one")
     with monkeypatch.context() as m:
-        m.setattr(
-            *(
-                (realrecord.ServedRecording, "attach")
-                if fails == "attach"
-                else (served.live.session.machine, "motion_hold")
-            ),
-            broken,
-        )
+        where = {
+            "the daemon": (served.live.session.runner.machine, "resume_motion"),
+            "its recording": (realrecord.ServedRecording, "attach"),
+            "its trial": (realmodes, "Trial"),
+        }
+        m.setattr(*where[fails], broken)
         with pytest.raises(RuntimeError, match="half way"):
             served.trial("two")
     why = "its start failed: probe: half way"
-    own = [] if fails == "attach" else [("two", "verdict", why), ("two", "tape", why)]
+    own = [("two", "tape", why)] if fails == "its trial" else []
     assert served.ends == [("one", "verdict", TRIAL), ("one", "tape", TRIAL), *own] and not served.under_lock
     assert isinstance(served.live.session.host.mode, Hold) and served.live.trials.trial is None
     assert served.tapped() is None

@@ -5,11 +5,10 @@ them (one socket, and one ring to its tick), and none waits for a loop to come b
 connection is over (host/rtclient/conn.py `_send_raw`).
 
 A motion is started in three steps:
-- `ready`, without the lock: the board ends the hold of a host that fell silent, and the daemon takes the whole path, or the cone of a stream. What either
-  refuses is refused with nothing replaced.
+- `ready`, without the lock: the board ends the hold of a host that fell silent, and the daemon takes the whole path, or the cone of a stream.
 - `install`, under the lock, right after the caller's last checks: the start is sent, by the path's id, and the mode is the host's.
 - `started`, without the lock: the daemon's answer to that start.
-A path is the daemon's to play. A stream is sent its target of the moment at each pass of the runner's loop (`step`).
+The machine holds from before the first to the second (host/served/realstart.py), so neither a cone nor a path meets a motion that runs. A path is the daemon's to play. A stream is sent its target of the moment at each pass of the runner's loop (`step`).
 
 A hold is one step (`hold`). Where the machine stops is the daemon's alone: it brakes from its own command's velocity (#1684), and holds the end of a path that
 has run its length. The Hold's `target` is only the host's estimate of that place, and is never sent: as a pose it would pull the plate off where it
@@ -21,7 +20,7 @@ import contextlib
 import itertools
 import math
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -29,7 +28,7 @@ import numpy as np
 
 from host.base.linkvocab import LinkError, board_refusal
 from host.base.policyhooks import Coned
-from host.base.refused import CAL_LATE, Reason, refused_for
+from host.base.refused import CAL_LATE, Reason, Refused, refused_for
 from host.link.calmodel import same_zeros
 from host.rtclient.conn import RpcTicket, RtClient, RtError, RtRpcRefused
 from host.rtclient.protocol import CMD_FREEZE_TRIM
@@ -139,8 +138,8 @@ class Orders:
     # ---- a motion ----
 
     def ready(self, mode: Any) -> Ready:
-        """Without the lock: the daemon made ready to start `mode`. Refused (ValueError) or not answered (LinkError): nothing was replaced, and what drives
-        goes on. The board's hold of a host that fell silent ends here, for this motion's sake (SC3, #1199)."""
+        """Without the lock: the daemon made ready to start `mode`. It raises when the daemon refuses (ValueError) or does not answer (LinkError). The board's
+        hold of a host that fell silent ends here, for this motion's sake (SC3, #1199)."""
         r = self._r
         if (client := self._client()) is None:
             raise LinkError("sp2-daemon IPC not connected")
@@ -163,20 +162,25 @@ class Orders:
             client.load_trajectory(path, dt, poses, recovery=zeros.recovering(mode))
         return Ready(mode, path, board_hold)
 
-    def install(self, ready: Ready) -> RpcTicket | None:
-        """Under the lock, the caller's checks passed: the daemon is told to start `ready` and its mode is the host's. It raises with nothing replaced. Returns
-        the start sent, for `started`; None: a stream, whose first target goes out at the next pass."""
-        r, mode, start = self._r, ready.mode, None
+    def install(self, ready: Ready, go_in: Callable[[], None]) -> RpcTicket | None:
+        """Under the lock, the caller's checks passed: the daemon is told to start `ready` and its mode is the host's. `go_in` puts in what goes with the mode,
+        once nothing of the host's can refuse it any more. When it raises, the mode is not the host's. Returns the start sent, for `started`; None: a
+        stream, whose first target goes out at the next pass."""
+        r, mode, start, until = self._r, ready.mode, None, 0.0
         if (client := self._client()) is None:
             raise LinkError("sp2-daemon IPC not connected")
         with self._asking("trajectory"):
             self._tell_zeros(client)
-            if (late := self.cal_late) is not None or self._zeros.sent is not None:
-                raise refused_for("not run", late or _late("they have just changed"))
-            if r.stop_pending():
-                raise ValueError(PENDING_WHY)
-            if ready.path is not None and zeros.recovering(mode):
-                start = self._permit(mode, ready.path, "start_recovery", self._permitted_until(mode))
+        if (late := self.cal_late) is not None or self._zeros.sent is not None:
+            raise refused_for("not run", late or _late("they have just changed"))
+        if r.stop_pending():
+            raise ValueError(PENDING_WHY)
+        if recovers := ready.path is not None and zeros.recovering(mode):
+            until = self._permitted_until(mode)
+        go_in()
+        with self._asking("trajectory"):
+            if ready.path is not None and recovers:
+                start = self._permit(mode, ready.path, "start_recovery", until)
             elif ready.path is not None:
                 start = client.begin_rpc("start_trajectory", {"traj_id": ready.path}, ANSWER_S)
         self._hold.forget()
@@ -185,7 +189,7 @@ class Orders:
 
     def started(self, mode: Any, start: RpcTicket | None) -> None:
         """Without the lock: the daemon's answer to the start of `mode`; the time of a path runs from it. Refused or not answered, it raises as `ready` does,
-        and `mode` is the caller's to end (host/served/realhold.py not_started)."""
+        and `mode` is the caller's to end."""
         if start is None:
             return
         with self._asking("trajectory"):
@@ -248,14 +252,14 @@ class Orders:
     # ---- a camera recovery's permission (host/cal/zerogate.py arm_home_recovery): the daemon plays its path only while it is renewed ----
 
     def _permitted_until(self, mode: Any) -> float:
-        """Until when the camera's evidence permits the recovery `mode` (monotonic s); RtRpcRefused once it no longer does."""
+        """Until when the camera's evidence permits the recovery `mode` (monotonic s); Refused once it no longer does."""
         try:
             why = "its check is missing" if mode.recovery_check is None else mode.recovery_check()
             until = None if why or mode.recovery_deadline is None else mode.recovery_deadline()
         except Exception as e:  # noqa: BLE001 a failed check never permits motion
             why, until = f"camera recovery check failed: {type(e).__name__}: {e}", None
         if why or until is None or not math.isfinite(until) or until <= time.monotonic():
-            raise RtRpcRefused(why or "the camera's authorization for recovery expired during the check")
+            raise Refused(why or "the camera's authorization for recovery expired during the check")
         return until
 
     def _permit(self, mode: Any, path: int, cmd: str, until: float) -> RpcTicket:
@@ -275,7 +279,7 @@ class Orders:
             self._renewal = None
             if until > self._expiry:
                 self._renewal = self._permit(mode, path, "renew_recovery", until)
-        except RtError as e:
+        except (RtError, Refused) as e:
             zeros.end_turns_proven(self._r.machine)
             mode.dropped = f"recovery_ended: {e}"
             self._say("recovery_ended", why=str(e))
