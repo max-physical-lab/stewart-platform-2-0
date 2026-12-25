@@ -1,0 +1,1524 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /home/user/stewart-platform-2-0/.venv/bin/python3
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+created: 4/4 workers
+4 workers [563 items]
+
+scheduling tests via LoadScheduling
+
+tests/test_caltrim.py::test_a_trim_pressed_mid_move_moves_that_leg_by_it_and_no_other 
+tests/test_handler_registry.py::test_hello_publishes_the_gate_policy_the_page_derives_its_locks_from 
+tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a move-timed out] 
+tests/test_job_stop_reports.py::test_an_e_stop_that_cancels_a_running_job_sends_its_report 
+[gw3] [  0%] PASSED tests/test_job_stop_reports.py::test_an_e_stop_that_cancels_a_running_job_sends_its_report 
+tests/test_job_stop_reports.py::test_every_host_builds_its_stop_admission_with_the_same_collaborators 
+[gw2] [  0%] PASSED tests/test_handler_registry.py::test_hello_publishes_the_gate_policy_the_page_derives_its_locks_from 
+tests/test_handler_registry.py::test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned 
+[gw2] [  0%] PASSED tests/test_handler_registry.py::test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned 
+tests/test_handler_registry.py::test_the_current_default_is_the_bench_value_and_the_firmware_range 
+[gw2] [  0%] PASSED tests/test_handler_registry.py::test_the_current_default_is_the_bench_value_and_the_firmware_range 
+tests/test_handler_registry.py::test_one_refusal_shape_with_code_widget_and_no_own_prefix 
+[gw2] [  0%] PASSED tests/test_handler_registry.py::test_one_refusal_shape_with_code_widget_and_no_own_prefix 
+tests/test_handler_registry.py::test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape 
+[gw2] [  1%] PASSED tests/test_handler_registry.py::test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape 
+tests/test_handler_registry.py::test_cal_reads_answer_through_one_reply_shape 
+[gw2] [  1%] PASSED tests/test_handler_registry.py::test_cal_reads_answer_through_one_reply_shape 
+[gw0] [  1%] PASSED tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a move-timed out] 
+tests/test_handler_registry.py::test_real_run_rechecks_the_lease_before_any_handler 
+tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a move-queue full] 
+[gw2] [  1%] PASSED tests/test_handler_registry.py::test_real_run_rechecks_the_lease_before_any_handler 
+tests/test_handler_registry.py::test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler 
+[gw2] [  1%] PASSED tests/test_handler_registry.py::test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler 
+tests/test_hold_hub.py::test_only_the_holder_drives_and_an_ended_hold_leaves_the_drives_holding 
+[gw0] [  1%] PASSED tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a move-queue full] 
+tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a recovery home-timed out] 
+[gw0] [  2%] PASSED tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a recovery home-timed out] 
+tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a recovery home-queue full] 
+[gw0] [  2%] PASSED tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a recovery home-queue full] 
+tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a stream-timed out] 
+[gw0] [  2%] PASSED tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a stream-timed out] 
+[gw3] [  2%] PASSED tests/test_job_stop_reports.py::test_every_host_builds_its_stop_admission_with_the_same_collaborators 
+tests/test_keeper_winddown.py::test_a_keeper_command_that_ends_with_rc_1_winds_the_machine_down 
+tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a stream-queue full] 
+[gw0] [  2%] PASSED tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a stream-queue full] 
+tests/test_cal_sync.py::test_a_move_under_way_when_an_answer_is_lost_is_not_started_again 
+[gw0] [  3%] PASSED tests/test_cal_sync.py::test_a_move_under_way_when_an_answer_is_lost_is_not_started_again 
+tests/test_cal_sync.py::test_a_stream_under_way_pauses_until_the_daemon_took_the_zeros 
+[gw0] [  3%] PASSED tests/test_cal_sync.py::test_a_stream_under_way_pauses_until_the_daemon_took_the_zeros 
+tests/test_cal_sync.py::test_a_lost_hold_and_lost_zeros_are_two_first_ones 
+[gw0] [  3%] PASSED tests/test_cal_sync.py::test_a_lost_hold_and_lost_zeros_are_two_first_ones 
+tests/test_cal_sync.py::test_a_hold_does_not_wait_for_the_zeros 
+[gw0] [  3%] PASSED tests/test_cal_sync.py::test_a_hold_does_not_wait_for_the_zeros 
+tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host 
+[gw0] [  3%] PASSED tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host 
+tests/test_cal_sync.py::test_a_zero_that_was_taken_between_two_lost_ones_starts_the_count_over 
+[gw0] [  3%] PASSED tests/test_cal_sync.py::test_a_zero_that_was_taken_between_two_lost_ones_starts_the_count_over 
+tests/test_cal_sync.py::test_a_zero_back_at_what_the_daemon_last_took_is_sent_after_a_lost_one 
+[gw0] [  4%] PASSED tests/test_cal_sync.py::test_a_zero_back_at_what_the_daemon_last_took_is_sent_after_a_lost_one 
+tests/test_cal_sync.py::test_nothing_starts_and_no_drive_is_enabled_while_the_zeros_are_not_confirmed 
+[gw0] [  4%] PASSED tests/test_cal_sync.py::test_nothing_starts_and_no_drive_is_enabled_while_the_zeros_are_not_confirmed 
+tests/test_cal_sync.py::test_no_drive_is_enabled_on_a_calibration_that_is_still_on_its_way 
+[gw0] [  4%] PASSED tests/test_cal_sync.py::test_no_drive_is_enabled_on_a_calibration_that_is_still_on_its_way 
+tests/test_cal_sync.py::test_an_enable_does_not_wait_for_the_trim_of_the_backlash 
+[gw0] [  4%] PASSED tests/test_cal_sync.py::test_an_enable_does_not_wait_for_the_trim_of_the_backlash 
+tests/test_cal_sync.py::test_a_calibration_that_leaves_the_zeros_as_they_were_told_is_the_daemons 
+[gw0] [  4%] PASSED tests/test_cal_sync.py::test_a_calibration_that_leaves_the_zeros_as_they_were_told_is_the_daemons 
+tests/test_cal_sync.py::test_a_plate_in_motion_does_not_tell_the_daemon_its_zeros_again 
+[gw0] [  4%] PASSED tests/test_cal_sync.py::test_a_plate_in_motion_does_not_tell_the_daemon_its_zeros_again 
+tests/test_cal_sync.py::test_zeros_that_creep_are_told_before_they_are_a_count_off 
+[gw0] [  5%] PASSED tests/test_cal_sync.py::test_zeros_that_creep_are_told_before_they_are_a_count_off 
+tests/test_cal_sync.py::test_a_calibration_a_single_count_away_is_told_and_waited_for 
+[gw0] [  5%] PASSED tests/test_cal_sync.py::test_a_calibration_a_single_count_away_is_told_and_waited_for 
+tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[None-None-True] 
+[gw0] [  5%] PASSED tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[None-None-True] 
+tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[None-b1-False] 
+[gw0] [  5%] PASSED tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[None-b1-False] 
+tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a2-None-False] 
+[gw0] [  5%] PASSED tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a2-None-False] 
+tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a3-b3-True] 
+[gw0] [  6%] PASSED tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a3-b3-True] 
+tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a4-b4-False] 
+[gw0] [  6%] PASSED tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a4-b4-False] 
+tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a5-b5-False] 
+[gw0] [  6%] PASSED tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a5-b5-False] 
+tests/test_cal_sync.py::test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub 
+[gw1] [  6%] PASSED tests/test_caltrim.py::test_a_trim_pressed_mid_move_moves_that_leg_by_it_and_no_other 
+tests/test_client_power_wait.py::test_an_enable_from_a_fault_is_over_when_the_machine_is_on_not_on_the_fault_it_left 
+[gw1] [  6%] PASSED tests/test_client_power_wait.py::test_an_enable_from_a_fault_is_over_when_the_machine_is_on_not_on_the_fault_it_left 
+tests/test_client_power_wait.py::test_an_enable_is_waited_for_as_long_as_the_board_may_take 
+[gw1] [  6%] PASSED tests/test_client_power_wait.py::test_an_enable_is_waited_for_as_long_as_the_board_may_take 
+tests/test_client_power_wait.py::test_an_enable_from_a_fault_that_faults_by_another_cause_is_refused_at_once_with_it 
+[gw1] [  7%] PASSED tests/test_client_power_wait.py::test_an_enable_from_a_fault_that_faults_by_another_cause_is_refused_at_once_with_it 
+tests/test_client_power_wait.py::test_an_enable_that_faults_again_with_the_same_text_is_refused_once_the_count_says_it_was_processed_not_timed_out 
+[gw1] [  7%] PASSED tests/test_client_power_wait.py::test_an_enable_that_faults_again_with_the_same_text_is_refused_once_the_count_says_it_was_processed_not_timed_out 
+tests/test_client_power_wait.py::test_a_fault_whose_text_is_not_there_is_not_another_fault[the text goes first] 
+[gw1] [  7%] PASSED tests/test_client_power_wait.py::test_a_fault_whose_text_is_not_there_is_not_another_fault[the text goes first] 
+tests/test_client_power_wait.py::test_a_fault_whose_text_is_not_there_is_not_another_fault[the text comes late] 
+[gw1] [  7%] PASSED tests/test_client_power_wait.py::test_a_fault_whose_text_is_not_there_is_not_another_fault[the text comes late] 
+tests/test_client_power_wait.py::test_a_slow_enable_is_never_taken_for_a_refusal_however_many_frames_say_the_old_fault 
+[gw1] [  7%] PASSED tests/test_client_power_wait.py::test_a_slow_enable_is_never_taken_for_a_refusal_however_many_frames_say_the_old_fault 
+tests/test_client_power_wait.py::test_a_hub_that_does_not_count_answers_on_on_or_on_another_fault_only 
+[gw1] [  7%] PASSED tests/test_client_power_wait.py::test_a_hub_that_does_not_count_answers_on_on_or_on_another_fault_only 
+tests/test_client_power_wait.py::test_an_enable_on_the_emulator_after_an_injected_fault_is_reported_as_done 
+[gw0] [  8%] PASSED tests/test_cal_sync.py::test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub 
+tests/test_calrecord_emu.py::test_can_on_the_emulator_is_what_analyse_can_passes 
+[gw3] [  8%] PASSED tests/test_keeper_winddown.py::test_a_keeper_command_that_ends_with_rc_1_winds_the_machine_down 
+tests/test_keeper_winddown.py::test_a_keeper_sent_sigterm_winds_the_machine_down 
+[gw2] [  8%] PASSED tests/test_hold_hub.py::test_only_the_holder_drives_and_an_ended_hold_leaves_the_drives_holding 
+tests/test_hold_hub.py::test_the_keeper_holds_while_its_command_runs_and_lets_go_after 
+[gw0] [  8%] PASSED tests/test_calrecord_emu.py::test_can_on_the_emulator_is_what_analyse_can_passes 
+tests/test_calrecord_emu.py::test_h5_repeats_on_the_emulator_accumulate_and_analyse 
+[gw1] [  8%] PASSED tests/test_client_power_wait.py::test_an_enable_on_the_emulator_after_an_injected_fault_is_reported_as_done 
+tests/test_client_power_wait.py::test_a_stop_is_answered_by_stopped_or_by_nothing_left_to_stop 
+[gw1] [  9%] PASSED tests/test_client_power_wait.py::test_a_stop_is_answered_by_stopped_or_by_nothing_left_to_stop 
+tests/test_emureset.py::test_kind_opens_a_new_emulator_with_the_ball_booted_as_the_machine_was_at_the_pages_speed 
+[gw1] [  9%] PASSED tests/test_emureset.py::test_kind_opens_a_new_emulator_with_the_ball_booted_as_the_machine_was_at_the_pages_speed 
+tests/test_emureset.py::test_reset_is_power_cycled_cold_with_the_same_ball 
+[gw1] [  9%] PASSED tests/test_emureset.py::test_reset_is_power_cycled_cold_with_the_same_ball 
+tests/test_emureset.py::test_an_unknown_ball_or_an_emulator_still_starting_is_refused_and_nothing_is_opened 
+[gw1] [  9%] PASSED tests/test_emureset.py::test_an_unknown_ball_or_an_emulator_still_starting_is_refused_and_nothing_is_opened 
+tests/test_emureset.py::test_a_new_ball_comes_back_as_a_new_emulator_adopted_and_the_old_one_is_gone 
+[gw1] [  9%] PASSED tests/test_emureset.py::test_a_new_ball_comes_back_as_a_new_emulator_adopted_and_the_old_one_is_gone 
+tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key0] 
+[gw1] [  9%] PASSED tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key0] 
+tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key1] 
+[gw1] [ 10%] PASSED tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key1] 
+tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key2] 
+[gw1] [ 10%] PASSED tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key2] 
+tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key3] 
+[gw1] [ 10%] PASSED tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key3] 
+tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key4] 
+[gw1] [ 10%] PASSED tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key4] 
+tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key5] 
+[gw1] [ 10%] PASSED tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key5] 
+tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key6] 
+[gw1] [ 11%] PASSED tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key6] 
+tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key7] 
+[gw1] [ 11%] PASSED tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key7] 
+tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key8] 
+[gw1] [ 11%] PASSED tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key8] 
+tests/test_gate_rows.py::test_the_mode_row_is_the_strictest_of_its_values 
+[gw1] [ 11%] PASSED tests/test_gate_rows.py::test_the_mode_row_is_the_strictest_of_its_values 
+tests/test_gate_rows.py::test_the_platform_trim_takes_any_state 
+[gw1] [ 11%] PASSED tests/test_gate_rows.py::test_the_platform_trim_takes_any_state 
+tests/test_gate_rows.py::test_the_unprobed_rows_are_the_state_machine_or_stop_an_on_machine_themselves 
+[gw1] [ 11%] PASSED tests/test_gate_rows.py::test_the_unprobed_rows_are_the_state_machine_or_stop_an_on_machine_themselves 
+tests/test_gate_rows.py::test_every_row_with_a_machine_state_need_is_probed_or_named_as_unprobed 
+[gw1] [ 12%] PASSED tests/test_gate_rows.py::test_every_row_with_a_machine_state_need_is_probed_or_named_as_unprobed 
+tests/test_gate_rows.py::test_the_step_level_and_the_inexpressible_rows_say_their_states_in_the_summary 
+[gw1] [ 12%] PASSED tests/test_gate_rows.py::test_the_step_level_and_the_inexpressible_rows_say_their_states_in_the_summary 
+tests/test_gate_rows.py::test_hello_publishes_the_state_need 
+[gw1] [ 12%] PASSED tests/test_gate_rows.py::test_hello_publishes_the_state_need 
+tests/test_gate_rows.py::test_a_bad_state_need_is_refused_at_import 
+[gw1] [ 12%] PASSED tests/test_gate_rows.py::test_a_bad_state_need_is_refused_at_import 
+tests/test_gate_rows.py::test_the_host_checks_the_lease_before_the_pause 
+[gw1] [ 12%] PASSED tests/test_gate_rows.py::test_the_host_checks_the_lease_before_the_pause 
+tests/test_handler_registry.py::test_every_real_row_has_a_handler_and_admission_names_the_rest 
+[gw1] [ 12%] PASSED tests/test_handler_registry.py::test_every_real_row_has_a_handler_and_admission_names_the_rest 
+tests/test_handler_registry.py::test_needs_device_is_a_row_column_and_names_the_movers 
+[gw1] [ 13%] PASSED tests/test_handler_registry.py::test_needs_device_is_a_row_column_and_names_the_movers 
+tests/test_handler_registry.py::test_bounds_are_declared_once_and_checked_by_the_row 
+[gw1] [ 13%] PASSED tests/test_handler_registry.py::test_bounds_are_declared_once_and_checked_by_the_row 
+tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[sim.ball.nonexistent-False] 
+[gw1] [ 13%] PASSED tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[sim.ball.nonexistent-False] 
+tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.stream.nonexistent-False] 
+[gw1] [ 13%] PASSED tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.stream.nonexistent-False] 
+tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.power.drives.nonexistent-False] 
+[gw1] [ 13%] PASSED tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.power.drives.nonexistent-False] 
+tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[hello.judge.nonexistent-False] 
+[gw1] [ 14%] PASSED tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[hello.judge.nonexistent-False] 
+tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[hello.sim.launch.height.nonexistent-False] 
+[gw1] [ 14%] PASSED tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[hello.sim.launch.height.nonexistent-False] 
+tests/test_park_fault.py::test_park_answered_with_the_fault_when_a_leg_trips_mid_park 
+[gw2] [ 14%] PASSED tests/test_hold_hub.py::test_the_keeper_holds_while_its_command_runs_and_lets_go_after 
+tests/test_hold_hub.py::test_a_hold_that_ends_while_the_machine_is_faulted_leaves_the_drives_holding 
+[gw3] [ 14%] PASSED tests/test_keeper_winddown.py::test_a_keeper_sent_sigterm_winds_the_machine_down 
+tests/test_keeper_winddown.py::test_the_keeper_says_that_it_winds_down_only_once_the_hub_has_taken_it[False] 
+[gw1] [ 14%] PASSED tests/test_park_fault.py::test_park_answered_with_the_fault_when_a_leg_trips_mid_park 
+tests/test_park_fault.py::test_move_answered_with_the_fault_when_a_leg_trips_mid_move 
+[gw2] [ 14%] PASSED tests/test_hold_hub.py::test_a_hold_that_ends_while_the_machine_is_faulted_leaves_the_drives_holding 
+tests/test_hold_hub.py::test_a_motion_scope_hold_refuses_what_powers_down_and_the_refusal_is_a_result 
+[gw3] [ 15%] PASSED tests/test_keeper_winddown.py::test_the_keeper_says_that_it_winds_down_only_once_the_hub_has_taken_it[False] 
+tests/test_keeper_winddown.py::test_the_keeper_says_that_it_winds_down_only_once_the_hub_has_taken_it[True] 
+[gw1] [ 15%] PASSED tests/test_park_fault.py::test_move_answered_with_the_fault_when_a_leg_trips_mid_move 
+tests/test_park_fault.py::test_a_park_that_runs_its_course_still_returns_the_plan_once_off 
+[gw2] [ 15%] PASSED tests/test_hold_hub.py::test_a_motion_scope_hold_refuses_what_powers_down_and_the_refusal_is_a_result 
+tests/test_hold_takeover.py::test_a_takeover_ends_the_job_for_good_and_the_person_keeps_control 
+[gw1] [ 15%] PASSED tests/test_park_fault.py::test_a_park_that_runs_its_course_still_returns_the_plan_once_off 
+tests/test_park_hub.py::test_the_idle_parks_move_is_refused_at_install_while_the_bench_is_held 
+[gw3] [ 15%] PASSED tests/test_keeper_winddown.py::test_the_keeper_says_that_it_winds_down_only_once_the_hub_has_taken_it[True] 
+tests/test_keeper_winddown.py::test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why[link up] 
+[gw1] [ 15%] PASSED tests/test_park_hub.py::test_the_idle_parks_move_is_refused_at_install_while_the_bench_is_held 
+tests/test_park_hub.py::test_a_hub_stopped_mid_park_leaves_the_drives_holding 
+[gw2] [ 16%] PASSED tests/test_hold_takeover.py::test_a_takeover_ends_the_job_for_good_and_the_person_keeps_control 
+tests/test_hold_takeover.py::test_a_hold_that_lapses_with_nobody_taking_over_is_taken_again_and_the_job_goes_on 
+[gw3] [ 16%] PASSED tests/test_keeper_winddown.py::test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why[link up] 
+tests/test_keeper_winddown.py::test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why[link lost] 
+[gw0] [ 16%] PASSED tests/test_calrecord_emu.py::test_h5_repeats_on_the_emulator_accumulate_and_analyse 
+tests/test_caltrim.py::test_increments_add_up_in_memory_and_in_the_file_whatever_came_between 
+[gw0] [ 16%] PASSED tests/test_caltrim.py::test_increments_add_up_in_memory_and_in_the_file_whatever_came_between 
+tests/test_caltrim.py::test_a_caltrim_increment_voided_by_a_stop_changes_neither_memory_nor_file 
+[gw0] [ 16%] PASSED tests/test_caltrim.py::test_a_caltrim_increment_voided_by_a_stop_changes_neither_memory_nor_file 
+tests/test_caltrim.py::test_correcting_a_whole_turn_does_not_allow_trim_before_home_verification 
+[gw0] [ 17%] PASSED tests/test_caltrim.py::test_correcting_a_whole_turn_does_not_allow_trim_before_home_verification 
+tests/test_caltrim.py::test_beyond_max_zero_the_file_keeps_its_zero_and_the_trims_wait_in_trim_pending 
+[gw0] [ 17%] PASSED tests/test_caltrim.py::test_beyond_max_zero_the_file_keeps_its_zero_and_the_trims_wait_in_trim_pending 
+tests/test_caltrim.py::test_a_pending_trim_from_before_a_restart_is_not_stacked_on 
+[gw0] [ 17%] PASSED tests/test_caltrim.py::test_a_pending_trim_from_before_a_restart_is_not_stacked_on 
+tests/test_caltrim.py::test_without_a_file_the_trim_is_the_sessions 
+[gw0] [ 17%] PASSED tests/test_caltrim.py::test_without_a_file_the_trim_is_the_sessions 
+tests/test_motor_supply_emu.py::test_an_emulated_machine_nobody_asked_anything_of_is_fed_by_the_hub_and_a_deliberate_off_stays 
+[gw2] [ 17%] PASSED tests/test_hold_takeover.py::test_a_hold_that_lapses_with_nobody_taking_over_is_taken_again_and_the_job_goes_on 
+tests/test_hold_takeover.py::test_a_job_that_wakes_to_a_person_at_the_machine_has_lost_it 
+[gw0] [ 17%] PASSED tests/test_motor_supply_emu.py::test_an_emulated_machine_nobody_asked_anything_of_is_fed_by_the_hub_and_a_deliberate_off_stays 
+tests/test_motor_supply_emu.py::test_a_g474_reset_under_a_supply_asked_on_is_fed_again_and_one_asked_off_stays_off 
+[gw1] [ 18%] PASSED tests/test_park_hub.py::test_a_hub_stopped_mid_park_leaves_the_drives_holding 
+tests/test_powerrules.py::test_stop_is_never_refused_here 
+[gw1] [ 18%] PASSED tests/test_powerrules.py::test_stop_is_never_refused_here 
+tests/test_powerrules.py::test_each_rule_has_its_code 
+[gw1] [ 18%] PASSED tests/test_powerrules.py::test_each_rule_has_its_code 
+tests/test_powerrules.py::test_drives_with_no_read_refuse_enable_before_the_position_and_not_the_way_out 
+[gw1] [ 18%] PASSED tests/test_powerrules.py::test_drives_with_no_read_refuse_enable_before_the_position_and_not_the_way_out 
+tests/test_powerrules.py::test_a_supply_switched_off_names_the_switch_for_every_verb_and_a_release_is_nothing_to_do 
+[gw1] [ 18%] PASSED tests/test_powerrules.py::test_a_supply_switched_off_names_the_switch_for_every_verb_and_a_release_is_nothing_to_do 
+tests/test_powerrules.py::test_with_the_link_down_the_switch_last_heard_says_nothing_and_a_release_is_not_called_done 
+[gw1] [ 19%] PASSED tests/test_powerrules.py::test_with_the_link_down_the_switch_last_heard_says_nothing_and_a_release_is_not_called_done 
+tests/test_powerrules.py::test_release_is_not_guarded_on_the_pose 
+[gw1] [ 19%] PASSED tests/test_powerrules.py::test_release_is_not_guarded_on_the_pose 
+tests/test_powerrules.py::test_messages_keep_the_substrings_the_old_tests_match 
+[gw1] [ 19%] PASSED tests/test_powerrules.py::test_messages_keep_the_substrings_the_old_tests_match 
+tests/test_powerrules.py::test_a_release_with_the_drives_off_is_nothing_to_do_and_the_other_verbs_are_still_refused 
+[gw1] [ 19%] PASSED tests/test_powerrules.py::test_a_release_with_the_drives_off_is_nothing_to_do_and_the_other_verbs_are_still_refused 
+tests/test_powerrules.py::test_reboot_legs_follow_the_c_rule 
+[gw1] [ 19%] PASSED tests/test_powerrules.py::test_reboot_legs_follow_the_c_rule 
+tests/test_powerrules.py::test_state_sets_match_the_firmware 
+[gw1] [ 19%] PASSED tests/test_powerrules.py::test_state_sets_match_the_firmware 
+tests/test_powerrules.py::test_power_can_matches_check 
+[gw1] [ 20%] PASSED tests/test_powerrules.py::test_power_can_matches_check 
+tests/test_powerrules.py::test_a_continuity_hold_admits_enable_and_its_hint_is_the_motion_refusal 
+[gw1] [ 20%] PASSED tests/test_powerrules.py::test_a_continuity_hold_admits_enable_and_its_hint_is_the_motion_refusal 
+tests/test_powerrules.py::test_a_journal_hold_is_not_a_whole_turn_in_doubt 
+[gw1] [ 20%] PASSED tests/test_powerrules.py::test_a_journal_hold_is_not_a_whole_turn_in_doubt 
+tests/test_powerrules.py::test_next_steps_name_the_way_back_in_order 
+[gw1] [ 20%] PASSED tests/test_powerrules.py::test_next_steps_name_the_way_back_in_order 
+tests/test_powerrules.py::test_a_platform_still_settling_keeps_its_way_back 
+[gw1] [ 20%] PASSED tests/test_powerrules.py::test_a_platform_still_settling_keeps_its_way_back 
+tests/test_powerrules.py::test_an_emulator_held_after_enable_can_reach_its_reset 
+[gw1] [ 20%] PASSED tests/test_powerrules.py::test_an_emulator_held_after_enable_can_reach_its_reset 
+tests/test_powerrules.py::test_whole_turns_that_cannot_be_trusted_name_the_board_re_zero 
+[gw1] [ 21%] PASSED tests/test_powerrules.py::test_whole_turns_that_cannot_be_trusted_name_the_board_re_zero 
+tests/test_powerrules.py::test_next_steps_agree_with_the_verdicts 
+[gw1] [ 21%] PASSED tests/test_powerrules.py::test_next_steps_agree_with_the_verdicts 
+tests/test_powerrules.py::test_a_silent_drive_in_a_fault_names_the_supply_cycle 
+[gw1] [ 21%] PASSED tests/test_powerrules.py::test_a_silent_drive_in_a_fault_names_the_supply_cycle 
+tests/test_powerrules.py::test_a_switched_off_motor_supply_is_the_one_thing_named 
+[gw1] [ 21%] PASSED tests/test_powerrules.py::test_a_switched_off_motor_supply_is_the_one_thing_named 
+tests/test_powerrules.py::test_a_wait_keeps_the_switch_in_next 
+[gw1] [ 21%] PASSED tests/test_powerrules.py::test_a_wait_keeps_the_switch_in_next 
+tests/test_powerrules.py::test_can_all_and_next_agree_with_the_wait_refusal 
+[gw1] [ 22%] PASSED tests/test_powerrules.py::test_can_all_and_next_agree_with_the_wait_refusal 
+tests/test_powerrules.py::test_can_all_keeps_release_and_stop_and_names_link_and_supply_through_a_wait 
+[gw1] [ 22%] PASSED tests/test_powerrules.py::test_can_all_keeps_release_and_stop_and_names_link_and_supply_through_a_wait 
+tests/test_powerrules.py::test_next_names_exactly_the_reboots_the_hub_takes_as_drives_come_back[off] 
+[gw1] [ 22%] PASSED tests/test_powerrules.py::test_next_names_exactly_the_reboots_the_hub_takes_as_drives_come_back[off] 
+tests/test_powerrules.py::test_next_names_exactly_the_reboots_the_hub_takes_as_drives_come_back[fault] 
+[gw1] [ 22%] PASSED tests/test_powerrules.py::test_next_names_exactly_the_reboots_the_hub_takes_as_drives_come_back[fault] 
+tests/test_powerrules.py::test_two_legs_lost_and_one_back_names_only_that_ones_reboot 
+[gw1] [ 22%] PASSED tests/test_powerrules.py::test_two_legs_lost_and_one_back_names_only_that_ones_reboot 
+tests/test_powerrules.py::test_a_reboot_refused_twice_over_the_same_input_is_not_named_again 
+[gw1] [ 22%] PASSED tests/test_powerrules.py::test_a_reboot_refused_twice_over_the_same_input_is_not_named_again 
+tests/test_powerrules.py::test_a_silent_drives_reboot_is_refused_with_no_wait_too_and_each_other_refusal_keeps_its_own_words 
+[gw1] [ 23%] PASSED tests/test_powerrules.py::test_a_silent_drives_reboot_is_refused_with_no_wait_too_and_each_other_refusal_keeps_its_own_words 
+tests/test_powerrules.py::test_an_answering_leg_whose_drive_is_on_offers_no_reboot 
+[gw1] [ 23%] PASSED tests/test_powerrules.py::test_an_answering_leg_whose_drive_is_on_offers_no_reboot 
+tests/test_powerrules.py::test_reboot_is_ok_only_with_a_leg_offered_each_one_the_hub_takes[off] 
+[gw1] [ 23%] PASSED tests/test_powerrules.py::test_reboot_is_ok_only_with_a_leg_offered_each_one_the_hub_takes[off] 
+tests/test_powerrules.py::test_reboot_is_ok_only_with_a_leg_offered_each_one_the_hub_takes[fault] 
+[gw1] [ 23%] PASSED tests/test_powerrules.py::test_reboot_is_ok_only_with_a_leg_offered_each_one_the_hub_takes[fault] 
+tests/test_powerrules.py::test_reboot_is_ok_only_with_a_leg_offered_each_one_the_hub_takes[stopped] 
+[gw1] [ 23%] PASSED tests/test_powerrules.py::test_reboot_is_ok_only_with_a_leg_offered_each_one_the_hub_takes[stopped] 
+tests/test_powerrules.py::test_reboot_is_ok_only_with_a_leg_offered_each_one_the_hub_takes[on] 
+[gw1] [ 23%] PASSED tests/test_powerrules.py::test_reboot_is_ok_only_with_a_leg_offered_each_one_the_hub_takes[on] 
+tests/test_powerrules.py::test_the_supply_is_named_only_once_the_g474_would_take_it 
+[gw1] [ 24%] PASSED tests/test_powerrules.py::test_the_supply_is_named_only_once_the_g474_would_take_it 
+tests/test_powerrules.py::test_an_emulator_with_a_turn_in_doubt_names_the_reset 
+[gw1] [ 24%] PASSED tests/test_powerrules.py::test_an_emulator_with_a_turn_in_doubt_names_the_reset 
+tests/test_powerrules.py::test_enable_follows_the_motion_only_classification_of_check_enable 
+[gw1] [ 24%] PASSED tests/test_powerrules.py::test_enable_follows_the_motion_only_classification_of_check_enable 
+tests/test_powerrules.py::test_a_turn_doubt_refuses_every_move_with_its_reason_and_the_page_words 
+[gw1] [ 24%] PASSED tests/test_powerrules.py::test_a_turn_doubt_refuses_every_move_with_its_reason_and_the_page_words 
+tests/test_powerrules.py::test_the_no_reference_hold_is_a_motion_only_turn_doubt 
+[gw1] [ 24%] PASSED tests/test_powerrules.py::test_the_no_reference_hold_is_a_motion_only_turn_doubt 
+tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power enable] 
+[gw1] [ 25%] PASSED tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power enable] 
+tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power clear] 
+[gw1] [ 25%] PASSED tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power clear] 
+tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power reboot 2] 
+[gw1] [ 25%] PASSED tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power reboot 2] 
+tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power motor on] 
+[gw1] [ 25%] PASSED tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power motor on] 
+tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[mode balance] 
+[gw1] [ 25%] PASSED tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[mode balance] 
+tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[park] 
+[gw1] [ 25%] PASSED tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[park] 
+tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[script resume] 
+[gw1] [ 26%] PASSED tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[script resume] 
+tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[calrun vision.follow True] 
+[gw1] [ 26%] PASSED tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[calrun vision.follow True] 
+tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[fan set 0.5] 
+[gw1] [ 26%] PASSED tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[fan set 0.5] 
+tests/test_queued_lease.py::test_a_page_that_left_is_not_covered_by_the_one_that_took_the_free_lease 
+[gw1] [ 26%] PASSED tests/test_queued_lease.py::test_a_page_that_left_is_not_covered_by_the_one_that_took_the_free_lease 
+tests/test_queued_lease.py::test_a_command_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back 
+[gw1] [ 26%] PASSED tests/test_queued_lease.py::test_a_command_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back 
+tests/test_queued_lease.py::test_the_rows_that_only_end_something_are_the_ones_tried_here 
+[gw1] [ 26%] PASSED tests/test_queued_lease.py::test_the_rows_that_only_end_something_are_the_ones_tried_here 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[mode idle] 
+[gw1] [ 27%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[mode idle] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[mode move] 
+[gw1] [ 27%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[mode move] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[power motor off] 
+[gw1] [ 27%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[power motor off] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[power release] 
+[gw1] [ 27%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[power release] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[script pause] 
+[gw1] [ 27%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[script pause] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[calrun vision.follow False] 
+[gw1] [ 28%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[calrun vision.follow False] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[park 0] 
+[gw1] [ 28%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[park 0] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-mode idle] 
+[gw1] [ 28%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-mode idle] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-mode move] 
+[gw1] [ 28%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-mode move] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-power motor off] 
+[gw1] [ 28%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-power motor off] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-power release] 
+[gw1] [ 28%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-power release] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-script pause] 
+[gw1] [ 29%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-script pause] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-calrun vision.follow False] 
+[gw1] [ 29%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-calrun vision.follow False] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-park 0] 
+[gw1] [ 29%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-park 0] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-mode idle] 
+[gw1] [ 29%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-mode idle] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-mode move] 
+[gw1] [ 29%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-mode move] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-power motor off] 
+[gw1] [ 30%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-power motor off] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-power release] 
+[gw1] [ 30%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-power release] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-script pause] 
+[gw1] [ 30%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-script pause] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-calrun vision.follow False] 
+[gw1] [ 30%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-calrun vision.follow False] 
+tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-park 0] 
+[gw1] [ 30%] PASSED tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-park 0] 
+tests/test_queued_lease.py::test_a_hold_outlives_the_page_that_took_the_lease_and_left_too 
+[gw1] [ 30%] PASSED tests/test_queued_lease.py::test_a_hold_outlives_the_page_that_took_the_lease_and_left_too 
+tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[its own-mode idle] 
+[gw1] [ 31%] PASSED tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[its own-mode idle] 
+tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[its own-park 0] 
+[gw1] [ 31%] PASSED tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[its own-park 0] 
+tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[none since-mode idle] 
+[gw1] [ 31%] PASSED tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[none since-mode idle] 
+tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[none since-park 0] 
+[gw1] [ 31%] PASSED tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[none since-park 0] 
+tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[another's-mode idle] 
+[gw1] [ 31%] PASSED tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[another's-mode idle] 
+tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[another's-park 0] 
+[gw1] [ 31%] PASSED tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[another's-park 0] 
+tests/test_queued_lease.py::test_a_jobs_waiting_command_is_not_run_once_a_person_took_the_bench_over_though_both_have_left 
+[gw1] [ 32%] PASSED tests/test_queued_lease.py::test_a_jobs_waiting_command_is_not_run_once_a_person_took_the_bench_over_though_both_have_left 
+tests/test_queued_lease.py::test_a_command_waiting_when_somebody_takes_the_bench_is_not_run 
+[gw1] [ 32%] PASSED tests/test_queued_lease.py::test_a_command_waiting_when_somebody_takes_the_bench_is_not_run 
+tests/test_queued_lease.py::test_a_refused_command_leaves_nothing_for_its_pages_reads_to_wait_for 
+[gw1] [ 32%] PASSED tests/test_queued_lease.py::test_a_refused_command_leaves_nothing_for_its_pages_reads_to_wait_for 
+tests/test_queued_lease.py::test_a_renewed_claim_and_a_lease_that_only_lapsed_change_nothing 
+[gw1] [ 32%] PASSED tests/test_queued_lease.py::test_a_renewed_claim_and_a_lease_that_only_lapsed_change_nothing 
+tests/test_queued_lease.py::test_the_first_command_of_a_free_lease_runs_before_the_hub_has_said_whose_the_lease_is 
+[gw1] [ 32%] PASSED tests/test_queued_lease.py::test_the_first_command_of_a_free_lease_runs_before_the_hub_has_said_whose_the_lease_is 
+tests/test_queued_lease.py::test_a_command_taken_the_moment_it_is_queued_runs_too 
+[gw1] [ 33%] PASSED tests/test_queued_lease.py::test_a_command_taken_the_moment_it_is_queued_runs_too 
+tests/test_queued_lease.py::test_a_command_the_session_refuses_does_not_take_the_lease 
+[gw1] [ 33%] PASSED tests/test_queued_lease.py::test_a_command_the_session_refuses_does_not_take_the_lease 
+tests/test_queued_lease.py::test_a_persons_take_ends_what_the_page_before_it_had_queued 
+[gw1] [ 33%] PASSED tests/test_queued_lease.py::test_a_persons_take_ends_what_the_page_before_it_had_queued 
+tests/test_queued_lease.py::test_a_free_command_in_the_queue_runs_for_a_page_that_never_led 
+[gw1] [ 33%] PASSED tests/test_queued_lease.py::test_a_free_command_in_the_queue_runs_for_a_page_that_never_led 
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was 
+[gw3] [ 33%] PASSED tests/test_keeper_winddown.py::test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why[link lost] 
+tests/test_keeper_winddown.py::test_a_faulted_machine_is_not_released_and_the_reason_is_said 
+[gw1] [ 33%] PASSED tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was 
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs 
+[gw3] [ 34%] PASSED tests/test_keeper_winddown.py::test_a_faulted_machine_is_not_released_and_the_reason_is_said 
+tests/test_keeper_winddown.py::test_a_wait_said_by_another_client_while_the_machine_is_wound_down_does_not_stop_it 
+[gw0] [ 34%] PASSED tests/test_motor_supply_emu.py::test_a_g474_reset_under_a_supply_asked_on_is_fed_again_and_one_asked_off_stays_off 
+tests/test_motor_supply_emu.py::test_a_powered_emulator_is_fed_at_once_and_its_motor_off_darkens_the_drives_and_on_feeds_them_again 
+[gw0] [ 34%] PASSED tests/test_motor_supply_emu.py::test_a_powered_emulator_is_fed_at_once_and_its_motor_off_darkens_the_drives_and_on_feeds_them_again 
+tests/test_motor_supply_emu.py::test_frames_no_powered_drive_acknowledges_are_retransmitted_then_cancelled 
+[gw1] [ 34%] PASSED tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs 
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over 
+[gw2] [ 34%] PASSED tests/test_hold_takeover.py::test_a_job_that_wakes_to_a_person_at_the_machine_has_lost_it 
+tests/test_hold_takeover.py::test_a_job_that_ends_before_its_keeper_hears_of_the_takeover_leaves_the_machine_alone 
+[gw2] [ 34%] PASSED tests/test_hold_takeover.py::test_a_job_that_ends_before_its_keeper_hears_of_the_takeover_leaves_the_machine_alone 
+tests/test_hold_takeover.py::test_a_keeper_told_to_stop_after_a_takeover_leaves_the_machine_alone 
+[gw2] [ 35%] PASSED tests/test_hold_takeover.py::test_a_keeper_told_to_stop_after_a_takeover_leaves_the_machine_alone 
+tests/test_hold_takeover.py::test_a_window_with_no_command_ends_refused 
+[gw2] [ 35%] PASSED tests/test_hold_takeover.py::test_a_window_with_no_command_ends_refused 
+tests/test_hold_takeover.py::test_a_command_that_ignores_its_end_is_killed_however_deep_it_runs 
+[gw2] [ 35%] PASSED tests/test_hold_takeover.py::test_a_command_that_ignores_its_end_is_killed_however_deep_it_runs 
+tests/test_hold_takeover.py::test_a_command_that_lost_the_bench_has_the_time_to_clean_up 
+[gw2] [ 35%] PASSED tests/test_hold_takeover.py::test_a_command_that_lost_the_bench_has_the_time_to_clean_up 
+tests/test_hold_takeover.py::test_a_term_while_the_command_is_ended_does_not_lift_the_limit 
+[gw1] [ 35%] PASSED tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over 
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop 
+[gw2] [ 36%] PASSED tests/test_hold_takeover.py::test_a_term_while_the_command_is_ended_does_not_lift_the_limit 
+tests/test_hold_takeover.py::test_a_job_whose_bench_went_to_another_is_ended_and_lets_go_as_any_end_does 
+[gw0] [ 36%] PASSED tests/test_motor_supply_emu.py::test_frames_no_powered_drive_acknowledges_are_retransmitted_then_cancelled 
+tests/test_motor_supply_emu.py::test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called[a finished move's hold] 
+[gw0] [ 36%] PASSED tests/test_motor_supply_emu.py::test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called[a finished move's hold] 
+tests/test_motor_supply_emu.py::test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called[driving] 
+[gw0] [ 36%] PASSED tests/test_motor_supply_emu.py::test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called[driving] 
+tests/test_move_jobs_emu.py::test_a_move_is_found_by_another_page_and_a_stopped_one_says_so 
+[gw2] [ 36%] PASSED tests/test_hold_takeover.py::test_a_job_whose_bench_went_to_another_is_ended_and_lets_go_as_any_end_does 
+tests/test_hold_takeover.py::test_a_bench_that_is_not_granted_ends_the_keeper_refused_in_one_line[why0] 
+[gw2] [ 36%] PASSED tests/test_hold_takeover.py::test_a_bench_that_is_not_granted_ends_the_keeper_refused_in_one_line[why0] 
+tests/test_hold_takeover.py::test_a_bench_that_is_not_granted_ends_the_keeper_refused_in_one_line[why1] 
+[gw2] [ 37%] PASSED tests/test_hold_takeover.py::test_a_bench_that_is_not_granted_ends_the_keeper_refused_in_one_line[why1] 
+tests/test_hold_takeover.py::test_an_id_a_person_took_over_from_is_not_waited_for 
+[gw2] [ 37%] PASSED tests/test_hold_takeover.py::test_an_id_a_person_took_over_from_is_not_waited_for 
+tests/test_homing_emu.py::test_the_landing_state_is_written_as_homing_json 
+[gw3] [ 37%] PASSED tests/test_keeper_winddown.py::test_a_wait_said_by_another_client_while_the_machine_is_wound_down_does_not_stop_it 
+tests/test_lamp_restore.py::test_a_reset_lamp_is_resent_at_the_asked_level_by_the_companions_look 
+[gw3] [ 37%] PASSED tests/test_lamp_restore.py::test_a_reset_lamp_is_resent_at_the_asked_level_by_the_companions_look 
+tests/test_lamp_restore.py::test_a_restored_lamp_is_told_to_every_page 
+[gw3] [ 37%] PASSED tests/test_lamp_restore.py::test_a_restored_lamp_is_told_to_every_page 
+tests/test_lamp_restore.py::test_asked_zero_stays_zero_across_a_reset 
+[gw3] [ 38%] PASSED tests/test_lamp_restore.py::test_asked_zero_stays_zero_across_a_reset 
+tests/test_lamp_restore.py::test_no_record_sends_the_level_the_camera_needs 
+[gw3] [ 38%] PASSED tests/test_lamp_restore.py::test_no_record_sends_the_level_the_camera_needs 
+tests/test_lamp_restore.py::test_an_unreadable_record_restores_nothing 
+[gw3] [ 38%] PASSED tests/test_lamp_restore.py::test_an_unreadable_record_restores_nothing 
+tests/test_lamp_restore.py::test_a_lamp_record_the_session_never_got_sends_nothing 
+[gw3] [ 38%] PASSED tests/test_lamp_restore.py::test_a_lamp_record_the_session_never_got_sends_nothing 
+tests/test_lamp_restore.py::test_the_record_survives_a_new_hub 
+[gw3] [ 38%] PASSED tests/test_lamp_restore.py::test_the_record_survives_a_new_hub 
+tests/test_lamp_restore.py::test_the_emulator_restores_the_lamp_the_same_way 
+[gw1] [ 38%] PASSED tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop 
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone 
+[gw3] [ 39%] PASSED tests/test_lamp_restore.py::test_the_emulator_restores_the_lamp_the_same_way 
+tests/test_machine_link_states.py::test_an_absent_machine_has_a_fault_that_says_why_and_refuses_every_drive_and_read 
+[gw3] [ 39%] PASSED tests/test_machine_link_states.py::test_an_absent_machine_has_a_fault_that_says_why_and_refuses_every_drive_and_read 
+tests/test_machine_link_states.py::test_an_absent_machines_link_counters_are_unknown_not_zero 
+[gw3] [ 39%] PASSED tests/test_machine_link_states.py::test_an_absent_machines_link_counters_are_unknown_not_zero 
+tests/test_machine_link_states.py::test_no_device_names_no_power_verb 
+[gw3] [ 39%] PASSED tests/test_machine_link_states.py::test_no_device_names_no_power_verb 
+tests/test_machine_link_states.py::test_the_frames_say_no_device_while_absent_and_connected_once_adopted 
+[gw3] [ 39%] PASSED tests/test_machine_link_states.py::test_the_frames_say_no_device_while_absent_and_connected_once_adopted 
+tests/test_machine_link_states.py::test_a_motion_or_calibration_verb_is_refused_with_no_device_while_absent 
+[gw3] [ 39%] PASSED tests/test_machine_link_states.py::test_a_motion_or_calibration_verb_is_refused_with_no_device_while_absent 
+tests/test_machine_link_states.py::test_a_stop_or_a_release_is_refused_with_no_device_while_absent[stop] 
+[gw3] [ 40%] PASSED tests/test_machine_link_states.py::test_a_stop_or_a_release_is_refused_with_no_device_while_absent[stop] 
+tests/test_machine_link_states.py::test_a_stop_or_a_release_is_refused_with_no_device_while_absent[release] 
+[gw3] [ 40%] PASSED tests/test_machine_link_states.py::test_a_stop_or_a_release_is_refused_with_no_device_while_absent[release] 
+tests/test_machine_link_states.py::test_retries_until_the_device_is_there_and_takes_it_over 
+[gw3] [ 40%] PASSED tests/test_machine_link_states.py::test_retries_until_the_device_is_there_and_takes_it_over 
+tests/test_motor_supply_emu.py::test_off_asks_no_drive_anything_and_on_boots_every_leg_with_no_host_command 
+[gw0] [ 40%] PASSED tests/test_move_jobs_emu.py::test_a_move_is_found_by_another_page_and_a_stopped_one_says_so 
+tests/test_move_jobs_emu.py::test_a_journal_that_cannot_take_the_intent_refuses_the_move_and_a_stop_still_works 
+[gw1] [ 40%] PASSED tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone 
+tests/test_queued_lease.py::test_saying_how_long_the_hold_waits_takes_no_lease 
+[gw1] [ 41%] PASSED tests/test_queued_lease.py::test_saying_how_long_the_hold_waits_takes_no_lease 
+tests/test_queued_lease.py::test_the_wait_is_refused_while_another_page_leads_and_leaves_a_lapsed_lease_as_it_is 
+[gw1] [ 41%] PASSED tests/test_queued_lease.py::test_the_wait_is_refused_while_another_page_leads_and_leaves_a_lapsed_lease_as_it_is 
+tests/test_queued_lease.py::test_only_the_wait_of_the_idle_park_takes_no_lease 
+[gw1] [ 41%] PASSED tests/test_queued_lease.py::test_only_the_wait_of_the_idle_park_takes_no_lease 
+tests/test_readiness_push.py::test_pose_lost_while_the_camera_moves_pushes_once_not_per_frame 
+[gw1] [ 41%] PASSED tests/test_readiness_push.py::test_pose_lost_while_the_camera_moves_pushes_once_not_per_frame 
+tests/test_readiness_push.py::test_a_reason_change_still_pushes_power_off_then_pose_lost 
+[gw1] [ 41%] PASSED tests/test_readiness_push.py::test_a_reason_change_still_pushes_power_off_then_pose_lost 
+tests/test_readiness_push.py::test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it 
+[gw1] [ 41%] PASSED tests/test_readiness_push.py::test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it 
+tests/test_readiness_push.py::test_a_broken_ladder_never_stops_frames_and_the_page_is_told_why 
+[gw3] [ 42%] PASSED tests/test_motor_supply_emu.py::test_off_asks_no_drive_anything_and_on_boots_every_leg_with_no_host_command 
+tests/test_motor_supply_emu.py::test_the_origins_of_a_power_up_stand_and_the_machine_enables 
+[gw1] [ 42%] PASSED tests/test_readiness_push.py::test_a_broken_ladder_never_stops_frames_and_the_page_is_told_why 
+tests/test_readiness_push.py::test_lives_keep_their_own_revisions 
+[gw1] [ 42%] PASSED tests/test_readiness_push.py::test_lives_keep_their_own_revisions 
+tests/test_readiness_push.py::test_revisions_move_once_per_content_under_threads 
+[gw1] [ 42%] PASSED tests/test_readiness_push.py::test_revisions_move_once_per_content_under_threads 
+tests/test_readiness_push.py::test_the_document_revision_moves_with_its_content_only 
+[gw1] [ 42%] PASSED tests/test_readiness_push.py::test_the_document_revision_moves_with_its_content_only 
+tests/test_readiness_push.py::test_a_document_that_cannot_be_made_is_printed_once_and_never_blocks 
+[gw1] [ 42%] PASSED tests/test_readiness_push.py::test_a_document_that_cannot_be_made_is_printed_once_and_never_blocks 
+tests/test_readiness_push.py::test_the_pushed_document_matches_the_page_schema 
+[gw1] [ 43%] PASSED tests/test_readiness_push.py::test_the_pushed_document_matches_the_page_schema 
+tests/test_real_safety.py::test_a_stop_is_not_overtaken_by_an_enable_taken_off_the_queue_before_it 
+[gw0] [ 43%] PASSED tests/test_move_jobs_emu.py::test_a_journal_that_cannot_take_the_intent_refuses_the_move_and_a_stop_still_works 
+tests/test_move_jobs_emu.py::test_a_release_or_mode_idle_sent_while_the_intent_is_saved_sends_nothing 
+[gw1] [ 43%] PASSED tests/test_real_safety.py::test_a_stop_is_not_overtaken_by_an_enable_taken_off_the_queue_before_it 
+tests/test_real_safety.py::test_a_stop_that_waits_for_the_one_in_flight_still_gets_its_answer 
+[gw2] [ 43%] PASSED tests/test_homing_emu.py::test_the_landing_state_is_written_as_homing_json 
+tests/test_homing_emu.py::test_homing_refuses_an_existing_recording_and_empty_capture 
+[gw0] [ 43%] PASSED tests/test_move_jobs_emu.py::test_a_release_or_mode_idle_sent_while_the_intent_is_saved_sends_nothing 
+tests/test_move_jobs_emu.py::test_the_outcome_says_why_when_the_daemon_refused_the_move_or_a_guard_tripped_on_it 
+[gw1] [ 44%] PASSED tests/test_real_safety.py::test_a_stop_that_waits_for_the_one_in_flight_still_gets_its_answer 
+tests/test_real_safety.py::test_a_burst_of_stops_is_one_thread_and_two_sends_at_most 
+[gw3] [ 44%] PASSED tests/test_motor_supply_emu.py::test_the_origins_of_a_power_up_stand_and_the_machine_enables 
+tests/test_motor_supply_emu.py::test_an_off_under_enabled_drives_is_taken_and_the_next_on_boots_them 
+[gw1] [ 44%] PASSED tests/test_real_safety.py::test_a_burst_of_stops_is_one_thread_and_two_sends_at_most 
+tests/test_real_safety.py::test_a_frame_made_past_its_slot_is_counted_and_told_not_made_up 
+[gw0] [ 44%] PASSED tests/test_move_jobs_emu.py::test_the_outcome_says_why_when_the_daemon_refused_the_move_or_a_guard_tripped_on_it 
+tests/test_move_jobs_emu.py::test_the_outcome_says_why_when_the_motor_power_was_cut_under_the_move 
+[gw1] [ 44%] PASSED tests/test_real_safety.py::test_a_frame_made_past_its_slot_is_counted_and_told_not_made_up 
+tests/test_real_server.py::test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_hold 
+[gw1] [ 44%] PASSED tests/test_real_server.py::test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_hold 
+tests/test_real_server.py::test_a_host_that_died_is_not_rebuilt_by_the_next_page 
+[gw3] [ 45%] PASSED tests/test_motor_supply_emu.py::test_an_off_under_enabled_drives_is_taken_and_the_next_on_boots_them 
+tests/test_motor_supply_emu.py::test_an_off_in_the_middle_of_the_power_up_ends_it 
+[gw2] [ 45%] PASSED tests/test_homing_emu.py::test_homing_refuses_an_existing_recording_and_empty_capture 
+tests/test_homing_emu.py::test_internal_teardown_reports_errors_without_saving 
+[gw2] [ 45%] PASSED tests/test_homing_emu.py::test_internal_teardown_reports_errors_without_saving 
+tests/test_homing_emu.py::test_capture_excludes_enable_and_end_and_is_cancelled_by_close 
+[gw1] [ 45%] PASSED tests/test_real_server.py::test_a_host_that_died_is_not_rebuilt_by_the_next_page 
+tests/test_recalibrate.py::test_from_the_park_pose_it_ends_holding_at_home_on_trusted_zeros 
+[gw1] [ 45%] PASSED tests/test_recalibrate.py::test_from_the_park_pose_it_ends_holding_at_home_on_trusted_zeros 
+tests/test_recalibrate.py::test_a_look_at_home_that_was_only_coarse_is_looked_at_again 
+[gw1] [ 46%] PASSED tests/test_recalibrate.py::test_a_look_at_home_that_was_only_coarse_is_looked_at_again 
+tests/test_recalibrate.py::test_a_move_the_machine_dropped_is_looked_at_and_asked_again 
+[gw1] [ 46%] PASSED tests/test_recalibrate.py::test_a_move_the_machine_dropped_is_looked_at_and_asked_again 
+tests/test_recalibrate.py::test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[moving] 
+[gw1] [ 46%] PASSED tests/test_recalibrate.py::test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[moving] 
+tests/test_recalibrate.py::test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[cal_late] 
+[gw1] [ 46%] PASSED tests/test_recalibrate.py::test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[cal_late] 
+tests/test_recalibrate.py::test_an_enable_that_stays_refused_ends_the_job_without_a_move[moving] 
+[gw0] [ 46%] PASSED tests/test_move_jobs_emu.py::test_the_outcome_says_why_when_the_motor_power_was_cut_under_the_move 
+tests/test_move_verdict.py::test_a_move_that_ends_on_stale_reads_is_not_done_and_is_not_parked_by_itself 
+[gw1] [ 46%] PASSED tests/test_recalibrate.py::test_an_enable_that_stays_refused_ends_the_job_without_a_move[moving] 
+tests/test_recalibrate.py::test_an_enable_that_stays_refused_ends_the_job_without_a_move[cal_late] 
+[gw1] [ 47%] PASSED tests/test_recalibrate.py::test_an_enable_that_stays_refused_ends_the_job_without_a_move[cal_late] 
+tests/test_recalibrate.py::test_the_wait_for_an_enable_ends_with_a_stop[a Stop] 
+[gw1] [ 47%] PASSED tests/test_recalibrate.py::test_the_wait_for_an_enable_ends_with_a_stop[a Stop] 
+tests/test_recalibrate.py::test_the_wait_for_an_enable_ends_with_a_stop[a power release] 
+[gw1] [ 47%] PASSED tests/test_recalibrate.py::test_the_wait_for_an_enable_ends_with_a_stop[a power release] 
+tests/test_recalibrate.py::test_the_boards_own_refusal_while_it_moves_is_named_as_the_hosts_is 
+[gw1] [ 47%] PASSED tests/test_recalibrate.py::test_the_boards_own_refusal_while_it_moves_is_named_as_the_hosts_is 
+tests/test_recalibrate.py::test_a_platform_that_never_settles_ends_no_power 
+[gw1] [ 47%] PASSED tests/test_recalibrate.py::test_a_platform_that_never_settles_ends_no_power 
+tests/test_recalibrate.py::test_zeros_never_trusted_at_home_end_not_settled_and_hold 
+[gw1] [ 47%] PASSED tests/test_recalibrate.py::test_zeros_never_trusted_at_home_end_not_settled_and_hold 
+tests/test_recalibrate.py::test_a_camera_that_does_not_see_the_plate_ends_it_before_anything_moves[None-no_view] 
+[gw1] [ 48%] PASSED tests/test_recalibrate.py::test_a_camera_that_does_not_see_the_plate_ends_it_before_anything_moves[None-no_view] 
+tests/test_recalibrate.py::test_a_camera_that_does_not_see_the_plate_ends_it_before_anything_moves[camd is down-no_camera] 
+[gw1] [ 48%] PASSED tests/test_recalibrate.py::test_a_camera_that_does_not_see_the_plate_ends_it_before_anything_moves[camd is down-no_camera] 
+tests/test_recalibrate.py::test_an_emulated_camera_is_refused_at_the_start 
+[gw1] [ 48%] PASSED tests/test_recalibrate.py::test_an_emulated_camera_is_refused_at_the_start 
+tests/test_recalibrate.py::test_a_second_start_is_refused_while_one_runs 
+[gw1] [ 48%] PASSED tests/test_recalibrate.py::test_a_second_start_is_refused_while_one_runs 
+tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[stop-mid move] 
+[gw1] [ 48%] PASSED tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[stop-mid move] 
+tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[stop-as its last move is certified] 
+[gw1] [ 49%] PASSED tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[stop-as its last move is certified] 
+tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[cancel-mid move] 
+[gw1] [ 49%] PASSED tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[cancel-mid move] 
+tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[cancel-as its last move is certified] 
+[gw1] [ 49%] PASSED tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[cancel-as its last move is certified] 
+tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[its hold ran out-mid move] 
+[gw1] [ 49%] PASSED tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[its hold ran out-mid move] 
+tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[its hold ran out-as its last move is certified] 
+[gw1] [ 49%] PASSED tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[its hold ran out-as its last move is certified] 
+tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[a person took over-mid move] 
+[gw1] [ 49%] PASSED tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[a person took over-mid move] 
+tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[a person took over-as its last move is certified] 
+[gw1] [ 50%] PASSED tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[a person took over-as its last move is certified] 
+tests/test_recalibrate.py::test_the_moves_it_ends_keep_it_as_their_reason 
+[gw1] [ 50%] PASSED tests/test_recalibrate.py::test_the_moves_it_ends_keep_it_as_their_reason 
+tests/test_recalibrate.py::test_while_it_runs_only_a_stop_or_letting_go_gets_through 
+[gw1] [ 50%] PASSED tests/test_recalibrate.py::test_while_it_runs_only_a_stop_or_letting_go_gets_through 
+tests/test_recalibrate.py::test_a_command_that_lets_the_drives_go_goes_through_and_ends_the_job[msg0] 
+[gw1] [ 50%] PASSED tests/test_recalibrate.py::test_a_command_that_lets_the_drives_go_goes_through_and_ends_the_job[msg0] 
+tests/test_recalibrate.py::test_a_command_that_lets_the_drives_go_goes_through_and_ends_the_job[msg1] 
+[gw1] [ 50%] PASSED tests/test_recalibrate.py::test_a_command_that_lets_the_drives_go_goes_through_and_ends_the_job[msg1] 
+tests/test_recalibrate.py::test_a_command_that_lets_the_drives_go_goes_through_and_ends_the_job[msg2] 
+[gw1] [ 50%] PASSED tests/test_recalibrate.py::test_a_command_that_lets_the_drives_go_goes_through_and_ends_the_job[msg2] 
+tests/test_recalibrate.py::test_with_no_machine_connected_it_is_refused_at_the_start 
+[gw1] [ 51%] PASSED tests/test_recalibrate.py::test_with_no_machine_connected_it_is_refused_at_the_start 
+tests/test_recalibrate.py::test_the_page_may_leave_and_the_job_goes_on_with_no_lease 
+[gw1] [ 51%] PASSED tests/test_recalibrate.py::test_the_page_may_leave_and_the_job_goes_on_with_no_lease 
+tests/test_recalibrate.py::test_somebody_elses_control_ends_it 
+[gw1] [ 51%] PASSED tests/test_recalibrate.py::test_somebody_elses_control_ends_it 
+tests/test_recalibrate.py::test_a_faulted_machine_is_brought_out_of_the_fault_first[tripped-clear] 
+[gw1] [ 51%] PASSED tests/test_recalibrate.py::test_a_faulted_machine_is_brought_out_of_the_fault_first[tripped-clear] 
+tests/test_recalibrate.py::test_a_faulted_machine_is_brought_out_of_the_fault_first[drives_off-release] 
+[gw1] [ 51%] PASSED tests/test_recalibrate.py::test_a_faulted_machine_is_brought_out_of_the_fault_first[drives_off-release] 
+tests/test_recalibrate.py::test_an_enable_that_switches_a_leg_off_and_on_is_over_before_the_stop 
+[gw1] [ 52%] PASSED tests/test_recalibrate.py::test_an_enable_that_switches_a_leg_off_and_on_is_over_before_the_stop 
+tests/test_recalibrate.py::test_an_enable_that_ends_in_a_fault_ends_the_job_with_the_boards_words[fault] 
+[gw1] [ 52%] PASSED tests/test_recalibrate.py::test_an_enable_that_ends_in_a_fault_ends_the_job_with_the_boards_words[fault] 
+tests/test_recalibrate.py::test_an_enable_that_ends_in_a_fault_ends_the_job_with_the_boards_words[off] 
+[gw1] [ 52%] PASSED tests/test_recalibrate.py::test_an_enable_that_ends_in_a_fault_ends_the_job_with_the_boards_words[off] 
+tests/test_recalibrate.py::test_a_session_that_ends_under_it_ends_it 
+[gw1] [ 52%] PASSED tests/test_recalibrate.py::test_a_session_that_ends_under_it_ends_it 
+tests/test_recalibrate.py::test_every_code_it_ends_with_is_declared 
+[gw1] [ 52%] PASSED tests/test_recalibrate.py::test_every_code_it_ends_with_is_declared 
+tests/test_recalibrate.py::test_the_verb_drives_and_wants_the_lease 
+[gw1] [ 52%] PASSED tests/test_recalibrate.py::test_the_verb_drives_and_wants_the_lease 
+tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False] 
+[gw0] [ 53%] PASSED tests/test_move_verdict.py::test_a_move_that_ends_on_stale_reads_is_not_done_and_is_not_parked_by_itself 
+tests/test_page_contract.py::test_hello_and_frame_pass_hwcs_contract 
+[gw3] [ 53%] PASSED tests/test_motor_supply_emu.py::test_an_off_in_the_middle_of_the_power_up_ends_it 
+tests/test_motor_supply_emu.py::test_an_off_after_a_drive_said_enabled_and_before_its_power_up_ended_is_recovered_by_the_next_on 
+[gw2] [ 53%] PASSED tests/test_homing_emu.py::test_capture_excludes_enable_and_end_and_is_cancelled_by_close 
+tests/test_homing_emu.py::test_stop_before_publication_refuses_homing_without_writing[sampling] 
+[gw2] [ 53%] PASSED tests/test_homing_emu.py::test_stop_before_publication_refuses_homing_without_writing[sampling] 
+tests/test_homing_emu.py::test_stop_before_publication_refuses_homing_without_writing[document] 
+[gw2] [ 53%] PASSED tests/test_homing_emu.py::test_stop_before_publication_refuses_homing_without_writing[document] 
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds 
+[gw0] [ 53%] PASSED tests/test_page_contract.py::test_hello_and_frame_pass_hwcs_contract 
+tests/test_page_contract.py::test_hello_extension_matches_the_schema 
+[gw0] [ 54%] PASSED tests/test_page_contract.py::test_hello_extension_matches_the_schema 
+tests/test_page_contract.py::test_frame_extension_matches_the_schema 
+[gw0] [ 54%] PASSED tests/test_page_contract.py::test_frame_extension_matches_the_schema 
+tests/test_page_contract.py::test_a_running_script_frame_matches_the_schema 
+[gw0] [ 54%] PASSED tests/test_page_contract.py::test_a_running_script_frame_matches_the_schema 
+tests/test_page_contract.py::test_every_silence_the_frame_can_carry_matches_the_schema 
+[gw0] [ 54%] PASSED tests/test_page_contract.py::test_every_silence_the_frame_can_carry_matches_the_schema 
+tests/test_page_contract.py::test_the_pages_word_defaults_hold_no_copy_of_the_host 
+[gw0] [ 54%] PASSED tests/test_page_contract.py::test_the_pages_word_defaults_hold_no_copy_of_the_host 
+tests/test_page_contract.py::test_the_pages_enumerations_are_the_hosts 
+[gw0] [ 55%] PASSED tests/test_page_contract.py::test_the_pages_enumerations_are_the_hosts 
+tests/test_page_contract.py::test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract 
+[gw3] [ 55%] PASSED tests/test_motor_supply_emu.py::test_an_off_after_a_drive_said_enabled_and_before_its_power_up_ended_is_recovered_by_the_next_on 
+tests/test_motor_supply_emu.py::test_a_drive_with_no_supply_takes_no_enable_zero_or_hold_and_the_power_up_gap_is_the_benchs 
+[gw0] [ 55%] PASSED tests/test_page_contract.py::test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract 
+tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/power.js-host.power.fault] 
+[gw0] [ 55%] PASSED tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/power.js-host.power.fault] 
+tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/power/motor.js-host.power.motor] 
+[gw0] [ 55%] PASSED tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/power/motor.js-host.power.motor] 
+tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/scriptcard.js-host.script.elapsed] 
+[gw0] [ 55%] PASSED tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/scriptcard.js-host.script.elapsed] 
+tests/test_page_contract.py::test_the_stall_guard_fails_on_an_unchanging_state_however_many_frames_arrive 
+[gw0] [ 56%] PASSED tests/test_page_contract.py::test_the_stall_guard_fails_on_an_unchanging_state_however_many_frames_arrive 
+tests/test_page_contract.py::test_the_stall_guard_is_kept_by_a_state_that_keeps_changing 
+[gw0] [ 56%] PASSED tests/test_page_contract.py::test_the_stall_guard_is_kept_by_a_state_that_keeps_changing 
+tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[sim.ball.pos-True] 
+[gw0] [ 56%] PASSED tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[sim.ball.pos-True] 
+tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.power.drives.map-True] 
+[gw0] [ 56%] PASSED tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.power.drives.map-True] 
+tests/test_require_on_settle.py::test_the_frames_from_before_a_hold_do_not_say_that_it_stands 
+[gw0] [ 56%] PASSED tests/test_require_on_settle.py::test_the_frames_from_before_a_hold_do_not_say_that_it_stands 
+tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[0] 
+[gw0] [ 57%] PASSED tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[0] 
+tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[1] 
+[gw0] [ 57%] PASSED tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[1] 
+tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[2] 
+[gw0] [ 57%] PASSED tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[2] 
+tests/test_require_on_settle.py::test_a_setpoint_that_moved_in_the_last_40_ms_does_not_stand_however_far_apart_its_ticks_are[frames a little late] 
+[gw0] [ 57%] PASSED tests/test_require_on_settle.py::test_a_setpoint_that_moved_in_the_last_40_ms_does_not_stand_however_far_apart_its_ticks_are[frames a little late] 
+tests/test_require_on_settle.py::test_a_setpoint_that_moved_in_the_last_40_ms_does_not_stand_however_far_apart_its_ticks_are[frames lost] 
+[gw0] [ 57%] PASSED tests/test_require_on_settle.py::test_a_setpoint_that_moved_in_the_last_40_ms_does_not_stand_however_far_apart_its_ticks_are[frames lost] 
+tests/test_require_on_settle.py::test_a_setpoint_that_moved_and_came_back_within_the_40_ms_does_not_stand 
+[gw0] [ 57%] PASSED tests/test_require_on_settle.py::test_a_setpoint_that_moved_and_came_back_within_the_40_ms_does_not_stand 
+tests/test_require_on_settle.py::test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever 
+[gw0] [ 58%] PASSED tests/test_require_on_settle.py::test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever 
+tests/test_require_on_settle.py::test_a_setpoint_heard_of_again_after_a_hole_is_not_known_to_have_stood_through_it 
+[gw0] [ 58%] PASSED tests/test_require_on_settle.py::test_a_setpoint_heard_of_again_after_a_hole_is_not_known_to_have_stood_through_it 
+tests/test_require_on_settle.py::test_a_hold_the_daemon_has_not_taken_is_not_known_to_stand 
+[gw0] [ 58%] PASSED tests/test_require_on_settle.py::test_a_hold_the_daemon_has_not_taken_is_not_known_to_stand 
+tests/test_require_on_settle.py::test_a_hold_that_follows_another_does_not_stand_by_the_time_that_one_was_taken_at[not told of it] 
+[gw0] [ 58%] PASSED tests/test_require_on_settle.py::test_a_hold_that_follows_another_does_not_stand_by_the_time_that_one_was_taken_at[not told of it] 
+tests/test_require_on_settle.py::test_a_hold_that_follows_another_does_not_stand_by_the_time_that_one_was_taken_at[has not answered] 
+[gw0] [ 58%] PASSED tests/test_require_on_settle.py::test_a_hold_that_follows_another_does_not_stand_by_the_time_that_one_was_taken_at[has not answered] 
+tests/test_require_on_settle.py::test_a_hold_whose_setpoint_never_stands_is_refused_after_the_settle_time 
+[gw0] [ 58%] PASSED tests/test_require_on_settle.py::test_a_hold_whose_setpoint_never_stands_is_refused_after_the_settle_time 
+tests/test_require_on_settle.py::test_a_machine_that_cannot_drive_is_refused_at_once_whatever_its_setpoint_does[off-Enable it first] 
+[gw0] [ 59%] PASSED tests/test_require_on_settle.py::test_a_machine_that_cannot_drive_is_refused_at_once_whatever_its_setpoint_does[off-Enable it first] 
+tests/test_require_on_settle.py::test_a_machine_that_cannot_drive_is_refused_at_once_whatever_its_setpoint_does[lost-pose is unknown] 
+[gw0] [ 59%] PASSED tests/test_require_on_settle.py::test_a_machine_that_cannot_drive_is_refused_at_once_whatever_its_setpoint_does[lost-pose is unknown] 
+tests/test_require_on_settle.py::test_the_wait_for_the_setpoint_comes_after_the_wait_for_the_drives 
+[gw0] [ 59%] PASSED tests/test_require_on_settle.py::test_the_wait_for_the_setpoint_comes_after_the_wait_for_the_drives 
+tests/test_require_on_settle.py::test_a_resting_hold_a_mode_that_drives_and_a_caller_that_does_not_start_are_not_waited_for 
+[gw0] [ 59%] PASSED tests/test_require_on_settle.py::test_a_resting_hold_a_mode_that_drives_and_a_caller_that_does_not_start_are_not_waited_for 
+tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[move] 
+[gw0] [ 59%] PASSED tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[move] 
+tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[script] 
+[gw0] [ 60%] PASSED tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[script] 
+tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[balance] 
+[gw0] [ 60%] PASSED tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[balance] 
+tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[stream] 
+[gw0] [ 60%] PASSED tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[stream] 
+tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[move] 
+[gw0] [ 60%] PASSED tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[move] 
+tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[script] 
+[gw0] [ 60%] PASSED tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[script] 
+tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[balance] 
+[gw0] [ 60%] PASSED tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[balance] 
+tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[stream] 
+[gw0] [ 61%] PASSED tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[stream] 
+tests/test_require_on_settle.py::test_a_dry_plan_does_not_wait_for_the_setpoint_to_stand 
+[gw0] [ 61%] PASSED tests/test_require_on_settle.py::test_a_dry_plan_does_not_wait_for_the_setpoint_to_stand 
+tests/test_rotation_alarm.py::test_a_dismissal_lets_the_machine_move_again_and_takes_the_reads_as_they_are 
+[gw0] [ 61%] PASSED tests/test_rotation_alarm.py::test_a_dismissal_lets_the_machine_move_again_and_takes_the_reads_as_they_are 
+tests/test_rotation_alarm.py::test_a_second_turn_is_a_new_warning_that_can_be_dismissed_too 
+[gw0] [ 61%] PASSED tests/test_rotation_alarm.py::test_a_second_turn_is_a_new_warning_that_can_be_dismissed_too 
+tests/test_rotation_alarm.py::test_any_other_trip_still_needs_a_calibration[other] 
+[gw0] [ 61%] PASSED tests/test_rotation_alarm.py::test_any_other_trip_still_needs_a_calibration[other] 
+tests/test_rotation_alarm.py::test_any_other_trip_still_needs_a_calibration[older doubt] 
+[gw0] [ 61%] PASSED tests/test_rotation_alarm.py::test_any_other_trip_still_needs_a_calibration[older doubt] 
+tests/test_rotation_alarm.py::test_any_other_trip_still_needs_a_calibration[newer trip] 
+[gw0] [ 62%] PASSED tests/test_rotation_alarm.py::test_any_other_trip_still_needs_a_calibration[newer trip] 
+tests/test_rotation_alarm.py::test_a_position_lost_since_the_warning_is_not_dismissed_away[_relabel] 
+[gw0] [ 62%] PASSED tests/test_rotation_alarm.py::test_a_position_lost_since_the_warning_is_not_dismissed_away[_relabel] 
+tests/test_rotation_alarm.py::test_a_position_lost_since_the_warning_is_not_dismissed_away[_unread] 
+[gw0] [ 62%] PASSED tests/test_rotation_alarm.py::test_a_position_lost_since_the_warning_is_not_dismissed_away[_unread] 
+tests/test_rotation_alarm.py::test_a_position_lost_since_the_warning_is_not_dismissed_away[_no_link] 
+[gw0] [ 62%] PASSED tests/test_rotation_alarm.py::test_a_position_lost_since_the_warning_is_not_dismissed_away[_no_link] 
+tests/test_rotation_alarm.py::test_a_trip_that_comes_during_the_dismissal_stands 
+[gw0] [ 62%] PASSED tests/test_rotation_alarm.py::test_a_trip_that_comes_during_the_dismissal_stands 
+tests/test_rotation_alarm.py::test_a_relabel_during_the_dismissal_stands 
+[gw0] [ 63%] PASSED tests/test_rotation_alarm.py::test_a_relabel_during_the_dismissal_stands 
+tests/test_rotation_alarm.py::test_a_second_rotation_trip_during_the_dismissal_stands_in_the_same_words 
+[gw0] [ 63%] PASSED tests/test_rotation_alarm.py::test_a_second_rotation_trip_during_the_dismissal_stands_in_the_same_words 
+tests/test_rotation_alarm.py::test_a_leg_lost_and_read_again_is_a_doubt_from_then_on[_relabel] 
+[gw0] [ 63%] PASSED tests/test_rotation_alarm.py::test_a_leg_lost_and_read_again_is_a_doubt_from_then_on[_relabel] 
+tests/test_rotation_alarm.py::test_a_leg_lost_and_read_again_is_a_doubt_from_then_on[_unread] 
+[gw0] [ 63%] PASSED tests/test_rotation_alarm.py::test_a_leg_lost_and_read_again_is_a_doubt_from_then_on[_unread] 
+tests/test_rotation_alarm.py::test_a_leg_lost_and_read_again_is_a_doubt_from_then_on[_no_link] 
+[gw0] [ 63%] PASSED tests/test_rotation_alarm.py::test_a_leg_lost_and_read_again_is_a_doubt_from_then_on[_no_link] 
+tests/test_rotation_alarm.py::test_a_wait_for_a_legs_turn_is_no_warning_to_wave_off[True] 
+[gw0] [ 63%] PASSED tests/test_rotation_alarm.py::test_a_wait_for_a_legs_turn_is_no_warning_to_wave_off[True] 
+tests/test_rotation_alarm.py::test_a_wait_for_a_legs_turn_is_no_warning_to_wave_off[False] 
+[gw0] [ 64%] PASSED tests/test_rotation_alarm.py::test_a_wait_for_a_legs_turn_is_no_warning_to_wave_off[False] 
+tests/test_rotation_alarm.py::test_a_pass_in_a_turn_wait_makes_the_warning_a_doubt_for_good 
+[gw0] [ 64%] PASSED tests/test_rotation_alarm.py::test_a_pass_in_a_turn_wait_makes_the_warning_a_doubt_for_good 
+tests/test_rotation_alarm.py::test_a_trip_on_top_of_an_open_doubt_is_a_doubt[_held_before] 
+[gw0] [ 64%] PASSED tests/test_rotation_alarm.py::test_a_trip_on_top_of_an_open_doubt_is_a_doubt[_held_before] 
+tests/test_rotation_alarm.py::test_a_trip_on_top_of_an_open_doubt_is_a_doubt[_mark_unwritten] 
+[gw0] [ 64%] PASSED tests/test_rotation_alarm.py::test_a_trip_on_top_of_an_open_doubt_is_a_doubt[_mark_unwritten] 
+tests/test_rotation_alarm.py::test_a_trip_on_top_of_an_open_doubt_is_a_doubt[_turn_wait] 
+[gw0] [ 64%] PASSED tests/test_rotation_alarm.py::test_a_trip_on_top_of_an_open_doubt_is_a_doubt[_turn_wait] 
+tests/test_rotation_alarm.py::test_a_trip_from_angles_not_followed_is_a_doubt 
+[gw0] [ 65%] PASSED tests/test_rotation_alarm.py::test_a_trip_from_angles_not_followed_is_a_doubt 
+tests/test_rotation_alarm.py::test_a_trip_under_another_writers_hold_is_a_doubt 
+[gw0] [ 65%] PASSED tests/test_rotation_alarm.py::test_a_trip_under_another_writers_hold_is_a_doubt 
+tests/test_rotation_alarm.py::test_a_safety_stop_or_old_reads_are_not_dismissed 
+[gw0] [ 65%] PASSED tests/test_rotation_alarm.py::test_a_safety_stop_or_old_reads_are_not_dismissed 
+tests/test_rotation_alarm.py::test_a_dismissal_that_cannot_be_recorded_leaves_the_warning 
+[gw0] [ 65%] PASSED tests/test_rotation_alarm.py::test_a_dismissal_that_cannot_be_recorded_leaves_the_warning 
+tests/test_rotation_alarm.py::test_another_writers_hold_is_not_dismissed_with_it 
+[gw0] [ 65%] PASSED tests/test_rotation_alarm.py::test_another_writers_hold_is_not_dismissed_with_it 
+tests/test_rotation_alarm.py::test_nothing_to_dismiss_is_said 
+[gw0] [ 65%] PASSED tests/test_rotation_alarm.py::test_nothing_to_dismiss_is_said 
+tests/test_rotation_alarm.py::test_every_hold_has_its_words_on_the_page_its_state_and_its_way_out 
+[gw0] [ 66%] PASSED tests/test_rotation_alarm.py::test_every_hold_has_its_words_on_the_page_its_state_and_its_way_out 
+tests/test_rotation_alarm.py::test_the_next_step_is_said_while_stopped_and_once_enabled[off] 
+[gw0] [ 66%] PASSED tests/test_rotation_alarm.py::test_the_next_step_is_said_while_stopped_and_once_enabled[off] 
+tests/test_rotation_alarm.py::test_the_next_step_is_said_while_stopped_and_once_enabled[stopped] 
+[gw0] [ 66%] PASSED tests/test_rotation_alarm.py::test_the_next_step_is_said_while_stopped_and_once_enabled[stopped] 
+tests/test_rotation_alarm.py::test_the_next_step_is_said_while_stopped_and_once_enabled[on] 
+[gw0] [ 66%] PASSED tests/test_rotation_alarm.py::test_the_next_step_is_said_while_stopped_and_once_enabled[on] 
+tests/test_rotation_alarm.py::test_a_machine_turned_by_hand_stops_warns_and_drives_again_after_the_dismissal 
+[gw3] [ 66%] PASSED tests/test_motor_supply_emu.py::test_a_drive_with_no_supply_takes_no_enable_zero_or_hold_and_the_power_up_gap_is_the_benchs 
+tests/test_motor_supply_emu.py::test_a_drive_still_powering_up_answers_and_keeps_nothing_it_is_sent 
+[gw0] [ 66%] PASSED tests/test_rotation_alarm.py::test_a_machine_turned_by_hand_stops_warns_and_drives_again_after_the_dismissal 
+tests/test_rotation_alarm.py::test_a_watchdogs_hold_says_whether_the_motors_hold[drives0-True] 
+[gw0] [ 67%] PASSED tests/test_rotation_alarm.py::test_a_watchdogs_hold_says_whether_the_motors_hold[drives0-True] 
+tests/test_rotation_alarm.py::test_a_watchdogs_hold_says_whether_the_motors_hold[drives1-False] 
+[gw0] [ 67%] PASSED tests/test_rotation_alarm.py::test_a_watchdogs_hold_says_whether_the_motors_hold[drives1-False] 
+tests/test_rotation_alarm.py::test_a_watchdogs_hold_says_whether_the_motors_hold[drives2-False] 
+[gw0] [ 67%] PASSED tests/test_rotation_alarm.py::test_a_watchdogs_hold_says_whether_the_motors_hold[drives2-False] 
+tests/test_rotation_alarm.py::test_a_watchdogs_hold_with_no_link_claims_no_motors 
+[gw0] [ 67%] PASSED tests/test_rotation_alarm.py::test_a_watchdogs_hold_with_no_link_claims_no_motors 
+tests/test_rotation_alarm.py::test_the_page_words_every_hold_that_refuses_only_motion 
+[gw0] [ 67%] PASSED tests/test_rotation_alarm.py::test_the_page_words_every_hold_that_refuses_only_motion 
+tests/test_rtclient_e2e.py::test_protocol_constants_match_rust_layout 
+[gw0] [ 68%] PASSED tests/test_rtclient_e2e.py::test_protocol_constants_match_rust_layout 
+tests/test_rtclient_e2e.py::test_rtmachine_and_rtrunner_drive_trajectory_and_tape 
+[gw0] [ 68%] PASSED tests/test_rtclient_e2e.py::test_rtmachine_and_rtrunner_drive_trajectory_and_tape 
+tests/test_rtclient_e2e.py::test_recovery_camera_deadline_holds_at_the_fake_boards_measured_pose 
+[gw0] [ 68%] PASSED tests/test_rtclient_e2e.py::test_recovery_camera_deadline_holds_at_the_fake_boards_measured_pose 
+tests/test_rtclient_e2e.py::test_an_enable_re_aims_the_hold_where_the_machine_is_and_the_host_counts_it_as_resynced 
+[gw0] [ 68%] PASSED tests/test_rtclient_e2e.py::test_an_enable_re_aims_the_hold_where_the_machine_is_and_the_host_counts_it_as_resynced 
+tests/test_rtclient_e2e.py::test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never_resumes 
+[gw0] [ 68%] PASSED tests/test_rtclient_e2e.py::test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never_resumes 
+tests/test_rtclient_e2e.py::test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion 
+[gw0] [ 68%] PASSED tests/test_rtclient_e2e.py::test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion 
+tests/test_rtclient_e2e.py::test_a_refused_motion_on_the_daemon_runner_abandons_the_run_once[stream] 
+[gw0] [ 69%] PASSED tests/test_rtclient_e2e.py::test_a_refused_motion_on_the_daemon_runner_abandons_the_run_once[stream] 
+tests/test_rtclient_e2e.py::test_a_refused_motion_on_the_daemon_runner_abandons_the_run_once[trajectory] 
+[gw0] [ 69%] PASSED tests/test_rtclient_e2e.py::test_a_refused_motion_on_the_daemon_runner_abandons_the_run_once[trajectory] 
+tests/test_rtclient_e2e.py::test_a_stop_with_the_drives_off_is_answered_and_the_boards_refusal_is_logged 
+[gw0] [ 69%] PASSED tests/test_rtclient_e2e.py::test_a_stop_with_the_drives_off_is_answered_and_the_boards_refusal_is_logged 
+tests/test_rtclient_e2e.py::test_follow_mode_forwarding_and_lock_held_power 
+[gw0] [ 69%] PASSED tests/test_rtclient_e2e.py::test_follow_mode_forwarding_and_lock_held_power 
+tests/test_rtclient_e2e.py::test_abrupt_python_disconnect_triggers_daemon_brake 
+[gw0] [ 69%] PASSED tests/test_rtclient_e2e.py::test_abrupt_python_disconnect_triggers_daemon_brake 
+tests/test_rtclient_e2e.py::test_120hz_pose_stream_tracks_without_tripping_accel_guard 
+[gw0] [ 69%] PASSED tests/test_rtclient_e2e.py::test_120hz_pose_stream_tracks_without_tripping_accel_guard 
+tests/test_rtclient_e2e.py::test_decode_telemetry_preserves_dark_boot_back_mask 
+[gw0] [ 70%] PASSED tests/test_rtclient_e2e.py::test_decode_telemetry_preserves_dark_boot_back_mask 
+tests/test_rtclient_e2e.py::test_rtmachine_aux_link_supports_realesp_and_esp_lines_age 
+[gw0] [ 70%] PASSED tests/test_rtclient_e2e.py::test_rtmachine_aux_link_supports_realesp_and_esp_lines_age 
+tests/test_rtclient_e2e.py::test_aux_sensor_timing_does_not_move_command_replies_before_the_send 
+[gw0] [ 70%] PASSED tests/test_rtclient_e2e.py::test_aux_sensor_timing_does_not_move_command_replies_before_the_send 
+tests/test_rtclient_e2e.py::test_tape_ticks_before_the_first_link_time_are_counted_not_kept_unseen 
+[gw0] [ 70%] PASSED tests/test_rtclient_e2e.py::test_tape_ticks_before_the_first_link_time_are_counted_not_kept_unseen 
+tests/test_rtclient_e2e.py::test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault 
+[gw0] [ 70%] PASSED tests/test_rtclient_e2e.py::test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault 
+tests/test_rtclient_e2e.py::test_a_session_on_the_daemon_logs_that_its_stall_watch_runs 
+[gw0] [ 71%] PASSED tests/test_rtclient_e2e.py::test_a_session_on_the_daemon_logs_that_its_stall_watch_runs 
+tests/test_rtclient_e2e.py::test_a_frozen_daemon_logs_its_run_gap_as_a_process_stall_and_a_running_one_logs_none 
+[gw0] [ 71%] PASSED tests/test_rtclient_e2e.py::test_a_frozen_daemon_logs_its_run_gap_as_a_process_stall_and_a_running_one_logs_none 
+tests/test_rtclient_e2e.py::test_the_g474_health_frames_reach_the_host_through_the_daemon 
+[gw0] [ 71%] PASSED tests/test_rtclient_e2e.py::test_the_g474_health_frames_reach_the_host_through_the_daemon 
+tests/test_rtclient_e2e.py::test_a_named_leg_reaches_the_g474_through_the_daemon_only_while_its_health_is_fresh 
+[gw2] [ 71%] PASSED tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds 
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released 
+[gw0] [ 71%] PASSED tests/test_rtclient_e2e.py::test_a_named_leg_reaches_the_g474_through_the_daemon_only_while_its_health_is_fresh 
+tests/test_rtclient_e2e.py::test_a_fresh_health_reads_fresh_on_the_host_when_the_link_clock_is_not_the_wall_clock 
+[gw0] [ 71%] PASSED tests/test_rtclient_e2e.py::test_a_fresh_health_reads_fresh_on_the_host_when_the_link_clock_is_not_the_wall_clock 
+tests/test_rtclient_e2e.py::test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move_dropped_with_its_reason 
+[gw0] [ 72%] PASSED tests/test_rtclient_e2e.py::test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move_dropped_with_its_reason 
+tests/test_rtclient_e2e.py::test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes_the_budget 
+[gw3] [ 72%] PASSED tests/test_motor_supply_emu.py::test_a_drive_still_powering_up_answers_and_keeps_nothing_it_is_sent 
+tests/test_motor_supply_emu.py::test_a_dark_drive_on_a_bus_another_drive_acknowledges_keeps_no_setting 
+[gw3] [ 72%] PASSED tests/test_motor_supply_emu.py::test_a_dark_drive_on_a_bus_another_drive_acknowledges_keeps_no_setting 
+tests/test_motor_supply_emu.py::test_power_motor_on_makes_a_waiting_session_drivable_and_the_host_sends_no_power_command 
+[gw0] [ 72%] PASSED tests/test_rtclient_e2e.py::test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes_the_budget 
+tests/test_rtclient_e2e.py::test_each_change_of_the_boards_state_is_logged_once_as_the_python_links_state_row 
+[gw0] [ 72%] PASSED tests/test_rtclient_e2e.py::test_each_change_of_the_boards_state_is_logged_once_as_the_python_links_state_row 
+tests/test_rtclient_e2e.py::test_a_changed_fault_text_under_the_same_state_is_logged_as_a_fault_text_row 
+[gw0] [ 73%] PASSED tests/test_rtclient_e2e.py::test_a_changed_fault_text_under_the_same_state_is_logged_as_a_fault_text_row 
+tests/test_rtclient_e2e.py::test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what_it_names[health_stops_with_the_release] 
+[gw0] [ 73%] PASSED tests/test_rtclient_e2e.py::test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what_it_names[health_stops_with_the_release] 
+tests/test_rtclient_e2e.py::test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what_it_names[health_stays_fresh] 
+[gw0] [ 73%] PASSED tests/test_rtclient_e2e.py::test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what_it_names[health_stays_fresh] 
+tests/test_rtclient_e2e.py::test_a_lost_links_fault_says_link_lost_and_what_the_g474_last_said 
+[gw0] [ 73%] PASSED tests/test_rtclient_e2e.py::test_a_lost_links_fault_says_link_lost_and_what_the_g474_last_said 
+tests/test_rtclient_e2e.py::test_only_the_report_that_ends_a_connection_is_logged_lost_with_what_the_board_last_said 
+[gw0] [ 73%] PASSED tests/test_rtclient_e2e.py::test_only_the_report_that_ends_a_connection_is_logged_lost_with_what_the_board_last_said 
+tests/test_run_replaced_emu.py::test_what_takes_a_trials_place_ends_it_and_its_tape_says_so 
+[gw1] [ 73%] PASSED tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False] 
+tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True] 
+[gw3] [ 74%] PASSED tests/test_motor_supply_emu.py::test_power_motor_on_makes_a_waiting_session_drivable_and_the_host_sends_no_power_command 
+tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[stop-script] 
+[gw2] [ 74%] PASSED tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released 
+tests/test_job_stop_reports.py::test_a_job_stop_verb_sends_exactly_one_job_stopped_with_its_fields 
+[gw2] [ 74%] PASSED tests/test_job_stop_reports.py::test_a_job_stop_verb_sends_exactly_one_job_stopped_with_its_fields 
+tests/test_job_stop_reports.py::test_a_job_stop_then_the_stops_cancel_sends_one_report_not_two 
+[gw2] [ 74%] PASSED tests/test_job_stop_reports.py::test_a_job_stop_then_the_stops_cancel_sends_one_report_not_two 
+tests/test_readiness_push.py::test_an_out_that_raises_never_escapes_and_the_rev_is_resent[exc0] 
+[gw2] [ 74%] PASSED tests/test_readiness_push.py::test_an_out_that_raises_never_escapes_and_the_rev_is_resent[exc0] 
+tests/test_readiness_push.py::test_an_out_that_raises_never_escapes_and_the_rev_is_resent[exc1] 
+[gw2] [ 74%] PASSED tests/test_readiness_push.py::test_an_out_that_raises_never_escapes_and_the_rev_is_resent[exc1] 
+tests/test_readiness_push.py::test_a_readiness_emit_that_raises_never_stops_the_frames 
+[gw2] [ 75%] PASSED tests/test_readiness_push.py::test_a_readiness_emit_that_raises_never_stops_the_frames 
+tests/test_real_live.py::test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints 
+[gw2] [ 75%] PASSED tests/test_real_live.py::test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints 
+tests/test_real_live.py::test_the_reallive_hello_on_the_emulator_carries_the_judge_table 
+[gw2] [ 75%] PASSED tests/test_real_live.py::test_the_reallive_hello_on_the_emulator_carries_the_judge_table 
+tests/test_real_live.py::test_the_gate_never_parks_the_host 
+[gw2] [ 75%] PASSED tests/test_real_live.py::test_the_gate_never_parks_the_host 
+tests/test_real_live.py::test_first_command_takes_a_free_lease_and_another_page_is_refused 
+[gw2] [ 75%] PASSED tests/test_real_live.py::test_first_command_takes_a_free_lease_and_another_page_is_refused 
+tests/test_real_live.py::test_stopscript_free_on_real 
+[gw2] [ 76%] PASSED tests/test_real_live.py::test_stopscript_free_on_real 
+tests/test_real_live.py::test_a_bad_or_malformed_command_is_answered_to_its_page_and_the_session_goes_on 
+[gw2] [ 76%] PASSED tests/test_real_live.py::test_a_bad_or_malformed_command_is_answered_to_its_page_and_the_session_goes_on 
+tests/test_real_modes_emu.py::test_balance_without_secs_is_refused_and_nothing_starts 
+[gw3] [ 76%] PASSED tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[stop-script] 
+tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[mode-idle] 
+[gw0] [ 76%] PASSED tests/test_run_replaced_emu.py::test_what_takes_a_trials_place_ends_it_and_its_tape_says_so 
+tests/test_run_replaced_emu.py::test_the_client_of_the_second_trial_gets_its_own_verdict_and_keeps_the_lease_until_then 
+[gw2] [ 76%] PASSED tests/test_real_modes_emu.py::test_balance_without_secs_is_refused_and_nothing_starts 
+tests/test_real_modes_emu.py::test_scale_above_the_allowance_is_refused_with_the_allowance 
+[gw3] [ 76%] PASSED tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[mode-idle] 
+tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[release] 
+[gw2] [ 77%] PASSED tests/test_real_modes_emu.py::test_scale_above_the_allowance_is_refused_with_the_allowance 
+tests/test_real_modes_emu.py::test_a_10_s_s1_trial_ends_done_and_its_evidence_is_in_the_emulators_ladder 
+[gw3] [ 77%] PASSED tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[release] 
+tests/test_real_move.py::test_a_stop_from_another_page_while_the_idle_park_waits_for_the_setpoint_ends_that_park 
+[gw3] [ 77%] PASSED tests/test_real_move.py::test_a_stop_from_another_page_while_the_idle_park_waits_for_the_setpoint_ends_that_park 
+tests/test_real_move.py::test_park_moves_to_the_park_pose_then_releases_also_when_its_page_has_left 
+[gw0] [ 77%] PASSED tests/test_run_replaced_emu.py::test_the_client_of_the_second_trial_gets_its_own_verdict_and_keeps_the_lease_until_then 
+tests/test_run_replaced_emu.py::test_a_start_that_fails_half_way_leaves_no_recording_on_and_the_next_one_starts 
+[gw1] [ 77%] FAILED tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True] 
+tests/test_require_on_settle.py::test_a_caller_under_the_lock_is_refused_while_the_host_has_not_taken_the_drives_in 
+[gw1] [ 77%] PASSED tests/test_require_on_settle.py::test_a_caller_under_the_lock_is_refused_while_the_host_has_not_taken_the_drives_in 
+tests/test_require_on_settle.py::test_a_machine_that_is_coming_on_is_not_told_to_be_enabled[enabling-it is coming on] 
+[gw1] [ 78%] PASSED tests/test_require_on_settle.py::test_a_machine_that_is_coming_on_is_not_told_to_be_enabled[enabling-it is coming on] 
+tests/test_require_on_settle.py::test_a_machine_that_is_coming_on_is_not_told_to_be_enabled[off-Enable it first] 
+[gw1] [ 78%] PASSED tests/test_require_on_settle.py::test_a_machine_that_is_coming_on_is_not_told_to_be_enabled[off-Enable it first] 
+tests/test_require_on_settle.py::test_a_caller_outside_the_lock_settles_until_the_host_has_taken_them_in 
+[gw1] [ 78%] PASSED tests/test_require_on_settle.py::test_a_caller_outside_the_lock_settles_until_the_host_has_taken_them_in 
+tests/test_require_on_settle.py::test_a_host_that_never_takes_them_in_is_refused_after_the_settle_time 
+[gw1] [ 78%] PASSED tests/test_require_on_settle.py::test_a_host_that_never_takes_them_in_is_refused_after_the_settle_time 
+tests/test_require_on_settle.py::test_the_tick_that_took_them_in_has_finished_when_the_wait_returns 
+[gw1] [ 78%] PASSED tests/test_require_on_settle.py::test_the_tick_that_took_them_in_has_finished_when_the_wait_returns 
+tests/test_require_on_settle.py::test_a_settled_install_is_never_dropped_on_the_emulator 
+[gw3] [ 79%] PASSED tests/test_real_move.py::test_park_moves_to_the_park_pose_then_releases_also_when_its_page_has_left 
+tests/test_real_move.py::test_a_stop_during_park_does_not_release 
+[gw2] [ 79%] PASSED tests/test_real_modes_emu.py::test_a_10_s_s1_trial_ends_done_and_its_evidence_is_in_the_emulators_ladder 
+tests/test_real_modes_emu.py::test_a_camera_hub_with_no_evidence_starts_balance 
+[gw3] [ 79%] PASSED tests/test_real_move.py::test_a_stop_during_park_does_not_release 
+tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a Stop] 
+[gw3] [ 79%] PASSED tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a Stop] 
+tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a move] 
+[gw3] [ 79%] PASSED tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a move] 
+tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[nothing] 
+[gw3] [ 79%] PASSED tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[nothing] 
+tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a move, short of the pose] 
+[gw3] [ 80%] PASSED tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a move, short of the pose] 
+tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[nothing, short of the pose] 
+[gw3] [ 80%] PASSED tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[nothing, short of the pose] 
+tests/test_real_safety.py::test_stop_does_not_wait_behind_an_enable_that_waits_for_its_reply 
+[gw0] [ 80%] PASSED tests/test_run_replaced_emu.py::test_a_start_that_fails_half_way_leaves_no_recording_on_and_the_next_one_starts 
+tests/test_run_replaced_emu.py::test_a_session_that_goes_ends_its_trial_and_the_tape_is_written 
+[gw3] [ 80%] PASSED tests/test_real_safety.py::test_stop_does_not_wait_behind_an_enable_that_waits_for_its_reply 
+tests/test_real_safety.py::test_a_command_that_blows_up_is_refused_and_stop_and_the_hold_still_work 
+[gw1] [ 80%] PASSED tests/test_require_on_settle.py::test_a_settled_install_is_never_dropped_on_the_emulator 
+tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0] 
+[gw1] [ 80%] PASSED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0] 
+tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[1] 
+[gw1] [ 81%] PASSED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[1] 
+tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[2] 
+[gw1] [ 81%] PASSED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[2] 
+tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[3] 
+[gw1] [ 81%] PASSED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[3] 
+tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[4] 
+[gw1] [ 81%] PASSED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[4] 
+tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[5] 
+[gw1] [ 81%] PASSED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[5] 
+tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[stopScript] 
+[gw2] [ 82%] PASSED tests/test_real_modes_emu.py::test_a_camera_hub_with_no_evidence_starts_balance 
+tests/test_real_modes_emu.py::test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so 
+[gw3] [ 82%] PASSED tests/test_real_safety.py::test_a_command_that_blows_up_is_refused_and_stop_and_the_hold_still_work 
+tests/test_real_safety.py::test_a_queued_command_is_checked_against_the_lease_when_it_runs 
+[gw1] [ 82%] PASSED tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[stopScript] 
+tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-move] 
+[gw3] [ 82%] PASSED tests/test_real_safety.py::test_a_queued_command_is_checked_against_the_lease_when_it_runs 
+tests/test_real_safety.py::test_a_thread_that_dies_ends_the_session_at_once_with_the_drives_told_stop 
+[gw2] [ 82%] PASSED tests/test_real_modes_emu.py::test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so 
+tests/test_real_modes_emu.py::test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended 
+[gw3] [ 82%] PASSED tests/test_real_safety.py::test_a_thread_that_dies_ends_the_session_at_once_with_the_drives_told_stop 
+tests/test_real_safety.py::test_frames_that_keep_failing_end_the_session_at_once 
+[gw0] [ 83%] PASSED tests/test_run_replaced_emu.py::test_a_session_that_goes_ends_its_trial_and_the_tape_is_written 
+tests/test_run_replaced_emu.py::test_a_hub_that_shuts_down_writes_the_tape_of_its_trial 
+[gw3] [ 83%] PASSED tests/test_real_safety.py::test_frames_that_keep_failing_end_the_session_at_once 
+tests/test_real_safety.py::test_a_stop_with_the_drives_off_still_leaves_the_host_holding 
+[gw1] [ 83%] PASSED tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-move] 
+tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-idle] 
+[gw3] [ 83%] PASSED tests/test_real_safety.py::test_a_stop_with_the_drives_off_still_leaves_the_host_holding 
+tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_whatever_the_hold_is_labelled[script] 
+[gw3] [ 83%] PASSED tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_whatever_the_hold_is_labelled[script] 
+tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_whatever_the_hold_is_labelled[idle] 
+[gw3] [ 84%] PASSED tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_whatever_the_hold_is_labelled[idle] 
+tests/test_stop_rests.py::test_a_hold_that_ends_a_move_is_logged_once_with_what_ended_it_before_the_daemon_hears_it 
+[gw3] [ 84%] PASSED tests/test_stop_rests.py::test_a_hold_that_ends_a_move_is_logged_once_with_what_ended_it_before_the_daemon_hears_it 
+tests/test_stop_rests.py::test_a_stop_that_lands_while_the_trajectory_is_being_started_is_held_at_the_next_pass 
+[gw3] [ 84%] PASSED tests/test_stop_rests.py::test_a_stop_that_lands_while_the_trajectory_is_being_started_is_held_at_the_next_pass 
+tests/test_stop_rests.py::test_a_stops_hold_is_told_while_the_stop_is_still_being_run 
+[gw3] [ 84%] PASSED tests/test_stop_rests.py::test_a_stops_hold_is_told_while_the_stop_is_still_being_run 
+tests/test_stop_rests.py::test_no_motion_is_told_once_a_stop_is_admitted[a move] 
+[gw3] [ 84%] PASSED tests/test_stop_rests.py::test_no_motion_is_told_once_a_stop_is_admitted[a move] 
+tests/test_stop_rests.py::test_no_motion_is_told_once_a_stop_is_admitted[a stream] 
+[gw3] [ 84%] PASSED tests/test_stop_rests.py::test_no_motion_is_told_once_a_stop_is_admitted[a stream] 
+tests/test_stop_rests.py::test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round[timed out] 
+[gw3] [ 85%] PASSED tests/test_stop_rests.py::test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round[timed out] 
+tests/test_stop_rests.py::test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round[queue full] 
+[gw3] [ 85%] PASSED tests/test_stop_rests.py::test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round[queue full] 
+tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-timed out] 
+[gw3] [ 85%] PASSED tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-timed out] 
+tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-queue full] 
+[gw3] [ 85%] PASSED tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-queue full] 
+tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[another hold-timed out] 
+[gw3] [ 85%] PASSED tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[another hold-timed out] 
+tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[another hold-queue full] 
+[gw3] [ 85%] PASSED tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[another hold-queue full] 
+tests/test_stop_rests.py::test_a_hold_that_was_taken_or_a_motion_between_two_lost_ones_starts_the_count_over 
+[gw3] [ 86%] PASSED tests/test_stop_rests.py::test_a_hold_that_was_taken_or_a_motion_between_two_lost_ones_starts_the_count_over 
+tests/test_stop_scenarios.py::test_a_stop_freezes_the_trim_and_its_finished_run_leaves_it_frozen 
+[gw3] [ 86%] PASSED tests/test_stop_scenarios.py::test_a_stop_freezes_the_trim_and_its_finished_run_leaves_it_frozen 
+tests/test_stop_scenarios.py::test_a_drive_admitted_before_a_stop_is_voided_by_it 
+[gw3] [ 86%] PASSED tests/test_stop_scenarios.py::test_a_drive_admitted_before_a_stop_is_voided_by_it 
+tests/test_stop_scenarios.py::test_a_drive_is_refused_while_a_stop_is_still_pending 
+[gw3] [ 86%] PASSED tests/test_stop_scenarios.py::test_a_drive_is_refused_while_a_stop_is_still_pending 
+tests/test_stop_scenarios.py::test_a_trim_admitted_before_a_stop_is_refused_after_it 
+[gw3] [ 86%] PASSED tests/test_stop_scenarios.py::test_a_trim_admitted_before_a_stop_is_refused_after_it 
+tests/test_stopnote.py::test_the_first_stop_since_the_machine_was_driven_is_the_one_recorded 
+[gw3] [ 87%] PASSED tests/test_stopnote.py::test_the_first_stop_since_the_machine_was_driven_is_the_one_recorded 
+tests/test_stopnote.py::test_a_stop_nobody_claimed_is_the_hosts_own 
+[gw3] [ 87%] PASSED tests/test_stopnote.py::test_a_stop_nobody_claimed_is_the_hosts_own 
+tests/test_stopnote.py::test_a_daemon_stop_is_who_stopped_the_machine_and_no_host_stop_replaces_it 
+[gw3] [ 87%] PASSED tests/test_stopnote.py::test_a_daemon_stop_is_who_stopped_the_machine_and_no_host_stop_replaces_it 
+tests/test_stopnote.py::test_a_recovery_the_host_held_is_the_hosts_stop_and_not_lost_evidence 
+[gw3] [ 87%] PASSED tests/test_stopnote.py::test_a_recovery_the_host_held_is_the_hosts_stop_and_not_lost_evidence 
+tests/test_stopnote.py::test_only_a_taken_daemon_stop_counts_and_an_operator_stop_is_the_hosts_to_record 
+[gw3] [ 87%] PASSED tests/test_stopnote.py::test_only_a_taken_daemon_stop_counts_and_an_operator_stop_is_the_hosts_to_record 
+tests/test_stopnote.py::test_only_a_client_stop_requests_a_board_outcome 
+[gw3] [ 87%] PASSED tests/test_stopnote.py::test_only_a_client_stop_requests_a_board_outcome 
+tests/test_stopnote.py::test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply 
+[gw3] [ 88%] PASSED tests/test_stopnote.py::test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply 
+tests/test_stopnote.py::test_waiting_stop_does_not_borrow_the_running_stops_board_result 
+[gw3] [ 88%] PASSED tests/test_stopnote.py::test_waiting_stop_does_not_borrow_the_running_stops_board_result 
+tests/test_stopnote.py::test_joined_waiting_stops_keep_each_callers_reply_id 
+[gw3] [ 88%] PASSED tests/test_stopnote.py::test_joined_waiting_stops_keep_each_callers_reply_id 
+tests/test_stopnote.py::test_joined_waiting_stop_refusals_keep_each_callers_ask 
+[gw3] [ 88%] PASSED tests/test_stopnote.py::test_joined_waiting_stop_refusals_keep_each_callers_ask 
+tests/test_stopnote.py::test_stop_completion_is_directed_and_keeps_legacy_no_id_silent 
+[gw3] [ 88%] PASSED tests/test_stopnote.py::test_stop_completion_is_directed_and_keeps_legacy_no_id_silent 
+tests/test_stopnote.py::test_only_a_stopped_board_says_who 
+[gw3] [ 88%] PASSED tests/test_stopnote.py::test_only_a_stopped_board_says_who 
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine 
+[gw0] [ 89%] PASSED tests/test_run_replaced_emu.py::test_a_hub_that_shuts_down_writes_the_tape_of_its_trial 
+tests/test_sim_enable_gate_emu.py::test_sim_hub_keeper_lives_in_its_own_state_dir 
+[gw2] [ 89%] PASSED tests/test_real_modes_emu.py::test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended 
+tests/test_real_modes_emu.py::test_a_trial_in_the_dark_is_refused_saying_how_to_light_it_and_nothing_moves 
+[gw3] [ 89%] PASSED tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine 
+tests/test_stopnote.py::test_stop_never_confirms_hold_of_a_replacement_session 
+[gw3] [ 89%] PASSED tests/test_stopnote.py::test_stop_never_confirms_hold_of_a_replacement_session 
+tests/test_stopnote.py::test_stop_does_not_confirm_a_session_replaced_while_board_reply_waits 
+[gw3] [ 89%] PASSED tests/test_stopnote.py::test_stop_does_not_confirm_a_session_replaced_while_board_reply_waits 
+tests/test_stopnote.py::test_delayed_stop_cleanup_does_not_replace_new_session_mode 
+[gw3] [ 90%] PASSED tests/test_stopnote.py::test_delayed_stop_cleanup_does_not_replace_new_session_mode 
+tests/test_supply_restore_dark_emu.py::test_a_dark_emulator_is_powered_by_the_look_and_every_leg_reads 
+[gw1] [ 90%] PASSED tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-idle] 
+tests/test_stop_rests.py::test_a_go_that_runs_its_length_ends_at_its_target_and_its_hold_moves_nothing 
+[gw0] [ 90%] PASSED tests/test_sim_enable_gate_emu.py::test_sim_hub_keeper_lives_in_its_own_state_dir 
+tests/test_sim_enable_gate_emu.py::test_sim_enable_after_a_one_turn_relabel_enables_but_refuses_motion_as_real_does 
+[gw2] [ 90%] PASSED tests/test_real_modes_emu.py::test_a_trial_in_the_dark_is_refused_saying_how_to_light_it_and_nothing_moves 
+tests/test_real_modes_emu.py::test_a_stop_while_the_balance_trial_is_built_installs_no_trial 
+[gw3] [ 90%] PASSED tests/test_supply_restore_dark_emu.py::test_a_dark_emulator_is_powered_by_the_look_and_every_leg_reads 
+tests/test_supply_restore_dark_emu.py::test_the_look_keeps_trying_until_the_dwell_has_passed_then_restores[0.0] 
+[gw1] [ 90%] PASSED tests/test_stop_rests.py::test_a_go_that_runs_its_length_ends_at_its_target_and_its_hold_moves_nothing 
+tests/test_stop_rests.py::test_a_stop_while_the_machine_answers_nothing_for_a_second_is_sent_again_and_the_hub_goes_on 
+[gw2] [ 91%] PASSED tests/test_real_modes_emu.py::test_a_stop_while_the_balance_trial_is_built_installs_no_trial 
+tests/test_real_modes_emu.py::test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out_of_reach_is_refused_first 
+[gw0] [ 91%] PASSED tests/test_sim_enable_gate_emu.py::test_sim_enable_after_a_one_turn_relabel_enables_but_refuses_motion_as_real_does 
+tests/test_sim_enable_gate_emu.py::test_sim_enable_refused_by_a_set_hold 
+[gw3] [ 91%] PASSED tests/test_supply_restore_dark_emu.py::test_the_look_keeps_trying_until_the_dwell_has_passed_then_restores[0.0] 
+tests/test_supply_restore_dark_emu.py::test_the_look_keeps_trying_until_the_dwell_has_passed_then_restores[5.0] 
+[gw0] [ 91%] PASSED tests/test_sim_enable_gate_emu.py::test_sim_enable_refused_by_a_set_hold 
+tests/test_sim_enable_gate_emu.py::test_enable_refuses_an_unreadable_leg 
+[gw1] [ 91%] PASSED tests/test_stop_rests.py::test_a_stop_while_the_machine_answers_nothing_for_a_second_is_sent_again_and_the_hub_goes_on 
+tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_whatever_the_hold_is_labelled[move] 
+[gw1] [ 92%] PASSED tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_whatever_the_hold_is_labelled[move] 
+tests/test_trial_finish.py::test_a_ball_tests_verdict_is_the_trials_and_the_tilts_ladder_gets_no_evidence_of_it 
+[gw1] [ 92%] PASSED tests/test_trial_finish.py::test_a_ball_tests_verdict_is_the_trials_and_the_tilts_ladder_gets_no_evidence_of_it 
+tests/test_verbs.py::test_derived_policy_equals_previous_except_listed 
+[gw1] [ 92%] PASSED tests/test_verbs.py::test_derived_policy_equals_previous_except_listed 
+tests/test_verbs.py::test_rows_unique_and_type_level_flags_are_uniform 
+[gw1] [ 92%] PASSED tests/test_verbs.py::test_rows_unique_and_type_level_flags_are_uniform 
+tests/test_verbs.py::test_every_verb_has_a_handler_on_its_kind 
+[gw1] [ 92%] PASSED tests/test_verbs.py::test_every_verb_has_a_handler_on_its_kind 
+tests/test_verbs.py::test_allowed_names_where_a_verb_is 
+[gw1] [ 92%] PASSED tests/test_verbs.py::test_allowed_names_where_a_verb_is 
+tests/test_verbs.py::test_hello_verbs_filtered_by_kind 
+[gw1] [ 93%] PASSED tests/test_verbs.py::test_hello_verbs_filtered_by_kind 
+tests/test_verbs.py::test_verbs_imports_nothing_heavy 
+[gw1] [ 93%] PASSED tests/test_verbs.py::test_verbs_imports_nothing_heavy 
+tests/test_verbs.py::test_real_dispatch_has_no_shadowed_branch 
+[gw1] [ 93%] PASSED tests/test_verbs.py::test_real_dispatch_has_no_shadowed_branch 
+tests/test_verbs.py::test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host_bound 
+[gw1] [ 93%] PASSED tests/test_verbs.py::test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host_bound 
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.5-True-balance] 
+[gw1] [ 93%] PASSED tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.5-True-balance] 
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.5-True-stream] 
+[gw1] [ 93%] PASSED tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.5-True-stream] 
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.0-True-balance] 
+[gw1] [ 94%] PASSED tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.0-True-balance] 
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.0-True-stream] 
+[gw1] [ 94%] PASSED tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.0-True-stream] 
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.0-False-balance] 
+[gw1] [ 94%] PASSED tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.0-False-balance] 
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.0-False-stream] 
+[gw1] [ 94%] PASSED tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.0-False-stream] 
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[-1.0-False-balance] 
+[gw1] [ 94%] PASSED tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[-1.0-False-balance] 
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[-1.0-False-stream] 
+[gw1] [ 95%] PASSED tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[-1.0-False-stream] 
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.5-False-balance] 
+[gw1] [ 95%] PASSED tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.5-False-balance] 
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.5-False-stream] 
+[gw1] [ 95%] PASSED tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.5-False-stream] 
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[nan-False-balance] 
+[gw1] [ 95%] PASSED tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[nan-False-balance] 
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[nan-False-stream] 
+[gw1] [ 95%] PASSED tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[nan-False-stream] 
+tests/test_verbs.py::test_the_balance_message_the_row_fills_plans_on_the_real_machine 
+[gw1] [ 95%] PASSED tests/test_verbs.py::test_the_balance_message_the_row_fills_plans_on_the_real_machine 
+tests/test_verbs.py::test_the_cli_fills_the_balance_trial_the_page_fills_and_leaves_other_modes_alone 
+[gw1] [ 96%] PASSED tests/test_verbs.py::test_the_cli_fills_the_balance_trial_the_page_fills_and_leaves_other_modes_alone 
+tests/test_verbs.py::test_the_cli_message_fills_the_balance_trial_and_leaves_a_stream_message_alone 
+[gw1] [ 96%] PASSED tests/test_verbs.py::test_the_cli_message_fills_the_balance_trial_and_leaves_a_stream_message_alone 
+tests/test_waiting_report.py::test_ambiguous_legs_with_no_camera_say_the_reason_and_the_command_that_gives_the_host_its_evidence 
+[gw1] [ 96%] PASSED tests/test_waiting_report.py::test_ambiguous_legs_with_no_camera_say_the_reason_and_the_command_that_gives_the_host_its_evidence 
+tests/test_waiting_report.py::test_a_leg_waiting_on_the_camera_is_named_with_the_way_out_and_a_waiting_leg_with_a_pose_needs_no_command 
+[gw1] [ 96%] PASSED tests/test_waiting_report.py::test_a_leg_waiting_on_the_camera_is_named_with_the_way_out_and_a_waiting_leg_with_a_pose_needs_no_command 
+tests/test_waiting_report.py::test_legs_named_in_a_health_that_is_no_longer_current_are_still_ambiguous_with_no_delta 
+[gw1] [ 96%] PASSED tests/test_waiting_report.py::test_legs_named_in_a_health_that_is_no_longer_current_are_still_ambiguous_with_no_delta 
+tests/test_waiting_report.py::test_a_session_that_waits_for_nothing_says_nothing 
+[gw1] [ 96%] PASSED tests/test_waiting_report.py::test_a_session_that_waits_for_nothing_says_nothing 
+tests/test_waiting_report.py::test_the_agents_status_carries_the_waiting_block_and_its_commands 
+[gw1] [ 97%] PASSED tests/test_waiting_report.py::test_the_agents_status_carries_the_waiting_block_and_its_commands 
+tests/test_waiting_report.py::test_an_emulated_session_with_no_motor_power_says_it_waits_in_its_report_and_its_frame 
+[gw1] [ 97%] PASSED tests/test_waiting_report.py::test_an_emulated_session_with_no_motor_power_says_it_waits_in_its_report_and_its_frame 
+tests/test_waiting_report.py::test_a_reason_the_wait_already_says_is_not_said_again_per_leg 
+[gw1] [ 97%] PASSED tests/test_waiting_report.py::test_a_reason_the_wait_already_says_is_not_said_again_per_leg 
+tests/test_waiting_report.py::test_the_waits_way_out_leads_a_reboot_that_would_be_refused_again 
+[gw1] [ 97%] PASSED tests/test_waiting_report.py::test_the_waits_way_out_leads_a_reboot_that_would_be_refused_again 
+tests/test_waiting_report.py::test_a_rezero_from_the_camera_is_named_only_while_the_camera_has_a_pose 
+[gw1] [ 97%] PASSED tests/test_waiting_report.py::test_a_rezero_from_the_camera_is_named_only_while_the_camera_has_a_pose 
+[gw3] [ 98%] PASSED tests/test_supply_restore_dark_emu.py::test_the_look_keeps_trying_until_the_dwell_has_passed_then_restores[5.0] 
+tests/test_trial_finish.py::test_a_failed_evidence_write_is_said_to_the_page_and_the_trial_still_ends 
+[gw3] [ 98%] PASSED tests/test_trial_finish.py::test_a_failed_evidence_write_is_said_to_the_page_and_the_trial_still_ends 
+[gw0] [ 98%] PASSED tests/test_sim_enable_gate_emu.py::test_enable_refuses_an_unreadable_leg 
+tests/test_trial_finish.py::test_the_trial_signature_and_kind_are_read_under_the_lock 
+[gw0] [ 98%] PASSED tests/test_trial_finish.py::test_the_trial_signature_and_kind_are_read_under_the_lock 
+tests/test_trial_finish.py::test_the_ball_size_seen_is_there_for_the_next_trial 
+[gw0] [ 98%] PASSED tests/test_trial_finish.py::test_the_ball_size_seen_is_there_for_the_next_trial 
+tests/test_trial_finish.py::test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate 
+[gw0] [ 98%] PASSED tests/test_trial_finish.py::test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate 
+[gw2] [ 99%] PASSED tests/test_real_modes_emu.py::test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out_of_reach_is_refused_first 
+tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does 
+[gw2] [ 99%] FAILED tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does 
+tests/test_real_move.py::test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_and_a_go_runs_to_a_hold 
+[gw2] [ 99%] PASSED tests/test_real_move.py::test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_and_a_go_runs_to_a_hold 
+tests/test_real_move.py::test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there 
+[gw2] [ 99%] PASSED tests/test_real_move.py::test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there 
+tests/test_real_move.py::test_a_go_pressed_at_once_after_a_stop_script_is_planned_from_where_the_hold_comes_to_rest 
+[gw2] [ 99%] PASSED tests/test_real_move.py::test_a_go_pressed_at_once_after_a_stop_script_is_planned_from_where_the_hold_comes_to_rest 
+tests/test_real_move.py::test_a_go_pressed_at_once_after_mode_move_on_a_fresh_enable_is_planned 
+[gw2] [100%] PASSED tests/test_real_move.py::test_a_go_pressed_at_once_after_mode_move_on_a_fresh_enable_is_planned 
+
+=================================== FAILURES ===================================
+____ test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True] _____
+[gw1] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-232/popen-gw1/test_through_the_hub_a_doubted1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f83cbe017f0>
+hung = True
+
+    @pytest.mark.usefixtures("patient_emulator")
+    @pytest.mark.parametrize("hung", [False, True])
+    def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, monkeypatch, hung):
+        """`hung`: from the fault of an Enable whose leg 4 did not follow the check stroke (#341, #2030)."""
+        monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                pumping(c)
+                ws, _ = await claimed_ws(c, hub)
+                m, home = live.session.machine, live.session.ready()[0].home
+    
+                class Seen(Camera):
+                    def __getattr__(self, name):
+                        return getattr(real, name)
+    
+                    def recovery_evidence(self, epoch, max_age_s):
+                        return None
+    
+                    def recovery_deadline(self, epoch, max_age_s):
+                        return time.monotonic() + max_age_s
+    
+                real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+                cam = Seen(w, [])
+    
+                def at_pose(world, machine):
+                    w.pose = live.session.host.measured()
+                    w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+                    return trusted(world, machine)
+    
+                cam.looks = [turns, at_pose]
+                if hung:
+                    live.session.drive_power("release")
+                    await until(lambda: live.session.status().state == "off", 60)
+                    emulator = live.session.emulator
+                    assert emulator is not None
+                    emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
+                    await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+                    await until(lambda: live.session.status().state == "fault", 60)
+                    assert "leg 4: drive does not follow the check stroke" in live.session.status().fault
+                m.zeros_unverified, m.turns_proven = DOUBT, False
+                monkeypatch.setattr(live, "vision", cam)
+                since = time.perf_counter()
+                await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
+                await until(lambda: live.recal.running, 30)
+                await ws.send_str(json.dumps({"type": "park"}))
+                assert "Stop ends it" in (await next_msg(ws, "refused", 60, re="park"))["message"]
+                f = await frame_where(ws, lambda f: fresh(f, since) and f["host"]["recalibrate"]["result"] is not None, 240)
+                got = f["host"]["recalibrate"]
+                assert got["result"]["ok"], got
+                assert not got["running"] and live.session.status().state == "on"
+                pose = await asyncio.to_thread(live.session.host.measured)
+                assert cam.calls == 2
+                assert np.linalg.norm(pose[:3] - home[:3]) < 1.0
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:539: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_recalibrate.py:522: in go
+    await until(lambda: live.session.status().state == "fault", 60)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted.<locals>.go.<locals>.<lambda> at 0x7f83c9317c40>
+timeout = 60, say = None
+
+    async def until(pred, timeout=10.0, say: Callable[[], object] | None = None):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it), with what `say`
+        answers then: how things stand instead."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out" if say is None else f"timed out after {timeout:g} s: {say()}"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:163: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T07:14:46.410+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+_ test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does _
+[gw2] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python3
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-232/popen-gw2/test_a_trials_end_brings_the_p0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f119e2a57f0>
+
+    def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does(tmp_path, monkeypatch):
+        """#947: the trial held the last commanded tilt, and the ball rolled off. A ball the estimate says is 60 mm off keeps the
+        plate tilted to the end; the Hold that follows is level, with no guard trip. Another balance asked for while it goes level
+        was planned from a tilted pose: refused."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        _ball_off(monkeypatch)
+    
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                live.stage_max = "S1"
+                a = await _enabled(c, hub, live)
+                start = json.dumps({"type": "mode", "mode": "balance", "secs": 4})
+                await a.send_str(start)
+                await until(lambda: live.trials.trial is not None, 120)
+                s, trial = live.session, live.trials.trial
+                mode = cast(Balance, s.host.mode)
+                await until(lambda: s.host.t >= trial.t0 + trial.secs - 0.2, 60)
+                assert np.abs(s.host.setpoint - mode.base).max() > 1.0, s.host.setpoint  # tilted while it balances
+                await until(lambda: mode.ending, 60)
+                await a.send_str(start)
+                assert (
+                    "the machine moved while it was certified"
+                    in (await next_msg(a, "refused", re="mode", timeout=120))["message"]
+                )
+                await until(lambda: isinstance(s.host.mode, Hold), 60)
+                await until(lambda: np.abs(s.host.setpoint - mode.base).max() < 0.05, 30)
+                assert s.runner.tripped is None and live.trials.trial is None and s.status().state == "on"
+                await a.close()
+    
+>       run(go(), 400)
+
+tests/test_real_modes_emu.py:304: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_real_modes_emu.py:297: in go
+    in (await next_msg(a, "refused", re="mode", timeout=120))["message"]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ws = <tests.realws.Pumped object at 0x7f119d487cb0>, kind = 'refused'
+timeout = 120, has = None, answers = None, want = {'re': 'mode'}
+
+    async def next_msg(ws, kind, timeout=30.0, has=None, answers=None, **want):
+        """The next message of `kind` with these fields (and `has` in its message) on the socket; AssertionError after `timeout` s (aiohttp's own
+        receive timeout does not end a wait for a message that never comes: a test must not hang). `answers`: the command (its type) the message
+        answers: the hub's refusal of it is raised (Refused, with its code), as a client gets it.
+    
+        A failure also says every error and refusal the server sent while we waited (a failed save or a refused command answers with nothing
+        else, #952) and the event loop's longest
+        stall (the hub drops a page whose ping goes unanswered for half of its 10 s HEARTBEAT: a stall that long ends the socket, #758)."""
+        loop = asyncio.get_running_loop()
+        errors: list[str] = []
+        beat = [loop.time(), 0.0]  # the watch's last tick, the longest gap beyond it
+    
+        async def watch():
+            while True:
+                await asyncio.sleep(STALL_TICK)
+                now = loop.time()
+                beat[:] = now, max(beat[1], now - beat[0] - STALL_TICK)
+    
+        def heard() -> str:
+            stall = max(beat[1], loop.time() - beat[0] - STALL_TICK)  # (the watch may not have run since the stall)
+            said = f"; errors heard: {' | '.join(errors[-3:])}" if errors else ""
+            return f"{said}; the event loop's longest stall: {stall:.1f} s"
+    
+        async def read():
+            reason = "no message yet"  # the server's last text message: what it said before the socket ended
+            while True:
+                f = await ws.receive()
+                if (
+                    f.type != aiohttp.WSMsgType.TEXT
+                ):  # a close frame's data is its code (an int): the socket ended before the message came
+                    raise AssertionError(
+                        f"the socket closed (code {f.data}) before {kind} {want or ''}: the server's last message: {reason}{heard()}"
+                    )
+                m = json.loads(f.data)
+                if (
+                    m.get("type") == kind
+                    and all(m.get(k) == v for k, v in want.items())
+                    and (has is None or has in m.get("message", ""))
+                ):
+                    return m
+                if (
+                    m.get("type") == "error" and m.get("fatal") and kind != "error"
+                ):  # the hub stops: no live session (its build failed)
+                    raise AssertionError(f"the server stopped before {kind}: {m.get('message')}")
+                if m.get("type") in ("error", "refused"):
+                    errors.append(_complaint(m, answers))
+                reason = m.get("message", m.get("type"))
+    
+        watching = asyncio.ensure_future(watch())
+        try:
+            return await patient(read(), loaded(timeout))
+        except TimeoutError:
+>           raise AssertionError(f"no {kind} {want or ''}{has or ''} within {loaded(timeout):g} s{heard()}") from None
+E           AssertionError: no refused {'re': 'mode'} within 120 s; the event loop's longest stall: 0.0 s
+
+tests/realws.py:109: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T07:18:18.932+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=============================== warnings summary ===============================
+tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 272, in _loop
+      self._sync_cal_if_changed()
+      ~~~~~~~~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 320, in _sync_cal_if_changed
+      if not tell or self._tell(client, CAL_ZERO, "cal_sync_late", {"cal": None if cur is None else list(cur)}):
+                     ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 346, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 60, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 76, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 346, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 60, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 76, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 346, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 60, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 76, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 346, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 55, in rpc
+      self.holds.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 76, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 346, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 60, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 76, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 346, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 60, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 76, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 346, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 60, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 76, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 346, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 60, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 76, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 346, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 60, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 76, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 346, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 60, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 76, in call
+      raise e
+  host.rtclient.conn.RtError: IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_real_safety.py::test_a_thread_that_dies_ends_the_session_at_once_with_the_drives_told_stop
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread real-commands
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/reallive.py", line 546, in _commands
+      self.run_queued()
+      ~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/reallive.py", line 551, in run_queued
+      while not self.inbox.empty() and not self._stop.is_set():
+                ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_real_safety.py", line 106, in boom
+      raise RuntimeError("the inbox broke")
+  RuntimeError: the inbox broke
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798182570-17268.xml -
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True]
+FAILED tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does
+============ 2 failed, 561 passed, 2 warnings in 706.71s (0:11:46) =============
