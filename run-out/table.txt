@@ -1,0 +1,5 @@
+tennis:relief=0.0203main                                         G1    -    G2    -    H1    -    H6  20/20  F1    -    rail  0 err 0 | 300: far   73/  83 back 0.79/1.19 over 120: 0
+tennis:relief=0.0203main|omega=45                                G1    -    G2    -    H1    -    H6  20/20  F1    -    rail  0 err 0 | 300: far   72/  84 back 0.78/1.33 over 120: 0
+tennis:relief=0.0203main|omega=63                                G1    -    G2    -    H1    -    H6  20/20  F1    -    rail  0 err 0 | 300: far   70/  83 back 1.06/1.29 over 120: 0
+tennis:relief=0.0203main|vlaw=37                                 G1    -    G2    -    H1    -    H6   0/20  F1    -    rail 40 err 0 | 300: far  125/ 125 back 1.15/1.17 over 120: 20
+tennis:relief=0.0203main|vlaw=52                                 G1    -    G2    -    H1    -    H6   0/20  F1    -    rail 21 err 0 | 300: far   80/ 125 back 1.90/2.64 over 120: 13
