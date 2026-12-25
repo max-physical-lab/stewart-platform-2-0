@@ -1,0 +1,652 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-0815ec",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798235036,
+ "parts": [
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 1586,
+   "rc": 0,
+   "red": [],
+   "s": 96.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_routine_started_from_a_setpoint_a_hair_off_home_eases_in_and_runs_to_its_end_untripped": [
+     58.43
+    ]
+   }
+  },
+  {
+   "all": "67a8442e1e2612b5",
+   "file": "tests/test_real_move.py",
+   "part": true,
+   "peak": 1089,
+   "rc": 0,
+   "red": [],
+   "s": 105.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_move.py::test_a_go_pressed_at_once_after_a_stop_script_is_planned_from_where_the_hold_comes_to_rest": [
+     20.48
+    ],
+    "tests/test_real_move.py::test_a_go_pressed_at_once_after_mode_move_on_a_fresh_enable_is_planned": [
+     13.19
+    ],
+    "tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[mode-idle]": [
+     12.76
+    ],
+    "tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[stop-script]": [
+     13.55
+    ],
+    "tests/test_real_move.py::test_a_stop_from_another_page_while_the_idle_park_waits_for_the_setpoint_ends_that_park": [
+     11.71
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a Stop just before]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a Stop over the release]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a Stop]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a move, short of the pose]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a move]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[nothing, short of the pose]": [
+     0.0
+    ],
+    "tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[nothing]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "3b7e0fba20d28d2b",
+   "file": "tests/test_calcli_writes.py",
+   "peak": 501,
+   "rc": 0,
+   "red": [],
+   "s": 12.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calcli_writes.py::test_a_calcli_write_during_the_hubs_session_open_is_refused_and_the_claim_is_released": [
+     1.86
+    ],
+    "tests/test_calcli_writes.py::test_a_dead_owner_note_does_not_block_a_write": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_a_job_the_hub_started_may_write_and_nothing_else_may": [
+     1.75
+    ],
+    "tests/test_calcli_writes.py::test_a_store_opened_before_the_claim_is_refused_by_a_later_write": [
+     0.0
+    ],
+    "tests/test_calcli_writes.py::test_a_write_holding_the_lock_lands_before_the_hub_claim": [
+     0.32
+    ],
+    "tests/test_calcli_writes.py::test_adopt_refuses_a_file_that_changed_between_the_review_and_the_adopt": [
+     0.0
+    ],
+    "tests/test_calcli_writes.py::test_adopt_requires_camera_to_verify_foreign_reference": [
+     0.0
+    ],
+    "tests/test_calcli_writes.py::test_adopt_takes_in_the_foreign_file_the_operator_reviewed": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_an_alias_of_the_hubs_calibration_gets_the_same_lock_and_check": [
+     0.0
+    ],
+    "tests/test_calcli_writes.py::test_every_calcli_write_is_refused_while_a_hub_holds_the_port": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_fwpin_refuses_live_hub_then_writes_after_release": [
+     0.39
+    ],
+    "tests/test_calcli_writes.py::test_lens_write_refuses_a_rev_that_moved_during_the_fit": [
+     0.0
+    ],
+    "tests/test_calcli_writes.py::test_only_the_file_the_hub_marks_is_guarded": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_restore_at_the_rev_it_read_goes_through": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_restore_does_not_reinstate_old_camera_verification[False]": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_restore_does_not_reinstate_old_camera_verification[True]": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_restore_refuses_a_rev_the_caller_did_not_read": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_the_fit_writers_are_refused_while_a_hub_holds_the_port": [
+     0.0
+    ],
+    "tests/test_calcli_writes.py::test_the_guard_does_not_depend_on_the_writers_environment": [
+     1.81
+    ],
+    "tests/test_calcli_writes.py::test_the_hub_claim_waits_for_a_write_that_holds_the_lock": [
+     0.47
+    ],
+    "tests/test_calcli_writes.py::test_the_hubs_own_writes_go_through_while_it_holds_the_port": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_the_relink_claims_before_each_open_and_releases_a_refused_try": [
+     2.58
+    ]
+   }
+  },
+  {
+   "all": "0fbbab9d85bc9408",
+   "file": "tests/test_host.py",
+   "peak": 347,
+   "rc": 0,
+   "red": [],
+   "s": 22.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_host.py::test_a_held_pose_is_solved_once_and_every_change_is_solved_again": [
+     3.03
+    ],
+    "tests/test_host.py::test_a_host_that_runs_the_ticks_itself_keeps_no_more_of_them_than_a_late_frame_needs": [
+     3.09
+    ],
+    "tests/test_host.py::test_a_mis_leveled_home_is_tilted_and_reads_home": [
+     4.38
+    ],
+    "tests/test_host.py::test_a_streamed_pose_is_reached_and_read_back_by_the_encoders": [
+     3.68
+    ],
+    "tests/test_host.py::test_fk_inverts_the_crank_ik": [
+     0.21
+    ],
+    "tests/test_host.py::test_rates_come_from_each_drives_own_reads": [
+     0.0
+    ],
+    "tests/test_host.py::test_the_belief_reads_the_setpoint_the_platform_follows_late": [
+     2.9
+    ],
+    "tests/test_host.py::test_the_host_has_one_belief_of_the_plate_the_lagged_one": [
+     0.0
+    ],
+    "tests/test_host.py::test_the_host_holds_the_last_reachable_setpoint": [
+     3.14
+    ]
+   }
+  },
+  {
+   "all": "c4c5f1a7071b5ff1",
+   "file": "tests/test_camera_hold.py",
+   "peak": 301,
+   "rc": 0,
+   "red": [],
+   "s": 7.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camera_hold.py::test_a_camd_that_goes_while_held_is_the_cameras_fault": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_camera_that_is_always_open_is_held_for_nothing": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_a_closed_session_keeps_no_look_and_no_subscription": [
+     0.02
+    ],
+    "tests/test_camera_hold.py::test_a_hold_is_released_once_however_many_ends_say_so": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_hold_that_ends_the_trial_releases_the_camera": [
+     0.6
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[None]": [
+     0.8
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first1]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first2]": [
+     0.8
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_the_last_one_lets_go_gets_a_camera": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_lazy_sensor_holds_no_subscription_at_rest": [
+     0.15
+    ],
+    "tests/test_camera_hold.py::test_a_release_while_it_opens_leaves_nothing_open": [
+     0.4
+    ],
+    "tests/test_camera_hold.py::test_a_stopped_sensor_is_not_opened_again": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_acquire_does_not_wait_for_camd": [
+     0.41
+    ],
+    "tests/test_camera_hold.py::test_acquire_opens_it_and_release_closes_it_and_again": [
+     0.03
+    ],
+    "tests/test_camera_hold.py::test_an_open_that_fails_says_why_and_is_no_fault": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_camd_sees_a_subscriber_leave_at_once_with_nothing_on_the_line": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_the_readiness_sees_idle_opening_and_live": [
+     0.41
+    ],
+    "tests/test_camera_hold.py::test_the_ready_wait_covers_camds_answer_and_a_first_frame": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_the_subscription_lasts_until_the_last_holder_lets_go": [
+     0.12
+    ],
+    "tests/test_camera_hold.py::test_wait_ready_says_why_it_is_not": [
+     0.11
+    ]
+   }
+  },
+  {
+   "all": "74f51806d02023a0",
+   "file": "tests/control_target_cases.test.mjs",
+   "peak": 97,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_target_cases.test.mjs::1 a sure pose that gets no answer leaves no legs up and says so; the next input is asked": [
+     0.01
+    ],
+    "tests/control_target_cases.test.mjs::10 a revert to the host's own pose: owned by the host (hosts)": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::11 a pose the user took over from the host's question is the user's when the target goes back to it": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::2 a question replaced before it is asked is asked once the shown pose needs it": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::3 question(): no answer is never a refusal; a refusal stays one when the try from pose 0 gets none": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::4 back on the target that closed: its legs at once, nothing asked; the next in-reach input is not held": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::5 a target refused while the input is the host's own goes back, as whose that pose was": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::6 a late refusal of an overtaken input does not move the plate off the newer one": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::7 a sure drag: the legs trail by one answer, the next question walks from it (never frozen at the start)": [
+     0.01
+    ],
+    "tests/control_target_cases.test.mjs::8 a sure input while the mode's first question flies: its refusal goes back to home, not left on it": [
+     0
+    ],
+    "tests/control_target_cases.test.mjs::9 after a revert the same input again is not the target: its standing says so": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f6db8647de83953d",
+   "file": "tests/test_balance_heard.py",
+   "peak": 271,
+   "rc": 0,
+   "red": [],
+   "s": 4.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.0]": [
+     0.38
+    ],
+    "tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.7]": [
+     0.29
+    ],
+    "tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[1.0]": [
+     0.28
+    ],
+    "tests/test_balance_heard.py::test_a_ball_seen_in_a_hole_between_two_ticks_is_read_as_well_as_the_filter_is_told": [
+     0.11
+    ],
+    "tests/test_balance_heard.py::test_a_frame_from_before_the_first_tick_is_not_read_and_the_filter_goes_on_without_it": [
+     0.05
+    ],
+    "tests/test_balance_heard.py::test_the_ball_is_read_on_the_plate_of_the_frames_own_time": [
+     0.31
+    ],
+    "tests/test_balance_heard.py::test_the_filter_changes_no_tick_it_has_read": [
+     0.0
+    ],
+    "tests/test_balance_heard.py::test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint": [
+     0.09
+    ],
+    "tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-both streams]": [
+     0.04
+    ],
+    "tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-one tick]": [
+     0.02
+    ],
+    "tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate stands-both streams]": [
+     0.04
+    ],
+    "tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate stands-one tick]": [
+     0.02
+    ],
+    "tests/test_balance_heard.py::test_the_filter_makes_the_same_of_the_ticks_in_whatever_batches_they_come": [
+     0.14
+    ],
+    "tests/test_balance_heard.py::test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_was[none known]": [
+     0.0
+    ],
+    "tests/test_balance_heard.py::test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_was[the last long ago]": [
+     0.02
+    ],
+    "tests/test_balance_heard.py::test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked": [
+     0.05
+    ]
+   }
+  },
+  {
+   "all": "e7958a8f99dc5a8f",
+   "file": "tests/test_jitcache_guard.py",
+   "peak": 245,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_jitcache_guard.py::test_every_cached_kernel_module_calls_fresh_before_its_first_kernel": [
+     1.3,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jitcache_guard.py::test_no_kernel_closure_reads_files_or_the_environment_at_import": [
+     0.23,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jitcache_guard.py::test_trees_closure_reaches_what_they_inline": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "4d25f1056bdcb46b",
+   "file": "tests/test_lash_config.py",
+   "peak": 342,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_lash_config.py::test_config_turns_are_the_boot_read_with_backlash": [
+     0.65
+    ]
+   }
+  },
+  {
+   "all": "ffc86fc2fb6f3d8e",
+   "file": "tests/test_power_dispatch.py",
+   "peak": 261,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_power_dispatch.py::test_a_platform_enable_written_stands_as_the_hosts_own_request_for_as_long_as_a_drive_waits_on_it": [
+     0.0
+    ],
+    "tests/test_power_dispatch.py::test_platform_enable_goes_to_the_machine_only_when_the_pose_is_known": [
+     0.0
+    ],
+    "tests/test_power_dispatch.py::test_platform_reboot_needs_a_leg_and_is_refused_on_a_running_machine": [
+     0.04
+    ],
+    "tests/test_power_dispatch.py::test_platform_refuses_an_enable_before_the_machine_is_told_when_the_state_forbids_it": [
+     0.0
+    ],
+    "tests/test_power_dispatch.py::test_platform_releases_once_the_rules_pass_and_holds_after": [
+     0.0
+    ],
+    "tests/test_power_dispatch.py::test_platform_treats_a_release_with_the_drives_off_as_done_and_tells_the_machine_nothing": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "c117d17b125f59ca",
+   "file": "tests/test_depchange.py",
+   "peak": 249,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_depchange.py::test_a_file_added_or_removed_is_every_test": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_a_lock_header_change_is_every_test_a_format_revision_is_not": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_a_name_is_normalized_and_the_installed_distributions_name_their_imports": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_a_package_added_to_the_lock_is_that_package_and_its_import_name": [
+     0.74,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_a_requirement_changed_in_pyproject_names_its_package": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_a_source_pin_that_moves_is_a_change_though_the_version_did_not": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_a_version_bump_and_a_removal_are_changes_the_project_itself_is_not": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_an_unchanged_pair_is_nothing": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_lint_settings_are_the_smoke_set_only": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_pytests_own_settings_requires_python_and_the_unknown_are_every_test[[dependency-groups]-[tool.uv]\\ndefault-groups = ['dev']\\n\\n[dependency-groups]]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_pytests_own_settings_requires_python_and_the_unknown_are_every_test[[tool.ruff.lint]-[tool.something.new]\\nx = 1\\n\\n[tool.ruff.lint]]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_pytests_own_settings_requires_python_and_the_unknown_are_every_test[addopts = \"-m 'not slow'\"-addopts = \"-m slow\"]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_pytests_own_settings_requires_python_and_the_unknown_are_every_test[markers = [\"slow: a slow one\"]-markers = [\"slow: a slow one\", \"gpu: another\"]]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_depchange.py::test_pytests_own_settings_requires_python_and_the_unknown_are_every_test[requires-python = \">=3.13\"-requires-python = \">=3.14\"]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "ecfab72a68f7eb3f",
+   "file": "tests/test_perturb.py",
+   "peak": 242,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {
+    "rig_json": 0.4
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_perturb.py::test_a_lash_sweeps_zero_baseline_draws_the_same_magnets_as_its_lash_rows": [
+     0.06
+    ],
+    "tests/test_perturb.py::test_lash_is_validated_and_lash_known_needs_a_lash": [
+     0.0
+    ],
+    "tests/test_perturb.py::test_nothing_moved_is_the_nominal_object_and_a_move_is_a_new_ball": [
+     0.0
+    ],
+    "tests/test_perturb.py::test_parse_reads_known_fields_and_refuses_the_rest": [
+     0.09
+    ],
+    "tests/test_perturb.py::test_the_hosts_camera_is_the_truths_shifted_and_tilted": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_perturb.py::test_the_truths_backlash_is_beta_on_every_drive_of_cads_legs": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "b7e25b86d9efd5fa",
+   "file": "tests/control_inflight_store.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_inflight_store.test.mjs::1 the loop goes on across a hello: a shown run stays shown when the new session ends the asking commands": [
+     0.01
+    ],
+    "tests/control_inflight_store.test.mjs::10 a shown command is not overwritten: a refusal or the lapse after the answer changes nothing": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::11 the repeat policy: E-stop and Stop repeat after stopRepeat while they ask, a burst is one press; a state change already asking is not sent twice": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::12 the timescale is shown at the float the host reports for the asked value (0.1 \u00d7 3 is not 0.3 exactly)": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::13 a compile that keeps telling its progress outlasts its wait; one the host goes silent on lapses a wait after its last word": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::2 a stale frame of a finished run of the same script confirms no new Run; the host starting this one does": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::3 a mode certification is pending, not its answer: the wait is the planning one, and only host.mode confirms it": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::4 a frame received before the press is not its answer, even when playout hands it on after the press": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::5 the arrival stamp is kept outside the frame: a recorded or copied frame carries no field of the page": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::6 link.js stamps each frame on arrival (before playout holds it), so the store can tell an older frame from a newer one": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::7 a Go the link refuses at once leaves no planning row: the refusal ends the wait and clears the row": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::8 the planned reply ends the Go wait (shown), and the row says it was planned in": [
+     0.01
+    ],
+    "tests/control_inflight_store.test.mjs::9 Pause: the press shows its asking state; the lapse with no frame repaints the host's state (through the store)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "8b94437137472ba6",
+   "file": "tests/disturb_gesture_scenarios.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 1.5,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture_scenarios.test.mjs::1 30 scripted presses send and show what the golden records": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "49a7a766e025d477",
+   "file": "tests/script_diag.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 1.5,
+   "skipped": [],
+   "tests": {
+    "tests/script_diag.test.mjs::1 a routine inside the crank's limits is ready, and its crank row says how much room it has": [
+     0
+    ],
+    "tests/script_diag.test.mjs::2 past the speed cap it is bad, and names both ways to fit: the scale of its amplitudes, the divisor of its frequency": [
+     0
+    ],
+    "tests/script_diag.test.mjs::3 past the acceleration cap it is as bad, and the crank row shows which limit it is": [
+     0
+    ],
+    "tests/script_diag.test.mjs::4 a walk that leaves the motion space is bad with the second it leaves at": [
+     0
+    ],
+    "tests/script_diag.test.mjs::5 the facts are the length, peaks, crank, and largest scale in reading order": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "877024089823d740",
+   "file": "tests/test_unknown_ball_emu.py",
+   "peak": 910,
+   "rc": 0,
+   "red": [],
+   "s": 38.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_unknown_ball_emu.py::test_sim_kind_takes_a_name_as_the_hosts_ball_and_any_other_spec_as_only_the_physics": [
+     0.5
+    ],
+    "tests/test_unknown_ball_emu.py::test_the_truth_flag_changes_the_physics_and_leaves_the_hosts_belief": [
+     0.0
+    ],
+    "tests/test_unknown_ball_emu.py::test_two_extreme_balls_are_two_different_balls_on_the_hub": [
+     35.92
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
