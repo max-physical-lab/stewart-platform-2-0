@@ -1,0 +1,20 @@
+1 rc=1
+E       AssertionError: legs [0, 1, 2, 4, 5] (no valid encoder read: is the motor power on?); legs 0, 1, 2, 4, 5: no fresh trusted camera pose; leg 3: no fresh camera pose to confirm its whole turn (it read again after going silent; the camera has given no pos
+FAILED tests/test_realturn_nocam_emu.py::test_the_named_legs_take_the_camera_whole_turn_at_the_first_fresh_pose_and_an_unnamed_whole_turn_waits
+1 failed, 4 passed in 27.04s
+2 rc=1
+E       AssertionError: legs [0, 1, 2, 4, 5] (no valid encoder read: is the motor power on?); legs 0, 1, 2, 4, 5: no fresh trusted camera pose; leg 3: no fresh camera pose to confirm its whole turn (it read again after going silent; the camera has given no pos
+FAILED tests/test_realturn_nocam_emu.py::test_the_named_legs_take_the_camera_whole_turn_at_the_first_fresh_pose_and_an_unnamed_whole_turn_waits
+1 failed, 4 passed in 25.64s
+3 rc=1
+E       AssertionError: legs [0, 1, 2, 4, 5] (no valid encoder read: is the motor power on?); legs 0, 1, 2, 4, 5: no fresh trusted camera pose; leg 3: no fresh camera pose to confirm its whole turn (it read again after going silent; the camera has given no pos
+FAILED tests/test_realturn_nocam_emu.py::test_the_named_legs_take_the_camera_whole_turn_at_the_first_fresh_pose_and_an_unnamed_whole_turn_waits
+1 failed, 4 passed in 24.01s
+4 rc=1
+E       AssertionError: legs [0, 1, 2, 4, 5] (no valid encoder read: is the motor power on?); legs 0, 1, 2, 4, 5: no fresh trusted camera pose; leg 3: no fresh camera pose to confirm its whole turn (it read again after going silent; the camera has given no pos
+FAILED tests/test_realturn_nocam_emu.py::test_the_named_legs_take_the_camera_whole_turn_at_the_first_fresh_pose_and_an_unnamed_whole_turn_waits
+1 failed, 4 passed in 23.90s
+5 rc=1
+E       AssertionError: legs [0, 1, 2, 4, 5] (no valid encoder read: is the motor power on?); legs 0, 1, 2, 4, 5: no fresh trusted camera pose; leg 3: no fresh camera pose to confirm its whole turn (it read again after going silent; the camera has given no pos
+FAILED tests/test_realturn_nocam_emu.py::test_the_named_legs_take_the_camera_whole_turn_at_the_first_fresh_pose_and_an_unnamed_whole_turn_waits
+1 failed, 4 passed in 24.21s

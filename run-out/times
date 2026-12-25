@@ -1,0 +1,1 @@
+nc_o1 cmd cloud/fw-old 55c65bfaf625b7dc4b9cbd57dae3099bb67afd64 rc=0 ready_s=18 run_s=132 host=vm ended=23:26:36Z cpu_s=133 cores=1.01 mem_mb=52
