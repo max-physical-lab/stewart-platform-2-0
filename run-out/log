@@ -1,0 +1,34 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..........F..................                                            [100%]
+=================================== FAILURES ===================================
+____________________ test_the_second_in_a_row_ends_the_host ____________________
+
+    def test_the_second_in_a_row_ends_the_host():
+        runner, daemon, rows = _runner(Answer(LATE), Answer(LATE))
+        runner.start()
+        try:
+>           wait_until(lambda: "stop" in daemon.sent, 5.0, "the stop to the drives")
+
+tests/test_cal_sync.py:212: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_the_second_in_a_row_ends_the_host.<locals>.<lambda> at 0x7ff085fdd940>
+timeout = 5.0, what = 'the stop to the drives', clock = None, interval = 0.01
+
+    def wait_until(
+        pred: Callable[[], Any],
+        timeout: float = 5.0,
+        what: str = "the condition",
+        *,
+        clock: Any = None,
+        interval: float = POLL_S,
+    ) -> None:
+        """Return once `pred()` is truthy; raise AssertionError naming `what` if it is not within `timeout` s."""
+        if not holds_within(pred, timeout, clock=clock, interval=interval):
+>           raise AssertionError(f"{what} did not hold within {timeout:g} s")
+E           AssertionError: the stop to the drives did not hold within 5 s
+
+tests/waiting.py:88: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host - Asser...
+1 failed, 28 passed in 24.89s
