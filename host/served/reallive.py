@@ -186,8 +186,6 @@ class RealLive:
             session
         )  # the trim's freeze is the machine's: every session it opens reads the same cell (round 12 #145)
         self.swap = threading.Lock()
-        # Orders a Follow's already-locked store publication against session replacement.
-        self.cal_publication = threading.Lock()
         self._cmd = _CommandEpoch()  # the epoch of the command this thread runs (`run_command`)
         self._finishing: Any = (
             None  # the page that left while its certified move or script ran on to its end (logged once), or None
@@ -244,8 +242,7 @@ class RealLive:
 
     @session.setter
     def session(self, value: Session) -> None:  # test-only shim: prod swaps `_active` atomically in demote/adopt
-        with self.cal_publication:
-            self._active = (value, self._active[1])
+        self._active = (value, self._active[1])
 
     @property
     def spec(self) -> machsel.MachineSpec:
@@ -276,8 +273,7 @@ class RealLive:
             realhold.close(self)
             old, cur_spec = self._active
             absent = Session.absent(why, cause, twin=self.twin)
-            with self.cal_publication:
-                self._active = (absent, cur_spec)
+            self._active = (absent, cur_spec)
             self.stops.bind(absent)  # (the freeze outlives the session: round 12 #145)
             try:
                 # Session.close joins its runner (up to 2 s) while swap is held: the tick never takes swap, so nothing here waits on itself
@@ -315,8 +311,7 @@ class RealLive:
         ):  # (never: demote and the shutdown let the claim go under the same lock; a claim left here would go unmarked)
             raise RuntimeError("adopt over a live port claim")
         old, _ = self._active
-        with self.cal_publication:
-            self._active, self.port.serial_token = (session, spec), token
+        self._active, self.port.serial_token = (session, spec), token
         self.stops.bind(session)  # (the freeze outlives the session: round 12 #145)
         old.close(stop=False)
         if not isinstance(
@@ -428,9 +423,7 @@ class RealLive:
             why = self.stops.admit(
                 key, kind, is_stop, msg, self.policy.drives
             )  # (stopadmission: the admission under its lock)
-        except (
-            Exception
-        ) as e:  # a Stop's freeze or Follow close raised: admit has bumped the count and taken the token (its finally)
+        except Exception as e:  # (whatever the admission raises, a Stop still goes to the machine)
             if not is_stop:
                 raise
             return self._stop_fallback(kind, msg, page, e)
