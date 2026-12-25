@@ -1,0 +1,34 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Installed 2 packages in 2ms
+14024 faults {'g474 B': 7614, 'g474 A': 5493, 'esp B': 487, 'esp A': 430}
+294 test functions in 43 files
+build 8 s
+whole run 56.6 s; 336 results; red without a fault [] slowest [(17.3167, '*ut_fuzz'), (8.594, '*ut_admit'), (4.3669, '*ut_follow_diag'), (4.3007, 'ut_admit.c::a_smooth_pose_in_f32_trips_only_on_tags_a_few_us_apart'), (3.6164, '*ut_dblops'), (3.6028, '*ut_prove'), (2.8112, '*ut_turnpick'), (2.4894, '*ut_powerup'), (2.4891, '*ut_canbits'), (2.1653, 'ut_admit.c::tag_jitter_alone_does_not_cross_the_limit_up_to_500_us'), (2.043, '*ut_silent'), (1.8555, '*ut_powerup_legs')]
+1500 faults here, 158 passed by no test
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 4 tick 96: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 4 tick 96: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 4 tick 96: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 4 tick 96: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 4 tick 96: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 4 tick 96: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 5 tick 117: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 5 tick 117: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 66 tick 1199: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 116 tick 1126: an F5 left a braked machine that is off/stopped/booting
+144 faults run, 114 caught, at 395 s
