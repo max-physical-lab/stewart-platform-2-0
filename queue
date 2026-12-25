@@ -546,3 +546,15 @@ hv3ago2 cmd main hv3ago2 uv run python -m evals.balltests H3 H6 --seeds 0-4 --tr
 hv3ago3 cmd main hv3ago3 uv run python -m evals.balltests H3 H6 --seeds 5-9 --truth golf -j 4 > $OUT/r.jsonl
 hv3ago4 cmd main hv3ago4 uv run python -m evals.balltests F2 F4 --seeds 0-4 --truth golf -j 4 > $OUT/r.jsonl
 hv3ago5 cmd main hv3ago5 uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth golf -j 4 > $OUT/r.jsonl
+fsxd2 cmd fine-sway fsxd2 set -e; d=$(mktemp -d); for n in fsx23 fsx24 fsx25 fsx27 fsx29; do git fetch -q --no-tags origin "refs/heads/review/run-$n"; git show FETCH_HEAD:run-out/trace.npz > "$d/$n.npz"; done; uv run python -m evals.finesway trace "$d"/fsx*.npz
+fsx33 cmd fine-sway fsx33 uv run python -m evals.finesway clocked F1 0.14
+fsx34 cmd fine-sway fsx34 uv run python -m evals.finesway woken F1 0.14
+fsx35 cmd fine-sway fsx35 uv run python -m evals.finesway quiet F1 0.14
+fsx36 cmd fine-sway fsx36 uv run python -m evals.finesway wokenlate F1 0.14
+fsx37 cmd fine-sway fsx37 uv run python -m evals.finesway wirelimit F1 0.14
+fsx38 cmd fine-sway fsx38 uv run python -m evals.finesway steps G1 0.142
+fsx39 cmd fine-sway fsx39 uv run python -m evals.finesway steps G1 0.14
+fsx40 cmd fine-sway fsx40 uv run python -m evals.finesway wire F1 0.14
+fsx41 cmd fine-sway fsx41 uv run python -m evals.finesway clocked F1 0.137
+fsx42 cmd fine-sway fsx42 uv run python -m evals.finesway woken F1 0.137
+fsx43 cmd fine-sway fsx43 uv run python -m evals.finesway quiet F1 0.137
