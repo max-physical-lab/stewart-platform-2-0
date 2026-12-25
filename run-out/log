@@ -1,0 +1,3298 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+TAP version 13
+# Subtest: dragging the ball asks for an aim inside the disc, clamped on the moved axis
+ok 1 - dragging the ball asks for an aim inside the disc, clamped on the moved axis
+  ---
+  duration_ms: 11.107719
+  type: 'test'
+  ...
+# Subtest: dragging the hand asks for the side: its angle in degrees, 0..359
+ok 2 - dragging the hand asks for the side: its angle in degrees, 0..359
+  ---
+  duration_ms: 1.163007
+  type: 'test'
+  ...
+# Subtest: no drag, or a pointer that is up, asks for nothing
+ok 3 - no drag, or a pointer that is up, asks for nothing
+  ---
+  duration_ms: 0.825984
+  type: 'test'
+  ...
+# Subtest: draw() places the ball, the hand on the rim and the way between them; the side is hidden at rest
+ok 4 - draw() places the ball, the hand on the rim and the way between them; the side is hidden at rest
+  ---
+  duration_ms: 3.1126
+  type: 'test'
+  ...
+# Subtest: envelope(r): the envelope circle and its label sit on the rim (0: none)
+ok 5 - envelope(r): the envelope circle and its label sit on the rim (0: none)
+  ---
+  duration_ms: 0.972075
+  type: 'test'
+  ...
+# Subtest: fmt: the dash for a non-number; whole mm below a metre; metres with 2 decimals (1 from 10 m); the tie is Math.round
+ok 6 - fmt: the dash for a non-number; whole mm below a metre; metres with 2 decimals (1 from 10 m); the tie is Math.round
+  ---
+  duration_ms: 0.903976
+  type: 'test'
+  ...
+# Subtest: a row without a range is hidden; with one it is shown and its set value is kept
+ok 7 - a row without a range is hidden; with one it is shown and its set value is kept
+  ---
+  duration_ms: 4.583688
+  type: 'test'
+  ...
+# Subtest: \#1224: switching from a sim range back to null (REAL) and calling set() does not throw
+ok 8 - \#1224: switching from a sim range back to null (REAL) and calling set() does not throw
+  ---
+  duration_ms: 1.453094
+  type: 'test'
+  ...
+# refused power stop: the host is busy
+# refused stopScript: the host is busy
+# refused power enable: Not connected
+# refused power enable: refused by the host
+# refused power clear: Not connected
+# refused power clear: refused by the host
+# refused power release: Not connected
+# refused power release: refused by the host
+# refused calrun recalibrate: Not connected
+# refused calrun recalibrate: refused by the host
+# refused script: Not connected
+# refused script: refused by the host
+# refused move: the target is out of reach
+# refused mode: Not connected
+# refused power enable: the drives are on
+# refused power enable: no script
+# refused move: out of reach
+# refused mode: mode refused
+# Subtest: E-stop: not sent (link down) is said once, by its cue
+ok 9 - E-stop: not sent (link down) is said once, by its cue
+  ---
+  duration_ms: 17.806582
+  type: 'test'
+  ...
+# Subtest: E-stop: a host refusal is said once, by its cue
+ok 10 - E-stop: a host refusal is said once, by its cue
+  ---
+  duration_ms: 5.263427
+  type: 'test'
+  ...
+# Subtest: E-stop: a lapsed wait is said once, by its cue
+ok 11 - E-stop: a lapsed wait is said once, by its cue
+  ---
+  duration_ms: 4.36137
+  type: 'test'
+  ...
+# Subtest: E-stop: a dropped ask is said once, by its cue
+ok 12 - E-stop: a dropped ask is said once, by its cue
+  ---
+  duration_ms: 9.250959
+  type: 'test'
+  ...
+# Subtest: Stop: not sent (link down) is said once, by its cue
+ok 13 - Stop: not sent (link down) is said once, by its cue
+  ---
+  duration_ms: 3.42162
+  type: 'test'
+  ...
+# Subtest: Stop: a host refusal is said once, by its cue
+ok 14 - Stop: a host refusal is said once, by its cue
+  ---
+  duration_ms: 2.967788
+  type: 'test'
+  ...
+# Subtest: Stop: a lapsed wait is said once, by its cue
+ok 15 - Stop: a lapsed wait is said once, by its cue
+  ---
+  duration_ms: 6.68033
+  type: 'test'
+  ...
+# Subtest: Stop: a dropped ask is said once, by its cue
+ok 16 - Stop: a dropped ask is said once, by its cue
+  ---
+  duration_ms: 8.819542
+  type: 'test'
+  ...
+# Subtest: Enable: not sent (link down) is said once
+ok 17 - Enable: not sent (link down) is said once
+  ---
+  duration_ms: 7.049197
+  type: 'test'
+  ...
+# Subtest: Enable: a host refusal is said once
+ok 18 - Enable: a host refusal is said once
+  ---
+  duration_ms: 6.218815
+  type: 'test'
+  ...
+# Subtest: Clear: not sent (link down) is said once
+ok 19 - Clear: not sent (link down) is said once
+  ---
+  duration_ms: 5.121679
+  type: 'test'
+  ...
+# Subtest: Clear: a host refusal is said once
+ok 20 - Clear: a host refusal is said once
+  ---
+  duration_ms: 4.79338
+  type: 'test'
+  ...
+# Subtest: Release: not sent (link down) is said once
+ok 21 - Release: not sent (link down) is said once
+  ---
+  duration_ms: 7.522488
+  type: 'test'
+  ...
+# Subtest: Release: a host refusal is said once
+ok 22 - Release: a host refusal is said once
+  ---
+  duration_ms: 16.722727
+  type: 'test'
+  ...
+# Subtest: Calibrate: not sent (link down) is said once
+ok 23 - Calibrate: not sent (link down) is said once
+  ---
+  duration_ms: 4.934941
+  type: 'test'
+  ...
+# Subtest: Calibrate: a host refusal is said once
+ok 24 - Calibrate: a host refusal is said once
+  ---
+  duration_ms: 9.383474
+  type: 'test'
+  ...
+# Subtest: Run: not sent (link down) is said once
+ok 25 - Run: not sent (link down) is said once
+  ---
+  duration_ms: 3.486759
+  type: 'test'
+  ...
+# Subtest: Run: a host refusal is said once
+ok 26 - Run: a host refusal is said once
+  ---
+  duration_ms: 3.649844
+  type: 'test'
+  ...
+# Subtest: Move and mode: a refusal is said once (a move and a mode are sent by the page, not by a card button)
+ok 27 - Move and mode: a refusal is said once (a move and a mode are sent by the page, not by a card button)
+  ---
+  duration_ms: 6.861249
+  type: 'test'
+  ...
+# Subtest: a non-Stop refusal never creates a stop cue: a host refusal of Enable, Run, Move and a mode leave the cue list empty
+ok 28 - a non-Stop refusal never creates a stop cue: a host refusal of Enable, Run, Move and a mode leave the cue list empty
+  ---
+  duration_ms: 13.212931
+  type: 'test'
+  ...
+# Subtest: the count: an empty alert and a polite line are not announcements
+ok 29 - the count: an empty alert and a polite line are not announcements
+  ---
+  duration_ms: 1.378997
+  type: 'test'
+  ...
+# Subtest: the Balance press builds the fixture message from its verb row
+ok 30 - the Balance press builds the fixture message from its verb row
+  ---
+  duration_ms: 1.663521
+  type: 'test'
+  ...
+# (node:552) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: busyAnnounce: the start is said once with its first text, updates are not, the end is said once
+ok 31 - busyAnnounce: the start is said once with its first text, updates are not, the end is said once
+  ---
+  duration_ms: 4.482605
+  type: 'test'
+  ...
+# Subtest: the lease take announces its wait through the page region: the start once, the end once (shown)
+ok 32 - the lease take announces its wait through the page region: the start once, the end once (shown)
+  ---
+  duration_ms: 6.198488
+  type: 'test'
+  ...
+# refused power enable: enable: the drives are not zeroed
+# refused claim take: another page holds the lease
+# Subtest: power.enable: busy on the press frame; a second press is not sent; the frame that shows the drives enabling ends it
+ok 33 - power.enable: busy on the press frame; a second press is not sent; the frame that shows the drives enabling ends it
+  ---
+  duration_ms: 17.9035
+  type: 'test'
+  ...
+# Subtest: Enable says that the plate moves: its title before the press, the card's line while the drives come on
+ok 34 - Enable says that the plate moves: its title before the press, the card's line while the drives come on
+  ---
+  duration_ms: 7.997535
+  type: 'test'
+  ...
+# Subtest: power.enable: a host refusal ends the busy and the card says why; a lapse with no answer ends it too
+ok 35 - power.enable: a host refusal ends the busy and the card says why; a lapse with no answer ends it too
+  ---
+  duration_ms: 7.518235
+  type: 'test'
+  ...
+# Subtest: power.release: two presses (the first arms, no busy); the second is busy and ends on the frame that shows the drives off
+ok 36 - power.release: two presses (the first arms, no busy); the second is busy and ends on the frame that shows the drives off
+  ---
+  duration_ms: 4.003443
+  type: 'test'
+  ...
+# Subtest: claim.take: two presses within ARM_MS send; busy on the sending press; the frame that shows this page holding it ends it
+ok 37 - claim.take: two presses within ARM_MS send; busy on the sending press; the frame that shows this page holding it ends it
+  ---
+  duration_ms: 2.188651
+  type: 'test'
+  ...
+# Subtest: claim.take: another playground tab holding the lease does not end this page's busy; this page holding it (hello.you) does
+ok 38 - claim.take: another playground tab holding the lease does not end this page's busy; this page holding it (hello.you) does
+  ---
+  duration_ms: 1.063837
+  type: 'test'
+  ...
+# Subtest: claim.take: a host refusal ends the busy; the armed label reverts by the clock with no frame (bug d)
+ok 39 - claim.take: a host refusal ends the busy; the armed label reverts by the clock with no frame (bug d)
+  ---
+  duration_ms: 1.163844
+  type: 'test'
+  ...
+# Subtest: Run: press is busy on the same frame with Starting…; a second press is not sent; Stop stays pressable
+ok 40 - Run: press is busy on the same frame with Starting…; a second press is not sent; Stop stays pressable
+  ---
+  duration_ms: 4.028266
+  type: 'test'
+  ...
+# Subtest: Run: the running script ends the busy (started); a refusal ends it and shows on the card
+ok 41 - Run: the running script ends the busy (started); a refusal ends it and shows on the card
+  ---
+  duration_ms: 2.032093
+  type: 'test'
+  ...
+# Subtest: Go: the planning shows on the press frame; the certifying percent shows its progress; a refusal ends it
+ok 42 - Go: the planning shows on the press frame; the certifying percent shows its progress; a refusal ends it
+  ---
+  duration_ms: 3.03965
+  type: 'test'
+  ...
+# Subtest: Run: a run shows as running from its first tick (no way home), then done
+ok 43 - Run: a run shows as running from its first tick (no way home), then done
+  ---
+  duration_ms: 1.139619
+  type: 'test'
+  ...
+# Subtest: Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after stopRepeat sends; they are independent; a refusal resets the next press
+ok 44 - Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after stopRepeat sends; they are independent; a refusal resets the next press
+  ---
+  duration_ms: 4.737793
+  type: 'test'
+  ...
+# refused claim take: another page holds the lease
+# refused power enable: enable: the drives are not zeroed
+# refused power release: release: the drives are moving
+# (node:566) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: endWord: done for a shown command, refused, timed out; the most recent of several keys; done when nothing asked
+ok 45 - endWord: done for a shown command, refused, timed out; the most recent of several keys; done when nothing asked
+  ---
+  duration_ms: 1.694345
+  type: 'test'
+  ...
+# Subtest: script: a run that ran and is gone from the next frame (it finished between two frames) confirms the Run; a planning frame before the run does not
+ok 46 - script: a run that ran and is gone from the next frame (it finished between two frames) confirms the Run; a planning frame before the run does not
+  ---
+  duration_ms: 0.596396
+  type: 'test'
+  ...
+# Subtest: script: a run whose frame shows elapsed at its end (no script on the next frame) is shown too
+ok 47 - script: a run whose frame shows elapsed at its end (no script on the next frame) is shown too
+  ---
+  duration_ms: 0.383116
+  type: 'test'
+  ...
+# Subtest: script: another script's frame does not confirm the Run, and a null script with no run is not a confirmation
+ok 48 - script: another script's frame does not confirm the Run, and a null script with no run is not a confirmation
+  ---
+  duration_ms: 0.375763
+  type: 'test'
+  ...
+# Subtest: Take control (lease): start "Taking…", end "shown"
+ok 49 - Take control (lease): start "Taking…", end "shown"
+  ---
+  duration_ms: 8.550639
+  type: 'test'
+  ...
+# Subtest: Run (script): start "Starting…", end "shown"
+ok 50 - Run (script): start "Starting…", end "shown"
+  ---
+  duration_ms: 6.588258
+  type: 'test'
+  ...
+# Subtest: Enable (power): start "Enabling…", end "shown"
+ok 51 - Enable (power): start "Enabling…", end "shown"
+  ---
+  duration_ms: 6.674903
+  type: 'test'
+  ...
+# Subtest: Release (power): start "Releasing…", end "shown"
+ok 52 - Release (power): start "Releasing…", end "shown"
+  ---
+  duration_ms: 4.643558
+  type: 'test'
+  ...
+# Subtest: Take control (lease): start "Taking…", end "refused"
+ok 53 - Take control (lease): start "Taking…", end "refused"
+  ---
+  duration_ms: 2.171772
+  type: 'test'
+  ...
+# Subtest: Run (script): start "Starting…", end "refused"
+ok 54 - Run (script): start "Starting…", end "refused"
+  ---
+  duration_ms: 1.620873
+  type: 'test'
+  ...
+# Subtest: Enable (power): start "Enabling…", end "refused"
+ok 55 - Enable (power): start "Enabling…", end "refused"
+  ---
+  duration_ms: 3.189402
+  type: 'test'
+  ...
+# Subtest: Release (power): start "Releasing…", end "refused"
+ok 56 - Release (power): start "Releasing…", end "refused"
+  ---
+  duration_ms: 4.170691
+  type: 'test'
+  ...
+# Subtest: Take control (lease): start "Taking…", end "timeout"
+ok 57 - Take control (lease): start "Taking…", end "timeout"
+  ---
+  duration_ms: 1.122119
+  type: 'test'
+  ...
+# Subtest: Run (script): start "Starting…", end "timeout"
+ok 58 - Run (script): start "Starting…", end "timeout"
+  ---
+  duration_ms: 1.571724
+  type: 'test'
+  ...
+# Subtest: Enable (power): start "Enabling…", end "timeout"
+ok 59 - Enable (power): start "Enabling…", end "timeout"
+  ---
+  duration_ms: 3.774886
+  type: 'test'
+  ...
+# Subtest: Release (power): start "Releasing…", end "timeout"
+ok 60 - Release (power): start "Releasing…", end "timeout"
+  ---
+  duration_ms: 4.097987
+  type: 'test'
+  ...
+# Subtest: Take control of a lapsed lease (its key is claim, not claim.take): the end is refused, named by the key it asked
+ok 61 - Take control of a lapsed lease (its key is claim, not claim.take): the end is refused, named by the key it asked
+  ---
+  duration_ms: 1.275604
+  type: 'test'
+  ...
+# Subtest: Go answered and moving, then a new connection: not said refused; the record it asks for says how it ended
+ok 62 - Go answered and moving, then a new connection: not said refused; the record it asks for says how it ended
+  ---
+  duration_ms: 15.332203
+  type: 'test'
+  ...
+# Subtest: Go cut off before the host answered: it has no id to ask for, so how it ended is not known; never refused
+ok 63 - Go cut off before the host answered: it has no id to ask for, so how it ended is not known; never refused
+  ---
+  duration_ms: 1.60409
+  type: 'test'
+  ...
+# Subtest: the line came back and the Move is still under way: followed to its end
+ok 64 - the line came back and the Move is still under way: followed to its end
+  ---
+  duration_ms: 1.110244
+  type: 'test'
+  ...
+# Subtest: a record that is not there leaves it not known; the next Go, or another mode, takes the words away
+ok 65 - a record that is not there leaves it not known; the next Go, or another mode, takes the words away
+  ---
+  duration_ms: 0.917333
+  type: 'test'
+  ...
+# Subtest: the line drops again before the record came: asked for again, and its answer is still said
+ok 66 - the line drops again before the record came: asked for again, and its answer is still said
+  ---
+  duration_ms: 1.057951
+  type: 'test'
+  ...
+# Subtest: the next Go pressed before the record came: the record is no longer said, nor taken for the new Go
+ok 67 - the next Go pressed before the record came: the record is no longer said, nor taken for the new Go
+  ---
+  duration_ms: 1.140485
+  type: 'test'
+  ...
+# Subtest: controls: a Go that arrived is said done and one the host refused is said refused, and neither is asked for after a new connection
+ok 68 - controls: a Go that arrived is said done and one the host refused is said refused, and neither is asked for after a new connection
+  ---
+  duration_ms: 3.980079
+  type: 'test'
+  ...
+# Subtest: the two cards: the desk.add fields and the DOM after a fixed sequence match the record
+ok 69 - the two cards: the desk.add fields and the DOM after a fixed sequence match the record
+  ---
+  duration_ms: 24.796205
+  type: 'test'
+  ...
+# Subtest: a refused preview clears the arc (onPreview(null)); a refused command does not
+ok 70 - a refused preview clears the arc (onPreview(null)); a refused command does not
+  ---
+  duration_ms: 4.942425
+  type: 'test'
+  ...
+# Subtest: a run this page asked says how it ended, as it ends, and Watch comes once its recording is written; a loop runs it again at its end, and only if it finished
+ok 71 - a run this page asked says how it ended, as it ends, and Watch comes once its recording is written; a loop runs it again at its end, and only if it finished
+  ---
+  duration_ms: 14.352744
+  type: 'test'
+  ...
+# Subtest: a run that is stopped is not looped, and still says so with Watch; one with no recording of its own is not looped and says why
+ok 72 - a run that is stopped is not looped, and still says so with Watch; one with no recording of its own is not looped and says why
+  ---
+  duration_ms: 3.063382
+  type: 'test'
+  ...
+# Subtest: a Stop between two passes of a loop ends the loop, and the pass that ended is told
+ok 73 - a Stop between two passes of a loop ends the loop, and the pass that ended is told
+  ---
+  duration_ms: 2.252471
+  type: 'test'
+  ...
+# Subtest: a Run this page stopped while the host still judged it says Stopped; one the host refuses says so
+ok 74 - a Run this page stopped while the host still judged it says Stopped; one the host refuses says so
+  ---
+  duration_ms: 2.166412
+  type: 'test'
+  ...
+# Subtest: a line lost during a looped run: how it ended is still told, and nothing runs again by itself
+ok 75 - a line lost during a looped run: how it ended is still told, and nothing runs again by itself
+  ---
+  duration_ms: 1.773551
+  type: 'test'
+  ...
+# Subtest: a loop waits when its recordings are written more slowly than it runs, and goes on as one is written, or cannot be
+ok 76 - a loop waits when its recordings are written more slowly than it runs, and goes on as one is written, or cannot be
+  ---
+  duration_ms: 7.036304
+  type: 'test'
+  ...
+# Subtest: a Stop, a mode change or a lost line ends a loop that waits for a recording
+ok 77 - a Stop, a mode change or a lost line ends a loop that waits for a recording
+  ---
+  duration_ms: 6.534409
+  type: 'test'
+  ...
+# Subtest: a script run by another page is not looped by this one
+ok 78 - a script run by another page is not looped by this one
+  ---
+  duration_ms: 1.121264
+  type: 'test'
+  ...
+# Subtest: the Power card's refusal stays while the state stays, and goes when the state moves on
+ok 79 - the Power card's refusal stays while the state stays, and goes when the state moves on
+  ---
+  duration_ms: 16.950521
+  type: 'test'
+  ...
+# Subtest: a refusal on the Power card is not overwritten when the gate's reason changes: the lock has its own line
+ok 80 - a refusal on the Power card is not overwritten when the gate's reason changes: the lock has its own line
+  ---
+  duration_ms: 2.712368
+  type: 'test'
+  ...
+# Subtest: pauseControl: the button asks for the opposite of what is shown, frames and hello set the state, Resume asks to go on
+ok 81 - pauseControl: the button asks for the opposite of what is shown, frames and hello set the state, Resume asks to go on
+  ---
+  duration_ms: 2.832156
+  type: 'test'
+  ...
+# Subtest: the scan finds each form a hand-made message can take (an empty scan would pass everything else)
+ok 82 - the scan finds each form a hand-made message can take (an empty scan would pass everything else)
+  ---
+  duration_ms: 7.565859
+  type: 'test'
+  ...
+# Subtest: the scan reads each evasion of the type key as a message (a red test per form)
+ok 83 - the scan reads each evasion of the type key as a message (a red test per form)
+  ---
+  duration_ms: 2.652659
+  type: 'test'
+  ...
+# Subtest: the scan reads each dynamic-key form: a computed key, a member set by a variable, Reflect.set, a pair with a variable key
+ok 84 - the scan reads each dynamic-key form: a computed key, a member set by a variable, Reflect.set, a pair with a variable key
+  ---
+  duration_ms: 1.180152
+  type: 'test'
+  ...
+# Subtest: a dynamic key that is a literal (a number index, a quoted name) is not a dynamic form
+ok 85 - a dynamic key that is a literal (a number index, a quoted name) is not a dynamic form
+  ---
+  duration_ms: 2.019839
+  type: 'test'
+  ...
+# Subtest: a string built from pieces is read as one: the golden scan folds a constant concatenation, and a dynamic piece is a placeholder
+ok 86 - a string built from pieces is read as one: the golden scan folds a constant concatenation, and a dynamic piece is a placeholder
+  ---
+  duration_ms: 0.717296
+  type: 'test'
+  ...
+# Subtest: a dynamic type key is allowed only in the one message builder (TYPE_ALLOW), and a literal type never is
+ok 87 - a dynamic type key is allowed only in the one message builder (TYPE_ALLOW), and a literal type never is
+  ---
+  duration_ms: 0.485153
+  type: 'test'
+  ...
+# Subtest: the allowances have reasons of 40+ characters, and each TYPE_ALLOW module exists
+ok 88 - the allowances have reasons of 40+ characters, and each TYPE_ALLOW module exists
+  ---
+  duration_ms: 0.840402
+  type: 'test'
+  ...
+# Subtest: the scan ignores what is not a message: a string or comment that names a type, reading a member, a destructuring
+ok 89 - the scan ignores what is not a message: a string or comment that names a type, reading a member, a destructuring
+  ---
+  duration_ms: 1.258524
+  type: 'test'
+  ...
+# Subtest: the refusal scan finds a cmd.run with no handler, and not one with it (the guard below is only as good as this)
+ok 90 - the refusal scan finds a cmd.run with no handler, and not one with it (the guard below is only as good as this)
+  ---
+  duration_ms: 0.788752
+  type: 'test'
+  ...
+# Subtest: every page command names its refusal handler: a build refusal (no row, a bound) is said on the card, never thrown out of a handler
+ok 91 - every page command names its refusal handler: a build refusal (no row, a bound) is said on the card, never thrown out of a handler
+  ---
+  duration_ms: 229.602618
+  type: 'test'
+  ...
+# Subtest: no page module under web/control builds a host message by hand (every message is cmd.run / cmd.build of its verb row)
+ok 92 - no page module under web/control builds a host message by hand (every message is cmd.run / cmd.build of its verb row)
+  ---
+  duration_ms: 156.51596
+  type: 'test'
+  ...
+# Subtest: each dynamic-key allowance is used by a real form, so a stale or mistyped entry cannot hide a new one
+ok 93 - each dynamic-key allowance is used by a real form, so a stale or mistyped entry cannot hide a new one
+  ---
+  duration_ms: 108.165406
+  type: 'test'
+  ...
+# Subtest: the scan reads the evasions a page could use to hand-make a message: a class field, a destructuring target, a JSON text with a variable key, code from text
+ok 94 - the scan reads the evasions a page could use to hand-make a message: a class field, a destructuring target, a JSON text with a variable key, code from text
+  ---
+  duration_ms: 1.365188
+  type: 'test'
+  ...
+# Subtest: a literal JSON text, a folded JSON text that spells no key, and a destructuring that reads are not messages
+ok 95 - a literal JSON text, a folded JSON text that spells no key, and a destructuring that reads are not messages
+  ---
+  duration_ms: 0.259943
+  type: 'test'
+  ...
+# Subtest: the premise of the verbmsg allowance: the host verb table declares no arg named type or action (verb_rows.json and verbtable.py)
+ok 96 - the premise of the verbmsg allowance: the host verb table declares no arg named type or action (verb_rows.json and verbtable.py)
+  ---
+  duration_ms: 0.995886
+  type: 'test'
+  ...
+# Subtest: the scan reads the code-from-text evasions: an eval or Function by alias, computed member, sequence or Reflect; a timer given text
+ok 97 - the scan reads the code-from-text evasions: an eval or Function by alias, computed member, sequence or Reflect; a timer given text
+  ---
+  duration_ms: 0.639297
+  type: 'test'
+  ...
+# Subtest: a JSON key spelled by \\u escapes is a type key: the escapes decode before the key test
+ok 98 - a JSON key spelled by \\u escapes is a type key: the escapes decode before the key test
+  ---
+  duration_ms: 0.24506
+  type: 'test'
+  ...
+# Subtest: the three false-positive forms (a swap, a counter, JSON of storage) are dynamic-key forms: each allowance by its exact text
+ok 99 - the three false-positive forms (a swap, a counter, JSON of storage) are dynamic-key forms: each allowance by its exact text
+  ---
+  duration_ms: 0.401171
+  type: 'test'
+  ...
+# Subtest: the scan reads Function reached through any .constructor: a call, a new, a read, a computed name
+ok 100 - the scan reads Function reached through any .constructor: a call, a new, a read, a computed name
+  ---
+  duration_ms: 0.493054
+  type: 'test'
+  ...
+# Subtest: a timer given a concatenated text is read: its code is a string built at run time
+ok 101 - a timer given a concatenated text is read: its code is a string built at run time
+  ---
+  duration_ms: 0.24383
+  type: 'test'
+  ...
+# Subtest: an element's attributes are not a message: el(tag, { type }) (an <input type="range">) passes; a type key anywhere else is read
+ok 102 - an element's attributes are not a message: el(tag, { type }) (an <input type="range">) passes; a type key anywhere else is read
+  ---
+  duration_ms: 0.346692
+  type: 'test'
+  ...
+# refused calrun current: calrun.current: ma 100..3000, not 50
+# refused calrun current: calrun.current: ma 100..3000, not 99
+# refused calrun current: calrun.current: ma 100..3000, not 3001
+# refused calrun current: calrun.current: ma 100..3000, not 3001
+# refused calrun current: calrun.current: ma 100..3000, not 99
+# Subtest: a local refusal reaches the call's sink exactly once and nothing is sent; with no sink it throws
+ok 103 - a local refusal reaches the call's sink exactly once and nothing is sent; with no sink it throws
+  ---
+  duration_ms: 2.380375
+  type: 'test'
+  ...
+# Subtest: a bounded refusal has the page's shape: re and action, code bad_value, the message in plain words; the bounds phrase goes to the console
+ok 104 - a bounded refusal has the page's shape: re and action, code bad_value, the message in plain words; the bounds phrase goes to the console
+  ---
+  duration_ms: 1.672735
+  type: 'test'
+  ...
+# Subtest: a row without an action has no action key, and keeps its widget
+ok 105 - a row without an action has no action key, and keeps its widget
+  ---
+  duration_ms: 0.286346
+  type: 'test'
+  ...
+# Subtest: a row this machine lacks has its action when it has one, and no widget (the row names it)
+ok 106 - a row this machine lacks has its action when it has one, and no widget (the row names it)
+  ---
+  duration_ms: 0.223409
+  type: 'test'
+  ...
+# Subtest: a bound is inclusive at both ends, for a single value and for each element of a list
+ok 107 - a bound is inclusive at both ends, for a single value and for each element of a list
+  ---
+  duration_ms: 4.721219
+  type: 'test'
+  ...
+# Subtest: a null field of an open row (a sim world's) is refused, not sent; an absent field is left out
+ok 108 - a null field of an open row (a sim world's) is refused, not sent; an absent field is left out
+  ---
+  duration_ms: 0.416519
+  type: 'test'
+  ...
+# refused stopScript: not on this machine
+# refused stopScript: not on this machine
+# refused claim: not on this machine
+# refused script: not on this machine
+# refused stopScript: not on this machine
+# refused script: not on this machine
+# refused ranges: not on this machine
+# refused stream: not on this machine
+# refused power enable: not on this machine
+# refused calrun dismiss: not on this machine
+# refused calrun recalibrate: not on this machine
+# refused stopScript: not on this machine
+# Subtest: a refusal with no onRefused goes to the page sink in the host's shape: nothing is sent, and the route is the card's
+ok 109 - a refusal with no onRefused goes to the page sink in the host's shape: nothing is sent, and the route is the card's
+  ---
+  duration_ms: 2.566555
+  type: 'test'
+  ...
+# Subtest: with no sink and no onRefused a refused command throws: the page never drops one silently
+ok 110 - with no sink and no onRefused a refused command throws: the page never drops one silently
+  ---
+  duration_ms: 0.46736
+  type: 'test'
+  ...
+# Subtest: a call's own onRefused takes the refusal instead of the page sink
+ok 111 - a call's own onRefused takes the refusal instead of the page sink
+  ---
+  duration_ms: 0.249355
+  type: 'test'
+  ...
+# Subtest: lease.js:51: a machine without the row shows the refusal on its route (console)
+ok 112 - lease.js:51: a machine without the row shows the refusal on its route (console)
+  ---
+  duration_ms: 0.250386
+  type: 'test'
+  ...
+# Subtest: scriptcard.js:25 (Run): a machine without the row shows the refusal on its route (target)
+ok 113 - scriptcard.js:25 (Run): a machine without the row shows the refusal on its route (target)
+  ---
+  duration_ms: 0.426719
+  type: 'test'
+  ...
+# Subtest: scriptcard.js:28 (Stop): a machine without the row shows the refusal on its route (target)
+ok 114 - scriptcard.js:28 (Stop): a machine without the row shows the refusal on its route (target)
+  ---
+  duration_ms: 0.206445
+  type: 'test'
+  ...
+# Subtest: scriptcard.js:52 (loop): a machine without the row shows the refusal on its route (target)
+ok 115 - scriptcard.js:52 (loop): a machine without the row shows the refusal on its route (target)
+  ---
+  duration_ms: 0.156517
+  type: 'test'
+  ...
+# Subtest: main.js:92 (ranges): a machine without the row shows the refusal on its route (target)
+ok 116 - main.js:92 (ranges): a machine without the row shows the refusal on its route (target)
+  ---
+  duration_ms: 0.14246
+  type: 'test'
+  ...
+# Subtest: main.js:151 (stream): a machine without the row shows the refusal on its route (target)
+ok 117 - main.js:151 (stream): a machine without the row shows the refusal on its route (target)
+  ---
+  duration_ms: 0.2407
+  type: 'test'
+  ...
+# Subtest: power.js:45: a machine without the row shows the refusal on its route (power)
+ok 118 - power.js:45: a machine without the row shows the refusal on its route (power)
+  ---
+  duration_ms: 0.362236
+  type: 'test'
+  ...
+# Subtest: power/recovery.js (×): a machine without the row shows the refusal on its route (power)
+ok 119 - power/recovery.js (×): a machine without the row shows the refusal on its route (power)
+  ---
+  duration_ms: 0.167767
+  type: 'test'
+  ...
+# Subtest: power/recovery.js (Calibrate): a machine without the row shows the refusal on its route (power)
+ok 120 - power/recovery.js (Calibrate): a machine without the row shows the refusal on its route (power)
+  ---
+  duration_ms: 0.157267
+  type: 'test'
+  ...
+# Subtest: the Script card's Stop, end to end: the host-less refusal lands in the card (refusals.js → scriptCard.failed)
+ok 121 - the Script card's Stop, end to end: the host-less refusal lands in the card (refusals.js → scriptCard.failed)
+  ---
+  duration_ms: 8.798099
+  type: 'test'
+  ...
+# Subtest: the guard reads an empty-function refusal as silent, and not an explicit sink
+ok 122 - the guard reads an empty-function refusal as silent, and not an explicit sink
+  ---
+  duration_ms: 4.838968
+  type: 'test'
+  ...
+# Subtest: no cmd.run under web/control hides a refusal with an empty function
+ok 123 - no cmd.run under web/control hides a refusal with an empty function
+  ---
+  duration_ms: 252.382573
+  type: 'test'
+  ...
+# refused calrun lens.record: calrun.lens.record: seconds 1..600, not 0
+# refused nosuch act: not on this machine
+# refused nosuch act: not on this machine
+# refused calrun lens.record: Not connected
+# Subtest: a bounded value refused on the page reaches onRefused with the host-shaped refusal, and nothing is sent
+ok 124 - a bounded value refused on the page reaches onRefused with the host-shaped refusal, and nothing is sent
+  ---
+  duration_ms: 2.631953
+  type: 'test'
+  ...
+# Subtest: a command with no row on this machine is refused with its type, and its action when it has one
+ok 125 - a command with no row on this machine is refused with its type, and its action when it has one
+  ---
+  duration_ms: 0.857387
+  type: 'test'
+  ...
+# Subtest: after makeRefusals, a refused command with no onRefused reaches the page fallback and is shown
+ok 126 - after makeRefusals, a refused command with no onRefused reaches the page fallback and is shown
+  ---
+  duration_ms: 0.401611
+  type: 'test'
+  ...
+# Subtest: with no sink installed, a refused command with no onRefused throws (no silent drop)
+ok 127 - with no sink installed, a refused command with no onRefused throws (no silent drop)
+  ---
+  duration_ms: 0.465065
+  type: 'test'
+  ...
+# Subtest: a send that answers false is refused to onRefused and is not left asking
+ok 128 - a send that answers false is refused to onRefused and is not left asking
+  ---
+  duration_ms: 0.763436
+  type: 'test'
+  ...
+# Subtest: a refusal of a window that is not shown (closed) reaches Now too; the owner records it; a shown owner alone takes it
+ok 129 - a refusal of a window that is not shown (closed) reaches Now too; the owner records it; a shown owner alone takes it
+  ---
+  duration_ms: 0.369406
+  type: 'test'
+  ...
+# startup (ms): {"code":299,"download":0,"parse":0,"scene":0,"host":0,"ui":0,"frame":0}
+# startup: code 1 files · 0.00 MB
+# (node:615) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: policy.every repeats at its period and policy.clear stops it (the real every, under the fake clock)
+ok 130 - policy.every repeats at its period and policy.clear stops it (the real every, under the fake clock)
+  ---
+  duration_ms: 1.635977
+  type: 'test'
+  ...
+# Subtest: policy.after runs once (a one-shot wait is not a period)
+ok 131 - policy.after runs once (a one-shot wait is not a period)
+  ---
+  duration_ms: 0.341842
+  type: 'test'
+  ...
+# Subtest: the hub poll: one poll at once, then one per policy.hub.poll (3000 ms)
+ok 132 - the hub poll: one poll at once, then one per policy.hub.poll (3000 ms)
+  ---
+  duration_ms: 4.550695
+  type: 'test'
+  ...
+# Subtest: the loader redraw: one per policy.loader.poll (500 ms), started when the module loads
+ok 133 - the loader redraw: one per policy.loader.poll (500 ms), started when the module loads
+  ---
+  duration_ms: 6.150644
+  type: 'test'
+  ...
+# Subtest: the lease renewal tick: one per quarter of the renewal interval (2 s / 4 = 500 ms)
+ok 134 - the lease renewal tick: one per quarter of the renewal interval (2 s / 4 = 500 ms)
+  ---
+  duration_ms: 2.629617
+  type: 'test'
+  ...
+# Subtest: the gesture beat: while a drag streams, one repeat per policy.gesture.beat (200 ms)
+ok 135 - the gesture beat: while a drag streams, one repeat per policy.gesture.beat (200 ms)
+  ---
+  duration_ms: 1.890205
+  type: 'test'
+  ...
+# Subtest: the rows: fan.set takes a level 0-1 (any power state, the lease), fan.get is a free read; both are on the platform rig
+ok 136 - the rows: fan.set takes a level 0-1 (any power state, the lease), fan.get is a free read; both are on the platform rig
+  ---
+  duration_ms: 9.24634
+  type: 'test'
+  ...
+# Subtest: the switch asks for the level on, and for 0 off; it is repainted from the answer only
+ok 137 - the switch asks for the level on, and for 0 off; it is repainted from the answer only
+  ---
+  duration_ms: 7.731959
+  type: 'test'
+  ...
+# Subtest: the lamp follows the hand: the newest level each animation frame, none waiting for an answer; the one let go of is the one kept
+ok 138 - the lamp follows the hand: the newest level each animation frame, none waiting for an answer; the one let go of is the one kept
+  ---
+  duration_ms: 3.268453
+  type: 'test'
+  ...
+# Subtest: the hand turns an output on from off, and off at 0; the switch then brings back a level
+ok 139 - the hand turns an output on from off, and off at 0; the switch then brings back a level
+  ---
+  duration_ms: 2.309131
+  type: 'test'
+  ...
+# Subtest: a drag that ends where it began is let go of like any other: its level is the one kept
+ok 140 - a drag that ends where it began is let go of like any other: its level is the one kept
+  ---
+  duration_ms: 1.885166
+  type: 'test'
+  ...
+# Subtest: the slider starts where the board is
+ok 141 - the slider starts where the board is
+  ---
+  duration_ms: 1.179639
+  type: 'test'
+  ...
+# Subtest: each output is one line, a switch and its level in percent; a hello asks the board for both, and not while the gate says the fan waits
+ok 142 - each output is one line, a switch and its level in percent; a hello asks the board for both, and not while the gate says the fan waits
+  ---
+  duration_ms: 3.164563
+  type: 'test'
+  ...
+# Subtest: a refusal (the G474 did not answer, an old firmware) is said on the card and the board's state is unknown again
+ok 143 - a refusal (the G474 did not answer, an old firmware) is said on the card and the board's state is unknown again
+  ---
+  duration_ms: 1.621909
+  type: 'test'
+  ...
+# Subtest: the lamp row: its switch and brightness ask light.set, and it shows the board's duty
+ok 144 - the lamp row: its switch and brightness ask light.set, and it shows the board's duty
+  ---
+  duration_ms: 1.682258
+  type: 'test'
+  ...
+# Subtest: before the hello there is no knob and no omega: the row default fills the message
+ok 145 - before the hello there is no knob and no omega: the row default fills the message
+  ---
+  duration_ms: 2.845175
+  type: 'test'
+  ...
+# Subtest: the hello builds the knob on the row's range at its default, and its value rides on the stream message
+ok 146 - the hello builds the knob on the row's range at its default, and its value rides on the stream message
+  ---
+  duration_ms: 4.808315
+  type: 'test'
+  ...
+# Subtest: Stream shows it, other modes hide it; letting it go at a new value calls changed
+ok 147 - Stream shows it, other modes hide it; letting it go at a new value calls changed
+  ---
+  duration_ms: 2.726826
+  type: 'test'
+  ...
+# out of reach: leg 2
+# out of reach: leg 1 out of reach
+# Subtest: the gate: a move is open when linked, running, powered and nobody else drives; one reason each, the link first
+ok 148 - the gate: a move is open when linked, running, powered and nobody else drives; one reason each, the link first
+  ---
+  duration_ms: 1.558066
+  type: 'test'
+  ...
+# Subtest: has: whether this hub takes a verb (hello.verbs), not a kind flag
+ok 149 - has: whether this hub takes a verb (hello.verbs), not a kind flag
+  ---
+  duration_ms: 0.233366
+  type: 'test'
+  ...
+# Subtest: refusals: one route per type, and per sim action; a pause or a rate never lands on the Pitcher
+ok 150 - refusals: one route per type, and per sim action; a pause or a rate never lands on the Pitcher
+  ---
+  duration_ms: 0.296995
+  type: 'test'
+  ...
+# Subtest: a refusal goes to the window that owns it: the top bar for a pause or a rate or a mode, the Pitcher only for its own actions
+ok 151 - a refusal goes to the window that owns it: the top bar for a pause or a rate or a mode, the Pitcher only for its own actions
+  ---
+  duration_ms: 1.007096
+  type: 'test'
+  ...
+# Subtest: out of reach is one format; the Target says what its sliders do now
+ok 152 - out of reach is one format; the Target says what its sliders do now
+  ---
+  duration_ms: 0.382427
+  type: 'test'
+  ...
+# Subtest: a refused target says it in the one out-of-reach format, whatever leg the host names
+ok 153 - a refused target says it in the one out-of-reach format, whatever leg the host names
+  ---
+  duration_ms: 1.076761
+  type: 'test'
+  ...
+# Subtest: P pauses or resumes only where the Pause button is shown (a sim) and the link is up
+ok 154 - P pauses or resumes only where the Pause button is shown (a sim) and the link is up
+  ---
+  duration_ms: 5.969459
+  type: 'test'
+  ...
+# Subtest: Resume (Enable while the motors still hold) waits with its reason while gated; Release stays (the host takes it while paused)
+ok 155 - Resume (Enable while the motors still hold) waits with its reason while gated; Release stays (the host takes it while paused)
+  ---
+  duration_ms: 9.286265
+  type: 'test'
+  ...
+# Subtest: Go waits with its reason while gated; Escape drops a pending Go, which is then never sent
+ok 156 - Go waits with its reason while gated; Escape drops a pending Go, which is then never sent
+  ---
+  duration_ms: 3.423054
+  type: 'test'
+  ...
+# Subtest: a turn in doubt: the lost leg is the alarm and Calibrate is the way out, until the frame clears
+ok 157 - a turn in doubt: the lost leg is the alarm and Calibrate is the way out, until the frame clears
+  ---
+  duration_ms: 4.223018
+  type: 'test'
+  ...
+# Subtest: bindLock: the node waits with the gate's reason and is free when the gate is open; it paints at the next change
+ok 158 - bindLock: the node waits with the gate's reason and is free when the gate is open; it paints at the next change
+  ---
+  duration_ms: 4.552753
+  type: 'test'
+  ...
+# Subtest: Script: Run waits for the pause and the power; Stop is never locked (DV8)
+ok 159 - Script: Run waits for the pause and the power; Stop is never locked (DV8)
+  ---
+  duration_ms: 9.328877
+  type: 'test'
+  ...
+# Subtest: the Calibrate button waits for the lease and is free while off (its row: any power, the lease)
+ok 160 - the Calibrate button waits for the lease and is free while off (its row: any power, the lease)
+  ---
+  duration_ms: 3.894467
+  type: 'test'
+  ...
+# Subtest: an open gate (a card on its own) locks nothing
+ok 161 - an open gate (a card on its own) locks nothing
+  ---
+  duration_ms: 0.336813
+  type: 'test'
+  ...
+# Subtest: bindLock locks at its creation: a control built while paused is not pressable before the next gate change
+ok 162 - bindLock locks at its creation: a control built while paused is not pressable before the next gate change
+  ---
+  duration_ms: 1.294455
+  type: 'test'
+  ...
+# Subtest: unbindLock removes the subscription: a removed control is no longer repainted by the gate
+ok 163 - unbindLock removes the subscription: a removed control is no longer repainted by the gate
+  ---
+  duration_ms: 0.315398
+  type: 'test'
+  ...
+# Subtest: the Machine card: 100 frames leave the gate's subscribers where one frame left them (its controls bind once)
+ok 164 - the Machine card: 100 frames leave the gate's subscribers where one frame left them (its controls bind once)
+  ---
+  duration_ms: 68.168623
+  type: 'test'
+  ...
+# Subtest: the Calibrate button is locked while paused the moment it is drawn (the probe: aria-disabled was null until the next change)
+ok 165 - the Calibrate button is locked while paused the moment it is drawn (the probe: aria-disabled was null until the next change)
+  ---
+  duration_ms: 1.818829
+  type: 'test'
+  ...
+# Subtest: bindLock with a key function: the verb is asked at each change (the toggle names a verb by its state)
+ok 166 - bindLock with a key function: the verb is asked at each change (the toggle names a verb by its state)
+  ---
+  duration_ms: 1.187594
+  type: 'test'
+  ...
+# Subtest: a control with no row on this rig is hidden, not locked; a rig that has the row shows it again
+ok 167 - a control with no row on this rig is hidden, not locked; a rig that has the row shows it again
+  ---
+  duration_ms: 1.282782
+  type: 'test'
+  ...
+# Subtest: every host row and state gives the host’s refusal in the host’s order
+ok 168 - every host row and state gives the host’s refusal in the host’s order
+  ---
+  duration_ms: 7.162609
+  type: 'test'
+  ...
+# Subtest: a stop is never locked (DV8: E-stop never disabled): not by the link, a state, a lease or a pause; every stop row is pausedOk
+ok 169 - a stop is never locked (DV8: E-stop never disabled): not by the link, a state, a lease or a pause; every stop row is pausedOk
+  ---
+  duration_ms: 0.964108
+  type: 'test'
+  ...
+# Subtest: the platform stream and script require power on
+ok 170 - the platform stream and script require power on
+  ---
+  duration_ms: 0.176769
+  type: 'test'
+  ...
+# Subtest: an unknown state need is locked, never open (fail closed), and the oracle says the same
+ok 171 - an unknown state need is locked, never open (fail closed), and the oracle says the same
+  ---
+  duration_ms: 0.197108
+  type: 'test'
+  ...
+# Subtest: the calibration writes are locked by the machine state their handler checks (the three bugs of the first gate are gone)
+ok 172 - the calibration writes are locked by the machine state their handler checks (the three bugs of the first gate are gone)
+  ---
+  duration_ms: 0.442797
+  type: 'test'
+  ...
+# Subtest: Script: Run waits for the power and the pause; Stop never does; bench moves wait for the machine on
+ok 173 - Script: Run waits for the power and the pause; Stop never does; bench moves wait for the machine on
+  ---
+  duration_ms: 0.23062
+  type: 'test'
+  ...
+# Subtest: A hand (sim.disturb) waits for the pause; the timescale is taken while paused (the lease only)
+ok 174 - A hand (sim.disturb) waits for the pause; the timescale is taken while paused (the lease only)
+  ---
+  duration_ms: 0.15259
+  type: 'test'
+  ...
+# Subtest: power: Enable is the power's own (any state), Release is taken paused
+ok 175 - power: Enable is the power's own (any state), Release is taken paused
+  ---
+  duration_ms: 0.147005
+  type: 'test'
+  ...
+# Subtest: the vision Follow is locked by the pause and the lease, not by the power (the host stops an on machine itself)
+ok 176 - the vision Follow is locked by the pause and the lease, not by the power (the host stops an on machine itself)
+  ---
+  duration_ms: 0.236445
+  type: 'test'
+  ...
+# Subtest: mode readiness: a mode waits for its row first (the machine on: a known over-lock for Idle), then for what the host says it misses
+ok 177 - mode readiness: a mode waits for its row first (the machine on: a known over-lock for Idle), then for what the host says it misses
+  ---
+  duration_ms: 0.281706
+  type: 'test'
+  ...
+# Subtest: the gate reads its facts fresh at each ask; subscribers hear changed(); an unsubscribed one hears nothing
+ok 178 - the gate reads its facts fresh at each ask; subscribers hear changed(); an unsubscribed one hears nothing
+  ---
+  duration_ms: 0.230223
+  type: 'test'
+  ...
+# Subtest: drift: gate.js reads only the row fields the host publishes (hello.verbs)
+ok 179 - drift: gate.js reads only the row fields the host publishes (hello.verbs)
+  ---
+  duration_ms: 0.456248
+  type: 'test'
+  ...
+# Subtest: a stop is the row's stop field alone: a row with stop true and no stopNow or drives is never locked (the page reads the field, not a derivation)
+ok 180 - a stop is the row's stop field alone: a row with stop true and no stopNow or drives is never locked (the page reads the field, not a derivation)
+  ---
+  duration_ms: 0.124752
+  type: 'test'
+  ...
+# Subtest: every row declares a power need the host publishes; a row with none locks, never opens (\#236)
+ok 181 - every row declares a power need the host publishes; a row with none locks, never opens (\#236)
+  ---
+  duration_ms: 0.247826
+  type: 'test'
+  ...
+# Subtest: bindLock is called at exactly the pinned sites (per file); a site added or removed fails until BIND_SITES is updated
+ok 182 - bindLock is called at exactly the pinned sites (per file); a site added or removed fails until BIND_SITES is updated
+  ---
+  duration_ms: 37.269076
+  type: 'test'
+  ...
+# Subtest: each bindLock key is the verb of the command it guards (the tag's verb or the cmd.run's), or is pinned UNVERIFIED by file and key
+ok 183 - each bindLock key is the verb of the command it guards (the tag's verb or the cmd.run's), or is pinned UNVERIFIED by file and key
+  ---
+  duration_ms: 21.186422
+  type: 'test'
+  ...
+# Subtest: every cmd.run is bound to the gate (its verb asked by its function or one around it, or a bindLock), or EXEMPT by file, function and verb
+ok 184 - every cmd.run is bound to the gate (its verb asked by its function or one around it, or a bindLock), or EXEMPT by file, function and verb
+  ---
+  duration_ms: 33.278269
+  type: 'test'
+  ...
+# Subtest: every raw send( (a call of send, not cmd.run) is pinned by file, function and callee, with its reason
+ok 185 - every raw send( (a call of send, not cmd.run) is pinned by file, function and callee, with its reason
+  ---
+  duration_ms: 17.098991
+  type: 'test'
+  ...
+# Subtest: page.js: lock() calls the gate's changed() (every page change repaints the bound controls)
+ok 186 - page.js: lock() calls the gate's changed() (every page change repaints the bound controls)
+  ---
+  duration_ms: 0.512481
+  type: 'test'
+  ...
+# Subtest: start.js: the link coming back sets the page's link fact (the gate's subscriber re-locks), so a Stop is not left locked until the hello
+ok 187 - start.js: the link coming back sets the page's link fact (the gate's subscriber re-locks), so a Stop is not left locked until the hello
+  ---
+  duration_ms: 0.295321
+  type: 'test'
+  ...
+# Subtest: the script loop stops with the gate's reason, and sends no Run, while the gate holds the Run (paused)
+ok 188 - the script loop stops with the gate's reason, and sends no Run, while the gate holds the Run (paused)
+  ---
+  duration_ms: 11.951583
+  type: 'test'
+  ...
+# Subtest: pause: paused() is true for paused, pausing and resuming, and false before the hello (no sim-paused body class)
+ok 189 - pause: paused() is true for paused, pausing and resuming, and false before the hello (no sim-paused body class)
+  ---
+  duration_ms: 1.618675
+  type: 'test'
+  ...
+# Subtest: pause: its changed() is called on each repaint (the gate reads paused from it)
+ok 190 - pause: its changed() is called on each repaint (the gate reads paused from it)
+  ---
+  duration_ms: 0.984379
+  type: 'test'
+  ...
+# Subtest: the E-stop is never locked, the link down included (DV8): a press with no link is refused where it is shown
+ok 191 - the E-stop is never locked, the link down included (DV8): a press with no link is refused where it is shown
+  ---
+  duration_ms: 3.931884
+  type: 'test'
+  ...
+# Subtest: every bindLock takes the page's gate (its second argument is the identifier gate), and openGate() is made only as a default parameter (M2)
+ok 192 - every bindLock takes the page's gate (its second argument is the identifier gate), and openGate() is made only as a default parameter (M2)
+  ---
+  duration_ms: 32.688306
+  type: 'test'
+  ...
+# Subtest: main.js gives the power card its two reasons: Enable's (power.enable) and Release's (power.release: taken paused) (M11)
+ok 193 - main.js gives the power card its two reasons: Enable's (power.enable) and Release's (power.release: taken paused) (M11)
+  ---
+  duration_ms: 0.986953
+  type: 'test'
+  ...
+# rows 53, verbMsg rows 53, hand-written rows 0
+# (node:669) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: the table: ids are unique, each has a driver, and each row is classified
+ok 194 - the table: ids are unique, each has a driver, and each row is classified
+  ---
+  duration_ms: 1.825072
+  type: 'test'
+  ...
+# Subtest: lease chip (renew) · a frame says this page drives; the renewal sends
+ok 195 - lease chip (renew) · a frame says this page drives; the renewal sends
+  ---
+  duration_ms: 6.175994
+  type: 'test'
+  ...
+# Subtest: Take control · another page holds a live lease: two presses within ARM_MS
+ok 196 - Take control · another page holds a live lease: two presses within ARM_MS
+  ---
+  duration_ms: 4.078375
+  type: 'test'
+  ...
+# Subtest: Take control · the other holder lapsed (ttl 0): one press
+ok 197 - Take control · the other holder lapsed (ttl 0): one press
+  ---
+  duration_ms: 5.969864
+  type: 'test'
+  ...
+# Subtest: Enable · one press (drives off)
+ok 198 - Enable · one press (drives off)
+  ---
+  duration_ms: 8.057028
+  type: 'test'
+  ...
+# Subtest: Release · first press only: arms, sends nothing
+ok 199 - Release · first press only: arms, sends nothing
+  ---
+  duration_ms: 2.97954
+  type: 'test'
+  ...
+# Subtest: Release · second press within ARM_MS
+ok 200 - Release · second press within ARM_MS
+  ---
+  duration_ms: 3.45188
+  type: 'test'
+  ...
+# Subtest: E-stop · one press (locked only while the link is down)
+ok 201 - E-stop · one press (locked only while the link is down)
+  ---
+  duration_ms: 3.42774
+  type: 'test'
+  ...
+# Subtest: Park · one press (drives on)
+ok 202 - Park · one press (drives on)
+  ---
+  duration_ms: 3.837072
+  type: 'test'
+  ...
+# Subtest: Clear · one press (a fault frame)
+ok 203 - Clear · one press (a fault frame)
+  ---
+  duration_ms: 3.750281
+  type: 'test'
+  ...
+# Subtest: Motor on · one press (the supply off)
+ok 204 - Motor on · one press (the supply off)
+  ---
+  duration_ms: 3.730515
+  type: 'test'
+  ...
+# Subtest: Motor off · first press only: arms, sends nothing
+ok 205 - Motor off · first press only: arms, sends nothing
+  ---
+  duration_ms: 2.967999
+  type: 'test'
+  ...
+# Subtest: Motor off · second press within ARM_MS
+ok 206 - Motor off · second press within ARM_MS
+  ---
+  duration_ms: 5.433164
+  type: 'test'
+  ...
+# Subtest: × · one press (the machine was turned by hand: the rotation warning stands)
+ok 207 - × · one press (the machine was turned by hand: the rotation warning stands)
+  ---
+  duration_ms: 7.360656
+  type: 'test'
+  ...
+# Subtest: Restart · one press (a doubted position on a machine no camera sees)
+ok 208 - Restart · one press (a doubted position on a machine no camera sees)
+  ---
+  duration_ms: 10.627076
+  type: 'test'
+  ...
+# Subtest: Calibrate · one press (a doubt about the legs is the alarm, and Calibrate is the way out)
+ok 209 - Calibrate · one press (a doubt about the legs is the alarm, and Calibrate is the way out)
+  ---
+  duration_ms: 2.968389
+  type: 'test'
+  ...
+# Subtest: Script Run · Run with the picked script
+ok 210 - Script Run · Run with the picked script
+  ---
+  duration_ms: 6.406605
+  type: 'test'
+  ...
+# Subtest: Script Stop (stopScript) · Stop
+ok 211 - Script Stop (stopScript) · Stop
+  ---
+  duration_ms: 1.116681
+  type: 'test'
+  ...
+# Subtest: Script Run with loop · Run, then its recording is written and it finished: the re-run
+ok 212 - Script Run with loop · Run, then its recording is written and it finished: the re-run
+  ---
+  duration_ms: 2.557343
+  type: 'test'
+  ...
+# Subtest: Go (Move) · Go, speed 60 %
+ok 213 - Go (Move) · Go, speed 60 %
+  ---
+  duration_ms: 86.541716
+  type: 'test'
+  ...
+# Subtest: Target sliders (Stream) · a slider drag lands (the stream of the pose)
+ok 214 - Target sliders (Stream) · a slider drag lands (the stream of the pose)
+  ---
+  duration_ms: 49.721939
+  type: 'test'
+  ...
+# Subtest: Target band walls · a slider move in Stream or Move asks the walls
+ok 215 - Target band walls · a slider move in Stream or Move asks the walls
+  ---
+  duration_ms: 16.761619
+  type: 'test'
+  ...
+# Subtest: Target band walls (paused) · a slider move asks the walls while paused: nothing is sent; the ask waits for Resume
+ok 216 - Target band walls (paused) · a slider move asks the walls while paused: nothing is sent; the ask waits for Resume
+  ---
+  duration_ms: 23.850266
+  type: 'test'
+  ...
+# Subtest: mode switch (bar.modes) · switch to Stream
+ok 217 - mode switch (bar.modes) · switch to Stream
+  ---
+  duration_ms: 12.512659
+  type: 'test'
+  ...
+# Subtest: mode switch (bar.modes): Balance · switch to Balance: the trial seconds come from the mode row (hello valueDefaults, 20 s); the host refuses a Balance without them
+ok 218 - mode switch (bar.modes): Balance · switch to Balance: the trial seconds come from the mode row (hello valueDefaults, 20 s); the host refuses a Balance without them
+  ---
+  duration_ms: 26.584195
+  type: 'test'
+  ...
+# Subtest: Rate (bar.rate) · a rate of 2
+ok 219 - Rate (bar.rate) · a rate of 2
+  ---
+  duration_ms: 13.478157
+  type: 'test'
+  ...
+# Subtest: Pause (bar.pause) · press while running
+ok 220 - Pause (bar.pause) · press while running
+  ---
+  duration_ms: 19.845769
+  type: 'test'
+  ...
+# Subtest: Resume (badge) · press while paused
+ok 221 - Resume (badge) · press while paused
+  ---
+  duration_ms: 26.965428
+  type: 'test'
+  ...
+# Subtest: Stop (Calibrate) · Stop pressed while a calibration runs
+ok 222 - Stop (Calibrate) · Stop pressed while a calibration runs
+  ---
+  duration_ms: 4.848604
+  type: 'test'
+  ...
+# Subtest: ball kind select · pick ping-pong
+ok 223 - ball kind select · pick ping-pong
+  ---
+  duration_ms: 18.976845
+  type: 'test'
+  ...
+# Subtest: × (take the ball away) · press
+ok 224 - × (take the ball away) · press
+  ---
+  duration_ms: 7.105247
+  type: 'test'
+  ...
+# Subtest: Flick · press
+ok 225 - Flick · press
+  ---
+  duration_ms: 3.322515
+  type: 'test'
+  ...
+# Subtest: Push · press
+ok 226 - Push · press
+  ---
+  duration_ms: 7.708356
+  type: 'test'
+  ...
+# Subtest: Place · press
+ok 227 - Place · press
+  ---
+  duration_ms: 4.71839
+  type: 'test'
+  ...
+# Subtest: Throw · press (the aim as set)
+ok 228 - Throw · press (the aim as set)
+  ---
+  duration_ms: 9.699121
+  type: 'test'
+  ...
+# Subtest: by select (speed) · configure asks the aim (the hello preview), then the by select is set to speed: each preview after its debounce
+ok 229 - by select (speed) · configure asks the aim (the hello preview), then the by select is set to speed: each preview after its debounce
+  ---
+  duration_ms: 4.274916
+  type: 'test'
+  ...
+# Subtest: 🎲 Roll (verified envelope) · a verified drop rolled by the host
+ok 230 - 🎲 Roll (verified envelope) · a verified drop rolled by the host
+  ---
+  duration_ms: 8.465255
+  type: 'test'
+  ...
+# Subtest: lease renewal (default 1 s) · a frame each 999, 1000, 1999, 2000 ms: a claim at 0, 1000, 2000 (the boundary, both sides)
+ok 231 - lease renewal (default 1 s) · a frame each 999, 1000, 1999, 2000 ms: a claim at 0, 1000, 2000 (the boundary, both sides)
+  ---
+  duration_ms: 0.75703
+  type: 'test'
+  ...
+# Subtest: lease renewal (leaseRenewS 2) · hello leaseRenewS 2: a claim at 0, 2000, 4000 only
+ok 232 - lease renewal (leaseRenewS 2) · hello leaseRenewS 2: a claim at 0, 2000, 4000 only
+  ---
+  duration_ms: 0.735255
+  type: 'test'
+  ...
+# Subtest: script loop after a run off its path · its recording says it left its path: no re-run
+ok 233 - script loop after a run off its path · its recording says it left its path: no re-run
+  ---
+  duration_ms: 1.595898
+  type: 'test'
+  ...
+# Subtest: script loop after a stopped run · its recording says stopped: no re-run
+ok 234 - script loop after a stopped run · its recording says stopped: no re-run
+  ---
+  duration_ms: 0.973329
+  type: 'test'
+  ...
+# Subtest: throw by speed, arc high · by speed with value 9 on a high arc: speed is value × 1000 (9000), arc high
+ok 235 - throw by speed, arc high · by speed with value 9 on a high arc: speed is value × 1000 (9000), arc high
+  ---
+  duration_ms: 0.279366
+  type: 'test'
+  ...
+# Subtest: throw with spin · spin 1 rev/s at azimuth 0: the spin vector is (0, 2π, 0)
+ok 236 - throw with spin · spin 1 rev/s at azimuth 0: the spin vector is (0, 2π, 0)
+  ---
+  duration_ms: 0.178078
+  type: 'test'
+  ...
+# Subtest: Drag: a drag on the plate · press, drag past the threshold, release: start (kind drag, the press point), the level, end
+ok 237 - Drag: a drag on the plate · press, drag past the threshold, release: start (kind drag, the press point), the level, end
+  ---
+  duration_ms: 5.096398
+  type: 'test'
+  ...
+# Subtest: Drag: the hand resting · a drag held still for 600 ms: the level repeats on a beat (three of 200 ms) so the host's TTL never lapses
+ok 238 - Drag: the hand resting · a drag held still for 600 ms: the level repeats on a beat (three of 200 ms) so the host's TTL never lapses
+  ---
+  duration_ms: 0.477931
+  type: 'test'
+  ...
+# Subtest: stream throttle (SEND_MS 33) · moves at 1010, 1040, 1045, 1100 ms: the 1040 move waits its timer (33 ms from the first, not 40), the 1045 move queues behind it, the 1100 move is past the window and sends at once
+ok 239 - stream throttle (SEND_MS 33) · moves at 1010, 1040, 1045, 1100 ms: the 1040 move waits its timer (33 ms from the first, not 40), the 1045 move queues behind it, the 1100 move is past the window and sends at once
+  ---
+  duration_ms: 0.390847
+  type: 'test'
+  ...
+# Subtest: stream throttle: the last value is sent on release · a move inside the throttle window, then release: the queued level is sent before the end
+ok 240 - stream throttle: the last value is sent on release · a move inside the throttle window, then release: the queued level is sent before the end
+  ---
+  duration_ms: 0.219489
+  type: 'test'
+  ...
+# Subtest: rounding · a 45° drag · a 45° drag: the level's vector at 4 decimals (not 3)
+ok 241 - rounding · a 45° drag · a 45° drag: the level's vector at 4 decimals (not 3)
+  ---
+  duration_ms: 0.346193
+  type: 'test'
+  ...
+# Subtest: ball · Drag: a drag on the ball · a drag on the ball: start (target ball, no point), the level, end
+ok 242 - ball · Drag: a drag on the ball · a drag on the ball: start (target ball, no point), the level, end
+  ---
+  duration_ms: 0.271552
+  type: 'test'
+  ...
+# Subtest: Rotate: a sweep about the plate's centre · the pointer sweeps a quarter turn about the centre (the full torque): start (kind rotate), the level about +z, end
+ok 243 - Rotate: a sweep about the plate's centre · the pointer sweeps a quarter turn about the centre (the full torque): start (kind rotate), the level about +z, end
+  ---
+  duration_ms: 0.225682
+  type: 'test'
+  ...
+# Subtest: Rotate: a sweep the other way · a quarter turn backwards: the level about -z
+ok 244 - Rotate: a sweep the other way · a quarter turn backwards: the level about -z
+  ---
+  duration_ms: 0.161825
+  type: 'test'
+  ...
+# Subtest: Hit: a click on the plate · press and release at once (25 ms held): the impulse, down onto the plate
+ok 245 - Hit: a click on the plate · press and release at once (25 ms held): the impulse, down onto the plate
+  ---
+  duration_ms: 0.450852
+  type: 'test'
+  ...
+# Subtest: rounding · a click on a tilted plate · a click on a tilted plate: the normal's direction at 4 decimals (-0.1235, not -0.124)
+ok 246 - rounding · a click on a tilted plate · a click on a tilted plate: the normal's direction at 4 decimals (-0.1235, not -0.124)
+  ---
+  duration_ms: 0.165392
+  type: 'test'
+  ...
+# Subtest: ball · Hit: a click on the ball · a click on the ball: the impulse along the way away from the hand (+x), no point
+ok 247 - ball · Hit: a click on the ball · a click on the ball: the impulse along the way away from the hand (+x), no point
+  ---
+  duration_ms: 0.121282
+  type: 'test'
+  ...
+# Subtest: the Phase 1 checklist: no hand-written row is left (every message goes through verbMsg, proto/cmd.js)
+ok 248 - the Phase 1 checklist: no hand-written row is left (every message goes through verbMsg, proto/cmd.js)
+  ---
+  duration_ms: 2.51071
+  type: 'test'
+  ...
+# candidates 53 (excluded 19), rows with a hand-written site 0, distinct sites 42
+# Subtest: every row site is a code fragment on exactly one line of its file
+ok 249 - every row site is a code fragment on exactly one line of its file
+  ---
+  duration_ms: 162.188248
+  type: 'test'
+  ...
+# Subtest: every message-building line of web/control has a row, or an excluded entry with its reason
+ok 250 - every message-building line of web/control has a row, or an excluded entry with its reason
+  ---
+  duration_ms: 0.864567
+  type: 'test'
+  ...
+# Subtest: every excluded entry matches exactly one candidate, and says why in 40 characters or more, so a stale one fails
+ok 251 - every excluded entry matches exactly one candidate, and says why in 40 characters or more, so a stale one fails
+  ---
+  duration_ms: 0.270931
+  type: 'test'
+  ...
+# Subtest: a dead builder has no production caller (its name in web/control outside its definition)
+ok 252 - a dead builder has no production caller (its name in web/control outside its definition)
+  ---
+  duration_ms: 0.1182
+  type: 'test'
+  ...
+# Subtest: the checklist counts: candidates, rows, sites
+ok 253 - the checklist counts: candidates, rows, sites
+  ---
+  duration_ms: 0.691937
+  type: 'test'
+  ...
+# (node:683) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: a host restart: the old holder is forgotten at the line going away; no claim is sent before the new hello
+ok 254 - a host restart: the old holder is forgotten at the line going away; no claim is sent before the new hello
+  ---
+  duration_ms: 13.861764
+  type: 'test'
+  ...
+# Subtest: the power card: a host restart clears the state the old session showed until the new host's frame says it
+ok 255 - the power card: a host restart clears the state the old session showed until the new host's frame says it
+  ---
+  duration_ms: 10.883731
+  type: 'test'
+  ...
+# Subtest: the Script card: a refusal of the old session is forgotten at the restart
+ok 256 - the Script card: a refusal of the old session is forgotten at the restart
+  ---
+  duration_ms: 3.729255
+  type: 'test'
+  ...
+# Subtest: every command the confirm table names has a case here, and the table names only real outcomes
+ok 257 - every command the confirm table names has a case here, and the table names only real outcomes
+  ---
+  duration_ms: 1.834557
+  type: 'test'
+  ...
+# Subtest: asking → shown by the frame that shows it (frame) or by the host reply (reply); a frame that does not show it leaves it asking
+ok 258 - asking → shown by the frame that shows it (frame) or by the host reply (reply); a frame that does not show it leaves it asking
+  ---
+  duration_ms: 1.13215
+  type: 'test'
+  ...
+# Subtest: a command with no observable confirmation is not confirmed by any frame or reply: it ends by a refusal or the lapse
+ok 259 - a command with no observable confirmation is not confirmed by any frame or reply: it ends by a refusal or the lapse
+  ---
+  duration_ms: 0.264001
+  type: 'test'
+  ...
+# Subtest: asking → refused when the host refuses the command (refuse(type, action))
+ok 260 - asking → refused when the host refuses the command (refuse(type, action))
+  ---
+  duration_ms: 1.072539
+  type: 'test'
+  ...
+# Subtest: asking → timeout on the policy wait of its command (fake clock): the shown value reverts at the lapse
+ok 261 - asking → timeout on the policy wait of its command (fake clock): the shown value reverts at the lapse
+  ---
+  duration_ms: 0.599493
+  type: 'test'
+  ...
+# Subtest: a re-press of a command still asking is a no-op (begin → false), unless the command declares rearm
+ok 262 - a re-press of a command still asking is a no-op (begin → false), unless the command declares rearm
+  ---
+  duration_ms: 0.34722
+  type: 'test'
+  ...
+# Subtest: subscribers hear each change of a command (begin, shown, refused, timeout, drop)
+ok 263 - subscribers hear each change of a command (begin, shown, refused, timeout, drop)
+  ---
+  duration_ms: 0.316518
+  type: 'test'
+  ...
+# Subtest: cmd.run: one press sends once; a second press while it asks is not sent; a send that throws leaves nothing asking
+ok 264 - cmd.run: one press sends once; a second press while it asks is not sent; a send that throws leaves nothing asking
+  ---
+  duration_ms: 1.021176
+  type: 'test'
+  ...
+# Subtest: the host's refusal ends the wait where its words are shown (refusals.js → inflight.refuse)
+ok 265 - the host's refusal ends the wait where its words are shown (refusals.js → inflight.refuse)
+  ---
+  duration_ms: 3.527639
+  type: 'test'
+  ...
+# Subtest: the waits, pinned: 2 s for a command a frame shows (as the page always lapsed it); 120 s for a Go or a Run, which plan 5–27 s first
+ok 266 - the waits, pinned: 2 s for a command a frame shows (as the page always lapsed it); 120 s for a Go or a Run, which plan 5–27 s first
+  ---
+  duration_ms: 0.213526
+  type: 'test'
+  ...
+# Subtest: a burst of Stop presses (50 within 100 ms) sends once; a press at stopRepeat is sent again
+ok 267 - a burst of Stop presses (50 within 100 ms) sends once; a press at stopRepeat is sent again
+  ---
+  duration_ms: 0.220388
+  type: 'test'
+  ...
+# Subtest: stopRepeat is 250 ms: a Stop 300 ms after the sent one is sent; a Stop answered before the next press is sent at once
+ok 268 - stopRepeat is 250 ms: a Stop 300 ms after the sent one is sent; a Stop answered before the next press is sent at once
+  ---
+  duration_ms: 0.132286
+  type: 'test'
+  ...
+# Subtest: Stop and E-stop are independent: each repeat window is its own
+ok 269 - Stop and E-stop are independent: each repeat window is its own
+  ---
+  duration_ms: 0.099202
+  type: 'test'
+  ...
+# Subtest: a Stop is never blocked by another command asking (a Run, a move, a mode change)
+ok 270 - a Stop is never blocked by another command asking (a Run, a move, a mode change)
+  ---
+  duration_ms: 0.087728
+  type: 'test'
+  ...
+# Subtest: a refusal ends a Stop wait, so the next press sends at once (no collapse by a refused one)
+ok 271 - a refusal ends a Stop wait, so the next press sends at once (no collapse by a refused one)
+  ---
+  duration_ms: 0.094721
+  type: 'test'
+  ...
+# Subtest: calrun.job.stop has a page sender (the Machine window's Stop) and its confirm entry: a Stop, shown by a frame whose job is no longer running
+ok 272 - calrun.job.stop has a page sender (the Machine window's Stop) and its confirm entry: a Stop, shown by a frame whose job is no longer running
+  ---
+  duration_ms: 5.949484
+  type: 'test'
+  ...
+# Subtest: reconnect (clear) during an unanswered Stop keeps it as a timeout (its cue persists); another ask is dropped
+ok 273 - reconnect (clear) during an unanswered Stop keeps it as a timeout (its cue persists); another ask is dropped
+  ---
+  duration_ms: 0.237006
+  type: 'test'
+  ...
+# Subtest: a stopped or off frame cannot answer this E-stop, even after a timeout or reconnect
+ok 274 - a stopped or off frame cannot answer this E-stop, even after a timeout or reconnect
+  ---
+  duration_ms: 0.172917
+  type: 'test'
+  ...
+# Subtest: a Script Stop can still be shown by a late frame
+ok 275 - a Script Stop can still be shown by a late frame
+  ---
+  duration_ms: 0.151523
+  type: 'test'
+  ...
+# Subtest: a Stop whose certification the frame shows winding down waits up to the planning wait from its press, not the ask wait
+ok 276 - a Stop whose certification the frame shows winding down waits up to the planning wait from its press, not the ask wait
+  ---
+  duration_ms: 0.147387
+  type: 'test'
+  ...
+# Subtest: E-stop matches only its own board reply and ignores older success and refusal
+ok 277 - E-stop matches only its own board reply and ignores older success and refusal
+  ---
+  duration_ms: 0.123913
+  type: 'test'
+  ...
+# Subtest: a delayed board refusal is reported after the wait, and does not become a success on an off frame
+ok 278 - a delayed board refusal is reported after the wait, and does not become a success on an off frame
+  ---
+  duration_ms: 0.176527
+  type: 'test'
+  ...
+# Subtest: a late refusal for the previous Stop cannot replace the new Stop timeout
+ok 279 - a late refusal for the previous Stop cannot replace the new Stop timeout
+  ---
+  duration_ms: 0.097117
+  type: 'test'
+  ...
+# Subtest: a success cannot overwrite the same Stop already refused
+ok 280 - a success cannot overwrite the same Stop already refused
+  ---
+  duration_ms: 0.094867
+  type: 'test'
+  ...
+# Subtest: duplicate replies cannot change an already confirmed Stop
+ok 281 - duplicate replies cannot change an already confirmed Stop
+  ---
+  duration_ms: 0.080375
+  type: 'test'
+  ...
+# Subtest: the stopped states are the host's enable guard, all firmware states
+ok 282 - the stopped states are the host's enable guard, all firmware states
+  ---
+  duration_ms: 0.677042
+  type: 'test'
+  ...
+# Subtest: power.stop timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+ok 283 - power.stop timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+  ---
+  duration_ms: 0.237917
+  type: 'test'
+  ...
+# Subtest: power.stop refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+ok 284 - power.stop refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+  ---
+  duration_ms: 0.165256
+  type: 'test'
+  ...
+# Subtest: power.stop dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+ok 285 - power.stop dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+  ---
+  duration_ms: 0.124278
+  type: 'test'
+  ...
+# Subtest: stopScript timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+ok 286 - stopScript timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+  ---
+  duration_ms: 0.167897
+  type: 'test'
+  ...
+# Subtest: stopScript refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+ok 287 - stopScript refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+  ---
+  duration_ms: 0.195373
+  type: 'test'
+  ...
+# Subtest: stopScript dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+ok 288 - stopScript dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+  ---
+  duration_ms: 0.766915
+  type: 'test'
+  ...
+# Subtest: a refusal never clears a cue that already stands: a re-press refused after a lapse replaces the words, the cue stays
+ok 289 - a refusal never clears a cue that already stands: a re-press refused after a lapse replaces the words, the cue stays
+  ---
+  duration_ms: 0.15434
+  type: 'test'
+  ...
+# Subtest: a Stop refused with no reason still says it is refused (no empty words)
+ok 290 - a Stop refused with no reason still says it is refused (no empty words)
+  ---
+  duration_ms: 0.097982
+  type: 'test'
+  ...
+# Subtest: a stopScript frame without host says nothing about the script: the ask stays, no cue is cleared
+ok 291 - a stopScript frame without host says nothing about the script: the ask stays, no cue is cleared
+  ---
+  duration_ms: 0.160105
+  type: 'test'
+  ...
+# Subtest: endWord ignores a dropped Stop: nothing to say for it (the next outcome of the same control is the one said)
+ok 292 - endWord ignores a dropped Stop: nothing to say for it (the next outcome of the same control is the one said)
+  ---
+  duration_ms: 0.233405
+  type: 'test'
+  ...
+# Subtest: link down: a non-Stop ask ends now as dropped with the reason (its busy control says "not sent: link down", no wait for the lapse)
+ok 293 - link down: a non-Stop ask ends now as dropped with the reason (its busy control says "not sent: link down", no wait for the lapse)
+  ---
+  duration_ms: 0.197035
+  type: 'test'
+  ...
+# Subtest: link down: a Stop asking ends as a timeout and its cue is not cleared by a stopped frame
+ok 294 - link down: a Stop asking ends as a timeout and its cue is not cleared by a stopped frame
+  ---
+  duration_ms: 0.11249
+  type: 'test'
+  ...
+# Subtest: the loop goes on across a hello: a shown run stays shown when the new session ends the asking commands
+ok 295 - the loop goes on across a hello: a shown run stays shown when the new session ends the asking commands
+  ---
+  duration_ms: 13.252229
+  type: 'test'
+  ...
+# Subtest: a stale frame of a finished run of the same script confirms no new Run; the host starting this one does
+ok 296 - a stale frame of a finished run of the same script confirms no new Run; the host starting this one does
+  ---
+  duration_ms: 11.815127
+  type: 'test'
+  ...
+# Subtest: a mode certification is pending, not its answer: the wait is the planning one, and only host.mode confirms it
+ok 297 - a mode certification is pending, not its answer: the wait is the planning one, and only host.mode confirms it
+  ---
+  duration_ms: 0.618179
+  type: 'test'
+  ...
+# Subtest: a frame received before the press is not its answer, even when playout hands it on after the press
+ok 298 - a frame received before the press is not its answer, even when playout hands it on after the press
+  ---
+  duration_ms: 0.449128
+  type: 'test'
+  ...
+# Subtest: the arrival stamp is kept outside the frame: a recorded or copied frame carries no field of the page
+ok 299 - the arrival stamp is kept outside the frame: a recorded or copied frame carries no field of the page
+  ---
+  duration_ms: 0.75341
+  type: 'test'
+  ...
+# Subtest: link.js stamps each frame on arrival (before playout holds it), so the store can tell an older frame from a newer one
+ok 300 - link.js stamps each frame on arrival (before playout holds it), so the store can tell an older frame from a newer one
+  ---
+  duration_ms: 1.006751
+  type: 'test'
+  ...
+# Subtest: a Go the link refuses at once leaves no planning row: the refusal ends the wait and clears the row
+ok 301 - a Go the link refuses at once leaves no planning row: the refusal ends the wait and clears the row
+  ---
+  duration_ms: 2.978695
+  type: 'test'
+  ...
+# Subtest: the planned reply ends the Go wait (shown), and the row says it was planned in
+ok 302 - the planned reply ends the Go wait (shown), and the row says it was planned in
+  ---
+  duration_ms: 2.702123
+  type: 'test'
+  ...
+# Subtest: Pause: the press shows its asking state; the lapse with no frame repaints the host's state (through the store)
+ok 303 - Pause: the press shows its asking state; the lapse with no frame repaints the host's state (through the store)
+  ---
+  duration_ms: 2.345935
+  type: 'test'
+  ...
+# Subtest: a shown command is not overwritten: a refusal or the lapse after the answer changes nothing
+ok 304 - a shown command is not overwritten: a refusal or the lapse after the answer changes nothing
+  ---
+  duration_ms: 0.30008
+  type: 'test'
+  ...
+# Subtest: the repeat policy: E-stop and Stop repeat after stopRepeat while they ask, a burst is one press; a state change already asking is not sent twice
+ok 305 - the repeat policy: E-stop and Stop repeat after stopRepeat while they ask, a burst is one press; a state change already asking is not sent twice
+  ---
+  duration_ms: 0.383604
+  type: 'test'
+  ...
+# Subtest: the timescale is shown at the float the host reports for the asked value (0.1 × 3 is not 0.3 exactly)
+ok 306 - the timescale is shown at the float the host reports for the asked value (0.1 × 3 is not 0.3 exactly)
+  ---
+  duration_ms: 0.173938
+  type: 'test'
+  ...
+# Subtest: a compile that keeps telling its progress outlasts its wait; one the host goes silent on lapses a wait after its last word
+ok 307 - a compile that keeps telling its progress outlasts its wait; one the host goes silent on lapses a wait after its last word
+  ---
+  duration_ms: 1.421561
+  type: 'test'
+  ...
+# Subtest: the move speed is the kit slider: a 5 % grid from 5 to 100, its readout a percentage that follows the drag
+ok 308 - the move speed is the kit slider: a 5 % grid from 5 to 100, its readout a percentage that follows the drag
+  ---
+  duration_ms: 12.907977
+  type: 'test'
+  ...
+# Subtest: Rest and the six sliders are locked with the reason as their title; unlocked, their own titles come back
+ok 309 - Rest and the six sliders are locked with the reason as their title; unlocked, their own titles come back
+  ---
+  duration_ms: 9.91864
+  type: 'test'
+  ...
+# Subtest: Rest: toggling streaming while locked keeps the lock reason as the title; unlocked, the streaming-aware title shows
+ok 310 - Rest: toggling streaming while locked keeps the lock reason as the title; unlocked, the streaming-aware title shows
+  ---
+  duration_ms: 4.902887
+  type: 'test'
+  ...
+# Subtest: the chip: nobody, you, an agent live (its lead names it), a lapsed holder reads nobody
+ok 311 - the chip: nobody, you, an agent live (its lead names it), a lapsed holder reads nobody
+  ---
+  duration_ms: 1.794238
+  type: 'test'
+  ...
+# Subtest: a hold on the bench: an agent has the machine whoever leads, this page too, and two presses take it (\#1886)
+ok 312 - a hold on the bench: an agent has the machine whoever leads, this page too, and two presses take it (\#1886)
+  ---
+  duration_ms: 7.983721
+  type: 'test'
+  ...
+# Subtest: Take control: two presses within ARM_MS hand it over; one press claims a lapsed lease
+ok 313 - Take control: two presses within ARM_MS hand it over; one press claims a lapsed lease
+  ---
+  duration_ms: 2.360845
+  type: 'test'
+  ...
+# Subtest: the renewal: a claim each leaseRenewS while this page drives and is visible; none hidden, free, another's or down
+ok 314 - the renewal: a claim each leaseRenewS while this page drives and is visible; none hidden, free, another's or down
+  ---
+  duration_ms: 1.069084
+  type: 'test'
+  ...
+# Subtest: no arming: the chip has no Arm agents button, whatever a hello says (user 11-30: agents drive under the lease, the user is told aloud)
+ok 315 - no arming: the chip has no Arm agents button, whatever a hello says (user 11-30: agents drive under the lease, the user is told aloud)
+  ---
+  duration_ms: 1.141527
+  type: 'test'
+  ...
+# Subtest: the renewal is due each leaseRenewS and at most a quarter late: a claim just before its due time does not wait a whole interval
+ok 316 - the renewal is due each leaseRenewS and at most a quarter late: a claim just before its due time does not wait a whole interval
+  ---
+  duration_ms: 2.062133
+  type: 'test'
+  ...
+# refused mode: no
+# refused sim pause: Not connected
+# (node:718) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: silence while the session runs drops the line and dials anew; before the hello or paused, silence is expected
+ok 317 - silence while the session runs drops the line and dials anew; before the hello or paused, silence is expected
+  ---
+  duration_ms: 2.739083
+  type: 'test'
+  ...
+# Subtest: a line that never was up says there is no host; one that was says it is reconnecting, on every failed redial
+ok 318 - a line that never was up says there is no host; one that was says it is reconnecting, on every failed redial
+  ---
+  duration_ms: 0.392664
+  type: 'test'
+  ...
+# Subtest: a line lost hands on the frames it had sent before it reports it; a handler that throws costs one message
+ok 319 - a line lost hands on the frames it had sent before it reports it; a handler that throws costs one message
+  ---
+  duration_ms: 3.547348
+  type: 'test'
+  ...
+# Subtest: the host's messages reach their handlers (hidden tab: as they come); send is refused while down, JSON while up
+ok 320 - the host's messages reach their handlers (hidden tab: as they come); send is refused while down, JSON while up
+  ---
+  duration_ms: 1.513524
+  type: 'test'
+  ...
+# Subtest: a recording's end and its write reach their handlers, once each
+ok 321 - a recording's end and its write reach their handlers, once each
+  ---
+  duration_ms: 0.574702
+  type: 'test'
+  ...
+# (node:725) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: retarget drops the frames and messages the old line still held; the new line is shown as usual
+ok 322 - retarget drops the frames and messages the old line still held; the new line is shown as usual
+  ---
+  duration_ms: 5.664531
+  type: 'test'
+  ...
+# refused move: no
+# refused mode: Not connected
+# refused stream: Not connected
+# refused sim pause: Not connected
+# refused sim timescale: Not connected
+# refused sim disturb: Not connected
+# refused script: Not connected
+# refused sim pause: Not connected
+# refused mode: Not connected
+# refused sim pause: Not connected
+# (node:731) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: the public Stop waits for its matching board success on the real link dispatch
+ok 323 - the public Stop waits for its matching board success on the real link dispatch
+  ---
+  duration_ms: 3.235133
+  type: 'test'
+  ...
+# Subtest: each message of the host reaches its handler; a throw and a preview hand on the throw itself
+ok 324 - each message of the host reaches its handler; a throw and a preview hand on the throw itself
+  ---
+  duration_ms: 2.376708
+  type: 'test'
+  ...
+# Subtest: send goes out on a line that is up; down, it is refused to the page that sent it, not queued
+ok 325 - send goes out on a line that is up; down, it is refused to the page that sent it, not queued
+  ---
+  duration_ms: 0.952675
+  type: 'test'
+  ...
+# Subtest: a command refused while down routes to its own card (action and widget from its verb row)
+ok 326 - a command refused while down routes to its own card (action and widget from its verb row)
+  ---
+  duration_ms: 3.630948
+  type: 'test'
+  ...
+# Subtest: an offline press is refused once, on the card it came from; the link does not report it too
+ok 327 - an offline press is refused once, on the card it came from; the link does not report it too
+  ---
+  duration_ms: 0.725561
+  type: 'test'
+  ...
+# Subtest: an offline press with no card handler goes to the page sink once, and the link not at all
+ok 328 - an offline press with no card handler goes to the page sink once, and the link not at all
+  ---
+  duration_ms: 0.475964
+  type: 'test'
+  ...
+# Subtest: Go sends the target at once: whether the way is clear is the host's to say, and its refusal is on the line
+ok 329 - Go sends the target at once: whether the way is clear is the host's to say, and its refusal is on the line
+  ---
+  duration_ms: 10.058287
+  type: 'test'
+  ...
+# Subtest: not connected is said, not sent
+ok 330 - not connected is said, not sent
+  ---
+  duration_ms: 1.24746
+  type: 'test'
+  ...
+# Subtest: this page's Go: planned, moving N %, then Arrived (a move shorter than a frame is arrived too)
+ok 331 - this page's Go: planned, moving N %, then Arrived (a move shorter than a frame is arrived too)
+  ---
+  duration_ms: 1.744802
+  type: 'test'
+  ...
+# Subtest: another page's move is shown while it moves and leaves the line empty when it ends, never "Arrived"
+ok 332 - another page's move is shown while it moves and leaves the line empty when it ends, never "Arrived"
+  ---
+  duration_ms: 1.420174
+  type: 'test'
+  ...
+# Subtest: a move being certified and planned is shown by stage, and its end does not read as an arrival
+ok 333 - a move being certified and planned is shown by stage, and its end does not read as an arrival
+  ---
+  duration_ms: 1.764463
+  type: 'test'
+  ...
+# Subtest: a Go refused, a mode change: the line and the plan are cleared
+ok 334 - a Go refused, a mode change: the line and the plan are cleared
+  ---
+  duration_ms: 1.364363
+  type: 'test'
+  ...
+# Subtest: Go before the sliders' latest pose is decided waits for it and goes to it, not to the target before it
+ok 335 - Go before the sliders' latest pose is decided waits for it and goes to it, not to the target before it
+  ---
+  duration_ms: 1.020405
+  type: 'test'
+  ...
+# Subtest: Escape drops a Go waiting for the sliders' decision
+ok 336 - Escape drops a Go waiting for the sliders' decision
+  ---
+  duration_ms: 0.985577
+  type: 'test'
+  ...
+# Subtest: the speed slider carries its tooltip (retitle) from the start and through a drag; the readout follows the drag
+ok 337 - the speed slider carries its tooltip (retitle) from the start and through a drag; the readout follows the drag
+  ---
+  duration_ms: 6.297082
+  type: 'test'
+  ...
+# refused power enable: Not connected
+# Subtest: a Script card: a refusal of its Run is a live alert line until the next press
+ok 338 - a Script card: a refusal of its Run is a live alert line until the next press
+  ---
+  duration_ms: 8.879611
+  type: 'test'
+  ...
+# Subtest: a Move card: a refused Go is a live alert line; its progress row is a live status region
+ok 339 - a Move card: a refused Go is a live alert line; its progress row is a live status region
+  ---
+  duration_ms: 2.974154
+  type: 'test'
+  ...
+# Subtest: a Power card: a refused command (not sent, the link is down) is a live alert line
+ok 340 - a Power card: a refused command (not sent, the link is down) is a live alert line
+  ---
+  duration_ms: 3.03083
+  type: 'test'
+  ...
+# Subtest: a Power card: a command the link refuses (send answers false) is a live alert line, through the real send path
+ok 341 - a Power card: a command the link refuses (send answers false) is a live alert line, through the real send path
+  ---
+  duration_ms: 7.213781
+  type: 'test'
+  ...
+# Subtest: pause state: the host's, until a request of this page shows
+ok 342 - pause state: the host's, until a request of this page shows
+  ---
+  duration_ms: 3.722598
+  type: 'test'
+  ...
+# Subtest: pause view: the badge (with Resume) exactly while paused or resuming
+ok 343 - pause view: the badge (with Resume) exactly while paused or resuming
+  ---
+  duration_ms: 0.246622
+  type: 'test'
+  ...
+# Subtest: the Pause toggle: pressed is aria-pressed; a failed ask returns it to the host's state
+ok 344 - the Pause toggle: pressed is aria-pressed; a failed ask returns it to the host's state
+  ---
+  duration_ms: 7.96699
+  type: 'test'
+  ...
+# Subtest: the Pause toggle follows the host's frames: aria-pressed with no click
+ok 345 - the Pause toggle follows the host's frames: aria-pressed with no click
+  ---
+  duration_ms: 1.262125
+  type: 'test'
+  ...
+# Subtest: a hello whose reach lacks an axis keeps the last reach: no throw, and the ranges box stays finite
+ok 346 - a hello whose reach lacks an axis keeps the last reach: no throw, and the ranges box stays finite
+  ---
+  duration_ms: 22.041085
+  type: 'test'
+  ...
+# Subtest: a complete reach after a partial one moves the box
+ok 347 - a complete reach after a partial one moves the box
+  ---
+  duration_ms: 4.913649
+  type: 'test'
+  ...
+# Subtest: a first hello with a partial, null-entry or NaN-end reach constructs without throwing
+ok 348 - a first hello with a partial, null-entry or NaN-end reach constructs without throwing
+  ---
+  duration_ms: 14.921771
+  type: 'test'
+  ...
+# Subtest: a usable reach after an unusable first one moves the box
+ok 349 - a usable reach after an unusable first one moves the box
+  ---
+  duration_ms: 3.734881
+  type: 'test'
+  ...
+# Subtest: a changed home with a usable reach moves the box; the same home with a partial one keeps the last reach
+ok 350 - a changed home with a usable reach moves the box; the same home with a partial one keeps the last reach
+  ---
+  duration_ms: 9.970638
+  type: 'test'
+  ...
+# Subtest: a home that moves before any usable reach rebuilds the zero-width track: no throw, the box stays finite
+ok 351 - a home that moves before any usable reach rebuilds the zero-width track: no throw, the box stays finite
+  ---
+  duration_ms: 6.755163
+  type: 'test'
+  ...
+# Subtest: boot without a usable reach says so on the panel, and a usable reach clears it
+ok 352 - boot without a usable reach says so on the panel, and a usable reach clears it
+  ---
+  duration_ms: 3.957438
+  type: 'test'
+  ...
+# Subtest: motor off: one press of Motor on sends the verb and the card says the supply is off
+ok 353 - motor off: one press of Motor on sends the verb and the card says the supply is off
+  ---
+  duration_ms: 15.244129
+  type: 'test'
+  ...
+# Subtest: motor on: Motor off takes two presses; no switch told or no verb: no button
+ok 354 - motor on: Motor off takes two presses; no switch told or no verb: no button
+  ---
+  duration_ms: 5.789241
+  type: 'test'
+  ...
+# Subtest: gate property: the reason of a stop is always null (DV8), for every row and every fact
+ok 355 - gate property: the reason of a stop is always null (DV8), for every row and every fact
+  ---
+  duration_ms: 2.041929
+  type: 'test'
+  ...
+# Subtest: gate property: a non-stop row with no link waits for the link, first, whatever else holds
+ok 356 - gate property: a non-stop row with no link waits for the link, first, whatever else holds
+  ---
+  duration_ms: 1.153774
+  type: 'test'
+  ...
+# Subtest: gate property: with the link up, another page's lease (not free) is the reason before the pause
+ok 357 - gate property: with the link up, another page's lease (not free) is the reason before the pause
+  ---
+  duration_ms: 0.839258
+  type: 'test'
+  ...
+# Subtest: gate property: a row that is not pausedOk waits for the pause when the link is up and no lease holds it
+ok 358 - gate property: a row that is not pausedOk waits for the pause when the link is up and no lease holds it
+  ---
+  duration_ms: 0.665465
+  type: 'test'
+  ...
+# Subtest: gate property: a row with a reason is never run: every non-stop row answers null only when nothing above it holds
+ok 359 - gate property: a row with a reason is never run: every non-stop row answers null only when nothing above it holds
+  ---
+  duration_ms: 0.748376
+  type: 'test'
+  ...
+# Subtest: registry property: every owned key is owned once (the module would throw otherwise), and the owned set is not empty
+ok 360 - registry property: every owned key is owned once (the module would throw otherwise), and the owned set is not empty
+  ---
+  duration_ms: 0.164156
+  type: 'test'
+  ...
+# Subtest: registry property: an owned exact key routes to its owner (type, or type.action)
+ok 361 - registry property: an owned exact key routes to its owner (type, or type.action)
+  ---
+  duration_ms: 0.350598
+  type: 'test'
+  ...
+# Subtest: registry property: a widget under an owned prefix routes to the prefix's owner, whatever the type is
+ok 362 - registry property: a widget under an owned prefix routes to the prefix's owner, whatever the type is
+  ---
+  duration_ms: 0.192555
+  type: 'test'
+  ...
+# Subtest: registry property: a binding missing one required member (gate or refused) throws; one with all members defines
+ok 363 - registry property: a binding missing one required member (gate or refused) throws; one with all members defines
+  ---
+  duration_ms: 1.058153
+  type: 'test'
+  ...
+# Subtest: registry property: an extra member the contract does not have throws, for every window
+ok 364 - registry property: an extra member the contract does not have throws, for every window
+  ---
+  duration_ms: 0.344671
+  type: 'test'
+  ...
+# Subtest: inflight property: a frame received before the press confirms no frame-confirmed command, for every key that the frame would show
+ok 365 - inflight property: a frame received before the press confirms no frame-confirmed command, for every key that the frame would show
+  ---
+  duration_ms: 0.610735
+  type: 'test'
+  ...
+# Subtest: inflight property: a command with no frame confirmation (by: none) is never ended by any frame
+ok 366 - inflight property: a command with no frame confirmation (by: none) is never ended by any frame
+  ---
+  duration_ms: 0.345355
+  type: 'test'
+  ...
+# Subtest: the key helper names an action and a bare type the way the table does (keyOf)
+ok 367 - the key helper names an action and a bare type the way the table does (keyOf)
+  ---
+  duration_ms: 0.188561
+  type: 'test'
+  ...
+# refused ranges: not on this machine
+# Subtest: an unpaused ask in a slider mode on a live link sends the ranges of the pose and box
+ok 368 - an unpaused ask in a slider mode on a live link sends the ranges of the pose and box
+  ---
+  duration_ms: 3.606428
+  type: 'test'
+  ...
+# Subtest: a paused ask is not sent: it is marked, and Resume takes it once
+ok 369 - a paused ask is not sent: it is marked, and Resume takes it once
+  ---
+  duration_ms: 0.331753
+  type: 'test'
+  ...
+# Subtest: nothing is asked outside a slider mode, on a dead link, or without the ranges verb
+ok 370 - nothing is asked outside a slider mode, on a dead link, or without the ranges verb
+  ---
+  duration_ms: 0.281531
+  type: 'test'
+  ...
+# Subtest: a ranges ask refused by the host reaches the refusal handler
+ok 371 - a ranges ask refused by the host reaches the refusal handler
+  ---
+  duration_ms: 0.785206
+  type: 'test'
+  ...
+# Subtest: a push that comes in the boot window is applied once the panels exist: Balance unlocks with no reload
+ok 372 - a push that comes in the boot window is applied once the panels exist: Balance unlocks with no reload
+  ---
+  duration_ms: 1.481496
+  type: 'test'
+  ...
+# Subtest: with the panels up a push goes straight to them
+ok 373 - with the panels up a push goes straight to them
+  ---
+  duration_ms: 0.187003
+  type: 'test'
+  ...
+# Subtest: the newest of several boot-window pushes is the one applied; an older one never wins
+ok 374 - the newest of several boot-window pushes is the one applied; an older one never wins
+  ---
+  duration_ms: 0.931836
+  type: 'test'
+  ...
+# Subtest: a new session's hello drops the old session's kept push (a stale page never replays it)
+ok 375 - a new session's hello drops the old session's kept push (a stale page never replays it)
+  ---
+  duration_ms: 0.15472
+  type: 'test'
+  ...
+# Subtest: after a reconnect a hello with a lower rev replaces the stale document (adoptHello; newer keeps the stale one)
+ok 376 - after a reconnect a hello with a lower rev replaces the stale document (adoptHello; newer keeps the stale one)
+  ---
+  duration_ms: 0.4282
+  type: 'test'
+  ...
+# Subtest: wiring (start.js): onHello calls readiness.hello(), onReadiness pushes, readiness.built(ui) follows ui.hello(hello)
+ok 377 - wiring (start.js): onHello calls readiness.hello(), onReadiness pushes, readiness.built(ui) follows ui.hello(hello)
+  ---
+  duration_ms: 12.086909
+  type: 'test'
+  ...
+# Subtest: wiring (main.js): the modes hello adopts the document (adoptHello), as a running statement of its handler
+ok 378 - wiring (main.js): the modes hello adopts the document (adoptHello), as a running statement of its handler
+  ---
+  duration_ms: 36.650746
+  type: 'test'
+  ...
+# Subtest: accepted forms: a block-body onReadiness, a function-expression onHello and an optional call are wiring
+ok 379 - accepted forms: a block-body onReadiness, a function-expression onHello and an optional call are wiring
+  ---
+  duration_ms: 0.648508
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: commented out
+ok 380 - the pins reject a trap: commented out
+  ---
+  duration_ms: 0.74589
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: in an if (false)
+ok 381 - the pins reject a trap: in an if (false)
+  ---
+  duration_ms: 0.589641
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: in an unused function
+ok 382 - the pins reject a trap: in an unused function
+  ---
+  duration_ms: 0.295996
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: in a string
+ok 383 - the pins reject a trap: in a string
+  ---
+  duration_ms: 0.246419
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: in a template copy
+ok 384 - the pins reject a trap: in a template copy
+  ---
+  duration_ms: 0.376607
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: in an unused object
+ok 385 - the pins reject a trap: in an unused object
+  ---
+  duration_ms: 0.435671
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: lazy span to an unused function
+ok 386 - the pins reject a trap: lazy span to an unused function
+  ---
+  duration_ms: 0.421049
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: after a return in the same block
+ok 387 - the pins reject a trap: after a return in the same block
+  ---
+  duration_ms: 0.350691
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: after a literal if (true) throw
+ok 388 - the pins reject a trap: after a literal if (true) throw
+  ---
+  duration_ms: 0.366196
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: inside a swallowing try
+ok 389 - the pins reject a trap: inside a swallowing try
+  ---
+  duration_ms: 0.378028
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: a local readiness shadowing the wiring
+ok 390 - the pins reject a trap: a local readiness shadowing the wiring
+  ---
+  duration_ms: 0.292849
+  type: 'test'
+  ...
+# Subtest: a second makeLink (a dummy first, the real one unwired) is no wiring at all
+ok 391 - a second makeLink (a dummy first, the real one unwired) is no wiring at all
+  ---
+  duration_ms: 0.354221
+  type: 'test'
+  ...
+# Subtest: page.js: a local `store` shadowing the page state fails the pin
+ok 392 - page.js: a local `store` shadowing the page state fails the pin
+  ---
+  duration_ms: 0.260912
+  type: 'test'
+  ...
+# Subtest: hello with the power off locks Balance with the host's words (the page's own gate is open)
+ok 393 - hello with the power off locks Balance with the host's words (the page's own gate is open)
+  ---
+  duration_ms: 1.158417
+  type: 'test'
+  ...
+# Subtest: a pushed readiness after the power comes on unlocks Balance, with no reload
+ok 394 - a pushed readiness after the power comes on unlocks Balance, with no reload
+  ---
+  duration_ms: 1.26392
+  type: 'test'
+  ...
+# Subtest: an older document never replaces a newer one; an equal revision (a repeat) is taken
+ok 395 - an older document never replaces a newer one; an equal revision (a repeat) is taken
+  ---
+  duration_ms: 0.28667
+  type: 'test'
+  ...
+# Subtest: bindReason: the line says the first held reason among its keys, repaints on each gate change, and unbinds
+ok 396 - bindReason: the line says the first held reason among its keys, repaints on each gate change, and unbinds
+  ---
+  duration_ms: 2.898341
+  type: 'test'
+  ...
+# Subtest: a Move card: its one reason line says why Go waits; the status line keeps its results and is not the reason
+ok 397 - a Move card: its one reason line says why Go waits; the status line keeps its results and is not the reason
+  ---
+  duration_ms: 7.244294
+  type: 'test'
+  ...
+# Subtest: a Script card: Run waits for the gate, and the one reason line says why; no other line repeats it
+ok 398 - a Script card: Run waits for the gate, and the one reason line says why; no other line repeats it
+  ---
+  duration_ms: 6.792428
+  type: 'test'
+  ...
+# Subtest: a reason line is not a live region: it is read where the operator looks, the refusals are the announced lines
+ok 399 - a reason line is not a live region: it is read where the operator looks, the refusals are the announced lines
+  ---
+  duration_ms: 0.452778
+  type: 'test'
+  ...
+# Subtest: a window with four locked cards has one reason line in the DOM; the top-most lock says it
+ok 400 - a window with four locked cards has one reason line in the DOM; the top-most lock says it
+  ---
+  duration_ms: 2.848351
+  type: 'test'
+  ...
+# Subtest: unlock the top: the next lock (in card order) says it; unlock all: the line is empty
+ok 401 - unlock the top: the next lock (in card order) says it; unlock all: the line is empty
+  ---
+  duration_ms: 1.331378
+  type: 'test'
+  ...
+# Subtest: a lane that repeats its own reason does not move the line; a lower lane never overrides a higher one
+ok 402 - a lane that repeats its own reason does not move the line; a lower lane never overrides a higher one
+  ---
+  duration_ms: 0.49799
+  type: 'test'
+  ...
+# Subtest: the Target window: Go (rank 1) and Run (rank 2) lock together; the one line says the Go words, and neither card keeps a line
+ok 403 - the Target window: Go (rank 1) and Run (rank 2) lock together; the one line says the Go words, and neither card keeps a line
+  ---
+  duration_ms: 19.802197
+  type: 'test'
+  ...
+# Subtest: a lane holding only an absent reason adds no line; a real reason on a lower lane still shows
+ok 404 - a lane holding only an absent reason adds no line; a real reason on a lower lane still shows
+  ---
+  duration_ms: 0.729901
+  type: 'test'
+  ...
+# Subtest: reasonSlot: the line shows the top-most lane that is on show AND locked (mode x lock table)
+ok 405 - reasonSlot: the line shows the top-most lane that is on show AND locked (mode x lock table)
+  ---
+  duration_ms: 0.741057
+  type: 'test'
+  ...
+# Subtest: Auto lane: its words are cleared on select(), so a stale Auto reason does not come back with the mode
+ok 406 - Auto lane: its words are cleared on select(), so a stale Auto reason does not come back with the mode
+  ---
+  duration_ms: 8.349585
+  type: 'test'
+  ...
+# Subtest: reasonSlot: two lanes on show and locked: the higher (lower rank) says the line, whatever the order they were made in
+ok 407 - reasonSlot: two lanes on show and locked: the higher (lower rank) says the line, whatever the order they were made in
+  ---
+  duration_ms: 0.269198
+  type: 'test'
+  ...
+# Subtest: after down and up, nothing that needs the machine on is open until the new hello says its power
+ok 408 - after down and up, nothing that needs the machine on is open until the new hello says its power
+  ---
+  duration_ms: 300.132371
+  type: 'test'
+  ...
+# Subtest: Record sends rec.start (with the typed name), End sends rec.end; a frame says which of the two shows
+ok 409 - Record sends rec.start (with the typed name), End sends rec.end; a frame says which of the two shows
+  ---
+  duration_ms: 12.170914
+  type: 'test'
+  ...
+# Subtest: one line says what is recorded now, and the Auto switch is the host's: a press asks, the next frame shows it
+ok 410 - one line says what is recorded now, and the Auto switch is the host's: a press asks, the next frame shows it
+  ---
+  duration_ms: 2.669211
+  type: 'test'
+  ...
+# Subtest: Delete takes two presses; a redraw of the catalogue leaves no gate subscription behind; the playback is let go of a run that is gone
+ok 411 - Delete takes two presses; a redraw of the catalogue leaves no gate subscription behind; the playback is let go of a run that is gone
+  ---
+  duration_ms: 9.088198
+  type: 'test'
+  ...
+# Subtest: the list is the recordings, newest first, by title, time, length and how each ended; the automatic ones are folded at the end; no file name, no size
+ok 412 - the list is the recordings, newest first, by title, time, length and how each ended; the automatic ones are folded at the end; no file name, no size
+  ---
+  duration_ms: 2.35973
+  type: 'test'
+  ...
+# Subtest: the line going down or moving to another machine forgets the catalogue and an armed Delete
+ok 413 - the line going down or moving to another machine forgets the catalogue and an armed Delete
+  ---
+  duration_ms: 2.804163
+  type: 'test'
+  ...
+# Subtest: the words of an absent control are the page's: "Not available"; isAbsent names exactly them
+ok 414 - the words of an absent control are the page's: "Not available"; isAbsent names exactly them
+  ---
+  duration_ms: 0.772798
+  type: 'test'
+  ...
+# Subtest: real page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)
+ok 415 - real page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)
+  ---
+  duration_ms: 1.083348
+  type: 'test'
+  ...
+# Subtest: real page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)
+ok 416 - real page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)
+  ---
+  duration_ms: 0.372445
+  type: 'test'
+  ...
+# Subtest: real page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)
+ok 417 - real page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)
+  ---
+  duration_ms: 0.27044
+  type: 'test'
+  ...
+# Subtest: emu page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)
+ok 418 - emu page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)
+  ---
+  duration_ms: 0.284664
+  type: 'test'
+  ...
+# Subtest: emu page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)
+ok 419 - emu page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)
+  ---
+  duration_ms: 0.284972
+  type: 'test'
+  ...
+# Subtest: emu page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)
+ok 420 - emu page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)
+  ---
+  duration_ms: 0.29336
+  type: 'test'
+  ...
+# Subtest: a key and its object form are one control: the stop check follows the name, not the spelling
+ok 421 - a key and its object form are one control: the stop check follows the name, not the spelling
+  ---
+  duration_ms: 2.493812
+  type: 'test'
+  ...
+# Subtest: a stop with no row on the page is still never locked; a non-stop with no row is not here
+ok 422 - a stop with no row on the page is still never locked; a non-stop with no row is not here
+  ---
+  duration_ms: 0.338513
+  type: 'test'
+  ...
+# Subtest: the page shows the absent reason nowhere as a lock: the console line, the notice lines and the bound controls read isAbsent
+ok 423 - the page shows the absent reason nowhere as a lock: the console line, the notice lines and the bound controls read isAbsent
+  ---
+  duration_ms: 0.903477
+  type: 'test'
+  ...
+# Subtest: a reason line bound to an absent row shows nothing; a present reason shows
+ok 424 - a reason line bound to an absent row shows nothing; a present reason shows
+  ---
+  duration_ms: 11.862524
+  type: 'test'
+  ...
+# refused power enable: enable: the drives are not zeroed
+# refused power enable: enable: the drives are not zeroed
+# refused power enable: enable: the drives are not zeroed
+# refused power enable: enable: the drives are not zeroed
+# refused power enable: enable: the drives are not zeroed
+# refused power enable: enable: the drives are not zeroed
+# Subtest: each ask is stamped with its own positive sequence on the wire, and a message the page did not ask carries none
+ok 425 - each ask is stamped with its own positive sequence on the wire, and a message the page did not ask carries none
+  ---
+  duration_ms: 1.847435
+  type: 'test'
+  ...
+# Subtest: a late refusal of a lapsed ask does not end the ask asked again (the stale refusal of a new ask)
+ok 426 - a late refusal of a lapsed ask does not end the ask asked again (the stale refusal of a new ask)
+  ---
+  duration_ms: 1.121807
+  type: 'test'
+  ...
+# Subtest: after clear() (a new session), a stale refusal of the cleared ask ends nothing
+ok 427 - after clear() (a new session), a stale refusal of the cleared ask ends nothing
+  ---
+  duration_ms: 0.354495
+  type: 'test'
+  ...
+# Subtest: a refusal with no ask, or an ask the page never sent, ends nothing (the wait lapses)
+ok 428 - a refusal with no ask, or an ask the page never sent, ends nothing (the wait lapses)
+  ---
+  duration_ms: 0.316923
+  type: 'test'
+  ...
+# Subtest: the host fixture carries the ask it echoes (one for each refused command)
+ok 429 - the host fixture carries the ask it echoes (one for each refused command)
+  ---
+  duration_ms: 0.350647
+  type: 'test'
+  ...
+# Subtest: the host marks its Stops, and the page's isStop agrees row by row
+ok 430 - the host marks its Stops, and the page's isStop agrees row by row
+  ---
+  duration_ms: 1.033007
+  type: 'test'
+  ...
+# Subtest: the confirm table's Stops are the host's Stops (one set, derived from the host)
+ok 431 - the confirm table's Stops are the host's Stops (one set, derived from the host)
+  ---
+  duration_ms: 0.684303
+  type: 'test'
+  ...
+# Subtest: each page Stop is confirmed like power.stop: asked, re-armed on a repeat, its own timeout
+ok 432 - each page Stop is confirmed like power.stop: asked, re-armed on a repeat, its own timeout
+  ---
+  duration_ms: 0.207947
+  type: 'test'
+  ...
+# Subtest: no host Stop is ever locked: a paused or unlinked page still lets each through (DV8)
+ok 433 - no host Stop is ever locked: a paused or unlinked page still lets each through (DV8)
+  ---
+  duration_ms: 0.466166
+  type: 'test'
+  ...
+# Subtest: every calibration verb has a page sender or a summary that says none is sent
+ok 434 - every calibration verb has a page sender or a summary that says none is sent
+  ---
+  duration_ms: 9.260624
+  type: 'test'
+  ...
+# Subtest: the derivation finds the senders it should (a sanity check on the source reading)
+ok 435 - the derivation finds the senders it should (a sanity check on the source reading)
+  ---
+  duration_ms: 1.930283
+  type: 'test'
+  ...
+# Subtest: every registry window is bound on the page, in registry order, with gate, refused and a status slot
+ok 436 - every registry window is bound on the page, in registry order, with gate, refused and a status slot
+  ---
+  duration_ms: 1.809851
+  type: 'test'
+  ...
+# Subtest: the desk's windows are the ones the page puts on the desk: each has its desk window (the registry names no other)
+ok 437 - the desk's windows are the ones the page puts on the desk: each has its desk window (the registry names no other)
+  ---
+  duration_ms: 0.214564
+  type: 'test'
+  ...
+# Subtest: a binding that misses a member, or has an extra one, does not define (the page would start half-declared)
+ok 438 - a binding that misses a member, or has an extra one, does not define (the page would start half-declared)
+  ---
+  duration_ms: 0.637797
+  type: 'test'
+  ...
+# Subtest: conformance: every registry window binds with its own status sink, and a status set through the window reaches that sink (spy)
+ok 439 - conformance: every registry window binds with its own status sink, and a status set through the window reaches that sink (spy)
+  ---
+  duration_ms: 0.381596
+  type: 'test'
+  ...
+# Subtest: a window with no status sink does not define (no default slot: every window supplies its line)
+ok 440 - a window with no status sink does not define (no default slot: every window supplies its line)
+  ---
+  duration_ms: 0.405844
+  type: 'test'
+  ...
+# Subtest: the status slot: set(text, kind) keeps the words and the kind, clear() empties it, the sink hears each change
+ok 441 - the status slot: set(text, kind) keeps the words and the kind, clear() empties it, the sink hears each change
+  ---
+  duration_ms: 0.351978
+  type: 'test'
+  ...
+# Subtest: every command row the page sends has an owner, or is one no window sends (reads and the bench)
+ok 442 - every command row the page sends has an owner, or is one no window sends (reads and the bench)
+  ---
+  duration_ms: 0.452085
+  type: 'test'
+  ...
+# Subtest: every verb row's refusal reaches its owner: the exact owner, and the exact obj.method(args) the owner calls (spied on the page)
+ok 443 - every verb row's refusal reaches its owner: the exact owner, and the exact obj.method(args) the owner calls (spied on the page)
+  ---
+  duration_ms: 1.857559
+  type: 'test'
+  ...
+# Subtest: a refusal of a command no window owns is shown on the Machine window (the fallback), and the owner's wait ends in the store
+ok 444 - a refusal of a command no window owns is shown on the Machine window (the fallback), and the owner's wait ends in the store
+  ---
+  duration_ms: 0.260077
+  type: 'test'
+  ...
+# Subtest: the cancel: the target window's cancel drops a pending Go (the router's Escape)
+ok 445 - the cancel: the target window's cancel drops a pending Go (the router's Escape)
+  ---
+  duration_ms: 0.162725
+  type: 'test'
+  ...
+# Subtest: the desk's columns, bottom fill and narrow view are the plan (derived from the registry's columns)
+ok 446 - the desk's columns, bottom fill and narrow view are the plan (derived from the registry's columns)
+  ---
+  duration_ms: 0.141321
+  type: 'test'
+  ...
+# Subtest: the shrink list, the instrument strip, the squeeze and the safety windows are the layouts' ranks (the desk's order)
+ok 447 - the shrink list, the instrument strip, the squeeze and the safety windows are the layouts' ranks (the desk's order)
+  ---
+  duration_ms: 0.211882
+  type: 'test'
+  ...
+# Subtest: the mins: the desk's and the narrow view's, per window (a window with none takes its first size)
+ok 448 - the mins: the desk's and the narrow view's, per window (a window with none takes its first size)
+  ---
+  duration_ms: 0.14471
+  type: 'test'
+  ...
+# Subtest: the page's desk windows take a size from their layout (the fit may step one down: never a size they lack)
+ok 449 - the page's desk windows take a size from their layout (the fit may step one down: never a size they lack)
+  ---
+  duration_ms: 0.091473
+  type: 'test'
+  ...
+# Subtest: a change of the gate's facts calls every window's gate, in the registry order (each gate spied: W's entries are replaced by wrapped copies, then restored)
+ok 450 - a change of the gate's facts calls every window's gate, in the registry order (each gate spied: W's entries are replaced by wrapped copies, then restored)
+  ---
+  duration_ms: 4.735539
+  type: 'test'
+  ...
+# Subtest: the component menu is the registry's: library.js GROUPS and DEFAULT are derived, and equal the pinned menu
+ok 451 - the component menu is the registry's: library.js GROUPS and DEFAULT are derived, and equal the pinned menu
+  ---
+  duration_ms: 0.397127
+  type: 'test'
+  ...
+# Subtest: a new registry window appears in the menu, in its group at its rank (a fake window)
+ok 452 - a new registry window appears in the menu, in its group at its rank (a fake window)
+  ---
+  duration_ms: 0.176226
+  type: 'test'
+  ...
+# Subtest: a window in a group the menu does not have throws (it would be on no menu)
+ok 453 - a window in a group the menu does not have throws (it would be on no menu)
+  ---
+  duration_ms: 0.118673
+  type: 'test'
+  ...
+# Subtest: a window is bound once per page: a second bind of its id throws; handlers undefined throws a clear error
+ok 454 - a window is bound once per page: a second bind of its id throws; handlers undefined throws a clear error
+  ---
+  duration_ms: 0.254936
+  type: 'test'
+  ...
+# Subtest: the owner index is a pure builder: a key two windows own throws (exact, prefix, and exact against prefix)
+ok 455 - the owner index is a pure builder: a key two windows own throws (exact, prefix, and exact against prefix)
+  ---
+  duration_ms: 0.248143
+  type: 'test'
+  ...
+# Subtest: the registry's owns lists and layouts are frozen (a window cannot change what it owns)
+ok 456 - the registry's owns lists and layouts are frozen (a window cannot change what it owns)
+  ---
+  duration_ms: 0.123271
+  type: 'test'
+  ...
+# Subtest: the console's refusals: a rate (timescale) refusal is said on the bar and never fails the Pause; a Pause refusal does
+ok 457 - the console's refusals: a rate (timescale) refusal is said on the bar and never fails the Pause; a Pause refusal does
+  ---
+  duration_ms: 0.334482
+  type: 'test'
+  ...
+# Subtest: ownerIndex: an exact key next to another window's prefix of it (x and x.) throws, either way round; one window's pair is fine
+ok 458 - ownerIndex: an exact key next to another window's prefix of it (x and x.) throws, either way round; one window's pair is fine
+  ---
+  duration_ms: 0.272271
+  type: 'test'
+  ...
+# Subtest: the bound window is the contract: gate, refused, cancel, status (and owns); the registry keeps layout and library
+ok 459 - the bound window is the contract: gate, refused, cancel, status (and owns); the registry keeps layout and library
+  ---
+  duration_ms: 0.148188
+  type: 'test'
+  ...
+# Subtest: widget calrun is not matched by the prefix cal- (power owns the exact type calrun, not the widget prefix)
+ok 460 - widget calrun is not matched by the prefix cal- (power owns the exact type calrun, not the widget prefix)
+  ---
+  duration_ms: 0.075507
+  type: 'test'
+  ...
+# Subtest: ownerIndex: an exact key under another window's prefix (x.y under x.) throws, either way round, order-independent
+ok 461 - ownerIndex: an exact key under another window's prefix (x.y under x.) throws, either way round, order-independent
+  ---
+  duration_ms: 0.122055
+  type: 'test'
+  ...
+# Subtest: statusSlot requires a sink: a status with no sink is a no-op, so it is not made
+ok 462 - statusSlot requires a sink: a status with no sink is a no-op, so it is not made
+  ---
+  duration_ms: 0.077562
+  type: 'test'
+  ...
+# Subtest: a refusal reaches the Machine window's own line: its alert is called with the words (not a no-op)
+ok 463 - a refusal reaches the Machine window's own line: its alert is called with the words (not a no-op)
+  ---
+  duration_ms: 0.188406
+  type: 'test'
+  ...
+# hand: sim.disturb: size is NaN, not a finite number
+# hand: x: size is NaN, not a finite number
+# hand: invalid size
+# Subtest: a hand's message that its row refuses goes to refused, and nothing is sent (the handler does not throw)
+ok 464 - a hand's message that its row refuses goes to refused, and nothing is sent (the handler does not throw)
+  ---
+  duration_ms: 1.919718
+  type: 'test'
+  ...
+# Subtest: sendBuilt: a refusal is handed on and the message is not sent; a built message is sent once; a link that answers false is a refusal
+ok 465 - sendBuilt: a refusal is handed on and the message is not sent; a built message is sent once; a link that answers false is a refusal
+  ---
+  duration_ms: 0.868723
+  type: 'test'
+  ...
+# Subtest: a refused hand counts the failure and reports it to the card without sending
+ok 466 - a refused hand counts the failure and reports it to the card without sending
+  ---
+  duration_ms: 0.736231
+  type: 'test'
+  ...
+# Subtest: no disturb module sends a built message bare: a builder is always the argument of sendBuilt, and its refusal channel is wired
+ok 467 - no disturb module sends a built message bare: a builder is always the argument of sendBuilt, and its refusal channel is wired
+  ---
+  duration_ms: 0.744099
+  type: 'test'
+  ...
+# Subtest: a refusal says itself on the card status; a new hello clears it, so a restarted host shows no old error (\#241)
+ok 468 - a refusal says itself on the card status; a new hello clears it, so a restarted host shows no old error (\#241)
+  ---
+  duration_ms: 7.518147
+  type: 'test'
+  ...
+# Subtest: the dock offers exactly three actions, Drag, Rotate and Hit, and the More tool: nothing else to press
+ok 469 - the dock offers exactly three actions, Drag, Rotate and Hit, and the More tool: nothing else to press
+  ---
+  duration_ms: 14.299891
+  type: 'test'
+  ...
+# Subtest: the dock's labels are attributes, not JS expandos (aria-label is what readers and selectors see)
+ok 470 - the dock's labels are attributes, not JS expandos (aria-label is what readers and selectors see)
+  ---
+  duration_ms: 7.323758
+  type: 'test'
+  ...
+# Subtest: Move: the actions are off, More stays on, and the dock says why; its title is the reason and goes back when unlocked
+ok 471 - Move: the actions are off, More stays on, and the dock says why; its title is the reason and goes back when unlocked
+  ---
+  duration_ms: 5.61565
+  type: 'test'
+  ...
+# Subtest: paused: the actions are off and the note says Resume; More stays on; back to Disturb, all on again
+ok 472 - paused: the actions are off and the note says Resume; More stays on; back to Disturb, all on again
+  ---
+  duration_ms: 3.880354
+  type: 'test'
+  ...
+# Subtest: the lit action is the one the model holds: a press asks the model, and a refused press puts the model's back
+ok 473 - the lit action is the one the model holds: a press asks the model, and a refused press puts the model's back
+  ---
+  duration_ms: 8.847404
+  type: 'test'
+  ...
+# Subtest: the live number is the badge of the lit action: the impulse while a hit charges, nothing otherwise
+ok 474 - the live number is the badge of the lit action: the impulse while a hit charges, nothing otherwise
+  ---
+  duration_ms: 3.282145
+  type: 'test'
+  ...
+# Subtest: the CSS blocks no dock or tools row in Move: the kit locks the controls, the title shows the reason
+ok 475 - the CSS blocks no dock or tools row in Move: the kit locks the controls, the title shows the reason
+  ---
+  duration_ms: 0.450371
+  type: 'test'
+  ...
+# Subtest: the card has one size and no head control; the open state sets the width
+ok 476 - the card has one size and no head control; the open state sets the width
+  ---
+  duration_ms: 3.0971
+  type: 'test'
+  ...
+# Subtest: the dock's width: the card's when open, the content's (max-content) when closed
+ok 477 - the dock's width: the card's when open, the content's (max-content) when closed
+  ---
+  duration_ms: 0.257252
+  type: 'test'
+  ...
+# Subtest: the result line reads in plain words: at rest after, not at rest, peak kept
+ok 478 - the result line reads in plain words: at rest after, not at rest, peak kept
+  ---
+  duration_ms: 0.262147
+  type: 'test'
+  ...
+# Subtest: a drag’s magnitude: its length over the plate’s radius on the screen, held to the cap
+ok 479 - a drag’s magnitude: its length over the plate’s radius on the screen, held to the cap
+  ---
+  duration_ms: 0.944088
+  type: 'test'
+  ...
+# Subtest: a hit: the impulse is linear in the charge, to the cap at CHARGE_S, never zero
+ok 480 - a hit: the impulse is linear in the charge, to the cap at CHARGE_S, never zero
+  ---
+  duration_ms: 0.808144
+  type: 'test'
+  ...
+# Subtest: the stream and its end are the host verb, rounded for the wire
+ok 481 - the stream and its end are the host verb, rounded for the wire
+  ---
+  duration_ms: 0.610245
+  type: 'test'
+  ...
+# Subtest: each action is a host command: a drag or a rotate starts a stream, a hit is one impulse
+ok 482 - each action is a host command: a drag or a rotate starts a stream, a hit is one impulse
+  ---
+  duration_ms: 0.598153
+  type: 'test'
+  ...
+# Subtest: a drag: its direction is the hand’s, its level the magnitude times the cap, saturated at the cap
+ok 483 - a drag: its direction is the hand’s, its level the magnitude times the cap, saturated at the cap
+  ---
+  duration_ms: 0.467015
+  type: 'test'
+  ...
+# Subtest: a rotate: the angle swept about the centre, signed, a quarter turn the full cap
+ok 484 - a rotate: the angle swept about the centre, signed, a quarter turn the full cap
+  ---
+  duration_ms: 0.281828
+  type: 'test'
+  ...
+# Subtest: dispose takes the hands out of the router: no owner is left, and a press no longer reaches the gesture
+ok 485 - dispose takes the hands out of the router: no owner is left, and a press no longer reaches the gesture
+  ---
+  duration_ms: 1.136638
+  type: 'test'
+  ...
+# Subtest: dispose takes the Escape step out too: Escape no longer sends the tool back to Move (the step is the gesture’s only while attached)
+ok 486 - dispose takes the Escape step out too: Escape no longer sends the tool back to Move (the step is the gesture’s only while attached)
+  ---
+  duration_ms: 0.850054
+  type: 'test'
+  ...
+# (node:897) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: a hit (no drag): one impulse, down onto the plate, its size the charge’s impulse at the release; nothing streams
+ok 487 - a hit (no drag): one impulse, down onto the plate, its size the charge’s impulse at the release; nothing streams
+  ---
+  duration_ms: 2.77469
+  type: 'test'
+  ...
+# Subtest: a hit on the ball: the impulse along the way the picker says (away from the hand), no plate point
+ok 488 - a hit on the ball: the impulse along the way the picker says (away from the hand), no plate point
+  ---
+  duration_ms: 0.549479
+  type: 'test'
+  ...
+# Subtest: a hit sent where the cap is 0 % sends nothing
+ok 489 - a hit sent where the cap is 0 % sends nothing
+  ---
+  duration_ms: 0.227152
+  type: 'test'
+  ...
+# Subtest: a drag past the threshold: the stream starts at the press point, streams its level, its end is sent on release
+ok 490 - a drag past the threshold: the stream starts at the press point, streams its level, its end is sent on release
+  ---
+  duration_ms: 1.001916
+  type: 'test'
+  ...
+# Subtest: a drag on the ball starts a ball stream with no point
+ok 491 - a drag on the ball starts a ball stream with no point
+  ---
+  duration_ms: 0.60087
+  type: 'test'
+  ...
+# Subtest: a rotate: the stream starts with no point, its level is the torque about +z of the sweep, its end on release
+ok 492 - a rotate: the stream starts with no point, its level is the torque about +z of the sweep, its end on release
+  ---
+  duration_ms: 0.62216
+  type: 'test'
+  ...
+# Subtest: a drag held still repeats its level on a beat; the release sends the end and the beat stops
+ok 493 - a drag held still repeats its level on a beat; the release sends the end and the beat stops
+  ---
+  duration_ms: 0.969439
+  type: 'test'
+  ...
+# Subtest: a cancel in the middle of a drag ends the stream (its end is sent) and sends nothing else
+ok 494 - a cancel in the middle of a drag ends the stream (its end is sent) and sends nothing else
+  ---
+  duration_ms: 0.388891
+  type: 'test'
+  ...
+# hand: sim.disturb: point is NaN, not a finite number
+# hand: sim.stream: vec is NaN, not a finite number
+# hand: sim.disturb: point is NaN, not a finite number
+# hand: sim.stream: vec is NaN, not a finite number
+# hand: the release is refused
+# hand: sim.disturb: point is NaN, not a finite number
+# (node:904) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: a start the row refuses (a NaN point) is the card’s refusal: no throw out of the move, one refusal, nothing sent after it
+ok 495 - a start the row refuses (a NaN point) is the card’s refusal: no throw out of the move, one refusal, nothing sent after it
+  ---
+  duration_ms: 4.547965
+  type: 'test'
+  ...
+# Subtest: a stream the row refuses (a NaN level) stops the press: advancing 1000 ms sends and refuses nothing more
+ok 496 - a stream the row refuses (a NaN level) stops the press: advancing 1000 ms sends and refuses nothing more
+  ---
+  duration_ms: 1.41758
+  type: 'test'
+  ...
+# Subtest: a refused start ends the press even where the card does not cancel it: no stream follows the refusal
+ok 497 - a refused start ends the press even where the card does not cancel it: no stream follows the refusal
+  ---
+  duration_ms: 0.648913
+  type: 'test'
+  ...
+# Subtest: a drag stream the row refuses inside the move ends the press there: no live line, drag phase or send follows the refusal
+ok 498 - a drag stream the row refuses inside the move ends the press there: no live line, drag phase or send follows the refusal
+  ---
+  duration_ms: 1.174967
+  type: 'test'
+  ...
+# Subtest: a release whose stream end the row refuses keeps the refusal on the line
+ok 499 - a release whose stream end the row refuses keeps the refusal on the line
+  ---
+  duration_ms: 1.158582
+  type: 'test'
+  ...
+# Subtest: a hit the row refuses (a NaN point) keeps the refusal on the line and sends nothing
+ok 500 - a hit the row refuses (a NaN point) keeps the refusal on the line and sends nothing
+  ---
+  duration_ms: 0.701548
+  type: 'test'
+  ...
+# Subtest: a stream the link refuses mid-drag ends the press: no live line or drag phase follows
+ok 501 - a stream the link refuses mid-drag ends the press: no live line or drag phase follows
+  ---
+  duration_ms: 0.645751
+  type: 'test'
+  ...
+# Subtest: a start the link refuses ends the press: no stream or beat follows
+ok 502 - a start the link refuses ends the press: no stream or beat follows
+  ---
+  duration_ms: 0.235636
+  type: 'test'
+  ...
+# Subtest: a stream end the link refuses is the refusal on the line
+ok 503 - a stream end the link refuses is the refusal on the line
+  ---
+  duration_ms: 0.73724
+  type: 'test'
+  ...
+# Subtest: a rotate carries no point: a NaN press point does not refuse it
+ok 504 - a rotate carries no point: a NaN press point does not refuse it
+  ---
+  duration_ms: 0.513751
+  type: 'test'
+  ...
+# Subtest: 30 scripted presses send and show what the golden records
+ok 505 - 30 scripted presses send and show what the golden records
+  ---
+  duration_ms: 5.788506
+  type: 'test'
+  ...
+# Subtest: the first vector goes at once; a vector pushed inside the send gap waits for its time, and the newest one is the one sent
+ok 506 - the first vector goes at once; a vector pushed inside the send gap waits for its time, and the newest one is the one sent
+  ---
+  duration_ms: 75.59747
+  type: 'test'
+  ...
+# Subtest: stop() ends the queued vector: nothing waiting is sent after it
+ok 507 - stop() ends the queued vector: nothing waiting is sent after it
+  ---
+  duration_ms: 73.52393
+  type: 'test'
+  ...
+# Subtest: stop() ends the beat: a beat set before stop never fires after it
+ok 508 - stop() ends the beat: a beat set before stop never fires after it
+  ---
+  duration_ms: 261.456728
+  type: 'test'
+  ...
+# Subtest: the actions are exactly Drag, Rotate and Hit
+ok 509 - the actions are exactly Drag, Rotate and Hit
+  ---
+  duration_ms: 1.328605
+  type: 'test'
+  ...
+# Subtest: a hit is an impulse, linear in its hold (a light tap is still felt), down onto the plate
+ok 510 - a hit is an impulse, linear in its hold (a light tap is still felt), down onto the plate
+  ---
+  duration_ms: 0.964106
+  type: 'test'
+  ...
+# Subtest: a drag starts a stream at the press point and ends with the end message; the level saturates at the cap
+ok 511 - a drag starts a stream at the press point and ends with the end message; the level saturates at the cap
+  ---
+  duration_ms: 0.487599
+  type: 'test'
+  ...
+# Subtest: a rotate starts a stream with no point; its torque is the sweep over a quarter turn, signed
+ok 512 - a rotate starts a stream with no point; its torque is the sweep over a quarter turn, signed
+  ---
+  duration_ms: 0.274973
+  type: 'test'
+  ...
+# Subtest: Escape: a press in progress is pointer.js’s; else the tool goes back to Move
+ok 513 - Escape: a press in progress is pointer.js’s; else the tool goes back to Move
+  ---
+  duration_ms: 0.39468
+  type: 'test'
+  ...
+# Subtest: Move and a pause take the hands away
+ok 514 - Move and a pause take the hands away
+  ---
+  duration_ms: 0.248521
+  type: 'test'
+  ...
+# Subtest: what was on the form is on it again after a load of the page
+ok 515 - what was on the form is on it again after a load of the page
+  ---
+  duration_ms: 15.42663
+  type: 'test'
+  ...
+# Subtest: a kept form this build cannot take: its defaults; a kept motion it does not have: the first one
+ok 516 - a kept form this build cannot take: its defaults; a kept motion it does not have: the first one
+  ---
+  duration_ms: 3.800403
+  type: 'test'
+  ...
+# routines compiled: sweep: components: want at least 1 row
+# routines interrupted: a Stop passed it again
+# Subtest: an edit waits for the hands to rest, then asks once with a sequence
+ok 517 - an edit waits for the hands to rest, then asks once with a sequence
+  ---
+  duration_ms: 2.731868
+  type: 'test'
+  ...
+# Subtest: the newest ask's answer is shown with the parameters it was sent with, not the form's now
+ok 518 - the newest ask's answer is shown with the parameters it was sent with, not the form's now
+  ---
+  duration_ms: 0.641568
+  type: 'test'
+  ...
+# Subtest: a superseded ask is no answer; a progress word of an older ask is dropped; a newer one is shown
+ok 519 - a superseded ask is no answer; a progress word of an older ask is dropped; a newer one is shown
+  ---
+  duration_ms: 0.261156
+  type: 'test'
+  ...
+# Subtest: a refused compile is a failed form in the page's words, never the host's, and nothing to save
+ok 520 - a refused compile is a failed form in the page's words, never the host's, and nothing to save
+  ---
+  duration_ms: 0.900787
+  type: 'test'
+  ...
+# Subtest: an interrupted compile is asked again once; the second interruption is shown
+ok 521 - an interrupted compile is asked again once; the second interruption is shown
+  ---
+  duration_ms: 0.512849
+  type: 'test'
+  ...
+# Subtest: a reply of save or delete ends its ask whatever the form says
+ok 522 - a reply of save or delete ends its ask whatever the form says
+  ---
+  duration_ms: 0.276525
+  type: 'test'
+  ...
+# Subtest: a new session forgets what was asked: a late answer shows nothing
+ok 523 - a new session forgets what was asked: a late answer shows nothing
+  ---
+  duration_ms: 0.279994
+  type: 'test'
+  ...
+# Subtest: the hubs to read: this page's own first, the others that are up in their plain view; a page no hub lists is its own hub's only
+ok 524 - the hubs to read: this page's own first, the others that are up in their plain view; a page no hub lists is its own hub's only
+  ---
+  duration_ms: 1.365744
+  type: 'test'
+  ...
+# Subtest: each hub is read at its own origin and carries its kind; one that does not answer says so and the others are still read
+ok 525 - each hub is read at its own origin and carries its kind; one that does not answer says so and the others are still read
+  ---
+  duration_ms: 0.520135
+  type: 'test'
+  ...
+# Subtest: when /api/hubs does not answer, this hub is still read and the failure is an error row of its own
+ok 526 - when /api/hubs does not answer, this hub is still read and the failure is an error row of its own
+  ---
+  duration_ms: 0.195648
+  type: 'test'
+  ...
+# Subtest: a run's pose series is at most 600 points, keeps the last sample and the run's length
+ok 527 - a run's pose series is at most 600 points, keeps the last sample and the run's length
+  ---
+  duration_ms: 1.453063
+  type: 'test'
+  ...
+# Subtest: runs of both machines are listed newest first, each labelled emu or real
+ok 528 - runs of both machines are listed newest first, each labelled emu or real
+  ---
+  duration_ms: 11.132909
+  type: 'test'
+  ...
+# Subtest: Delete of this hub's run is two presses then the runs.delete verb (no lease, no power); the other hub's run has a link to that hub's page instead
+ok 529 - Delete of this hub's run is two presses then the runs.delete verb (no lease, no power); the other hub's run has a link to that hub's page instead
+  ---
+  duration_ms: 4.269733
+  type: 'test'
+  ...
+# Subtest: forget (the line down) clears the list and the open detail, like the Recorder
+ok 530 - forget (the line down) clears the list and the open detail, like the Recorder
+  ---
+  duration_ms: 9.045353
+  type: 'test'
+  ...
+# Subtest: inspecting a run says what it is and reads its document from the hub that recorded it
+ok 531 - inspecting a run says what it is and reads its document from the hub that recorded it
+  ---
+  duration_ms: 3.135637
+  type: 'test'
+  ...
+1..531
+# tests 531
+# suites 0
+# pass 531
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6516.152817
