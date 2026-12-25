@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rust | the daemon answers the freeze and does not freeze | rc 101 | 2 red
+    test a_hold_does_not_thaw_a_frozen_trim ... FAILED
+    test freeze_trim_freezes_the_trim_and_answers_true ... FAILED
+    error: test failed, to rerun pass `-p sp2-core --test freeze_trim`
+ALL AS WANTED []
