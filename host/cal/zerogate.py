@@ -147,13 +147,13 @@ def hold_refusal(m) -> str | None:
 def drive_gate(live, installing: bool = False, action: str = "move", rate_deg_s: float | None = None) -> str | None:
     """Check calibration trust and machine holds before planning and again before installing motion.
 
-    Nor does a motion start on zeros the daemon has not confirmed (host/served/rtrun.py `cal_late`).
+    Nor does a motion start on zeros the daemon has not confirmed (host/served/orders.py `cal_late`).
     Recovery Home is authorized by live camera evidence at the runner. Ordinary motion uses the rest consistency check.
     The install check runs under the runner lock and reads only in-memory state.
     """
     m = live.session.machine
     refuse = gate(live, action, installing=installing, rate_deg_s=rate_deg_s)
-    if reason := hold_refusal(m) or stalled(live) or live.session.runner.cal_late or refuse:
+    if reason := hold_refusal(m) or stalled(live) or live.session.runner.orders.cal_late or refuse:
         return reason
     if trust_of(m) is ZeroTrust.WHOLE_TURNS:
         return None
