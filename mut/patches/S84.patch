@@ -1,0 +1,11 @@
+--- a/host/served/recalibrate.py
++++ b/host/served/recalibrate.py
+@@ -324,7 +324,7 @@
+         while True:
+             self._check()
+             try:
+-                powerverb.energize_locked(self.live, action, None, self.live.work)
++                powerverb.energize_locked(self.live, action, None, Work(self.live.stops))
+                 return
+             except Refused as e:
+                 if e.code not in ("moving", CAL_LATE) or time.monotonic() > end:

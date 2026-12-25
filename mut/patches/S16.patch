@@ -1,0 +1,11 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -215,7 +215,7 @@
+         host; the daemon thaws it on the next motion). The section is an in-memory flag: no I/O under `lock`."""
+         with self.lock:
+             self.check(epoch)
+-            if self._trim.frozen():
++            if False:
+                 raise ValueError(
+                     "calrun.vision.follow: a Stop, or zeros that fit no pose, froze the trim: a new drive must start before Follow can turn on"
+                 )

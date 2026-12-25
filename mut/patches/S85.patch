@@ -1,0 +1,11 @@
+--- a/host/served/recalibrate.py
++++ b/host/served/recalibrate.py
+@@ -136,7 +136,7 @@
+ 
+     def _run(self) -> None:
+         try:
+-            with self.live.under(self._work):
++            with self.live.under(None):
+                 self._recover()
+             code, why = "done", CODES["done"]
+         except _End as e:

@@ -1,0 +1,9 @@
+--- a/host/calrun/rezero.py
++++ b/host/calrun/rezero.py
+@@ -732,5 +732,5 @@
+     if (
+         doc is not None
+     ):  # (a revert that landed: the file holds `base`'s legs at a new rev — adopt the rev, never turns from a failed write)
+-        session.calib = replace(base, rev=doc["rev"])
++        session.calib = replace(base)
+         m.zeros_unverified = zerocheck.flags(doc.get("zeros"))

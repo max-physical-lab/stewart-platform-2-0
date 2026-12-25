@@ -1,0 +1,11 @@
+--- a/host/calrun/calhandlers.py
++++ b/host/calrun/calhandlers.py
+@@ -99,7 +99,7 @@
+     state = live.session.machine.status().state
+     if state not in ("off", "stopped"):
+         raise ValueError(f"calrun.vision.check: the machine is {state}: check zeros off or stopped")
+-    vc.check_zeros(live.admitted_epoch())  # (a later Stop voids its write)
++    vc.check_zeros(live.stops.epoch)
+     calreads.answer(live, page, msg, vc.snapshot())
+ 
+ 

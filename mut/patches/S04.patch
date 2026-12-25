@@ -1,0 +1,11 @@
+--- a/host/served/reallive.py
++++ b/host/served/reallive.py
+@@ -399,7 +399,7 @@
+ 
+     def admitted_epoch(self) -> int:
+         """The Stop count this thread's work was admitted at: a Stop since voids what it writes."""
+-        return self.work.epoch
++        return self.stops.epoch
+ 
+     def stop_completed(self, page, msg) -> None:
+         """An id-bearing public power Stop is answered only after its own board outcome is known."""

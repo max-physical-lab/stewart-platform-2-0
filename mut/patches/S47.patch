@@ -1,0 +1,11 @@
+--- a/host/served/realscripts.py
++++ b/host/served/realscripts.py
+@@ -126,7 +126,7 @@
+         routinerun.refuse(loaded)
+         way = way_home(s, p, since, watch)
+         run = ScriptRun(ROUTINE, way, s.runner.next, script=script)  # (its start is the install's: `drive` rebases it)
+-        live.drive(page, run, recording, since, work)
++        live.drive(page, run, recording, since, certify.Work(live.stops))
+     assert loaded.stamp is not None  # (`judged` gave it one)
+     check = loaded.stamp["check"]
+     s.log.add(

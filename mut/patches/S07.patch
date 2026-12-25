@@ -1,0 +1,11 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -167,7 +167,7 @@
+     def came_since(self, epoch: int | None) -> bool:
+         """Whether a Stop was admitted since the Stop count `epoch` (a brief read under the admission lock; None: nothing to compare)."""
+         with self.lock:
+-            return epoch is not None and epoch != self.epoch
++            return False
+ 
+     def check(self, epoch: int | None) -> None:
+         """A mode certified since the Stop count was `epoch` (taken before the certification): ValueError if a Stop came since, even one

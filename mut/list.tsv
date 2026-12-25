@@ -1,0 +1,110 @@
+S01	host/served/stopadmission.py	d98a0ff3ff54c622	a Stop does not advance the Stop count
+S02	host/served/stopadmission.py	a8934e995cca4fef	the Stop count advances when the Stop runs, not when it is admitted
+S03	host/served/stopadmission.py	5b722ff2cfddcbbb	a queued command's count is read when it is taken off the queue, not when it was admitted
+S07	host/served/stopadmission.py	12244e517ef58b38	came_since never sees a Stop
+S08	host/served/stopadmission.py	19e5d9fee67a1f4e	commit writes without the check
+S09	host/served/stopadmission.py	6fc37be07dfe6a92	commit checks before it waits for the runner's lock
+S10	host/served/stopadmission.py	a774875450b7233b	commit checks after the write
+S11	host/served/stopadmission.py	3d5785de0c72187a	the check before a durable write is gone
+S12	host/served/stopadmission.py	b54dcb022393127d	Follow turned on by a command older than the Stop
+S13	host/served/stopadmission.py	6c4580efb559c7fe	a drive is admitted while a Stop is still being applied
+S16	host/served/stopadmission.py	f6c0894f7a463e8b	Follow goes on while a Stop's freeze stands
+S17	host/served/stopadmission.py	55b08a29f6075606	a Stop whose Follow close raises does not advance the count
+S18	host/served/stopadmission.py	998cccea77759355	a Stop leaves Follow on
+S19	host/served/stopadmission.py	36f8a2b28a9938b0	a Stop does not freeze the trim
+S27	host/served/reallive.py	fd30c1feb5a22c71	the Stop is not said again after a power action that was on its way out
+S35	host/session/powerverb.py	de9f563701807689	Reboot is sent without the count's check
+S36	host/session/powerverb.py	6fd0ff39bc0def6d	Clear is sent without the count's check
+S37	host/session/powerverb.py	3f38fe962b787f59	a Stop whose hold is handed to a thread is over before that hold is applied
+S49	host/served/realscripts.py	719fff8a44c188eb	#135: stopScript reads what drives without the lock an install holds
+S54	host/served/realpark.py	6e1865bd6f57cd75	a park's release does not look at the count
+S60	host/calrun/calcurrent.py	e989388f68bf2087	#262: a voided current reaches the file before it is refused
+S61	host/calrun/calcurrent.py	93a3fafec822cb5e	a current is sent to the drives without the check
+S62	host/calrun/calcurrent.py	27ef8b55670185b6	a voided current stays in the file
+S63	host/calrun/calcurrent.py	a0d4161b350105b7	a trial current is sent without the check
+S64	host/calrun/calhandlers.py	d06a50391e40ed8f	#197: the current verb hands on no count
+S65	host/calrun/calwrites.py	58775d42f4c96cbe	#197: restore writes without the check
+S66	host/calrun/caltrim.py	9d613aa55c5fb42b	a trim does not look at the count
+S67	host/calrun/caltrim.py	52063aba089160d9	a trim does not look at the freeze
+S68	host/calrun/rezero.py	621f71870a1a8d8a	a re-zero starts though a Stop came
+S69	host/calrun/rezero.py	f55df74d4004368c	a re-zero opens its journal though a Stop came
+S70	host/calrun/rezero.py	2aaeb26f1adc637e	a re-zero relabels the drives though a Stop came
+S71	host/calrun/rezero.py	9630c7eaa392567d	a re-zero is published though a Stop came
+S72	host/calrun/rezero.py	0da61380f66e5458	a voided re-zero stays in the file and the drives
+S73	host/camera/visionzero.py	32d10c8f9265add9	#195: the camera job does not see a Stop between its stills
+S74	host/camera/visionzero.py	cf8488fd8eaa1a0b	the camera job's write carries no count
+S76	host/calrun/calhandlers.py	1af8da21b9166635	vision apply hands on no count
+S77	host/calrun/calhandlers.py	e42d35e2ea71c44b	vision check reads the count when it runs
+S78	host/calrun/zerocheck.py	0938586821b2760d	the zero check's write carries no count
+S79	host/camera/visioncal.py	749c25f45fe70857	the zero check writes under the last job's count
+S80	host/camera/visiontrim.py	499b41526d8cb128	Follow's batch takes the count at its last row, not its first
+S81	host/camera/visiontrim.py	3c500cd6241cfb83	an estimate made before Follow was closed is still applied
+S88	host/calrun/calhoming.py	f238fac971667bd7	the homing record is written though a Stop came
+S89	host/served/realrecord.py	a64c1b7d75c4dc13	a homing record begins though a Stop came
+S91	host/served/realturn.py	4af3ff8384825ea3	the hub's own camera job carries no count
+S92	host/cal/zerogate.py	68c7972bc07a45cf	the gate's own zero check carries no count
+S97	host/served/stopadmission.py	a34317708711a127	a Stop that joins a waiting one keeps its token: every drive is refused for good
+S98	host/served/stopadmission.py	68d3541ab2d90d1b	a Stop does not end the calibration jobs under way
+S99	host/served/stopadmission.py	a3e6f6c87d9e6596	the daemon's sender does not know that a Stop is being applied
+N2	host/contract/verbtable.py,host/served/realcmd.py	a5a871b3e250afdb	a new command that energizes writes to the machine itself
+N3	host/contract/verbtable.py,host/served/realcmd.py	c65a073321965270	a new command that writes the zeros goes past the one writer
+X01	host/served/realscripts.py	a2aa0e1351fda880	stopScript holds a script only, not a Go, a stream or a balance
+X02	host/served/realscripts.py	7da27bccb3d04d3f	stopScript does not hold what was installed while its start's Watch still stands
+X03	host/served/realscripts.py	82c7be4dbba42699	stopScript is refused though it cancelled a start
+X05	host/calrun/calwrites.py	595510dd5fdcefed	the re-zero runs, disk and all, under the runner's lock
+X08	host/served/stopadmission.py	00a52b018178177b	commit writes without the runner's lock
+X09	host/session/powerverb.py	748988e0692593fe	a power Stop leaves the host's mode driving
+X10	host/served/stopadmission.py	f5d1ddc6f85bf089	commit writes under the admission lock: a Stop is not admitted until the disk is done
+X11	host/served/stopadmission.py	9fbf2a2675911334	after the first Stop every later command is refused for good
+S04	host/served/reallive.py	f529acd4772154ed	a handler's writes read the count now, not the one its command was admitted under
+S05	host/safety/certify.py	f39104d410e627d6	a work's check never refuses
+S14	host/served/stopadmission.py	383359a5d6ae481f	a trim checks only the freeze, not the count
+S15	host/served/stopadmission.py	aa3fff246f227325	a trim goes through while a Stop's freeze stands
+S20	host/session/leasing.py	5083811c76756087	a command taken off the queue is run though a Stop came after its admission
+S21	host/session/leasing.py	a2d5b042ba27586e	#198: a command's count is that of when it is run
+S22	host/served/reallive.py	2d2d52e86bd965a6	the command's work is not handed to its handler
+S24	host/served/reallive.py	31154d5b3fc5d9e9	an install does not look at its work
+S25	host/safety/certify.py	cb85040bd7c451e3	a work ended by anything but a Stop goes on
+S26	host/served/realstart.py	443b5128509e2563	a start's last checks are made before the runner's lock, not under it
+S30	host/session/powerverb.py	ee04005065563892	Enable, Clear and Reboot do not look at their work
+S31	host/session/powerverb.py	2be40311eb7669c3	Enable checks its work before its slow reads
+S32	host/session/powerverb.py	888289eea7030db3	Enable checks its work before it waits for the runner's lock
+S33	host/session/powerverb.py	ac4d24dfc1603cea	a Stop that came during the Enable's write is not answered
+S34	host/session/powerverb.py	657ec5dcc3bb9fa8	power reads the count when it runs
+S40	host/session/streamverb.py	b69bf28386d9550b	a stream's next target does not look at its work
+S42	host/session/streamverb.py	c9c4b1e44ea3c352	a stream's start hands a work of now to the install
+S43	host/served/realmodes.py	6e9aa95629bc1726	a trial's start hands a work of now to the install
+S47	host/served/realscripts.py	add78a7d8278227b	a script's start hands a work of now to the install
+S48	host/served/realscripts.py	d928ac1878fad963	stopScript does not end the start under way
+S51	host/served/realmove.py	310c02b79fe282ec	a move hands a work of now to the install
+S52	host/served/realmove.py	038acde4a875e888	a move (the idle park's, Calibrate's too) forgets the work it is part of
+S55	host/served/realpark.py	b9d5a02d09430d42	a park's release does not look at a Stop that came during its reads
+S56	host/served/realpark.py	69d922c73a8a3ac3	a park that a Stop replaced still ends with its release
+S57	host/served/idlepark.py	c8f7a10f1631f468	the idle park takes the count after it was decided
+S58	host/served/idlepark.py	02b2ef93cf9de52d	the machine parks by itself after a Stop
+S59	host/served/idlepark.py	b7e60fc28f7a9fc5	an idle park refused by a Stop is tried again
+S82	host/calrun/calhandlers.py	3f2a6b889a1ac1d8	Calibrate reads the count when it runs
+S83	host/served/recalibrate.py	bd975ad4fad25c8c	Calibrate goes on after a Stop
+S84	host/served/recalibrate.py	c01638d935866779	Calibrate's Enable is under the count of now
+S85	host/served/recalibrate.py	658c3bd32f7641a3	Calibrate's move, writes and Enable are under the count of now
+S86	host/served/recalibrate.py	aecf4a84054207ca	Calibrate's camera job carries no count
+S87	host/calrun/calrecord.py	8b981bc8afcd22ec	the H5 record's Enable is under the count of now
+X13	host/session/powerverb.py	abf587472e5274cf	Enable reads the machine between its last check and its write (#242)
+X14	host/served/reallive.py	6039552a48a08693	a command a Stop voided is dropped, and its page is told nothing
+B01	host/served/orders.py	9e51f16178fa1e49	the last look for a Stop, in the stretch that starts a motion, is gone
+B02	host/served/orders.py	0819af2015492d26	#2077: the host holds and the daemon is not told: the path it plays goes on
+B03	host/served/realstart.py	0a74f65a35534ab9	a start is checked before the daemon is made ready, not after
+B04	host/served/orders.py	86e1de01c8f3eed2	a hold of before the start, not answered yet, stands for the hold of the Stop: that is not sent
+B05	host/served/orders.py	7f8949e8dd4c61b6	#2077: a stream's target goes out after the lock its mode was read under
+B06	host/served/orders.py	6411b749b5e94bd0	a path is started after the lock its checks were made under
+B07	host/served/orders.py,host/served/realstart.py	b4d9e04431bd2fcf	#2077: the mode is the host's only once the daemon has answered its start
+B08	host/served/stopadmission.py	0d69d1a9c0b370d6	the trim is frozen before the Stop's hold: a start under way thaws it again
+B09	host/session/leasing.py	176ebb19145546b5	a command's work is made at the count of when it is queued
+B10	host/served/reallive.py	202ca6f1e51c9971	whatever starts, its last checks look at a work of now
+B11	host/served/orders.py	af3fe84c2152e0c3	only a move's end is told to the daemon: a stream or a script stopped in the host goes on there
+S53	host/served/idlepark.py	7c72eea1354c3057	the idle park's work is not given to its thread
+X15	host/served/reallive.py	74a309c8bd1b06b8	a command a Stop dropped from the queue is told nothing
+X16	host/served/realsession.py	5828a91b39d002a8	a slow read inside the write, behind the last check (#242)
+X17	host/calrun/rezero.py	bb25dd88922288f2	after a voided write is taken back the session is behind the file
+N1	host/contract/verbtable.py,host/served/realcmd.py	1870cd47167c2d06	a new command that moves, under a work of now, and is not in the table
+N1r	host/contract/verbtable.py,host/served/realcmd.py,tests/test_stop_rule.py	48ef34349556fd1d	the same with a row in the table

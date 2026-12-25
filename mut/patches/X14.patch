@@ -1,0 +1,11 @@
+--- a/host/served/reallive.py
++++ b/host/served/reallive.py
+@@ -532,7 +532,7 @@
+             why = str(e)
+         except Exception as e:  # noqa: BLE001 the refusal's text is the reason the page is told
+             why = f"{type(e).__name__}: {e}"
+-        if page is not None:
++        if page is not None and certify.STOP_CAME not in why:
+             self._out({**realcmd.refused(msg, why, page, code), **({"job": job} if job is not None else {})})
+         return why
+ 

@@ -1,0 +1,11 @@
+--- a/host/calrun/zerocheck.py
++++ b/host/calrun/zerocheck.py
+@@ -296,7 +296,7 @@
+     epoch = (
+         vc.epoch
+     )  # (the Stop count the check was admitted under, visioncal.check_zeros: the write is refused after a Stop)
+-    return _write(s, vc, row, truth, e_deg, plate, why, rev, z.get("rev"), voided, near, epoch=epoch)
++    return _write(s, vc, row, truth, e_deg, plate, why, rev, z.get("rev"), voided, near, epoch=None)
+ 
+ 
+ def _write(s, vc, row, truth, e_deg, plate, why, rev, z_rev, voided, near, epoch) -> dict:

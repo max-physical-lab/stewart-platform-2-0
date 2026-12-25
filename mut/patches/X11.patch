@@ -1,0 +1,11 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -156,7 +156,7 @@
+                 finally:
+                     self.epoch += 1
+                     self.tokens += 1
+-            self.admitted[key] = self.epoch
++            self.admitted[key] = 0
+         return None
+ 
+     def take_admitted(self, key: int) -> int | None:

@@ -1,0 +1,12 @@
+--- a/host/calrun/rezero.py
++++ b/host/calrun/rezero.py
+@@ -620,9 +620,6 @@
+         else:
+             stops.commit(epoch, session.runner.lock, publish)  # the Stop check, then the publish, under R
+     except Exception:  # (a Stop since the command refuses the publish: ValueError; any other failure of the publish is reverted the same way)
+-        _revert_published(
+-            session, store, base, legs, floor0, origin, op_id, op
+-        )  # nothing is published, the file and the G474 go back
+         raise
+     if (
+         session.keeper is not None

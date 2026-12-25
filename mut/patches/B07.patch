@@ -1,0 +1,21 @@
+--- a/host/served/orders.py
++++ b/host/served/orders.py
+@@ -185,7 +185,6 @@
+             elif ready.path is not None:
+                 start = client.begin_rpc("start_trajectory", {"traj_id": ready.path}, ANSWER_S)
+         self._hold.forget()
+-        self._put(mode, ready.path)
+         return start
+ 
+     def started(self, mode: Any, start: RpcTicket | None) -> None:
+--- a/host/served/realstart.py
++++ b/host/served/realstart.py
+@@ -86,6 +86,8 @@
+                 live.jobs.placed(mode, s)
+         try:
+             orders.started(mode, sent)
++            with s.runner.lock:
++                orders._put(mode, ready.path)
+         except Exception as e:
+             with s.runner.lock:
+                 if s.host.mode is mode:

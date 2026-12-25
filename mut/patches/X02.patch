@@ -1,0 +1,11 @@
+--- a/host/served/realscripts.py
++++ b/host/served/realscripts.py
+@@ -157,7 +157,7 @@
+     with live.session.runner.lock:
+         if driving := _driving(live):
+             cut(live.session.host, "stopScript")
+-    if driving:
++    if driving and watch is None:
+         live.hold(label=None, stopped=True)
+     elif watch is None:
+         raise ValueError("Stop: no script is running")

@@ -1,0 +1,10 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -177,7 +177,6 @@
+ 
+     def trim_check(self, epoch: int | None) -> None:
+         """Reject a trim whose admission was voided or whose freeze is set."""
+-        self.check(epoch)
+         if self._trim.frozen():
+             raise ValueError(
+                 "vision follow: a Stop, or zeros that fit no pose, froze the trim: a new drive must start before a trim moves a leg"

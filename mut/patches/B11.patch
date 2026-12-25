@@ -1,0 +1,11 @@
+--- a/host/served/orders.py
++++ b/host/served/orders.py
+@@ -218,7 +218,7 @@
+         if isinstance(ended, Ends) and (why := ended.dropped or ended.cut) is not None:
+             self._say("hold", why=why)
+         self._put(stop_mode(self._r.host, label), None)
+-        if self._hold.sent is None and (client := self._client()) is not None:
++        if isinstance(ended, Ends) and self._hold.sent is None and (client := self._client()) is not None:
+             with contextlib.suppress(RtError):
+                 self._hold.send(client)
+ 

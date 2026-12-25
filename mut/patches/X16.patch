@@ -1,0 +1,10 @@
+--- a/host/served/realsession.py
++++ b/host/served/realsession.py
+@@ -418,6 +418,7 @@
+ 
+     def send_power(self, action: str, leg: int | None = None) -> None:
+         """The machine's action: the one write of a power verb, no reads before it."""
++        self.power_rules(action, leg)
+         self.machine.power(action, leg)
+         if action == "reboot":
+             self.turns.boots.forget(leg)

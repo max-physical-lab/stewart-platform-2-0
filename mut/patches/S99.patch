@@ -1,0 +1,11 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -92,7 +92,7 @@
+         host = None if session is None else session.host
+         runner = None if session is None else session.runner
+         if runner is not None:
+-            runner.stop_pending = self.pending  # read without taking the admission lock while the runner lock is held
++            pass  # read without taking the admission lock while the runner lock is held
+         if host is not None:
+             self.freeze.value = (
+                 self.freeze.value or host.trim_frozen

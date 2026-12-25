@@ -1,0 +1,15 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -117,10 +117,11 @@
+             with stopnote.author(
+                 msg.get(stopnote.BY)
+             ):  # (the record of what stopped the machine names who pressed it, #777)
++                self._trim.freeze_trim()
+                 return self._run(msg)
+         finally:
+             try:
+-                self._trim.freeze_trim()
++                pass
+             except Exception as e:  # noqa: BLE001 — the Stop already went out; its freeze failure is recorded, never a refusal of it
+                 self.trim_freeze_error = f"{type(e).__name__}: {e}"
+             else:

@@ -1,0 +1,29 @@
+--- a/host/session/powerverb.py
++++ b/host/session/powerverb.py
+@@ -58,7 +58,6 @@
+ def _stop_handover(live, s, sp) -> Future | None:
+     if _try_stop_hold(live, s, sp) == "held":
+         return None
+-    live.stops.take_token()
+     completed = Future()
+     try:
+         threading.Thread(
+@@ -66,8 +65,7 @@
+             daemon=True,
+             name="platform-stop-hold",
+         ).start()
+-    except BaseException:  # a thread that did not start applies nothing: return its token and propagate the error
+-        live.stops.give_token()
++    except BaseException:
+         raise
+     return completed
+ 
+@@ -109,8 +107,6 @@
+     except Exception as e:
+         completed.set_exception(e)
+         raise  # retain the thread guard's fatal handling
+-    finally:
+-        live.stops.give_token()
+ 
+ 
+ _LOG = logging.getLogger("host.session.powerverb")
