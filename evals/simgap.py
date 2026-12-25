@@ -8,7 +8,9 @@ Where REAL's runs lie among the simulated ones says which it is:
   outside    REAL is beyond nearly all simulated runs: the draw lacks something. Widen its range, or add the disturbance that is missing, by its size
   too wide   REAL's runs fill a small part of the spread: the policy is made careful for machines there are none of
 
-    uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-31 [--wide] [-j N] > rows.jsonl
+and, of all numbers at once, whether a REAL run could be one of the simulated (`together`).
+
+    uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-31 [--wide|--learned] [-j N] > rows.jsonl
     uv run python -m evals.simgap real pingpong=20.0 TAPE… > real.jsonl          (the ball's name and radius, mm)
     uv run python -m evals.simgap cover rows.jsonl… real.jsonl [-o table.json]
 
@@ -31,7 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -55,6 +57,7 @@ SWAYS = ((1, 3), (3, 6), (6, 15), (15, 40))  # Hz
 RATE = 200.0  # Hz, the tilt is read at
 OUTSIDE = 0.05  # a REAL run below this share of the simulated ones, or above 1 less it, is outside
 WAYS = (5, 20, 60)  # mm
+NEAR = 3  # a run is held against so many simulated ones nearest to it
 NAMES = (
     "gain",
     "delay_ms",
@@ -68,6 +71,8 @@ NAMES = (
     "far_mm",
 )
 KEYS = (*NAMES, *(f"sway_{a}_{b}" for a, b in SWAYS))
+
+Draw = Callable[[str, int], machines.Drawn]
 
 
 class Trace(NamedTuple):
@@ -199,9 +204,9 @@ def recorded(name: str, radius_mm: float) -> tuple[str, Trace]:
     return p.test, Trace(b.t[ok], b.xy[ok], goal, tick[on], b.run.setpoint[on, 3:5])
 
 
-def _one(machine: balltests.Machine, wide: bool, job: tuple[str, int]) -> dict[str, Any]:
+def _one(machine: balltests.Machine, draw_of: Draw, job: tuple[str, int]) -> dict[str, Any]:
     test, draw = job
-    m = machines.wide(machine.truth, draw) if wide else machines.measured(machine.truth, draw)
+    m = draw_of(machine.truth, draw)
     p, log, _ = machine.play(test, draw, orders=0, drawn=m)
     row: dict[str, Any] = {"from": "sim", "test": test, "ball": machine.truth, "draw": draw, "drawn": m.numbers}
     row["ok"] = balltests.verdict(p, log)["ok"]
@@ -257,6 +262,40 @@ def cover(rows: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return out
 
 
+def together(rows: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Per ball and test: could a REAL run be one of the simulated, all its numbers at once? Every number may lie inside while no simulated run has them
+    together. `apart`: the median over REAL's runs of the distance to the NEAR nearest simulated run, over what 95 % of the simulated runs have to theirs
+    (1: as far as the oddest of them); `alike`: the share of REAL's runs under 1. `lost`: REAL's runs without numbers, of any test."""
+    kinds: dict[tuple[str, str], tuple[list[list[float]], list[list[float]]]] = {}
+    lost: dict[str, int] = {}
+    for r in rows:
+        if r["numbers"] is not None:
+            kinds.setdefault((r["ball"], r["test"]), ([], []))[r["from"] == "real"].append(
+                [r["numbers"][k] for k in KEYS]
+            )
+        elif r["from"] == "real":
+            lost[r["ball"]] = lost.get(r["ball"], 0) + 1
+    out: dict[str, dict[str, Any]] = {}
+    for (ball, test), (sim, real) in sorted(kinds.items()):
+        if not real or len(sim) <= 2 * NEAR:
+            continue
+        s, x = np.array(sim), np.array(real)
+        low, high = np.percentile(s, [15.87, 84.13], axis=0)
+        unit = np.maximum((high - low) / 2, 1e-9)
+
+        def nearest(a: np.ndarray, k: int, s: np.ndarray = s, unit: np.ndarray = unit) -> np.ndarray:
+            return np.sort(np.linalg.norm((a[:, None] - s[None]) / unit, axis=2), axis=1)[:, k - 1]
+
+        far = nearest(x, NEAR) / np.percentile(nearest(s, NEAR + 1), 95)  # (a simulated run is its own nearest)
+        out[f"{ball} {test}"] = {
+            "runs": len(x),
+            "apart": round(float(np.median(far)), 2),
+            "alike": round(float(np.mean(far <= 1)), 2),
+            "lost": lost.get(ball, 0),
+        }
+    return out
+
+
 def _span(text: str) -> list[int]:
     a, _, b = text.partition("-")
     return list(range(int(a), int(b or a) + 1))
@@ -273,9 +312,14 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("tests", nargs="+", choices=TESTS, metavar="TEST")
     s.add_argument("--truth", default="tennis", help="the ball on the plate (hw/ballsample.py)")
     s.add_argument("--draws", type=_span, default=_span("0-31"), metavar="A-B")
-    s.add_argument(
-        "--wide", action="store_true", help="every number of the machine and the ball unknown (evals/machines.py wide)"
-    )
+    for name in ("wide", "learned"):
+        s.add_argument(
+            f"--{name}",
+            dest="machine",
+            action="store_const",
+            const=name,
+            help=f"evals/machines.py {name} (else measured)",
+        )
     r = sub.add_parser("real", help="read recordings, a row each")
     r.add_argument("ball", metavar="NAME=RADIUS_MM")
     r.add_argument("tapes", nargs="+")
@@ -286,20 +330,24 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("-o", type=Path)
     a = ap.parse_args(argv)
     if a.do == "cover":
-        table = cover(_read(a.rows))
+        rows = _read(a.rows)
+        table, whole = cover(rows), together(rows)
         print(f"{'':10s} runs  inside  place  shift  width")
         for name, x in table.items():
             print(
                 f"{name:10s} {x['runs']:4d}  {x['share']:6.0%}  {x['rank']:5.2f}  {x['shift']:+5.1f}  {x['width']:5.2f}  {x['word']}"
             )
+        print(f"\n{'all at once':14s} runs  alike  apart  lost")
+        for name, x in whole.items():
+            print(f"{name:14s} {x['runs']:4d}  {x['alike']:5.0%}  {x['apart']:5.2f}  {x['lost']:4d}")
         if a.o is not None:
-            a.o.write_text(json.dumps(table, indent=1) + "\n")
+            a.o.write_text(json.dumps({"numbers": table, "together": whole}, indent=1) + "\n")
         return 0
     if a.do == "real":
         ball, _, radius = a.ball.partition("=")
         work, jobs = partial(_real, ball, float(radius)), a.tapes
     else:
-        work = partial(_one, balltests.Machine("tennis", a.truth, "", ""), a.wide)
+        work = partial(_one, balltests.Machine("tennis", a.truth, "", ""), getattr(machines, a.machine or "measured"))
         jobs = [(test, d) for test in a.tests for d in a.draws]
     with procpool.pool(a.j or balltests.workers()) as ex:
         for row in ex.map(work, jobs):

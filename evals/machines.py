@@ -2,6 +2,8 @@
 seed. The one source of it, for the ball tests (evals/balltests.py), the gap to REAL (evals/simgap.py) and whatever learns in simulation.
 
     measured   the ball as hw/ballsample.py draws it, the machine within what was measured on REAL (MACHINE) and, how it is built, far wider (BUILD)
+    learned    what REAL's recordings allow (evals/allowed.py), its numbers drawn together: held against recordings not learned from, it says if that is right
+    training   `learned`, and one machine in WIDE_EACH `wide`, for what no recording had yet: what a policy is trained on
     wide       every number that decides how the ball and the plate move, over all that is physically possible (hw/ballsample.py RANGES, WIDE): what REAL's
                recordings are read against to say which of it they allow
 
@@ -9,7 +11,10 @@ seed. The one source of it, for the ball tests (evals/balltests.py), the gap to 
 
 from __future__ import annotations
 
+import json
 import math
+from functools import cache
+from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
@@ -84,12 +89,23 @@ WIDE = {
 }
 
 
+WIDE_EACH = 5
+SEEN_WELL = {"sight_mm": 0.0, "sight_len_mm": 1.0}  # of a ball nothing was learned of in this
+
+
 class Drawn(NamedTuple):
     level: list[float]  # deg, roll and pitch: what the host does not know of the plate's lean
     camera: CameraSpec
     build: Perturb
     ball: str  # the spec of the ball on the plate (hw/ballsample.py)
     numbers: dict[str, float]
+
+
+def range_of(name: str) -> Range:
+    """The range of the number `name` of a `wide` machine (`lean_deg`: how far it leans, any way)."""
+    if name == "lean_deg":
+        return Range(0.0, math.hypot(WIDE["roll_deg"].hi, WIDE["pitch_deg"].hi), WIDE["roll_deg"].origin)
+    return RANGES[name] if name in BALL else WIDE[name]
 
 
 def _drawn(m: dict[str, float], ball: str, more: dict[str, float]) -> Drawn:
@@ -115,6 +131,30 @@ def wide(name: str, seed: int) -> Drawn:
     m = {n: r.draw(rng) for n, r in WIDE.items()}
     b = {n: RANGES[n].draw(rng) for n in BALL}
     return _drawn(m, ball_spec(name, b, seed), b)
+
+
+@cache
+def _allowed(name: str) -> tuple[dict[str, float], ...]:
+    file = Path(__file__).with_name(f"allowed_{name}.json")
+    if not file.exists():
+        raise ValueError(f"no recordings of {name} were learned from: there is no {file.name} (evals/allowed.py)")
+    doc = json.loads(file.read_text())
+    return tuple(dict(zip(doc["names"], m, strict=True)) for m in doc["machines"])
+
+
+def learned(name: str, seed: int) -> Drawn:
+    """A machine that would have looked like REAL did with the ball `name`."""
+    some = _allowed(name)
+    rng = np.random.default_rng([seed, 3])
+    got, way = some[int(rng.integers(len(some)))], rng.uniform(0.0, 2.0 * math.pi)
+    lean = {"roll_deg": got["lean_deg"] * math.cos(way), "pitch_deg": got["lean_deg"] * math.sin(way)}
+    m = {n: lean[n] if n in lean else got[n] for n in WIDE}
+    b = {**SEEN_WELL, **{n: got[n] for n in BALL if n in got}}
+    return _drawn(m, ball_spec(name, b, seed), b)
+
+
+def training(name: str, seed: int) -> Drawn:
+    return wide(name, seed) if seed % WIDE_EACH == WIDE_EACH - 1 else learned(name, seed)
 
 
 def ball_spec(name: str, b: dict[str, float], seed: int) -> str:

@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from core.units import G_MM
-from evals.simgap import KEYS, Trace, cover, signature
+from evals.simgap import KEYS, Trace, cover, signature, together
 
 
 def rolled(gain=0.6, late=0.04, drag=100.0, push=0.0, shake=0.0, bumps=0.0, secs=24.0):
@@ -87,3 +87,21 @@ def test_runs_are_held_only_against_the_same_test_and_ball():
         [*rows("sim", range(101)), *rows("sim", range(1000, 1101), "pingpong"), *rows("real", [1050], "pingpong")]
     )
     assert table["left"]["rank"] == pytest.approx(0.5, abs=0.01)
+
+
+def test_numbers_each_seen_but_never_together_are_no_simulated_run():
+    """Two numbers that rise together in every simulated run: a REAL run with one high and one low has both inside their spread, and is none of them."""
+    rng = np.random.default_rng(0)
+
+    def run(kind, a, b):
+        return {
+            "from": kind,
+            "ball": "tennis",
+            "test": "G1",
+            "numbers": {**dict.fromkeys(KEYS, 1.0), "gain": a, "drag": b},
+        }
+
+    sim = [run("sim", v, v + rng.normal(0, 0.02)) for v in rng.uniform(-1, 1, 200)]
+    odd, plain = [run("real", 0.8, -0.8)], [run("real", 0.5, 0.5)]
+    assert cover([*sim, *odd])["gain"]["share"] == cover([*sim, *odd])["drag"]["share"] == 1
+    assert together([*sim, *odd])["tennis G1"]["alike"] == 0 and together([*sim, *plain])["tennis G1"]["alike"] == 1
