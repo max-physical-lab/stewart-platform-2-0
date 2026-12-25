@@ -14,6 +14,7 @@ heldrev-da-stall cmd cloud/heldrev-da heldrev-da-stall uv run python review-scri
 heldrev-oh0 cmd cloud/heldrev-oh heldrev-oh0 uv run python review-scripts/heldrev/ohmut.py $OUT 0 3
 heldrev-oh1 cmd cloud/heldrev-oh heldrev-oh1 uv run python review-scripts/heldrev/ohmut.py $OUT 1 3
 heldrev-oh2 cmd cloud/heldrev-oh heldrev-oh2 uv run python review-scripts/heldrev/ohmut.py $OUT 2 3
+heldrev-da-race2 cmd cloud/heldrev-da heldrev-da-race2 uv run python review-scripts/heldrev/darun.py $OUT race 2
 hbe-p51 cmd cloud/hbe-p5 hbe-p51 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for m in 25 50; do uv run python probes/out50.py $OUT $m hand >> $OUT/table.txt 2>&1; done
 hbe-p52 cmd cloud/hbe-p5 hbe-p52 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for m in 25 50; do uv run python probes/out50.py $OUT $m laid >> $OUT/table.txt 2>&1; done
 hbe-p53 cmd cloud/hbe-p5 hbe-p53 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for m in 25 50; do uv run python probes/out50.py $OUT $m far >> $OUT/table.txt 2>&1; done
