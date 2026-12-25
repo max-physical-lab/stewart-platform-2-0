@@ -4,11 +4,13 @@ A case is a level or a hand's doing, and its number: the number alone gives the 
 import json, math, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT), str(ROOT / "lab"), str(ROOT / "probes")]
+sys.path[:0] = [str(ROOT), str(ROOT / "lab")]
 import numpy as np
 import control.balancer, control.kfkernel
 assert Path(control.kfkernel.__file__).is_relative_to(ROOT)
-import fast, poison
+import fast
+sys.path.insert(0, str(ROOT / "probes"))  # (lab has a poison.py of its own)
+import poison
 
 # the balls, by the seed of their draw: fixed before the first run. `tune` and `check`: to look at and to tune on; `last`: for the last run alone
 SPLIT = {"tune": 10000, "check": 12000, "last": 20000}
