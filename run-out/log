@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T06:55:53.974+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+{"i": 0, "wait": 0.3, "creep in 50 ms": 5.363602193497741e-07, "said": "planned"}
+{"i": 1, "wait": 0.6, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 2, "wait": 1.0, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 3, "wait": 2.0, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 4, "wait": 4.0, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 5, "wait": 0.3, "creep in 50 ms": 3.4470262968433474e-06, "said": "planned"}
+{"i": 6, "wait": 0.6, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 7, "wait": 1.0, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 8, "wait": 2.0, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 9, "wait": 4.0, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 10, "wait": 0.3, "creep in 50 ms": 1.7450664264728744e-06, "said": "planned"}
+{"i": 11, "wait": 0.6, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 12, "wait": 1.0, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 13, "wait": 2.0, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 14, "wait": 4.0, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 15, "wait": 0.3, "creep in 50 ms": 3.881026473084859e-06, "said": "planned"}
+{"i": 16, "wait": 0.6, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 17, "wait": 1.0, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 18, "wait": 2.0, "creep in 50 ms": 0.0, "said": "planned"}
+{"i": 19, "wait": 4.0, "creep in 50 ms": 0.0, "said": "planned"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+1 passed in 80.81s (0:01:20)
