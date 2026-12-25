@@ -1,0 +1,30 @@
+    return asyncio.run(bounded())
+           ~~~~~~~~~~~^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/runners.py", line 196, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 153, in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/waiting.py", line 59, in patient
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/ipcr2_hub.py", line 75, in go
+    await off_loop(cl.command, {"type": "mode", "mode": "balance"})
+  File "/home/user/stewart-platform-2-0/tests/test_real_client.py", line 22, in off_loop
+    return await asyncio.to_thread(fn, *a, **kw)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/threads.py", line 26, in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "/home/user/stewart-platform-2-0/host/client/api.py", line 344, in command
+    raise Refused(r.get("message", "refused"), re=r.get("re"), code=r.get("code"), job=r.get("job"))
+host.base.refused.Refused: mode balance: secs None: want a number in (0, 120] (a trial is bounded)

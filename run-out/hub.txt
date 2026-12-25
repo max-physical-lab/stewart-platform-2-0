@@ -1,0 +1,50 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T02:55:15.724+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+claimed, zeros set           stopped  Hold         frozen False told   2  plate's cranks off 0.000 deg  last told off the host's 0.0000 deg
+enabled                      on       Hold         frozen False told   2  plate's cranks off 0.000 deg  last told off the host's 0.0000 deg
+home                         on       Hold         frozen False told   2  plate's cranks off 0.005 deg  last told off the host's 0.0000 deg
+Go z 15.0                    on       Hold         frozen False told   2  plate's cranks off 0.005 deg  last told off the host's 0.0000 deg
+Go z 0.0                     on       Hold         frozen False told   2  plate's cranks off 0.005 deg  last told off the host's 0.0000 deg
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/ipcr2_hub.py", line 96, in <module>
+    run(go(), 280)
+    ~~~^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 155, in run
+    return asyncio.run(bounded())
+           ~~~~~~~~~~~^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/runners.py", line 196, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 153, in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/waiting.py", line 59, in patient
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/ipcr2_hub.py", line 75, in go
+    await off_loop(cl.command, {"type": "mode", "mode": "balance"})
+  File "/home/user/stewart-platform-2-0/tests/test_real_client.py", line 22, in off_loop
+    return await asyncio.to_thread(fn, *a, **kw)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/threads.py", line 26, in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "/home/user/stewart-platform-2-0/host/client/api.py", line 344, in command
+    raise Refused(r.get("message", "refused"), re=r.get("re"), code=r.get("code"), job=r.get("job"))
+host.base.refused.Refused: mode balance: secs None: want a number in (0, 120] (a trial is bounded)
