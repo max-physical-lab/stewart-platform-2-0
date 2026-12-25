@@ -1,0 +1,40 @@
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.56s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.35s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.36s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.89s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test diag::tests::warn_survives_a_failed_write ... ok
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+test rawlog::watch::tests::health_watch_reports_a_failed_log_once_with_its_reason ... ok
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+test link_clock::tests::a_failed_first_read_does_not_wait_again ... ok
+test serial_handshake::tests::a_written_stop_ends_as_taken_refused_or_failed_by_its_reply ... ok
+test result: ok. 206 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.67s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+sp2-daemon ipc: client disconnected: reading from the client failed: Connection reset by peer (os error 104)
+sp2-daemon ipc: client disconnected: reading from the client failed: Connection reset by peer (os error 104)
+sp2-daemon ipc: client disconnected: reading from the client failed: Connection reset by peer (os error 104)
+sp2-daemon ipc: client disconnected: reading from the client failed: Connection reset by peer (os error 104)
+sp2-daemon ipc: client disconnected: reading from the client failed: Connection reset by peer (os error 104)
+sp2-daemon ipc: client disconnected: reading from the client failed: Connection reset by peer (os error 104)
+sp2-daemon ipc: client disconnected: reading from the client failed: Connection reset by peer (os error 104) (8 telemetry frames were dropped for it)
+sp2-daemon ipc: client disconnected: reading from the client failed: Connection reset by peer (os error 104)
+sp2-daemon ipc: client disconnected: reading from the client failed: Connection reset by peer (os error 104)
+sp2-daemon ipc: client disconnected: reading from the client failed: Connection reset by peer (os error 104) (309 telemetry frames were dropped for it)
+sp2-daemon ipc: client disconnected: writing to the client failed: Broken pipe (os error 32) (34 telemetry frames were dropped for it)
+sp2-daemon ipc: client disconnected: reading from the client failed: Connection reset by peer (os error 104)
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 50.92s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
