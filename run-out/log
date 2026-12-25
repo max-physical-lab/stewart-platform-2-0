@@ -1,0 +1,30 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.........F.......................................                        [100%]
+=================================== FAILURES ===================================
+________ test_the_settle_move_is_judged_by_its_job_record[stale-False] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fe2d4bd49f0>
+outcome = 'stale', ok = False
+
+    @pytest.mark.parametrize(("outcome", "ok"), [("stale", False), ("done", True)])
+    def test_the_settle_move_is_judged_by_its_job_record(monkeypatch, outcome, ok):
+        """#2073: the plate stands at home on the reads, but its own move's record says the reads were stale: not calibrated."""
+        w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+    
+        def start(live, page, msg):
+            go = realmove.Go(SimpleNamespace(T=1.0))
+            go.job = "boot-1"
+            w.session.host.mode, w.pose = go, HOME.copy()
+            threading.Timer(0.2, lambda: setattr(w.session.host, "mode", None)).start()
+    
+        monkeypatch.setattr(recalibrate.realmove, "start", start)
+        monkeypatch.setattr(w.live.jobs, "record", lambda job: {"status": "ended", "outcome": outcome})
+        got = w.run()
+>       assert got["ok"] is ok, got
+E       AssertionError: {'ok': True, 'code': 'done', 'at': 1798199646.9870872, 'why': 'calibrated, holding at home'}
+E       assert True is False
+
+tests/test_recalibrate.py:282: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_the_settle_move_is_judged_by_its_job_record[stale-False]
+1 failed, 48 passed in 93.88s (0:01:33)
