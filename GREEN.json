@@ -1,0 +1,760 @@
+{
+ "base": "ec756386eadac8614904e5f9b6d599746f319986",
+ "by": "vm-e47ddc",
+ "commit": "6ae49085d898e5daba06f9ae6c4a0b675aa8514b",
+ "ended": 1798171300,
+ "parts": [
+  {
+   "all": "63cd19d613f825da",
+   "file": "tests/test_jobdesk_guard.py",
+   "part": true,
+   "peak": 789,
+   "rc": 0,
+   "red": [],
+   "s": 29.9,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.31
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_jobdesk_guard.py::test_a_run_outside_jobdesk_is_refused_with_the_queue_form": [
+     28.61,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "d6f0d147ba8ace4f",
+   "file": "tests/test_trip_doubt_daemon_emu.py",
+   "peak": 634,
+   "rc": 0,
+   "red": [],
+   "s": 22.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_trip_doubt_daemon_emu.py::test_a_daemon_guard_trip_calls_the_doubt_seam_once": [
+     10.11
+    ],
+    "tests/test_trip_doubt_daemon_emu.py::test_a_daemon_guard_trip_is_a_fault_the_drives_stay_on_and_the_next_enable_clears_it": [
+     9.27
+    ]
+   }
+  },
+  {
+   "all": "67cd2c10745f6610",
+   "file": "tests/test_balance_feasible.py",
+   "peak": 627,
+   "rc": 0,
+   "red": [],
+   "s": 8.7,
+   "shared": {
+    "setup": 0.35
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_feasible.py::test_a_shaper_too_fast_for_the_crank_breaks_the_budget": [
+     0.44,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[golf]": [
+     0.18
+    ],
+    "tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[pingpong]": [
+     3.82
+    ],
+    "tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[tennis]": [
+     0.17
+    ],
+    "tests/test_balance_feasible.py::test_half_again_the_limit_breaks_the_budget": [
+     0.34,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses[False]": [
+     0.49,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses[True]": [
+     0.57,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it": [
+     0.01,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law": [
+     0.01
+    ],
+    "tests/test_balance_feasible.py::test_the_grid_is_one_compiled_pass_the_links_reader_does_not_wait_behind": [
+     0.04,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_limits_hold_the_crank_within_the_budget": [
+     0.38,
+     "setup"
+    ]
+   }
+  },
+  {
+   "all": "ba73fc20acb13275",
+   "file": "tests/test_calrecord_emu.py",
+   "part": true,
+   "peak": 1229,
+   "rc": 0,
+   "red": [],
+   "s": 15.4,
+   "shared": {
+    "sess": 8.12
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_calrecord_emu.py::test_can_on_the_emulator_is_what_analyse_can_passes": [
+     1.07,
+     "sess"
+    ]
+   }
+  },
+  {
+   "all": "9adf981b6816af50",
+   "file": "tests/test_server_check.py",
+   "peak": 580,
+   "rc": 0,
+   "red": [],
+   "s": 6.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_server_check.py::test_check_emu_ok_without_serial": [
+     0.78
+    ],
+    "tests/test_server_check.py::test_check_real_gates_the_geometry_stamp_against_the_rig": [
+     0.28
+    ],
+    "tests/test_server_check.py::test_check_real_refuses_missing_calibration": [
+     0.17
+    ],
+    "tests/test_server_check.py::test_check_refuses_a_camera_the_machine_cannot_have": [
+     0.35
+    ],
+    "tests/test_server_check.py::test_check_refuses_an_unknown_rig": [
+     0.17
+    ],
+    "tests/test_server_check.py::test_check_reports_an_unwritable_state_dir": [
+     0.22
+    ],
+    "tests/test_server_check.py::test_check_reports_stale_assets": [
+     0.19
+    ],
+    "tests/test_server_check.py::test_cli_exit_status": [
+     2.17
+    ]
+   }
+  },
+  {
+   "all": "d1c295965655e53b",
+   "file": "tests/test_assets_fresh.py",
+   "peak": 682,
+   "rc": 0,
+   "red": [],
+   "s": 5.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_assets_fresh.py::test_a_copy_without_its_collision_meshes_or_their_key_is_refused_not_a_crash": [
+     0.17
+    ],
+    "tests/test_assets_fresh.py::test_a_delivery_whose_timing_reads_an_absent_file_is_refused_with_the_file": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_drifted_motion_space_signature_refuses_in_the_gate_and_the_plant_alike": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_fresh_clone_judges_absent_terms_as_a_refusal_not_a_crash": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_refusal_names_the_check_and_the_command[ball lag]": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_refusal_names_the_check_and_the_command[build]": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_refusal_names_the_check_and_the_command[delivery]": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_refusal_names_the_check_and_the_command[display model]": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_refusal_names_the_check_and_the_command[motion space]": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_stale_collision_stamp_refuses_the_assets_naming_its_check": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_a_stale_rig_refuses_with_the_judges_line_where_a_test_loads_it_and_where_a_daemon_would_read_it": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_cli_a_crashed_check_exits_2_not_1": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_cli_exit_status_and_one_line": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_cli_fresh_is_zero": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_cli_refuses_a_stale_provenance_product_even_when_the_push_gate_passes": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_cli_repairable_accepts_what_repair_can_remedy_and_nothing_more": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_fresh_passes": [
+     0.07
+    ],
+    "tests/test_assets_fresh.py::test_missing_assets_point_to_bootstrap_via_jobdesk": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_no_mtime_anywhere_in_the_check": [
+     0.01
+    ],
+    "tests/test_assets_fresh.py::test_repair_fits_the_ball_lag_again_when_its_code_moved": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_repair_measures_both_cheap_products_when_both_are_stale": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_repair_measures_delivery_again_when_it_is_the_only_stale_product": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_repair_stamps_again_only_when_the_stamp_is_the_one_refusal": [
+     2.19
+    ],
+    "tests/test_assets_fresh.py::test_the_built_model_loader_refuses_with_the_judges_line": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_the_collision_stamp_is_judged_by_the_function_a_session_open_refuses_with": [
+     0.08
+    ],
+    "tests/test_assets_fresh.py::test_the_delivery_stamp_hashes_the_port_that_sets_the_real_timing": [
+     0.03
+    ],
+    "tests/test_assets_fresh.py::test_the_delivery_terms_are_read_from_the_judged_directory": [
+     0.01
+    ],
+    "tests/test_assets_fresh.py::test_the_files_assets_pull_judges_first_are_all_the_judge_reads": [
+     0.36
+    ],
+    "tests/test_assets_fresh.py::test_the_lags_code_is_read_from_its_record": [
+     0.0
+    ],
+    "tests/test_assets_fresh.py::test_the_runtime_order_is_kept": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "1ecfc0f7ef4dae7f",
+   "file": "tests/test_e5rec.py",
+   "peak": 292,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_e5rec.py::test_the_bound_is_the_largest_gravity_torque_a_still_leg_carried": [
+     1.6
+    ]
+   }
+  },
+  {
+   "all": "0955acf41b211e0e",
+   "file": "tests/test_stop_gaps_round7.py",
+   "peak": 245,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_gaps_round7.py::test_a_stop_freezes_and_closes_before_its_epoch_is_bumped": [
+     0.01
+    ],
+    "tests/test_stop_gaps_round7.py::test_set_follow_takes_the_issuer_and_passes_it_to_the_real_follow": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "3d212df238dc08ad",
+   "file": "tests/test_realmodes_plan.py",
+   "peak": 315,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realmodes_plan.py::test_a_mode_refused_names_every_missing_item_and_changes_nothing": [
+     0.0
+    ],
+    "tests/test_realmodes_plan.py::test_a_mode_with_no_stage_runs_without_a_ladder": [
+     0.0
+    ],
+    "tests/test_realmodes_plan.py::test_a_ready_s1_balance_runs_at_the_first_rung_and_its_plan_says_so": [
+     0.01
+    ],
+    "tests/test_realmodes_plan.py::test_a_scale_above_the_allowance_is_refused_with_the_allowance": [
+     0.0
+    ],
+    "tests/test_realmodes_plan.py::test_at_is_a_balance_point_of_two_finite_numbers": [
+     0.0
+    ],
+    "tests/test_realmodes_plan.py::test_at_on_a_mode_that_is_no_trial_is_refused_not_dropped": [
+     0.07
+    ],
+    "tests/test_realmodes_plan.py::test_base_is_balance_s_only_and_only_home_is_offered": [
+     0.0
+    ],
+    "tests/test_realmodes_plan.py::test_finish_keeps_a_done_trial_and_no_other": [
+     0.0
+    ],
+    "tests/test_realmodes_plan.py::test_s2_needs_no_earlier_pass_and_takes_any_scale": [
+     0.0
+    ],
+    "tests/test_realmodes_plan.py::test_secs_is_required_and_bounded": [
+     0.0
+    ],
+    "tests/test_realmodes_plan.py::test_the_ladder_status_the_hub_answers": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "a06bd1bab2c536b8",
+   "file": "tests/test_command_age.py",
+   "peak": 316,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_command_age.py::test_a_balance_on_fresh_commands_and_one_with_short_late_stretches_are_never_ended[nudge]": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_balance_on_fresh_commands_and_one_with_short_late_stretches_are_never_ended[real_steps]": [
+     0.01
+    ],
+    "tests/test_command_age.py::test_a_balance_on_fresh_commands_and_one_with_short_late_stretches_are_never_ended[sim]": [
+     0.01
+    ],
+    "tests/test_command_age.py::test_a_balance_that_lost_the_ball_on_old_commands_is_ended_well_before_the_ball_reached_the_rim[real_a]": [
+     0.01
+    ],
+    "tests/test_command_age.py::test_a_balance_that_lost_the_ball_on_old_commands_is_ended_well_before_the_ball_reached_the_rim[real_b]": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_law_not_bound_to_a_crank_yet_closes_no_loop": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_mode_that_closes_no_loop_is_never_ended_however_old_its_command[approach]": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_mode_that_closes_no_loop_is_never_ended_however_old_its_command[follow]": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_mode_that_closes_no_loop_is_never_ended_however_old_its_command[hold]": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_mode_that_closes_no_loop_is_never_ended_however_old_its_command[let-go]": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_mode_that_closes_no_loop_is_never_ended_however_old_its_command[no-law]": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_span_that_would_start_on_a_frame_of_unknown_time_starts_on_the_next_known_one": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_no_stream_followed_starts_the_span_again_and_a_frame_of_unknown_time_neither_ends_nor_lengthens_it": [
+     0.01
+    ],
+    "tests/test_command_age.py::test_the_ball_is_put_down_on_commands_as_fresh_as_it_was_balanced_on": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_the_cause_names_the_age_the_bound_and_what_to_do_and_tells_no_command_from_a_plate_behind": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_the_margin_is_that_of_the_law_that_runs": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_the_quiet_part_before_the_loss_is_never_ended": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_the_span_past_the_margin_is_half_a_turn_and_one_frame_inside_the_margin_starts_it_again": [
+     0.01
+    ],
+    "tests/test_command_age.py::test_the_watchdog_ends_the_balance_once_in_the_hold_with_power_and_a_hand_stream_never": [
+     0.07
+    ],
+    "tests/test_command_age.py::test_what_one_balance_did_is_not_held_against_the_next": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_same_mode_balances": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "4c871787de7a8ee8",
+   "file": "tests/test_realturn_emu.py",
+   "part": true,
+   "peak": 407,
+   "rc": 0,
+   "red": [],
+   "s": 57.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realturn_emu.py::test_a_camera_two_degrees_off_the_encoder_still_relabels_the_leg_and_the_session_is_drivable": [
+     4.87
+    ],
+    "tests/test_realturn_emu.py::test_a_leg_read_a_whole_turn_off_is_never_drivable": [
+     12.22
+    ],
+    "tests/test_realturn_emu.py::test_a_leg_with_no_angle_on_file_is_measured_from_the_cameras_and_finds_its_turn[0.0-1]": [
+     5.18
+    ],
+    "tests/test_realturn_emu.py::test_a_leg_with_no_angle_on_file_is_measured_from_the_cameras_and_finds_its_turn[0.35-2]": [
+     6.13
+    ],
+    "tests/test_realturn_emu.py::test_a_plate_moved_on_one_leg_during_the_power_gap_recovers_its_whole_turn_with_no_person": [
+     5.11
+    ],
+    "tests/test_realturn_emu.py::test_no_camera_pose_means_no_whole_turn_is_named_and_the_look_waits_without_growing": [
+     8.96
+    ],
+    "tests/test_realturn_emu.py::test_the_same_turn_is_recovered_after_a_short_and_a_long_power_gap[24000]": [
+     6.52
+    ],
+    "tests/test_realturn_emu.py::test_three_legs_moved_the_fault_text_names_what_fits_and_the_host_refuses_the_rest": [
+     5.62
+    ]
+   }
+  },
+  {
+   "all": "408b716ca150d17b",
+   "file": "tests/test_balltest_emu.py",
+   "part": true,
+   "peak": 1356,
+   "rc": 0,
+   "red": [],
+   "s": 57.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balltest_emu.py::test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same": [
+     54.59
+    ]
+   }
+  },
+  {
+   "all": "1f5c44a3dde5c62d",
+   "file": "tests/test_data_verbs_free.py",
+   "peak": 282,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.29
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_data_verbs_free.py::test_a_data_verb_needs_no_lease_no_power_and_is_taken_paused[job-None]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_data_verbs_free.py::test_a_data_verb_needs_no_lease_no_power_and_is_taken_paused[routines-compile]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_data_verbs_free.py::test_a_data_verb_needs_no_lease_no_power_and_is_taken_paused[routines-delete]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_data_verbs_free.py::test_a_data_verb_needs_no_lease_no_power_and_is_taken_paused[routines-get]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_data_verbs_free.py::test_a_data_verb_needs_no_lease_no_power_and_is_taken_paused[routines-list]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_data_verbs_free.py::test_a_data_verb_needs_no_lease_no_power_and_is_taken_paused[routines-save]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_data_verbs_free.py::test_a_data_verb_needs_no_lease_no_power_and_is_taken_paused[runs-delete]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_data_verbs_free.py::test_a_data_verb_needs_no_lease_no_power_and_is_taken_paused[runs-list]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_data_verbs_free.py::test_a_verb_that_moves_or_records_the_machine_keeps_the_lease[mode-None]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_data_verbs_free.py::test_a_verb_that_moves_or_records_the_machine_keeps_the_lease[power-enable]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_data_verbs_free.py::test_a_verb_that_moves_or_records_the_machine_keeps_the_lease[script-None]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_data_verbs_free.py::test_the_data_rows_are_these_and_no_verb_that_moves_the_machine_is_one": [
+     0.23,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "a377de0447d6c7a3",
+   "file": "tests/test_realmodes.py",
+   "peak": 311,
+   "rc": 0,
+   "red": [],
+   "s": 2.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg0-mode]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg1-secs]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg10-seed True]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg11-test G4 says itself .*: no secs]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg12-no at]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg13-name the test]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg14-test is balance's]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg2-secs]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg3-ladder allows]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg4-record]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg5-None]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg6-base]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg7-base]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg8-test 'G9': one of G1]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_bad_request_is_refused_before_anything_moves[msg9-seed -1]": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_balance_requests_ctl_sets_tunable_fields_of_the_law_and_nothing_else": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_ball_test_is_named_by_its_level_and_seed_alone": [
+     0.0
+    ],
+    "tests/test_realmodes.py::test_a_mode_request_has_its_limits": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "4f906a99438274d9",
+   "file": "tests/control_ghost_power_off.test.mjs",
+   "peak": 124,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_ghost_power_off.test.mjs::1 built with the first hello power off, the ghost is not shown until the power comes on": [
+     0.29
+    ]
+   }
+  },
+  {
+   "all": "893d36c0ee515047",
+   "file": "tests/catch_pad.test.mjs",
+   "peak": 93,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/catch_pad.test.mjs::1 dragging the ball asks for an aim inside the disc, clamped on the moved axis": [
+     0.01
+    ],
+    "tests/catch_pad.test.mjs::2 dragging the hand asks for the side: its angle in degrees, 0..359": [
+     0
+    ],
+    "tests/catch_pad.test.mjs::3 no drag, or a pointer that is up, asks for nothing": [
+     0
+    ],
+    "tests/catch_pad.test.mjs::4 draw() places the ball, the hand on the rim and the way between them; the side is hidden at rest": [
+     0
+    ],
+    "tests/catch_pad.test.mjs::5 envelope(r): the envelope circle and its label sit on the rim (0: none)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "964a51020af08779",
+   "file": "tests/disturb_glevel.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_glevel.test.mjs::1 a rotate across the \u00b1\u03c0 seam goes the short way: the sweep is the short arc, not the long one": [
+     0
+    ],
+    "tests/disturb_glevel.test.mjs::2 a drag: the level is its length over the radius, along the hand on the plate (not the screen)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a620c8b35b5c0a75",
+   "file": "tests/control_cmd_ast.test.mjs",
+   "peak": 111,
+   "rc": 0,
+   "red": [],
+   "s": 2.5,
+   "skipped": [],
+   "tests": {
+    "tests/control_cmd_ast.test.mjs::1 the scan finds each form a hand-made message can take (an empty scan would pass everything else)": [
+     0.01
+    ],
+    "tests/control_cmd_ast.test.mjs::10 every page command names its refusal handler: a build refusal (no row, a bound) is said on the card, never thrown out of a handler": [
+     0.37
+    ],
+    "tests/control_cmd_ast.test.mjs::11 no page module under web/control builds a host message by hand (every message is cmd.run / cmd.build of its verb row)": [
+     0.2
+    ],
+    "tests/control_cmd_ast.test.mjs::12 each dynamic-key allowance is used by a real form, so a stale or mistyped entry cannot hide a new one": [
+     0.1
+    ],
+    "tests/control_cmd_ast.test.mjs::13 the scan reads the evasions a page could use to hand-make a message: a class field, a destructuring target, a JSON text with a variable key, code from text": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::14 a literal JSON text, a folded JSON text that spells no key, and a destructuring that reads are not messages": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::15 the premise of the verbmsg allowance: the host verb table declares no arg named type or action (verb_rows.json and verbtable.py)": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::16 the scan reads the code-from-text evasions: an eval or Function by alias, computed member, sequence or Reflect; a timer given text": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::17 a JSON key spelled by \\u escapes is a type key: the escapes decode before the key test": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::18 the three false-positive forms (a swap, a counter, JSON of storage) are dynamic-key forms: each allowance by its exact text": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::19 the scan reads Function reached through any .constructor: a call, a new, a read, a computed name": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::2 the scan reads each evasion of the type key as a message (a red test per form)": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::20 a timer given a concatenated text is read: its code is a string built at run time": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::21 an element's attributes are not a message: el(tag, { type }) (an <input type=\"range\">) passes; a type key anywhere else is read": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::3 the scan reads each dynamic-key form: a computed key, a member set by a variable, Reflect.set, a pair with a variable key": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::4 a dynamic key that is a literal (a number index, a quoted name) is not a dynamic form": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::5 a string built from pieces is read as one: the golden scan folds a constant concatenation, and a dynamic piece is a placeholder": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::6 a dynamic type key is allowed only in the one message builder (TYPE_ALLOW), and a literal type never is": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::7 the allowances have reasons of 40+ characters, and each TYPE_ALLOW module exists": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::8 the scan ignores what is not a message: a string or comment that names a type, reading a member, a destructuring": [
+     0
+    ],
+    "tests/control_cmd_ast.test.mjs::9 the refusal scan finds a cmd.run with no handler, and not one with it (the guard below is only as good as this)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e955f8dba92b2df2",
+   "file": "tests/control_reason_slot.test.mjs",
+   "peak": 105,
+   "rc": 0,
+   "red": [],
+   "s": 2.1,
+   "skipped": [],
+   "tests": {
+    "tests/control_reason_slot.test.mjs::1 a window with four locked cards has one reason line in the DOM; the top-most lock says it": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::2 unlock the top: the next lock (in card order) says it; unlock all: the line is empty": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::3 a lane that repeats its own reason does not move the line; a lower lane never overrides a higher one": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::4 the Target window: Go (rank 1) and Run (rank 2) lock together; the one line says the Go words, and neither card keeps a line": [
+     0.01
+    ],
+    "tests/control_reason_slot.test.mjs::5 a lane holding only an absent reason adds no line; a real reason on a lower lane still shows": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::6 reasonSlot: the line shows the top-most lane that is on show AND locked (mode x lock table)": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::7 Auto lane: its words are cleared on select(), so a stale Auto reason does not come back with the mode": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::8 reasonSlot: two lanes on show and locked: the higher (lower rank) says the line, whatever the order they were made in": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
