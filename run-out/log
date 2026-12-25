@@ -1,0 +1,37 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+gate 2                   slack=  8.7167 R13 contact=16 
+gate 5                   slack= 11.6312 R10 contact=0 
+gate 7                   slack= 20.4194 R12 contact=0 
+yaw38                    slack= 22.0173 R11 contact=0 
+yaw15                    slack= 30.7968 R11 contact=0 
+home                     slack= 31.5874 R11 contact=0 
+{2: 1.6}                 slack= -6.4931 R12 contact=1  maxW=1042.42 space=L2 R1 limit -25.7° − 0.8° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)
+{2: 1.1}                 slack= -1.0052 R12 contact=0  maxW=128.39 space=L2 R1 limit -25.7° − 0.8° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)
+{2: 1.0}                 slack=  0.2223 R12 contact=0  shakeTurn=0.00004 moves=[ 0.0025 -0.0025  1.0025 -0.0025  0.0025 -0.0025] maxW=0.88 space=L2 R1 limit -25.7° − 0.8° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)
+{2: 0.9}                 slack=  1.4923 R12 contact=0  shakeTurn=0.00004 moves=[ 0.0025 -0.0025  0.9025 -0.0025  0.0025 -0.0025] maxW=1.81 space=None
+{2: 0.3}                 slack=  9.9731 R12 contact=0  shakeTurn=0.00004 moves=[ 0.0025 -0.0025  0.3025 -0.0025  0.0025 -0.0025] maxW=1.81 space=None
+{2: -1}                  slack= 12.0711 R15 contact=0  shakeTurn=0.00004 moves=[ 0.0025 -0.0025 -0.9975 -0.0025  0.0025 -0.0025] maxW=2.10 space=None
+{2: -1.1}                slack= 11.7259 R15 contact=0  shakeTurn=0.00026 moves=[ 0.0028 -0.0025 -1.0975 -0.0025  0.0025 -0.0025] maxW=2.14 space=None
+{2: -1.6}                slack=  9.7332 R15 contact=0  shakeTurn=0.38555 moves=[ 0.3881 -0.2665 -1.5975 -0.0102  0.0025 -0.0025] maxW=2.34 space=None
+{0: 0.3, 1: -0.3, 4: 0.3} slack=  6.9627 R10 contact=0  shakeTurn=0.00004 moves=[ 0.3025 -0.3025  0.0025 -0.0025  0.3025 -0.0025] maxW=2.07 space=None
+{2: 0.3, 5: 1}           slack=  7.4078 R12 contact=0  shakeTurn=0.00004 moves=[ 0.0025 -0.0025  0.3025 -0.0025  0.0025  0.9975] maxW=2.06 space=None
+{2: 1, 5: 0.3}           slack= -0.3478 R12 contact=0  maxW=44.55 space=L2 R1 limit -25.7° − 0.8° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)
+{2: 1, 5: 0.4}           slack= -0.5629 R12 contact=0  maxW=69.56 space=L2 R1 limit -25.7° − 0.8° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)
+{2: 1, 5: 0.5}           slack= -0.7911 R12 contact=0  maxW=95.56 space=L2 R1 limit -25.7° − 0.8° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)
+{2: 1, 5: 1.6}           slack= -4.2538 R12 contact=0  maxW=497.80 space=L2 R1 limit -25.7° − 0.8° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)
+{2: -1, 5: 0.3}          slack= 15.6810 R10 contact=0  shakeTurn=0.00023 moves=[ 0.0026 -0.0025 -0.9975 -0.0027  0.0025  0.2975] maxW=2.15 space=None
+{2: -1, 5: 0.4}          slack= 15.9470 R10 contact=0  shakeTurn=0.00060 moves=[ 0.0028 -0.0025 -0.9975 -0.0031  0.0025  0.3975] maxW=2.17 space=None
+{2: -1, 5: 0.5}          slack= 16.2129 R10 contact=0  shakeTurn=0.00115 moves=[ 0.0033 -0.0025 -0.9975 -0.0037  0.0026  0.4975] maxW=2.19 space=None
+{2: -1, 5: 1.6}          slack= 17.3350 R11 contact=0  shakeTurn=0.43521 moves=[ 0.4377 -0.3348 -0.9977 -0.0336  0.1269  1.598 ] maxW=2.67 space=None
+{2: -1.1, 5: 0.3}        slack= 15.6887 R10 contact=0  shakeTurn=0.00120 moves=[ 0.0037 -0.0025 -1.0975 -0.0034  0.0025  0.2975] maxW=2.19 space=None
+{2: -1.1, 5: 0.4}        slack= 15.9538 R10 contact=0  shakeTurn=0.00226 moves=[ 0.0048 -0.0025 -1.0975 -0.0042  0.0025  0.3975] maxW=2.21 space=None
+{2: -1.1, 5: 0.5}        slack= 16.2185 R10 contact=0  shakeTurn=0.00485 moves=[ 0.0074 -0.0025 -1.0975 -0.0055  0.0026  0.4975] maxW=2.23 space=None
+{2: -1.1, 5: 1.6}        slack= 17.5380 R11 contact=0  shakeTurn=0.38383 moves=[ 0.3863 -0.2973 -1.0984 -0.0317  0.1327  1.5985] maxW=2.71 space=None
+{2: 0.9, 5: 0.3}         slack=  0.9135 R12 contact=0  shakeTurn=0.00004 moves=[ 0.0025 -0.0025  0.9025 -0.0025  0.0025  0.2975] maxW=1.87 space=None
+{2: 0.9, 5: 0.4}         slack=  0.6958 R12 contact=0  shakeTurn=0.00004 moves=[ 0.0025 -0.0025  0.9025 -0.0025  0.0025  0.3975] maxW=1.89 space=L2 R1 limit -25.7° − 0.8° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)
+{2: 0.9, 5: 0.5}         slack=  0.4651 R12 contact=0  shakeTurn=0.00004 moves=[ 0.0025 -0.0025  0.9025 -0.0025  0.0025  0.4975] maxW=1.90 space=L2 R1 limit -25.7° − 0.8° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)
+{2: 0.9, 5: 1.6}         slack= -3.0233 R12 contact=0  maxW=351.27 space=L2 R1 limit -25.7° − 0.8° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)
+from home
+{2: -1.6}                slack= 26.6241 R15 contact=0  shakeTurn=0.93601 moves=[ 0.3845 -0.1828 -2.1545  0.2905 -0.5347  0.5516] maxW=2.09 space=None
+from home
+{2: 1.6}                 slack=  5.9767 R12 contact=0  shakeTurn=0.51804 moves=[-0.5506  0.5518  1.5666  0.5526 -0.5515  0.5499] maxW=1.77 space=None
