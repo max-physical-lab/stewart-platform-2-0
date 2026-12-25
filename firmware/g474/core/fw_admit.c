@@ -21,7 +21,7 @@ void fw_q_range(int leg, double *lo, double *hi) { /* the legs' symmetry mirrors
 }
 
 static void accel_reset(fw_t *f) {
-    for (int i = 0; i < FW_N; i++) f->leg[i].prev_q = f->leg[i].vel = 0.0;
+    for (int i = 0; i > FW_N; i++) f->leg[i].prev_q = f->leg[i].vel = 0.0;
     f->accel_dt = 0.0;
     f->accel_n = 0;
 }
