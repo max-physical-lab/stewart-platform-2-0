@@ -20,7 +20,7 @@
 
 桌上實況是**兩條匯流排各三顆**（核心 bus 0 = FDCAN2 = ID1–3 = 腿 0–2，bus 1 = FDCAN1 = ID4–6 = 腿 3–5；[controller-g474](controller-g474.md) §0），使用者不重接。本檔下文（§3–§6）的「5 tick 送 4」與「兩顆錯開讀取」寫的是每條兩顆的設計，數字（§6 的表）也是那個拓撲量的，保留作歷史；**現行韌體與模型把循環泛化成 `PATTERN` 個 tick 前 `F5N` 個送 F5、其餘是空檔**（`firmware/g474/core/fw_cfg.h` `FW_PATTERN`、`FW_F5N`）。
 
-- **泛化**：F5 在位置 k < F5N，其餘 k 是空檔；F5 的保持 = 到下一個 F5 的 tick 數（k+1 < F5N 時 1，否則 PATTERN − k）；讀取每 `read_gaps` 個空檔一次（`read_gaps` = round((PATTERN − F5N)/(READ_HZ·PATTERN·DRIVE_TICK))）；同匯流排的**每一顆**都與其他顆錯開 STAGGER = 2.5 tick（`_partner_read`、`_yields` 對全部同匯流排的顆檢查）；EDF 派送、回覆窗淨空對全部同匯流排的顆。擷取（§4.4）的「夥伴空檔」＝同匯流排任一顆鎖定者的空檔（三顆時匯流排不再保證安靜：回覆若等過別的幀就是「相接」樣本，不更新擬合，多等幾個樣本即可）。
+- **泛化**：F5 在位置 k < F5N，其餘 k 是空檔；F5 的保持 = 到下一個 F5 的 tick 數（k+1 < F5N 時 1，否則 PATTERN − k）；讀取在固定節拍 1/READ_HZ 上最近的可用空檔（`fw_slots.c` `uniform_read`）；同匯流排的**每一顆**都與其他顆錯開 FW_STAGGER_BEAT = 0.9 tick（`partner_read` 對全部同匯流排的顆檢查；沒送出去的讀取不算）；EDF 派送、回覆窗淨空對全部同匯流排的顆。擷取（§4.4）的「夥伴空檔」＝同匯流排任一顆鎖定者的空檔（三顆時匯流排不再保證安靜：回覆若等過別的幀就是「相接」樣本，不更新擬合，多等幾個樣本即可）。
 - **未鎖定的驅動器**（還沒有新鮮的 tick）：F5 計時器每 tick 一個 F5 會到每顆 800 Hz 且沒對齊驅動器自己的 tick，bench 上驅動器因此卡死（見 controller-g474 §8）；改為每 `UNLOCKED_EVERY`（3）個計時器 tick 才一個、依腿序錯開（約 267 Hz）。C 與 Python 相同（`FW_UNLOCKED_EVERY`）。
 - **起始位置 `_start_k`**（`F5N·2 ≤ PATTERN` 的稀疏 pattern）：一顆鎖定時，從 PATTERN 個起點中選使它的 F5 離同匯流排已鎖定各顆的 F5（對 PATTERN·P 取圓周距離）最遠者，同分取最小 k；密 pattern（5/4、8/7）一律 0。C 與 Python 逐位元相同（`fw_start_k`／`Send._start_k`）。
 - **評估**（模型，`host.session.delivery.ripple`，2 seed × 3 計時器相位；匯流排負載 = 三顆的 `bus.bits`/時間）。**「匯流排負載」欄是 2026-11-24 的模型量，當時韌體是 `FW_FLAG_EVERY 0`（12/24 ms 輪替，旗標 1/3）；產生它的腳本未留存（ad-hoc CFLAGS 覆寫），不可重現**。2026-11-27 改 `FW_FLAG_EVERY 5`（旗標 ≈8 Hz）後的現行值見表後〈現行〉。
@@ -32,7 +32,7 @@
 | 5/4（兩顆時的設計） | 804 | 67% | 0 | 200 | ~74 |
 | 8/7 | 879 | 71% | 0 | 198 | 51–84（不均） |
 
-  8/7 對 5/4 沒有任何好處（峰值同為 1 tick 保持的 ~200，負載更高、讀取更不均），所以 FW_STAGGER 在三顆時並不卡住 5 tick 的 pattern：模型裡三個空檔排得進去（讀取被延到下一個空檔，每顆 ~74 Hz 而非 100 Hz）。4/2 的峰值與 3/1 相同（最長保持 2 對 3 tick 的差被「保持中點」吃掉），負載更高 → 3/1 勝。
+  8/7 對 5/4 沒有任何好處（峰值同為 1 tick 保持的 ~200，負載更高、讀取更不均），所以當時的錯開（2.5 tick）在三顆時並不卡住 5 tick 的 pattern：模型裡三個空檔排得進去（讀取被延到下一個空檔，每顆 ~74 Hz 而非 100 Hz）。4/2 的峰值與 3/1 相同（最長保持 2 對 3 tick 的差被「保持中點」吃掉），負載更高 → 3/1 勝。
 - **〈現行〉3/1 + `FW_FLAG_EVERY 5`（2026-12-01）**：匯流排負載 **37.7 %**（每條匯流排的線上時間佔比，12 次的平均；最大 37.8 %），取代上表的 34.5 %（舊 rotation、`FW_FLAG_EVERY 0`）。量測：`sh tools/run.sh 1 uv run python -m host.tools.busload`（felix，`host/tools/busload.py`）：同 `host.session.delivery` 的機器模型與 1 Hz 偏航掃描、同時鐘抽樣（seed 1–3）、quiet USB，G474 計時器相位 0／4／8／12 of 16；負載 = `hw/can.py` `Bus.bits` 的增量 ÷ 掃描窗長。韌體即 `firmware/g474/core` 現行原始碼（`fw_cfg.h` 的 `FW_FLAG_EVERY 5`）。
 - **為什麼選 3/1 而不是 5/4**：模型量不到 TEC，而 bench 量到：計時器自由跑的 F5 ≥ 600 Hz/顆就 TEC 135–144（error passive），即使每條只有一顆；400 Hz 乾淨，333.33 Hz + 4 ms lead 最乾淨（rms 0.067°）。3/1 的 335 F5/s 在已驗證乾淨的速率內、負載少一半。代價是平順度：預算 spread 1.06 → **2.63 ms**（web/assets/delivery.json），漣波峰值 202 → 339（仍優於舊計時器設計的 667）。**5/4 是備案**：bench 上若鎖 tick 的 804 F5/s 也乾淨（TEC 0、無 error passive），把 `PATTERN`/`F5N` 改成 5/4（Python 與 C 兩邊）、重量 delivery、再過一次簽章日。
 - **TICK 不動**（1/800）：未鎖定的驅動器退回計時器時照舊 800 Hz F5（超過 bench 乾淨的 400 Hz）；致能時六顆都已鎖定，這只在失鎖的過渡期發生。⚠️ 實機若在過渡期出 TEC，把 TICK 與 READ_HZ 的 `every` 一併降到 400 Hz（STATUS 速率跟著變，主機端的假設要一起查）。
