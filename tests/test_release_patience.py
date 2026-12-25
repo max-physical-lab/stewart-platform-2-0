@@ -25,7 +25,7 @@ def make(rules_say=(), machine_says=(), nothing_to_do=False):
             raise rules.pop(0)
         return nothing_to_do
 
-    def send_power(action, leg=None):
+    def send_power(action, leg=None, by=None):
         log.sent += 1
         if machine:
             raise machine.pop(0)

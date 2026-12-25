@@ -14,7 +14,9 @@ role, who), target (the pose), digest (sha256 of the asked parameters), event, p
 The writes run on one thread (`_WRITER`), in the order they were asked, the file's read on another (`_READER`): none under the runner's lock or
 on a Stop's thread, a caller that waits waits a bounded time, and a lookup never delays an intent. A row the disk refused is tried again with the
 next one, and the hub's orderly end waits for them all (`close`, bounded). A row not on disk (not yet, or refused by it) is still this process's
-evidence: a lookup shows it with `unsaved` (why).
+evidence: a lookup shows it with `unsaved` (why). Two more kinds ride the same file and thread: a calibration's end (`kind: "calibration"`,
+`result`, `by`) and a power command (`kind: "power"`, `action`, `by`, `answer`); neither is a job, and `recent` lists the power rows beside
+the jobs.
 
 A lookup (`record`, `recent`) is the file's rows of earlier boots, read once (one hub writes the file, so they never change after this process
 starts), and this process's own; nothing here installs, resends or plans a Go."""
@@ -267,6 +269,26 @@ class Journal:
         self._cal_cache = ((len(rows), boot), last)
         return last
 
+    def power(self, action: str, by: dict, answer: str, leg: int | None = None) -> None:
+        """One power command of `action` (enable, release, clear, reboot: host/served/realsession.py `send_power`) and the board's answer
+        (`ok`, its refusal's words, or `already off` when the rules had nothing to send), handed to the writer like a job's end: no disk
+        access here, so a Release never waits for it. `job --list` shows these rows (`recent`'s `power`)."""
+        with self._lock:
+            if self._boot is None:
+                self._boot = new_boot()
+            self._append_locked(
+                {
+                    "boot": self._boot,
+                    "git": BUILD,
+                    "kind": "power",
+                    "t": _now(),
+                    "action": action,
+                    **({"leg": leg} if leg is not None else {}),
+                    "by": by,
+                    "answer": answer,
+                }
+            )
+
     def placed(self, go, session) -> None:
         """`go` is installed on `session` (RealLive.drive, under the runner's lock: no disk access): a Go's job's end is from now the hold's or the
         watchdog's to journal (`ended`). Nothing for a mode with no job."""
@@ -360,13 +382,16 @@ class Journal:
         return {**_record(job, by_job[job], boot), **({"journal": {"unread": unread}} if unread is not None else {})}
 
     def recent(self, n: int) -> dict:
-        """The newest `n` jobs' records, newest first, the journal's coverage, and a `note` when a target is not enough to tell them apart."""
+        """The newest `n` jobs' records, newest first, the journal's coverage, and a `note` when a target is not enough to tell them apart.
+        `power`: the newest `n` power rows (enable, release, clear, reboot), newest first, as `job --list` shows them."""
         rows, unread, boot = self._rows()
         by_job = _grouped(rows)
         jobs = [_record(j, by_job[j], boot) for j in list(by_job)[-n:][::-1]]
         alike = len({str(r["target"]) for r in jobs}) < len(jobs)
+        power = [r for r in reversed(rows) if r.get("kind") == "power"][:n]
         return {
             "jobs": jobs,
+            "power": power,
             "journal": self._coverage(by_job, unread, boot),
             **({"note": SAME_TARGET} if alike else {}),
         }

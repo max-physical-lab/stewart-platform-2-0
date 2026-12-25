@@ -139,6 +139,8 @@ class RealLive:
         self.recal = recalibrate.Recalibrate(self)  # the zeros' whole recovery, one job (host/served/recalibrate.py)
         self.idle = idlepark.IdlePark(self)  # the end of work: hold, then park (host/served/idlepark.py)
         self.jobs = jobs.Journal()  # the Move jobs' journal (host/served/jobs.py): their ids, rows and lookups
+        if session is not None:
+            session.journal = self.jobs  # (its power answers are rowed there: host/served/realsession.py `send_power`)
         self.planning = None  # the start under way, from its first wait to its install (host/safety/certify.py certifying): the frames' `certifying`
         self.policy = verbs.policy_for(
             spec.kind
@@ -238,6 +240,7 @@ class RealLive:
     @session.setter
     def session(self, value: Session) -> None:  # test-only shim: prod swaps `_active` atomically in demote/adopt
         self._active = (value, self._active[1])
+        value.journal = self.jobs
 
     @property
     def spec(self) -> machsel.MachineSpec:
@@ -307,6 +310,7 @@ class RealLive:
             raise RuntimeError("adopt over a live port claim")
         old, _ = self._active
         self._active, self.port.serial_token = (session, spec), token
+        session.journal = self.jobs
         self.stops.bind(session)  # (the freeze outlives the session: round 12 #145)
         old.close(stop=False)
         if not isinstance(
