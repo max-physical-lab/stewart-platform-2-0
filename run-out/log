@@ -1,0 +1,2 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+slope learned [ -0.612  14.435 -13.261] after_hand [0. 0. 0.] pull_err_released_last200 84.32
