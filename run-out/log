@@ -1,0 +1,41 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (0 s)
+lint: complexity ok (4 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (4 s)
+lint: step-trailer ok (1 s)
+lint: suppression ok (2 s)
+lint: regen ok (3 s)
+lint: imports ok (1 s)
+lint: depcruise ok (3 s)
+lint: depcruise-agent ok (2 s)
+lint: strict-js ok (7 s)
+lint: tsc ok (7 s)
+lint: knip ok (3 s)
+lint: eslint ok (4 s)
+lint: lizard ok (1 s)
+lint: rust ok (3 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 569B  cpu 20s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 569B  cpu 61s  silent, busy  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  90s  out 569B  cpu 1s  silent, idle  (idle 30s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 185 listed paths unchanged since their pass, not checked
+strict: tests/test_cal_sync.py has type errors (1):
+  130: Argument of type "list[_Awaited]" cannot be assigned to parameter "value" of type "list[Answer]" in function "__setitem__" (reportArgumentType)
+strict: 185 listed paths, 19 of 174 candidates checked (failed)
+lint: basedpyright FAILED (75 s)
+lint: vulture ok (10 s)
+lint: rules ok (25 s)
+lint: write-guard ok (11 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (4 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 114s  (01-sh-tools-lint-sh.log)
