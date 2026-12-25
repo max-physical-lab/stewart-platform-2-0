@@ -439,3 +439,4 @@ t7f-test_camera_authority_ws cmd tests7 t7f-test_camera_authority_ws sh tools/te
 t7f-test_current_trial_hub cmd tests7 t7f-test_current_trial_hub sh tools/test-one.sh tests/test_current_trial_hub.py
 t7f-test_hold_hub cmd tests7 t7f-test_hold_hub sh tools/test-one.sh tests/test_hold_hub.py
 t7f-test_hold_takeover cmd tests7 t7f-test_hold_takeover sh tools/test-one.sh tests/test_hold_takeover.py
+t7f-test_idlepark_emu cmd tests7 t7f-test_idlepark_emu sh tools/test-one.sh tests/test_idlepark_emu.py
