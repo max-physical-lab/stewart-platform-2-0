@@ -34,6 +34,7 @@ class AbsentMachine:
     has_firmware = False  # (no G474 answers: there are no HEALTH frames)
     zeros_unverified: str | None = None  # (set by the session once the machine is up: the live machine)
     clock = None  # (the live machine's link clock: none while no device is there)
+    client = None  # (RtMachine.client, the connection to its daemon)
     adoptable: frozenset = frozenset()
     expect = 0
     reader_failed: str | None = None  # (the live machine's: a device's reader thread; none here)

@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from typing import Any, TypeGuard
 
-# a start refused because the setpoint it is certified from did not stand (host/served/realsession.py wait_still, and the two installs that look at it
+# a start refused because the setpoint it is certified from did not stand (host/served/realsession.py wait_still, and the check at its install that looks at it
 # again): for the moment, not for the move itself, so a recorder asks again (host/analysis/recdrive.py)
 SETPOINT_MOVED = "setpoint_moved"
 LOOK_STALE = "look_stale"  # no watch has agreed lately that the encoders are right; the refusal asks for a look (host/calrun/consistency.py)
@@ -20,7 +20,7 @@ HOLD_ENDED = (
     "hold_ended"  # the bench hold a start was sent under ended before its install (host/session/leasing.py watch_hold)
 )
 CAL_LATE = (
-    "cal_late"  # the realtime daemon has yet to confirm the crank zeros it was told (host/served/rtrun.py cal_late)
+    "cal_late"  # the realtime daemon has yet to confirm the crank zeros it was told (host/served/orders.py cal_late)
 )
 # the refusals that pass by themselves: the same request may go a while later with nobody doing anything (host/served/idlepark.py asks again)
 PASSING = frozenset({SETPOINT_MOVED, LOOK_STALE, HOST_STALLED, START_UNDER_WAY, JOURNAL_LATE, HOLD_ENDED, CAL_LATE})
