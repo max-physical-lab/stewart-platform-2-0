@@ -1,0 +1,64 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S20 1 failed, 91 passed in 15.95s
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[power.motor]
+== S21 17 failed, 75 passed in 16.96s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+test_nothing_a_command_does_comes_after_a_stop[power.motor]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+== S22 17 failed, 75 passed in 18.67s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+test_nothing_a_command_does_comes_after_a_stop[power.motor]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+== S24 31 failed, 61 passed in 16.59s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+test_what_ends_a_start_before_its_install_installs_nothing[script-certified-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[script-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[script-not begun-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[move-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[move-certified-_hold_ran_out-the hold on the bench 
+test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_hold_ran_out-the hold on the bench 
