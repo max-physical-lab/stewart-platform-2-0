@@ -112,7 +112,7 @@ class Balance:
         self.approach = approach
         self.level = np.zeros(6) if level is None else np.asarray(level, float)
         self.cone = cone
-        self.est = BallKF(k, kf)
+        self.est = BallKF(k, kf, radius_mm=radius_mm)
         self.gate, self.size, self.nudge = BallGate(), BallSize(radius_mm), Nudge()
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
@@ -310,6 +310,7 @@ class Balance:
         it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
         stopped between), and the filter is told so."""
         radius = self.size.radius(f.t, f.px, self.resting_radius(f, R, x))
+        self.est.radius_mm = radius  # (the radius the trial reads this ball with turns its heavy side)
         xy = self.cam.backproject(f.px, R, x, radius)[:2]
         seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
         if seen == "new":

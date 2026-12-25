@@ -1,8 +1,9 @@
 """The steps of the ball's filter, compiled; the model they stand for is control/estimator.py's. No call here is answered by the platform's math
 library (`math.sqrt` is IEEE's), so their results are the same bits on every platform (tests/test_kfkernel.py).
 
-    x (13,)          the ball: place 0:2, speed 2:4, pull 4:6, level 6:8, drag 8, gain 9, slope of the pull 10:13 (xx, xy, yy)
-    P (13, 13)       its covariance
+    x (16,)          the ball: place 0:2, speed 2:4, pull 4:6, level 6:8, drag 8, gain 9, slope of the pull 10:13 (xx, xy, yy),
+                     heavy side 13:16 (its pull in the plate frame: plane 13:15, normal 15; mm/s²)
+    P (16, 16)       its covariance
     m (14,)          what else is known of it: LIES, AT (2), NOISE, COUNT, SINCE, MISS, ODD, ODDS (2 × 3)
     Z (FRAMES, 7)    its last frames, a ring: (t, x, y); the odd ones are not among them; and level, drag and gain as they were told before each
     s                KFSpec's numbers by name
@@ -19,7 +20,8 @@ from source.jitcache import fresh
 
 fresh(__file__)
 
-N = 13
+N = 16
+TURN = 0.125  # rad: a step turns the heavy side by at most this (subdivided in `ahead`/`slopes`)
 # m: 1 while it lies; where it does, or did last (mm); the frames' noise (mm²); how many; since when it lies; what the frames miss its forecast by, as a
 # share of the variance that is expected of it; how many odd ones came in a row (2 at most), and the last two of them: (t, x, y) each, the older first
 LIES, AT, NOISE, COUNT, SINCE, MISS, ODD, ODDS, M = 0, 1, 3, 4, 5, 6, 7, 8, 14
@@ -54,9 +56,14 @@ SAYS_MIN = 5.0  # mm/s²: and neither says more than this
 
 
 @numba.njit(cache=True)
-def ahead(x, a0, a1, dt, s):
-    """x of a ball that rolls, dt s on under the tilt's pull a. Implicit in what damps (the drag, and the way over which a place's pull is forgotten), so a
-    late tick or a fast ball, which make a long step, do not set it swinging."""
+def _turns(x, dt, s):
+    """How many steps of at most TURN rad of rolling turn the heavy side in dt s at this speed."""
+    n = int(math.sqrt(x[2] * x[2] + x[3] * x[3]) * dt / s.radius_mm / TURN) + 1
+    return n if n <= 128 else 128
+
+
+@numba.njit(cache=True)
+def _ahead1(x, a0, a1, dt, s):
     vx, vy = x[2], x[3]
     speed2 = vx * vx + vy * vy
     slows = 1 + x[8] * dt / math.sqrt(speed2 + SLOW * SLOW)
@@ -64,13 +71,31 @@ def ahead(x, a0, a1, dt, s):
     x[3] = (vy + ((1 + x[9]) * a1 + x[5]) * dt) / slows
     x[0] += (vx + x[2]) * dt / 2
     x[1] += (vy + x[3]) * dt / 2
+    # the heavy side turns with the way rolled: h += a x h + (a x (a x h))/2, a = (z x v)/r * dt (the old v, the plate frame)
+    ax, ay = -vy * dt / s.radius_mm, vx * dt / s.radius_mm
+    h0, h1, h2 = x[13], x[14], x[15]
+    u0, u1, u2 = ay * h2, -ax * h2, ax * h1 - ay * h0
+    x[13] = h0 + u0 + ay * u2 / 2
+    x[14] = h1 + u1 - ax * u2 / 2
+    x[15] = h2 + u2 + (ax * u1 - ay * u0) / 2
+    # the place's pull (the pull less the heavy side's plane part) fades and slopes as before; the pull is their sum
     keep, back = _keeps(speed2, dt, s), dt / (s.uneven_mm * s.uneven_mm)
-    ex, ey = x[4] - x[6], x[5] - x[7]
+    ex, ey = x[4] - h0 - x[6], x[5] - h1 - x[7]
     x[10] = keep * (x[10] - back * ex * vx)
     x[11] = keep * (x[11] - back * (ex * vy + ey * vx) / 2)
     x[12] = keep * (x[12] - back * ey * vy)
-    x[4] += (x[10] * vx + x[11] * vy) * dt
-    x[5] += (x[11] * vx + x[12] * vy) * dt
+    x[4] += (x[10] * vx + x[11] * vy) * dt + x[13] - h0
+    x[5] += (x[11] * vx + x[12] * vy) * dt + x[14] - h1
+
+
+@numba.njit(cache=True)
+def ahead(x, a0, a1, dt, s):
+    """x of a ball that rolls, dt s on under the tilt's pull a. Implicit in what damps (the drag, and the way over which a place's pull is forgotten), so a
+    late tick or a fast ball, which make a long step, do not set it swinging. Turned in steps of at most TURN rad."""
+    n = _turns(x, dt, s)
+    h = dt / n
+    for _ in range(n):
+        _ahead1(x, a0, a1, h, s)
 
 
 @numba.njit(cache=True)
@@ -81,8 +106,8 @@ def _keeps(speed2, dt, s):
 
 
 @numba.njit(cache=True)
-def slopes(x, a0, a1, dt, s):
-    """F (N, N): what `ahead` makes of a small change of x (but for what _keeps owes to the speed)."""
+def _slopes1(x, a0, a1, dt, s):
+    """F (N, N) of one `_ahead1` step: what it makes of a small change of x."""
     F = np.eye(N)
     vx, vy, f = x[2], x[3], x[8]
     speed2 = vx * vx + vy * vy
@@ -100,14 +125,31 @@ def slopes(x, a0, a1, dt, s):
     F[0, 2] += dt / 2
     F[1, 3] += dt / 2
     keep, back = _keeps(speed2, dt, s), dt / (s.uneven_mm * s.uneven_mm)
-    ex, ey, d = x[4] - x[6], x[5] - x[7], keep * back
+    ex, ey, d = x[4] - x[13] - x[6], x[5] - x[14] - x[7], keep * back  # the place's pull off its level
     F[10, 10] = F[11, 11] = F[12, 12] = keep
     F[10, 2], F[10, 4], F[10, 6] = -d * ex, -d * vx, d * vx
     F[12, 3], F[12, 5], F[12, 7] = -d * ey, -d * vy, d * vy
     F[11, 2], F[11, 4], F[11, 6] = -d * ey / 2, -d * vy / 2, d * vy / 2
     F[11, 3], F[11, 5], F[11, 7] = -d * ex / 2, -d * vx / 2, d * vx / 2
-    jxx, jyy = keep * (x[10] - back * ex * vx), keep * (x[12] - back * ey * vy)
-    jxy = keep * (x[11] - back * (ex * vy + ey * vx) / 2)
+    F[10, 13], F[12, 14] = (
+        d * vx,
+        d * vy,
+    )  # (the slope owes the heavy side's plane part the opposite sign to the pull's)
+    F[11, 13], F[11, 14] = d * vy / 2, d * vx / 2
+    bxx, byy = x[10] - back * ex * vx, x[12] - back * ey * vy
+    bxy = x[11] - back * (ex * vy + ey * vx) / 2
+    jxx, jyy, jxy = keep * bxx, keep * byy, keep * bxy
+    if (
+        speed2 > 0
+    ):  # what _keeps owes to the speed: keep = (1 + |v| dt/L)^-2, d/dv = -2 keep (dt/L) v / (|v| (1 + |v| dt/L))
+        q = math.sqrt(speed2) * dt / s.uneven_mm
+        dk = -2 * keep * dt / s.uneven_mm / (math.sqrt(speed2) * (1 + q))
+        F[10, 2] += dk * vx * bxx
+        F[10, 3] += dk * vy * bxx
+        F[11, 2] += dk * vx * bxy
+        F[11, 3] += dk * vy * bxy
+        F[12, 2] += dk * vx * byy
+        F[12, 3] += dk * vy * byy
     for j in range(2, N):
         F[4, j] += (vx * F[10, j] + vy * F[11, j]) * dt
         F[5, j] += (vx * F[11, j] + vy * F[12, j]) * dt
@@ -115,6 +157,48 @@ def slopes(x, a0, a1, dt, s):
     F[4, 3] += jxy * dt
     F[5, 2] += jxy * dt
     F[5, 3] += jyy * dt
+    # the heavy side's turn: h' = h + a x h + (a x (a x h))/2, a = (z x v)/r * dt; its plane part joins the pull (less the h it was)
+    ax, ay = -vy * dt / s.radius_mm, vx * dt / s.radius_mm
+    h0, h1, h2 = x[13], x[14], x[15]
+    u0, u1, u2 = ay * h2, -ax * h2, ax * h1 - ay * h0
+    F[13, 13], F[13, 14], F[13, 15] = 1 - ay * ay / 2, ax * ay / 2, ay
+    F[14, 13], F[14, 14], F[14, 15] = ax * ay / 2, 1 - ax * ax / 2, -ax
+    F[15, 13], F[15, 14], F[15, 15] = -ay, ax, 1 - (ax * ax + ay * ay) / 2
+    F[4, 13] += F[13, 13] - 1.0
+    F[4, 14] += F[13, 14]
+    F[4, 15] += F[13, 15]
+    F[5, 13] += F[14, 13]
+    F[5, 14] += F[14, 14] - 1.0
+    F[5, 15] += F[14, 15]
+    for c in range(2):  # dh'/dv, b = da/dv per axis
+        dtv = dt / s.radius_mm
+        bx, by = (0.0, dtv) if c == 0 else (-dtv, 0.0)
+        bh0, bh1, bh2 = by * h2, -bx * h2, bx * h1 - by * h0
+        bu0, bu1, bu2 = by * u2, -bx * u2, bx * u1 - by * u0
+        dh0 = bh0 + (bu0 + ay * bh2) / 2
+        dh1 = bh1 + (bu1 - ax * bh2) / 2
+        dh2 = bh2 + (bu2 + ax * bh1 - ay * bh0) / 2
+        F[13, 2 + c], F[14, 2 + c], F[15, 2 + c] = dh0, dh1, dh2
+        F[4, 2 + c] += dh0
+        F[5, 2 + c] += dh1
+    return F
+
+
+@numba.njit(cache=True)
+def slopes(x, a0, a1, dt, s):
+    """F (N, N) of `ahead`: its steps composed, as it subdivides them."""
+    n = _turns(x, dt, s)
+    h, F, y = dt / n, np.eye(N), x.copy()
+    for _ in range(n):
+        G = _slopes1(y, a0, a1, h, s)
+        nxt = np.zeros((N, N))
+        for i in range(N):
+            for k in range(N):
+                if G[i, k] != 0.0:
+                    for j in range(N):
+                        nxt[i, j] += G[i, k] * F[k, j]
+        F, y = nxt, y
+        _ahead1(y, a0, a1, h, s)
     return F
 
 
@@ -208,6 +292,10 @@ def _unsure(x, P, level2, s):
         P[10 + 2 * i, 10 + 2 * i] = uneven2 / (s.uneven_mm * s.uneven_mm)
     P[8, 8], P[9, 9], P[11, 11] = s.drag_sd * s.drag_sd, s.gain_sd * s.gain_sd, P[10, 10] / 2
     x[10:] = 0.0
+    for i in range(
+        3
+    ):  # a heavy side nothing is known of: as far off its middle as the sampled balls' pulls are, per axis
+        P[13 + i, 13 + i] = s.heavy * s.heavy
 
 
 @numba.njit(cache=True)
