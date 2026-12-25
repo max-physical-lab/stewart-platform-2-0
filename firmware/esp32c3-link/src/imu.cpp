@@ -19,7 +19,6 @@ static bool adlpf_set;  // `imu cfg` gave it: only then is 0x1D written (the MPU
 static const uint8_t AVG_DEFAULT = 5;  // reads averaged into a line unless `imu avg` says otherwise (user 12-12: 200 lines/s of 1 kHz reads; REAL A/B: the 50-100 Hz noise falls 30 %)
 static uint8_t avg_n = AVG_DEFAULT;  // `imu avg <n>`: reads averaged into one line (1: every read is a line)
 static imuwin_t win;
-static char none_line[32];  // the window's first failed read's `imu none` line: sent when the window fills (imuwin_read)
 static bool awake;  // woken and its ranges set since the last failure
 static uint32_t n_samples, n_skipped;  // the stream's samples taken, and the slots it skipped (behind by more than 100 ms: counts)
 
@@ -169,9 +168,8 @@ bool imu_poll(uint32_t now_us, char *out, size_t cap) {
     int16_t v[7];
     int64_t at;
     bool ok = read7(v, &at, out, cap);  // (a failed read counts toward the window: its `imu none` line goes at the window's rate, not the read's)
-    if (!ok && !win.bad) snprintf(none_line, sizeof none_line, "%s", out);  // (the window's first failure: its line is the one sent when the window fills, this read included)
-    if (imuwin_read(&win, ok ? v : NULL, at, avg_n)) {
-        if (win.bad) snprintf(out, cap, "%s", none_line);
+    if (imuwin_read(&win, ok ? v : NULL, at, avg_n, ok ? NULL : out)) {
+        if (win.bad) snprintf(out, cap, "%s", win.none_line);
         else {
             imuavg_mean(&win.acc, v);
             format(v, imuavg_stamp_us(&win.acc), out, cap);
