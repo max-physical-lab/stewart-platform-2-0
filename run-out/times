@@ -1,0 +1,1 @@
+r1-rb cmd cloud/r1-probe 8ad43e1c033dd48c61f7013359212a68e1e5e81c rc=1 ready_s=7 run_s=280 host=vm ended=19:52:20Z cpu_s=324 cores=1.16 mem_mb=435
