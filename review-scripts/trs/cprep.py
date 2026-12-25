@@ -29,6 +29,7 @@ seq = '\n'.join(f'    TR("*{x}", {x}());' for x in re.findall(r'(?m)^    (ut_\w+
 #include <errno.h>
 #include <signal.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -36,6 +37,7 @@ seq = '\n'.join(f'    TR("*{x}", {x}());' for x in re.findall(r'(?m)^    (ut_\w+
 #include "ut.h"
 int ut_failures, ut_checks, ut_leaf, ut_quiet;
 static FILE *res;                 /* the results: `T name end seconds` */
+static int *hung;                 /* shared: tests of this fault ended by their limit; after 3 the rest is not run (`H`) */
 static char *only;                /* the names to run, each between two blanks; NULL: all */
 static char limits[1 << 17];      /* ` name seconds` a test */
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + 1e-9 * (double)t.tv_nsec; }
@@ -43,8 +45,9 @@ int ut_child(const char *name) {  /* 1: in the child; the parent waits and write
     char key[256]; const char *l;
     snprintf(key, sizeof key, " %s ", name);
     if (only && !strstr(only, key)) return 0;
+    if (*hung >= 3 && name[0] != '*') { fprintf(res, "T %s H 0 0\\n", name); fflush(res); return 0; }
     double limit = 60.0, t0 = now();
-    if (ut_quiet && (l = strstr(limits, key))) limit = 0.5 + 10.0 * atof(l + strlen(key));
+    if (ut_quiet && (l = strstr(limits, key))) limit = 0.3 + 10.0 * atof(l + strlen(key));
     if (name[0] == '*') limit = 100.0;
     fflush(stdout); fflush(res);
     pid_t p = fork();
@@ -55,6 +58,7 @@ int ut_child(const char *name) {  /* 1: in the child; the parent waits and write
         return 1;
     }
     int st = 0; while (waitpid(p, &st, 0) < 0 && errno == EINTR) {}
+    if (only && name[0] != '*' && WIFSIGNALED(st) && WTERMSIG(st) == SIGALRM) ++*hung;
     fprintf(res, "T %s %s%d %.4f %d\\n", name, WIFSIGNALED(st) ? "sig" : "", WIFSIGNALED(st) ? WTERMSIG(st) : WEXITSTATUS(st), now() - t0, (int)p); fflush(res);
     return 0;
 }
@@ -65,6 +69,7 @@ static void all(void) {
  * fwtest RESULTS LIMITS JOBS     for each line `id name name ...` of JOBS those tests with that fault */
 int main(int c, char **a) {
     res = fopen(a[1], "w"); if (!res) return 2;
+    hung = mmap(NULL, sizeof *hung, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0); if (hung == MAP_FAILED) return 2;
     if (c < 4) { all(); return 0; }
     FILE *f = fopen(a[2], "r"); if (!f) return 2;
     limits[fread(limits, 1, sizeof limits - 1, f)] = 0; fclose(f);
@@ -74,7 +79,7 @@ int main(int c, char **a) {
     while (fgets(line, sizeof line, f) && now() < end) {
         char *sp = strchr(line, ' '); if (!sp) continue;
         for (char *q = sp; *q; q++) if (*q == '\\n') *q = ' ';
-        only = sp; trs_m = atoi(line);
+        only = sp; trs_m = atoi(line); *hung = 0;
         fprintf(res, "M %d\\n", trs_m); all();
     }
     fprintf(res, "END\\n"); fclose(res); return 0;

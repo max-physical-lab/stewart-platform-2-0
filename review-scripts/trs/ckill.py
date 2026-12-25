@@ -61,6 +61,6 @@ with open(OUT / 'ckill.jsonl', 'w') as out:
         for i in ids:
             k = {}
             for t, (s, d, _) in R[i].items():
-                if s != '0': k[t] = 'T' if s == 'sig14' else 'F' if s == '1' else 'C'
+                if s != '0': k[t] = 'T' if s == 'sig14' else 'F' if s == '1' else 'H' if s == 'H' else 'C'
             out.write(json.dumps({'id': i, 'k': k}) + '\n'); n += 1; c += bool(k)
 print(f'{n} faults run, {c} caught, at {time.time() - t0:.0f} s')
