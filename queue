@@ -1634,3 +1634,9 @@ ps-2a cmd cloud/platespeed ps-2a sh evals/simspeed_cases.sh 2 a
 ps-0b cmd cloud/platespeed ps-0b sh evals/simspeed_cases.sh 0 b
 ps-1b cmd cloud/platespeed ps-1b sh evals/simspeed_cases.sh 1 b
 ps-2b cmd cloud/platespeed ps-2b sh evals/simspeed_cases.sh 2 b
+cvcli1 cmd cloud/client-versions cvcli1 sh cv/cells.sh new:new old:new plan:new new:plan
+cvcli2 cmd cloud/client-versions cvcli2 sh cv/cells.sh old:old plan:plan old:plan plan:old
+cvswap1 cmd cloud/client-versions cvswap1 S=swap sh cv/cells.sh new:new:old new:old:new old:old:new old:new:old
+cvswap2 cmd cloud/client-versions cvswap2 S=swap sh cv/cells.sh new:new:plan new:plan:new plan:plan:new plan:new:plan
+cvsweep1 cmd cloud/client-versions cvsweep1 S=sweep sh cv/cells.sh new:new:1 new:new:2 old:new:3 new:old:4
+cvpage1 cmd cloud/client-versions cvpage1 S=pagecell P=2 sh cv/cells.sh new:new new:old
