@@ -124,6 +124,11 @@ RANGES: dict[str, Range] = {
         0.4,
         "MEASURED 0.3 for the REAL tennis ball, the bounds what its recordings still allow (docs/simulation.md)",
     ),
+    "heavy_mm": Range(
+        0.0,
+        0.6,
+        "MEASURED, REAL ping-pong ball: its centre of mass 0.44 mm off its middle, its pull 113 mm/s² (#2123); the upper bound ASSUMED",
+    ),
 }
 
 # what a ball of BALLS does not do alike every time it is put on the plate, as measured on the ball itself
@@ -179,6 +184,7 @@ def sample_ball(seed: int) -> Ball:
         relief_seed=float(seed),
         steep=math.tan(math.radians(max(0.0, r["steep_deg"]))),
         steep_share=r["steep_share"],
+        heavy=r["heavy_mm"] * 1e-3,
     )
     check(ball)
     return ball
@@ -207,6 +213,8 @@ def _bad_rolling(b: Ball) -> list[str]:
         bad.append(f"rolling resistance: roll {b.roll:g} must be at most the breakaway roll_s {b.roll_s:g}")
     if not (b.give >= 0 and b.relief >= 0 and b.steep >= 0):
         bad.append(f"give {b.give:g}, relief {b.relief:g} and steep {b.steep:g} must not be negative")
+    if not (b.heavy >= 0 and b.heavy < b.radius):
+        bad.append(f"heavy {b.heavy:g}: its centre of mass must lie off its middle by less than its radius")
     if not (b.relief_len > 0 and b.steep_len > 0 and 0 <= b.steep_share <= 1):
         bad.append(
             f"relief_len {b.relief_len:g} and steep_len {b.steep_len:g} must be positive, steep_share {b.steep_share:g} from 0 to 1"

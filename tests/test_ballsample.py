@@ -29,6 +29,7 @@ def test_every_sampled_ball_is_physical_and_inside_its_ranges():
         assert RANGES["density"].lo * (1 - 1e-9) <= density <= RANGES["density"].hi * (1 + 1e-9)
         assert b.roll <= b.radius * math.tan(math.radians(RANGES["roll_deg"].hi)) * (1 + 1e-9)
         assert b.roll <= b.roll_s and b.mu <= b.mu_s and 0 < b.restitution < 1 and 0.4 <= b.k <= RANGES["k"].hi + 1e-9
+        assert RANGES["heavy_mm"].lo <= b.heavy * 1e3 <= RANGES["heavy_mm"].hi
 
 
 def test_the_draws_cover_their_ranges_and_the_catalogs_balls_lie_inside_them():
@@ -79,6 +80,8 @@ def test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced():
     )
     for one in ("golf", "pingpong"):  # (without a breakaway of its own: roll_s 0)
         assert resolve(f"{one}:mass=0.04").breakaway == BALLS[one].roll
+    heavy = resolve("pingpong:heavy=0.00044")
+    assert heavy.heavy == 0.00044 and heavy.radius == BALLS["pingpong"].radius and is_unknown(heavy.name)
 
 
 def test_the_bench_ball_of_a_study_is_the_bench_ball_with_what_was_measured_to_differ_drawn_a_run():
