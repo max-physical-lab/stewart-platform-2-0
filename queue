@@ -283,3 +283,4 @@ arm-next-t2 cmd one-next-step arm-next-t2 git checkout -q 0453fad9835938acbc34db
 arm-jobs-5 cmd cloud/runner arm-jobs-5 rm -rf /tmp/arm-jobs-5; git clone -q https://github.com/max-physical-lab/pan-tilt-gimbal /tmp/arm-jobs-5 && cd /tmp/arm-jobs-5 && git checkout -q 1f2380c1ee3d21764b5923ae3bb872841b1a25a5 && uv sync -q --python 3.13 && { uv run ruff check .; uv run pytest -q; R=$?; uv run pytest -q tests/e2e || R=1; uv run pytest -q tests/e2e || R=1; uv run python mutants_tmp.py; exit $R; }
 arm-faults-1 cmd cloud/runner arm-faults-1 rm -rf /tmp/arm-faults-1; git clone -q https://github.com/max-physical-lab/pan-tilt-gimbal /tmp/arm-faults-1 && cd /tmp/arm-faults-1 && git checkout -q 5000f648b009b0eddad94e87371267e104864d1d && uv sync -q --python 3.13 && { uv run pytest -q tests/e2e tests/encoder tests/control tests/can tests/architecture; a=$?; uv run pytest -q tests/e2e; b=$?; [ $a -eq 0 ] && [ $b -eq 0 ]; }
 zz-a cmd main zz-a true
+zz-b cmd main zz-b true
