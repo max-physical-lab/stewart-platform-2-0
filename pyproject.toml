@@ -472,14 +472,11 @@ forbidden_modules = ["bench", "mech", "ident", "evals", "tools"]
 allow_indirect_imports = false
 
 [[tool.importlinter.contracts]]
-name = "bench is above host and below mech, ident and evals (bench.simreplay reaches tools today, #1749)"
+name = "bench is above host and below mech, ident and evals"
 type = "forbidden"
 source_modules = ["bench"]
 forbidden_modules = ["mech", "ident", "evals", "tools"]
 allow_indirect_imports = false
-ignore_imports = [
-    "bench.simreplay -> tools.score_tapes",
-]
 
 [[tool.importlinter.contracts]]
 name = "mech is above bench and the simulation, below ident and evals"

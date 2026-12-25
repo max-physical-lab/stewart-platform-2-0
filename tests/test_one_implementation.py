@@ -490,7 +490,6 @@ STOPS = {
     "host/served/realwall.py",
 }  # a Hold or a brake only
 SIMULATED = {
-    "bench/simreplay.py",
     "evals/validate.py",
     "host/session/simulate.py",
     "host/session/simtrial.py",
