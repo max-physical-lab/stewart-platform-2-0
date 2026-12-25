@@ -1,0 +1,40 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+follow-first | Stop still closes Follow, before its count | rc 1 | 43 red
+    FAILED tests/test_real_stop_batch.py::test_a_flood_of_stops_on_a_silent_link_is_answered_within_two_reply_timeouts
+    FAILED tests/test_real_stop_batch.py::test_a_flood_then_an_e_stop_is_answered_within_the_flood_bound
+    FAILED tests/test_real_stop_batch.py::test_a_stop_now_message_in_the_urgent_queue_runs_exactly_once
+    FAILED tests/test_real_stop_batch.py::test_a_stop_the_inbox_drops_at_its_cap_is_answered_once_by_its_own_call
+    FAILED tests/test_real_stop_epoch.py::test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance
+    FAILED tests/test_real_stop_modes.py::test_a_stop_at_steady_state_holds_the_driving_mode[balance]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_at_steady_state_holds_the_driving_mode[go]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_at_steady_state_holds_the_driving_mode[stream]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_holds_a_mode_installed_without_a_trial
+    FAILED tests/test_real_stop_modes.py::test_a_stop_just_after_the_install_holds_the_driving_mode[balance]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_just_after_the_install_holds_the_driving_mode[go]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_just_after_the_install_holds_the_driving_mode[stream]
+    43 failed, 130 passed, 1 deselected, 200 warnings in 97.28s (0:01:37)
+follow-last | Stop still closes Follow, after its count and token | rc 1 | 34 red
+    FAILED tests/test_real_stop_batch.py::test_a_flood_of_stops_on_a_silent_link_is_answered_within_two_reply_timeouts
+    FAILED tests/test_real_stop_batch.py::test_a_flood_then_an_e_stop_is_answered_within_the_flood_bound
+    FAILED tests/test_real_stop_batch.py::test_a_stop_now_message_in_the_urgent_queue_runs_exactly_once
+    FAILED tests/test_real_stop_batch.py::test_a_stop_the_inbox_drops_at_its_cap_is_answered_once_by_its_own_call
+    FAILED tests/test_real_stop_modes.py::test_a_stop_at_steady_state_holds_the_driving_mode[balance]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_at_steady_state_holds_the_driving_mode[go]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_at_steady_state_holds_the_driving_mode[stream]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_holds_a_mode_installed_without_a_trial
+    FAILED tests/test_real_stop_modes.py::test_a_stop_just_after_the_install_holds_the_driving_mode[balance]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_just_after_the_install_holds_the_driving_mode[go]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_just_after_the_install_holds_the_driving_mode[stream]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_while_the_balance_mode_is_built_cancels_its_start
+    34 failed, 139 passed, 1 deselected, 202 warnings in 82.92s (0:01:22)
+follow-run | the Stop's run still turns Follow off on the camera | rc 1 | 8 red
+    FAILED tests/test_real_stop_epoch.py::test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance
+    FAILED tests/test_stop_install_window.py::test_a_stop_in_a_drives_install_window_holds_the_installed_mode
+    FAILED tests/test_stop_sends_trim_freeze.py::test_a_stop_through_the_real_trim_tells_the_runner_and_a_dead_daemon_still_stops
+    FAILED tests/test_stopnote.py::test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply
+    FAILED tests/test_stopnote.py::test_waiting_stop_does_not_borrow_the_running_stops_board_result
+    FAILED tests/test_stopnote_busy.py::test_busy_runner_preserves_board_refusal_and_pending_hold
+    FAILED tests/test_stopnote_busy.py::test_busy_runner_stop_cannot_report_success_before_host_hold
+    FAILED tests/test_stopnote_busy.py::test_busy_runner_stop_timeout_leaves_background_hold_protected
+    8 failed, 165 passed, 1 deselected in 84.04s (0:01:24)
+ALL AS WANTED []
