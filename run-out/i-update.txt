@@ -1,0 +1,50 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...........F                                                             [100%]
+=================================== FAILURES ===================================
+_____ test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream _____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-147/test_an_update_goes_through_wh0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd9505e2990>
+
+    def test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream(tmp_path, monkeypatch):
+        """The real daemon asks every 2 s while no sample comes (rtcore imu_range.rs), and the ESP takes none during an update: nothing goes again for it."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+        popen, mine = subprocess.Popen, {"host.emu.emulator": "tests.test_espota"}  # (run as the emulator: _emulator)
+        monkeypatch.setattr(subprocess, "Popen", lambda cmd, **kw: popen([mine.get(x, x) for x in cmd], **kw))
+        s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
+        try:
+            link, img = s.machine.link, _image(60_000)
+>           got = espota.flash(link, img)
+                  ^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_espota.py:297: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+link = <host.rtclient.machine._AuxLink object at 0x7fd9505e5f30>
+image = b'\xe9\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00...81\x88\x8f\x96\x9d\xa4\xab\xb2\xb9\xc0\xc7\xce\xd5\xdc\xe3\xea\xf1\xf8\xff\x06\r\x14\x1b")07>ELSZahov}\x84\x8b\x92\x99'
+
+    def flash(link: AuxLink, image: bytes) -> dict:
+        """The update, then the new image's proof of life and its confirmation: {bytes, s, elf, slot, resent}. ValueError on any step (the
+        ESP is left running the image it had: an update not ended never boots; one that does not answer rolls back by itself)."""
+        elf = image_id(image)
+        start = time.monotonic()
+        ready = _answer(link, f"ota begin {len(image)} {hashlib.md5(image).hexdigest()}", "ota ")  # (ready, or its err)
+        if not ready.startswith("ota ready"):
+>           raise ValueError(f"esp flash: {ready}")
+E           ValueError: esp flash: imu 8184 -10 39 340 80 -96 3005 0868820
+
+host/machine/espota.py:144: ValueError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:53:07.941+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+FAILED tests/test_espota.py::test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream
+1 failed, 11 passed in 12.13s

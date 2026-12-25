@@ -1,0 +1,3 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+i  the update takes the first line heard for its answer  |  update  rc  1  |  E           ValueError: esp flash: imu 8184 -10 39 340 80 -96 3005 0868820  FAILED tests/test_espota.py::test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream
+CAUGHT by i the update takes the first line heard for its answer ['update']
