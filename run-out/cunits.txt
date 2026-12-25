@@ -1,0 +1,193 @@
+make: Entering directory '/home/user/stewart-platform-2-0/firmware/g474'
+rm -f build/stamp-*
+touch build/stamp-483965391
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_admit.c -o build/fw_admit.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_app.c -o build/fw_app.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_aux.c -o build/fw_aux.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_bittime.c -o build/fw_bittime.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_boot.c -o build/fw_boot.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_bootloop.c -o build/fw_bootloop.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_buserr.c -o build/fw_buserr.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_can42d.c -o build/fw_can42d.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_canbits.c -o build/fw_canbits.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_config.c -o build/fw_config.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_ctl.c -o build/fw_ctl.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_diag.c -o build/fw_diag.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_fan.c -o build/fw_fan.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_fault.c -o build/fw_fault.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_log.c -o build/fw_log.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_mpwr.c -o build/fw_mpwr.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_ping.c -o build/fw_ping.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_play.c -o build/fw_play.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_power.c -o build/fw_power.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_prove.c -o build/fw_prove.o
+core/fw_prove.c: In function 'fw_prove_got':
+core/fw_prove.c:86:160: warning: ' times)' directive output may be truncated writing 7 bytes into a region of size between 0 and 15 [-Wformat-truncation=]
+   86 |     snprintf(m, sizeof m, "leg %d: drive does not follow the check stroke of the Enable (its motor %.2f deg behind, in this Enable a drive was enabled again %d times)", i, behind, f->pv_tries);
+      |                                                                                                                                                                ^~~~~~~
+In file included from /usr/include/stdio.h:980,
+                 from core/fw_prove.c:13:
+In function 'snprintf',
+    inlined from 'fw_prove_got' at core/fw_prove.c:86:5:
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: note: '__builtin___snprintf_chk' output between 137 and 466 bytes into a destination of size 144
+   54 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   55 |                                    __glibc_objsize (__s), __fmt,
+      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   56 |                                    __va_arg_pack ());
+      |                                    ~~~~~~~~~~~~~~~~~
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_reads.c -o build/fw_reads.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_run.c -o build/fw_run.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_send.c -o build/fw_send.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_slots.c -o build/fw_slots.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_steps.c -o build/fw_steps.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_text.c -o build/fw_text.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_tick.c -o build/fw_tick.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_turn.c -o build/fw_turn.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -c core/fw_wire.c -o build/fw_wire.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  test/ut_accel_spacing.c test/ut_admit.c test/ut_app.c test/ut_app_fix.c test/ut_app_health.c test/ut_boot.c test/ut_bootloop.c test/ut_bus.c test/ut_buserr.c test/ut_canbits.c test/ut_codec.c test/ut_config.c test/ut_continuity.c test/ut_core.c test/ut_ctl.c test/ut_dblops.c test/ut_dcmp.c test/ut_diag.c test/ut_diag_record.c test/ut_enable_turn.c test/ut_fan.c test/ut_faulttext.c test/ut_follow_diag.c test/ut_fuzz.c test/ut_halt_hal.c test/ut_held.c test/ut_isr.c test/ut_main.c test/ut_mpwr.c test/ut_mpwr_hal.c test/ut_ping.c test/ut_playout.c test/ut_powerup.c test/ut_powerup_fix.c test/ut_powerup_legs.c test/ut_probe.c test/ut_prove.c test/ut_pwm_hal.c test/ut_qok.c test/ut_read_age.c test/ut_reboot.c test/ut_silent.c test/ut_stop.c test/ut_turnpick.c test/ut_wire.c build/fw_admit.o build/fw_app.o build/fw_aux.o build/fw_bittime.o build/fw_boot.o build/fw_bootloop.o build/fw_buserr.o build/fw_can42d.o build/fw_canbits.o build/fw_config.o build/fw_ctl.o build/fw_diag.o build/fw_fan.o build/fw_fault.o build/fw_log.o build/fw_mpwr.o build/fw_ping.o build/fw_play.o build/fw_power.o build/fw_prove.o build/fw_reads.o build/fw_run.o build/fw_send.o build/fw_slots.o build/fw_steps.o build/fw_text.o build/fw_tick.o build/fw_turn.o build/fw_wire.o -lm -o build/fwtest
+CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined" make B=build-asan build-asan/fwtest
+make[1]: Entering directory '/home/user/stewart-platform-2-0/firmware/g474'
+mkdir -p build-asan
+rm -f build-asan/stamp-*
+touch build-asan/stamp-483965391
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_admit.c -o build-asan/fw_admit.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_app.c -o build-asan/fw_app.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_aux.c -o build-asan/fw_aux.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_bittime.c -o build-asan/fw_bittime.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_boot.c -o build-asan/fw_boot.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_bootloop.c -o build-asan/fw_bootloop.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_buserr.c -o build-asan/fw_buserr.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_can42d.c -o build-asan/fw_can42d.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_canbits.c -o build-asan/fw_canbits.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_config.c -o build-asan/fw_config.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_ctl.c -o build-asan/fw_ctl.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_diag.c -o build-asan/fw_diag.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_fan.c -o build-asan/fw_fan.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_fault.c -o build-asan/fw_fault.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_log.c -o build-asan/fw_log.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_mpwr.c -o build-asan/fw_mpwr.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_ping.c -o build-asan/fw_ping.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_play.c -o build-asan/fw_play.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_power.c -o build-asan/fw_power.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_prove.c -o build-asan/fw_prove.o
+core/fw_prove.c: In function 'fw_prove_got':
+core/fw_prove.c:86:160: warning: ' times)' directive output may be truncated writing 7 bytes into a region of size between 0 and 15 [-Wformat-truncation=]
+   86 |     snprintf(m, sizeof m, "leg %d: drive does not follow the check stroke of the Enable (its motor %.2f deg behind, in this Enable a drive was enabled again %d times)", i, behind, f->pv_tries);
+      |                                                                                                                                                                ^~~~~~~
+In file included from /usr/include/stdio.h:980,
+                 from core/fw_prove.c:13:
+In function 'snprintf',
+    inlined from 'fw_prove_got' at core/fw_prove.c:86:5:
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: note: '__builtin___snprintf_chk' output between 137 and 466 bytes into a destination of size 144
+   54 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   55 |                                    __glibc_objsize (__s), __fmt,
+      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   56 |                                    __va_arg_pack ());
+      |                                    ~~~~~~~~~~~~~~~~~
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_reads.c -o build-asan/fw_reads.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_run.c -o build-asan/fw_run.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_send.c -o build-asan/fw_send.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_slots.c -o build-asan/fw_slots.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_steps.c -o build-asan/fw_steps.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_text.c -o build-asan/fw_text.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_tick.c -o build-asan/fw_tick.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_turn.c -o build-asan/fw_turn.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -c core/fw_wire.c -o build-asan/fw_wire.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined test/ut_accel_spacing.c test/ut_admit.c test/ut_app.c test/ut_app_fix.c test/ut_app_health.c test/ut_boot.c test/ut_bootloop.c test/ut_bus.c test/ut_buserr.c test/ut_canbits.c test/ut_codec.c test/ut_config.c test/ut_continuity.c test/ut_core.c test/ut_ctl.c test/ut_dblops.c test/ut_dcmp.c test/ut_diag.c test/ut_diag_record.c test/ut_enable_turn.c test/ut_fan.c test/ut_faulttext.c test/ut_follow_diag.c test/ut_fuzz.c test/ut_halt_hal.c test/ut_held.c test/ut_isr.c test/ut_main.c test/ut_mpwr.c test/ut_mpwr_hal.c test/ut_ping.c test/ut_playout.c test/ut_powerup.c test/ut_powerup_fix.c test/ut_powerup_legs.c test/ut_probe.c test/ut_prove.c test/ut_pwm_hal.c test/ut_qok.c test/ut_read_age.c test/ut_reboot.c test/ut_silent.c test/ut_stop.c test/ut_turnpick.c test/ut_wire.c build-asan/fw_admit.o build-asan/fw_app.o build-asan/fw_aux.o build-asan/fw_bittime.o build-asan/fw_boot.o build-asan/fw_bootloop.o build-asan/fw_buserr.o build-asan/fw_can42d.o build-asan/fw_canbits.o build-asan/fw_config.o build-asan/fw_ctl.o build-asan/fw_diag.o build-asan/fw_fan.o build-asan/fw_fault.o build-asan/fw_log.o build-asan/fw_mpwr.o build-asan/fw_ping.o build-asan/fw_play.o build-asan/fw_power.o build-asan/fw_prove.o build-asan/fw_reads.o build-asan/fw_run.o build-asan/fw_send.o build-asan/fw_slots.o build-asan/fw_steps.o build-asan/fw_text.o build-asan/fw_tick.o build-asan/fw_turn.o build-asan/fw_wire.o -lm -o build-asan/fwtest
+make[1]: Leaving directory '/home/user/stewart-platform-2-0/firmware/g474'
+build-asan/fwtest
+  one step trips above 0.00195 deg at a tag gap of 625 us
+  one step trips above 0.00781 deg at a tag gap of 1250 us
+  one step trips above 0.01758 deg at a tag gap of 1875 us
+  f32 pose at A_PLAN, one tag 3 us after the last: 12 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 7 us after the last: 12 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 20 us after the last: 6 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 100 us after the last: 2 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 300 us after the last: 0 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 625 us after the last: 0 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 750 us after the last: 0 of 12 runs tripped
+  double pose at A_PLAN, one tag 3 us after the last: 0 of 12 runs tripped
+  double pose at A_PLAN, one tag 7 us after the last: 0 of 12 runs tripped
+  double pose at A_PLAN, one tag 20 us after the last: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-100 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-300 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-500 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-1000 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-1200 us: 0 of 12 runs tripped
+dblops: 2874528 playout words, 201100 wire times, 3520256 tick residues; mismatches 0, 0, 0
+probe scenario: digest 3922077276 skips 11 frames 2050
+416093 checks, 0 failed
+mkdir -p build-prof
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_admit.c -o build-prof/fw_admit.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_app.c -o build-prof/fw_app.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_aux.c -o build-prof/fw_aux.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_bittime.c -o build-prof/fw_bittime.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_boot.c -o build-prof/fw_boot.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_bootloop.c -o build-prof/fw_bootloop.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_buserr.c -o build-prof/fw_buserr.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_can42d.c -o build-prof/fw_can42d.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_canbits.c -o build-prof/fw_canbits.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_config.c -o build-prof/fw_config.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_ctl.c -o build-prof/fw_ctl.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_diag.c -o build-prof/fw_diag.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_fan.c -o build-prof/fw_fan.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_fault.c -o build-prof/fw_fault.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_log.c -o build-prof/fw_log.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_mpwr.c -o build-prof/fw_mpwr.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_ping.c -o build-prof/fw_ping.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_play.c -o build-prof/fw_play.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_power.c -o build-prof/fw_power.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_prove.c -o build-prof/fw_prove.o
+core/fw_prove.c: In function 'fw_prove_got':
+core/fw_prove.c:86:160: warning: ' times)' directive output may be truncated writing 7 bytes into a region of size between 0 and 15 [-Wformat-truncation=]
+   86 |     snprintf(m, sizeof m, "leg %d: drive does not follow the check stroke of the Enable (its motor %.2f deg behind, in this Enable a drive was enabled again %d times)", i, behind, f->pv_tries);
+      |                                                                                                                                                                ^~~~~~~
+In file included from /usr/include/stdio.h:980,
+                 from core/fw_prove.c:13:
+In function 'snprintf',
+    inlined from 'fw_prove_got' at core/fw_prove.c:86:5:
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: note: '__builtin___snprintf_chk' output between 137 and 466 bytes into a destination of size 144
+   54 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   55 |                                    __glibc_objsize (__s), __fmt,
+      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   56 |                                    __va_arg_pack ());
+      |                                    ~~~~~~~~~~~~~~~~~
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_reads.c -o build-prof/fw_reads.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_run.c -o build-prof/fw_run.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_send.c -o build-prof/fw_send.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_slots.c -o build-prof/fw_slots.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_steps.c -o build-prof/fw_steps.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_text.c -o build-prof/fw_text.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_tick.c -o build-prof/fw_tick.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_turn.c -o build-prof/fw_turn.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF -c core/fw_wire.c -o build-prof/fw_wire.o
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude  -DHAL_PROF test/probe_prof.c build-prof/fw_admit.o build-prof/fw_app.o build-prof/fw_aux.o build-prof/fw_bittime.o build-prof/fw_boot.o build-prof/fw_bootloop.o build-prof/fw_buserr.o build-prof/fw_can42d.o build-prof/fw_canbits.o build-prof/fw_config.o build-prof/fw_ctl.o build-prof/fw_diag.o build-prof/fw_fan.o build-prof/fw_fault.o build-prof/fw_log.o build-prof/fw_mpwr.o build-prof/fw_ping.o build-prof/fw_play.o build-prof/fw_power.o build-prof/fw_prove.o build-prof/fw_reads.o build-prof/fw_run.o build-prof/fw_send.o build-prof/fw_slots.o build-prof/fw_steps.o build-prof/fw_text.o build-prof/fw_tick.o build-prof/fw_turn.o build-prof/fw_wire.o -lm -o build-prof/fwprobe
+build-prof/fwprobe
+probe scenario: digest 3922077276 skips 11 frames 2050 (hooks: 11 skips, 3810 sends, 2050 frees)
+11 checks, 0 failed
+build/fwtest
+  one step trips above 0.00195 deg at a tag gap of 625 us
+  one step trips above 0.00781 deg at a tag gap of 1250 us
+  one step trips above 0.01758 deg at a tag gap of 1875 us
+  f32 pose at A_PLAN, one tag 3 us after the last: 12 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 7 us after the last: 12 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 20 us after the last: 6 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 100 us after the last: 2 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 300 us after the last: 0 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 625 us after the last: 0 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 750 us after the last: 0 of 12 runs tripped
+  double pose at A_PLAN, one tag 3 us after the last: 0 of 12 runs tripped
+  double pose at A_PLAN, one tag 7 us after the last: 0 of 12 runs tripped
+  double pose at A_PLAN, one tag 20 us after the last: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-100 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-300 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-500 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-1000 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-1200 us: 0 of 12 runs tripped
+dblops: 2874528 playout words, 201100 wire times, 3520256 tick residues; mismatches 0, 0, 0
+probe scenario: digest 3922077276 skips 11 frames 2050
+416093 checks, 0 failed
+make: Leaving directory '/home/user/stewart-platform-2-0/firmware/g474'
