@@ -28,7 +28,7 @@ from .loopstats import LoopStats
 from .orders import Orders
 from .realsensor import poll_sensor
 
-SYNC_HZ = 200.0
+SYNC_HZ = 120.0
 FRAME_S = 0.010  # s: the loop's longest wait for a camera's next frame (they come every 8.3 ms)
 Counters = tuple[int, int]  # RtRunner.mark: ticks, overruns
 
