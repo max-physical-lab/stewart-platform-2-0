@@ -672,6 +672,9 @@ gfmut1 cmd cloud/go-refused-page gfmut1 export SP2_NO_JOBDESK='cloud session: no
 gfpage2 cmd cloud/go-refused-page gfpage2 sh rr/page.sh midway sent1 end end1 none
 gflint3 cmd go-not-refused gflint3 npm run lint
 gftest7 cmd go-not-refused gftest7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in client_hub client_runs client_digest client_stop_result; do sh tools/test-one.sh tests/test_$t.py || exit 1; done
+gfmain1 cmd cloud/restart-recovery-main gfmain1 sh rr/run.sh $OUT asked:21 intent:21 sent:21 sent1:21 midway:21 end:21 end1:21 none:21
+gfmain2 cmd cloud/restart-recovery-main gfmain2 sh rr/run.sh $OUT midway:22 end:22 end1:22 sent1:22 twice:21 resend:21 pagelies:21
+gfmain3 cmd cloud/restart-recovery-main gfmain3 sh rr/served.sh $OUT 2; sh rr/page.sh midway end
 cbh-lint cmd camd-ball-holder cbh-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/lint.txt 2>&1; echo lint rc $?; grep -E '^(lint:|FAILED|ERROR)' $OUT/lint.txt
 cbh-t cmd camd-ball-holder cbh-t export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; printf '%s\n' camd camd_life camd_uds camd_video camdrecord sense_ball camera_lost camera_hold uvc visioncal one_implementation vision_latency balance_start verbs caljobs_pure | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; echo rc $? {} >> $OUT/rcs.txt'; sort $OUT/rcs.txt
 cbh-mut cmd camd-ball-holder-x cbh-mut export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; uv run python tools/cammut.py 0 1 > $OUT/mutants.txt 2>&1; echo mut rc $?; cat $OUT/mutants.txt
