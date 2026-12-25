@@ -154,16 +154,20 @@ def test_a_bench_hold_that_ends_while_the_intent_is_saved_refuses_the_move_sent_
     assert live.idle.pinned == (leasing.RAN_OUT if pinned else None)
 
 
-def test_the_next_holders_own_start_is_not_ended_by_the_hold_before_it(monkeypatch, tmp_path):
+@pytest.mark.parametrize("seen", ["as its intent is saved", "once it runs"])
+def test_the_next_holders_own_start_is_not_ended_by_the_hold_before_it(monkeypatch, tmp_path, seen):
     """The watchdog looks 20 times a second: the next job may take the bench and send its Move before the pass that sees the last hold gone."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    live, _ = _hub(monkeypatch, tmp_path, leasing.watch_hold)
+    live, _ = _hub(monkeypatch, tmp_path, *([] if seen == "once it runs" else [leasing.watch_hold]))
     _named(live, 1, "job-2")
     _held(live, "job-1")
     leasing.watch_hold(live)
     _let_go(live)
     _held(live, "job-2")
-    assert _sent(live) is None and isinstance(live.session.host.mode, Go)
+    assert _sent(live) is None
+    leasing.watch_hold(live)
+    go = live.session.host.mode
+    assert isinstance(go, Go) and go.cut is None and live.idle.hold_id == "job-2"
 
 
 def test_an_idle_park_under_a_hold_that_came_and_was_let_go_is_tried_again_not_pinned(monkeypatch, tmp_path):
