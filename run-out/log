@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Downloading sparsediffpy (11.6MiB)
+Downloading cvxpy (4.3MiB)
+Downloading highspy (3.1MiB)
+Downloading scs (53.3MiB)
+Downloading clarabel (1.1MiB)
+Downloading qdldl (1.4MiB)
+ Downloaded clarabel
+ Downloaded qdldl
+ Downloaded highspy
+ Downloaded sparsediffpy
+ Downloaded scs
+ Downloaded cvxpy
+Installed 16 packages in 14ms
+/home/user/stewart-platform-2-0/lab/pathfit.py:33: UserWarning: Solution may be inaccurate. Try another solver, adjusting the solver settings, or solve with verbose=True for more information.
+  prob.solve(solver=cp.CLARABEL)
+/home/user/stewart-platform-2-0/lab/pathfit.py:33: UserWarning: Solution may be inaccurate. Try another solver, adjusting the solver settings, or solve with verbose=True for more information.
+  prob.solve(solver=cp.CLARABEL)
+/home/user/stewart-platform-2-0/lab/pathfit.py:33: UserWarning: Solution may be inaccurate. Try another solver, adjusting the solver settings, or solve with verbose=True for more information.
+  prob.solve(solver=cp.CLARABEL)
+/home/user/stewart-platform-2-0/lab/pathfit.py:33: UserWarning: Solution may be inaccurate. Try another solver, adjusting the solver settings, or solve with verbose=True for more information.
+  prob.solve(solver=cp.CLARABEL)
+/usr/local/lib/python3.13/multiprocessing/resource_tracker.py:479: UserWarning: resource_tracker: There appear to be 6 leaked semaphore objects to clean up at shutdown: {'/mp-wek29mqd', '/mp-_i02oor1', '/mp-cj01gfum', '/mp-2_6r7gxd', '/mp-0yrvfw44', '/mp-gcs3qynm'}
+  warnings.warn(
