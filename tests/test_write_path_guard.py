@@ -408,10 +408,9 @@ def test_the_calibration_writers_the_verb_table_names_reach_a_guarded_function()
     writers = {
         r["action"]
         for r in rows
-        if r.get("type") == "calrun"
-        and r.get("action") in {"zero.apply", "trim", "restore", "current", "vision.apply", "vision.follow"}
+        if r.get("type") == "calrun" and r.get("action") in {"zero.apply", "trim", "restore", "current", "vision.apply"}
     }
-    assert writers == {"restore", "current", "vision.apply", "vision.follow"}, writers
+    assert writers == {"restore", "current", "vision.apply"}, writers
     src = (ROOT / "host/calrun/calhandlers.py").read_text()
     for action in writers:
         assert f'"calrun.{action}"' in src

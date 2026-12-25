@@ -10,12 +10,12 @@ from __future__ import annotations
 import threading
 from types import SimpleNamespace
 
-from tests.livestub import LeaseStub, live_stub, session_stub, snapshot_of, stops_for
+from tests.livestub import LeaseStub, live_stub, session_stub, snapshot_of
 from typing import Any, cast
 
 import pytest
 
-from host.calrun import calcurrent, calhandlers, calwrites, caltrim
+from host.calrun import calcurrent, calhandlers, calwrites
 from host.cal import calib as calmod
 from host.contract import verbs
 from host.served import realcmd, realsession
@@ -102,22 +102,6 @@ def _probe_zero(monkeypatch, tmp_path=None):
     return fn
 
 
-def _probe_platform_trim(monkeypatch, tmp_path=None):
-    _stop_at_write(monkeypatch, caltrim, "post_job")
-
-    def fn(state):
-        s = session_stub(
-            calib=SimpleNamespace(rev=1, zero=(0.0,) * 6),
-            machine=_machine(state),
-            host=SimpleNamespace(cal=None, trim_frozen=False),
-        )
-        live = live_stub(session=s)
-        live.stops = stops_for(live)
-        caltrim.trim(live, 0, 1.0)
-
-    return fn
-
-
 def _probe_require_on(monkeypatch, tmp_path=None):
     # stream, move (driving or dry) and the scripts take Session.require_on: the machine on, then the pose known
     def fn(state):
@@ -164,7 +148,7 @@ MODE_VALUES = {"stream": _probe_run_mode, "move": _probe_run_mode, "script": _pr
 
 
 def _unprobed(v) -> bool:
-    return v.type == "power" or (v.type, v.action) in {("calrun", "vision.follow")}
+    return v.type == "power"
 
 
 def _row(type_: str, action: str | None) -> verbs.Verb:
@@ -186,14 +170,9 @@ def test_the_mode_row_is_the_strictest_of_its_values(monkeypatch):
     assert _row("mode", None).power == "on"
 
 
-def test_the_platform_trim_takes_any_state(monkeypatch):
-    assert _row("calrun", "vision.follow").power == "any"
-    assert _classify({s for s in STATES if _accepted(_probe_platform_trim(monkeypatch), s)}) == "any"
-
-
 def test_the_unprobed_rows_are_the_state_machine_or_stop_an_on_machine_themselves():
     unprobed = [v for v in verbs.rows() if _unprobed(v)]
-    assert {v.name for v in unprobed} >= {"power.enable", "power.stop", "calrun.vision.follow"}
+    assert {v.name for v in unprobed} >= {"power.enable", "power.stop"}
     assert "calrun.vision.apply" not in {v.name for v in unprobed}, "the Calibrate row is probed (off-or-stopped)"
     for v in unprobed:
         assert v.power == "any", v.name

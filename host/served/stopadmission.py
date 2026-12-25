@@ -208,15 +208,3 @@ class StopAdmission:
             with self.lock:
                 (self.trim_check if trim else self.check)(epoch)
             return write()
-
-    def follow_on(self, set_follow, who, client, epoch: int | None) -> None:
-        """Vision Follow turned on (calrun.vision.follow): the Stop check and the on in one critical section under `lock`, the lock the Stop's
-        close takes (the order S -> V: set_follow takes V inside it). Refused while the daemon's freeze holds the trim (mirrored into the
-        host; the daemon thaws it on the next motion). The section is an in-memory flag: no I/O under `lock`."""
-        with self.lock:
-            self.check(epoch)
-            if self._trim.frozen():
-                raise ValueError(
-                    "calrun.vision.follow: a Stop, or zeros that fit no pose, froze the trim: a new drive must start before Follow can turn on"
-                )
-            set_follow(True, who, client)
