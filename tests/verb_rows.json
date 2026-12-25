@@ -491,7 +491,7 @@
       "record?": "slug",
       "routine?": "slug"
     },
-    "summary": "Run a saved routine at its compiled speed and amplitude (`run NAME`). To change the amplitude, use `routines compile`, then `routines save NAME --compiled ID`. A routine last judged under another setup is judged again first (seconds). The host takes the plate home first, by a certified way, and ends at the routine's last pose. A Stop on the way home ends the run. Every run is recorded under `--record ID` or a stamped name. Give that recording name to `runs get`. Tracking numbers are valid only if no more than 0.75 % of host ticks are late or skipped (emulator 0.2 %). The run's checks and `ok` are judged independently. If the computer was overloaded, repeat the run under another name for usable tracking numbers. A new run is refused while one is under way."
+    "summary": "Run a saved routine at its compiled speed and amplitude (`run NAME`). To change the amplitude, use `routines compile`, then `routines save NAME --compiled ID`. A routine last judged under another setup is judged again first (seconds). The host takes the plate home first, by a certified way, and ends at the routine's last pose. A Stop on the way home ends the run. Every run is recorded under `--record ID` or a stamped name. Give that recording name to `runs get`. Tracking numbers are valid only if no more than 0.75 % of host ticks are late (emulator 0.2 %). The run's checks and `ok` are judged independently. If the computer was overloaded, repeat the run under another name for usable tracking numbers. A new run is refused while one is under way."
   },
   {
     "type": "script",

@@ -51,7 +51,7 @@ def _summary(hub: Hub, row: dict) -> dict:
         "name": row["name"],
         "ended": row.get("ended"),
         "track_mm": (row.get("tracking") or {}).get("track_mm"),
-        "loop": {k: loop.get(k) for k in ("overruns", "skipped", "late_by", "max_ms", "mean_ms")},
+        "loop": {k: loop.get(k) for k in ("overruns", "max_ms", "mean_ms")},
         "age_ms_max": (((row.get("tracking") or {}).get("read") or {}).get("age_ms") or {}).get("max"),
     }
 

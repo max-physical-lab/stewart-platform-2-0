@@ -1,4 +1,4 @@
-"""`ServedMachine` adapter backed by `sp2-daemon` over Unix domain socket IPC."""
+"""The machine a hub serves (the G474, or the emulator behind its pipe), through `sp2-daemon` over Unix domain socket IPC."""
 
 from __future__ import annotations
 
@@ -505,9 +505,6 @@ class RtMachine:
             "telem_dropped": self.daemon_telem_dropped,
             "tube_overflow": self.daemon_tube_overflow,
         }
-
-    def holds(self, cfg: int) -> bool:
-        return self.lost is None and cfg == self.expect
 
     def hear(self, meter: Any) -> None:
         self.link.on_aux = espaux.Heard(meter)
