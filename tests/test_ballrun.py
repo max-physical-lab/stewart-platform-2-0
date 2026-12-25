@@ -1,4 +1,4 @@
-"""bench/ballrun.py: the test a tape is of, the pushes and goal steps of a run, and the video's clock."""
+"""bench/ballrun.py: the test a tape is of, the goal steps of a run, and the video's clock."""
 
 import json
 from pathlib import Path
@@ -21,7 +21,6 @@ from bench.ballrun import (
     outside_force,
     placed,
     pooled,
-    pushes,
     summary,
     judged,
     pushed,
@@ -30,15 +29,6 @@ from bench.ballvideo import clock_offset
 from control.balltests import Program, program
 from host.base.balljudge import judge
 from host.tapes.runlog import RunLog
-
-
-def test_a_push_is_a_rest_then_past_far_then_a_rest_and_the_start_is_none():
-    t = np.arange(0.0, 6.0, 0.01)
-    r = np.interp(
-        t, [0, 1, 2, 2.2, 3, 4, 4.3, 4.6, 6], [60, 5, 5, 90, 5, 5, 25, 5, 5]
-    )  # (the start at 60; a push to 90; a 25 mm wobble)
-    ((i, k),) = pushes(t, r)
-    assert 2.0 < t[i] < 2.2 and 2.7 < t[k] < 3.0
 
 
 def test_the_video_is_joined_by_the_one_constant_and_another_run_is_refused():
@@ -175,15 +165,13 @@ def test_a_missed_frame_is_placed_across_a_short_gap_only_and_runs_pool_their_te
     }
 
 
-def test_a_goal_step_is_no_push_and_distances_are_from_the_target_in_force():
+def test_distances_are_from_the_target_in_force():
     t = np.arange(0.0, 12.0, 0.01)
     x = np.interp(
         t, [0, 4, 4.8, 8, 8.2, 9, 12], [0, 0, 100, 100, 180, 100, 100]
-    )  # (a step to 100 mm at 4 s, a push to 180 at 8 s)
+    )  # (a step to 100 mm at 4 s, and at 8 s the ball leaves it)
     off = np.stack([x, np.zeros_like(x)], 1) - goals_at(t, [(4.0, 100.0, 0.0)])
     got = summary(t, off, np.zeros((len(t), 6)), [4.0])
-    (push,) = got["pushes"]
-    assert push["peak_mm"] == 80 and 8.0 < push["t_s"] < 8.2 and push["back_s"] is not None
     assert got["detector_jumps"] == 0  # (the offset jumps 100 mm in one frame with the target; the ball did not)
 
 
@@ -192,7 +180,7 @@ def test_a_run_whose_camera_never_saw_the_ball_still_gives_its_report_and_figure
     marks = [(50.2, 50.0, 0.0), (50.6, 0.0, 0.0)]
     doc = summary(t, xy - goals_at(t, marks), np.zeros((100, 6)), [0.2, 0.6])
     assert (doc["secs"], doc["seen_pct"], doc["start_r_mm"], doc["max_tilt_deg"]) == (0.99, 0.0, None, 0.0)
-    assert (doc["pushes"], doc["quiet"], doc["centred_after_s"]) == ([], {}, None)
+    assert doc["centred_after_s"] is None
     assert goal_steps(t, xy, marks, np.empty(0))["n"] == 0
     unseen = Run("bal-x-hold-1", 50.0, np.empty(0), np.empty(0), doc)
     seen = Run("bal-x-hold-2", 60.0, np.arange(3.0), np.zeros(3), doc)
