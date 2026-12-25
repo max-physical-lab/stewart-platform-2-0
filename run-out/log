@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tests/test_zeros_frame_log.py 22.3 s rc=0 3 records
+tests/test_r_hold_all_writers.py 32.4 s rc=0 7 records
+tests/test_calgeom_gate.py 10.2 s rc=0 6 records
+tests/test_zerocheck_write.py 45.6 s rc=0 13 records
+tests/test_rezero_settle.py 4.8 s rc=0 2 records
+tests/test_tau_estimators.py 30.5 s rc=0 2 records
+tests/test_job_stop_reports.py 3.5 s rc=0 5 records
+tests/test_caltrim_stale_snapshot.py 3.0 s rc=0 2 records
+tests/test_calib.py 4.7 s rc=0 30 records
+tests/test_restwindow.py 4.1 s rc=0 4 records
+tests/test_zero_admission_writers.py 3.8 s rc=0 4 records
+tests/test_tiltwatch.py 21.2 s rc=0 20 records
+tests/test_legmap_pose.py 3.1 s rc=0 5 records
+tests/test_handler_registry.py 3.2 s rc=0 12 records
+tests/test_caljobs_stop.py 2.7 s rc=0 4 records
+tests/test_calstatus_missing.py 3.0 s rc=0 8 records
+tests/test_caljobs_stop_report.py 3.7 s rc=0 6 records
+tests/test_imuid.py 275.8 s rc=0 13 records
+units 18 undone 0 seconds 276
