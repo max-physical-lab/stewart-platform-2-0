@@ -204,7 +204,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 |---|---|
 | `npm run fw:test` | C 單元測試（`make -C firmware/g474 test`；`build/fwtest` 最後一行印出檢查數）＋ G474 的 pytest（`tests/test_g474c_*.py` 全部）。排隊形式：`jobdesk fw-test`（C 單元測試）、`jobdesk test tests/test_g474c_*.py` |
 | `npm run fw:build` | PlatformIO 編譯 `firmware/g474/platformio.ini` 的每個 env（`tools/fw-build.sh`；Flash／RAM 用量看建置輸出） |
-| `sh tools/fw-flash.sh <image>` | 燒錄只走這一條（#938）：settle、停 hub、燒、起 hub，並以 `<image>.fw_id` 驗映像（#1564）；用法與續燒在檔頭。`firmware/g474/flash.sh` 是它呼叫的 DFU 寫入器 |
+| `sh tools/fw-flash.sh <image>` | **目前不可燒從 main 建的韌體**：Enable 的確認行程（#341）要先由 REAL 的黏腿試驗證實「只對卡住的那條腿送 F3 0、F3 1 就能救回」；在那之前只燒 `0xCE51D5CC`（felix 的 `~/sp2-state/fw-flash/drg_st10-0xCE51D5CC.bin`）。REAL 的黏腿試驗通過後刪掉這句（#341）。燒錄只走這一條（#938）：settle、停 hub、燒、起 hub，並以 `<image>.fw_id` 驗映像（#1564）；用法與續燒在檔頭。`firmware/g474/flash.sh` 是它呼叫的 DFU 寫入器 |
 
 **建置工具鏈（釘版，issue #168）**：PlatformIO Core **6.1.19**，由 `tools/pio.sh` 經 `uvx --from platformio==6.1.19 pio` 執行（不再用 `~/.platformio/penv`）；平台 `ststm32@20.0.0`，框架 `framework-stm32cubeg4@1.6.3`，編譯器 `toolchain-gccarmnoneeabi@1.70201.0`（三者在 `firmware/g474/platformio.ini` 的 `platform`／`platform_packages` 釘死）。升版：改 `tools/pio.sh` 的 `PIO_VERSION` 或 ini 的版本，跑 `npm run fw:build`，此行一起改。每個 env 都連結得過；`.github/workflows/firmware.yml` 在動到韌體的 push 進 main 時全部重編，RAM 溢出就在那裡失敗。最緊的是 `drg_st10_trace*`（餘 8560 B）與 `drg_st10_prof*`（餘 7500 B），共 131072 B（該 workflow 2026-12-22 在 `90de93feb` 的輸出）。
 
