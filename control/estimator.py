@@ -25,7 +25,7 @@ for a while before it is said to lie). After the first they are no surer than th
 
 **Frames that do not show the ball** (a glint, a hand, the camera's own hops) are told by how far they are off where the ball should be, against what frames
 miss by as a rule, and passed over; a third such frame in a row is believed (control/kfkernel.py `_odd`). What noise the frames have is the median of what
-they show, so that a few odd ones among them do not raise it.
+they show, so that a few odd ones among them do not raise it. One that a ball just hit would show is acted on until the next, and not remembered (`_hit`).
 
 Frames come `latency` s after their exposure. The filter keeps the state of its last frame and the inputs since; a frame takes that state to its exposure,
 corrects it there, and goes on by the inputs to now. So the estimate the controller reads is for this instant, not for the frame's.
@@ -79,6 +79,7 @@ class BallKF:
         self.k, self.spec = k, spec
         self._s = _Numbers(*map(float, astuple(spec)))
         self.x: np.ndarray | None = None  # control/kfkernel.py's x, now
+        self._hit = False  # whether that is a ball just hit, as one frame has it (kfkernel `_hit`), and not _x taken on
         self.t = 0.0
         self.seen = -np.inf  # exposure time of the last frame with the ball
         self._at = 0.0  # s: the instant of _x and P
@@ -91,7 +92,7 @@ class BallKF:
 
     @property
     def lies(self) -> bool:
-        return self.x is not None and bool(self._m[kfkernel.LIES] > 0)
+        return self.x is not None and not self._hit and bool(self._m[kfkernel.LIES] > 0)
 
     @property
     def noise(self) -> float:
@@ -115,7 +116,7 @@ class BallKF:
     def _pass(self, start: float, end: float, a0: float, a1: float) -> None:
         """No frame of this step will come any more: the state it would have corrected goes over it."""
         if self.x is not None and end > self._at:
-            if not self.lies:
+            if self._m[kfkernel.LIES] == 0:
                 kfkernel.step(self._x, self.P, a0, a1, end - max(start, self._at), self._s)
             self._at = end
 
@@ -134,7 +135,9 @@ class BallKF:
             self.x = self._x.copy()
             kfkernel.on(self.x, inputs, t_meas, self._s)
         else:
-            kfkernel.seen(self._x, self.P, self._m, self._Z, inputs, self._at, t_meas, z0, z1, blur, self.x, self._s)
+            self._hit = kfkernel.seen(
+                self._x, self.P, self._m, self._Z, inputs, self._at, t_meas, z0, z1, blur, self.x, self._s
+            )
         self.seen = self._at = t_meas
         while self._in and self._in[0][1] <= t_meas:
             self._in.popleft()
@@ -143,7 +146,7 @@ class BallKF:
         """What was followed was not this ball, or is lost: forget it, keep the inputs and the plate's level; the next frame starts anew."""
         if self.x is not None:
             self._level[:] = *self._x[6:8], self.P[6, 6]
-        self.x = None
+        self.x, self._hit = None, False
 
     def state(self) -> dict:
         """Now: `ok`, whether there is a ball; `level` (mm/s²; (2,)), the pull of the plate that the host takes for level. With a ball also its position and
