@@ -1,4 +1,4 @@
-"""`sp2.rt/18` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
+"""`sp2.rt/19` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
 reply, and host/rtclient/machine.py refuses a daemon that speaks another)."""
 
 from __future__ import annotations
@@ -11,13 +11,13 @@ from typing import Any, NamedTuple
 
 from kin.tilt import TiltCone
 
-PROTOCOL = "sp2.rt/18"  # what each version added: rtcore/crates/sp2-daemon/src/protocol.rs PROTOCOL
+PROTOCOL = "sp2.rt/19"  # what each version added: rtcore/crates/sp2-daemon/src/protocol.rs PROTOCOL
 MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE = 0x01, 0x02
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83
 CMD_FREEZE_TRIM = "freeze_trim"  # IpcCommand::FreezeTrim (rtcore/crates/sp2-daemon/src/protocol.rs): a Stop's trim freeze, sent by the Stop's run (host/served/orders.py freeze_trim)
 _HEADER, _FAST_TARGET = struct.Struct("<IB"), struct.Struct("<7d")
-_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ6I8Qd7QdQdI"), struct.Struct("<d6f6fHBB13df")
+_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ6I8Qd7QdQdI2Q"), struct.Struct("<d6f6fHBB13df")
 TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _TELEM.size, _TAPE_SAMPLE.size
 MACHINE_STATES = ("disconnected", "handshaking", "waiting_power", "off", "enabling", "on", "stopped", "fault")
 BOARD_STATES: dict[int, str] = {0: "booting", 1: "off", 2: "enabling", 3: "on", 4: "stopped", 5: "fault", 6: "clearing"}
@@ -104,6 +104,10 @@ class Telemetry(NamedTuple):
     # ms of link time since the daemon received the command the plate is following (sp2-core `TickOutput::aim_age_s`); None: no pose stream is
     # followed (a hold, a planned move, a machine that is not on)
     aim_age_ms: float | None = None
+    # how many times the daemon's engine dropped its trim since it was made (#1995): a count nothing takes back
+    trim_drops: int = 0
+    # whether the engine now drives with no trim at all while one is owed (#1995)
+    trim_without: bool = False
 
     @property
     def link_up(self) -> bool:
@@ -259,6 +263,8 @@ def decode_telemetry(payload: bytes) -> Telemetry:
         _measured(v[66]),
         GYRO_STATES[gyro_code] if gyro_code < len(GYRO_STATES) else f"unknown gyro state {gyro_code}",
         _measured(v[68]),
+        int(v[70]),
+        bool(int(v[71])),
     )
 
 

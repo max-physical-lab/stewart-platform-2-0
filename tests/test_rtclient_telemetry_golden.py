@@ -37,7 +37,7 @@ GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "ipc_telemetry.json").
 
 def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
     payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
-    assert len(payload) == TELEMETRY_BYTES == 468
+    assert len(payload) == TELEMETRY_BYTES == 484
     t = decode_telemetry(payload)
     assert (t.t_s, t.state, t.board_state, t.mode_kind) == (
         f["t_s"],
@@ -108,18 +108,26 @@ def test_the_host_decodes_the_boards_firmware_id():
     assert decode_telemetry(bytes.fromhex(GOLDEN["hex"])).fw == GOLDEN["fields"]["fw"] == 0x9902286B
 
 
+def test_the_host_decodes_the_trim_drops_and_whether_the_engine_drives_without_it():
+    """#1995: the drop count and the no-trim flag, the last fields both codecs hold to."""
+    t, f = decode_telemetry(bytes.fromhex(GOLDEN["hex"])), GOLDEN["fields"]
+    assert (t.trim_drops, t.trim_without) == (f["trim_drops"], bool(f["trim_without"])) == (2, True)
+
+
 def test_a_telemetry_payload_of_the_old_layout_is_refused_and_never_read_as_the_new():
-    """A daemon that speaks sp2.rt/16 (464 bytes, no firmware id) or sp2.rt/15 (448 bytes, no command age) or sp2.rt/12 (432 bytes, no gyro alarm) or sp2.rt/6 (424 bytes, no ticks outside the tube) or sp2.rt/5 (416 bytes, no re-aimed holds) or sp2.rt/4 (312 bytes, no link or engine counts) is already refused
+    """A daemon that speaks sp2.rt/18 (468 bytes, no trim drops) or sp2.rt/16 (464 bytes, no firmware id) or sp2.rt/15 (448 bytes, no command age) or sp2.rt/12 (432 bytes, no gyro alarm) or sp2.rt/6 (424 bytes, no ticks outside the tube) or sp2.rt/5 (416 bytes, no re-aimed holds) or sp2.rt/4 (312 bytes, no link or engine counts) is already refused
     by its ping reply when the host opens (tests/test_rtclient_health.py); the length check is the second line: an old frame is no prefix
     of the new."""
     payload = bytes.fromhex(GOLDEN["hex"])
-    with pytest.raises(ValueError, match=rf"length 464 != 468 \({re.escape(PROTOCOL)}\)"):
-        decode_telemetry(payload[:-4])
-    with pytest.raises(ValueError, match=r"length 448 != 468"):
+    with pytest.raises(ValueError, match=rf"length 468 != 484 \({re.escape(PROTOCOL)}\)"):
+        decode_telemetry(payload[:-16])
+    with pytest.raises(ValueError, match=r"length 464 != 484"):
         decode_telemetry(payload[:-20])
-    with pytest.raises(ValueError, match=r"length 312 != 468"):
-        decode_telemetry(payload[:-156])
-    with pytest.raises(ValueError, match=r"length 476 != 468"):
+    with pytest.raises(ValueError, match=r"length 448 != 484"):
+        decode_telemetry(payload[:-36])
+    with pytest.raises(ValueError, match=r"length 312 != 484"):
+        decode_telemetry(payload[:-172])
+    with pytest.raises(ValueError, match=r"length 492 != 484"):
         decode_telemetry(payload + bytes(8))
 
 

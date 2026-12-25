@@ -239,6 +239,33 @@ def test_the_fifth_late_answer_within_the_window_ends_the_host_even_if_none_were
     assert len(_told(daemon)) == 9
 
 
+def test_a_trim_drop_the_daemon_tells_is_logged_once_shown_and_the_zeros_count_as_late_until_taken_again():
+    """#1995: the daemon dropped its trim and said so in the telemetry. The rise is logged once, the frame shows the count, and
+    the zeros count as late (the refusal does not say a Stop froze the trim) until the daemon has taken them again: the host
+    tells them though its own value never changed."""
+    from host.rtclient.protocol import FLAG_LINK_UP, TELEMETRY_BYTES, decode_telemetry
+    from host.session import hostframe
+
+    runner, daemon, rows = _runner()
+    _passes(runner)
+    assert runner.orders.cal_late is None and len(_told(daemon)) == 1
+    snap = decode_telemetry(bytes(TELEMETRY_BYTES))._replace(
+        ticks=1, trim_drops=1, trim_without=True, flags=FLAG_LINK_UP, state="on", qok=0x3F,
+        drives=("on",) * 6, t_read=(0.0,) * 6, q_read=(0.0,) * 6, pose=(0.0,) * 6, q_cmd=(0.0,) * 6,
+    )
+    runner.on_telemetry(snap)
+    runner.mirror_host()
+    assert rows == [("trim_dropped", {"drops": 1})]
+    late = runner.orders.cal_late
+    assert late is not None and "dropped the calibrated zeros 1 times" in str(late) and "Stop" not in str(late)
+    assert hostframe.block(runner.host, runner.machine.status(), silence=hostframe.NO_SILENCE)["trimDropped"] == 1
+    runner.on_telemetry(snap._replace(ticks=2))
+    runner.mirror_host()
+    assert rows == [("trim_dropped", {"drops": 1})]  # (the same count again is no new drop)
+    _passes(runner)
+    assert runner.orders.cal_late is None and len(_told(daemon)) == 2  # (told again, and taken again)
+
+
 def test_a_zero_back_at_what_the_daemon_last_took_is_sent_after_a_lost_one():
     """A lost answer does not say whether the daemon took the zero: what it holds is known again only once it takes another."""
     runner, daemon, _rows = _runner(Answer(), Answer(LATE))
