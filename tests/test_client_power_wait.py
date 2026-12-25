@@ -10,6 +10,7 @@ from typing import cast
 import pytest
 from hwc.serve.lease import Lease
 
+from host.base.fwcfg import const
 from host.base.refused import Refused
 from host.client.api import Client
 from host.rules.opening import Opening
@@ -35,12 +36,14 @@ class Hub:
 
     def __init__(self, later: list[dict], start: dict | None = None):
         self._frame, self.later, self.asked = start or frame("fault", FAULT), later, []
+        self.waits = 0.0
 
     def wait_for(self, pred, timeout=20.0):
         return pred(self._frame)
 
     def command(self, msg, until=None, timeout=5.0):
         assert until is not None
+        self.waits = timeout
         self.asked.append(until())  # (the frame the Enable was sent on)
         for f in self.later:
             self._frame = f
@@ -59,6 +62,12 @@ def enable(later: list[dict], start: dict | None = None) -> Hub:
 def test_an_enable_from_a_fault_is_over_when_the_machine_is_on_not_on_the_fault_it_left():
     hub = enable([frame("fault", FAULT), frame("fault", FAULT), frame("on", None, acked=6)])
     assert hub.asked == [False, False, False, True]
+
+
+def test_an_enable_is_waited_for_as_long_as_the_board_may_take():
+    """Every check stroke may last its time limit (firmware/g474/core/fw_prove.c), and one more is made for each leg enabled again."""
+    hub = enable([frame("on", None)], start=frame("off", None))
+    assert hub.waits >= (1 + const("PROVE_TRIES")) * const("PROVE_CAP")
 
 
 def test_an_enable_from_a_fault_that_faults_by_another_cause_is_refused_at_once_with_it():

@@ -19,12 +19,19 @@ import numpy as np
 from scipy import stats
 
 from host.base import eventlog
+from host.base.fwcfg import const
 
 LEGS = 6
 FOLLOW_TEXT = re.compile(
     r"leg (\d): drive does not follow F5 \((?:read still for (\d+) ms|reads within ([\d.]+) deg for (\d+) ms), "
     r"target moved ([\d.]+) deg(?:, the last (\d+) replies carried the same bytes)?\)"
 )
+CHECK_TEXT = re.compile(
+    r"leg (\d): drive does not follow the check stroke of the Enable \(its motor ([\d.]+) deg behind"
+)  # (firmware/g474/core/fw_prove.c, from 12-25 on: the Enable's own check)
+ONE_STROKE = (
+    const("PROVE_T") + 0.2
+)  # s: an `enabling` longer than this made its check stroke more than once: a leg was enabled again (one stroke: 0.05 more)
 
 
 @dataclass
@@ -33,7 +40,7 @@ class Fault:
     t: float  # event-log link s
     wall: float | None  # UTC epoch s
     leg: int
-    variant: str  # `still`: the first check (read unchanged), `within`: the span check of 12-05 on
+    variant: str  # `still`: the first check (read unchanged), `within`: the span check of 12-05 on, `enable`: the check stroke of an Enable (moved: how far behind it)
     ms: int
     span: float | None  # deg, the reads' span (`within` only)
     moved: float  # deg, the target travel the message names
@@ -48,6 +55,9 @@ class Scan:
     logs: int = 0
     enables: int = 0  # `enabling` states: an Enable from `off` (F3 1, then 0x92 and the hold F5 for every leg)
     enables_moving: int = 0  # of them, those that stayed `on` for at least 1 s
+    enables_again: int = (
+        0  # of them, those `enabling` for longer than ONE_STROKE: the board enabled a leg that did not follow again
+    )
     on_s: float = 0.0
     faults: list[Fault] = field(default_factory=list)
     firmwares: Counter = field(default_factory=Counter)  # fw hex -> Enables
@@ -87,6 +97,20 @@ def _fault_of(m: re.Match, name: str, t: float, wall: float | None, fw, git, sin
     )
 
 
+def _faults_of(text: str, name: str, t: float, wall: float | None, fw, git, since_on: float | None) -> list[Fault]:
+    """The follow fault this fault's text names, if it is one."""
+    if m := FOLLOW_TEXT.match(text):
+        return [_fault_of(m, name, t, wall, fw, git, since_on)]
+    if m := CHECK_TEXT.match(text):
+        return [Fault(name, t, wall, int(m[1]), "enable", 0, None, float(m[2]), None, fw, git, None)]
+    return []
+
+
+def _leave_enabling(out: Scan, state: str, t: float, on_at: float | None, enabling: float | None) -> None:
+    if on_at is None and enabling is not None and state != "enabling" and t - enabling > ONE_STROKE:
+        out.enables_again += 1
+
+
 def _leave_on(out: Scan, state: str, t: float, on_at: float | None, enabling: float | None) -> None:
     if on_at is None or state == "on":
         return
@@ -112,6 +136,7 @@ def scan_log(path: Path, out: Scan) -> None:
             state, t = e.get("state") or "", e["t"]
             since_on = None if on_at is None else t - on_at
             _leave_on(out, state, t, on_at, enabling)
+            _leave_enabling(out, state, t, on_at, enabling)
             if state not in ("on", "enabling"):
                 enabling = None
             if state == "enabling":
@@ -120,10 +145,9 @@ def scan_log(path: Path, out: Scan) -> None:
                 out.firmwares[fw] += 1
                 enabling = t
             on_at = t if state == "on" else None
-            m = FOLLOW_TEXT.match(e.get("fault") or "")
-            if state == "fault" and m:
+            if state == "fault":
                 wall = eventlog.wall_time(ev, t) or (None if start is None else start + t)
-                out.faults.append(_fault_of(m, path.name, t, wall, fw, git, since_on))
+                out.faults += _faults_of(e.get("fault") or "", path.name, t, wall, fw, git, since_on)
 
 
 def _cp(k: int, n: int, alpha: float = 0.05) -> tuple[float, float]:
@@ -180,7 +204,7 @@ def utc(w: float | None) -> str:
 
 def _print_faults(sc: Scan, paths: list[Path]) -> None:
     print(
-        f"{sc.logs} event logs {paths[0].name} .. {paths[-1].name}; {sc.enables} Enables (`enabling`), {sc.enables_moving} stayed on >= 1 s; {sc.on_s / 3600:.1f} h in `on`"
+        f"{sc.logs} event logs {paths[0].name} .. {paths[-1].name}; {sc.enables} Enables (`enabling`), {sc.enables_moving} stayed on >= 1 s, {sc.enables_again} took longer than one check stroke (a leg enabled again); {sc.on_s / 3600:.1f} h in `on`"
     )
     print("Enables by firmware (the build the log's `firmware` line named):", dict(sc.firmwares))
     print()
@@ -221,6 +245,7 @@ def cmd_scan(a: argparse.Namespace) -> int:
             "logs": sc.logs,
             "enables": sc.enables,
             "enables_on_1s": sc.enables_moving,
+            "enables_again": sc.enables_again,
             "on_hours": sc.on_s / 3600,
             "faults": [f.__dict__ for f in sc.faults],
         }

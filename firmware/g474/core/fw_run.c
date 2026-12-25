@@ -10,6 +10,7 @@ void fw_cfg_default(fw_cfg_t *c) {
     c->rpm = FW_F5_RPM; /* hw/servo.py F5_RPM_MAX, the machine's speed field */
     c->acc = FW_F5_ACC; /* the reference jumps to each target (host/machine/machine.py ACC) */
     c->read_hz = 100.0;
+    c->prove = true;
     c->drives_switched = false; /* the app's build says it (the board: board.h; the emulator: its start) */
     c->pattern = FW_PATTERN;
     c->f5n = 0;
