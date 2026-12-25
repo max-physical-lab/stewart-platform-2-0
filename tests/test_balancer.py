@@ -2,6 +2,7 @@
 acceleration bounds (by construction, not by a clamp at the end); and the loop it closes on a noisy camera is quiet, settles
 and holds (an ideal ball and plate, the real filter)."""
 
+import math
 from typing import Any
 
 import numpy as np
@@ -9,6 +10,7 @@ import pytest
 from numpy.typing import ArrayLike, NDArray
 
 from control.balancer import BEHIND_MM, KF_TUNABLE, PAST_MM, TUNABLE, Balancer, ControlSpec, gains, trial_overrides
+from control.kfkernel import OFF_MM
 from control.reference import path
 from core.angle import DEG
 from core.units import G_MM
@@ -113,9 +115,11 @@ def test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_t
     a = streamed(law, est, 3.0)
     push = a[-1, 0] - 113.0  # (what is left of it once the ball rolls)
     assert np.all(np.diff(a[:, 0]) > -1e-9) and np.allclose(a[:, 1], 0.0, atol=1e-6)
-    x, v, t, late = 0.0, 0.0, 0.0, 2 / law.omega
-    while v >= 0.0:  # (loose, under a plate that turns back as fast as it can once its shaper has let it)
-        x, v, t = x + v * 1e-3, v + (push - law.w_cap * max(t - late, 0.0)) * 1e-3, t + 1e-3
+    x, v, t, back = 0.0, 0.0, 0.0, math.inf
+    while v >= 0.0:  # (loose, under a plate that turns back as fast as it can once the ball is seen to roll and its shaper has let it)
+        if x >= OFF_MM and back == math.inf:
+            back = t + 2 / law.omega
+        x, v, t = x + v * 1e-3, v + (push - law.w_cap * max(t - back, 0.0)) * 1e-3, t + 1e-3
     assert x - 60.0 == pytest.approx(PAST_MM, abs=1.0)
 
 
@@ -183,6 +187,35 @@ def test_a_way_waits_for_a_ball_that_friction_holds_but_a_path_and_a_throw_do_no
     law.throw((20.0, 0.0), (200.0, 0.0))
     streamed(law, held, 0.1)
     assert law.way is not None and law.way.thrown and law.way_t0 == 0.0 and law.push == 0.0
+
+
+def test_a_ball_held_on_its_way_and_told_elsewhere_starts_from_where_it_lies_with_no_push_left() -> None:
+    law, held = Balancer(0.55, PIVOT, 19.5), ball_at(drag=113.0, lies=True)
+    law.shape(18.5, 4700.0)
+    law.set_target((60.0, 0.0))
+    streamed(law, held, 1.0)
+    way, push = law.way, law.push
+    assert way is not None and way.at(1.0 - law.way_t0)[1][0] > 100.0 and push > 200.0  # (what that way asked for, and where it stood)
+    law.set_target((60.0, 0.0))
+    law(1.0, held)
+    assert law.way is way and law.push >= push  # (the same target told again)
+    law.set_target((-60.0, 0.0))
+    law(1.001, held)
+    assert law.way is not None and np.allclose(law.way.at(0.0), 0.0) and law.push < 10.0
+
+
+@pytest.mark.parametrize("behind, share", [(4.0, 1.0), (10.0, 0.5), (15.0, 0.0)])
+def test_the_next_way_starts_as_fast_as_the_ball_kept_up_with_the_last(behind: float, share: float) -> None:
+    law = Balancer(0.55, PIVOT, 19.5)
+    law.shape(18.5, 4700.0)
+    law.set_target((60.0, 0.0))
+    law(0.0, ball_at())
+    assert law.way is not None
+    at, asked, _ = law.way.at(0.4)
+    law.set_target((-60.0, 0.0))
+    law(0.4, ball_at(at - [behind, 0.0], asked))
+    starts, speed, _ = law.way.at(0.0)
+    assert asked[0] > 100.0 and np.allclose(starts, at) and speed[0] == pytest.approx(share * asked[0], abs=1.0)
 
 
 def test_a_trial_may_set_the_law_and_the_estimator_and_nothing_else() -> None:

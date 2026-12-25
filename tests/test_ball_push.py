@@ -89,6 +89,21 @@ def test_a_ball_carried_off_by_a_hand_and_let_go_stays_off_the_rail(held_s, roll
     assert r.max() < 80.0 and r[-400:].max() < 20.0, (r.max(), r[-400:].max(), np.hypot(*tilt.T).max())
 
 
+@pytest.mark.parametrize("roll", [ROLL, 4.0], ids=["tennis", "golf"])
+def test_a_ball_held_on_its_way_and_called_back_does_not_go_on_that_way(roll):
+    path, _, _ = _run(4.0, held=lambda t: 0.5 <= t < 1.6, targets=((0.5, (60.0, 0.0)), (1.5, (-60.0, 0.0))), roll=roll)
+    r = np.hypot(*path.T)
+    assert path[:, 0].max() < 20.0 and r.max() < 65.0 and r[-1] == pytest.approx(60.0, abs=5.0)
+
+
+@pytest.mark.parametrize("roll", [ROLL, 4.0], ids=["tennis", "golf"])
+def test_a_ball_held_where_it_lies_and_let_go_does_not_go_far_past_its_target(roll):
+    """The plate leans against the hand no farther than it can take back, with what the host does not know of here: 40 ms of the plate's."""
+    for mm in (20.0, 40.0, 60.0):
+        path, _, _ = _run(4.5, held=lambda t: 0.5 <= t < 2.0, targets=((0.5, (mm, 0.0)),), roll=roll)
+        assert path[:, 0].max() < mm + 35.0, mm
+
+
 @pytest.mark.parametrize(
     "out, mm_s, deg, at",
     [(60.0, 200.0, 180, 0.8), (60.0, 200.0, 0, 1.9), (80.0, 150.0, 0, 1.9)],

@@ -294,8 +294,8 @@ class Balancer:
 
     def _planned(self, t: float, est: dict) -> None:
         """A way to rest at the target, where `plan` asks for it (0: none, the target steps): on from the way being walked or the end of the one walked
-        last (the plate may still lean to stop the ball there), or from where the ball is now when there is none, the ball is more than ON_WAY_MM off it,
-        or `onward` finds none that stays on the plate."""
+        last (the plate may still lean to stop the ball there), or from where the ball is now when there is none, the ball lies or is more than ON_WAY_MM
+        off it, or `onward` finds none that stays on the plate."""
         if self.spec.plan <= 0:
             self.way = None
             return
@@ -305,6 +305,8 @@ class Balancer:
             on = None
         # (the same target told again: the way to it goes on, unless it is a throw's, which would not stop there)
         if on is None or on.thrown or on.target is None or not np.array_equal(on.target, self.r):
+            if est["lies"]:
+                on, self.push = None, 0.0  # (what pushed it was toward another place)
             on = on and onward(_kept_up(on.at(tau), est["pos"]), self.r, a_max, j_max, self.spec.plan_v)
             self.way = on or plan(est["pos"], est["vel"], self.r, a_max, j_max, self.spec.plan_v)
             self.way_t0, self.walked = t, None
