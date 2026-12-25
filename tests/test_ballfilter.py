@@ -117,7 +117,7 @@ def test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under():
         law.shape(18.6, 6900.0)
         ahead, heavy = [], []
 
-        def look(s, b=b, law=law):
+        def look(s, b=b, law=law, ahead=ahead, heavy=heavy):
             if b.t < 4.0:
                 return
             v, speed = b.v, float(np.hypot(*b.v))
