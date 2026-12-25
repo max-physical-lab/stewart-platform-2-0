@@ -6,7 +6,6 @@ import threading
 from contextlib import contextmanager
 from types import SimpleNamespace as NS
 
-import numpy as np
 import pytest
 from hwc.serve.access import ALLOW
 from hwc.serve.lease import LEASE, Lease
@@ -28,7 +27,6 @@ from host.served.jobs import JobRefused
 from host.served.realscripts import CertifyTimeout
 from host.session import holding, leasing
 from host.session.host import Hold
-from host.session.scriptrun import AtHome, ScriptRun
 
 
 @pytest.fixture(autouse=True)
@@ -349,59 +347,7 @@ def test_a_park_refused_for_what_a_person_must_change_is_pinned_and_says_why(mon
     assert f.after(idlepark.PARK_AFTER * 2) == [] and str(refusal) in f.said()["why_not"]
 
 
-def paused_script(rate: float = 0.0) -> ScriptRun:
-    """A script a page paused, its progress at `rate` of full speed."""
-    script = ScriptRun("sway", AtHome(np.zeros(6)), 0.0)
-    script.progress.want, script.progress.rate = False, rate
-    return script
-
-
-def test_a_paused_script_nobody_leads_waits_like_a_hold_and_is_held_then_parked(monkeypatch):
-    """#1914: its end never comes by itself, so the machine stayed powered for good."""
-    f = Fake(monkeypatch)
-    f.s.host.mode, f.live.recs.recording = paused_script(), object()  # (a routine is recorded: the tape is the run's)
-    f.idle.watch()
-    assert f.said() == {"in_s": idlepark.PARK_AFTER, "after_s": idlepark.PARK_AFTER}
-    assert f.after(idlepark.PARK_AFTER - 1) == [] and f.held_still == []
-    assert len(f.after(1)) == 1 and "paused" in f.held_still[0]
-
-
-def test_a_script_that_plays_is_led_or_is_resumed_is_not_parked(monkeypatch):
-    f = Fake(monkeypatch)
-    f.s.host.mode = script = paused_script(rate=0.1)  # (still slowing down)
-    assert f.after(idlepark.PARK_AFTER * 2) == [] and f.said() == {}
-    script.progress.rate = 0.0
-    f.live.lease.hand(3)  # its page is there
-    f.idle.watch()
-    assert "page #3" in f.said()["waits_for"]
-    f.t += LEASE + 1
-    assert f.after(idlepark.PARK_AFTER - 1) == []
-    script.progress.want = True  # another page resumed it in time
-    assert f.after(idlepark.PARK_AFTER * 2) == [] and f.held_still == []
-
-
-def test_a_resume_that_waited_for_the_pass_which_ends_a_paused_script_finds_no_script(monkeypatch):
-    """Let in between the decision and the hold, the resume was accepted and its script cut at once."""
-    f = Fake(monkeypatch)
-    f.s.host.mode = paused_script()
-    f.idle.watch()
-    found: list = []
-
-    class Lock:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_):
-            found.append(f.s.host.mode)  # (the resume's look, host/session/scriptverb.py: it has the lock next)
-
-    f.s.runner.lock = Lock()
-    f.t += idlepark.PARK_AFTER
-    f.idle.watch()
-    assert isinstance(found[0], Hold) and "paused" in f.held_still[0]
-
-
 def test_a_recording_over_a_plain_hold_is_not_cut_by_a_park(monkeypatch):
-    """Only a paused script's tape is the script's own."""
     f = Fake(monkeypatch)
     f.live.recs.recording = object()
     assert f.after(idlepark.PARK_AFTER * 2) == [] and f.idle.since is None

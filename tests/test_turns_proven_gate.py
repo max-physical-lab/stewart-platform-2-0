@@ -30,7 +30,7 @@ from host.rules import zeros
 from host.safety import continuity as c
 from host.safety import lastpose
 from host.safety.lastpose import Keeper
-from host.session import scriptverb, streamverb
+from host.session import streamverb
 from tests.doubtrecorder import DoubtRecorder
 from tests.livestub import host_stub, live_stub, session_stub
 from tests.manualclock import ManualClock
@@ -472,7 +472,7 @@ def _live_over(m: RtMachine):
 
 
 def test_a_driving_call_that_installs_nothing_is_held_to_the_allow_list_too():
-    """Review #1030: a running stream's next target and a script's resume drive without an install, so every driving call asks the allow-list
+    """Review #1030: a running stream's next target drives without an install, so every driving call asks the allow-list
     (drive_gate), not only the install. Mutant: the allow-list only in proven_install (drive_gate's installing branch)."""
     m = _doubted()
     assert zerogate.drive_gate(_live_over(m)) == zeros.proven_refusal("move")
@@ -485,14 +485,6 @@ def test_a_running_streams_next_target_under_the_state_is_refused_and_ends_it():
     m = _doubted()
     with pytest.raises(ValueError, match="^stream: "):
         streamverb.stream(_live_over(m), None, {"target": [0.0] * 6})
-    assert m.turns_proven is False
-
-
-def test_a_script_resume_under_the_state_is_refused_and_ends_it():
-    """A script's resume drives without an install (host/session/scriptverb.py _pause). Mutant: the resume without the gate."""
-    m = _doubted()
-    with pytest.raises(ValueError, match="^script resume: "):
-        scriptverb.pause(_live_over(m), "resume")
     assert m.turns_proven is False
 
 
