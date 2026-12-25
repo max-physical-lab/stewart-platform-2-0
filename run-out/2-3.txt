@@ -1,0 +1,179 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True] _____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-145/test_through_the_hub_a_doubted0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f36bc537bb0>
+hung = True
+
+    @pytest.mark.usefixtures("patient_emulator")
+    @pytest.mark.parametrize("hung", [False, True])
+    def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, monkeypatch, hung):
+        """`hung`: from the fault of an Enable whose leg 4 did not follow the check stroke (#341, #2030)."""
+        monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                pumping(c)
+                ws, _ = await claimed_ws(c, hub)
+                m, home = live.session.machine, live.session.ready()[0].home
+    
+                class Seen(Camera):
+                    def __getattr__(self, name):
+                        return getattr(real, name)
+    
+                    def recovery_evidence(self, epoch, max_age_s):
+                        return None
+    
+                    def recovery_deadline(self, epoch, max_age_s):
+                        return time.monotonic() + max_age_s
+    
+                real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+                cam = Seen(w, [])
+    
+                def at_pose(world, machine):
+                    w.pose = live.session.host.measured()
+                    w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+                    return trusted(world, machine)
+    
+                cam.looks = [turns, at_pose]
+                if hung:
+                    live.session.drive_power("release")
+                    await until(lambda: live.session.status().state == "off", 60)
+                    emulator = live.session.emulator
+                    assert emulator is not None
+                    emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
+                    await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+                    t_en = time.monotonic()
+                    seen, states = [], []
+                    def look():
+                        st = live.session.status()
+                        if not states or states[-1][1:] != (st.state, st.fault):
+                            states.append((round(time.monotonic() - t_en, 2), st.state, st.fault))
+                        return st.state == "fault"
+                    async def drain():
+                        while True:
+                            r = await ws.receive()
+                            if r.type.name != "TEXT":
+                                seen.append(("ws", r.type.name)); return
+                            d = json.loads(r.data)
+                            if d.get("type") != "frame":
+                                seen.append((round(time.monotonic() - t_en, 2), str(d)[:400]))
+                    dr = asyncio.create_task(drain())
+                    try:
+                        await until(look, 60)
+                    except AssertionError:
+                        raise AssertionError(f"DIAG states {states} msgs {seen[:25]}") from None
+                    finally:
+                        print("DIAG", states, seen[:25])
+                        dr.cancel()
+                    assert "leg 4: drive does not follow the check stroke" in live.session.status().fault
+                m.zeros_unverified, m.turns_proven = DOUBT, False
+                monkeypatch.setattr(live, "vision", cam)
+                since = time.perf_counter()
+                await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
+                await until(lambda: live.recal.running, 30)
+                await ws.send_str(json.dumps({"type": "park"}))
+                assert "Stop ends it" in (await next_msg(ws, "refused", 60, re="park"))["message"]
+                f = await frame_where(ws, lambda f: fresh(f, since) and f["host"]["recalibrate"]["result"] is not None, 240)
+                got = f["host"]["recalibrate"]
+                assert got["result"]["ok"], got
+                assert not got["running"] and live.session.status().state == "on"
+                pose = await asyncio.to_thread(live.session.host.measured)
+                assert cam.calls == 2
+                assert np.linalg.norm(pose[:3] - home[:3]) < 1.0
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:521: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            pumping(c)
+            ws, _ = await claimed_ws(c, hub)
+            m, home = live.session.machine, live.session.ready()[0].home
+    
+            class Seen(Camera):
+                def __getattr__(self, name):
+                    return getattr(real, name)
+    
+                def recovery_evidence(self, epoch, max_age_s):
+                    return None
+    
+                def recovery_deadline(self, epoch, max_age_s):
+                    return time.monotonic() + max_age_s
+    
+            real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+            cam = Seen(w, [])
+    
+            def at_pose(world, machine):
+                w.pose = live.session.host.measured()
+                w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+                return trusted(world, machine)
+    
+            cam.looks = [turns, at_pose]
+            if hung:
+                live.session.drive_power("release")
+                await until(lambda: live.session.status().state == "off", 60)
+                emulator = live.session.emulator
+                assert emulator is not None
+                emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
+                await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+                t_en = time.monotonic()
+                seen, states = [], []
+                def look():
+                    st = live.session.status()
+                    if not states or states[-1][1:] != (st.state, st.fault):
+                        states.append((round(time.monotonic() - t_en, 2), st.state, st.fault))
+                    return st.state == "fault"
+                async def drain():
+                    while True:
+                        r = await ws.receive()
+                        if r.type.name != "TEXT":
+                            seen.append(("ws", r.type.name)); return
+                        d = json.loads(r.data)
+                        if d.get("type") != "frame":
+                            seen.append((round(time.monotonic() - t_en, 2), str(d)[:400]))
+                dr = asyncio.create_task(drain())
+                try:
+                    await until(look, 60)
+                except AssertionError:
+>                   raise AssertionError(f"DIAG states {states} msgs {seen[:25]}") from None
+E                   AssertionError: DIAG states [(0.0, 'off', None), (0.02, 'enabling', None), (4.62, 'on', None)] msgs [(0.0, "{'type': 'readiness', 'rev': 2, 'kind': 'emu', 'rig': 'platform', 'modes': {'idle': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'stream': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'move': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'script': {'ok': True, 'stage': None, 'scale': None, 'tiltCap"), (0.03, "{'type': 'readiness', 'rev': 3, 'kind': 'emu', 'rig': 'platform', 'modes': {'idle': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'stream': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'move': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'script': {'ok': True, 'stage': None, 'scale': None, 'tiltCap"), (0.4, "{'type': 'light', 'action': 'get', 'ok': True, 'data': {'level': 1.0}}"), (4.62, "{'type': 'readiness', 'rev': 4, 'kind': 'emu', 'rig': 'platform', 'modes': {'idle': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'stream': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'move': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'script': {'ok': True, 'stage': None, 'scale': None, 'tiltCap")]
+
+tests/test_recalibrate.py:501: AssertionError
+----------------------------- Captured stdout call -----------------------------
+DIAG [(0.0, 'off', None), (0.02, 'enabling', None), (4.62, 'on', None)] [(0.0, "{'type': 'readiness', 'rev': 2, 'kind': 'emu', 'rig': 'platform', 'modes': {'idle': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'stream': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'move': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'script': {'ok': True, 'stage': None, 'scale': None, 'tiltCap"), (0.03, "{'type': 'readiness', 'rev': 3, 'kind': 'emu', 'rig': 'platform', 'modes': {'idle': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'stream': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'move': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'script': {'ok': True, 'stage': None, 'scale': None, 'tiltCap"), (0.4, "{'type': 'light', 'action': 'get', 'ok': True, 'data': {'level': 1.0}}"), (4.62, "{'type': 'readiness', 'rev': 4, 'kind': 'emu', 'rig': 'platform', 'modes': {'idle': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'stream': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'move': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'script': {'ok': True, 'stage': None, 'scale': None, 'tiltCap")]
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:52:13.818+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+1 failed, 35 deselected in 75.84s (0:01:15)

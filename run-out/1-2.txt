@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                                                        [100%]
+==================================== PASSES ====================================
+____ test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True] _____
+----------------------------- Captured stdout call -----------------------------
+DIAG [(0.0, 'off', None), (0.02, 'enabling', None), (4.57, 'fault', 'leg 4: drive does not follow the check stroke of the Enable (its motor 0.31 deg behind, in this Enable a drive was enabled again 3 times)')] [(0.0, "{'type': 'readiness', 'rev': 2, 'kind': 'emu', 'rig': 'platform', 'modes': {'idle': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'stream': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'move': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'script': {'ok': True, 'stage': None, 'scale': None, 'tiltCap"), (0.02, "{'type': 'readiness', 'rev': 3, 'kind': 'emu', 'rig': 'platform', 'modes': {'idle': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'stream': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'move': {'ok': True, 'stage': None, 'scale': None, 'tiltCapDeg': None, 'missing': []}, 'script': {'ok': True, 'stage': None, 'scale': None, 'tiltCap"), (0.34, "{'type': 'light', 'action': 'get', 'ok': True, 'data': {'level': 1.0}}")]
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:50:56.197+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+1 passed, 35 deselected in 61.98s (0:01:01)
