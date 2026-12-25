@@ -1,0 +1,11 @@
+==> /tmp/run/sr-h2-25/a.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+sim2-G1-2 True G1 seed 2: passed False 
+sim2-G2-2 True G2 seed 2: passed False 
+sim2-H1-2 True H1 seed 2: passed True 
+
+==> /tmp/run/sr-h2-25/b.log <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+sim5-G1-5 True G1 seed 5: passed False 
+sim5-H1-5 True H1 seed 5: passed True 
