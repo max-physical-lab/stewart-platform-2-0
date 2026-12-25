@@ -79,6 +79,8 @@ heldrev-f1 cmd cloud/heldrev heldrev-f1 sh -c "uv run python review-scripts/held
 heldrev-f2 cmd cloud/heldrev heldrev-f2 sh -c "uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 2/3"
 heldrev-f3 cmd cloud/heldrev heldrev-f3 sh -c "uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 3/3"
 heldrev-lossf cmd cloud/heldrev heldrev-lossf sh review-scripts/calm/loss.sh 8 232745d5207311fc83753200e64fb64adbeb392c
+hbe-mL5 cmd cloud/hbe-um3 hbe-mL5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for v in 1.5 2.1; do uv run python probes/ballclass.py F5 220-319 --tennis --level $v -j 4 -o $OUT/k$v.jsonl >> $OUT/table.txt 2>&1; done
+hbe-zL5 cmd cloud/hbe-zc hbe-zL5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for v in 1.5 2.1; do uv run python probes/ballclass.py F5 220-319 --tennis --level $v -j 4 -o $OUT/k$v.jsonl >> $OUT/table.txt 2>&1; done
 hbe-mC cmd cloud/hbe-um3 hbe-mC export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/carry.py > $OUT/carry.txt 2>&1; uv run python probes/poison.py hold@dwell=0.1,hold@dwell=0.3,hold@dwell=0.6,hold@dwell=1.5,hold@dwell=0.6+late=15,hold@dwell=3+late=15 tennis,golf 0.5,1.5 600-629 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
 hbe-zC cmd cloud/hbe-zc hbe-zC export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/carry.py > $OUT/carry.txt 2>&1; uv run python probes/poison.py hold@dwell=0.1,hold@dwell=0.3,hold@dwell=0.6,hold@dwell=1.5,hold@dwell=0.6+late=15,hold@dwell=3+late=15 tennis,golf 0.5,1.5 600-629 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
 hbe-zT cmd cloud/hbe-z hbe-zT export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py main G1,G2,F6,F7,H1 120-179 tennis -j 4 --short -o $OUT/T.jsonl > $OUT/table.txt 2>&1
