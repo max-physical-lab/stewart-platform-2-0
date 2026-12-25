@@ -644,11 +644,9 @@
         "qd",
         "unreachable",
         "lost",
-        "lostCamera",
         "folded",
         "cancelled",
         "trim",
-        "trimDropped",
         "resynced",
         "target",
         "targetJoints",
@@ -816,42 +814,6 @@
             "null"
           ]
         },
-        "lostCamera": {
-          "description": "the camera's plate pose while the host is lost with a fresh one (host/session/host.py _solve_seen): pose mm and deg, q_deg the crank angles IK gives for it (null: that leg does not close), age s; null when not lost or no camera pose",
-          "type": [
-            "object",
-            "null"
-          ],
-          "required": [
-            "pose",
-            "q_deg",
-            "age"
-          ],
-          "properties": {
-            "pose": {
-              "type": "array",
-              "items": {
-                "type": "number"
-              },
-              "minItems": 6,
-              "maxItems": 6
-            },
-            "q_deg": {
-              "type": "array",
-              "items": {
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "minItems": 6,
-              "maxItems": 6
-            },
-            "age": {
-              "type": "number"
-            }
-          }
-        },
         "folded": {
           "type": [
             "boolean",
@@ -878,10 +840,6 @@
             "array",
             "null"
           ]
-        },
-        "trimDropped": {
-          "description": "ticks whose trimmed angles closed on no pose near the setpoint: the trim was dropped and the host re-aimed at the pose its raw reads close on (host/session/host.py trim_dropped).",
-          "type": "integer"
         },
         "resynced": {
           "description": "holds re-aimed where the machine was found again after a loss or a fault (host/session/host.py resynced).",

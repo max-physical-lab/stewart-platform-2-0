@@ -118,8 +118,5 @@ class AbsentMachine:
     def esp_lines(self, n: int = 20) -> list[dict]:
         return []
 
-    def holds(self, cfg: int) -> bool:
-        return False
-
     def close(self, stop: bool = True) -> None:
         return None

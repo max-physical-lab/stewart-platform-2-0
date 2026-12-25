@@ -104,11 +104,9 @@ class RunnerLike(Protocol):
 
 
 class HostLike(Protocol):
-    """The host's facts the readiness reads: why the pose is unknown (None: it is not), its camera report when the camera saw the plate
-    (host.lost_camera; None otherwise), and the mode it runs."""
+    """The host's facts the readiness reads: why the pose is unknown (None: it is not), and the mode it runs."""
 
     lost: str | None
-    lost_camera: object
     mode: object
 
 
@@ -304,7 +302,7 @@ def _session_snapshot(snap: Snapshot, s: SessionLike) -> Snapshot:
         motor=None
         if s.machine.lost is not None
         else s.machine.motor_supply(),  # (a link that is down: the last word is stale)
-        lost=_pose_lost(s.host),
+        lost=s.host.lost,
         busy=_busy(s),
         camera="none" if sensor is None else sensor.state,
         camera_why=None if sensor is None else sensor.fault,
@@ -366,20 +364,6 @@ def _calibration() -> dict:
     with _cal_lock:
         _cal_memo[path] = (key, doc)
     return doc
-
-
-POSE_CAMERA = (
-    "the crank angles have no platform pose; the camera sees the plate (the host's lost report has its pose and age)"
-)
-
-
-def _pose_lost(host: HostLike) -> str | None:
-    """The pose's reason for the document: the same words every frame while the pose stays lost. host.lost carries the camera's pose and
-    its age (they change every frame: the frame carries them), so a camera-seen loss says the words here; a document whose words do not
-    change is not pushed again (realframe/readypush)."""
-    if host.lost is None:
-        return None
-    return POSE_CAMERA if host.lost_camera is not None else host.lost
 
 
 def _cap(twin: Sequence[TiltPlant] | None) -> tuple[float | None, str | None]:
