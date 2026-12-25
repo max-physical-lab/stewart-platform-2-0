@@ -54,9 +54,11 @@ def spaced(tick: np.ndarray) -> dict:
 def quick(test: str, seed: int, rate: float | None) -> dict:
     """One ball test on the nominal quick machine (tennis believed and true, level plate)."""
     if rate is not None and rate != 800.0:
+        from host.rules import plan as plan_mod
         from host.session import simtrial
 
         simtrial.check_rate = lambda _r: None
+        plan_mod.check_rate = lambda _r: None
         init = simtrial.Trial.__init__
 
         def at_rate(self, plant, policy, *args, **kw):
