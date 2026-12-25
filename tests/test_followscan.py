@@ -1,4 +1,4 @@
-"""host/analysis/followfault.py on a link log whose rows are on the hub's clock and whose raw records are on the daemon's (#1892): `scan` dates a
+"""host/analysis/followscan.py on a link log whose rows are on the hub's clock and whose raw records are on the daemon's (#1892): `scan` dates a
 fault, and `plan` names the raw segments of an Enable, by the rows' clock."""
 
 import argparse
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from host.analysis import followfault
+from host.analysis import followscan
 
 FAULT = "leg 2: drive does not follow F5 (read still for 160 ms, target moved 0.71 deg)"
 
@@ -26,12 +26,12 @@ def _log(tmp_path: Path) -> Path:
 
 
 def test_scan_dates_a_fault_by_the_rows_clock(tmp_path: Path):
-    scan = followfault.Scan()
-    followfault.scan_log(_log(tmp_path), scan)
+    scan = followscan.Scan()
+    followscan.scan_log(_log(tmp_path), scan)
     assert [f.wall for f in scan.faults] == [1.7e9 + 405.0]
 
 
 def test_plan_names_the_segments_an_enable_and_its_margins_fall_in(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     """3 s before the Enable is 402.0 on the rows' clock: still in segment 0, though the raw clock's 400.0 is past."""
-    assert followfault.cmd_plan(argparse.Namespace(logs=[str(_log(tmp_path))])) == 0
+    assert followscan.cmd_plan(argparse.Namespace(logs=[str(_log(tmp_path))])) == 0
     assert capsys.readouterr().out.strip().endswith("enabling at 405.0: segments [0, 1]")
