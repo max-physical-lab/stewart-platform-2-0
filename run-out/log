@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+as it is 0 0 [] ['fast: rail 1/60 out max 120 | slow: rail 0/60 past max 4 | rolls out: drag off +31 worst 60 | placed on 2.1 deg: level off at 4 s 105, ends 7']
+the push grows on a run-up 1 1 ['tests/test_balancer.py::test_a_way_waits_for_a_ball_that_friction_holds_but_a_path_and_a_throw_do_not'] None
+the next way goes on from the run-up, not from the ball 0 0 [] None
+a run-up's ball that lies is led on by its lean 0 0 [] None
+a run-up is walked on from 1 1 ['tests/test_pointplan.py::test_a_ball_that_does_not_get_to_the_point_is_not_thrown'] None
+the run-up never lets go 1 45 ['tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H1-40 ms late]', 'tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H1-prompt]', 'tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H3-40 ms late]'] None
+a way does not wait for a held ball 1 9 ['tests/test_balancer.py::test_a_ball_held_on_its_way_and_told_elsewhere_starts_from_where_it_lies_with_no_push_left', 'tests/test_balancer.py::test_a_way_that_waits_for_a_ball_does_not_make_the_push_on_it_smaller', 'tests/test_balancer.py::test_a_way_waits_for_a_ball_that_friction_holds_but_a_path_and_a_throw_do_not'] None
+the pull on a held ball has no bound 1 3 ['tests/test_balancer.py::test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_the_plate_can_take_back', 'tests/test_balancer.py::test_a_ball_that_is_held_is_pushed_no_farther_off_the_plates_level_whatever_its_pull_is_taken_for', 'tests/test_balancer.py::test_on_a_path_the_push_goes_by_how_far_behind_the_ball_is_not_by_where_the_path_ends'] None
+the bound is not counted from the level 1 1 ['tests/test_balancer.py::test_a_ball_that_is_held_is_pushed_no_farther_off_the_plates_level_whatever_its_pull_is_taken_for'] None
