@@ -1,0 +1,497 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFFFFF....................                                               [100%]
+=================================== FAILURES ===================================
+___ test_no_motion_begins_before_the_daemon_took_the_zeros[a move-timed out] ___
+
+mode = <function <lambda> at 0x7f9e75e99940>, begins = 'start_trajectory'
+error = RtError("IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s")
+
+    @pytest.mark.parametrize("error", [LATE, FULL], ids=["timed out", "queue full"])
+    @pytest.mark.parametrize(
+        ("mode", "begins"),
+        [
+            (lambda: Go(plan_stub()), "start_trajectory"),
+            (_recovery_home, "start_recovery"),
+            (_stream, "target"),
+        ],
+        ids=["a move", "a recovery home", "a stream"],
+    )
+    def test_no_motion_begins_before_the_daemon_took_the_zeros(mode, begins, error):
+        """A start is refused until then, and the same one goes a moment later (`PASSING`). One whose calibration changes while the daemon is made ready is
+        refused too; one that finds it on its way waits for the answer."""
+        runner, daemon, rows = _runner(Answer(error))
+        with pytest.raises(Refused, match="not confirmed") as e:
+            started(runner, mode())
+        assert e.value.code == CAL_LATE and isinstance(runner.host.mode, Hold)
+        _passes(runner)
+        started(runner, mode())
+        _passes(runner, 1)
+        assert [x for x in _sent(daemon) if x != "load_trajectory"][:3] == [ZERO, ZERO, begins]
+        assert rows == [("cal_sync_late", {"why": str(error)})]
+        assert daemon.within["set_cal_zero"] == 1.0  # (a second one lost ends the host: not sooner)
+        ready, (slow, comes), before = runner.orders.ready(mode()), _slow(), _sent(daemon)
+        runner.host.cal, daemon.answers["set_cal_zero"] = np.full(6, NEW), [slow]
+        with runner.lock, pytest.raises(Refused, match="just changed"):
+            runner.orders.install(ready, lambda: None)
+        assert _sent(daemon) == [*before, NEW]
+        comes.set()
+        _passes(runner, 1)
+        awaited: list[Answer] = [_Awaited()]
+        runner.host.cal, daemon.answers["set_cal_zero"] = np.full(6, ZERO), awaited
+>       started(runner, mode())
+
+tests/test_cal_sync.py:132: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/livestub.py:77: in started
+    start = runner.orders.install(ready, go_in)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.served.orders.Orders object at 0x7f9e75ce0830>
+ready = Ready(mode=<host.served.realmove.Go object at 0x7f9e797cb820>, path=4, board_hold=None)
+go_in = <function <lambda> at 0x7f9e7d3682c0>
+
+    def install(self, ready: Ready, go_in: Callable[[], None]) -> RpcTicket | None:
+        """Under the lock, the caller's checks passed: the daemon is told to start `ready` and its mode is the host's. `go_in` puts in what goes with the mode,
+        once nothing of the host's can refuse it any more. When it raises, the mode is not the host's. Returns the start sent, for `started`; None: a
+        stream, whose first target goes out at the next pass."""
+        r, mode, start, until = self._r, ready.mode, None, 0.0
+        if (client := self._client()) is None:
+            raise LinkError("sp2-daemon IPC not connected")
+        with self._asking("trajectory"):
+            self._tell_zeros(client)
+        if (late := self.cal_late) is not None or self._zeros.sent is not None:
+>           raise refused_for("not run", late or _late("they have just changed"))
+E           host.base.refused.Refused: not run: the realtime daemon has not confirmed the calibrated zeros (they have just changed): the host tells it by itself, try again in a moment
+
+host/served/orders.py:176: Refused
+__ test_no_motion_begins_before_the_daemon_took_the_zeros[a move-queue full] ___
+
+mode = <function <lambda> at 0x7f9e75e99940>, begins = 'start_trajectory'
+error = RtRpcRefused('cmd queue full')
+
+    @pytest.mark.parametrize("error", [LATE, FULL], ids=["timed out", "queue full"])
+    @pytest.mark.parametrize(
+        ("mode", "begins"),
+        [
+            (lambda: Go(plan_stub()), "start_trajectory"),
+            (_recovery_home, "start_recovery"),
+            (_stream, "target"),
+        ],
+        ids=["a move", "a recovery home", "a stream"],
+    )
+    def test_no_motion_begins_before_the_daemon_took_the_zeros(mode, begins, error):
+        """A start is refused until then, and the same one goes a moment later (`PASSING`). One whose calibration changes while the daemon is made ready is
+        refused too; one that finds it on its way waits for the answer."""
+        runner, daemon, rows = _runner(Answer(error))
+        with pytest.raises(Refused, match="not confirmed") as e:
+            started(runner, mode())
+        assert e.value.code == CAL_LATE and isinstance(runner.host.mode, Hold)
+        _passes(runner)
+        started(runner, mode())
+        _passes(runner, 1)
+        assert [x for x in _sent(daemon) if x != "load_trajectory"][:3] == [ZERO, ZERO, begins]
+        assert rows == [("cal_sync_late", {"why": str(error)})]
+        assert daemon.within["set_cal_zero"] == 1.0  # (a second one lost ends the host: not sooner)
+        ready, (slow, comes), before = runner.orders.ready(mode()), _slow(), _sent(daemon)
+        runner.host.cal, daemon.answers["set_cal_zero"] = np.full(6, NEW), [slow]
+        with runner.lock, pytest.raises(Refused, match="just changed"):
+            runner.orders.install(ready, lambda: None)
+        assert _sent(daemon) == [*before, NEW]
+        comes.set()
+        _passes(runner, 1)
+        awaited: list[Answer] = [_Awaited()]
+        runner.host.cal, daemon.answers["set_cal_zero"] = np.full(6, ZERO), awaited
+>       started(runner, mode())
+
+tests/test_cal_sync.py:132: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/livestub.py:77: in started
+    start = runner.orders.install(ready, go_in)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.served.orders.Orders object at 0x7f9e75d49950>
+ready = Ready(mode=<host.served.realmove.Go object at 0x7f9e797f2be0>, path=4, board_hold=None)
+go_in = <function <lambda> at 0x7f9e7d3682c0>
+
+    def install(self, ready: Ready, go_in: Callable[[], None]) -> RpcTicket | None:
+        """Under the lock, the caller's checks passed: the daemon is told to start `ready` and its mode is the host's. `go_in` puts in what goes with the mode,
+        once nothing of the host's can refuse it any more. When it raises, the mode is not the host's. Returns the start sent, for `started`; None: a
+        stream, whose first target goes out at the next pass."""
+        r, mode, start, until = self._r, ready.mode, None, 0.0
+        if (client := self._client()) is None:
+            raise LinkError("sp2-daemon IPC not connected")
+        with self._asking("trajectory"):
+            self._tell_zeros(client)
+        if (late := self.cal_late) is not None or self._zeros.sent is not None:
+>           raise refused_for("not run", late or _late("they have just changed"))
+E           host.base.refused.Refused: not run: the realtime daemon has not confirmed the calibrated zeros (they have just changed): the host tells it by itself, try again in a moment
+
+host/served/orders.py:176: Refused
+_ test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-timed out] _
+
+mode = <function _recovery_home at 0x7f9e8c8c8d60>, begins = 'start_recovery'
+error = RtError("IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s")
+
+    @pytest.mark.parametrize("error", [LATE, FULL], ids=["timed out", "queue full"])
+    @pytest.mark.parametrize(
+        ("mode", "begins"),
+        [
+            (lambda: Go(plan_stub()), "start_trajectory"),
+            (_recovery_home, "start_recovery"),
+            (_stream, "target"),
+        ],
+        ids=["a move", "a recovery home", "a stream"],
+    )
+    def test_no_motion_begins_before_the_daemon_took_the_zeros(mode, begins, error):
+        """A start is refused until then, and the same one goes a moment later (`PASSING`). One whose calibration changes while the daemon is made ready is
+        refused too; one that finds it on its way waits for the answer."""
+        runner, daemon, rows = _runner(Answer(error))
+        with pytest.raises(Refused, match="not confirmed") as e:
+            started(runner, mode())
+        assert e.value.code == CAL_LATE and isinstance(runner.host.mode, Hold)
+        _passes(runner)
+        started(runner, mode())
+        _passes(runner, 1)
+        assert [x for x in _sent(daemon) if x != "load_trajectory"][:3] == [ZERO, ZERO, begins]
+        assert rows == [("cal_sync_late", {"why": str(error)})]
+        assert daemon.within["set_cal_zero"] == 1.0  # (a second one lost ends the host: not sooner)
+        ready, (slow, comes), before = runner.orders.ready(mode()), _slow(), _sent(daemon)
+        runner.host.cal, daemon.answers["set_cal_zero"] = np.full(6, NEW), [slow]
+        with runner.lock, pytest.raises(Refused, match="just changed"):
+            runner.orders.install(ready, lambda: None)
+        assert _sent(daemon) == [*before, NEW]
+        comes.set()
+        _passes(runner, 1)
+        awaited: list[Answer] = [_Awaited()]
+        runner.host.cal, daemon.answers["set_cal_zero"] = np.full(6, ZERO), awaited
+>       started(runner, mode())
+
+tests/test_cal_sync.py:132: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/livestub.py:77: in started
+    start = runner.orders.install(ready, go_in)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.served.orders.Orders object at 0x7f9e75d4b610>
+ready = Ready(mode=<host.served.realmove.Go object at 0x7f9e75cb4410>, path=4, board_hold=None)
+go_in = <function <lambda> at 0x7f9e7d3682c0>
+
+    def install(self, ready: Ready, go_in: Callable[[], None]) -> RpcTicket | None:
+        """Under the lock, the caller's checks passed: the daemon is told to start `ready` and its mode is the host's. `go_in` puts in what goes with the mode,
+        once nothing of the host's can refuse it any more. When it raises, the mode is not the host's. Returns the start sent, for `started`; None: a
+        stream, whose first target goes out at the next pass."""
+        r, mode, start, until = self._r, ready.mode, None, 0.0
+        if (client := self._client()) is None:
+            raise LinkError("sp2-daemon IPC not connected")
+        with self._asking("trajectory"):
+            self._tell_zeros(client)
+        if (late := self.cal_late) is not None or self._zeros.sent is not None:
+>           raise refused_for("not run", late or _late("they have just changed"))
+E           host.base.refused.Refused: not run: the realtime daemon has not confirmed the calibrated zeros (they have just changed): the host tells it by itself, try again in a moment
+
+host/served/orders.py:176: Refused
+_ test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-queue full] _
+
+mode = <function _recovery_home at 0x7f9e8c8c8d60>, begins = 'start_recovery'
+error = RtRpcRefused('cmd queue full')
+
+    @pytest.mark.parametrize("error", [LATE, FULL], ids=["timed out", "queue full"])
+    @pytest.mark.parametrize(
+        ("mode", "begins"),
+        [
+            (lambda: Go(plan_stub()), "start_trajectory"),
+            (_recovery_home, "start_recovery"),
+            (_stream, "target"),
+        ],
+        ids=["a move", "a recovery home", "a stream"],
+    )
+    def test_no_motion_begins_before_the_daemon_took_the_zeros(mode, begins, error):
+        """A start is refused until then, and the same one goes a moment later (`PASSING`). One whose calibration changes while the daemon is made ready is
+        refused too; one that finds it on its way waits for the answer."""
+        runner, daemon, rows = _runner(Answer(error))
+        with pytest.raises(Refused, match="not confirmed") as e:
+            started(runner, mode())
+        assert e.value.code == CAL_LATE and isinstance(runner.host.mode, Hold)
+        _passes(runner)
+        started(runner, mode())
+        _passes(runner, 1)
+        assert [x for x in _sent(daemon) if x != "load_trajectory"][:3] == [ZERO, ZERO, begins]
+        assert rows == [("cal_sync_late", {"why": str(error)})]
+        assert daemon.within["set_cal_zero"] == 1.0  # (a second one lost ends the host: not sooner)
+        ready, (slow, comes), before = runner.orders.ready(mode()), _slow(), _sent(daemon)
+        runner.host.cal, daemon.answers["set_cal_zero"] = np.full(6, NEW), [slow]
+        with runner.lock, pytest.raises(Refused, match="just changed"):
+            runner.orders.install(ready, lambda: None)
+        assert _sent(daemon) == [*before, NEW]
+        comes.set()
+        _passes(runner, 1)
+        awaited: list[Answer] = [_Awaited()]
+        runner.host.cal, daemon.answers["set_cal_zero"] = np.full(6, ZERO), awaited
+>       started(runner, mode())
+
+tests/test_cal_sync.py:132: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/livestub.py:77: in started
+    start = runner.orders.install(ready, go_in)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.served.orders.Orders object at 0x7f9e75d9df30>
+ready = Ready(mode=<host.served.realmove.Go object at 0x7f9e75e6fd10>, path=4, board_hold=None)
+go_in = <function <lambda> at 0x7f9e7d3682c0>
+
+    def install(self, ready: Ready, go_in: Callable[[], None]) -> RpcTicket | None:
+        """Under the lock, the caller's checks passed: the daemon is told to start `ready` and its mode is the host's. `go_in` puts in what goes with the mode,
+        once nothing of the host's can refuse it any more. When it raises, the mode is not the host's. Returns the start sent, for `started`; None: a
+        stream, whose first target goes out at the next pass."""
+        r, mode, start, until = self._r, ready.mode, None, 0.0
+        if (client := self._client()) is None:
+            raise LinkError("sp2-daemon IPC not connected")
+        with self._asking("trajectory"):
+            self._tell_zeros(client)
+        if (late := self.cal_late) is not None or self._zeros.sent is not None:
+>           raise refused_for("not run", late or _late("they have just changed"))
+E           host.base.refused.Refused: not run: the realtime daemon has not confirmed the calibrated zeros (they have just changed): the host tells it by itself, try again in a moment
+
+host/served/orders.py:176: Refused
+__ test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-timed out] __
+
+mode = <function _stream at 0x7f9e7979db20>, begins = 'target'
+error = RtError("IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s")
+
+    @pytest.mark.parametrize("error", [LATE, FULL], ids=["timed out", "queue full"])
+    @pytest.mark.parametrize(
+        ("mode", "begins"),
+        [
+            (lambda: Go(plan_stub()), "start_trajectory"),
+            (_recovery_home, "start_recovery"),
+            (_stream, "target"),
+        ],
+        ids=["a move", "a recovery home", "a stream"],
+    )
+    def test_no_motion_begins_before_the_daemon_took_the_zeros(mode, begins, error):
+        """A start is refused until then, and the same one goes a moment later (`PASSING`). One whose calibration changes while the daemon is made ready is
+        refused too; one that finds it on its way waits for the answer."""
+        runner, daemon, rows = _runner(Answer(error))
+        with pytest.raises(Refused, match="not confirmed") as e:
+            started(runner, mode())
+        assert e.value.code == CAL_LATE and isinstance(runner.host.mode, Hold)
+        _passes(runner)
+        started(runner, mode())
+        _passes(runner, 1)
+        assert [x for x in _sent(daemon) if x != "load_trajectory"][:3] == [ZERO, ZERO, begins]
+        assert rows == [("cal_sync_late", {"why": str(error)})]
+        assert daemon.within["set_cal_zero"] == 1.0  # (a second one lost ends the host: not sooner)
+        ready, (slow, comes), before = runner.orders.ready(mode()), _slow(), _sent(daemon)
+        runner.host.cal, daemon.answers["set_cal_zero"] = np.full(6, NEW), [slow]
+        with runner.lock, pytest.raises(Refused, match="just changed"):
+            runner.orders.install(ready, lambda: None)
+        assert _sent(daemon) == [*before, NEW]
+        comes.set()
+        _passes(runner, 1)
+        awaited: list[Answer] = [_Awaited()]
+        runner.host.cal, daemon.answers["set_cal_zero"] = np.full(6, ZERO), awaited
+>       started(runner, mode())
+
+tests/test_cal_sync.py:132: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/livestub.py:77: in started
+    start = runner.orders.install(ready, go_in)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.served.orders.Orders object at 0x7f9e75d9f820>
+ready = Ready(mode=<host.session.basicmodes.Follow object at 0x7f9e75d9fe10>, path=None, board_hold=None)
+go_in = <function <lambda> at 0x7f9e7d3682c0>
+
+    def install(self, ready: Ready, go_in: Callable[[], None]) -> RpcTicket | None:
+        """Under the lock, the caller's checks passed: the daemon is told to start `ready` and its mode is the host's. `go_in` puts in what goes with the mode,
+        once nothing of the host's can refuse it any more. When it raises, the mode is not the host's. Returns the start sent, for `started`; None: a
+        stream, whose first target goes out at the next pass."""
+        r, mode, start, until = self._r, ready.mode, None, 0.0
+        if (client := self._client()) is None:
+            raise LinkError("sp2-daemon IPC not connected")
+        with self._asking("trajectory"):
+            self._tell_zeros(client)
+        if (late := self.cal_late) is not None or self._zeros.sent is not None:
+>           raise refused_for("not run", late or _late("they have just changed"))
+E           host.base.refused.Refused: not run: the realtime daemon has not confirmed the calibrated zeros (they have just changed): the host tells it by itself, try again in a moment
+
+host/served/orders.py:176: Refused
+_ test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-queue full] __
+
+mode = <function _stream at 0x7f9e7979db20>, begins = 'target'
+error = RtRpcRefused('cmd queue full')
+
+    @pytest.mark.parametrize("error", [LATE, FULL], ids=["timed out", "queue full"])
+    @pytest.mark.parametrize(
+        ("mode", "begins"),
+        [
+            (lambda: Go(plan_stub()), "start_trajectory"),
+            (_recovery_home, "start_recovery"),
+            (_stream, "target"),
+        ],
+        ids=["a move", "a recovery home", "a stream"],
+    )
+    def test_no_motion_begins_before_the_daemon_took_the_zeros(mode, begins, error):
+        """A start is refused until then, and the same one goes a moment later (`PASSING`). One whose calibration changes while the daemon is made ready is
+        refused too; one that finds it on its way waits for the answer."""
+        runner, daemon, rows = _runner(Answer(error))
+        with pytest.raises(Refused, match="not confirmed") as e:
+            started(runner, mode())
+        assert e.value.code == CAL_LATE and isinstance(runner.host.mode, Hold)
+        _passes(runner)
+        started(runner, mode())
+        _passes(runner, 1)
+        assert [x for x in _sent(daemon) if x != "load_trajectory"][:3] == [ZERO, ZERO, begins]
+        assert rows == [("cal_sync_late", {"why": str(error)})]
+        assert daemon.within["set_cal_zero"] == 1.0  # (a second one lost ends the host: not sooner)
+        ready, (slow, comes), before = runner.orders.ready(mode()), _slow(), _sent(daemon)
+        runner.host.cal, daemon.answers["set_cal_zero"] = np.full(6, NEW), [slow]
+        with runner.lock, pytest.raises(Refused, match="just changed"):
+            runner.orders.install(ready, lambda: None)
+        assert _sent(daemon) == [*before, NEW]
+        comes.set()
+        _passes(runner, 1)
+        awaited: list[Answer] = [_Awaited()]
+        runner.host.cal, daemon.answers["set_cal_zero"] = np.full(6, ZERO), awaited
+>       started(runner, mode())
+
+tests/test_cal_sync.py:132: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/livestub.py:77: in started
+    start = runner.orders.install(ready, go_in)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.served.orders.Orders object at 0x7f9e75c0dfd0>
+ready = Ready(mode=<host.session.basicmodes.Follow object at 0x7f9e75bf5040>, path=None, board_hold=None)
+go_in = <function <lambda> at 0x7f9e7d3682c0>
+
+    def install(self, ready: Ready, go_in: Callable[[], None]) -> RpcTicket | None:
+        """Under the lock, the caller's checks passed: the daemon is told to start `ready` and its mode is the host's. `go_in` puts in what goes with the mode,
+        once nothing of the host's can refuse it any more. When it raises, the mode is not the host's. Returns the start sent, for `started`; None: a
+        stream, whose first target goes out at the next pass."""
+        r, mode, start, until = self._r, ready.mode, None, 0.0
+        if (client := self._client()) is None:
+            raise LinkError("sp2-daemon IPC not connected")
+        with self._asking("trajectory"):
+            self._tell_zeros(client)
+        if (late := self.cal_late) is not None or self._zeros.sent is not None:
+>           raise refused_for("not run", late or _late("they have just changed"))
+E           host.base.refused.Refused: not run: the realtime daemon has not confirmed the calibrated zeros (they have just changed): the host tells it by itself, try again in a moment
+
+host/served/orders.py:176: Refused
+=============================== warnings summary ===============================
+tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 253, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 239, in step
+      self._tell_zeros(client)
+      ~~~~~~~~~~~~~~~~^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 296, in _tell_zeros
+      if self._zeros.taken(r.log):
+         ~~~~~~~~~~~~~~~~~^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+  host.rtclient.conn.RtError: IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a move-timed out]
+FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a move-queue full]
+FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-timed out]
+FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-queue full]
+FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-timed out]
+FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-queue full]
+6 failed, 20 passed, 1 warning in 14.91s

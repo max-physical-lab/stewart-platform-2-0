@@ -1,0 +1,25 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    c
+    a recovery whose start was not answered keeps its turns proof
+    FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_recovery-sent3-refused]
+    FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_recovery-sent3-unanswered]
+CAUGHT
+    d
+    a start is sent before the daemon has answered the zeros
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a move-queue full]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a move-timed out]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-queue full]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-timed out]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-queue full]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-timed out]
+CAUGHT
+    e
+    a start does not wait for the zeros on their way
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a move-queue full]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a move-timed out]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-queue full]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-timed out]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-queue full]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-timed out]
+missed: []
