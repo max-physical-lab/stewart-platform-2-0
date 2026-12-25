@@ -45,8 +45,11 @@ BALL = BALLS["tennis"]
 class Bench:
     """A Balance on a plate that does as asked, `late` s after, under a point ball the camera sees at 120 frames/s."""
 
-    def __init__(self, rig, xy=(0.0, 0.0), v=(0.0, 0.0), late: float = 0.0, lean=(0.0, 0.0), drag: float = 0.0):
-        """`lean`: the acceleration (mm/s²) the ball has on a plate at its base; `drag`: the rolling resistance (mm/s²; it also holds a ball at rest)."""
+    def __init__(
+        self, rig, xy=(0.0, 0.0), v=(0.0, 0.0), late: float = 0.0, lean=(0.0, 0.0), drag: float = 0.0, rough: float = 0.0
+    ):
+        """`lean`: the acceleration (mm/s²) the ball has on a plate at its base; `drag`: the rolling resistance (mm/s²; it also holds a ball at rest);
+        `rough`: the most that a ball which is not round is pulled along an axis (mm/s²), this way or that by where it is."""
         self.cam = Camera(rig)
         self.law = Balancer(BALL.k, (0.0, 0.0, 60.0), 12.0, ControlSpec())
         self.law.shape(60.0, 9000.0)
@@ -55,14 +58,14 @@ class Bench:
         self.host = host_stub(belief=lambda t: (np.eye(3), self.cam.center.copy(), 0.0))
         self.asked = [np.zeros(6)] * (1 + round(late / DT))
         self.blind = False
-        self.lean, self.drag = np.array(lean, float), drag
+        self.lean, self.drag, self.rough = np.array(lean, float), drag, rough
         self.track: list[tuple[float, float, float, float]] = []  # (t, x, y, speed)
 
     def step(self) -> None:
         self.host.setpoint = self.bal.pose(self.t, self.host)
         self.host.ticks.append((self.t, self.host.setpoint))
         self.asked.append(self.host.setpoint)
-        a = ball_accel(self.asked.pop(0), BALL.k) + self.lean
+        a = ball_accel(self.asked.pop(0), BALL.k) + self.lean + self.rough * np.sin(self.p / 2.5)
         v = self.v + a * DT
         speed = float(np.hypot(*v))
         v = v * max(0.0, 1.0 - self.drag * DT / speed) if speed > 0 else v
@@ -390,6 +393,19 @@ def test_a_ball_that_nothing_holds_is_let_go_once_it_is_still(rig_json):
     b.run(3.0)
     took = b.end()
     assert took < 3.0 and float(np.hypot(*b.p)) <= REST_MM and b.track[-1][3] < 30.0, (took, b.p, b.track[-1])
+
+
+@pytest.mark.parametrize("x", [38.0, 40.0, 42.0])
+def test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball(rig_json, x):
+    """A ball lies where it is pulled 2 deg one way, and the next one put on the plate is not pulled so. On a plate that is left level it settles near by."""
+    b = Bench(rig_json, xy=(x, 0.0), lean=(60.0, 0.0), drag=113.0, rough=300.0)
+    b.run(4.0)
+    held = b.p.copy()
+    left = ball_accel(b.host.setpoint, BALL.k) + b.lean
+    b.end()
+    b.run(3.0)
+    level = ball_accel(b.host.setpoint, BALL.k) + b.lean
+    assert np.hypot(*level) < 60.0 and b.track[-1][3] == 0.0 and np.hypot(*b.p) < REST_MM, (held, left, level, b.p)
 
 
 def test_the_end_stops_the_orders_and_the_meter(rig_json):

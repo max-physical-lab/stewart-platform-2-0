@@ -30,8 +30,9 @@ and a slow tennis ball rolls on from about 1 deg.
 
 It ends (`end`: a trial's time is up, its page has left) with the ball at rest on such a
 plate: a plate let go under a rolling ball rolls it off (#1923). The law first takes the
-ball to the centre; the plate is let go once the ball has been still there, on a plate that
-stands still where friction holds it (`_at_rest`), when no ball is seen, or END_S after `end` at the latest.
+ball to the centre; the plate goes to rest once the ball has been still there (`_at_rest`), when
+no ball is seen, or END_S after `end` at the latest. The tilt that held that ball in the place it
+lay (up to 4 deg off level) is not kept: the next ball put on the plate would roll off it.
 """
 
 from __future__ import annotations
@@ -72,6 +73,7 @@ def _told(host, t: float) -> np.ndarray:
 class Balance:
     label = "balance"  # the session mode it is (host/contract/modereg.py)
     ending = levelling = levelled = False  # `end` was called; the plate goes to rest; it is there
+    put_down = False  # its ball is left to the level plate (`_put_down`)
     left = False  # it ends because its page left, not because its time was up (host/served/realhold.py)
 
     def __init__(
@@ -129,15 +131,21 @@ class Balance:
         if isinstance(self.policy, Targets):
             self.policy.set_target(CENTRE)
 
+    def _put_down(self, est: dict) -> bool:
+        """Whether an ending Balance's ball is left to a plate at its level: from when it lies by CENTRE, until it has rolled away from there."""
+        near = est["ok"] and math.dist(est["pos"], CENTRE) <= REST_MM
+        return self.ending and near and (self.put_down or est["lies"])
+
     def _at_rest(self, t: float, est: dict) -> bool:
-        """Whether an ending Balance may let go of the plate at t: no ball is seen or the wait is over, or for REST_S the ball was still by CENTRE and, one
-        that friction holds, lay on a plate that stood still against its pull (a policy that cannot say is not waited for)."""
+        """Whether an ending Balance may let go of the plate at t: no ball is seen or the wait is over, or for REST_S the ball was still by CENTRE: one that
+        friction holds, on the plate at its level (a policy that cannot say when that is so is not waited for)."""
         if self.end_by is None:
             self.end_by, self.still = t + END_S, t
         if t >= self.end_by or not est["ok"] or not isinstance(self.policy, Rests):
             return True
-        there = math.dist(est["pos"], CENTRE) <= REST_MM and math.hypot(*est["vel"]) <= END_V
-        if not there or (est["holds"] and not (est["lies"] and self.policy.rests({"ok": False, "level": est["pull"]}))):
+        still = math.dist(est["pos"], CENTRE) <= REST_MM and math.hypot(*est["vel"]) <= END_V
+        done = self.policy.rests({"ok": False, "level": est["level"]}) if self.put_down else not est["holds"]
+        if not (still and done):
             self.still = t
         return t - self.still >= REST_S
 
@@ -178,16 +186,14 @@ class Balance:
         return pose
 
     def _given(self, t: float) -> dict:
-        """What the law is given at t: the filter's estimate; without a ball, and once an ending Balance lets go of the plate, none, and the plate's level:
-        for a ball that lies, what pulls it there."""
+        """What the law is given at t: the filter's estimate; without a ball, and once an ending Balance has put it down, none, and the plate's level."""
         state = self.est.state()
         if self.play is not None:
             self.play.tick(t, state)
         if not self.levelling:
-            self.lean = state["level"]
-            if self.ending and self._at_rest(t, state):
-                self.levelling, self.lean = True, state["pull" if self.est.lies else "level"]
-        return {"ok": False, "level": self.lean} if self.levelling else state
+            self.lean, self.put_down = state["level"], self._put_down(state)
+            self.levelling = self.ending and self._at_rest(t, state)
+        return {"ok": False, "level": self.lean} if self.levelling or self.put_down else state
 
     def _rests(self, pose: np.ndarray, state: dict) -> bool:
         law = self.policy

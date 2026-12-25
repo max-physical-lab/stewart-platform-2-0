@@ -3,8 +3,8 @@ library (`math.sqrt` is IEEE's), so their results are the same bits on every pla
 
     x (13,)          the ball: place 0:2, speed 2:4, pull 4:6, level 6:8, drag 8, gain 9, slope of the pull 10:13 (xx, xy, yy)
     P (13, 13)       its covariance
-    m (7,)           what else is known of it: LIES, AT (2), NOISE, COUNT, SINCE, ODD
-    Z (FRAMES, 3)    its last frames, a ring: (t, x, y)
+    m (13,)          what else is known of it: LIES, AT (2), NOISE, COUNT, SINCE, ODD, ODDS (2 × 3)
+    Z (FRAMES, 3)    its last frames, a ring: (t, x, y); without the odd ones
     s                KFSpec's numbers by name
 """
 
@@ -20,17 +20,19 @@ from source.jitcache import fresh
 fresh(__file__)
 
 N = 13
-# m: 1 while it lies; where (mm); the frames' noise (mm²); how many; since when it lies; 1 after a frame that had the ball where it cannot be
-LIES, AT, NOISE, COUNT, SINCE, ODD, M = 0, 1, 3, 4, 5, 6, 7
+# m: 1 while it lies; where (mm); the frames' noise (mm²); how many; since when it lies; how many frames in a row (2 at most) had the ball where it
+# cannot be, and the last two of those: (t, x, y) each, the older first
+LIES, AT, NOISE, COUNT, SINCE, ODD, ODDS, M = 0, 1, 3, 4, 5, 6, 7, 13
 FRAMES = 64  # kept: CREEP_S of them at 200 a second
 
 SLOW = 8.0  # mm/s: the speed about which the drag turns round with the ball
 # mm/s² and a share: no ball rolls worse, none feels a tilt more differently from the one the host takes it for
 DRAG_MAX, GAIN_MAX = 1000.0, 0.3
+PULL_SD = 2.0  # σ: no place pulls a ball more than so many `uneven` off the plate's level: what a ball seems pulled by more is a hand that holds it
 LEVEL_WALK, DRAG_WALK = 20.0, 10.0  # mm/s² per √s
 
 NOISE_GAP = 0.06  # s: four frames within this long tell the noise; over a gap they do not
-NOISE_CLIP = 4.0  # × the noise: the most one frame's scatter counts (a Gaussian one is clipped past 2σ, 4.6 % of them; the mean it keeps is 0.92 of σ²)
+HALF = math.log(2.0)  # × σ²: half of the frames of a Gaussian noise miss by less, mean of the two axes
 
 ODD_SD = 5.0  # σ: a frame this far from where the ball should be did not see it there
 
@@ -202,29 +204,36 @@ def begin(x, P, m, Z, t, z0, z1, blur, level, s):
         P[4 + i, 6 + i] = P[6 + i, 4 + i] = level[2]
         P[10 + 2 * i, 10 + 2 * i] = uneven2 / (s.uneven_mm * s.uneven_mm)
     P[8, 8], P[9, 9], P[11, 11] = s.drag_sd * s.drag_sd, s.gain_sd * s.gain_sd, P[10, 10] / 2
-    m[LIES], m[ODD], m[COUNT] = 0.0, 0.0, 1
-    Z[0, 0], Z[0, 1], Z[0, 2] = t, z0, z1
+    m[LIES], m[ODD], m[COUNT] = 0.0, 0.0, 0.0
+    _keep(m, Z, t, z0, z1)
 
 
 @numba.njit(cache=True)
-def _kept(m, Z, t, z0, z1, s):
-    """The frame put with the last ones, and the noise they show: a frame's miss from the parabola through the three before it is noise alone (a ball
-    under a constant acceleration lies on one), with the variance noise·(1 + Σ wᵢ²), wᵢ the parabola's weights at t."""
+def _keep(m, Z, t, z0, z1):
+    """The frame put with the last ones."""
+    j = int(m[COUNT]) % FRAMES
+    Z[j, 0], Z[j, 1], Z[j, 2] = t, z0, z1
+    m[COUNT] += 1
+
+
+@numba.njit(cache=True)
+def _noise(m, Z, t, z0, z1, s):
+    """The noise the frames show, of this one before it is kept: its miss from the parabola through the three before it is noise alone (a ball under a constant
+    acceleration lies on one), with the variance noise·(1 + Σ wᵢ²), wᵢ the parabola's weights at t. The noise is the one that half of them are within: one
+    misdetection spoils four parabolas, and a mean of them would grow as long as there is one in 16."""
     n = int(m[COUNT])
-    if n >= 3:
-        a, b, c = Z[(n - 3) % FRAMES], Z[(n - 2) % FRAMES], Z[(n - 1) % FRAMES]
-        if t - a[0] < NOISE_GAP:
-            wa = (t - b[0]) * (t - c[0]) / ((a[0] - b[0]) * (a[0] - c[0]))
-            wb = (t - a[0]) * (t - c[0]) / ((b[0] - a[0]) * (b[0] - c[0]))
-            wc = (t - a[0]) * (t - b[0]) / ((c[0] - a[0]) * (c[0] - b[0]))
-            ex = z0 - (wa * a[1] + wb * b[1] + wc * c[1])
-            ey = z1 - (wa * a[2] + wb * b[2] + wc * c[2])
-            sample = (ex * ex + ey * ey) / 2 / (1 + wa * wa + wb * wb + wc * wc)
-            # a misdetection must not read as noise: one sample moves it by at most (NOISE_CLIP − 1)·adapt of itself
-            least = s.meas_mm * s.meas_mm / (s.adapt_scale * s.adapt_scale)
-            m[NOISE] += s.adapt * (min(sample, NOISE_CLIP * max(m[NOISE], least)) - m[NOISE])
-    Z[n % FRAMES, 0], Z[n % FRAMES, 1], Z[n % FRAMES, 2] = t, z0, z1
-    m[COUNT] = n + 1
+    if n < 3:
+        return
+    a, b, c = Z[(n - 3) % FRAMES], Z[(n - 2) % FRAMES], Z[(n - 1) % FRAMES]
+    if t - a[0] >= NOISE_GAP:
+        return
+    wa = (t - b[0]) * (t - c[0]) / ((a[0] - b[0]) * (a[0] - c[0]))
+    wb = (t - a[0]) * (t - c[0]) / ((b[0] - a[0]) * (b[0] - c[0]))
+    wc = (t - a[0]) * (t - b[0]) / ((c[0] - a[0]) * (c[0] - b[0]))
+    ex = z0 - (wa * a[1] + wb * b[1] + wc * c[1])
+    ey = z1 - (wa * a[2] + wb * b[2] + wc * c[2])
+    within = (ex * ex + ey * ey) / 2 / (1 + wa * wa + wb * wb + wc * wc) < HALF * m[NOISE]
+    m[NOISE] = max(m[NOISE] * (1 - s.adapt if within else 1 + s.adapt), s.meas_mm * s.meas_mm / (s.adapt_scale * s.adapt_scale))
 
 
 @numba.njit(cache=True)
@@ -267,16 +276,30 @@ def _lay(x, P, m, Z, t, z0, z1, blur, a0, a1, R, s):
 
 @numba.njit(cache=True)
 def _odd(x, P, m, Z, t, z0, z1, R, s):
-    """Whether a frame has the ball where nothing that is known of it can have brought it. One such frame is the camera's; with the next another one, the
-    ball was hit: its place and its speed are then what the two say, and the rest is as it was."""
-    dx, dy, was = z0 - x[0], z1 - x[1], m[ODD]
-    m[ODD] = 1.0 if dx * dx + dy * dy > ODD_SD * ODD_SD * ((P[0, 0] + P[1, 1]) / 2 + R) else 0.0
-    if m[ODD] > 0 and was > 0:
-        last = Z[(int(m[COUNT]) - 2) % FRAMES]
-        dt = t - last[0]
-        _rolls(x, P, m, (z0, z1, (z0 - last[1]) / dt, (z1 - last[2]) / dt, 0.0, 4), R, math.sqrt(2 * R) / dt)
+    """Whether a frame has the ball where nothing that is known of it can have brought it. Such a frame is the camera's, and says nothing; but where three in a
+    row lie on one line (two always do) the ball was hit: it is where they say, and as fast as the time they span can tell, against `v0`."""
+    dx, dy, far2, n = z0 - x[0], z1 - x[1], ODD_SD * ODD_SD * R, m[ODD]
+    if dx * dx + dy * dy <= far2 + ODD_SD * ODD_SD * (P[0, 0] + P[1, 1]) / 2:
         m[ODD] = 0.0
-    return m[ODD] > 0 or was > 0
+        return False
+    a, b = m[ODDS : ODDS + 3], m[ODDS + 3 : ODDS + 6]
+    if n == 2:
+        span = t - a[0]
+        vx, vy, w = (z0 - a[1]) / span, (z1 - a[2]) / span, (b[0] - a[0]) / span
+        dx, dy = b[1] - (1 - w) * a[1] - w * z0, b[2] - (1 - w) * a[2] - w * z1
+        if dx * dx + dy * dy <= far2 * (1 + w * w + (1 - w) * (1 - w)):
+            _keep(m, Z, a[0], a[1], a[2])
+            _keep(m, Z, b[0], b[1], b[2])
+            _keep(m, Z, t, z0, z1)
+            shows = 2 * R / (span * span)
+            w = s.v0 * s.v0 / (s.v0 * s.v0 + shows)
+            _rolls(x, P, m, (z0, z1, x[2] + w * (vx - x[2]), x[3] + w * (vy - x[3]), 0.0, 4), R, math.sqrt(w * shows))
+            m[ODD] = 0.0
+            return True
+    a[:] = b
+    b[0], b[1], b[2] = t, z0, z1
+    m[ODD] = min(n + 1, 2.0)
+    return True
 
 
 @numba.njit(cache=True)
@@ -301,28 +324,43 @@ def _stands(x, P, m, Z, t):
 
 
 @numba.njit(cache=True)
+def _bounded(x, s):
+    """x with the pull no farther from the level than any place's is."""
+    ex, ey, most = x[4] - x[6], x[5] - x[7], PULL_SD * s.uneven
+    far = math.sqrt(ex * ex + ey * ey)
+    if far > most:
+        x[4], x[5] = x[6] + ex * most / far, x[7] + ey * most / far
+
+
+@numba.njit(cache=True)
 def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
     """A frame exposed at t, the instant x is at, saw the ball at z, with the variance `blur` (mm²) beyond every frame's; a: the tilt's pull then."""
-    _kept(m, Z, t, z0, z1, s)
     R = max(s.meas_mm * s.meas_mm, s.adapt_scale * s.adapt_scale * m[NOISE]) + blur
+    if _odd(x, P, m, Z, t, z0, z1, R, s):
+        return
+    _noise(m, Z, t, z0, z1, s)
+    _keep(m, Z, t, z0, z1)
     if m[LIES] > 0:
         _lay(x, P, m, Z, t, z0, z1, blur, a0, a1, R, s)
-        return
-    if _odd(x, P, m, Z, t, z0, z1, R, s):
         return
     told(x, P, 0, z0, R)
     told(x, P, 1, z1, R)
     x[8] = min(max(x[8], 0.0), DRAG_MAX)
     x[9] = min(max(x[9], -GAIN_MAX), GAIN_MAX)
+    _bounded(x, s)
     if x[2] * x[2] + x[3] * x[3] >= STOPS_V * STOPS_V:
         return
     yes, px, py = _stands(x, P, m, Z, t)
     if yes:
         m[LIES], m[AT], m[AT + 1], m[SINCE] = 1.0, px, py, t
         x[0], x[1], x[2], x[3] = px, py, 0.0, 0.0
+        zx, zy, most = -(1 + x[9]) * a0, -(1 + x[9]) * a1, PULL_SD * s.uneven
+        if (zx - x[6]) ** 2 + (zy - x[7]) ** 2 > most * most:
+            x[4], x[5] = x[6], x[7]
+            return
         sd = max(SAYS * x[8], SAYS_MIN)
-        told_alone(x, P, 4, -(1 + x[9]) * a0, sd * sd)
-        told_alone(x, P, 5, -(1 + x[9]) * a1, sd * sd)
+        told_alone(x, P, 4, zx, sd * sd)
+        told_alone(x, P, 5, zy, sd * sd)
 
 
 @numba.njit(cache=True)

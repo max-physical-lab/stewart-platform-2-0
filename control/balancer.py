@@ -351,8 +351,11 @@ class Balancer:
         if not held or (self.way is not None and self.way.thrown):
             self.push = 0.0
         elif (d := math.hypot(e[0], e[1])) > 0:
-            self.push += PUSH * _between(d, *BEHIND_MM) * dt
-            u = _clip(u - self.push * e / d + b, self._most(d, age, est)) - b
+            most, push = self._most(d, age, est), self.push + PUSH * _between(d, *BEHIND_MM) * dt
+            net = u - push * e / d + est["level"]
+            if math.hypot(net[0], net[1]) <= most:
+                self.push = push
+            u = _clip(net, most) - est["level"]
         return _clip(u, self.a_cap)
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
