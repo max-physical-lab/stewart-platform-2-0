@@ -129,7 +129,7 @@ def test_a_balance_set_for_tennis_follows_a_rolling_ping_pong_ball(rig_json):
     for i in range(1, 101):
         p = x + np.array([20.0 + 0.8 * i, -10.0, cam.plate_top + r])  # 100 mm/s
         bal.frame(Frame(i * DT, i * DT, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)
-    assert bal.est.x is not None and np.hypot(*(bal.est.x[:, 0] - [100.0, -10.0])) < 2.0
+    assert bal.est.x is not None and np.hypot(*(bal.est.x[:2] - [100.0, -10.0])) < 2.0
 
 
 def test_the_plate_goes_out_and_back_once_for_a_still_outline():
@@ -158,7 +158,7 @@ def test_a_still_ping_pong_ball_under_a_tennis_balance_shows_itself_and_a_thing_
         bal.frame(Frame(i * DT, i * DT, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)
     assert moved == pytest.approx(NUDGE_MM, rel=1e-3)
     if on_plate:
-        assert bal.est.x is not None and np.hypot(*(bal.est.x[:, 0] - [40.0, -10.0])) < 2.0
+        assert bal.est.x is not None and np.hypot(*(bal.est.x[:2] - [40.0, -10.0])) < 2.0
     else:
         assert bal.est.x is None
 
@@ -176,7 +176,7 @@ def test_a_ball_an_earlier_trial_saw_is_tracked_from_its_second_frame_and_the_co
         p = x + np.array([40.0, -10.0, cam.plate_top + r])  # still: unknown, it would wait for the nudge
         for i in (1, 2):
             bal.frame(Frame(i * DT, i * DT, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)
-        assert bal.est.x is not None and np.hypot(*(bal.est.x[:, 0] - [40.0, -10.0])) < 1.0, name
+        assert bal.est.x is not None and np.hypot(*(bal.est.x[:2] - [40.0, -10.0])) < 1.0, name
         assert bal.read_mm == pytest.approx(r, abs=0.5), name
 
 

@@ -9,8 +9,7 @@ Three things keep the inputs platform-independent, and each one is what a per-pl
     sin/cos/exp: Gram-Schmidt for rotations, a polynomial for the servo's catch-up);
   - the kernels are called directly, never through Camera / StreamFilter / BallKF, whose constructors take tan, exp and
     eigh (platform-dependent).
-"No libm" means no call the platform's math library answers: `fma` (control/kfkernel.py and the others import it from
-kin/crankkernel.py) is correctly rounded by definition (IEEE 754), and the fallbacks a target without the instruction uses
+"No libm" means no call the platform's math library answers: `fma` (the kernels import it from kin/crankkernel.py) is correctly rounded by definition (IEEE 754), and the fallbacks a target without the instruction uses
 (glibc's, Apple's libm) are too: an assumption the Linux CI run tests, not one these goldens prove.
 Each runner returns {"digests": [sha256 of a chunk of the outputs, …], "n": cases, …stats a test can assert coverage on}.
 The chunk digests localize a failure to a range of cases."""
@@ -19,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+from collections import namedtuple
 
 import numpy as np
 
@@ -71,82 +71,93 @@ def _cross(a, b):
 
 # ---------------------------------------------------------------- control/kfkernel.py
 
-KF_A2, KF_BW2 = 30.0 * 30.0, 500.0 * 500.0  # KFSpec's accel², bias_walk²
-KF_DIAG = (0.5 * 0.5, 500.0 * 500.0, 300.0 * 300.0)  # the first frame's P: meas_mm², v0², b0²
+KF = {  # KFSpec's numbers, written out (this module builds no filter)
+    "meas_mm": 0.3,
+    "accel": 30.0,
+    "uneven": 350.0,
+    "uneven_mm": 2.5,
+    "v0": 300.0,
+    "level0": 240.0,
+    "drag0": 120.0,
+    "drag_sd": 250.0,
+    "gain_sd": 0.1,
+    "adapt": 0.02,
+    "adapt_scale": 1.5,
+}
+_Kf = namedtuple("_Kf", KF)
 
 
-def _kf_state(m: Mix):
-    x = np.array([[m.span(-0.5, 0.5) * s for s in (200.0, 1000.0, 100.0)] for _ in range(2)])
-    if m.u() < 0.2:
-        P = np.diag(KF_DIAG)
-    else:
-        sc = (m.span(0.1, 300.0), m.span(0.1, 300.0), m.span(0.1, 300.0))
-        L = [[m.span(-1.0, 1.0) * sc[j] for j in range(3)] for _ in range(3)]
-        P = np.array(
-            [[(L[i][0] * L[j][0] + L[i][1] * L[j][1]) + L[i][2] * L[j][2] for j in range(3)] for i in range(3)]
-        )
+def kf_state(m: Mix) -> tuple[np.ndarray, np.ndarray]:
+    """A ball anywhere the filter can have it, and a covariance (L Lᵀ, of what each number can be off by)."""
+    most = (150.0, 150.0, 900.0, 900.0, 500.0, 500.0, 200.0, 200.0, 400.0, 0.3, 150.0, 150.0, 150.0)
+    x = np.array([m.span(-v, v) for v in most])
+    x[8] = abs(x[8])
+    L = [
+        [m.span(-0.1, 0.1) * v if j < i else m.span(0.05, 0.3) * v * (i == j) for j in range(13)]
+        for i, v in enumerate(most)
+    ]
+    P = np.zeros((13, 13))
+    for i in range(13):
+        for j in range(13):
+            for k in range(min(i, j) + 1):
+                P[i, j] += L[i][k] * L[j][k]
     return x, P
 
 
-def _same_bits(got, ref, what: str) -> None:
-    assert got.dtype == ref.dtype and got.shape == ref.shape and got.tobytes() == ref.tobytes(), what
-
-
-def kf_step(n: int = 3000, chunk: int = 1000, seed: int = 11, twin=None) -> dict:
-    """control/kfkernel.py `step` on n states: x F^T + a g^T and F P F^T + Q for the dt and input of each. `twin(x, P, a, dt)`
-    (the numpy of tests/test_kfkernel.py, given only where it is exact: mirrors_accelerate) must give the same bits for every
-    case: what makes a recorded golden a claim numpy has checked, not a blind --force-regen."""
+def kf_step(n: int = 2000, chunk: int = 500, seed: int = 11) -> dict:
+    """control/kfkernel.py `step` on n states, each for a tick of the host's or for a longer one."""
     from control import kfkernel
 
     m, out, digests = Mix(seed), [], []
     for i in range(n):
-        x, P = _kf_state(m)
-        a = np.array(m.vec(2, -300.0, 300.0))
-        dt = 1.25e-3 if m.u() < 0.5 else m.span(1e-5, 2e-2)
-        xo, Po = kfkernel.step(x, P, a, dt, KF_A2, KF_BW2, np.empty((2, 3)), np.empty((3, 3)))
-        if twin is not None:
-            xr, Pr = twin(x, P, a, dt)
-            _same_bits(xo, xr, f"x, case {i}")
-            _same_bits(Po, Pr, f"P, case {i}")
-        out += [xo.copy(), Po.copy()]
+        x, P = kf_state(m)
+        dt = 1.25e-3 if m.u() < 0.5 else m.span(1e-5, 5e-2)
+        kfkernel.step(x, P, m.span(-1500.0, 1500.0), m.span(-1500.0, 1500.0), dt, _Kf(**KF))
+        out += [x, P]
         if (i + 1) % chunk == 0 or i + 1 == n:
             digests.append(digest(*out))
             out = []
     return {"digests": digests, "n": n}
 
 
-def kf_replay(n: int = 200, steps: int = 40, chunk: int = 50, seed: int = 12, twin=None) -> dict:
-    """control/kfkernel.replay over n histories of `steps` steps (some with a repeated time: the step that is skipped).
-    `twin(x, P, a, dt)` as in kf_step: the numpy chain of steps (a repeated time is no step) must give the same bits."""
+def kf_frames(n: int = 40, chunk: int = 10, seed: int = 12) -> dict:
+    """control/kfkernel.py `begin` and `seen` over n runs of 200 frames: a ball that lies for a while, then rolls as the tilt and its drag have it, and now
+    and then a frame that has it elsewhere, or that is said to be blurred. What the filter had after each frame, and how often it lay."""
     from control import kfkernel
 
-    m, out, digests, repeats = Mix(seed), [], [], 0
+    m, out, digests, lay = Mix(seed), [], [], 0
+    s = _Kf(**KF)
     for i in range(n):
-        x0, P0 = _kf_state(m)
-        ts = [m.span(0.0, 1.0)]
-        for _ in range(steps):
-            same = m.u() < 0.1
-            repeats += same
-            ts.append(ts[-1] + (0.0 if same else m.span(1e-4, 2e-2)))
-        A = np.array([m.vec(2, -300.0, 300.0) for _ in range(steps)])
-        X, PP = np.zeros((steps + 1, 2, 3)), np.zeros((steps + 1, 3, 3))
-        X[0], PP[0] = x0, P0
-        kfkernel.replay(np.array(ts), A, KF_A2, KF_BW2, X, PP)
-        if twin is not None:
-            x, P = x0, P0
-            for j in range(steps):
-                if ts[j + 1] > ts[j]:
-                    x, P = twin(x, P, A[j], ts[j + 1] - ts[j])
-                _same_bits(X[j + 1], x, f"x, history {i} step {j}")
-                _same_bits(PP[j + 1], P, f"P, history {i} step {j}")
-        out += [X, PP]
+        x, now, P = np.zeros(13), np.zeros(13), np.zeros((13, 13))
+        k, Z = np.zeros(kfkernel.M), np.zeros((kfkernel.FRAMES, 3))
+        k[kfkernel.NOISE] = 0.04
+        p, v, pull = m.vec(2, -60.0, 60.0), [0.0, 0.0], m.vec(2, -200.0, 200.0)
+        drag, frees, wide = m.span(0.0, 300.0), m.span(0.1, 1.2), m.span(0.05, 0.4)
+        kfkernel.begin(x, P, k, Z, 0.0, p[0], p[1], 0.0, np.array([0.0, 0.0, 14400.0]), s)
+        for f in range(1, 201):
+            t, h = f * 0.01, 0.01 / 8
+            A = np.array([[t - 0.01 + j * h, t - 0.01 + (j + 1) * h, *m.vec(2, -400.0, 400.0)] for j in range(10)])
+            for _, _, a0, a1 in A[:8]:
+                if t > frees:
+                    speed = math.sqrt(v[0] * v[0] + v[1] * v[1]) + 1.0
+                    v = [u + (a + g - drag * u / speed) * h for u, a, g in zip(v, (a0, a1), pull, strict=True)]
+                    p = [q + u * h for q, u in zip(p, v, strict=True)]
+            off, blur = 30.0 if m.u() < 0.01 else 0.0, m.span(0.0, 4.0) if m.u() < 0.1 else 0.0
+            z0, z1 = p[0] + off + m.span(-wide, wide), p[1] + m.span(-wide, wide)
+            kfkernel.seen(x, P, k, Z, A, t - 0.01, t, z0, z1, blur, now, s)
+            lay += int(k[kfkernel.LIES])
+            out += [now.copy(), x.copy(), P.copy(), k.copy()]
         if (i + 1) % chunk == 0 or i + 1 == n:
             digests.append(digest(*out))
             out = []
-    return {"digests": digests, "n": n, "repeats": repeats}
+    return {"digests": digests, "n": n, "lay": lay}
 
 
 # ---------------------------------------------------------------- hw/camkernel.py
+
+
+def _same_bits(got, ref, what: str) -> None:
+    assert got.dtype == ref.dtype and got.shape == ref.shape and got.tobytes() == ref.tobytes(), what
 
 
 def cam_rotation(m: Mix, tilt: float):

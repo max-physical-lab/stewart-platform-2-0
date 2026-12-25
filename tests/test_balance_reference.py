@@ -13,6 +13,7 @@ from control.balancer import Balancer, ControlSpec
 from control.reference import SHAPES, Infeasible, Path, asks, check, path
 from core.angle import DEG
 from core.units import G_MM
+from tests.estimates import ball_at, no_ball
 
 PIVOT = (0.0, 0.0, 60.0)
 
@@ -219,10 +220,6 @@ def _law(k: float = 0.4, plan: float = 0.5) -> Balancer:
     return law
 
 
-def _est(p, v) -> dict:
-    return {"ok": True, "pos": np.array(p, float), "vel": np.array(v, float), "bias": np.zeros(2)}
-
-
 class Plate:
     """The ball on an ideal plate under `law`: its acceleration is the law's state a, `late` s after (no camera, no bias)."""
 
@@ -236,7 +233,7 @@ class Plate:
         """The ball's distance (mm) from where the law has it be, each tick to `until`."""
         off = []
         while self.t < until - 1e-9:
-            self.law(self.t, _est(self.p, self.v) if seen else {"ok": False})
+            self.law(self.t, ball_at(self.p, self.v) if seen else no_ball())
             off.append(math.dist(self.p, self.law.goal(self.t)))
             self.asked.append(self.law.a)
             self.v = self.v + self.asked.pop(0) * self.DT
