@@ -1,0 +1,464 @@
+"""The ladder of the ball tests (control/balltests.py): each mode climbed level by level until one fails, on the simulated machine or on a hub.
+
+    uv run python -m evals.balltests [G …] [--from 1] [--to 6] [--runs N] [-j N] [--truth SPEC|rand] [--ctl k=v,…] [--kf k=v,…] [-o DIR]
+    uv run python -m evals.balltests G --hub real [--record bal-1224] [--from 3]
+    uv run python -m evals.balltests G4 --seeds 0-4 [-j N] > g4-0-4.jsonl
+    uv run python -m evals.balltests G1 G2 H1 --seeds 0-4 --hub real [--record bal-1224]
+
+Simulated: 20 runs a level, seeds 0 to 19, each with a hidden level error and a camera drawn from its seed (`draw`); a level is passed when every run
+passed. The ladder is climbed twice: with the ball the host believes in, which says what the machine may be given, and with a different unknown ball each
+seed (`rand`: "swap the ball, calibrate nothing"), which says whether that holds for any ball and stops nothing. `--truth` climbs it once, with that ball
+(`tennis`, `rand`, or any spec of hw/ballsample.py). A hub (`--hub sim|real|URL`): 3 runs, one after another through `host.client mode balance --test`, each
+recorded as RECORD-<test>-<seed>; the level ends at its first failure. A void run (host/base/balljudge.py) is neither: it is run again, counted, and
+VOIDS_MAX of them in a level end the ladder. On the real machine the camera looks at the legs before and after each run (evals/legs.py): a leg that has come
+loose voids the run and ends every ladder there and then, with exit code 1.
+
+Chosen runs (`G4 --seeds 0-4`: a level in parts for several machines, or the runs of an earlier round again on a hub): those and no others, whatever comes
+of them, each as one line of json on stdout when it is over (the verdict; `ok` passed, `void` no verdict, `truth` the ball on a simulated plate).
+
+The result is one line a ball, `G4` (the highest level passed), and the first failure in words. The json in DIR keeps every verdict and, of a simulated
+run, the raw record the scorecard reads (`python -m bench.card report`, given that file)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Iterable
+from concurrent.futures import Executor
+from dataclasses import dataclass, replace
+from functools import partial
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from bench.card.provenance import provenance
+from bench.card.trial import from_log
+from control import balltests
+from control.balancer import ControlSpec, overrides
+from control.estimator import KFSpec
+from core import paths, procpool
+from core.rig import rig_of
+from evals import legs
+from evals.montecarlo import LATENCY_MS, LEVEL, NOISE_PX
+from evals.scenarios import run
+from host.base.balljudge import judge, said
+from host.base.ballmarks import precision, precision_said
+from host.base.tracking import path_totals, rail_score, step_totals
+from hw.ball import BALLS, BENCH, Ball
+from hw.ballsample import is_unknown, resolve
+from hw.camera import CameraSpec
+from space.cores import count, workers
+
+RAND = "rand"  # the `truth` of a ladder with an unknown ball a seed
+VOIDS_MAX = 3  # void runs in one level: the camera, not the law, is what has to be looked at
+
+Verdict = dict[str, Any]
+Runs = Callable[[str, list[int], int], Iterable[Verdict]]  # (test, seeds, attempt) -> a verdict a seed, in order
+
+
+def draw(seed: int, attempt: int = 0) -> tuple[list[float], CameraSpec]:
+    """A simulated run's hidden level error (deg) and camera, from its seed alone (a shard or a rerun draws the same)."""
+    rng = np.random.default_rng([seed, 1, attempt])
+    level = rng.uniform(-LEVEL, LEVEL, 2).round(3).tolist()
+    return level, CameraSpec(latency=float(rng.uniform(*LATENCY_MS)) / 1000, noise_px=float(rng.uniform(*NOISE_PX)))
+
+
+def describe(b: Ball) -> dict[str, float]:
+    """The ball's numbers a failure is read against."""
+    return {
+        "radius_mm": round(b.radius_mm, 1),
+        "mass_g": round(b.mass * 1e3, 1),
+        "k": round(b.k, 3),
+        "breakaway_deg": round(math.degrees(math.atan(b.breakaway / b.radius)), 2),
+        "mu": round(b.mu, 2),
+    }
+
+
+@dataclass(frozen=True)
+class Machine:
+    """The simulated machine of a ladder: the `ball` the host believes in, the one on the plate (`truth`: a spec of hw/ballsample.py, or `rand`:
+    one a seed), the law's and the filter's settings, and where the runs come from (`prov`: bench/card/provenance.py)."""
+
+    ball: str
+    truth: str
+    ctl: str
+    kf: str
+    prov: dict[str, Any]
+
+    def spec(self, seed: int) -> str:
+        return f"{RAND}:{seed}" if self.truth == RAND else self.truth
+
+    def runs(self, ex: Executor) -> Runs:
+        return lambda test, some, attempt: ex.map(partial(self.run, test, attempt), some)
+
+    def run(self, test: str, attempt: int, seed: int) -> Verdict:
+        """One run, played and judged as a hub's is, from the camera's sightings."""
+        level, camera = draw(seed, attempt)
+        p = balltests.program(test, seed)
+        control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+        _, log = run(
+            {"kind": "test", "program": p, "level": level},
+            self.ball,
+            camera=camera,
+            kf=replace(KFSpec(), **overrides(self.kf)),
+            control=control,
+            seed=seed + 1000 * attempt,
+            truth=truth,
+        )
+        named = describe(truth)
+        meta = {
+            "source": "sim",
+            "variant": ", ".join(x for x in (self.ctl, self.kf) if x) or "default",
+            "seed": seed,
+            "case": test,
+            "ball": named,
+            "group": RAND if self.truth.startswith(RAND) else self.truth,
+            "swap": self.truth.startswith(RAND),  # (a new ball to a controller that starts every run knowing none)
+            **self.prov,
+        }
+        return {
+            **verdict(p, log),
+            "truth": self.spec(seed),
+            "level_deg": level,
+            "ball": named,
+            "trial": raw(p, log, meta),
+        }
+
+
+def raw(p: balltests.Program, log: dict[str, Any], meta: dict[str, Any]) -> dict[str, Any] | None:
+    """The run's program as the scorecard's raw record (bench/card/trial.py), which is of points to rest at; None: it never began, or follows a path."""
+    if (t0 := log["began"]) is None or p.path is not None:
+        return None
+    w = (log["t"] >= t0) & (log["t"] <= t0 + p.secs)
+    cut = {k: log[k][w] for k in ("t", "pos", "cmd")}
+    # (from a push on the ball is to be at CENTRE; one not made left the target where it was)
+    marks = sorted([(t0 + t, x, y) for t, x, y in p.targets] + [(t, *balltests.CENTRE) for t, _, _ in log["pushed"]])
+    edge = float(rig_of()["platform"]["radius"])
+    return from_log(cut, marks, goal0=balltests.CENTRE, cap_deg=log["cone"], edge_mm=edge, meta=meta).to_dict()
+
+
+def verdict(p: balltests.Program, log: dict[str, Any]) -> Verdict:
+    """The verdict on a simulated run's log (evals/scenarios.py run). The plant knows more than the camera: a ball that was at the rail unseen has failed,
+    and `end` says where the run left the ball (`level_s`: s from the program's end until the plate was level; still_s of rest on it follow)."""
+    t0 = log["began"]
+    base = 0.0 if t0 is None else t0
+    seen = [(f.t - log["t0"] - base, *f.xy) for f in log["frames"] if f.xy is not None]
+    t, cmd, pose = log["t"] - base, log["cmd"], log["pose"]
+    played = (t >= 0) & (t <= p.secs)
+    asked, home = cmd[played, 3:5], cmd[0, 3:5]
+    plate = np.column_stack([t[played], np.hypot(*(asked - home).T), np.hypot(*(asked - pose[played, 3:5]).T)])
+    pushed = [(at - base, vx, vy) for at, vx, vy in log["pushed"]]
+    how: dict[str, Any] = {
+        "started": t0 is not None,
+        "pushed": pushed,
+        "plate": plate,
+        "cap_deg": round(log["cone"], 1),
+    }
+    secs = p.secs if t0 is not None else balltests.START_S
+    v = judge(p, seen, secs, **how)
+    true = np.column_stack([t[played], log["pos"][played]])
+    if t0 is not None and v["void"] is not None and rail_score(true[:, 0], true[:, 1:])["contacts"]:
+        v = judge(p, true, secs, **how)
+    r, speed = np.hypot(*log["pos"][-1]), np.hypot(*log["vel"][-1])
+    level_s = None if log["level"] is None else round(log["level"] - base - p.secs, 2)
+    return {**v, "end": {"r_mm": round(float(r), 1), "mm_s": round(float(speed), 1), "level_s": level_s}}
+
+
+def on_hub(hub: str, place: bool, record: str, ctl: str) -> Runs:
+    """The runs of a level on a hub, one `host.client` command each (the one way a trial is run there). `place`: a simulated hub, whose ball is put on
+    the plate first and whose legs no camera sees; the real one's ball is there, and each of its verdicts has `legs`: the looks at them `before` and `after`.
+    One with a leg loose is void whatever it was, and `stop` says why no run is to follow."""
+
+    def client(*words: str) -> dict[str, Any]:
+        out = subprocess.run(
+            [sys.executable, "-m", "host.client", "--hub", hub, *words], stdout=subprocess.PIPE, text=True
+        )
+        doc = json.loads(out.stdout) if out.stdout.strip() else {}
+        return {"ok": out.returncode == 0, "result": doc.get("result") or {}, "error": doc.get("error") or {}}
+
+    looks: list[legs.Look] = []  # of the round
+
+    def look() -> legs.Look:
+        looks.append(legs.look(hub))
+        return looks[-1]
+
+    def runs(test: str, seeds: list[int], attempt: int) -> Iterable[Verdict]:
+        for seed in seeds:
+            # (the look after a run is the one before the next)
+            before = None if place else looks[-1] if looks and looks[-1]["judged"] else look()
+            if before is not None and (why := legs.loose(before, looks)) is not None:
+                yield {**_loose(test, seed, why), "legs": {"before": before, "after": None}, "run": None}
+                return
+            if place and not (put := client("sim", "place", "xy=0,0"))["ok"]:
+                raise SystemExit(f"{test} seed {seed}: {put['error'].get('message')}")
+            name = f"{record}-{test}-{seed}" + (f"-v{attempt}" if attempt else "")
+            words = [
+                "mode",
+                "balance",
+                "--test",
+                test,
+                "--seed",
+                str(seed),
+                "--record",
+                name,
+                *(["--ctl", ctl] if ctl else []),
+            ]
+            doc = client(*words)
+            if (trial := doc["result"].get("trial")) is None:  # refused, or the hub went away: no run was made
+                raise SystemExit(f"{test} seed {seed}: {doc['error'].get('message', 'no answer from host.client')}")
+            v = {**trial["test"], "checks": trial["checks"], "run": name}
+            if before is not None:
+                after = look()
+                v["legs"] = {"before": before, "after": after}
+                if (why := legs.loose(after, looks)) is not None:
+                    yield {**v, **_loose(test, seed, why), "otherwise": said(v)}
+                    return
+            yield v
+
+    return runs
+
+
+def _loose(test: str, seed: int, why: str) -> Verdict:
+    """What a loose leg makes of a run, one made or one not made for it."""
+    return {"test": test, "seed": seed, "ok": False, "void": why, "stop": why}
+
+
+def climb(
+    mode: str, first: int, last: int, n: int, runs: Runs, *, stop_early: bool, say: Callable[[str], None] = print
+) -> dict[str, Any]:
+    """The levels `first` to `last` of `mode`, `n` runs each, until one fails: {mode, passed (the highest level passed; `first` - 1: none), voids, levels,
+    failure (the first, None), why (the ladder was ended by void runs, or by the machine), stop (by the machine: no other ladder is to be climbed on it),
+    precision (F's: host/base/ballmarks.py)}. `stop_early`: a level's other runs are not made once one has failed."""
+    out: dict[str, Any] = {"mode": mode, "passed": first - 1, "voids": 0, "levels": [], "failure": None, "why": None}
+    out["stop"] = False
+    for level in range(first, last + 1):
+        test = f"{mode}{level}"
+        got, voids = _level(test, n, runs, stop_early, say)
+        failed = [v for v in got if not v["ok"]]
+        out["voids"] += len(voids)
+        row = _row(test, got, voids)
+        out["levels"].append(row)
+        off = f", {_off(row['path'])}" if row["path"] else ""
+        off += f"; {row['legs']}" if row["legs"] else ""
+        say(f"{test}  {row['passed']}/{row['runs']} passed, {row['voids']} void{off}")
+        if voids and (why := voids[-1].get("stop")) is not None:
+            out |= {"why": f"{test}: {why}", "stop": True}
+            break
+        if failed:
+            out["failure"] = failed[0]
+            break
+        if len(got) < n:
+            out["why"] = f"{test}: {len(voids)} void runs, the last: {voids[-1]['void']}"
+            break
+        out["passed"] = level
+    out["precision"] = precision([v for row in out["levels"] for v in row["verdicts"]])
+    return out
+
+
+def _row(test: str, got: list[Verdict], voids: list[Verdict]) -> dict[str, Any]:
+    """One level's runs as one: how many, how many passed, and what they did together (`steps` None on a hub, whose verdicts have only their own totals)."""
+    each = [e for v in got for e in v.get("steps", {}).get("each", [])]
+    kept = [v["path"] for v in got if "path" in v]
+    looks = [v["legs"]["after"] or v["legs"]["before"] for v in got + voids if "legs" in v]
+    return {
+        "test": test,
+        "runs": len(got),
+        "passed": sum(v["ok"] for v in got),
+        "voids": len(voids),
+        "steps": step_totals(each) if each else None,
+        "path": path_totals(kept) if kept else None,
+        "legs": legs.farthest(looks),
+        "verdicts": got + voids,
+    }
+
+
+def _off(off: dict[str, Any]) -> str:
+    """A level's path_totals in words: the median run's and the worst's."""
+    said = [
+        f"{name} {x['median']:g} (worst {x['max']:g}) {unit}"
+        for key, name, unit in (
+            ("rms_mm", "rms off the path", "mm"),
+            ("max_mm", "at most", "mm"),
+            ("lag_ms", "behind", "ms"),
+        )
+        if (x := off[key]) is not None
+    ]
+    return ", ".join(said)
+
+
+def _level(
+    test: str, n: int, runs: Runs, stop_early: bool, say: Callable[[str], None]
+) -> tuple[list[Verdict], list[Verdict]]:
+    """(the verdicts, by seed; the void runs) of one level: a void seed is run again, until VOIDS_MAX of them or one that says `stop`."""
+    got: dict[int, Verdict] = {}
+    voids: list[Verdict] = []
+    attempt = 0
+    while len(got) < n and len(voids) < VOIDS_MAX:
+        for v in runs(test, [s for s in range(n) if s not in got], attempt):
+            if not v["ok"]:
+                say(f"  {_said(v)}")
+            if v["void"] is not None:
+                voids.append(v)
+            else:
+                got[v["seed"]] = v
+            if "stop" in v or len(voids) >= VOIDS_MAX or (stop_early and v["void"] is None and not v["ok"]):
+                return [got[s] for s in sorted(got)], voids
+        attempt += 1
+    return [got[s] for s in sorted(got)], voids
+
+
+def _said(v: dict[str, Any]) -> str:
+    """`said` of a verdict, with the numbers of the ball where it was one the host did not know."""
+    truth = v.get("truth")
+    if truth is None or not is_unknown(truth):
+        return said(v)
+    return f"{said(v)}, with {truth}: " + ", ".join(f"{k} {x:g}" for k, x in v["ball"].items())
+
+
+def line(ladders: list[dict[str, Any]], first: int) -> str:
+    """For each ball there was: `G4 H3 F2` (0: not the first level; `from`: the levels below were not run), then each mode's first failure and how precise F was."""
+    out: list[str] = []
+    for truth in dict.fromkeys(x.get("truth") for x in ladders):
+        these = [x for x in ladders if x.get("truth") == truth]
+        best = " ".join(f"{x['mode']}{x['passed']}" for x in these) + (f"  (from level {first})" if first > 1 else "")
+        out.append(best + ("" if truth is None else f"  with {_name(truth)}"))
+        out += [
+            f"{x['mode']}: {x['why'] or 'first failure: ' + _said(x['failure'])}"
+            for x in these
+            if x["why"] or x["failure"]
+        ]
+        out += [f"{x['mode']}: {precision_said(x['precision'])}" for x in these if x["precision"]]
+    return "\n".join(out)
+
+
+def _name(truth: str) -> str:
+    return "an unknown ball each run (any ball; no gate)" if truth == RAND else f"the ball {truth}"
+
+
+def seeds(text: str) -> range:
+    """`0-4` (both ends run) or `3`, as an argument."""
+    first, _, last = text.partition("-")
+    if not (first.isdecimal() and (last or first).isdecimal() and int(first) <= int(last or first)):
+        raise argparse.ArgumentTypeError(f"{text!r}: want seeds as 0-4, or one")
+    return range(int(first), int(last or first) + 1)
+
+
+def part(tests: list[str], some: range, runs: Runs) -> bool:
+    """The runs of `tests` with the seeds `some`: a line of json each, without the run's raw record. False: the machine ended them (`stop`)."""
+    for test in tests:
+        for v in runs(test, list(some), 0):
+            print(json.dumps({k: x for k, x in v.items() if k != "trial"}), flush=True)
+            if "stop" in v:
+                return False
+    return True
+
+
+def _simulators(a: argparse.Namespace) -> str | None:
+    """The first word given that a hub would not hear of (None: there is none)."""
+    given = {"--kf": a.kf != "", "--truth": a.truth is not None, "--ball": a.ball != BENCH}
+    name = next((k for k, is_given in given.items() if is_given), None)
+    return name and f"{name} is for the simulator: a hub has its own ball, and takes the filter's settings in --ctl"
+
+
+def _refusal(a: argparse.Namespace) -> str | None:
+    """Why the words ask for no ladder that can be run, or for something it would leave out without a word (None: they do not)."""
+    known = list(balltests.LEVELS) if a.seeds is None else list(balltests.TESTS)
+    if bad := [m for m in a.modes if m not in known]:
+        return f"no {', '.join(bad)}{'' if a.seeds is None else ' to run with --seeds'}: one of {', '.join(known)}"
+    if a.seeds is not None:
+        return None if a.hub is None else _simulators(a)
+    if a.last is not None and a.first > a.last:
+        return f"--from {a.first} is after --to {a.last}: no level to run"
+    if short := next((m for m in a.modes if a.first > len(balltests.LEVELS[m])), None):
+        return f"--from {a.first}: {short} has levels 1 to {len(balltests.LEVELS[short])}"
+    return None if a.hub is None else _simulators(a)
+
+
+def _args(argv: list[str] | None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(prog="evals.balltests", description=(__doc__ or "").splitlines()[0])
+    ap.add_argument(
+        "modes",
+        nargs="*",
+        default=list(balltests.LEVELS),
+        metavar="MODE",
+        help=f"{', '.join(balltests.LEVELS)} (with --seeds a level: G4)",
+    )
+    ap.add_argument("--from", dest="first", type=count, default=1)
+    ap.add_argument("--to", dest="last", type=count, default=None, help="default: the last level of the mode")
+    ap.add_argument("--runs", type=count, default=None, help="runs a level (default: 20 simulated, 3 on a hub)")
+    ap.add_argument("--seeds", type=seeds, default=None, help="only these runs (0-4) of the levels named")
+    ap.add_argument("-j", "--workers", dest="j", type=count, default=None, help="worker processes (simulated)")
+    ap.add_argument(
+        "--hub", default=None, help="run on this hub (sim, real or a URL) instead of the simulator in this process"
+    )
+    ap.add_argument(
+        "--record", default=None, help="the recordings' name before -<test>-<seed> (a hub; default: test-<date>-<time>)"
+    )
+    ap.add_argument("--ball", default=BENCH, choices=sorted(BALLS), help="simulated: the ball the host believes in")
+    ap.add_argument(
+        "--truth",
+        default=None,
+        help="simulated: only this ball on the plate, a spec of hw/ballsample.py, or rand: an unknown one each run (default: --ball, then rand)",
+    )
+    ap.add_argument("--ctl", default="", help="ControlSpec overrides, k=v,k=v (on a hub also KFSpec's)")
+    ap.add_argument("--kf", default="", help="simulated: KFSpec overrides, k=v,k=v")
+    ap.add_argument("-o", "--out", type=Path, default=paths.out_dir("balltests"))
+    a = ap.parse_args(argv)
+    if why := _refusal(a):
+        ap.error(why)
+    return a
+
+
+def _climbed(a: argparse.Namespace, runs: Runs, n: int, stop_early: bool) -> list[dict[str, Any]]:
+    """The ladders asked for, `n` runs a level unless `--runs` says otherwise, up to one the machine ended."""
+    out: list[dict[str, Any]] = []
+    for mode in a.modes:
+        last = min(a.last or 99, len(balltests.LEVELS[mode]))
+        out.append(climb(mode, a.first, last, a.runs or n, runs, stop_early=stop_early))
+        if out[-1]["stop"]:
+            break
+    return out
+
+
+def _at_hub(a: argparse.Namespace) -> list[dict[str, Any]]:
+    """The ladders on the hub of `--hub`. Chosen runs (`--seeds`) end the program, their lines printed: 1 when the machine ended them."""
+    runs = on_hub(a.hub, a.hub != "real", a.record or time.strftime("test-%m%d-%H%M"), a.ctl)
+    if a.seeds is not None:
+        sys.exit(0 if part(a.modes, a.seeds, runs) else 1)
+    return _climbed(a, runs, 3, True)
+
+
+def _simulated(a: argparse.Namespace) -> list[dict[str, Any]]:
+    """The ladders in the simulator, one of each ball. Chosen runs: none, their lines printed."""
+    prov, ladders = provenance(a.out.name), []
+    sims = [Machine(a.ball, b, a.ctl, a.kf, prov) for b in ([a.ball, RAND] if a.truth is None else [a.truth])]
+    with procpool.pool(a.j or workers()) as ex:
+        for sim in sims:
+            if a.seeds is not None:
+                part(a.modes, a.seeds, sim.runs(ex))
+                continue
+            print(f"with {_name(sim.truth)}:")
+            ladders += [{**x, "truth": sim.truth} for x in _climbed(a, sim.runs(ex), 20, False)]
+    return ladders
+
+
+def main(argv: list[str] | None = None) -> None:
+    a = _args(argv)
+    a.out.mkdir(parents=True, exist_ok=True)
+    ladders = _simulated(a) if a.hub is None else _at_hub(a)
+    if not ladders:
+        return
+    opts = {k: v for k, v in vars(a).items() if k != "out"}
+    (a.out / "balltests.json").write_text(json.dumps({**opts, "ladders": ladders}, indent=1) + "\n")
+    print(line(ladders, a.first))
+    if any(x["stop"] for x in ladders):
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
