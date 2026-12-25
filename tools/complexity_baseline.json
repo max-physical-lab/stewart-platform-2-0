@@ -247,10 +247,6 @@
   "cc": 19,
   "stmts": 0
  },
- "tests/test_kfkernel.py::_Ref.correct": {
-  "cc": 16,
-  "stmts": 0
- },
  "tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash": {
   "cc": 24,
   "stmts": 59

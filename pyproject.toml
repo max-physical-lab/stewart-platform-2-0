@@ -199,6 +199,7 @@ strict = [
     "space/__init__.py",
     "space/cores.py",
     "space/shard.py",
+    "tests/estimates.py",
     "tests/manualclock.py",
     "tests/scanfacts.py",
     "tests/test_g474_drills.py",
