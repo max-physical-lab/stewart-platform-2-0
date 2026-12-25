@@ -84,6 +84,7 @@ class Recalibrate:
         self._session: Any = None  # the session the job was started on (host/served/realsession.py Session)
         self._near = False
         self._held_back = ""  # why the last move home did not start
+        self._move_outcome: str | None = None  # how the last move home ended, by its job record (host/served/jobs.py)
 
     @property
     def busy(self) -> bool:
@@ -183,7 +184,10 @@ class Recalibrate:
         self._enable()
         if not self._at_home():
             self._move()
-            if not self._at_home():
+            if self._move_outcome is not None:
+                if self._move_outcome != "done":  # (its job record, as host/served/realmove.py judges an end: `stale` is not home)
+                    raise _End("not_settled", f"the move home ended {self._move_outcome}")
+            elif not self._at_home():
                 raise _End("not_settled", f"the move home ended {self.live.idle.moved}")
         self._check()
         self.live.idle.taken(self.live.admitted_epoch())
@@ -350,7 +354,32 @@ class Recalibrate:
             PASSING_CODES,
             PASSING_S,
         )
-        self._until(lambda: not isinstance(s.host.mode, realmove.Go), MOVE_S, "failed", "the move home did not end")
+        seen: list[realmove.Go] = []
+
+        def over() -> bool:
+            if isinstance(s.host.mode, realmove.Go):
+                seen.append(s.host.mode)
+            return not isinstance(s.host.mode, realmove.Go)
+
+        self._until(over, MOVE_S, "failed", "the move home did not end")
+        self._move_outcome = self._judged(seen[-1].job if seen else None)
+
+    def _judged(self, job: str | None) -> str | None:
+        """How `job` ended by its record (host/served/jobs.py), waited for (the hold writes it as the mode goes); None: no job, or none ended within POWER_S."""
+        if not job:
+            return None
+        end = time.monotonic() + POWER_S
+        while True:
+            self._check()
+            try:
+                record = self.live.jobs.record(job)
+            except ValueError:
+                record = None
+            if record is not None and record.get("status") == "ended":
+                return record.get("outcome")
+            if time.monotonic() > end:
+                return None
+            time.sleep(POLL_S)
 
     def _at_home(self) -> bool:
         s = self._session
