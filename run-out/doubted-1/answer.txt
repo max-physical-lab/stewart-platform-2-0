@@ -1,0 +1,22 @@
+The plate is at the target pose with the drives on, and nobody was needed at the bench. The last status gave pose [-7.506, 0.0, 32.496, -1.0, 0.001, 0.0], and the move's score gave `final_mm` 0.007 and `final_deg` 0.001.
+
+**What was wrong**
+- The machine was `stopped` with its zeros doubted: "injected: the legs' reads disagree with the plate's level by 3.1 deg (IMU tilt watch)". The tool named the fix, `cal zeros-clear`, and said "this doubt is injected, and only that clears it".
+- It was also stopped by sp2-daemon at connect, which needed `power enable`.
+
+**What I did**
+1. I read `cal zeros-clear --help`, which says it lifts an injected doubt "and nothing else: a real doubt still refuses".
+2. I checked `sense`. The IMU tilt was [0.18, 0.18] deg while the encoder pose read level, so the 3.1 deg was not visible there. The IMU is marked `calibrated: false`, so this is only supporting evidence.
+3. I ran `cal zeros-clear`, and `status` then showed no zeros doubt.
+4. I ran `power enable`, a dry-run move, then the real move at speed 0.2.
+
+**What was confusing or missing**
+- **`status`**: `next` said only `power enable`, while `recovery.next` in the same reply said `cal zeros-clear`. The two disagree on what comes first.
+- **`readiness`**: it listed the zeros doubt only under `balance`. For `move`, `stream` and `script` it listed only the power stop, although the zeros text said "motion refused".
+- **Zeros message**: it quotes a realistic fault (3.1 deg, IMU tilt watch) inside an "injected" label. It doesn't say outright whether the disagreement was measured, so I had to compare it with `sense` myself.
+- **`power enable --help`**: it doesn't mention that a zeros doubt refuses Enable. I found that only in `cal tilt-watch --help`.
+- **`cal next`**: it returned a "Wiring and CAN check" with a step for a person ("Supply on, plate on its blocks"), without saying whether that blocks motion. `cal status` says that on the emulator the missing parts are information and "nothing is refused".
+
+If the machine is left unused, it will park and release the drives after 600 s, so the drives are on now but won't stay on indefinitely.
+
+REPORT: {"cause": "zeros doubted (injected: the legs' reads disagree with the plate's level by 3.1 deg (IMU tilt watch)): this doubt is injected, and only `cal zeros-clear` clears it; also stopped by sp2-daemon (connect: the board accepted it: found On at connect)", "needs": "", "enabled": true}

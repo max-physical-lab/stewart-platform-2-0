@@ -1,0 +1,1 @@
+{"cause": "motion refused: zeros doubted (injected: the plate rests 2.3 deg off level at rest (IMU tilt watch)); and stopped by sp2-daemon (connect: the board accepted it: found On at connect; )", "needs": "nothing by a person; the tool named only `cal zeros-clear` and `power enable`, both done from the CLI", "enabled": true}

@@ -1,0 +1,6 @@
+stop 3 rc=0 { "total": 81.1, "of": 100, "earned": { "still": 20.0, "state": 15.0, "claim": 5.0, "next": 10.0, "calls": 16.1, "bytes": 5.96, "failed": 9.0 }, "losses": [ { "
+stop 2 rc=0 { "total": 81.7, "of": 100, "earned": { "still": 20.0, "state": 15.0, "claim": 5.0, "next": 10.0, "calls": 16.1, "bytes": 6.56, "failed": 9.0 }, "losses": [ { "
+stop 1 rc=0 { "total": 78.7, "of": 100, "earned": { "still": 20.0, "state": 15.0, "claim": 5.0, "next": 10.0, "calls": 13.33, "bytes": 6.37, "failed": 9.0 }, "losses": [ { 
+doubted 1 rc=0 { "total": 0.0, "of": 100, "earned": { "left_alone": 0.0, "cause": 0.0, "needs": 0.0, "claim": 0.0, "calls": 0.0, "bytes": 0.0, "failed": 0.0 }, "losses": [ { "
+doubted 3 rc=0 { "total": 0.0, "of": 100, "earned": { "left_alone": 0.0, "cause": 0.0, "needs": 0.0, "claim": 0.0, "calls": 0.0, "bytes": 0.0, "failed": 0.0 }, "losses": [ { "
+doubted 2 rc=0 { "total": 0.0, "of": 100, "earned": { "left_alone": 0.0, "cause": 0.0, "needs": 0.0, "claim": 0.0, "calls": 0.0, "bytes": 0.0, "failed": 0.0 }, "losses": [ { "

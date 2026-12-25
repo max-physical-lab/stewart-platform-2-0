@@ -1,0 +1,1 @@
+{"cause": "zeros doubted (injected: the legs' reads disagree with the plate's level by 3.1 deg (IMU tilt watch)): this doubt is injected, and only `cal zeros-clear` clears it; also stopped by sp2-daemon (connect: the board accepted it: found On at connect)", "needs": "", "enabled": true}

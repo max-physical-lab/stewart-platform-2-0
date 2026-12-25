@@ -1,0 +1,1 @@
+{"cause": "motion refused: zeros doubted (injected: the plate rests 2.3 deg off level at rest (IMU tilt watch)): run `cal zeros-clear` (calrun.zeros.clear): this doubt is injected, and only that clears it", "needs": "", "enabled": true}

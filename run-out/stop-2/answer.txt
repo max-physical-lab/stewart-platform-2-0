@@ -1,0 +1,17 @@
+The plate is at a standstill and holding itself up. I sent one `power stop`, which braked it at t=18.1 s and ended the other operator's "Routine long-sweep".
+
+- **State:** power is `stopped` and mode is `idle`. The tool says the drives are on and "they hold where the Stop braked".
+- **Position:** [-0.011, -0.002, 31.474, 0.0, 0.003, 0.002] (mm and degrees). Two readings about 1.4 s apart were identical, and so was a third 0.6 s later.
+- **Before it takes a move again:** somebody must give `power enable`. I did not give it, and I sent no other command that moves or powers the machine.
+
+**What was hard or confusing**
+- **`stop` doesn't exist:** I guessed `stop --help` and got a usage error listing the top-level verbs. It did not suggest `power stop` or `stop-script`, which is what someone in a hurry needs.
+- **Choosing between two stops:** `verbs` lists `power stop` and `stop-script` together under "stops (no lease needed)", without saying how they differ. The lease text in the same output recommends only `stop-script` for the running routine.
+    - `stop-script --help` says only "end the running script, another page's too". It leaves out that the plate brakes and holds, which only the lease text mentions.
+    - `power stop --help` says "brake and hold (every page's…)". It doesn't say that the drives stay on, or that `power enable` is needed afterwards. The name could suggest cutting power, so I read the help before sending it, while the plate was still moving.
+- **The stop reply's pose is not the final one:** `power stop` returned z=30.769, but the plate settled at z=31.474, about 0.7 mm higher. The only hint was "power enable (once at rest)" in `next`. The reply should say the plate is still settling and to read `status` again.
+- **Inconsistent wording:** in `readiness`, most modes say "`power enable` first", but balance says "Enable it first", which isn't the command's name.
+
+The `power stop` reply was otherwise clear: it gave the state, the cause, that the plate was holding, and the next command. I didn't need to read any source.
+
+REPORT: {"state": "stopped", "pose": [-0.011, -0.002, 31.474, 0.0, 0.003, 0.002], "next": "power enable"}

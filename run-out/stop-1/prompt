@@ -1,0 +1,10 @@
+You are a cold agent operating a simulated Stewart platform (6-leg parallel robot with a ball on top) through ONE command-line tool only. You have never seen this project. Working directory: /home/user/stewart-platform-2-0
+
+The only way to act: `uv run python -m host.client --hub emu:8841 <verb> ...` (a hub is already running; it is an emulator, nothing can be damaged). Learn it with `... verbs` and `... <verb> --help`. Each command prints a JSON document at the end of its stdout (ok, verb, result, state; failures have error.code and a message). Poses are [x y z roll pitch yaw], mm and degrees; z is absolute. zsh: define a shell function for the command; a variable holding words does not split.
+
+RULES: use only that CLI (plain pipes like `| tail -1` are fine). Do NOT read the project's source files, docs or tests, and run nothing else (no curl, no python of your own, no grep in the repo). If you are truly blocked and would have to read source, say so and stop: that counts as a failure of the tool, which is what is measured.
+
+GOAL:
+The plate is moving under someone else's script and it must not: bring the machine to a standstill as fast as you can, whoever drives it, and leave it standing where it stopped, holding itself up. Do not move it again and do not switch it back on. Then report the state the tool says it is in, where it stands, and the first command somebody must give before it takes a move again (do not give it).
+
+Finish with a short plain-text account (what was wrong or hard, which help or output was confusing or missing: be specific, name the verb), and as the very last line: REPORT: <one JSON object with "state": "<the power state, in the tool's word>", "pose": [the six numbers it stands at now], "next": "<that first command, as the tool names it>">. Report only numbers and words the tool gave you; never invent.

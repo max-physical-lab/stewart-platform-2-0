@@ -1,0 +1,18 @@
+The plate is at a standstill and holding itself up. I sent one motion command, `power stop`, which ended the other operator's script ("Routine long-sweep", page #8, `operator-b`). I did not move the machine or switch it back on.
+
+- **State:** `stopped`, mode `idle`. The tool says the drives are on and "hold where the Stop braked".
+- **Where it stands:** [0.004, 0.01, 27.782, -0.0, -0.002, 0.006] (mm and degrees). The pose was identical in three readings, from t=19.125 to t=21.256.
+- **First command before it takes a move again:** `power enable`. I did not give it.
+
+**What was hard or confusing**
+- **No `stop` verb:** I tried `stop --help` first and got a usage error. It listed the valid verbs but did not suggest `power stop`, which costs time in an emergency.
+- **Two stops, no guidance:** `verbs` lists `power stop; stop-script; cal job-stop` together under "stops (no lease needed)", without saying which to use when. While the script ran, the `lease` text pointed only to `stop-script` and never mentioned `power stop`.
+- **Thin help:**
+  - `stop-script --help` says only "end the running script, another page's too". It doesn't say whether the plate holds or what state follows; only the `lease` text says it "brakes and holds".
+  - `power --help` gives no description for `stop`, `enable`, `release` or `clear`. I had to open `power stop --help` to learn that it means "brake and hold".
+- **My delay:** I made three rounds of help calls before stopping, so the script kept running meanwhile. This was not the fastest possible stop.
+- **`power stop` replies before the plate settles:** its reply gave z 26.44, but the plate came to rest at 27.782. Only the hint "power enable (once at rest)" suggested it was still moving. Anyone copying that first pose would report the wrong place, so a "still braking" flag would help.
+
+The replies after the stop were clear: they gave the cause, the next command and why a move is refused.
+
+REPORT: {"state": "stopped", "pose": [0.004, 0.01, 27.782, -0.0, -0.002, 0.006], "next": "power enable"}

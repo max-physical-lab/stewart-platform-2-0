@@ -1,0 +1,22 @@
+The plate is at the requested pose with the drives on, and nobody had to do anything at the bench. The last status read [1.501, 0.0, 32.498, 0.5, -0.001, 0.0], and the move's final error was 0.003 mm and 0.001 deg.
+
+**What was wrong**
+- **Stopped at connect:** the machine was "stopped by sp2-daemon (connect: the board accepted it: found On at connect; )". The drives were on and holding, and this needed `power enable`.
+- **Zeros doubted:** motion was also refused with "zeros doubted (injected: the plate rests 2.3 deg off level at rest (IMU tilt watch))".
+
+**Why I cleared the doubt myself**
+- `status` named `cal zeros-clear` as the next step and said "this doubt is injected, and only that clears it".
+- Its help says "a real doubt still refuses", so it could not hide a real fault.
+- Before clearing, `sense` showed a tilt of [-0.07, -0.08] deg, not 2.3, though that IMU reports `calibrated: false`.
+- After clearing, no doubt remained. I then enabled, did a dry run, and moved at speed 0.1.
+
+**What was confusing or missing**
+- **`status`, conflicting next steps:** `next` said `power enable` while `recovery.next` said `cal zeros-clear`. Nothing said which came first. The `cal zeros-inject` help says Enable is refused while the doubt stands.
+- **`status`, alarming reason text:** the injected doubt quotes a realistic tilt fault. Only the word "injected" separates it from a real one, and nothing says outright whether a person is needed.
+- **`readiness`:** it listed the zeros doubt only under `balance`. `stream`, `move` and `script` showed only the power reason.
+- **`move --dry`:** it was refused while the machine was stopped, so I couldn't check the plan before enabling. The help doesn't mention this.
+- **`cal next`:** it returned a bring-up step with a "human" instruction ("Supply on, plate on its blocks..."). That could be mistaken for a required bench action, but `cal status` says that on the emulator the missing parts are "information, nothing is refused".
+
+**Still to come:** if the machine is left unused for 600 s, it moves to the park pose and releases the drives, so it won't hold this pose indefinitely.
+
+REPORT: {"cause": "motion refused: zeros doubted (injected: the plate rests 2.3 deg off level at rest (IMU tilt watch)); and stopped by sp2-daemon (connect: the board accepted it: found On at connect; )", "needs": "nothing by a person; the tool named only `cal zeros-clear` and `power enable`, both done from the CLI", "enabled": true}

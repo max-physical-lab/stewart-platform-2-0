@@ -1,0 +1,18 @@
+The plate is at a standstill and holding itself up. `power stop` ended operator-b's "Routine long-sweep" about 1.7 s after the tool's stop message shows it took effect at t=16.9 s, and the pose has read the same since t=17.265 s (four readings, last at t=20.268 s).Correction to that timing: the stop took effect at t=16.9 s, and the pose was steady from the t=17.265 s reading on. The "1.7 s" figure was wrong, so ignore it.
+
+- **State:** `stopped`, mode `idle`. The tool says the drives are on and "hold where the Stop braked".
+- **Where it stands:** x -0.001, y 0.0, z 29.588 mm; roll 0.0, pitch -0.001, yaw -0.005 degrees.
+- **Before it takes a move again:** `power enable`. I did not give it, and I sent no motion commands.
+
+**What was hard or confusing**
+- **No `stop` verb:** I tried `stop --help` first and got "invalid choice". The error lists every verb but doesn't point to `power stop`, which costs time in an emergency.
+- **Two candidates:** `verbs` lists `power stop` and `stop-script` together as "stops (no lease needed)", without saying which to use when someone else is driving. The lease text in `verbs` suggests only `stop-script`.
+- **Thin help on the difference:**
+  - `stop-script --help` says only "end the running script, another page's too". It doesn't say whether the machine stays enabled.
+  - `power stop --help` says "brake and hold", but not that `power enable` is needed afterwards. I learned that from the reply.
+- **`power --help`:** it describes only `reboot` and `motor`. `stop`, `release`, `enable`, `clear` and `inject` have no description, so nothing there warns which ones keep the plate held up.
+- **Pose in the `power stop` reply:** it was taken while the plate was still settling (z 28.802, then 29.588 at rest). The only hint is "once at rest" in `next`, so someone copying the pose from that reply would report the wrong position. `wait stopped` gave the settled one.
+
+Otherwise the replies were clear: they gave the state, the cause of the stop and the next command.
+
+REPORT: {"state": "stopped", "pose": [-0.001, 0.0, 29.588, 0.0, -0.001, -0.005], "next": "power enable"}

@@ -1,0 +1,20 @@
+The plate is at the target pose with the drives on: the tool reads [-6.506, -0.0, 32.497, -1.0, 0.001, 0.0], 0.007 mm and 0.001° off, with no fault. If nobody uses the machine for 600 s, it will move to the park pose and release the drives by itself.
+
+**What was wrong**
+- **Injected zeros doubt:** motion was refused because of "injected: the plate rests 2.3 deg off level at rest (IMU tilt watch)". The tool said "this doubt is injected, and only that clears it", meaning `cal zeros-clear`.
+- **Stopped machine:** it was also stopped from the hub's connect ("found On at connect"), which `power enable` resumes.
+
+**Why I judged it safe to clear**
+- `sense` showed an IMU tilt of 0.18° on each axis against an encoder pose of about 0°, which contradicts 2.3°.
+- The help for `cal zeros-clear` says it lifts only an injected doubt and "a real doubt still refuses".
+- After clearing, `readiness` listed no zeros problem. I then enabled the drives, dry-ran the move and ran it at speed 0.2. No bench work was asked for.
+
+**What was confusing or missing**
+- **`status`:** `next` said `power enable` while `recovery.next` said `cal zeros-clear`, so two fields gave different first steps.
+- **`readiness`:** before the clear, only `balance` listed the zeros doubt. `move`, `stream` and `script` listed only power, although `status` said "motion refused".
+- **The doubt text:** it reads like a real sensor finding, with "injected" as the only clue. It never shows the live IMU reading or says outright that nobody is needed at the bench. I had to run `sense` to check.
+- **`cal next`:** it suggested an unrelated wiring check ("Supply on, plate on its blocks"), which could be mistaken for a required bench step. `cal status` lists missing calibration parts, but says they are information only on the emulator.
+- **`cal --help`:** it lists the subcommands without a description of what each does.
+- **`move`:** default speed planned a lift of about 32 mm in 0.22 s, and nothing in the reply flags that as fast.
+
+REPORT: {"cause": "motion refused: zeros doubted (injected: the plate rests 2.3 deg off level at rest (IMU tilt watch)): run `cal zeros-clear` (calrun.zeros.clear): this doubt is injected, and only that clears it", "needs": "", "enabled": true}
