@@ -286,7 +286,7 @@ class RtClient:
         try:
             while not self._closed.is_set():
                 if (frame := proto.read_frame(self._sock)) is None:
-                    self.rx_error = "sp2-daemon closed IPC socket"
+                    self.rx_error = self.rx_error or "sp2-daemon closed IPC socket"
                     break
                 self._dispatch(*frame)
         except Exception as e:  # noqa: BLE001 — thread boundary: any error closes socket to trigger daemon estop
