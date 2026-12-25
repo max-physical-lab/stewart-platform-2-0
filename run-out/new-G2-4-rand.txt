@@ -1,0 +1,2 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+DIGEST new G2:4:rand 5576b0854d6bb1f0 19623 rc 0
