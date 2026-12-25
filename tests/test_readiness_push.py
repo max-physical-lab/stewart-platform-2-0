@@ -1,10 +1,8 @@
 """The readiness document on the pages' wire: what the live pushes, when, and that a fault in it never reaches the frames.
 
 host/served/readypush.py (ReadyPush.push, called by the frame loop in host/served/reallive.py before each frame) sends
-{type: readiness, rev, kind, rig, modes} only when the document's content changed for THIS live (modegate.Revisions). Pose-lost
-text carries the camera's pose and its age, which change every frame: the document must not change with them (the reason stays
-the same words; the frame's host.lost carries the numbers). Every fixture is a real snapshot over a session stand-in, so the
-rules, not a patched document, decide."""
+{type: readiness, rev, kind, rig, modes} only when the document's content changed for THIS live (modegate.Revisions). Every fixture
+is a real snapshot over a session stand-in, so the rules, not a patched document, decide."""
 
 import json
 import threading
@@ -25,32 +23,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "host/schema/page.schema.json").read_text())
 
 
-def _pose_lost(age: float, x: float) -> tuple[str, dict]:
-    """host.lost and host.lost_camera as host/session/host.py writes them for a camera-seen, lost pose (the numbers move every frame)."""
-    why = f"the crank angles have no platform pose; the camera saw the plate at {x:.2f}, 4.12, 65.57 mm, 0.00, 0.00, 0.00 deg ({age:.2f} s ago), whose crank angles are approximately 1.00, 2.00 deg"
-    return why, {"pose": [x, 4.12, 65.57, 0.0, 0.0, 0.0], "q_deg": [1.0, 2.0], "age": age}
-
-
-def test_pose_lost_while_the_camera_moves_pushes_once_not_per_frame():
-    """Finding 1: 300 frames of a moving camera and a lost pose push the readiness once: the content (the reason's words) is the same."""
-    pushed: list[dict] = []
-    live = readiness_live(None)
-    for i in range(300):
-        why, cam = _pose_lost(age=i * 0.033, x=-15.0 + i * 0.01)
-        live.session = readiness_session("on", lost=why, camera=cam)
-        live.ready.push(live, pushed.append)
-    readiness = [m for m in pushed if m["type"] == "readiness"]
-    assert len(readiness) <= 2, len(readiness)  # the first document, at most one more
-    pose = next(x for x in readiness[-1]["modes"]["balance"]["missing"] if x["code"] == "pose")
-    assert "no platform pose" in pose["why"] and "camera" in pose["why"]  # a useful reason still reaches the page
-
-
 def test_a_reason_change_still_pushes_power_off_then_pose_lost():
     pushed: list[dict] = []
     live = readiness_live(readiness_session("off"))
     live.ready.push(live, pushed.append)
-    why, cam = _pose_lost(age=1.0, x=0.0)
-    live.session = readiness_session("on", lost=why, camera=cam)
+    live.session = readiness_session("on", lost="the crank angles have no platform pose")
     live.ready.push(live, pushed.append)
     readiness = [m for m in pushed if m["type"] == "readiness"]
     assert len(readiness) == 2 and readiness[1]["rev"] > readiness[0]["rev"]

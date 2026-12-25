@@ -2,9 +2,11 @@
 
 from typing import get_protocol_members
 
+import pytest
+
 from host.emu.cmachine import CMachine
 from host.machine.absent import AbsentMachine
-from host.machine.machine import MachineView, ServedMachine
+from host.machine.machine import MachineView
 from host.link.calmodel import IDENTITY
 from tests.rtstub import rt_machine as real_machine
 
@@ -21,14 +23,7 @@ def test_each_machine_provides_every_member_of_the_view():
         assert missing == [], f"{type(m).__name__} lacks {missing}"
 
 
-def _served() -> list[ServedMachine]:
-    return [real_machine(IDENTITY), AbsentMachine("unplugged")]
-
-
-def test_each_served_machine_provides_what_the_hub_reads():
-    """ServedMachine lists the members needed by the hub."""
-    members = get_protocol_members(ServedMachine)
-    assert {"msg", "holds", "reader_failed"} <= members
-    for m in _served():
-        missing = sorted(n for n in members if not hasattr(m, n))
-        assert missing == [], f"{type(m).__name__} lacks {missing}"
+@pytest.mark.parametrize("name", ["msg", "reader_failed", "motion_hold", "resume_motion", "link"])
+def test_each_served_machine_provides_what_the_hub_reads_besides(name: str):
+    for m in (real_machine(IDENTITY), AbsentMachine("unplugged")):
+        assert hasattr(m, name), type(m).__name__
