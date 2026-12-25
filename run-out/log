@@ -1,0 +1,8 @@
+asked     ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli none list not listed | page none list not listed | client had been told: id False, moved None | [] | 106.8 s
+sent1     ok   board 1 [0.0007] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 125.0 s
+intent    ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 128.0 s
+sent      ok   board 0 [] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id False, moved None | [] | 128.3 s
+midway    ok   board 1 [0.0497] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id True, moved None | [] | 106.3 s
+end       ok   board 1 [0.284] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id True, moved None | [] | 122.5 s
+end1      ok   board 1 [0.284] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli unknown list unknown | page unknown list unknown | client had been told: id True, moved {'outcome': 'done', 't': 15.717543, 'job': '6b2dd9c1ec878a-1'} | [] | 124.2 s
+none      ok   board 1 [0.284] +restart 0 +enable 0 +next 1 (cranks 0.0 rad) | cli ended/done list ended/done | page ended/done list ended/done | client had been told: id True, moved {'outcome': 'done', 't': 14.548209, 'job': '6b2dd9bf43672c-1'} | [] | 123.9 s
