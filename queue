@@ -108,6 +108,7 @@ fbw8relsil cmd fw-quiet-bus fbw8relsil sh tools/test-one.sh tests/test_g474c_rel
 fbw8safety cmd fw-quiet-bus fbw8safety sh tools/test-one.sh tests/test_g474c_safety.py
 fbw8scen cmd fw-quiet-bus fbw8scen sh tools/test-one.sh tests/test_g474c_scenarios.py
 fbw8wire cmd fw-quiet-bus fbw8wire sh tools/test-one.sh tests/test_g474c_wire.py
+fbw8regen cmd fw-quiet-bus fbw8regen uv run pytest --force-regen tests/test_g474c_app.py tests/test_g474c_scenarios.py && cp tests/goldens/linux-x86_64-openblas/test_g474c_app.*.json tests/goldens/linux-x86_64-openblas/test_g474c_scenarios.*.json $OUT/ && ls $OUT
 be-test1 cmd ball-env be-ballenv-test sh tools/test-one.sh tests/test_ballenv.py
 be-lint1 cmd ball-env be-ballenv-lint npm run lint
 be-bench1 cmd ball-env be-ballenv-bench uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
