@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Installed 22 packages in 9ms
+********************************************************************************
+If you like PlatformIO, please:
+- star it on GitHub > https://github.com/platformio/platformio-core
+- follow us on LinkedIn to stay up-to-date on the latest project news > https://www.linkedin.com/company/platformio/
+- try PlatformIO IDE for embedded development > https://platformio.org/platformio-ide
+********************************************************************************
+
+Processing drg_st10 (platform: ststm32@20.0.0; framework: stm32cube; board: nucleo_g474re)
+--------------------------------------------------------------------------------
+Platform Manager: Installing ststm32 @ 20.0.0
+HTTPClientError: 
+production drg_st10: NOT BUILT
