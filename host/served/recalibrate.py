@@ -29,7 +29,7 @@ from host.contract import verbs
 from host.link import stopnote
 from host.rules import zeros
 from host.safety.certify import Work
-from host.served import realmove, realturn
+from host.served import jobs, realmove, realturn
 from host.session import leasing, powerverb
 from host.session.basicmodes import cut
 from host.session.ready import NotReady
@@ -80,6 +80,7 @@ class Recalibrate:
         self._lock = threading.Lock()  # start's check and set
         self._page = None
         self._issuer: tuple = (None, None)
+        self._by: dict = {"page": None, "role": "host"}  # who asked, as a Move's `by` (host/served/jobs.py), for the journal row of the end
         self._work: Work | None = None  # the command's that started it (RealLive.work)
         self._session: Any = None  # the session the job was started on (host/served/realsession.py Session)
         self._near = False
@@ -95,10 +96,16 @@ class Recalibrate:
         return self.live.vision is not None and not self.live.vision.emulated
 
     def view(self) -> dict | None:
-        """The frame's `recalibrate`; None: no camera sees this machine, so there is nothing to offer."""
+        """The frame's `recalibrate`; None: no camera sees this machine, so there is nothing to offer. A failure no later calibration has
+        undone is said from the job journal (host/served/jobs.py) too, so a restart does not lose it."""
         if not self._seen():
             return None
-        return {"running": self.running, "step": self.step, "result": self.result}
+        result = self.result
+        if result is None and not self.running and (journ := getattr(self.live, "jobs", None)) is not None:
+            last = journ.last_calibration()
+            if last is not None and (said := last.get("result")) and not said.get("ok"):
+                result = said
+        return {"running": self.running, "step": self.step, "result": result}
 
     def refusal(self, msg: dict, policy, stop: bool) -> str | None:
         """Why this command waits for the job (None: it goes). One that lets the drives go goes, and ends the job. One that only says what the hold does
@@ -129,6 +136,7 @@ class Recalibrate:
             if live.session is None:
                 raise ValueError("calrun.recalibrate: no machine is connected")
             self.running, self.result, self.step = True, None, "look"
+            self._by = jobs.by(live, page)
             self._held_back = ""
             work.page, work.start = None, False  # (the hub's own: no page's leaving ends it, and no `mode idle`)
             self._page, self._issuer, self._work, self._session = page, issuer, work, live.session
@@ -152,6 +160,8 @@ class Recalibrate:
             self.live.hold()
         self.result = {"ok": code == "done", "code": code, "at": time.time(), "why": why}
         self.step, self.running = None, False
+        if (journ := getattr(self.live, "jobs", None)) is not None:
+            journ.calibration(self.result, self._by)  # (the journal's thread writes it: never this job's, nor a Stop's, path)
         jsonlog.event(
             logging.getLogger(__name__),
             logging.INFO if code == "done" else logging.WARNING,

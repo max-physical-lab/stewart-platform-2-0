@@ -174,6 +174,7 @@ class Journal:
         self._unsaved: deque[_Row] = deque()
         self._open: dict[str, _Open] = {}
         self._read: _Task | None = None  # the file's read (again at the next lookup when it failed)
+        self._cal_cache: tuple = (None, None)  # ((rows, boot), the last calibration row at that count): rows only grow
 
     @property
     def path(self) -> Path:
@@ -239,6 +240,32 @@ class Journal:
         )
         self.refused(go, reason)
         raise JobRefused(reason, job, code=code)
+
+    def calibration(self, result: dict, by: dict) -> None:
+        """How a calibration ended (`result`: {ok, code, at, why}, host/served/recalibrate.py), handed to the writer like a job's end: no disk
+        access here, so it never holds back whoever ended it. `status` reads the last one back (`last_calibration`), across a restart."""
+        with self._lock:
+            if self._boot is None:
+                self._boot = new_boot()
+            self._append_locked(
+                {
+                    "boot": self._boot,
+                    "git": BUILD,
+                    "kind": "calibration",
+                    "t": _now(),
+                    "by": by,
+                    "result": result,
+                }
+            )
+
+    def last_calibration(self) -> dict | None:
+        """The newest calibration row, or None (never one): the file's of earlier boots and this process's, in the order they were written."""
+        rows, _unread, boot = self._rows()
+        if self._cal_cache[0] == (len(rows), boot):
+            return self._cal_cache[1]
+        last = next((r for r in reversed(rows) if r.get("kind") == "calibration"), None)
+        self._cal_cache = ((len(rows), boot), last)
+        return last
 
     def placed(self, go, session) -> None:
         """`go` is installed on `session` (RealLive.drive, under the runner's lock: no disk access): a Go's job's end is from now the hold's or the
