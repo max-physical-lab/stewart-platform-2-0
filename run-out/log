@@ -1,0 +1,8 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok   control: rc=0
+ok   C: an F3 0 and F3 1 never cure it: rc=1
+      FAILED tests/test_enable_proof_emu.py::test_a_leg_that_comes_up_with_one_phase_is_enabled_again_and_the_machine_is_on
+      FAILED tests/test_enable_proof_emu.py::test_a_leg_that_never_comes_up_right_ends_the_enable_in_a_fault_that_names_it
+      FAILED tests/test_drive.py::test_a_drive_with_one_phase_follows_a_fast_move_sticks_in_a_slow_one_and_f3_off_on_cures_it
+      FAILED tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_a_drive_with_one_phase_follows_a_fast_move_sticks_in_a_slow_one_and_f3_off_on_cures_it]
+LIVE F: a booted in-process machine never makes the stroke: rc=0
