@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import select
 import socket
 import struct
 import subprocess
@@ -221,6 +222,14 @@ class RtClient:
     def latest_telemetry(self) -> Telemetry | None:
         with self._state_lock:
             return None if self._closed.is_set() else self._latest
+
+    def unread(self) -> bool:
+        """Whether the daemon has sent something that is not read yet."""
+        try:
+            (looked := select.poll()).register(self._sock, select.POLLIN)
+        except ValueError:  # (closed)
+            return False
+        return bool(looked.poll(0))
 
     def _send_raw(self, data: bytes) -> None:
         """Never waits, so a caller may hold a lock a Stop needs. A full buffer means one thing, that the daemon does not read: the connection ends

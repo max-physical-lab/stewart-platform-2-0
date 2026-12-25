@@ -188,6 +188,11 @@ class RtRunner:
         """Mirror what the daemon has said since into the host (the runner loop's step): the latest telemetry, once, and the ticks the tape brought."""
         if (snap := self._pending_snap) is not None and snap.ticks != self._applied_ticks:
             self._mirror_snap(snap)
+        elif (why := self.machine.silent) is not None and self.host.power != "fault":
+            with self.lock:
+                self.host.power = "fault"  # as a frame with the link down has it: what drives is over (#2003)
+            if self.log is not None:
+                self.log.add("daemon_silent", why=why)
         self._mirror_tape()
 
     def _mirror_snap(self, snap: Telemetry) -> None:
