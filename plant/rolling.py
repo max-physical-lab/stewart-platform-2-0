@@ -17,6 +17,8 @@ generalized Maxwell-slip model: Lampaert, Al-Bender, Swevers, ACC 2003; IEEE TAC
   J. Geophys. Res. 88, 10359 (1983)). A ball laid on the plate has it all.
 - The relief (hw/ball.py `relief`): the ball is not round, so its center rises and falls by h as it turns: F = −N·∇h, h a sum of waves over
   the ball's own surface at the point it stands on. It gives back what it takes.
+- The steep places (hw/ball.py `steep`): more of the same h, in pits and bumps that take a part of the surface, each ±exp(−s²/2·steep_len²)
+  of the distance s to its middle.
 N = m·|g·n| (the quasi-static load: the plate's own acceleration is not in it). f = roll/r, the resistance as a slope: rolling, the ball
 decelerates by g·f_k·cosθ/(1+k) and one that has lain holds on a tilt up to about atan(f_s), both give or take the relief's slope there. Off
 the plate (flying, past the rim) nothing acts and the anchors are forgotten. State: `hits[STATE:NH]`, kept through snapshot/restore; cleared
@@ -56,10 +58,12 @@ STATE, AX, AY, AGE, GIVE = 12, 13, 14, 15, 16
 NH = GIVE + 2 * len(GIVES)
 KI = 17  # B slot: plant/impact.py's k
 # B slots after plant/impact.py's (`constants`): the breakaway and the kinetic slope (roll/r); `prompt`; a (slope, length m) of each of the give's
-# elements; the relief's waves, a row each: wave vector (3, 1/m, the ball's frame), phase, height (m); none for a round ball
+# elements; how many steep places there are and their length (m); the relief's waves, a row each: wave vector (3, 1/m, the ball's frame), phase,
+# height (m); the steep places, a row each: the middle (3, m, the ball's frame), the slope at its steepest (a pit's over 0). None for a round ball
 FS, FK, ONCE, EL = 21, 22, 23, 24
-RELIEF = EL + 2 * len(GIVES)
-ROW = 5
+STEEPS = EL + 2 * len(GIVES)
+RELIEF = STEEPS + 2
+ROW, SROW = 5, 4
 
 
 def constants(ball: Ball) -> np.ndarray:
@@ -74,12 +78,20 @@ def constants(ball: Ball) -> np.ndarray:
         rng = np.random.default_rng(int(ball.relief_seed))
         k, phase = rng.normal(0.0, 1.0 / ball.relief_len, (WAVES, 3)), rng.uniform(0.0, 2.0 * math.pi, WAVES)
         waves = np.column_stack([k, phase, np.full(WAVES, ball.relief * ball.relief_len * math.sqrt(2.0 / WAVES))])
-    return np.array([ball.breakaway / ball.radius, fk, ball.prompt, *el, *waves.ravel()])
+    steep = np.zeros((0, SROW))
+    if ball.relief and ball.steep:  # over half as steep as at its steepest, one takes 12·steep_len² of the surface
+        rng = np.random.default_rng([int(ball.relief_seed), 1])
+        at = rng.normal(size=(round(ball.steep_share * 4.0 * math.pi / 12.0 * (ball.radius / ball.steep_len) ** 2), 3))
+        at *= ball.radius / np.linalg.norm(at, axis=1)[:, None]
+        steep = np.column_stack([at, ball.steep * rng.choice([-1.0, 1.0], len(at))])
+    return np.array(
+        [ball.breakaway / ball.radius, fk, ball.prompt, *el, len(steep), ball.steep_len, *waves.ravel(), *steep.ravel()]
+    )
 
 
 def load(hits: np.ndarray, B: np.ndarray, at: np.ndarray, slope: np.ndarray) -> None:
     """The anchors of a ball that stands at `at` (m, plate frame) against a push of N·`slope`: the give carries what it can, the hold the rest."""
-    push, f, length = float(np.hypot(*slope)), B[EL:RELIEF:2], B[EL + 1 : RELIEF : 2]
+    push, f, length = float(np.hypot(*slope)), B[EL:STEEPS:2], B[EL + 1 : STEEPS : 2]
     grid = np.array([0.0, *length])  # (ascending, as GIVES)
     carries = np.minimum(1.0, grid[:, None] / length) @ f
     stretch = np.interp(push, carries, grid) if f.any() else 0.0
@@ -135,7 +147,7 @@ def _hold(hits, B, N, given, x, y, vx, vy, dt):
 
 @numba.njit(cache=True)
 def _downhill(B, qpos, a, r, n0, n1, n2):
-    """The relief's −∇h (world) under the ball whose qpos begins at `a`, on a plate with the normal n."""
+    """The relief's and the steep places' −∇h (world) under the ball whose qpos begins at `a`, on a plate with the normal n."""
     qw, qx, qy, qz = qpos[a + 3], qpos[a + 4], qpos[a + 5], qpos[a + 6]
     sq = 2.0 / (qw * qw + qx * qx + qy * qy + qz * qz)  # the ball's axes in the world
     S00, S01, S02 = 1.0 - sq * (qy * qy + qz * qz), sq * (qx * qy - qw * qz), sq * (qx * qz + qw * qy)
@@ -146,7 +158,13 @@ def _downhill(B, qpos, a, r, n0, n1, n2):
     p1 = -r * (S01 * n0 + S11 * n1 + S21 * n2)
     p2 = -r * (S02 * n0 + S12 * n1 + S22 * n2)
     g0 = g1 = g2 = 0.0  # −∇h
-    for i in range(RELIEF, len(B), ROW):
+    end = len(B) - SROW * int(B[STEEPS])
+    for i in range(end, len(B), SROW):
+        d0, d1, d2 = p0 - B[i], p1 - B[i + 1], p2 - B[i + 2]
+        far = (d0 * d0 + d1 * d1 + d2 * d2) / (B[STEEPS + 1] * B[STEEPS + 1])
+        c = -B[i + 3] / B[STEEPS + 1] * math.exp(0.5 - 0.5 * far)
+        g0, g1, g2 = g0 + c * d0, g1 + c * d1, g2 + c * d2
+    for i in range(RELIEF, end, ROW):
         c = B[i + 4] * math.sin(B[i] * p0 + B[i + 1] * p1 + B[i + 2] * p2 + B[i + 3])
         g0, g1, g2 = g0 + c * B[i], g1 + c * B[i + 1], g2 + c * B[i + 2]
     return S00 * g0 + S01 * g1 + S02 * g2, S10 * g0 + S11 * g1 + S12 * g2, S20 * g0 + S21 * g1 + S22 * g2
