@@ -290,7 +290,7 @@ class Keeper:
             if judged is not None:
                 self._hold(*judged)
 
-    def _judge(self) -> tuple[str, tuple[int, ...]] | tuple[str, tuple[int, ...], Since] | None:
+    def _judge(self) -> tuple[str, tuple[int, ...], Since | None] | None:
         """None: the G474 stands where the reference says (or cannot be judged yet); else what `_hold` takes: its message, the legs in doubt and,
         for a doubt the file kept, why and when it began."""
         m = self.machine
@@ -299,7 +299,7 @@ class Keeper:
         st = m.status()
         last = c.read_last_pose(self.path, self.frame())
         if last is None:
-            return NO_REFERENCE, ()
+            return NO_REFERENCE, (), None
         if last.doubt:  # (marked by a run before this one: the reads may well agree with it)
             return _kept_why(last), last.doubt, (last.doubt_why, last.doubt_t)
         if not self.paused and self._followed(m.jumps):
@@ -309,7 +309,7 @@ class Keeper:
         bad = [(i, v) for i, v in enumerate(c.classify(last.q, _legs(st.q), TURN)) if v.holds]
         if not bad:
             return None
-        return "turn_doubt: continuity " + "; ".join(_word(i, v) for i, v in bad), tuple(i for i, _ in bad)
+        return "turn_doubt: continuity " + "; ".join(_word(i, v) for i, v in bad), tuple(i for i, _ in bad), None
 
     def _hold(self, msg: str, doubted: tuple[int, ...] = (), since: Since | None = None) -> None:
         """Enable is held with `msg`. `since`: why and when the doubt began, where it is older than this hold."""
