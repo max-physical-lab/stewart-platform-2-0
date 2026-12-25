@@ -61,6 +61,7 @@ m341-t5 cmd enable-proof m341-t5 npm run -s delivery > $OUT/delivery 2>&1; uv ru
 m341-t6 cmd enable-proof m341-t6 npm ci > $OUT/ci 2>&1; node --test $(git grep -l "verb_rows\|control_rows\|control_golden_drivers" -- "tests/*.test.mjs") tests/control_busy_commands.test.mjs
 m341-s11 cmd slip-341 m341-s11 uv run --frozen python -m probe4.slip stroke home 04 0/1 0.13:0.2525:0.005
 m341-t7 cmd enable-proof m341-t7 sh tools/node-test.sh $(git grep -l "verb_rows\|control_rows\|control_golden_drivers" -- "tests/*.test.mjs") tests/control_busy_commands.test.mjs
+m341-lint2 cmd enable-proof m341-lint2 npm run lint
 pg-lint cmd push-given pg-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
 pg-red cmd cloud/pg-red pg-red export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
 pg-t1 cmd push-given pg-t1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow pointplan balltests ballplay balljudge ball_ladder ballrun balancer trialmeter one_implementation getattr_ratchet | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
