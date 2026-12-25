@@ -1,0 +1,13 @@
+diff --git a/host/served/realpark.py b/host/served/realpark.py
+index 34730319a..22f500cd4 100644
+--- a/host/served/realpark.py
++++ b/host/served/realpark.py
+@@ -42,8 +42,6 @@ def settle(live, session, go: realmove.Go) -> None:
+                     session.send_power("release")
+                 go.parked = pose
+         except ValueError as e:  # a Stop came (nothing is released: its hold stands), else refused while a crank still moves, or a leg's last read is old: ~0.1 s
+-            if live.stops.came_since(epoch):
+-                return
+             why = f"release refused ({e})"
+         else:
+             live.hold()

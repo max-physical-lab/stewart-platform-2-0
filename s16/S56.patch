@@ -1,0 +1,13 @@
+diff --git a/host/served/realpark.py b/host/served/realpark.py
+index 34730319a..1adde0849 100644
+--- a/host/served/realpark.py
++++ b/host/served/realpark.py
+@@ -33,8 +33,6 @@ def settle(live, session, go: realmove.Go) -> None:
+     if at_park(pose):
+         try:
+             with session.runner.lock:
+-                if session.host.mode is not go:  # another mode came since the pose was read: its drives stay on
+-                    return
+                 if not session.power_rules(
+                     "release"
+                 ):  # I/O: every read comes before the Stop check (True: already off, nothing to send)

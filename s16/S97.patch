@@ -1,0 +1,12 @@
+--- a/host/served/stopadmission.py
++++ b/host/served/stopadmission.py
+@@ -100,8 +100,7 @@
+ 
+     def submit_stop(self, kind: Any, page: Any, msg: dict) -> None:
+         """A Stop's call on the queue. The caller holds the Stop's token; a Stop that joins a waiting call gives its own back at once."""
+-        if not self.queue.submit(kind, page, msg):
+-            self.give_token()
++        self.queue.submit(kind, page, msg)
+ 
+     def run_stop(self, msg: dict) -> str | None:
+         """One Stop call's run: the machine is stopped by it (the G474 stop goes out before any lock). Then, still before the Stop's token is
