@@ -710,7 +710,7 @@ fn pump_connected(
                             other => other,
                         };
                         if let WireMsg::AuxLine(a) = &msg {
-                            imu_range.heard(&a.text);
+                            imu_range.heard(&a.text, elapsed_s(origin));
                         }
                         handle_wire_msg(msg, cfg, ch, &mut st, rx_s, rx_link_s, stop);
                     }

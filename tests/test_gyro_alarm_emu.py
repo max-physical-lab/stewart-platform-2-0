@@ -1,24 +1,22 @@
 """The moving-gyro alarm (rtcore engine/gyro.rs, #1617) on the emulated plate IMU (host/emu/espwire.py, #1670): a driven SIM hold, and a driven
 move with a turn, longer than the alarm's window, do not trip it, and its residual stays well under the threshold. The daemon is sp2-daemon on the
-emulated G474 (tests/test_trip_doubt_daemon_emu.py's harness); the ESP's IMU stream is started as a recording starts it (host/served/recimu.py)."""
+emulated G474 (tests/test_trip_doubt_daemon_emu.py's harness), and it is the one that keeps the ESP's IMU stream on (imu_range.rs)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from host.base.rigdata import FK_STARTS
 from host.machine import espaux
 from host.sense import imumount as IM
-from host.served import realhold
-from host.served.reallive import WATCH_HZ
-from host.served.realsession import ON_SETTLE_S, Session
+from host.served.realsession import Session
 from host.session import machsel
 from kin.crank import forward_unique
-from tests.emufix import SCALE, powered
-from tests.livestub import real_live
-from tests.rtstub import sp2_daemon_binary, trip_jump_guard
+from tests.emufix import SCALE, crude_session, powered
+from tests.rtstub import sp2_daemon_binary
 
 # The alarm trips at 1.875 deg over its 0.5 s window (rtcore engine/gyro.rs). A driven SIM plate may show a quarter of that at most: the count's
 # rounding and the noise are far below it, so anything above is the phantom rotation of a gyro that reads no bias.
@@ -36,15 +34,6 @@ def _move_poses(start: np.ndarray) -> list[list[float]]:
     bump = 1.0 - np.cos(2.0 * np.pi * t / MOVE_S)
     z, roll = 2.5 * bump, 1.5 * bump
     return [list(start + np.array([0.0, 0.0, zi, ri, 0.0, 0.0])) for zi, ri in zip(z, roll, strict=True)]
-
-
-def _enable_with_stream(s: Session) -> None:
-    """The ESP's ranges confirmed and its stream on, then the drives enabled: the alarm is armed only while driven."""
-    confirmed = s.machine.esp(IM.RANGE.command, 0.5)["lines"]
-    assert any(ln["text"] == "ok imu accel=4g gyro=500dps dlpf=3" for ln in confirmed), confirmed
-    assert s.machine.esp("imu 200", 0.5)["lines"], "the ESP did not answer the stream"
-    s.drive_power("enable")
-    assert s.wait_driving()
 
 
 def _watch(s: Session, secs: float, q0: np.ndarray | None = None) -> tuple[float, float]:
@@ -71,7 +60,8 @@ def test_a_driven_hold_and_a_driven_move_with_a_turn_do_not_trip_the_gyro_alarm(
     s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
     try:
         s.clock.sleep(3.0)
-        _enable_with_stream(s)
+        s.drive_power("enable")  # (the alarm is armed only while driven)
+        assert s.wait_driving()
 
         hold_worst, _ = _watch(s, HOLD_S)
         assert hold_worst < MAX_RESID_DEG, ("hold", hold_worst)
@@ -90,69 +80,32 @@ def test_a_driven_hold_and_a_driven_move_with_a_turn_do_not_trip_the_gyro_alarm(
         s.close()
 
 
-def test_an_enable_with_no_recording_starts_the_stream_so_the_alarm_watches_within_a_second(
-    tmp_path: Path, monkeypatch
-) -> None:
-    """#1673: the Enable holds the ESP's stream (host/served/driveimu.py), so the alarm watches with no recording running, within a second of the
-    Enable; the Release gives the stream up again (nothing else holds it)."""
+def test_the_daemon_keeps_the_stream_on_with_nobody_asking(tmp_path: Path, monkeypatch) -> None:
+    """rtcore imu_range.rs: on at the connect, and on again within RETRY_S (2 s) of its silence: anyone's `imu 0` leaves the ESP as a power cut
+    does whose `boot` line was lost."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
-    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    sp2_daemon_binary()
     s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
     try:
         s.clock.sleep(3.0)
-        assert espaux.stream_state(s.machine) == espaux.OFF, "a stream is running before any Enable"
-        t0 = s.clock.now()
-        s.drive_power("enable")
-        assert s.wait_driving()
-        while s.machine.stats["gyro_state"] != "watching" and s.clock.now() - t0 < 2.0:
-            s.clock.sleep(0.02)
-        elapsed = s.clock.now() - t0
-        assert s.machine.stats["gyro_state"] == "watching" and elapsed <= 1.0, (elapsed, s.machine.stats)
-        assert espaux.stream_state(s.machine) == espaux.FLOWING
-        s.drive_power("release")
-        end = s.clock.now() + 2.0
-        while espaux.stream_state(s.machine) != espaux.OFF and s.clock.now() < end:
-            s.clock.sleep(0.02)
-        assert espaux.stream_state(s.machine) == espaux.OFF, "the stream is still held after the Release"
+        assert espaux.flowing(s.machine) and espaux.stream_ranges(s.machine) == IM.RANGE
+        s.machine.esp("imu 0", 0.0)
+        s.clock.sleep(1.0)
+        assert not espaux.flowing(s.machine)
+        s.clock.sleep(2.0)
+        assert espaux.flowing(s.machine) and espaux.stream_ranges(s.machine) == IM.RANGE
     finally:
         s.close()
 
 
-def test_a_fault_after_an_enable_with_no_recording_drops_the_drive_hold_and_the_stream(
-    tmp_path: Path, monkeypatch
-) -> None:
-    """#1673: the Enable's hold ends when the machine faults with no Release and no Stop. On the served path nothing clears the Enable's
-    `enable_until`, so the watchdog's pass (realhold.watch) judges the host's word against the clock: the hold drops on the first pass after
-    the host stops saying `on`, and the stream goes off with it, since no recording holds it. The fault is the daemon's own jump guard, as in
-    tests/test_trip_doubt_daemon_emu.py."""
+def test_with_no_esp_the_daemons_asks_write_no_row_in_the_hubs_log(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
-    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    sp2_daemon_binary()
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
+    s = crude_session()
     try:
-        s.clock.sleep(3.0)
-        s.drive_power("enable")
-        assert s.wait_driving()
-        live = real_live(s, lambda msg: None)
-        end = s.clock.now() + 2.0
-        while espaux.stream_state(s.machine) != espaux.FLOWING and s.clock.now() < end:
-            s.clock.sleep(0.02)
-        assert espaux.stream_state(s.machine) == espaux.FLOWING, "the Enable did not start the stream"
-
-        client = s.machine.client
-        assert client is not None
-        trip_jump_guard(client)
-        down_at: float | None = None
-        end = s.clock.now() + ON_SETTLE_S + 10.0
-        while espaux.stream_state(s.machine) != espaux.OFF and s.clock.now() < end:
-            realhold.watch(live)
-            if down_at is None and s.host.power not in ("on", "enabling"):
-                down_at = s.clock.now()
-            s.clock.sleep(1 / WATCH_HZ)
-        assert down_at is not None, ("the machine never left on", s.host.power, s.machine.stats)
-        assert espaux.stream_state(s.machine) == espaux.OFF, ("the fault kept the hold", s.host.power)
-        late = s.clock.now() - down_at
-        assert late <= ON_SETTLE_S + 1 / WATCH_HZ, ("the hold outlived the fault", late)
+        s.clock.sleep(2.0)
+        with pytest.raises(espaux.NoEsp):
+            s.machine.esp("ping", 0.0)
+        before = len(s.log.events())
+        s.clock.sleep(5.0)  # (two asks or three, each refused by the G474)
+        assert s.log.events()[before:] == []
     finally:
         s.close()
