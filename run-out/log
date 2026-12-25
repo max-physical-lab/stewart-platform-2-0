@@ -1,0 +1,9 @@
+delay:80:keep rc=1
+delay:300:keep rc=1
+burst:80:keep rc=0
+burst:80:cut rc=0
+burst:300:keep rc=0
+lock:80:keep rc=0
+lock:80:cut rc=0
+lock:300:keep rc=0
+cut:45:cut rc=0
