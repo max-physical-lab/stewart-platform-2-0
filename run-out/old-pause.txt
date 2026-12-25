@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F.                                                                      [100%]
+=================================== FAILURES ===================================
+________________ test_an_older_clients_pause_is_refused_by_name ________________
+
+    def test_an_older_clients_pause_is_refused_by_name():
+>       with pytest.raises(ValueError, match="script pause: a run cannot be paused"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'script pause: a run cannot be paused'
+E         Actual message: "script None: the machine runs a saved routine, by its name in `routine`: `run --routine None` (wire: name 'routine', routine None; `routines list` names the saved ones, /script.html plans them)"
+
+tests/test_script_verb.py:49: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_script_verb.py::test_an_older_clients_pause_is_refused_by_name
+1 failed, 2 passed in 7.59s

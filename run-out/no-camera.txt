@@ -1,0 +1,34 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....FF.................                                                  [100%]
+=================================== FAILURES ===================================
+________________________________ test_p1_rules _________________________________
+
+    def test_p1_rules():
+        ok = lambda doc: {n for n, m in doc["modes"].items() if m["ok"]}
+        real = _rep(_live("real"))
+        assert ok(real) == {"idle"}  # (no session: off)
+>       assert [x["code"] for x in real["modes"]["balance"]["missing"]] == ["power", "camera", "tilt_cap", "planner"]
+E       AssertionError: assert ['power', 'ti...p', 'planner'] == ['power', 'ca...p', 'planner']
+E         
+E         At index 1 diff: 'tilt_cap' != 'camera'
+E         Right contains one more item: 'planner'
+E         Use -v to get more diff
+
+tests/test_modegate.py:64: AssertionError
+______ test_balance_runs_on_a_ready_machine_and_never_without_its_camera _______
+
+    def test_balance_runs_on_a_ready_machine_and_never_without_its_camera():
+        for cam in ("live", "idle", "opening"):
+            assert _codes(_ready(camera=cam), "balance") == []
+        for cam in ("none", "stale", "dead", "slow"):
+>           assert _codes(_ready(camera=cam), "balance") == ["camera"]
+E           AssertionError: assert [] == ['camera']
+E             
+E             Right contains one more item: 'camera'
+E             Use -v to get more diff
+
+tests/test_modegate.py:85: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_modegate.py::test_p1_rules - AssertionError: assert ['power...
+FAILED tests/test_modegate.py::test_balance_runs_on_a_ready_machine_and_never_without_its_camera
+2 failed, 21 passed in 1.28s

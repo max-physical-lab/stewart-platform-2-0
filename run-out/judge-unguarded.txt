@@ -1,0 +1,36 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F....                                                                    [100%]
+=================================== FAILURES ===================================
+_ test_an_error_while_the_trial_is_judged_is_said_to_the_page_and_the_trial_still_ends _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fa89684a650>
+
+    def test_an_error_while_the_trial_is_judged_is_said_to_the_page_and_the_trial_still_ends(monkeypatch):
+        """It runs on the finish thread, whose guard ends the hub on whatever leaves it."""
+    
+        def broken(*a, **k):
+            raise KeyError("fps")
+    
+        monkeypatch.setattr(realmodes, "verdict", broken)
+        emitted: list[dict] = []
+        mt: Any = SimpleNamespace(summary=lambda *a: {}, ball=lambda: {"score": None})
+        tr = SimpleNamespace(mode="balance", record="r9", ctl="", asked="cli-7")
+>       realmodes.finish_trial(_live(emitted), tr, mt, "done", "real", 0.0)
+
+tests/test_trial_finish.py:46: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/realmodes.py:298: in finish_trial
+    ok, checks = (False, []) if mt is None else verdict(mt.summary(ended, overrun))
+                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+a = ({},), k = {}
+
+    def broken(*a, **k):
+>       raise KeyError("fps")
+E       KeyError: 'fps'
+
+tests/test_trial_finish.py:40: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_trial_finish.py::test_an_error_while_the_trial_is_judged_is_said_to_the_page_and_the_trial_still_ends
+1 failed, 4 passed in 1.11s
