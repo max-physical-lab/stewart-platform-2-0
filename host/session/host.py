@@ -97,9 +97,9 @@ class Reading:
 
 
 class FreezeCell:
-    """The trim's freeze, as one cell: on the served machine the daemon owns the freeze (rtcore TrimState, established only by a Stop —
-    its own for a power Stop, told `FreezeTrim` for one held in the host, #1678) and the runner mirrors its telemetry bit into this cell
-    (host/served/rtrun.py `mirror_host`); the served machine binds one cell into every session it opens
+    """The trim's freeze, as one cell: on the served machine the daemon owns the freeze (rtcore TrimState, established by a Stop — its own
+    for a power Stop, told `FreezeTrim` for one held in the host, #1678 — or by its trim drop) and the runner mirrors its telemetry bit into
+    this cell (host/served/rtrun.py `mirror_host`); the served machine binds one cell into every session it opens
     (host/served/stopadmission.py StopAdmission). A host alone (an emulator, a test) owns its own cell."""
 
     __slots__ = ("value",)
@@ -359,7 +359,7 @@ class Host:
 
     @property
     def trim_frozen(self) -> bool:
-        """The trim is frozen where it is: served, the daemon's freeze mirrored from its telemetry (established only by a Stop, thawed by
+        """The trim is frozen where it is: served, the daemon's freeze mirrored from its telemetry (established by a Stop or a trim drop, thawed by
         the daemon on the next accepted motion); a host alone sets it through the setter."""
         return self.freeze.value
 
