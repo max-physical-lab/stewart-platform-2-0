@@ -1,5 +1,6 @@
 """`.jobdesk.toml`'s here-rule against what writes products: a writer it misses is placed on another machine, and its product stays there (#724)."""
 
+import ast
 import importlib.util
 import json
 import os
@@ -11,6 +12,7 @@ import tomllib
 import pytest
 
 from core import paths
+from tests.scanfacts import scan
 
 SELECTED_BY = ("tests/test_*.py",)
 
@@ -23,6 +25,7 @@ SCRIPTS = json.loads((paths.ROOT / "package.json").read_text())["scripts"]
 DECLARED = tomllib.loads((paths.ROOT / ".jobdesk.toml").read_text())
 RULES = DECLARED["rule"]
 HERE = [r["match"] for r in RULES if r.get("here")]
+TESTS = [f"tests/{p.name}" for p in (paths.ROOT / "tests").glob("test_*.py")]
 
 
 def stays(cmd):
@@ -201,11 +204,32 @@ def test_only_a_command_that_reads_no_built_product_says_so(cmd, reads):
     assert any(r.get("assets") is False and re.search(r["match"], cmd) for r in RULES) is not reads
 
 
+def sent_to_a_mac():
+    """The test files whose run a rule sends to a Mac."""
+    darwin = [r["match"] for r in RULES if "darwin" in r.get("needs", [])]
+    return [n for n in TESTS if any(re.search(m, f"sh tools/test-one.sh {n}") for m in darwin)]
+
+
 @pytest.mark.parametrize(
     "path", ["tests/test_lane_place.py", "tests/test_deploy_scripts.py", "tests/test_thread_qos.py"]
 )
 def test_a_test_of_what_only_a_mac_does_runs_on_a_mac(path):
     assert any("darwin" in r.get("needs", []) for r in RULES if re.search(r["match"], f"sh tools/test-one.sh {path}"))
+
+
+def _needs_macos(rel: str, tree: ast.Module) -> bool:
+    """Whether a test module says that a case of it needs macOS: in an `allowed(premise=…)` that names it, or by `needs_host("macos")`."""
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
+    said = [k.value for n in calls for k in n.keywords if k.arg == "premise"]
+    said += [n.args[0] for n in calls if isinstance(n.func, ast.Attribute) and n.func.attr == "needs_host" and n.args]
+    return any(re.search("macos|darwin", ast.unparse(v), re.IGNORECASE) for v in said)
+
+
+def test_every_test_file_that_says_it_needs_macos_runs_on_a_mac():
+    """#2032: on a Linux node such a case is skipped, and the task counts as passed."""
+    needs = {n for n, macos in scan(__file__, TESTS, _needs_macos).items() if macos}
+    missing = sorted(needs - set(sent_to_a_mac()))
+    assert needs and not missing, f"add to the Mac rule and to [task.ci-mac] in .jobdesk.toml: {missing}"
 
 
 @pytest.mark.parametrize(
@@ -238,9 +262,7 @@ def test_the_nightly_mac_job_runs_every_test_file_only_a_mac_can_judge():
     )
     command = TASKS["ci-mac"]["cmd"]
     assert stays(command), "keep the JUnit report in the workflow checkout"
-    darwin = [r["match"] for r in RULES if "darwin" in r.get("needs", [])]
-    names = [f"tests/{p.name}" for p in (paths.ROOT / "tests").glob("test_*.py")]
-    only_mac = [n for n in names if any(re.search(m, f"sh tools/test-one.sh {n}") for m in darwin)]
+    only_mac = sent_to_a_mac()
     assert only_mac and [n for n in only_mac if n not in shlex.split(command)] == []
 
 
