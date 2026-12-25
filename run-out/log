@@ -1,0 +1,13 @@
+clean rc=0 
+a_g_plan rc=101 test engine::crank_check::tests::a_brake_without_a_plan_takes_no_step_over_a_g ... FAILED;-0.3 deg/s, cranks x6.87: 4403.19703130035;test result: FAILED. 128 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.56s;error: test failed, to rerun pass `-p sp2-core --lib`;
+a_g_kept rc=101 test engine::crank_check::tests::a_brake_without_a_plan_takes_no_step_over_a_g ... FAILED;-0.3 deg/s, cranks x8.43: 4713.541304661311;test result: FAILED. 128 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.53s;error: test failed, to rerun pass `-p sp2-core --lib`;
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..                                                                       [100%]
+2 passed, 16 deselected in 2.77s
+ tests/goldens/linux-x86_64-openblas/test_g474c_scenarios.estop_5.json | 2 +-
+ tests/goldens/linux-x86_64-openblas/test_g474c_scenarios.estop_9.json | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+FILE 5
+"7c52ddd5ea1469786fcaaad911601bdf07747ef57de227ebd9fad2efadddc842"
+FILE 9
+"d215485224acdb44a72fd20bdc22d13d59d31df2ce152086e91baf32ac0404ef"
