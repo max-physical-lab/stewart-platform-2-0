@@ -147,8 +147,8 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_CLEAR_QUIET 0.32
 #define FW_READ_MAX 0.030 /* s: the oldest a position read of a drive that is ON may get before the timer's own slot asks (fw_slots.c) */
 #define FW_STALL_READ 0.045 /* s: a position-read gap this long while ON is counted per leg and its worst split into the scheduler's wait and the bus's round trip (LOG!, controller-g474.md §5) */
-#ifndef FW_FLAG_EVERY /* reads on a beat: 0 = the flags (0x3E, 0x3A) take every 3rd/6th of a drive's read slots (the position then arrives 12 / 24 ms in turn, measured 2026-11-25); n > 0 = every slot is a position read and one flag read (0x3E and 0x3A in turn) goes in a spare gap after every n position reads */
-#define FW_FLAG_EVERY 5 /* stamp day 2026-11-27: the beat is the default. 0 = the old 12/24 ms rotation, for an A/B arm */
+#ifndef FW_FLAG_EVERY /* reads on a beat: every slot is a position read and one flag read (0x3E and 0x3A in turn) goes in a spare gap after every n position reads */
+#define FW_FLAG_EVERY 5 /* stamp day 2026-11-27: the beat is the only rotation shipped */
 #endif
 #ifndef FW_STAGGER_BEAT
 #define FW_STAGGER_BEAT 0.9 /* ticks: two drives of a bus read this far apart at least, with the reads on a beat (FW_FLAG_EVERY; FW_STAGGER, 2.5, is for reads that wait their turn in gap counts): not in one tick, in adjacent ones (12-01: was 1.2; with reads only in the gap after an F5, 1.2 left one read slot a pattern while a bus's F5s share a tick, and its flags at half their rate) */

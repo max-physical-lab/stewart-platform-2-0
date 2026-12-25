@@ -27,9 +27,10 @@ static void acquire(fw_t *f, int i, bool has_gap, double gap) {
             l->acq_hold = false;
             if (due) {
                 l->acq_t = f->now;
-                l->read_at = gap;
+                int64_t asks = l->asks;
                 l->read_slot = INFINITY;
                 fw_read(f, 1u << j, -1);
+                if (l->asks > asks) l->read_at = gap; /* (read_at is when a read went out: a refused one must not stagger its partners, #1984) */
             }
         }
     }
@@ -43,24 +44,10 @@ void fw_unhold(fw_t *f, int i) { /* i's gap will not be quiet: its partner's tim
 
 static bool partner_read(const fw_t *f, int i, double tau) {
     const fw_bus *b = &f->bus[fw_bus_of(f, i)];
-    double st = FW_FLAG_EVERY > 0 ? FW_STAGGER_BEAT : FW_STAGGER;
+    double st = FW_STAGGER_BEAT;
     for (int k = 0; k < b->nlegs; k++) {
         int j = b->legs[k];
         if (j != i && fabs(tau - f->leg[j].read_at) < st * f->leg[i].tick.period) return true;
-    }
-    return false;
-}
-
-static bool yields(const fw_t *f, int i, double tau) {
-    const fw_bus *b = &f->bus[fw_bus_of(f, i)];
-    for (int k = 0; k < b->nlegs; k++) {
-        int j = b->legs[k];
-        const fw_leg *l = &f->leg[j];
-        if (j != i && isfinite(l->slot_t) && l->drive == DV_ON && isnan(l->asked) && l->gaps + 1 >= f->read_gaps &&
-            l->gaps + 1 > f->leg[i].gaps) {
-            double gap = l->slot_t + (double)(f->f5n > l->slot_k ? f->f5n - l->slot_k : 0) * l->tick.period;
-            if (fabs(gap - tau) < FW_STAGGER * f->leg[i].tick.period) return true;
-        }
     }
     return false;
 }
@@ -101,10 +88,12 @@ int fw_start_k(const fw_t *f, int i) {
 static bool gap_read(fw_t *f, int i, double tau, int reg) {
     fw_leg *l = &f->leg[i];
     int64_t asks = l->asks;
-    l->read_at = tau;
     l->read_slot = INFINITY;
     fw_read(f, 1u << i, reg);
-    if (l->asks > asks) fw_expect_reply(f, i, tau);
+    if (l->asks > asks) { /* (read_at only for a read that went out, #1984) */
+        l->read_at = tau;
+        fw_expect_reply(f, i, tau);
+    }
     return l->asks > asks;
 }
 
@@ -142,7 +131,7 @@ static bool partner_due(const fw_t *f, int i, double tau) {
     return false;
 }
 
-/* FW_FLAG_EVERY > 0: the position is read on a fixed beat of the reads' period 1/read_hz in the G474's time (the drives of a bus a third of it
+/* the position is read on a fixed beat of the reads' period 1/read_hz in the G474's time (the drives of a bus a third of it
  * apart), at the gap a read may take (reply_clear) nearest the beat, not every n gaps (which alternated 10 and 11 ticks, and a read pushed aside by a partner's
  * made the next one a slot later too: 89 Hz of the 100 asked, measured 2026-11-25); the flags take a gap of their own at least two ticks from a position
  * read, yielding to a partner's due position read (12-01, emulated bus: position reads 100 Hz, the oldest 12.3 ms; each flag ~8 Hz) */
@@ -185,16 +174,7 @@ static void slot(fw_t *f, int i, bool skip) {
         else if (k == f->f5n - 1) acquire(f, i, true, nxt - P);
     } else {
         l->gaps++;
-        if (FW_FLAG_EVERY > 0) {
-            uniform_read(f, i, tau, k);
-        } else if (l->gaps >= f->read_gaps && !partner_read(f, i, tau) && !yields(f, i, tau)) {
-            l->gaps = 0;
-            l->read_at = tau;
-            int64_t asks = l->asks;
-            l->read_slot = INFINITY;
-            fw_read(f, 1u << i, -1);
-            if (l->asks > asks) fw_expect_reply(f, i, tau); /* asked (none while one is out, C2) */
-        }
+        uniform_read(f, i, tau, k);
         if (k == hold_k) acquire(f, i, false, 0.0);
     }
     /* the tick after this one: index + 1 (tau is a tick of the fit, half a period short of the next, whose refits move by far less than that); the
