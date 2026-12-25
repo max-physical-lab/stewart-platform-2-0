@@ -30,7 +30,6 @@ heldrev-fn cmd cloud/heldhand heldrev-fn sh review-scripts/heldrev/sticky.sh $OU
 shp-t4 cmd cloud/sharp-dev-shp-t4 shp-t4 uv run python -m pytest -q -rA --maxfail=30 --timeout 40 -n 4 -p no:cacheprovider tests/test_stop_rule.py
 shp-m0 cmd cloud/sharp-mut shp-m0 uv run python mut/run.py N1 N2 N3 S01 S02 S03 S04 S05 S07 S08 S09 S10 S11 S12 S13 S14
 abench-end cmd agentbench-1225 abench-end i=0; for s in 0 1 2 3 4 5 6 7 8 9 10 11; do echo "$s $((8900+s))"; done | xargs -P2 -L1 uv run python -m run1225.ballend
-h5c-6 cmd cloud/h5-compare h5c-6 OUT=$OUT sh h5/run.sh "q3off 0" "q3off 1"
 h3r8 cmd cloud/h3-reorder h3r-full6 sh h3r/run.sh full6
 tune-try2 cmd cloud/tune-law tune-try2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tune/run.py tune 4 lies,hand,hard,goal,push,path,turn,fast $OUT -j 4 base base~1 base~2 base~3 cut:lag26 cut:tie_speeds cut:creep cut:hand cut:gain cut:unsure cut:off_twice cut:stops > $OUT/log 2>&1; uv run python tune/report.py $OUT --all > $OUT/table.txt 2>&1
 plab5 cmd cloud/plan-lab plab5 export SP2_NO_JOBDESK='cloud session: no jobdesk' OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1; timeout 285 uv run --with cvxpy --with clarabel python lab/race.py 'main;fast:share=0.7,force=0.7;fast:share=0.85,force=0.7;fast:share=0.85,force=0.55;fast:share=1.0,force=0.55;fast:share=0.85,force=0.7,every=0.05,mix=0.3' G4,G5,G6 4-13 tennis,rand -j 4 -o $OUT/r.jsonl | tee $OUT/t.txt
