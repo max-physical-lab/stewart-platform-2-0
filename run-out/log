@@ -1,0 +1,44 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+_ test_a_refused_level_fit_ends_the_job_and_stores_nothing[fit_out1-level-a still's tilt] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5da61f31d0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-58/test_a_refused_level_fit_ends_1')
+fit_out = {'slipped': False, 'why': ["a still's tilt, IMU against encoders: 1.40° (> 1°)"]}
+code = 'level', why = "a still's tilt"
+
+    @pytest.mark.parametrize(
+        ("fit_out", "code", "why"),
+        [
+            (
+                {
+                    "slipped": True,
+                    "why": ["a move's turn, gyro against encoders, 2.40° (> 1°): motor 3 slipped (+5.0° of crank)"],
+                },
+                "slipped",
+                "motor 3 slipped",
+            ),
+            (
+                {"slipped": False, "why": ["a still's tilt, IMU against encoders: 1.40° (> 1°)"]},
+                "level",
+                "a still's tilt",
+            ),
+        ],
+    )
+    def test_a_refused_level_fit_ends_the_job_and_stores_nothing(monkeypatch, tmp_path, fit_out, code, why):
+        w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=fit_out)
+        got = w.run()
+>       assert got["code"] == code and why in got["why"], got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798230461.8705602, 'why': "'level_deg'"}
+E       assert ('failed' == 'level'
+E         
+E         - level
+E         + failed)
+
+tests/test_recalibrate.py:327: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: 'level_deg'
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_a_refused_level_fit_ends_the_job_and_stores_nothing[fit_out1-level-a still's tilt]
+1 failed, 1 passed, 67 deselected in 1.73s
