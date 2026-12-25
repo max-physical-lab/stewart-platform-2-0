@@ -33,10 +33,7 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     m = s.host.mode
     played = m.outcome() if isinstance(m, ScriptRun) and m.over(s.host.t) else None  # (a script that ran its length)
     tr, mt, mark = live.trials.trial, live.trials.meter, live.trials.mark
-    sig, kind = (
-        live.trials.sig,
-        (sp.kind if tr is not None else ""),
-    )  # (read here: a quick new trial may replace them later)
+    kind = sp.kind if tr is not None else ""
     live.trials.trial = live.trials.meter = None
     cam, live.trials.camera = live.trials.camera, None
     if cam is not None:
@@ -57,7 +54,7 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     if moved is not None:
         live.idle.moved = moved
     _job_ended(live, s, m, moved, stopped)
-    return played, tr, mt, mark, sig, kind, trial_done, rec, m if isinstance(m, Balance) else None, moved
+    return played, tr, mt, mark, kind, trial_done, rec, m if isinstance(m, Balance) else None, moved
 
 
 def _moved(s, m, stopped: bool) -> dict | None:
@@ -166,7 +163,7 @@ def after(live, end, why: str | None, session=None) -> None:
 
 def _finish(live, s, end, why: str | None) -> None:
     """What `locked` took off (`end`): the trial's finish (its own thread), the recording's save, made also when the finish fails."""
-    played, tr, mt, mark, sig, kind, trial_done, rec, bal, moved = end
+    played, tr, mt, mark, kind, trial_done, rec, bal, moved = end
     realmove.pin_unfinished(live.idle, moved)
     ended = played or why or "stopped"  # (a script's own end, when it had one)
     try:
@@ -177,12 +174,12 @@ def _finish(live, s, end, why: str | None) -> None:
             test = None if mt is None else mt.tested(ended)
             if rec is not None and mt is not None:
                 _keep_ball(rec, mt, bal, test)  # (before save_soon below)
-            # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured) runs on its own thread, so a Stop that
-            # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
+            # The finish (the verdict, the ball's size on the disk with a full sync) runs on its own thread, so a Stop that
+            # called hold (on the StopQueue thread) is not delayed by it. Its message follows.
             seen_mm = None if bal is None else bal.size.other
             live.trials.finishes.run(
                 live.end.guarded(
-                    lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, seen_mm, test),
+                    lambda: realmodes.finish_trial(live, tr, mt, ended, kind, overrun, seen_mm, test),
                     "trial-finish",
                 )
             )

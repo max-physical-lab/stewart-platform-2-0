@@ -88,7 +88,6 @@ DELIBERATE = {
             ("cal", "diff"),
             ("cal", "job"),
             ("cal", "wiring"),
-            ("ladder", "status"),
             ("esp", "lines"),  # the ESP's lines a G474 already passed up: a read (host/machine/espaux.py)
             (
                 "sense",
@@ -107,7 +106,7 @@ DELIBERATE = {
             *HOLD,
         },
         set(),
-    ),  # the cal reads: free; ladder.status; ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
+    ),  # the cal reads: free; ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
     ("drives", "real"): (
         {"calrun", "target", "park", "camd"},
         {"record"},
@@ -126,7 +125,6 @@ DELIBERATE = {
             "fan",
             "light",
             "cal",
-            "ladder",
             "rec",
             "runs",
             "routines",
@@ -159,7 +157,6 @@ def test_derived_policy_equals_previous_except_listed():
             *HOLD,
             ("claim", None),
             READY,
-            ("ladder", "status"),
             ("calrun", "job.stop"),
             ("cal", "status"),
             ("cal", "history"),
@@ -178,7 +175,7 @@ def test_derived_policy_equals_previous_except_listed():
             ("job", None),
         }
         and OLD_TAKEN <= verbs.taken("emu")
-    )  # claim: no simulated time; the ladder read; job.stop: a stop takes a paused simulation; the cal reads: files and a snapshot, no sim time (review 12-02; rec.stop: ending a recording needs no sim time)
+    )  # claim: no simulated time; job.stop: a stop takes a paused simulation; the cal reads: files and a snapshot, no sim time (review 12-02; rec.stop: ending a recording needs no sim time)
     assert (
         verbs.message_types()
         == OLD_KINDS - {"record", "rally", "return"}
@@ -187,7 +184,6 @@ def test_derived_policy_equals_previous_except_listed():
             "calrun",
             "fw",
             "cal",
-            "ladder",
             "rec",
             "runs",
             "routines",
@@ -327,7 +323,7 @@ def test_the_balance_message_the_row_fills_plans_on_the_real_machine():
     from host.served import realmodes
     from host.session import modegate
 
-    ready = modegate.Snapshot(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1", sig="abc")
+    ready = modegate.Snapshot(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1")
     msg = json.loads(
         (ROOT / "tests" / "fixtures" / "balance_press.json").read_text()
     )  # the page's message (control_balance_press.test.mjs pins it)

@@ -32,7 +32,6 @@ def _setup(monkeypatch, which):
             "plan",
             lambda snap, msg: Plan(Request("balance", 1.0, 0.25, None, "home"), "S1", 0.25),
         )
-        monkeypatch.setattr(realmodes, "finish", lambda *a, **k: None)  # (no evidence file in a test)
         live.spec = SimpleNamespace(kind="emu")
         msg = BALANCE
     elif which == "stream":

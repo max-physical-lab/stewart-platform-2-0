@@ -8,8 +8,6 @@ refuse with its ValueError; that wiring waits for p1-7 on main (the hot files)."
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from pathlib import Path
-
 
 from core import paths
 
@@ -23,9 +21,9 @@ from host.session import leasing
 from host.session import modegate
 from host.session.basicmodes import cut
 from host.session.policy import CERTIFY_S
-from ..safety.ladder import TOP, Evidence, Ladder, scale_ok, status
+from ..safety.ladder import TOP, scale_ok
 from host.contract.modereg import MODES, TRIAL_MODES
-from ..safety.trialmeter import TRIAL_MAX_S, Meter, Trial, judge
+from ..safety.trialmeter import TRIAL_MAX_S, Meter, Trial, verdict
 from host.session import automodes, modectx
 from host.session import ballplay
 from host.session.modes import Balance
@@ -140,23 +138,10 @@ def plan(snap: modegate.Snapshot, msg: dict) -> Plan:
     return Plan(req, stage, scale)
 
 
-def finish(tr, meter, ended: str, sig: str, machine: str, store, overrun: float) -> Evidence | None:
-    """A finished trial's evidence (host/safety/trialmeter.py judge), kept in the ladder only when it ended done (a stopped or lost trial is no
-    evidence). Returns the Evidence (kept or not) or None when there is nothing to judge."""
-
-    if tr is None or meter is None:
-        return None
-    ev = judge(tr, meter.summary(ended, overrun), machine=machine, sig=sig, run=tr.record)
-    if ended == "done" and store is not None:
-        Ladder(store, machine).add(ev)
-    return ev
-
-
 def start(live, page, msg: dict) -> None:
     """{type: mode, mode: balance, secs, scale?, record?}, or a ball test ({…, test, seed}): the real machine's trial. Refused (ValueError, nothing
     changed) unless the readiness gate and the request's limits pass; then the session's Balance at the rung's tilt cap, the trial's clock and meter,
-    and the recording, if asked for. A trial whose time is up puts the ball down, goes level and then holds (realhold.watch); its evidence is kept when
-    it ended done (a test's is its own verdict, not the ladder's)."""
+    and the recording, if asked for. A trial whose time is up puts the ball down, goes level and then holds (realhold.watch)."""
     snap = modegate.snapshot(live)
     p = plan(snap, msg)
     if p.request.mode not in TRIAL_MODES:
@@ -258,7 +243,7 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
         s.host.mode = mode
         try:
             realsessionrec.yield_auto(live, rec, given)
-            live.start_trial(page, p, rec, snap.sig, watch.work)
+            live.start_trial(page, p, rec, watch.work)
             live.trials.camera = (
                 hold  # (under the lock the trial was registered in: a hold that ends it takes the camera's with it)
             )
@@ -298,23 +283,7 @@ def _see_light(mode: str, newest) -> None:
         )
 
 
-def store_path(kind: str) -> Path:
-    """The ladder's file for this machine: the real machine's, or the emulator's (which never opens a real stage, host/safety/ladder.py)."""
-    return paths.state_dir() / ("ladder.json" if kind == "real" else "ladder.emu.json")
-
-
-def ladder_status(live) -> dict:
-    """ladder.status: the evidence this machine has, under the calibration's signature now."""
-
-    snap = modegate.snapshot(live)
-    return (
-        status(snap.ladder, snap.sig)
-        if snap.ladder is not None
-        else {"sig": snap.sig, "machine": snap.kind, "stages": {}}
-    )
-
-
-FINISH_JOIN_S = 1.0  # s: the shutdown waits this long, all together, for trial finishes still running (a finish: ~260 ms measured, the Ladder's fsync)
+FINISH_JOIN_S = 1.0  # s: the shutdown waits this long, all together, for trial finishes still running (a finish: the ball's size on the disk, a full sync)
 
 
 def finish_trial(
@@ -322,15 +291,14 @@ def finish_trial(
     tr,
     mt,
     ended: str,
-    sig: str,
     kind: str,
     overrun: float,
     seen_mm: float | None = None,
     test: dict | None = None,
 ) -> None:
-    """(reallive.hold's finish thread) A finished trial's evidence (realmodes.finish: the judge and the ladder's write) and its message: on the
-    trial-finish thread (hold), never under the runner's lock. `seen_mm`: the other ball the trial saw, for the next one. `test`: what the meter kept of
-    a ball test (host/safety/trialmeter.py `tested`); its verdict is the trial's, and the ladder of the tilt gets no evidence from it."""
+    """(reallive.hold's finish thread) A finished trial's verdict (host/safety/trialmeter.py) and its message: on the trial-finish thread (hold), never
+    under the runner's lock. `seen_mm`: the other ball the trial saw, for the next one. `test`: what the meter kept of a ball test (`tested`); its
+    verdict is then the trial's."""
     if seen_mm is not None:
         try:
             seenball.keep(kind, seen_mm)
@@ -339,20 +307,16 @@ def finish_trial(
     if test is not None:
         _test_told(live, tr, ended, test)
         return
-    try:
-        ev = finish(
-            tr, mt, ended, sig, kind, None if tr.ctl else store_path(kind), overrun
-        )  # (another law than the deploy's: not kept)
-    except Exception as e:  # noqa: BLE001 an evidence that is not saved (a full disk) is said to the page, never lost in silence (round 7)
-        ev = None
-        live._out(
-            {
-                "type": "error",
-                "message": f"trial {tr.record or tr.mode}: its evidence was not saved ({type(e).__name__}: {e})",
-            }
-        )
     score = None if mt is None else mt.ball()["score"]
-    live._out({**_told(tr, ended, bool(ev and ev.ok), [] if ev is None else ev.checks), "score": score})
+    try:
+        ok, checks = (False, []) if mt is None else verdict(tr.stage, mt.summary(ended, overrun))
+    except Exception as e:  # noqa: BLE001 a trial that cannot be judged is said to the page and the hub goes on (round 7)
+        ok, checks = False, []
+        live._out(
+            {"type": "error", "message": f"trial {tr.record or tr.mode}: it was not judged ({type(e).__name__}: {e})"}
+        )
+    told = [{"name": c.name, "value": c.value, "limit": c.limit, "ok": c.ok} for c in checks]
+    live._out({**_told(tr, ended, ok, told), "score": score})
 
 
 def _told(tr, ended: str, ok: bool, checks: list) -> dict:
@@ -410,7 +374,7 @@ def _player(live, mode: Balance, tr: Trial, meter: Meter, rig: dict) -> ballplay
     return ballplay.Play(test, mode.policy, start, lambda x, y: log.add("target", x=x, y=y), pushed)
 
 
-def install_trial(live, page, p, rec, sig: str, work: certify.Work) -> None:
+def install_trial(live, page, p, rec, work: certify.Work) -> None:
     """A real trial the page `page` started (`start` above, after the session's Balance is installed): its clock from now,
     its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick.
     `work`: the start's; over meanwhile (a Stop), none of it starts."""
@@ -431,5 +395,5 @@ def install_trial(live, page, p, rec, sig: str, work: certify.Work) -> None:
             rec.attach(h, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live), ball=s.ball)
         live.recs.recording = rec  # (at once: if anything below fails, the caller's hold takes it off the tap)
         live.trials.trial, live.trials.meter = tr, meter
-        live.trials.sig, live.trials.mark, live.started_by = sig, s.runner.mark(), page
+        live.trials.mark, live.started_by = s.runner.mark(), page
         live.started_hold = s.machine.motion_hold()  # (as at any install: realhold.broken, SC3 #1199)

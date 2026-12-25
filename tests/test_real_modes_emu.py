@@ -1,6 +1,6 @@
 """The real machine's trial through the hub (the emu half): `{type: mode, mode: balance, secs, scale}` on the emulator served as
-the hub serves it. Refused without secs and above the ladder's allowance; a 10 s S1 trial ends done and its evidence is in the emulator's
-ladder (ladder.emu JSON, never the real one). The emulator loads the simulator (lane n = 2) and needs the fresh assets: waits for the stamp."""
+the hub serves it. Refused without secs and above the ladder's allowance; a 10 s S1 trial ends done. The emulator loads the simulator
+(lane n = 2) and needs the fresh assets: waits for the stamp."""
 
 import dataclasses
 import json
@@ -12,7 +12,6 @@ import pytest
 
 from control.estimator import BallKF
 from host.served import realmodes
-from host.safety.ladder import Ladder
 from host.session import automodes, modegate
 from host.session.host import Hold
 from host.session.modes import Balance
@@ -71,7 +70,7 @@ def test_scale_above_the_allowance_is_refused_with_the_allowance(tmp_path, monke
     run(go(), 300)
 
 
-def test_a_10_s_s1_trial_ends_done_and_its_evidence_is_in_the_emulators_ladder(tmp_path, monkeypatch):
+def test_a_10_s_s1_trial_ends_done_and_its_run_is_written(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
 
     async def go():
@@ -84,21 +83,17 @@ def test_a_10_s_s1_trial_ends_done_and_its_evidence_is_in_the_emulators_ladder(t
             assert (await next_msg(a, "recorded", timeout=180))[
                 "name"
             ] == "t1"  # the trial's run is written (12-12: REAL's was not, KeyError 'machine')
-            entry = json.loads(realmodes.store_path("emu").read_text())["entries"][-1]
-            checks = {c["name"]: c for c in entry["checks"]}
+            checks = {c["name"]: c for c in t["checks"]}
             # the loop's overrun is the box's the test runs on, not the emulated machine's (12-01: CI ran it beside the whole suite and
             # the hub's loop ran late; alone 0.25 % against 0.5 %): every other check is the trial's own and must pass
             assert all(c["ok"] for n, c in checks.items() if n != "overrun"), checks
-            assert t["ok"] is entry["ok"] is checks["overrun"]["ok"], (t, checks)
-            assert Ladder(realmodes.store_path("emu"), "emu").passed("S1", live.trials.sig) is entry["ok"]
-            assert not realmodes.store_path("real").exists()  # the emulator never writes the real machine's ladder
+            assert t["ok"] is checks["overrun"]["ok"], (t, checks)
             await a.close()
 
     run(go(), 400)
 
 
-def test_a_camera_hub_with_no_evidence_starts_balance(tmp_path, monkeypatch):
-    """#623: an S2 trial once asked for an S1 pass, which only a hub without a camera could run, and each re-zero voided it."""
+def test_a_camera_hub_starts_balance(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
 
     async def go():

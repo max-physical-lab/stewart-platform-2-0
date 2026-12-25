@@ -57,7 +57,7 @@ def test_every_real_row_has_a_handler_and_admission_names_the_rest():
 def test_needs_device_is_a_row_column_and_names_the_movers():
     dev = {v.name for v in verbs.rows() if v.needs_device}
     assert {"power.enable", "mode", "move", "script", "stopScript", "stream"} <= dev
-    assert not {"claim", "cal.status", "readiness.get", "ladder.status", "fw.log"} & dev
+    assert not {"claim", "cal.status", "readiness.get", "fw.log"} & dev
 
 
 def test_bounds_are_declared_once_and_checked_by_the_row():

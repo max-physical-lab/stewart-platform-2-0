@@ -1,7 +1,6 @@
-"""The real machine's ladder: what each stage's trial must show, the scale each run may take, and the evidence of judged
-trials on disk (`ladder JSON`, sp2.ladder/1). The evidence is a record, not a gate: no stage waits for another's pass (#623); which
-stages a deploy runs is --stage-max (host/session/modegate.py). Emulator evidence lives in its own file. The thresholds are the
-bring-up proposal, not yet confirmed: this file is the one place the program reads them from.
+"""The real machine's ladder: what each stage's trial must show and the scale each run may take. No stage waits for another's pass (#623);
+which stages a deploy runs is --stage-max (host/session/modegate.py). The thresholds are the bring-up proposal, not yet confirmed: this
+file is the one place the program reads them from.
 
 A graded stage runs at any scale of the certified tilt cap (a run that names none: 1) and passes at 1; the others run at
 FIRST_SCALE. No rungs between: a tilt too small to move the ball can pass nothing (REAL 2026-12-12: 3° held it for 28 s), and the
@@ -10,16 +9,10 @@ plate's motion is bounded by the crank's limits at any cap (control/feasible.py)
 
 from __future__ import annotations
 
-import fcntl
-import hashlib
-import json
-import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, TypedDict
 
-from core import durable, fileid
 from host.base.refused import is_number
 from host.cal.calfile import Check
 from host.contract.modereg import MODES
@@ -30,7 +23,6 @@ S2_BALL_MM = (
     20.0  # mm: S2's ball stays this near where it should rest (chosen: under one ball radius; not yet confirmed)
 )
 S2_HOLD_S = 3.0  # s it stays there on end (REAL 2026-12-12: runs pushed by hand held 4.5 and 6.0 s between pushes, a stuck ball 0 s)
-SCHEMA = "sp2.ladder/1"
 
 
 def scale_ok(scale: object, allowed: float, what: str, why: str = "") -> float:
@@ -54,15 +46,6 @@ class Summary(TypedDict):
     seen_frac: float
     lost_resets: int
     held_s: float
-
-
-class CheckEntry(TypedDict):
-    """One check as the evidence keeps it (Check's fields)."""
-
-    name: str
-    value: float | str | bool | None
-    limit: str
-    ok: bool
 
 
 def _c(name: str, value: float | str | bool | None, limit: str, ok: object) -> Check:
@@ -168,146 +151,6 @@ def stage_of(mode: str, camera: bool) -> str | None:
     return "S2" if stage == "S1" and camera else stage
 
 
-def signature(*parts: object) -> str:
-    """The sha256 (16 hex) of the canonical JSON of what the evidence depends on (calibration, applied, rig)."""
-    blob = json.dumps(parts, sort_keys=True, separators=(",", ":"), default=str)
-    return hashlib.sha256(blob.encode()).hexdigest()[:16]
-
-
-@dataclass(frozen=True)
-class Evidence:
-    stage: str
-    mode: str
-    machine: str
-    scale: float
-    secs: float
-    ended: str
-    ok: bool
-    checks: list[CheckEntry]
-    sig: str
-    at: str
-    run: str | None = None
-    rig_sha: str | None = None
-    git: str | None = None
-
-    def to_dict(self) -> Entry:
-        return {
-            "stage": self.stage,
-            "mode": self.mode,
-            "machine": self.machine,
-            "scale": self.scale,
-            "secs": self.secs,
-            "ended": self.ended,
-            "ok": self.ok,
-            "checks": self.checks,
-            "sig": self.sig,
-            "at": self.at,
-            "run": self.run,
-            "rig_sha": self.rig_sha,
-            "git": self.git,
-        }
-
-
-class Entry(TypedDict):
-    """One line of the evidence file: an Evidence as its dict (Evidence.to_dict)."""
-
-    stage: str
-    mode: str
-    machine: str
-    scale: float
-    secs: float
-    ended: str
-    ok: bool
-    checks: list[CheckEntry]
-    sig: str
-    at: str
-    run: str | None
-    rig_sha: str | None
-    git: str | None
-
-
-def status(lad: Ladder, sig: str) -> dict[str, object]:
-    """What `ladder.status` answers: each stage's done scale, its allowance, whether it has passed, and the signature."""
-    return {
-        "sig": sig,
-        "machine": lad.machine,
-        "stages": {
-            n: {
-                "graded": st.graded,
-                "done": lad.done(n, sig),
-                "allowed": lad.allowed(n, sig),
-                "passed": lad.passed(n, sig),
-            }
-            for n, st in STAGES.items()
-        },
-    }
-
-
-_loaded: dict[
-    Path, tuple[tuple[int, int, int], list[Entry]]
-] = {}  # store -> (its file's identity, its entries), the parse _load reuses
-_loaded_lock = threading.Lock()
-
-
-class Ladder:
-    """The evidence in `store` (None: nothing is kept; every trial is then passed by nothing), for `machine`'s runs only."""
-
-    def __init__(self, store: Path | None, machine: str):
-        self.store, self.machine = store, machine
-
-    def _load(self) -> list[Entry]:
-        """The store's entries (a copy: the caller may change it). Parsed once per file identity (core/fileid.py): the readiness reads it
-        every frame, and a file rewritten by add() or by anything else is read again."""
-        if self.store is None:
-            return []
-        key = fileid.identity(self.store)
-        if key is None:
-            return []
-        with _loaded_lock:
-            hit = _loaded.get(self.store)
-        if hit is not None and hit[0] == key:
-            return list(hit[1])
-        try:
-            doc = json.loads(self.store.read_text())
-        except ValueError as e:  # (the reason a readiness refusal shows names the file)
-            raise ValueError(f"{self.store}: cannot be read ({e})") from e
-        if doc.get("schema") != SCHEMA:
-            raise ValueError(f"{self.store}: schema {doc.get('schema')!r}, this host reads {SCHEMA!r}")
-        with _loaded_lock:
-            _loaded[self.store] = (key, doc["entries"])
-        return list(doc["entries"])
-
-    def add(self, ev: Evidence) -> None:
-        if self.store is None:
-            raise ValueError("no ladder store: the evidence has nowhere to go")
-        self.store.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.store.with_name(self.store.name + ".lock"), "w") as lk:
-            fcntl.flock(
-                lk, fcntl.LOCK_EX
-            )  # (the server and a script may both add: one at a time, each rewriting the whole file)
-            entries = self._load()
-            entries.append(ev.to_dict())
-            durable.replace_file(
-                self.store, json.dumps({"schema": SCHEMA, "entries": entries}, indent=1, sort_keys=True).encode()
-            )
-
-    def _ok(self, stage: str, sig: str) -> list[Entry]:
-        return [
-            e
-            for e in self._load()
-            if e["stage"] == stage and e["sig"] == sig and e["machine"] == self.machine and e["ok"]
-        ]
-
-    def done(self, stage: str, sig: str) -> float:
-        """The largest scale of a passed trial of `stage` under this signature (0.0: none)."""
-        return max((float(e["scale"]) for e in self._ok(stage, sig)), default=0.0)
-
-    def allowed(self, stage: str, sig: str) -> float:
-        """The largest scale a run of `stage` may take: TOP for a graded stage, FIRST_SCALE for the others."""
-        return TOP if STAGES[stage].graded else FIRST_SCALE
-
-    def passed(self, stage: str, sig: str) -> bool:
-        """A graded stage: passed at the top scale. Any other: one passed trial."""
-        if STAGES[stage].graded:
-            return self.done(stage, sig) >= TOP
-        return bool(self._ok(stage, sig))
+def allowed(stage: str) -> float:
+    """The largest scale a run of `stage` may take: TOP for a graded stage, FIRST_SCALE for the others."""
+    return TOP if STAGES[stage].graded else FIRST_SCALE
