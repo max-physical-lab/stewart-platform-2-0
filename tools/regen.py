@@ -8,7 +8,7 @@ A generator is a module with `generated() -> {repo-relative path: text}` that re
 the whole list. A new derived file adds its generator here and nowhere else: the stale test, the lint step, the merge queue's `land.regen` and the
 merge driver for these files (.gitattributes) all read this one table. Not in it, on purpose: tests/goldens (per-platform, recorded with
 `--force-regen`, reviewed), the built products under web/assets (`npm run assets`: minutes), docs/mechanics.md's table (`mech/doctable.py --write`,
-numbers within a tolerance, needs the built servo fit).
+numbers within a tolerance, needs the built rig).
 """
 
 from __future__ import annotations

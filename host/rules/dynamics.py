@@ -98,10 +98,8 @@ class Dynamics:
         """rpm_max: the host's motor-speed cap (RPM; default hw/servo.py rpm_cap
         at the machine's supply), what its plans keep every motor under (host/rules/plan.py)."""
         spec = mujoco.MjSpec.from_file(str(xml))
-        servo, fixed = load(
-            Path(xml).parent / "servo.json"
-        )  # the fitted drive beside its model (a judged copy's own, #215), at the machine's supply (host/rules/plan.py)
-        self.servo = with_vdc(servo, fixed, MACHINE_VDC)
+        servo, fixed = load()
+        self.servo = with_vdc(servo, fixed, MACHINE_VDC)  # at the machine's supply (host/rules/plan.py)
         self.rpm_max = rpm_cap(self.servo, fixed) if rpm_max is None else float(rpm_max)
         if not 0 < self.rpm_max <= F5_RPM_MAX:
             raise ValueError(f"rpm_max {self.rpm_max}: the F5 speed field is 0–{F5_RPM_MAX} RPM")
