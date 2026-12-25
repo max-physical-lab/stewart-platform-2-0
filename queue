@@ -805,3 +805,6 @@ er2071 cmd end-rest er2071 uv run python -m evals.balltests G5 --seeds 0-29 --tr
 er2071 cmd end-rest er2071 uv run python -m evals.balltests G5 --seeds 0-29 --truth rand -j 4
 er2071 cmd end-rest er2071 uv run python -m evals.balltests G6 --seeds 0-29 --truth tennis -j 4
 er2071 cmd end-rest er2071 uv run python -m evals.balltests G6 --seeds 0-29 --truth rand -j 4
+er2071lint4 cmd end-rest er2071lint4 npm run lint
+er2071end4 cmd end-rest er2071end4 sh tools/test-one.sh tests/test_balance_ending.py
+er2071bf cmd end-rest er2071bf sh tools/test-one.sh tests/test_ballfilter.py
