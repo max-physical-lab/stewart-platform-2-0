@@ -368,16 +368,14 @@ def _alive(w) -> bool:
 
 
 def test_a_lazy_worker_starts_no_child_until_its_first_call():
-    from host.base import worker as W
-
     w = Worker("test_host_worker:Echo", 10, idle=IDLE)
     try:
-        assert w.proc is None and w.ready is False and w.proc not in W.children()
+        assert w.proc is None and w.ready is False
         assert w.call("add", 1).result(60) == 11
-        assert _alive(w) and W.children()[w.proc.pid] == "test_host_worker:Echo"
+        assert _alive(w)
     finally:
         w.close()
-    assert not _alive(w) and w.proc.pid not in W.children()
+    assert not _alive(w)
 
 
 def test_an_eager_worker_starts_with_it_and_never_ends_for_being_idle():

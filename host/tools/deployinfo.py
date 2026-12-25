@@ -30,7 +30,6 @@ from host.rtclient import env as rtenv
 from host.cal import zerogate
 from host.rules import robotjson
 from host.session import holding, leasing
-from host.tools import footprint, hubs
 
 __all__ = [
     "DRIVING",
@@ -181,15 +180,11 @@ def handler(
     live: Callable[[], object],
     rig: str | None,
     app: web.Application,
-    siblings: tuple[int, ...] = (),
     warm: bool = False,
 ) -> Callable[[web.Request], Awaitable[web.Response]]:
     """The GET /api/deploy handler (host/server.py registers it, inside the access guard as every route): `live()` is the hub's session, or None.
-    It adds `footprint`: the hub's process tree's memory per pid and role (host/tools/footprint.py), the newest sample of the watch that runs
-    with `app` and judges every one, together with the `siblings` hubs' (their ports; each one's own tree from its /api/deploy), against the
-    limits, saying so in the log. A request never scans the process table itself: that was 93-97 % of its time and grew with the machine's load
-    (#807). The event loop is watched too (`loop_stall`), and a slow answer logged (`deploy_slow`). `warm`: the server's own run reads the fixed
-    facts as soon as it is up (`_Facts`); a test's app leaves them to its first request."""
+    While `app` runs its event loop is watched (`loop_stall`), and a slow answer is logged (`deploy_slow`). `warm`: the server's own run reads the
+    fixed facts as soon as it is up (`_Facts`); a test's app leaves them to its first request."""
     facts = _Facts(spec, rig)
     inner = hwc_deployinfo.handler(
         paths.ROOT,
@@ -204,8 +199,6 @@ def handler(
         claim_status=lambda: leasing.claim_info(live()),
     )
 
-    origins = {r["name"]: r["origin"] for r in hubs.table() if r["port"] in siblings}
-    watch = footprint.Watch(peers=footprint.peers_of(origins))
     beats: list[asyncio.Task] = []
 
     async def read_facts() -> None:
@@ -215,7 +208,6 @@ def handler(
             _LOG.warning("the facts of /api/deploy were not read at startup: %s: %s", type(e).__name__, e)
 
     async def start(_app: web.Application) -> None:
-        watch.start()
         if warm:
             beats.append(asyncio.get_running_loop().create_task(read_facts()))
         beats.append(asyncio.get_running_loop().create_task(LoopWatch(_loop_stalled).run()))
@@ -225,7 +217,6 @@ def handler(
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
-        await asyncio.get_running_loop().run_in_executor(None, watch.stop)
 
     app.on_startup.append(start)
     app.on_cleanup.append(stop)
@@ -239,19 +230,17 @@ def handler(
         out["hold"] = (
             holding.shown()
         )  # the bench's hold changes while the hub runs: read now, never from hwc's once-built facts (#1088)
-        out["footprint"] = watch.last or await asyncio.get_running_loop().run_in_executor(None, watch.latest)
         if loop := loop_info(live()):
             out["loop"] = loop
         if off := hold_off(live()):
             out["hold_off"] = off  # (jobdesk keeps the bench's holder from starting meanwhile, jobdesk#104)
-        if (t2 := time.perf_counter()) - t0 >= SLOW_S:
+        if (took := time.perf_counter() - t0) >= SLOW_S:
             jsonlog.event(
                 _LOG,
                 logging.WARNING,
                 "deploy_slow",
-                f"/api/deploy took {(t2 - t0) * 1e3:.0f} ms (facts and power {(t1 - t0) * 1e3:.0f}, footprint {(t2 - t1) * 1e3:.0f})",
+                f"/api/deploy took {took * 1e3:.0f} ms (facts and power {(t1 - t0) * 1e3:.0f})",
                 status_ms=round((t1 - t0) * 1e3, 1),
-                footprint_ms=round((t2 - t1) * 1e3, 1),
             )
         return web.json_response(out)
 
