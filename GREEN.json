@@ -1,0 +1,804 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-265f99",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798235020,
+ "parts": [
+  {
+   "all": "338a2454e957a6e3",
+   "file": "tests/test_cloudgreen.py",
+   "peak": 441,
+   "rc": 0,
+   "red": [],
+   "s": 66.3,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.44
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_cloudgreen.py::test_a_change_to_what_the_emulated_machine_runs_leaves_no_test_that_opens_one_green[firmware/g474/core/fw_reads.c]": [
+     2.84,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_change_to_what_the_emulated_machine_runs_leaves_no_test_that_opens_one_green[rtcore/crates/sp2-core/src/lib.rs]": [
+     2.76,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_commit_that_was_red_by_chance_can_be_asked_again": [
+     5.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_divided_file_is_green_only_when_all_its_tests_ran_on_the_commit": [
+     4.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_fetch_that_lost_to_another_one_is_tried_again_and_an_origin_that_stays_away_is_said_in_a_line": [
+     3.16,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_gone_branchs_verdicts_are_removed_and_its_seconds_kept": [
+     2.59,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_later_ships_verdict_replaces_the_kept_one_and_a_gone_branchs_is_dropped": [
+     0.8,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_red_run_voids_the_green_ones_before_it_on_any_commit": [
+     6.74,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_test_the_cloud_skips_does_not_run_here_again_once_ship_ran_it": [
+     3.59,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_verdict_of_an_older_version_is_not_counted_and_said": [
+     0.38,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_verdict_that_names_another_commit_is_refused": [
+     2.23,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_after_a_rebase_only_what_main_changed_runs_again": [
+     2.39,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_an_older_verdict_is_looked_up_only_when_it_can_leave_less": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_ask_pushes_rewritten_commits_but_not_over_someone_elses": [
+     1.59,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_ask_work_status_left": [
+     5.26,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_only_what_the_session_vouches_for_is_taken_off_the_gate": [
+     2.95,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_page_tests_are_judged_too_and_run_again_when_what_they_read_changes": [
+     5.72,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_the_push_gate_speaks_for_the_derived_files_of_the_tree_it_ran_on_only": [
+     2.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only": [
+     5.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_patch": [
+     1.99,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_the_push_gates_verdict_on_a_stacked_branch_holds_once_the_lower_one_has_landed_as_it_was": [
+     1.91,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_what_a_machine_skipped_is_left_by_name[a name of two words]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_what_a_machine_skipped_is_left_by_name[a name that is a pattern]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_what_a_machine_skipped_is_left_by_name[all passed]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_what_a_machine_skipped_is_left_by_name[all skipped]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_what_a_machine_skipped_is_left_by_name[some skipped]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_what_the_gate_ran_green_is_kept_for_the_next_ship_until_a_change_reaches_it": [
+     0.84,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "5895f2483c1362f2",
+   "file": "tests/test_tau_estimators.py",
+   "peak": 835,
+   "rc": 0,
+   "red": [],
+   "s": 29.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_tau_estimators.py::test_both_tau_estimators_recover_the_injected_offset_and_agree": [
+     23.82
+    ]
+   }
+  },
+  {
+   "all": "816f2fcaad6485b6",
+   "file": "tests/test_real_enable_emu.py",
+   "peak": 526,
+   "rc": 0,
+   "red": [],
+   "s": 19.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_enable_emu.py::test_enable_before_the_trim_ramp_has_finished_moves_no_crank": [
+     6.46
+    ],
+    "tests/test_real_enable_emu.py::test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read": [
+     10.97
+    ]
+   }
+  },
+  {
+   "all": "ed5947d2b4135273",
+   "file": "tests/test_machine_view.py",
+   "peak": 571,
+   "rc": 0,
+   "red": [],
+   "s": 6.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_machine_view.py::test_each_machine_provides_every_member_of_the_view": [
+     4.38
+    ],
+    "tests/test_machine_view.py::test_each_served_machine_provides_what_the_hub_reads_besides[link]": [
+     0.0
+    ],
+    "tests/test_machine_view.py::test_each_served_machine_provides_what_the_hub_reads_besides[motion_hold]": [
+     0.0
+    ],
+    "tests/test_machine_view.py::test_each_served_machine_provides_what_the_hub_reads_besides[msg]": [
+     0.0
+    ],
+    "tests/test_machine_view.py::test_each_served_machine_provides_what_the_hub_reads_besides[reader_failed]": [
+     0.0
+    ],
+    "tests/test_machine_view.py::test_each_served_machine_provides_what_the_hub_reads_besides[resume_motion]": [
+     0.0
+    ],
+    "tests/test_machine_view.py::test_each_served_machine_provides_what_the_hub_reads_besides[take_abandon]": [
+     0.04
+    ]
+   }
+  },
+  {
+   "all": "dfda5a6a6532489d",
+   "file": "tests/test_rtrun_host_died.py",
+   "part": true,
+   "peak": 602,
+   "rc": 0,
+   "red": [],
+   "s": 51.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtrun_host_died.py::test_a_dead_daemon_logs_host_died_and_a_stop_failed_row_for_the_stop_it_cannot_take": [
+     11.55
+    ],
+    "tests/test_rtrun_host_died.py::test_a_guard_trip_is_the_trip_s_fault_state_not_a_host_death": [
+     13.27
+    ],
+    "tests/test_rtrun_host_died.py::test_an_unexpected_error_in_the_sync_loop_logs_host_died_and_stops_the_drives": [
+     12.62
+    ],
+    "tests/test_rtrun_host_died.py::test_while_the_host_death_stop_is_under_way_failed_never_says_the_drives_were_told_stop": [
+     11.25
+    ]
+   }
+  },
+  {
+   "all": "deb38f0c710e6f4c",
+   "file": "tests/test_autorecord.py",
+   "peak": 297,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_autorecord.py::test_a_choice_that_cannot_be_saved_is_refused_and_changes_nothing": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_a_hold_with_its_ripple_never_moved": [
+     0.01
+    ],
+    "tests/test_autorecord.py::test_a_move_is_kept_from_before_its_first_motion_to_after_its_last": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_a_still_machine_is_never_recorded_however_long": [
+     0.33
+    ],
+    "tests/test_autorecord.py::test_a_stop_that_moved_nothing_is_kept[fault]": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_a_stop_that_moved_nothing_is_kept[stopped]": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_a_stretch_is_over_once_still_and_a_short_rest_does_not_cut_it": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_each_stretch_of_motion_is_one_recording": [
+     0.01
+    ],
+    "tests/test_autorecord.py::test_end_does_not_end_the_automatic_one_and_says_how_to": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_record_pressed_while_it_waits_leaves_no_automatic_file": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_record_takes_over_from_the_automatic_one_and_end_gives_it_back": [
+     0.01
+    ],
+    "tests/test_autorecord.py::test_slow_creep_is_motion": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_the_files_hold_the_stretch_and_its_start_and_end": [
+     0.01
+    ],
+    "tests/test_autorecord.py::test_the_switch_during_a_persons_recording_only_says_what_follows": [
+     0.01
+    ],
+    "tests/test_autorecord.py::test_the_switch_is_kept_over_a_restart_one_a_machine_kind": [
+     0.0
+    ],
+    "tests/test_autorecord.py::test_the_switch_off_ends_the_automatic_one_with_what_it_has": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 1248,
+   "rc": 0,
+   "red": [],
+   "s": 159.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_through_the_hub_a_silent_imu_ends_ok_with_the_level_unmeasured": [
+     145.53
+    ]
+   }
+  },
+  {
+   "all": "8328f67925d6fc10",
+   "file": "tests/test_tape.py",
+   "peak": 271,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.26
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_tape.py::test_a_line_queued_before_close_is_written_when_the_writer_times_out_on_an_empty_queue": [
+     0.11,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_a_run_file_stays_readable_after_a_crash_mid_run": [
+     0.21,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_a_tick_without_a_finite_time_refuses_the_file": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_a_write_error_is_recorded_passed_on_and_returned_by_join": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_header_has_the_provenance_keys_from_one_builder": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_run_writer_lines_read_back_as_they_were_given": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_run_writer_never_blocks_the_tick_and_counts_drops": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_tape_modules_import_no_simulator": [
+     0.16,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_unknown_header_and_end_keys_are_ignored": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_v0_files_read_as_tape0_and_an_unknown_schema_is_refused": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_tape.py::test_write_run_is_exclusive_and_atomic": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "3a7de8d09057f266",
+   "file": "tests/pointer.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "skipped": [],
+   "tests": {
+    "tests/pointer.test.mjs::1 a press has one owner: the highest priority of the tool gets it, the others never hear of it": [
+     0
+    ],
+    "tests/pointer.test.mjs::10 an owned press leaves the rest of the page to hear it: only the orbit is switched off": [
+     0
+    ],
+    "tests/pointer.test.mjs::11 a press nobody owns is the orbit's: not stopped, controls on; a click is a tap, a drag is not": [
+     0
+    ],
+    "tests/pointer.test.mjs::12 an owned press that only clicked is a tap too when its session says so": [
+     0
+    ],
+    "tests/pointer.test.mjs::13 the orbit is off while a session lives and on after it, however it ends": [
+     0
+    ],
+    "tests/pointer.test.mjs::14 Escape cancels the live session once; what the pointer does after is nobody's": [
+     0
+    ],
+    "tests/pointer.test.mjs::15 only the owner's pointer moves it; a second finger is the owner's, and ends it when it says so": [
+     0
+    ],
+    "tests/pointer.test.mjs::16 the tool cannot change under a live press: not by the switch, not by a key": [
+     0
+    ],
+    "tests/pointer.test.mjs::17 M and D pick the tool; a held key is borrowed and goes back, a tapped one stays; typing in a field is not a key": [
+     0.38
+    ],
+    "tests/pointer.test.mjs::18 the default follows what can be done: Move where the plate can be dragged, else Disturb; a pick the user made holds through a mode change": [
+     0
+    ],
+    "tests/pointer.test.mjs::19 hover is the tool's: the cursor comes from its owners only, and leaves when the tool or the pointer goes": [
+     0.06
+    ],
+    "tests/pointer.test.mjs::2 a higher owner that declines passes the press down; the tool decides which owners are asked at all": [
+     0
+    ],
+    "tests/pointer.test.mjs::20 remove(name) takes the named owner out: its press goes to the owner left, or to the orbit when none is left": [
+     0
+    ],
+    "tests/pointer.test.mjs::3 a throwing Escape handler does not stop a later one: the walk goes on past a broken dismissal": [
+     0
+    ],
+    "tests/pointer.test.mjs::4 the window losing the keyboard or the pointer cancels the live press and frees the orbit and the tool": [
+     0
+    ],
+    "tests/pointer.test.mjs::5 a held key lost to a blur goes back; a tapped one stays": [
+     0.38
+    ],
+    "tests/pointer.test.mjs::6 the context menu is kept away while a press is live, not otherwise": [
+     0
+    ],
+    "tests/pointer.test.mjs::7 a right or middle button mid-press neither ends it nor starts another": [
+     0
+    ],
+    "tests/pointer.test.mjs::8 a mode, power or link change mid-press moves nothing until the press ends": [
+     0
+    ],
+    "tests/pointer.test.mjs::9 M held, then D: the tool goes back to the one before M; shift or ctrl is not a tool key": [
+     0.38
+    ]
+   }
+  },
+  {
+   "all": "9959f6e20c2281a7",
+   "file": "tests/test_readiness_push_faults.py",
+   "peak": 318,
+   "rc": 0,
+   "red": [],
+   "s": 4.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_readiness_push_faults.py::test_a_bug_in_the_failure_path_is_counted_printed_and_told": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_a_hostile_exception_in_the_frame_loop_does_not_kill_the_session": [
+     0.34
+    ],
+    "tests/test_readiness_push_faults.py::test_a_hostile_exception_is_named_by_type": [
+     0.01
+    ],
+    "tests/test_readiness_push_faults.py::test_a_hostile_exception_never_escapes_the_push[out]": [
+     0.03
+    ],
+    "tests/test_readiness_push_faults.py::test_a_hostile_exception_never_escapes_the_push[report]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_a_persistent_failure_tells_the_pages_once_after_a_streak": [
+     0.01
+    ],
+    "tests/test_readiness_push_faults.py::test_a_text_that_cannot_be_formatted_is_still_printed_and_told[exc0-readiness: _FmtHostile: detail]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_a_text_that_cannot_be_formatted_is_still_printed_and_told[exc1-readiness: _StrNotStr: (no text)]": [
+     0.01
+    ],
+    "tests/test_readiness_push_faults.py::test_a_varying_message_prints_once_and_is_capped": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_any_stderr_failure_never_escapes_the_push[exc0]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_any_stderr_failure_never_escapes_the_push[exc1]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_any_stderr_failure_never_escapes_the_push[exc2]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_fail_succeed_fail_prints_once_per_shape_per_live": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_no_stderr_means_no_print_not_a_print_to_stdout": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_say_drops_any_stderr_failure[exc0]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_say_drops_any_stderr_failure[exc1]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_say_drops_any_stderr_failure[exc2]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_stderr_is_bounded_whatever_the_text_does[alternating]": [
+     0.01
+    ],
+    "tests/test_readiness_push_faults.py::test_stderr_is_bounded_whatever_the_text_does[letters]": [
+     0.02
+    ],
+    "tests/test_readiness_push_faults.py::test_the_frame_loop_survives_a_stderr_that_cannot_be_written": [
+     0.41
+    ],
+    "tests/test_readiness_push_faults.py::test_the_last_resort_fallback_cannot_raise_and_the_frames_go_on": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_the_notice_keeps_its_suffix_under_the_cap": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_the_streak_notice_is_retried_until_the_emit_takes_it": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "38ec343ab7c2ce13",
+   "file": "tests/test_real_stop_epoch.py",
+   "peak": 343,
+   "rc": 0,
+   "red": [],
+   "s": 3.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_stop_epoch.py::test_a_hold_that_arose_while_the_start_was_certified_or_built_refuses_the_install[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_hold_that_arose_while_the_start_was_certified_or_built_refuses_the_install[move]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified[move]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified[stream]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install[move]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install[stream]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[move]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[stream]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[move]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[stream]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[balance-left]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[balance-taken over]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[move-left]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[move-taken over]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[script-left]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[script-taken over]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[stream-left]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[stream-taken over]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_way_home_the_worker_never_answers_is_refused_with_its_wording": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_an_idle_park_certified_while_somebody_came_back_to_the_machine_installs_nothing[started]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_an_idle_park_certified_while_somebody_came_back_to_the_machine_installs_nothing[taken]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[move]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[stream]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_idles-superseded by mode idle]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_idles-superseded by mode idle]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[move-certified-_hold_ran_out-the hold on the bench ran out]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[move-certified-_idles-superseded by mode idle]": [
+     0.03
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_hold_ran_out-the hold on the bench ran out]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_idles-superseded by mode idle]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-certified-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-certified-_idles-superseded by mode idle]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-not begun-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-not begun-_idles-superseded by mode idle]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_idles-superseded by mode idle]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_idles-superseded by mode idle]": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "e955f8dba92b2df2",
+   "file": "tests/control_reason_slot.test.mjs",
+   "peak": 110,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_reason_slot.test.mjs::1 a window with four locked cards has one reason line in the DOM; the top-most lock says it": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::2 unlock the top: the next lock (in card order) says it; unlock all: the line is empty": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::3 a lane that repeats its own reason does not move the line; a lower lane never overrides a higher one": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::4 the Target window: Go (rank 1) and Run (rank 2) lock together; the one line says the Go words, and neither card keeps a line": [
+     0.01
+    ],
+    "tests/control_reason_slot.test.mjs::5 a lane holding only an absent reason adds no line; a real reason on a lower lane still shows": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::6 reasonSlot: the line shows the top-most lane that is on show AND locked (mode x lock table)": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::7 Auto lane: its words are cleared on select(), so a stale Auto reason does not come back with the mode": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::8 reasonSlot: two lanes on show and locked: the higher (lower rank) says the line, whatever the order they were made in": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ef9476f8b7b4a759",
+   "file": "tests/control_machinepill.test.mjs",
+   "peak": 122,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_machinepill.test.mjs::1 the pill says the kind and, off the sim, the link": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b45aec7618e36476",
+   "file": "tests/viewcube.test.mjs",
+   "peak": 124,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/viewcube.test.mjs::1 each face reads upright when the camera looks at it from its own view": [
+     0
+    ],
+    "tests/viewcube.test.mjs::2 the old presets: front, side (right), top with the front below it": [
+     0
+    ],
+    "tests/viewcube.test.mjs::3 straight up or down keeps the azimuth nearest the current view: the side faced stays in view": [
+     0
+    ],
+    "tests/viewcube.test.mjs::4 the keyboard steps through the 26 views a click gives": [
+     0
+    ],
+    "tests/viewcube.test.mjs::5 edges and corners: the diagonal views, the same from every face that shares them": [
+     0
+    ],
+    "tests/viewcube.test.mjs::6 the cube matrix is a pure rotation-reflection (CSS y down): no scale, no shift": [
+     0
+    ],
+    "tests/viewcube.test.mjs::7 the Home button is labelled Home view": [
+     0.35
+    ],
+    "tests/viewcube.test.mjs::8 dispose removes the camera listener and the mounted group": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "75d4e5242781deb4",
+   "file": "tests/test_vision_stream_guard.py",
+   "peak": 208,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.31
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_vision_stream_guard.py::test_live_on_restarts_a_stream_whose_thread_has_ended": [
+     0.21,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vision_stream_guard.py::test_start_replaces_a_dead_stream_thread": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vision_stream_guard.py::test_the_stream_thread_survives_a_failing_row_and_keeps_reading": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "f8852b597867b6ff",
+   "file": "tests/unveil.test.mjs",
+   "peak": 96,
+   "rc": 0,
+   "red": [],
+   "s": 1.9,
+   "skipped": [],
+   "tests": {
+    "tests/unveil.test.mjs::1 the canvas is hidden until place() has drawn a pose, and the call goes through": [
+     0
+    ],
+    "tests/unveil.test.mjs::2 the canvas is hidden until show() has drawn a pose, and the call goes through": [
+     0
+    ],
+    "tests/unveil.test.mjs::3 a pose that cannot be drawn leaves the canvas hidden": [
+     0
+    ]
+   }
+  },
+  {
+   "file": "lint",
+   "peak": 2843,
+   "rc": 1,
+   "s": 35.7,
+   "tail": "warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\nlint: ruff ok (0 s)\nlint: ruff-format ok (0 s)\nlint: baseline ok (0 s)\nlint: complexity ok (0 s)\nlint: allowances ok (0 s)\nlint: test_weaken ok (1 s)\nlint: step-trailer ok (0 s)\nlint: suppression ok (5 s)\nlint: regen ok (8 s)\nlint: imports ok (1 s)\nlint: depcruise ok (4 s)\nlint: depcruise-agent ok (2 s)\nlint: strict-js ok (13 s)\nlint: tsc ok (11 s)\nlint: knip ok (4 s)\nlint: eslint ok (5 s)\nlint: lizard ok (1 s)\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\nstrict: 188 of 189 listed paths unchanged since their pass, not checked\nstrict: evals/simgap.py is listed but not strict-clean (28):\n  111: Type of \"x\" is partially unknown (reportUnknownVariableType)\n  111: Argument type is partially unknown (reportUnknownArgumentType)\n  112: Argument type is partially unknown (reportUnknownArgumentType)\n  115: Type of \"each\" is partially unknown (reportUnknownVariableType)\n  115: Argument type is partially unknown (reportUnknownArgumentType)\nstrict: 189 listed paths, 2 of 9 candidates checked (failed)\nlint: basedpyright FAILED (35 s)\nlint: vulture ok (19 s)\nlint: rules ok (24 s)\nlint: write-guard ok (26 s)\nlint: hub-imports ok (12 s)\nlint: real-imports ok (14 s)\nlint: failed: basedpyright\n"
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
