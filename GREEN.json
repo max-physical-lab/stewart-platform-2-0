@@ -1,0 +1,686 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-5d189c",
+ "commit": "79fe4b84a2e524850c3e2aa62fe50d713b5fdc44",
+ "ended": 1798236581,
+ "parts": [
+  {
+   "all": "91d5af506dca1a6a",
+   "file": "tests/test_stepper.py",
+   "part": true,
+   "peak": 411,
+   "rc": 0,
+   "red": [],
+   "s": 31.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stepper.py::test_load_steps_are_each_steps_peak[True]": [
+     14.1
+    ],
+    "tests/test_stepper.py::test_stepper_matches_plant_step[False-24.0]": [
+     8.35
+    ],
+    "tests/test_stepper.py::test_stepper_matches_plant_step[False-None]": [
+     6.6
+    ]
+   }
+  },
+  {
+   "all": "85379269dcc91806",
+   "file": "tests/test_balance_crank.py",
+   "part": true,
+   "peak": 814,
+   "rc": 0,
+   "red": [],
+   "s": 47.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[drop]": [
+     16.78
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[level]": [
+     8.04
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[reach]": [
+     8.21
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[retarget]": [
+     8.25
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 315,
+   "rc": 0,
+   "red": [],
+   "s": 7.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_a_command_that_lets_the_drives_go_goes_through_and_ends_the_job[msg1]": [
+     0.05
+    ],
+    "tests/test_recalibrate.py::test_a_job_ended_during_the_level_fit_stores_nothing": [
+     0.29
+    ],
+    "tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw3-the machine is fault]": [
+     0.29
+    ],
+    "tests/test_recalibrate.py::test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle": [
+     0.11
+    ],
+    "tests/test_recalibrate.py::test_a_move_the_machine_dropped_is_looked_at_and_asked_again": [
+     0.02
+    ],
+    "tests/test_recalibrate.py::test_a_passing_refusal_that_outlasts_its_bound_ends_the_job": [
+     0.32
+    ],
+    "tests/test_recalibrate.py::test_a_session_that_ends_under_it_ends_it": [
+     0.06
+    ],
+    "tests/test_recalibrate.py::test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[moving]": [
+     0.16
+    ],
+    "tests/test_recalibrate.py::test_an_enable_that_stays_refused_ends_the_job_without_a_move[moving]": [
+     1.01
+    ],
+    "tests/test_recalibrate.py::test_an_enable_that_switches_a_leg_off_and_on_is_over_before_the_stop": [
+     0.21
+    ],
+    "tests/test_recalibrate.py::test_the_level_step_stores_a_passing_fit_over_the_session_recording": [
+     0.31
+    ],
+    "tests/test_recalibrate.py::test_the_moves_it_ends_keep_it_as_their_reason": [
+     0.06
+    ],
+    "tests/test_recalibrate.py::test_the_settle_move_is_judged_by_its_job_record[done-True]": [
+     0.0
+    ],
+    "tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[a person took over-mid move]": [
+     0.06
+    ],
+    "tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[stop-mid move]": [
+     0.06
+    ]
+   }
+  },
+  {
+   "all": "252b5d8d612e9907",
+   "file": "tests/theme.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/theme.test.mjs::1 initTheme applies a stored pin that differs from the system": [
+     0
+    ],
+    "tests/theme.test.mjs::2 a stored pin equal to the system look is dropped: the page follows the system": [
+     0
+    ],
+    "tests/theme.test.mjs::3 no stored choice: no pin, the system look": [
+     0
+    ],
+    "tests/theme.test.mjs::4 setTheme pins a look that differs from the system and stores it; the system look clears the pin": [
+     0
+    ],
+    "tests/theme.test.mjs::5 a storage that throws never breaks the page: the look still applies for this page": [
+     0
+    ],
+    "tests/theme.test.mjs::6 the startup repaint sees the stored choice already applied": [
+     0
+    ],
+    "tests/theme.test.mjs::7 a choice made on the other page (same key, storage event) is applied and repaints": [
+     0
+    ],
+    "tests/theme.test.mjs::8 a change of the system look repaints the page": [
+     0
+    ],
+    "tests/theme.test.mjs::9 View \u25be Dark pins the look under the control key; another tab's storage event repaints the button": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "f12a993c6bd2cdc5",
+   "file": "tests/test_sim_stack_parity.py",
+   "part": true,
+   "peak": 1254,
+   "rc": 0,
+   "red": [],
+   "s": 57.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_stack_parity.py::test_a_one_turn_relabel_is_a_motion_only_hold_on_both_stacks": [
+     30.88
+    ]
+   }
+  },
+  {
+   "all": "07cb7a6da712b48b",
+   "file": "tests/test_stop_rule.py",
+   "peak": 386,
+   "rc": 0,
+   "red": [],
+   "s": 28.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_rule.py::test_every_command_of_the_hub_has_a_row_or_a_reason": [
+     0.0
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.current, a trial]": [
+     0.2
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.current]": [
+     0.22
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]": [
+     4.02
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.restore]": [
+     0.23
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]": [
+     0.75
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]": [
+     0.47
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[mode]": [
+     1.54
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[move]": [
+     1.94
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[park, by itself]": [
+     2.59
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]": [
+     4.97
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[park]": [
+     1.46
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[power.clear]": [
+     0.19
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[power.enable]": [
+     0.22
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[power.motor]": [
+     0.1
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[power.reboot]": [
+     0.21
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[script]": [
+     2.36
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[stream, the next target]": [
+     1.73
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[stream]": [
+     1.55
+    ],
+    "tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[target]": [
+     0.39
+    ]
+   }
+  },
+  {
+   "all": "6ba975800953d6ac",
+   "file": "tests/test_visioncal_proof.py",
+   "peak": 313,
+   "rc": 0,
+   "red": [],
+   "s": 3.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_visioncal_proof.py::test_a_check_that_raises_is_reported_in_the_check_result": [
+     0.25
+    ]
+   }
+  },
+  {
+   "all": "8c1db9eed14fb2dc",
+   "file": "tests/test_balance_start.py",
+   "peak": 336,
+   "rc": 0,
+   "red": [],
+   "s": 5.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_start.py::test_a_balance_is_not_installed_when_the_drives_were_taken_in_only_after_the_way_was_planned": [
+     0.05
+    ],
+    "tests/test_balance_start.py::test_a_balance_refused_at_its_last_checks_leaves_the_move_running_with_no_reason[a target-this mode has no target]": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_balance_refused_at_its_last_checks_leaves_the_move_running_with_no_reason[the drive gate-doubted]": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_balance_refused_at_its_last_checks_leaves_the_move_running_with_no_reason[the install's look-not on]": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_balance_that_fails_as_it_goes_in_leaves_no_move_running_in_the_journal": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_calibration_file_that_cannot_be_read_is_refused_before_the_balance_is_installed": [
+     0.0
+    ],
+    "tests/test_balance_start.py::test_a_camera_lost_while_the_way_home_is_certified_refuses_the_trial_and_the_next_one_runs": [
+     0.11
+    ],
+    "tests/test_balance_start.py::test_a_camera_that_does_not_open_refuses_the_trial_and_lets_go": [
+     0.05
+    ],
+    "tests/test_balance_start.py::test_a_dark_picture_refuses_the_trial_unless_the_ball_is_seen_in_it": [
+     0.68
+    ],
+    "tests/test_balance_start.py::test_a_move_a_balance_replaces_keeps_that_as_its_reason": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_session_without_a_camera_holds_none": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera": [
+     0.05
+    ],
+    "tests/test_balance_start.py::test_a_trial_that_fails_to_install_lets_the_camera_go": [
+     0.05
+    ],
+    "tests/test_balance_start.py::test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_the_balance_is_logged_with_the_level_why_read_before_it_was_installed": [
+     0.05
+    ]
+   }
+  },
+  {
+   "all": "e1d14c57b5ab2592",
+   "file": "tests/test_ballgate.py",
+   "peak": 278,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ballgate.py::test_a_balance_set_for_tennis_follows_a_rolling_ping_pong_ball": [
+     0.05
+    ],
+    "tests/test_ballgate.py::test_a_ball_an_earlier_trial_saw_is_tracked_from_its_second_frame_and_the_configured_one_still_is": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_a_ball_lost_to_something_else_is_taken_back_on_its_second_frame": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_a_ball_the_gate_calls_new_starts_the_filter_at_its_place": [
+     0.05
+    ],
+    "tests/test_ballgate.py::test_a_new_track_takes_two_sightings_that_agree": [
+     0.03
+    ],
+    "tests/test_ballgate.py::test_a_push_inside_the_balls_speed_is_taken_at_once": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_a_round_thing_that_never_moves_is_no_new_ball": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_a_size_that_will_not_hold_still_is_no_ball": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_a_still_ping_pong_ball_under_a_tennis_balance_shows_itself_and_a_thing_of_the_room_does_not[a ball at rest]": [
+     0.03
+    ],
+    "tests/test_ballgate.py::test_a_still_ping_pong_ball_under_a_tennis_balance_shows_itself_and_a_thing_of_the_room_does_not[a thing of the room]": [
+     0.02
+    ],
+    "tests/test_ballgate.py::test_a_stray_while_tracking_is_refused_and_the_ball_goes_on": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_after_a_gap_the_ball_takes_two_frames_and_is_the_same_one_if_it_could_have_got_there": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_another_ball_is_adopted_once_it_shows_alike_and_moves": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_the_configured_ball_is_read_as_itself_after_another": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_the_height_says_air_or_no_ball": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_the_plate_goes_out_and_back_once_for_a_still_outline": [
+     0.0
+    ],
+    "tests/test_ballgate.py::test_the_resting_radius_read_from_a_sighting_is_the_balls_own_whatever_is_configured": [
+     0.21
+    ]
+   }
+  },
+  {
+   "all": "7c36971457d32c6b",
+   "file": "tests/test_motor_dq.py",
+   "peak": 358,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_motor_dq.py::test_a_fit_made_on_other_motor_constants_is_refused": [
+     0.05
+    ],
+    "tests/test_motor_dq.py::test_more_supply_buys_torque_at_speed_and_none_at_standstill": [
+     0.0
+    ],
+    "tests/test_motor_dq.py::test_the_bench_implies_a_12_to_14_v_supply_and_matches_the_fitted_power_there": [
+     0.0
+    ],
+    "tests/test_motor_dq.py::test_the_bench_kt_is_its_low_speed_torque_per_amp": [
+     0.05
+    ],
+    "tests/test_motor_dq.py::test_the_machine_runs_the_dq_ceiling_at_24_v": [
+     0.62
+    ]
+   }
+  },
+  {
+   "all": "862445445d8c336a",
+   "file": "tests/test_loads.py",
+   "peak": 460,
+   "rc": 0,
+   "red": [],
+   "s": 5.7,
+   "shared": {
+    "plant": 0.42
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_loads.py::test_a_plate_frame_load_turns_with_the_plate": [
+     0.65
+    ],
+    "tests/test_loads.py::test_a_point_force_is_the_force_applied_there": [
+     0.01,
+     "plant"
+    ],
+    "tests/test_loads.py::test_a_profile_gives_its_rows_impulse_and_moment": [
+     0.11,
+     "plant"
+    ],
+    "tests/test_loads.py::test_bad_profiles_are_refused_and_a_stale_handle_stops_nothing": [
+     0.06,
+     "plant"
+    ],
+    "tests/test_loads.py::test_the_kernel_is_the_python_step_with_every_load": [
+     1.98
+    ]
+   }
+  },
+  {
+   "all": "6f1dafeb8cd5196c",
+   "file": "tests/test_emu_constants.py",
+   "peak": 190,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_constants.py::test_bittime_defaults_to_the_cans_bit_rate": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_constants.py::test_the_crude_plants_start_cranks_scale_with_the_ratio": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "e84d2ecaa00dc709",
+   "file": "tests/test_board_view.py",
+   "peak": 242,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_board_view.py::test_a_fresh_detection_with_enough_corners_is_the_board_in_view": [
+     0.0
+    ],
+    "tests/test_board_view.py::test_a_stale_detection_is_not_the_board_in_view_now": [
+     0.04
+    ],
+    "tests/test_board_view.py::test_no_camera_and_no_detection_say_so_and_claim_nothing": [
+     0.02
+    ],
+    "tests/test_board_view.py::test_too_few_corners_is_not_in_view": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "fcb571f120cf3ef7",
+   "file": "tests/test_session_end_fatal.py",
+   "peak": 311,
+   "rc": 0,
+   "red": [],
+   "s": 3.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_end_fatal.py::test_a_fatal_end_after_an_orderly_shutdown_still_exits": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "e4142ef27624d727",
+   "file": "tests/control_props.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_props.test.mjs::1 gate property: the reason of a stop is always null (DV8), for every row and every fact": [
+     0
+    ],
+    "tests/control_props.test.mjs::10 registry property: an extra member the contract does not have throws, for every window": [
+     0
+    ],
+    "tests/control_props.test.mjs::11 inflight property: a frame received before the press confirms no frame-confirmed command, for every key that the frame would show": [
+     0
+    ],
+    "tests/control_props.test.mjs::12 inflight property: a command with no frame confirmation (by: none) is never ended by any frame": [
+     0
+    ],
+    "tests/control_props.test.mjs::13 the key helper names an action and a bare type the way the table does (keyOf)": [
+     0
+    ],
+    "tests/control_props.test.mjs::2 gate property: a non-stop row with no link waits for the link, first, whatever else holds": [
+     0
+    ],
+    "tests/control_props.test.mjs::3 gate property: with the link up, another page's lease (not free) is the reason before the pause": [
+     0
+    ],
+    "tests/control_props.test.mjs::4 gate property: a row that is not pausedOk waits for the pause when the link is up and no lease holds it": [
+     0
+    ],
+    "tests/control_props.test.mjs::5 gate property: a row with a reason is never run: every non-stop row answers null only when nothing above it holds": [
+     0
+    ],
+    "tests/control_props.test.mjs::6 registry property: every owned key is owned once (the module would throw otherwise), and the owned set is not empty": [
+     0
+    ],
+    "tests/control_props.test.mjs::7 registry property: an owned exact key routes to its owner (type, or type.action)": [
+     0
+    ],
+    "tests/control_props.test.mjs::8 registry property: a widget under an owned prefix routes to the prefix's owner, whatever the type is": [
+     0
+    ],
+    "tests/control_props.test.mjs::9 registry property: a binding missing one required member (gate or refused) throws; one with all members defines": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e68c372039f5ee0e",
+   "file": "tests/control_notice_forms.test.mjs",
+   "peak": 73,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_notice_forms.test.mjs::1 a bound reason line shows the first reason that holds, and skips a key that is absent on this rig": [
+     0
+    ],
+    "tests/control_notice_forms.test.mjs::2 a line with no reason among its keys shows none (null), and a key the gate does not hold shows none": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b3ca5622ce2c39ed",
+   "file": "tests/batch.test.mjs",
+   "peak": 98,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/batch.test.mjs::1 alike parts of a rigid set draw as one mesh; a see-through part draws alone": [
+     0.02
+    ],
+    "tests/batch.test.mjs::2 styling a part unbatches its batch only; restoring batches it again": [
+     0.01
+    ],
+    "tests/batch.test.mjs::3 a glow, a hidden group or a part placed apart unbatches too": [
+     0.01
+    ],
+    "tests/batch.test.mjs::4 picking hits the part, not its batch": [
+     0.01
+    ],
+    "tests/batch.test.mjs::5 rigid sets: every set is placed with one transform (built rig)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "d5b7368df8675aec",
+   "file": "tests/control_hubswitch.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_hubswitch.test.mjs::1 a hub says whether it runs, whose tab it is, and an emulator behind the real hub": [
+     0
+    ],
+    "tests/control_hubswitch.test.mjs::2 only a running hub other than this tab is a link": [
+     0
+    ],
+    "tests/control_hubswitch.test.mjs::3 a press on a machine of the page's build moves the line, not the page; another build or a modifier loads its page": [
+     0
+    ],
+    "tests/control_hubswitch.test.mjs::4 once the line is on the sibling, the page's own hub is the row it was served from (its build as first seen), not the answering hub's `self`": [
+     0
+    ],
+    "tests/control_hubswitch.test.mjs::5 by default the switcher fetches /api/hubs from the hub the line is on": [
+     0
+    ],
+    "tests/control_hubswitch.test.mjs::6 a slow poll landing after a newer one does not repaint or mark stale: only the newest poll speaks (#1701)": [
+     0.01
+    ],
+    "tests/control_hubswitch.test.mjs::7 a failed poll keeps the last paint, marked stale; the next answer clears the mark": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "f87551923ad1ed92",
+   "file": "tests/control_powerstate.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_powerstate.test.mjs::1 the page's copy is the host's: its states in the firmware order, its Stop set is the enable guard": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::10 the machine is on only when the frame says on: no power block, or a state the page does not know, is not on": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::11 status: a frame with no power state says unknown, never the mode driving": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::12 the open gate has no default power state: unknown": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::2 stateValue: a host state is itself; garbage and a missing value are unknown, never stopped": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::3 stateOf(frame): the frame's host.power.state through the same vocabulary; a frame with no power is unknown": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::4 needKnown: any and the four needs the host names; a need the page does not know is not known (fail closed)": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::5 the gate, every host state x every need: the need admits the states it names; unknown, garbage and missing admit only any": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::6 an unknown state locks off-or-stopped and on-or-stopped (it is never read as stopped)": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::7 no power state, garbage or missing frame can confirm a power.stop": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::8 the page reads the power state from the frame and the hello, never a default of on (wiring pin)": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::9 a gate whose facts carry no power state at all locks a constrained need (no default of on)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 1087,
+   "rc": 0,
+   "red": [],
+   "s": 85.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_through_the_hub_a_stop_in_the_level_motion_holds_where_it_stopped": [
+     58.45
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
