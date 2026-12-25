@@ -1,0 +1,4 @@
+test_balljudge rc=0 126 passed in 1.83s
+test_ballreplay rc=0 2 passed in 3.66s
+test_sense_ball rc=0 16 passed in 5.95s
+test_space_ball rc=0 9 passed in 31.41s
