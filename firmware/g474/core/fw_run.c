@@ -37,8 +37,6 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
     f->pattern = c->pattern;
     f->every = (int)nearbyint(1 / (c->read_hz * FW_TICK));
     f->f5n = c->f5n ? c->f5n : c->pattern == FW_PATTERN ? FW_F5N : c->pattern - 1;
-    f->read_gaps = (int)nearbyint((f->pattern - f->f5n) / (c->read_hz * c->pattern * FW_DRIVE_TICK));
-    if (f->read_gaps < 1) f->read_gaps = 1;
     f->usb_t = f->f5_t = now;
     f->last_tag = f->last_arr = NAN;
     f->accel_dt = 0.0;

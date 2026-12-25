@@ -104,8 +104,8 @@ typedef struct {
     int64_t giveups; /* C2 gave up on a read unanswered FW_NO_REPLY: lifetime (misses is the run in a row, cleared by an answer) */
     double heard;      /* when a frame of this drive last arrived (any: a reply, a late one, an unasked one); -inf none (fw_can_rx): the drive heartbeat's evidence (fw_ping.c) */
     double ping_next;  /* the earliest the next heartbeat ping may go; NaN: not scheduled (fw_ping.c) */
-    double read_due; /* FW_FLAG_EVERY: the time of the next position read (NaN: not started) */
-    int flag_pos, flag_alt; /* FW_FLAG_EVERY: position reads since the last flag read; which flag is next (flag_alt toggled, 0/1) */
+    double read_due; /* the time of the next position read (NaN: not started) */
+    int flag_pos, flag_alt; /* position reads since the last flag read (FW_FLAG_EVERY); which flag is next (flag_alt toggled, 0/1) */
     double ask_t;    /* when the request whose reply is being taken was asked (set by the reply, read by fw_got_pos) */
     int64_t asks_p;  /* the leg's request count at its last position reply */
     uint32_t ep_p; /* the tick fit's epoch at the last position reply */
@@ -181,7 +181,7 @@ typedef struct fw {
     uint16_t quiet_max_ms;             /* the longest host silence seen, ended by the host's return (ms, saturated) */
     uint32_t usb_late, usb_slewed, usb_rejected, usb_accel; /* TARGETs dropped as out of order; cut to the slew limit; refused (a fault); refused for crank acceleration over FW_ACCEL_LIM */
     int64_t tim_k;
-    int every, slot0[FW_N], read_gaps, pattern, f5n;
+    int every, slot0[FW_N], pattern, f5n;
     fw_play play;
     fw_leg leg[FW_N];
     fw_diagrec dg;                     /* one for the machine: a diagnosis starts only out of ON or an Enable's check stroke, for one leg, so no two legs are in one at once */
