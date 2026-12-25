@@ -1,0 +1,74 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the longest trajectory: 1.89 MB of poses
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+  load: RtRpcRefused driving not allowed: a hold, a pending stop, a host stall or the link refuses drives
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (44 telemetry frames were dropped for it)
+load 0.7; dropped at the end {'dropped': 9, 'raw_dropped': 0, 'telem_dropped': 0}
+== idle: 60 Stops, 60 came in at the board, 0 without an answer in 2 s
+  due -> this thread runs (Python's lock)        n= 60 min    0.00 median    0.00 mean    0.00 p90    0.00 max    0.00
+  pressed -> asks for the sending lock           n= 60 min    0.04 median    0.05 mean    0.06 p90    0.07 max    0.14
+  waiting for the sending lock                   n= 60 min    0.00 median    0.00 mean    0.00 p90    0.00 max    0.00
+  written -> the board has it                    n= 60 min    0.38 median    1.40 mean    1.35 p90    1.90 max    2.39
+  pressed -> the board has it                    n= 60 min    0.46 median    1.47 mean    1.44 p90    2.00 max    2.48
+  due -> the board has it                        n= 60 min    0.46 median    1.47 mean    1.44 p90    2.00 max    2.48
+  pressed -> the hub has the answer              n= 60 min    2.54 median    2.85 mean    2.87 p90    3.04 max    3.38
+== upload: 60 Stops, 60 came in at the board, 0 without an answer in 2 s
+  due -> this thread runs (Python's lock)        n= 60 min    0.07 median    0.42 mean    9.58 p90   31.39 max   65.97
+  pressed -> asks for the sending lock           n= 60 min    0.03 median    0.05 mean    0.06 p90    0.09 max    0.42
+  waiting for the sending lock                   n= 60 min    0.00 median    0.00 mean    0.18 p90    0.77 max    1.37
+  written -> the board has it                    n= 60 min   -0.00 median   14.36 mean   17.57 p90   35.41 max   39.80
+  pressed -> the board has it                    n= 60 min    0.85 median   14.43 mean   17.91 p90   35.77 max   40.30
+  due -> the board has it                        n= 60 min    1.17 median   23.87 mean   27.49 p90   65.86 max  102.32
+  pressed -> the hub has the answer              n= 60 min    1.82 median   24.19 mean   21.27 p90   38.37 max   46.18
+  load: begun -> asks for the lock (packing)     n= 60 min   45.88 median   48.24 mean   52.53 p90   55.28 max  120.73
+  load: holding the lock (writing)               n= 60 min    0.55 median    0.83 mean    0.94 p90    1.35 max    2.45
+  load: written -> answered                      n= 60 min   34.03 median   37.03 mean   37.59 p90   40.47 max   42.78
+  load begun -> Stop pressed                     n= 60 min    6.21 median   55.59 mean   62.91 p90   87.17 max  119.71
+    of them due while the hub packed it          n= 27 min    1.68 median   41.39 mean   41.58 p90   79.55 max  102.32
+    of them asked while it was written           n= 16 min   36.30 median   57.89 mean   60.74 p90   82.16 max  102.32
+    of them asked while the daemon read it       n= 29 min    1.17 median   14.53 mean   16.71 p90   34.74 max   37.66
+    of them asked after its answer               n=  3 min    1.79 median    1.85 mean    1.96 p90    2.16 max    2.23
