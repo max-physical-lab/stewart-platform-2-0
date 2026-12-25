@@ -290,3 +290,15 @@ hs-rust2 cmd handshake hs-rust2 sh tools/rust-test.sh -p sp2-daemon serial_hands
 hs-rustred2 cmd hs-base2081 hs-rustred2 sh tools/rust-test.sh -p sp2-daemon the_handshake_judges_the_board_only_after_the_answer_to_its_own_probe
 t7-cloudwork2 cmd tests7 t7-cloudwork2 sh tools/test-one.sh tests/test_cloudwork.py
 t7-zeroload cmd tests7 t7-zeroload sh -c 'yes >/dev/null 2>&1 & yes >/dev/null 2>&1 & yes >/dev/null 2>&1 & yes >/dev/null 2>&1 & yes >/dev/null 2>&1 & yes >/dev/null 2>&1 & yes >/dev/null 2>&1 & yes >/dev/null 2>&1 & sh tools/test-one.sh tests/test_zerocheck.py > $OUT/zc.log 2>&1; rc=$?; pkill yes 2>/dev/null; tail -40 $OUT/zc.log; exit $rc'
+hs-t1 cmd handshake hsT1 sh tools/test-one.sh tests/test_rezero.py
+hs-t2 cmd handshake hsT2 sh tools/test-one.sh tests/test_rezero_handshake.py
+hs-t3 cmd handshake hsT3 sh tools/test-one.sh tests/test_rtclient_origin_row.py
+hs-t4 cmd handshake hsT4 sh tools/test-one.sh tests/test_rtclient_kv.py
+hs-t5 cmd handshake hsT5 sh tools/test-one.sh tests/test_rtclient_enable_owed.py
+hs-t6 cmd handshake hsT6 sh tools/test-one.sh tests/test_rtclient_adopt.py
+hs-t7 cmd handshake hsT7 sh tools/test-one.sh tests/test_rezero_reconcile.py
+hs-t8 cmd handshake hsT8 sh tools/test-one.sh tests/test_reconcile_board_crc.py
+hs-t9 cmd handshake hsT9 sh tools/test-one.sh tests/test_realpowerup.py
+hs-t10 cmd handshake hsT10 sh tools/test-one.sh tests/test_rtclient_stop_rows.py
+hs-t11 cmd handshake hsT11 sh tools/test-one.sh tests/test_espaux.py
+hs-t12 cmd handshake hsT12 sh tools/test-one.sh tests/test_calwrites.py
