@@ -31,7 +31,7 @@ def test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_dri
     gate = threading.Event()
     said: list[dict] = []
     live = double_live(
-        said.append, body={"run_command": lambda self, page, msg, epoch=None: (gate.wait(2.0), None)[1]}
+        said.append, body={"run_command": lambda self, page, msg: (gate.wait(2.0), None)[1]}
     )  # the Stop's state: applied when the test sets the gate
     live.policy = verbs.policy_for("real")
     live.vision = None

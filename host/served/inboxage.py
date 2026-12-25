@@ -5,9 +5,7 @@ harness kept sending queue up and run after the stall, in order, long after the 
 is running is not stale (a certification may take 120 s, and its page is told when it is done); one that waits while NO command runs is: the
 thread that takes commands did not get to them, and the machine's own host-silence budget (FW_USB_QUIET) says how long a host may stay silent
 before the G474 stops trusting it. `Waiting.idle` is that: the time since the command was queued, less the time commands ran meanwhile.
-A start (a move, a script, a trial: not a power action) that waits when a `mode idle` or a Release comes after it is moot, as one a Stop came after is: the host holds, and
-the start would only install and be held (`ends`; the one that is certifying is cancelled with it, `queued`).
-A command that starts nothing and only ends something (the verb table's `only_ends`) is neither: late, it is still wanted."""
+A command that starts nothing and only ends something (the verb table's `only_ends`) is not: late, it is still wanted."""
 
 from __future__ import annotations
 
@@ -23,46 +21,20 @@ BOUND = const(
 )  # s a queued drive command may wait with nothing running before it is refused: the G474's own host-silence budget
 
 
-KEEP = frozenset({"power"})  # drive types a `mode idle` does not void: an Enable or a Release is not a start
-
-
-def ends(msg) -> str:
-    """ "mode idle" or "release" for a command that ends what the starts before it would begin (the host holds; the drives are let go); "" for any other."""
-    if not isinstance(msg, dict):
-        return ""
-    return (
-        "mode idle"
-        if (msg.get("type"), msg.get("mode")) == ("mode", "idle")
-        else "release"
-        if (msg.get("type"), msg.get("action")) == ("power", "release")
-        else ""
-    )
-
-
 class Waiting:
     def __init__(self, clock: Callable[[], float] = time.monotonic, bound: float = BOUND) -> None:
         self.clock, self.bound = clock, bound
         self._lock = threading.Lock()
         self._busy = 0.0  # s the command thread has spent running commands, in all
-        self._queued: dict[int, tuple[float, float, object]] = {}  # id(msg) → (clock, busy, type) when it was queued
-        self._moot: dict[int, str] = {}  # id(msg) → the command that came after it and ended its need (`ends`)
+        self._queued: dict[int, tuple[float, float]] = {}  # id(msg) → (clock, busy) when it was queued
 
-    def queued(self, msg, policy=None, certifying=None) -> None:
-        """`msg` is queued now; with `policy`, a `mode idle` or a Release makes the starts queued before it moot, and with `certifying` (the Watch of
-        the start certifying now: up to 120 s) cancels it, so the command thread is free for this one and nothing it certified is installed."""
+    def queued(self, msg) -> None:
         with self._lock:
-            if policy is not None and (why := ends(msg)):
-                self._moot.update(
-                    {k: why for k, (_, _, kind) in self._queued.items() if kind in policy.drives and kind not in KEEP}
-                )
-                if certifying is not None:
-                    certifying.cancel(f"superseded by {why}")
-            self._queued[id(msg)] = (self.clock(), self._busy, msg.get("type") if isinstance(msg, dict) else None)
+            self._queued[id(msg)] = (self.clock(), self._busy)
 
     def forget(self, msg) -> None:  # dropped before it was taken
         with self._lock:
             self._queued.pop(id(msg), None)
-            self._moot.pop(id(msg), None)
 
     def ran(self, seconds: float) -> None:
         """The command thread spent `seconds` running one command."""
@@ -76,17 +48,12 @@ class Waiting:
             return 0.0 if at is None else max(0.0, self.clock() - at[0] - (self._busy - at[1]))
 
     def refusal(self, msg, policy) -> str:
-        """Taken now: why a drive command (`policy.drives`: the types that move the machine) that waited idle past the bound, or that a `mode idle`
-        came after (a start), is not run; "" for any other. One that starts nothing and only ends something (verbs.only_ends) is never refused:
-        it must run whenever the thread gets to it."""
+        """Taken now: why a drive command (`policy.drives`: the types that move the machine) that waited idle past the bound is not run; "" for any
+        other. One that starts nothing and only ends something (verbs.only_ends) is never refused: it must run whenever the thread gets to it."""
         wait = self.idle(msg)
-        with self._lock:
-            moot = self._moot.pop(id(msg), "")
         kind = msg.get("type") if isinstance(msg, dict) else None
         if kind not in policy.drives or verbs.only_ends(msg):
             return ""
-        if moot:
-            return f"superseded by {moot}: not run"
         return (
             f"waited {wait:.1f} s in the queue with nothing running (more than {self.bound:g} s): not run"
             if wait > self.bound

@@ -11,6 +11,7 @@ import threading
 from typing import Any, Callable, Protocol
 
 from host.link import stopnote
+from host.safety.certify import STOP_CAME
 from host.served.realstops import StopQueue
 from host.session.host import FreezeCell
 
@@ -159,18 +160,9 @@ class StopAdmission:
         return None
 
     def take_admitted(self, key: int) -> int | None:
-        """The epoch a queued command was admitted under (taken off the table by its run)."""
+        """The epoch a command was admitted under (taken off the table for its Work: host/served/reallive.py command)."""
         with self.lock:
             return self.admitted.pop(key, None)
-
-    def drop_admitted(self, key: int) -> None:
-        with self.lock:
-            self.admitted.pop(key, None)
-
-    def admitted_epoch(self, command_epoch: int | None) -> int:
-        """The Stop count a command was admitted under: what a start checks its certification against, so a Stop that came after the command
-        was admitted voids it. None (a thread that runs no command): the current count."""
-        return self.epoch if command_epoch is None else command_epoch
 
     def came_since(self, epoch: int | None) -> bool:
         """Whether a Stop was admitted since the Stop count `epoch` (a brief read under the admission lock; None: nothing to compare)."""
@@ -181,7 +173,7 @@ class StopAdmission:
         """A mode certified since the Stop count was `epoch` (taken before the certification): ValueError if a Stop came since, even one
         followed by an Enable (DV6). None: nothing to check. Callers hold the tick's lock, where the mode is installed."""
         if epoch is not None and epoch != self.epoch:
-            raise ValueError("not run: a Stop came while it was certified")
+            raise ValueError(f"not run: {STOP_CAME}")
 
     def trim_check(self, epoch: int | None) -> None:
         """Reject a trim whose admission was voided or whose freeze is set."""

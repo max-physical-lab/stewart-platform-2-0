@@ -6,7 +6,7 @@ hwc.serve.lease holds the lease (holder, last); this module is the rules both se
 3. a lapsed lease is taken over by `claim` (strict: STRICT_TAKEOVER) — a plain command does not take it;
 4. Stop and a script's Stop are every page's on every kind (the verb table's `free`);
 5. a page that closes lets it go (hwc);
-6. a command that waited in the queue runs only if the page that sent it has held the lease ever since (`stamp`, `run_refusal`): a lease nobody
+6. a command that waited in the queue runs only if the page that sent it has held the lease ever since (`stamp`, `check_run`): a lease nobody
    holds is free to take (1), and its holder's queued commands went with it. One that only ends motion, drive power or the use of the machine
    (the verb table's `only_ends`) runs with its page gone too: what it was sent to end may run on (a certified move does). Over another page
    that leads by then only a free verb runs.
@@ -28,13 +28,15 @@ from __future__ import annotations
 import math
 import threading
 import weakref
+from collections.abc import Callable
 from typing import Any
 
 from hwc.serve.access import ALLOW
 from hwc.serve.lease import LEASE, Lease
 
-from host.base.refused import HOLD_ENDED
+from host.base.refused import HOLD_ENDED, Refused
 from host.contract import verbs
+from host.safety.certify import Work
 from host.session import holding
 from host.session.basicmodes import cut
 
@@ -42,33 +44,68 @@ LEASE_RENEW_S = LEASE / 5  # s between a driving client's claims (hello.leaseRen
 STRICT_TAKEOVER = True  # a lapsed lease is taken by a claim only (the playground claims)
 WHO_MAX = 40
 WHY_MAX = 120
-_PAGES: weakref.WeakKeyDictionary = (
-    weakref.WeakKeyDictionary()
-)  # Lease -> {page: {"role", "who"}} (hwc's Config.lease is built by hwc)
-_TERMS: weakref.WeakKeyDictionary = (
-    weakref.WeakKeyDictionary()
-)  # Lease -> how many times a page took it from its holder: a page that gets it back has it in another term
-SENT = "_sent_under"  # on a command in the queue: (the term, the bench hold its page names) it was sent under (`stamp`; `run_refusal` takes it off)
-_LAST_WHO: weakref.WeakKeyDictionary = (
-    weakref.WeakKeyDictionary()
-)  # Lease -> the `who` of its latest claim: it outlives its page (a flow of one connection per step)
-_USED: weakref.WeakKeyDictionary = (
-    weakref.WeakKeyDictionary()
-)  # Lease -> (hold id, when its holder last sent a command)
-_LETGO: weakref.WeakKeyDictionary = (
-    weakref.WeakKeyDictionary()
-)  # Lease -> the hold id its holder let go on purpose (`hold.release`)
+WORK = "_work"  # on a command in the queue: its Work (`stamp`; host/served/reallive.py run_command takes it off)
 _IMU_HOLDS: weakref.WeakKeyDictionary = (
     weakref.WeakKeyDictionary()
 )  # Lease -> {page: the connection's hold on the ESP's IMU stream (`esp hold`, host/served/realcmd.py)}
-_PERSON_AT: weakref.WeakKeyDictionary = (
-    weakref.WeakKeyDictionary()
-)  # Lease -> when a person's page last claimed or commanded: `last` is an agent's too
-_TAKEN_OVER: weakref.WeakSet = weakref.WeakSet()  # the Leases a person took over on, until the next hold is taken: the record says so too, but not one a full disk refused
-_UNREAD: weakref.WeakSet = (
-    weakref.WeakSet()
-)  # the Leases whose hold record the watchdog's last pass could not read: an unknown holder has the bench
 CLAIM_HOLD_S = 120.0  # s after the last taken command during which the deploy gate holds a real restart (hw-console#14): a multi-step flow has gaps
+
+
+class Bench:
+    """What the hub keeps beside one Lease (hwc's, built by hwc): who is on it, and the work asked for under it."""
+
+    def __init__(self) -> None:
+        self.pages: dict[int, dict] = {}  # page -> {"role", "who", "hold"}
+        self.last_who: str | None = None  # the latest claim's: it outlives its page (a flow of one connection per step)
+        self.used: tuple[str, float] | None = None  # (hold id, when its holder last sent a command)
+        self.person_at = -math.inf  # when a person's page last claimed or commanded: `last` is an agent's too
+        self.taken_over = False  # a person took over, until the next hold is taken: the record says so too, but not one a full disk refused
+        self.unread = False  # the watchdog's last pass could not read the hold record: an unknown holder has the bench
+        self.takes = 0  # how often somebody new took the machine (`turn`)
+        self.works: weakref.WeakSet[Work] = weakref.WeakSet()  # whoever may still act on one keeps it alive
+        self.lock = threading.Lock()  # of `works`
+
+
+_BENCHES: weakref.WeakKeyDictionary[Lease, Bench] = weakref.WeakKeyDictionary()
+
+
+def _bench(lease: Lease) -> Bench:
+    return _BENCHES.get(lease) or _BENCHES.setdefault(lease, Bench())
+
+
+def begin(live, work: Work) -> Work:
+    """`work` can be ended from now on (`_end`)."""
+    bench = _bench(live.lease)
+    with bench.lock:
+        bench.works.add(work)
+    return work
+
+
+def _end(live, which: Callable[[Work], bool], why: str, code: str | None = None) -> None:
+    bench = _bench(live.lease)
+    with bench.lock:
+        ended = [w for w in bench.works if which(w)]
+    for w in ended:
+        w.end(why, code)
+
+
+def _end_under(live, hold: str, why: str) -> None:
+    """The bench hold `hold` is over: so is what was asked for under it, and the hub's own under none, which goes on past nobody's window."""
+    _end(live, lambda w: w.hold == hold or (w.page, w.hold) == (None, None), why, HOLD_ENDED)
+
+
+def _takes(live, page) -> None:
+    """The lease is about to be `page`'s. Unless it is and has not lapsed, what other pages asked for is over, for good: one that gets the lease back
+    before its start is installed was told meanwhile that another leads. A bench hold's connections, one after the other, are one holder's."""
+    if live.lease.holder != page or _lapsed(live.lease):
+        if (held := live.idle.hold_id) is None or held != names_hold(live, page):
+            _bench(live.lease).takes += 1
+        _end(live, lambda w: w.page not in (None, page), "another page took the lease")
+
+
+def turn(live) -> tuple[int, int]:
+    """Whose turn it is at the machine: another one once somebody new takes the lease or the bench, or a Stop comes."""
+    return _bench(live.lease).takes, live.stops.epoch
 
 
 def claim_info(live) -> dict | None:
@@ -86,11 +123,11 @@ def claim_info(live) -> dict | None:
     lease = None if live is None else live.lease  # (the hub has no session until its machine opens)
     if lease is None or not lease.last:
         return None
-    return {"who": _LAST_WHO.get(lease), "idle_s": round(lease.clock() - lease.last, 1), "ttl_s": CLAIM_HOLD_S}
+    return {"who": _bench(lease).last_who, "idle_s": round(lease.clock() - lease.last, 1), "ttl_s": CLAIM_HOLD_S}
 
 
 def _info(lease: Lease | None, page) -> dict:
-    return {} if lease is None else _PAGES.setdefault(lease, {}).get(page, {})
+    return {} if lease is None else _bench(lease).pages.get(page, {})
 
 
 def names_hold(live, page) -> str | None:
@@ -102,7 +139,7 @@ def on_page(lease: Lease):
     """hwc Config.on_page for this lease: a page joined (its request) or left (None)."""
 
     def seen(page: int, request: Any) -> None:
-        pages = _PAGES.setdefault(lease, {})
+        pages = _bench(lease).pages
         if request is None:
             pages.pop(page, None)
             release_imu_hold(
@@ -164,10 +201,10 @@ def gui_refusal(live, msg: dict, page) -> str | None:
     return None
 
 
-# A deliberate end of the bench hold is one step for the watchdog: the record's end and what says it was on purpose (admit_hold's let-go mark,
-# _take_over's: the idle park told no hold is seen) are taken under this lock, and watch_hold reads the record and the mark under it
-# too, so no pass sees a hold ended on purpose as one that ran out, the #953 fault (#1451). The watchdog never waits on it: a pass that finds it
-# taken skips, and the next pass sees the end whole. Only these reads and writes are under it (no `live.hold`).
+# A person's takeover is one step for the watchdog: the end of the hold's record and the idle park told that no hold is seen are under this lock, and
+# watch_hold reads the one and says the other under it too, so no pass takes the takeover for a hold that ended, nor puts the ended one back (#1451).
+# The watchdog never waits on it: a pass that finds it taken skips, and the next pass sees the takeover whole. Only these reads and writes are under it
+# (no `live.hold`).
 _RELEASE = threading.Lock()
 
 
@@ -176,35 +213,34 @@ def admit_claim(live, msg: dict, page) -> str:
     w = msg.get("who")
     lease = live.lease
     if isinstance(w, str) and lease is not None:
-        _PAGES.setdefault(lease, {}).setdefault(page, {"role": "agent"})["who"] = w[:WHO_MAX]
-        _LAST_WHO[lease] = w[:WHO_MAX]
-    if lease is not None and lease.holder not in (None, page):
-        _TERMS[lease] = _TERMS.get(lease, 0) + 1
-        if (start := live.planning) is not None:
-            start.cancel(
-                "another page took the lease"
-            )  # (for good: the holder may get the lease back before the install)
+        _bench(lease).pages.setdefault(page, {"role": "agent"})["who"] = w[:WHO_MAX]
+        _bench(lease).last_who = w[:WHO_MAX]
+    if lease is not None:
+        _takes(live, page)
     if msg.get("action") == "take" and lease is not None:
         _take_over(live, page)
         lease.hand(page)
     elif lease is not None and lease.holder != page:  # (a renewal is the page's timer's, not a person's)
         person_drives(live, page)
     if lease is not None and role(live, page) == "gui":
-        _PERSON_AT[lease] = lease.clock()
+        _bench(lease).person_at = lease.clock()
     return "claimed"
 
 
 def _take_over(live, page) -> None:
-    """A person has the machine: the hold on record is over, and the drives are the person's as they stand. What the disk did not take is told to their
-    page and does not keep them from it."""
+    """A person has the machine: the hold on record is over with the work asked for under it, and the drives are the person's as they stand. What the disk
+    did not take is told to their page and does not keep them from it."""
     with _RELEASE:
+        before = live.idle.hold_id
         try:
             holding.take_over(holding.record_path(), who(live, page) or "from the playground")
         except (OSError, ValueError) as e:
             live._out({"type": "error", "to": page, "message": f"Take control: not all of it is on record: {e}"})
         live.idle.saw_hold(None)
-        _UNREAD.discard(live.lease)
-        _TAKEN_OVER.add(live.lease)
+        bench = _bench(live.lease)
+        bench.unread, bench.taken_over = False, True
+    if before is not None:
+        _end_under(live, before, "a person took the machine over")
 
 
 def person_drives(live, page) -> None:
@@ -212,7 +248,7 @@ def person_drives(live, page) -> None:
     bench back within a beat, under the person's hands."""
     if role(live, page) != "gui":
         return
-    _PERSON_AT[live.lease] = live.lease.clock()
+    _bench(live.lease).person_at = live.lease.clock()
     if holding.ran_out(holding.record_path()):
         _take_over(live, page)
 
@@ -223,9 +259,9 @@ def person_leads(live) -> bool:
     lease = live.lease
     if lease.holder is not None and role(live, lease.holder) != "gui":
         return False
-    if lease.clock() - _PERSON_AT.get(lease, -math.inf) > LEASE:
+    if lease.clock() - _bench(lease).person_at > LEASE:
         return False
-    return lease in _TAKEN_OVER or holding.person_has(holding.record_path())
+    return _bench(lease).taken_over or holding.person_has(holding.record_path())
 
 
 def _lapsed(lease: Lease) -> bool:
@@ -235,7 +271,7 @@ def _lapsed(lease: Lease) -> bool:
 def leads(live, msg: dict, page, policy, strict: bool | None = None) -> bool:
     """Whether `page` may send this now: a free verb, or the lease nobody's (this page takes it) or this page's; a lapsed one too when not strict, or
     for a command that takes none (verbs.unled).
-    Whether a command it sent earlier may still run is `run_refusal`'s to say."""
+    Whether a command it sent earlier may still run is `check_run`'s to say."""
     lease = live.lease
     if held_refusal(live, msg, names_hold(live, page), policy):
         return False
@@ -269,7 +305,7 @@ def held_refusal(live, msg: dict, named: str | None, policy) -> str | None:
     ):  # (a refusal is an answer: the holder's trial goes on, with what it was told; `outside_scope` is its code)
         return why
     if not free:  # (a read or a stop is not the holder using the bench: only its commands keep an idle hold alive)
-        _USED[live.lease] = (hold.id, now)
+        _bench(live.lease).used = (hold.id, now)
     return None
 
 
@@ -278,35 +314,47 @@ def gives_lease(live, msg: dict, page) -> bool:
     return not verbs.unled(msg) or (live.lease is not None and live.lease.holder == page)
 
 
-def stamp(live, msg: dict, page) -> None:
-    """`page`'s admitted command goes to the queue: the lease is the page's from now (`gives_lease`), and the command says in which term it was sent and under
-    which bench hold (its page may be gone when it is asked). The hub gives the page the lease only once the session has answered, and the command
-    thread may be at the command before that."""
-    if live.lease is not None:
-        if gives_lease(live, msg, page):
-            live.lease.take(page, msg)
-        msg[SENT] = _TERMS.get(live.lease, 0), names_hold(live, page)
+def _supersedes(msg: dict) -> str:
+    """ "mode idle" or "release" for a command that ends what the starts before it would begin (the host holds; the drives are let go); "" for any other."""
+    if (msg["type"], msg.get("mode")) == ("mode", "idle"):
+        return "mode idle"
+    return "release" if (msg["type"], msg.get("action")) == ("power", "release") else ""
 
 
-def run_refusal(live, msg: dict, page, policy) -> str | None:
-    """Why a command taken off the queue is not run, or None: its page left, or another page took the lease, since it was sent (`stamp`), or somebody
-    else holds the bench. One that starts nothing and only ends something (verbs.only_ends) is refused only while another page leads or somebody
-    else holds the bench; a free verb (Stop) always runs."""
-    (term, named), lease = msg.pop(SENT, (None, None)), live.lease
-    if lease is None or policy.key(msg) in policy.free:
-        return None
-    taken, holder = term != _TERMS.get(lease, 0), lease.holder
-    if verbs.unled(msg) and _lapsed(lease):
-        holder = None
-    if (holder not in (None, page)) if verbs.only_ends(msg) else (taken or holder != page):
-        how = "another page took the lease after this was sent" if taken else "it left before this ran"
-        return f"{msg['type']}: not run: page #{page} no longer leads: {how}"
-    return held_refusal(live, msg, named, policy)
+def stamp(live, msg: dict, page, epoch: int | None = None) -> None:
+    """`page`'s command, admitted at the Stop count `epoch`, goes to the queue: the lease is the page's from now (`gives_lease`), the starts a `mode idle`
+    or a Release supersedes are over, and the command gets its Work: whose it is and under which bench hold (its page may be gone when it is asked).
+    Nothing but a Stop ends the Work of a free verb, or of a command that starts nothing and only ends something (verbs.only_ends). The hub gives the
+    page the lease only once the session has answered, and the command thread may be at the command before that."""
+    drives = msg["type"] in live.policy.drives and msg["type"] != "power"  # (an Enable or a Release is not a start)
+    msg[WORK] = work = Work(live.stops, epoch, page, names_hold(live, page), start=drives)
+    if live.lease is None:
+        return
+    free = live.policy.key(msg) in live.policy.free
+    if not free and gives_lease(live, msg, page):
+        _takes(live, page)
+        live.lease.take(page, msg)
+    if why := _supersedes(msg):
+        _end(live, lambda w: w.start, f"superseded by {why}")
+    if not (free or verbs.only_ends(msg)):
+        begin(live, work)
 
 
-def let_go(lease: Lease, hid: str) -> None:
-    """The holder let its hold `hid` go on purpose (`hold.release`): the end of work. A hold that merely ran out is a fault (#953)."""
-    _LETGO[lease] = hid
+def check_run(live, msg: dict, page, policy) -> None:
+    """Refused: why a command taken off the queue is not run. Its Work is over, its page left since it was sent (`stamp`), or somebody else holds the
+    bench. One that starts nothing and only ends something (verbs.only_ends) is refused only while another page leads or somebody else holds the bench;
+    a Stop always runs."""
+    if policy.key(msg) in verbs.stop_now_keys():
+        return
+    live.work.check()
+    if (lease := live.lease) is None or policy.key(msg) in policy.free:
+        return
+    holder = None if verbs.unled(msg) and _lapsed(lease) else lease.holder
+    if (holder not in (None, page)) if verbs.only_ends(msg) else holder != page:
+        how = "it left before this ran" if holder is None else "another page took the lease after this was sent"
+        raise Refused(f"{msg['type']}: not run: page #{page} no longer leads: {how}")
+    if why := held_refusal(live, msg, live.work.hold, policy):
+        raise Refused(why)
 
 
 def admit_hold(live, msg: dict, page) -> str | None:
@@ -320,11 +368,9 @@ def admit_hold(live, msg: dict, page) -> str | None:
         if why := holding.taken_over(path, hid):
             return why
         if action == "release":
-            with _RELEASE:
-                holding.release(path, hid)
-                let_go(lease, hid)
+            holding.release(path, hid)
         elif action == "renew":
-            used = _USED.get(lease)
+            used = _bench(lease).used
             data = holding.renew(path, hid, ttl_s=ttl, used=used[1] if used and used[0] == hid else None)
         elif person_leads(live):
             return (
@@ -336,7 +382,8 @@ def admit_hold(live, msg: dict, page) -> str | None:
             data = holding.take(
                 path, hid, name, str(msg["why"])[:WHY_MAX], ttl_s=ttl, scope=str(msg.get("scope") or holding.FULL)
             )
-            _TAKEN_OVER.discard(lease)
+            _bench(lease).taken_over = False
+            _bench(lease).takes += int(hid != live.idle.hold_id)  # (else its own, renewed)
     except (holding.Held, OSError, ValueError, TypeError) as e:
         return f"hold: {e}"
     shown = data.public(holding.clock()) if data else None
@@ -362,56 +409,44 @@ def holder(live) -> str | None:
 RAN_OUT = "a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go"  # the idle park's pin (#953)
 
 
-def _end_start(live, now: str | None, why: str) -> None:
-    """The start under way ends with the bench hold it was sent under (`why`): what it certifies is not installed (certify.Watch: a move, a script, a
-    stream or a trial alike). Not when the page that leads names the hold on the bench now (`now`): that start is the new holder's."""
-    start = live.planning
-    if start is None or start.stopped or (now is not None and names_hold(live, live.lease.holder) == now):
-        return
-    start.cancel(why, HOLD_ENDED)
-
-
 def watch_hold(live) -> None:
-    """One pass of the watchdog: a hold on the bench that ends stops the running motion and the start under way, and the drives hold where they stand; none is released here. Let go on
-    purpose, it is the end of work and the idle park takes it from there (host/served/idlepark.py); run out with its holder gone or silent it is a fault (#953),
-    and the machine does not park by itself."""
-    lease = live.lease
-    if lease is None:
+    """One pass of the watchdog: a hold on the bench that ends ends the work asked for under it and stops the running motion, and the drives hold where they
+    stand; none is released here. Let go on purpose (its record is gone), or with the next holder there, it is the end of work and the idle park takes it
+    from there (host/served/idlepark.py); run out with its holder gone or silent (its record is still there) it is a fault (#953), and the machine does
+    not park by itself."""
+    if live.lease is None:
         return
     if not _RELEASE.acquire(blocking=False):
-        return  # a release is under way: the next pass sees it whole (#1451)
+        return  # a takeover is under way: the next pass sees it whole (#1451)
+    bench = _bench(live.lease)
     try:
         try:
+            before = live.idle.hold_id  # (kept on disk: a holder that vanished while the hub was down is seen as one)
             try:
                 hold = holding.read(holding.record_path())
+                now = hold.id if hold else None
+                ran_out = before is not None and now is None and holding.ran_out(holding.record_path())
             except (OSError, ValueError, TypeError) as e:
-                if lease not in _UNREAD:
-                    _UNREAD.add(lease)
+                if not bench.unread:
+                    bench.unread = True
                     live._out(
                         {"type": "error", "message": f"who holds the bench is unknown, so everybody is refused: {e}"}
                     )
                 return
-            _UNREAD.discard(lease)
-            now = hold.id if hold else None
-            before = live.idle.hold_id  # (kept on disk: a holder that vanished while the hub was down is seen as one)
-            let_go_on_purpose = before is not None and before != now and _LETGO.pop(lease, None) == before
+            bench.unread = False
             live.idle.saw_hold(now)  # (under the lock: said after a takeover it would put the ended hold back)
         finally:
             _RELEASE.release()
-        if (
-            before is None and now is not None
-        ):  # a new holder has the machine: the last one's running out is no longer what holds it (#1171)
+        if now not in (None, before):  # the last one's running out is no longer what holds the machine (#1171)
             live.idle.lift(RAN_OUT)
         if before is None or before == now:
             return
-        # (before the hold: a start installed ahead of the cancel is a running motion, which the hold ends)
-        _end_start(
-            live,
-            now,
-            f"the hold on the bench {'was let go' if let_go_on_purpose else 'ran out'} while it was certified",
-        )
-        if let_go_on_purpose:
-            cut(live.snapshot()[0].host, "the hold on the bench was let go")
+        how = "ran out" if ran_out else "was let go" if now is None else "went to the next holder"
+        why = f"the hold on the bench {how}"
+        # (before the hold: a start installed ahead of its end is a running motion)
+        _end_under(live, before, why)
+        if not ran_out:
+            cut(live.snapshot()[0].host, why)
             live.hold()
             return
         live.idle.pin(RAN_OUT)
@@ -439,7 +474,8 @@ def driver(live):
 def lease_frame(live) -> dict:
     """frame.lease: {holder, who, ttl, held} (ttl: s until it lapses; None values with no holder; held: the watchdog's last pass saw a hold on the
     bench, or a record of one it could not read, so whoever leads, a connection that does not name it is refused (`held_refusal`) and only `claim.take` ends it)."""
-    lease, held = live.lease, live.idle.hold_id is not None or live.lease in _UNREAD
+    lease = live.lease
+    held = live.idle.hold_id is not None or (lease is not None and _bench(lease).unread)
     if lease is None or lease.holder is None:
         return {"holder": None, "who": None, "ttl": None, "held": held}
     return {

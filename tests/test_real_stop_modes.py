@@ -9,8 +9,9 @@ from typing import Any
 
 import pytest
 
+from host.safety import certify
 from host.served import realmodes, realmove
-from tests.livestub import CommandEpoch, double_live, session_stub
+from tests.livestub import double_live, session_stub
 from host.rules import streambudget
 from host.session import streamverb
 from host.session.host import Hold
@@ -164,15 +165,11 @@ def test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_strea
     stream_mode = object.__new__(Stream)
     wall = SimpleNamespace(mode=stream_mode, stream=wall_stream.append)
     host = SimpleNamespace(ticks=(), mode=stream_mode, setpoint=None)
-    cmd = CommandEpoch()
-    live: Any = double_live(lambda msg: None, cmd=cmd)
+    live: Any = double_live(lambda msg: None)
     live.wall, live.session = wall, session_stub(host=host)
-    live.stops.epoch = 0
-    cmd.epoch = 0  # the re-target was admitted at epoch 0
-    live.stops.epoch = 1  # a Stop was admitted after it
-    live.check_stop = lambda epoch: live.stops.check(epoch)
-    live.admitted_epoch = lambda: cmd.epoch
-    with pytest.raises(ValueError, match="a Stop came"):
+    retarget = certify.Work(live.stops)
+    live.stops.epoch += 1  # a Stop was admitted after it
+    with pytest.raises(ValueError, match="a Stop came"), live.under(retarget):
         streamverb.stream(live, 1, {"type": "stream", "target": [0.0] * 6})
     assert wall_stream == [], "the target did not reach the running stream"
 

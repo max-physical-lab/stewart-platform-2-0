@@ -20,8 +20,9 @@ from host.base.refused import CAL_LATE, Refused
 from host.contract import verbs
 from host.rtclient.conn import RtRpcRefused
 from host.rules import zeros
+from host.safety import certify
 from host.served import realmove, recalibrate
-from host.session import holding
+from host.session import holding, leasing
 from space.scene import home_pose
 from tests.livestub import LeaseStub, host_stub, live_stub, resting_machine, session_stub
 from tests.realws import claimed_ws, emu_server, fresh, frame_where, next_msg, pumping, run, until
@@ -85,7 +86,6 @@ class World:
         self.reenable: str | None = None  # the next Enable switches a leg off and on, and ends in this state
         self.settling, self.unsettled = 0, "moving"  # Enables refused for now, and the refusal's code
         self.move_ends = lambda go: self.arrive()
-        self.stopped_since = False
         world = self
         machine = resting_machine(
             status=self._status,
@@ -106,10 +106,11 @@ class World:
         self.session.require_on = lambda settle=False: None
         self.session.drive_power = self._power
         self.session.reprobe = self._reprobe
-        stops = SimpleNamespace(came_since=lambda epoch: world.stopped_since, check=lambda epoch: None)
+        stops: Any = SimpleNamespace(epoch=3)
         self.taken: list[int] = []
         idle = SimpleNamespace(taken=self.taken.append, moved=None)
         self.live = live_stub(session=self.session, stops=stops, idle=idle, lease=LeaseStub(holder=PAGE))
+        self.work = leasing.begin(self.live, certify.Work(stops, page=PAGE, hold="h1"))  # the command's (leasing.stamp)
         self.live.hold = self._hold
         self.live.vision = Camera(self, looks)
         monkeypatch.setattr(recalibrate.leasing, "holder", lambda live: None)
@@ -128,7 +129,7 @@ class World:
         self.powers.append(action)
         self.state = "off" if action == "release" else "stopped"
 
-    def _energize(self, live, action, leg, epoch):
+    def _energize(self, live, action, leg, work):
         if self.settling > 0:
             self.settling -= 1
             raise Refused("not now", code=self.unsettled)
@@ -151,8 +152,8 @@ class World:
     def _hold(self, *_a, **_k):
         self.session.host.mode = None
 
-    def _start(self, live, page, msg, epoch=None):
-        assert self.state == "on" and epoch == 3
+    def _start(self, live, page, msg):
+        assert self.state == "on" and live.work is self.work
         go = realmove.Go(SimpleNamespace(T=1.0))
         self.moves.append((page, msg["target"]))
         self.session.host.mode = go
@@ -161,8 +162,11 @@ class World:
     def arrive(self):
         self.pose, self.session.host.mode = HOME.copy(), None
 
+    def start(self) -> None:
+        self.job.start(PAGE, ("me", "page"), self.work)
+
     def run(self) -> dict:
-        self.job.start(PAGE, ("me", "page"), 3)
+        self.start()
         return self.end()
 
     def end(self) -> dict:
@@ -232,10 +236,10 @@ def test_the_wait_for_an_enable_ends_with_a_stop(monkeypatch, how):
     w = World(monkeypatch)
     monkeypatch.setattr(recalibrate, "POWER_S", 60.0)  # (past the time `end` gives the job)
     w.settling, w.unsettled = NEVER, CAL_LATE
-    w.job.start(PAGE, ("me", "page"), 3)
+    w.start()
     wait_until(lambda: w.settling < NEVER, 10.0, "the first refusal")
     if how == "a Stop":
-        w.stopped_since = True
+        w.live.stops.epoch += 1
     else:
         w.job.cancel("power release")
     assert w.end()["code"] == "stopped" and not w.moves and "enable" not in w.powers
@@ -281,32 +285,68 @@ def test_an_emulated_camera_is_refused_at_the_start(monkeypatch):
     w.live.vision.emulated = True
     assert w.job.view() is None  # the pages offer no Calibrate
     with pytest.raises(ValueError, match="no camera"):
-        w.job.start(PAGE, ("me", "page"), 3)
+        w.start()
     assert not w.job.running
 
 
 def test_a_second_start_is_refused_while_one_runs(monkeypatch):
     w = World(monkeypatch)
     w.move_ends = lambda go: None  # the move goes on
-    w.job.start(PAGE, ("me", "page"), 3)
+    w.start()
     until_step(w, "home")
     with pytest.raises(ValueError, match="already running"):
-        w.job.start(PAGE, ("me", "page"), 3)
+        w.start()
     w.job.cancel("test")
     assert w.end()["code"] == "stopped"
 
 
-@pytest.mark.parametrize("how", ["stop", "cancel"])
-def test_a_stop_mid_move_ends_it_where_the_machine_stands(monkeypatch, how):
-    w = World(monkeypatch)
-    w.move_ends = lambda go: None
-    w.job.start(PAGE, ("me", "page"), 3)
-    until_step(w, "home")
-    if how == "stop":
-        w.stopped_since = True
+@pytest.mark.parametrize("when", ["mid move", "as its last move is certified"])
+@pytest.mark.parametrize(
+    "how, why",
+    [
+        ("stop", "a Stop came"),
+        ("cancel", "job stop"),
+        ("hold", "the hold on the bench ran out"),
+        ("person", "a person took the machine over"),
+    ],
+    ids=["stop", "cancel", "its hold ran out", "a person took over"],
+)
+def test_what_ends_it_ends_it_where_the_machine_stands(monkeypatch, how, why, when):
+    """#1952: the end of the bench hold it was asked for under held the drives, and the job took that for the end of its move and moved home again. From
+    then on it is no use of the machine either: that would lift the pin (host/served/idlepark.py) that the hold's end sets."""
+    pinned: list = []
+
+    def ends():
+        idle, idle.hold_id, idle.saw_hold = w.live.idle, "h1", lambda hold_id: None
+        idle.pin = lambda why: pinned.append((why, w.job.busy))
+        if how == "stop":
+            w.live.stops.epoch += 1
+        elif how == "cancel":
+            w.job.cancel("job stop")
+        elif how == "hold":
+            holding.take(holding.record_path(), "h1", "me", "a window", now=holding.clock() - 100)
+            leasing.watch_hold(w.live)
+        else:
+            holding.take(holding.record_path(), "h1", "me", "a window")
+            leasing.admit_claim(w.live, {"type": "claim", "action": "take"}, PAGE + 1)
+
+    def certified(live, page, msg):
+        ends()
+        live.work.check()  # (as the start's install does)
+
+    if when == "mid move":
+        w = World(monkeypatch)
+        w.move_ends = lambda go: None
+        w.start()
+        until_step(w, "home")
+        ends()
     else:
-        w.job.cancel("job stop")
-    assert w.end()["code"] == "stopped"
+        w = World(monkeypatch, looks=(trusted,), pose=HOME + [0.9, 0.9, 0.9, 0.0, 0.0, 0.0])  # near for the look only
+        monkeypatch.setattr(recalibrate.realmove, "start", certified)
+        w.start()
+    got = w.end()
+    assert got["code"] == "stopped" and why in got["why"], got
+    assert pinned == ([(leasing.RAN_OUT, False)] if how == "hold" else [])
     assert w.session.host.mode is None and w.live.vision.calls == 1  # held; nothing after it
 
 
@@ -314,7 +354,7 @@ def test_the_moves_it_ends_keep_it_as_their_reason(monkeypatch):
     w = World(monkeypatch)
     w.state, w.move_ends = "on", lambda go: None
     w.session.host.mode = before = realmove.Go(SimpleNamespace(T=1.0))
-    w.job.start(PAGE, ("me", "page"), 3)
+    w.start()
     until_step(w, "home")
     home = w.session.host.mode
     w.job.cancel("job stop")
@@ -325,7 +365,7 @@ def test_the_moves_it_ends_keep_it_as_their_reason(monkeypatch):
 def test_while_it_runs_only_a_stop_or_letting_go_gets_through(monkeypatch):
     w = World(monkeypatch)
     w.move_ends = lambda go: None
-    w.job.start(PAGE, ("me", "page"), 3)
+    w.start()
     until_step(w, "home")
     p = w.live.policy
     for msg in ({"type": "move"}, {"type": "park"}, {"type": "power", "action": "enable"}, {"type": "mode"}):
@@ -351,7 +391,7 @@ def test_while_it_runs_only_a_stop_or_letting_go_gets_through(monkeypatch):
 def test_a_command_that_lets_the_drives_go_goes_through_and_ends_the_job(monkeypatch, msg):
     w = World(monkeypatch)
     w.move_ends = lambda go: None
-    w.job.start(PAGE, ("me", "page"), 3)
+    w.start()
     until_step(w, "home")
     assert w.job.refusal(msg, w.live.policy, False) is None
     assert w.end()["code"] == "stopped"
@@ -362,7 +402,7 @@ def test_with_no_machine_connected_it_is_refused_at_the_start(monkeypatch):
     w = World(monkeypatch)
     w.live.session = None
     with pytest.raises(ValueError, match="no machine"):
-        w.job.start(PAGE, ("me", "page"), 3)
+        w.start()
     assert not w.job.running
 
 
@@ -414,7 +454,7 @@ def test_an_enable_that_ends_in_a_fault_ends_the_job_with_the_boards_words(monke
 def test_a_session_that_ends_under_it_ends_it(monkeypatch):
     w = World(monkeypatch)
     w.move_ends = lambda go: None
-    w.job.start(PAGE, ("me", "page"), 3)
+    w.start()
     until_step(w, "home")
     w.live.session = session_stub()
     assert w.end()["code"] == "disconnected"

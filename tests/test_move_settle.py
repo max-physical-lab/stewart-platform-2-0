@@ -32,6 +32,11 @@ def _watch(measured: np.ndarray, t: float, *, lost: bool = False) -> list:
     host = host_stub(power="on", mode=go, t=t, lost=None, measured=lambda: measured)
     s = session_stub(host=host, runner=runner_stub(), machine=resting_machine(log=EventLog()))
     held: list = []
+
+    def hold(why=None, label="idle", stopped=False, ends=None):
+        assert ends is go, "the hold does not say which move it ends: it would end the one that took its place"
+        held.append((why, label))
+
     live = live_stub(
         session=s,
         started_by=7 if lost else None,
@@ -39,7 +44,7 @@ def _watch(measured: np.ndarray, t: float, *, lost: bool = False) -> list:
         current_trial=None,
         _finishing=None,
         _out=lambda m: held.append(("out", m)),
-        hold=lambda why=None, label="idle", stopped=False: held.append((why, label)),
+        hold=hold,
     )
     realhold.watch(live)
     return held

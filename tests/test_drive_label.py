@@ -51,7 +51,7 @@ def test_move_installs_a_mode_that_says_move_and_writes_no_label_after_the_drive
 
     actions: list = []
 
-    def drive(page, mode, rec=None, since=None, epoch=None, action="move", rate_deg_s=None):
+    def drive(page, mode, rec=None, since=None, work=None, action="move", rate_deg_s=None):
         seen.append(mode.label)  # (the stub installs nothing: the label is the mode's)
         actions.append(action)
 

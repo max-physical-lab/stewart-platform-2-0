@@ -3,7 +3,6 @@ methods (tests/test_stub_conformance.py keeps it so)."""
 
 from functools import partial
 from types import SimpleNamespace
-import threading
 import time
 from typing import Any, cast
 
@@ -14,12 +13,11 @@ from host.contract.verbs import policy_for
 
 
 def live_stub(**fields: Any) -> Any:
-    """A RealLive built by its own constructor (double_live), so every field the product reads is there, admitted under no Stop
-    (`admitted_epoch`), camd down (`vision` None). A test passes its own fields and methods beside them; a test that needs a Stop passes its
-    own `stops`. It is constructed with no session (as before one is up) and the test's is assigned after: the constructor's Stop trim would
+    """A RealLive built by its own constructor (double_live), so every field the product reads is there, camd down (`vision` None). A test passes
+    its own fields and methods beside them; a test that needs a Stop passes its own `stops`. It is constructed with no session (as before one is up) and the test's is assigned after: the constructor's Stop trim would
     otherwise bind to the fake's host."""
     live = double_live(lambda msg: None)
-    for name, value in {"admitted_epoch": lambda: 0, "vision": None, **fields}.items():
+    for name, value in {"vision": None, **fields}.items():
         setattr(live, name, value)
     return live
 
@@ -33,7 +31,7 @@ class LeaseStub(Lease):
 
 
 def real_live(session: Any, emit: Any, lease: Any = None, kind: str = "real") -> Any:
-    """A RealLive built by its own constructor (never object.__new__): a field the constructor adds (`_finishers`, the Stop counts) is then
+    """A RealLive built by its own constructor (never object.__new__): a field the constructor adds (`trials`, the Stop counts) is then
     there for every test that uses this, so a fixture cannot lag the class. A test sets the fields it needs after this, as it always did."""
     from host.served.reallive import RealLive  # lazy: the served session's import is heavy
 
@@ -54,10 +52,12 @@ def power_live(crank: Any, body: dict | None = None, **fields: Any) -> Any:
 END_METHODS = {"_guarded": "guarded", "_die": "die", "_shutdown": "shutdown", "_cancel_jobs": "cancel_jobs"}
 
 
-class CommandEpoch(threading.local):
-    """The command thread-local a RealLive reads (`_cmd.epoch`, host/served/reallive.py): None on a thread that runs no command."""
+def admitted(live: Any, msg: dict, page: Any = 1) -> Any:
+    """`page` sends `msg` now; within what it returns, the calling thread runs it as the command thread would (RealLive.command, run_command)."""
+    from host.session import leasing  # lazy: the served session's import is heavy
 
-    epoch: int | None = None
+    leasing.stamp(live, msg, page)
+    return live.under(msg.pop(leasing.WORK))
 
 
 def stops_for(live: Any, run: Any = None, start: Any = None) -> Any:
@@ -166,7 +166,6 @@ def double_live(
     emit: Any,
     body: dict | None = None,
     stop: Any = None,
-    cmd: Any = None,
     others: list | None = None,
     session: Any = None,
     lease: Any = None,
@@ -174,8 +173,8 @@ def double_live(
 ) -> Any:
     """A RealLive whose collaborators a test replaces (the test double the ratchet asks for: a subclass, so an override is a method, not a
     reach from outside). `body`: method name -> function taking self first (`_run`, `_guarded`, `_shutdown`, ...), set on the subclass;
-    `stop`: the stop event the constructor's is replaced by (`is_set`, `wait`, `set`); `cmd`: the command thread-local (`epoch`), both set on the
-    instance in the subclass's own init, so a test holds the object it drives."""
+    `stop`: the stop event the constructor's is replaced by (`is_set`, `wait`, `set`), set on the instance in the subclass's own init, so a test
+    holds the object it drives."""
     from host.served.reallive import RealLive  # lazy: the served session's import is heavy
 
     spec = cast(Any, SimpleNamespace(kind=kind))
@@ -190,8 +189,6 @@ def double_live(
             setattr(self.end, END_METHODS[k], partial(fn, self))
         if stop is not None:
             self._stop = stop
-        if cmd is not None:
-            self._cmd = cmd
         if others is not None:
             self._others = others  # (the loops the constructor made: none, for a test that starts nothing)
 

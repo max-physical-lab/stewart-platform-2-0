@@ -17,7 +17,7 @@ from host.contract import verbs
 def _live() -> Any:
     live: Any = object.__new__(visioncal.VisionCal)
     session = session_stub(host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None))
-    live.live = live_stub(session=session, admitted_epoch=lambda: 0)
+    live.live = live_stub(session=session)
     live.issuer = (None, None)
     live.on = False
     live.stream = None
@@ -44,9 +44,7 @@ def _dispatch(vision: Any, msg: dict) -> None:
     assert verbs.handler_for(calhandlers.REAL, msg) is calhandlers.vision_follow
     from host.served import realcmd
 
-    live: Any = double_live(
-        lambda msg: None
-    )  # the served machine's own admission methods (admitted_epoch, check_stop, admission_guard)
+    live: Any = double_live(lambda msg: None)
     live.vision, live.session = vision, vision.live.session
     live.stops.epoch, live.stops.lock = 0, threading.Lock()
     live.lease, live.policy = None, verbs.policy_for("real")
@@ -72,8 +70,7 @@ def test_follow_trim_admitted_before_stop_is_refused_and_public_trim_is_absent(m
 
     monkeypatch.setattr(calhandlers.calreads, "answer", lambda *a, **k: None)
     monkeypatch.setattr(calhandlers, "issuer", lambda live, page: (None, "page #1"))
-    cmd = _t.local()
-    live: Any = double_live(lambda msg: None, cmd=cmd)
+    live: Any = double_live(lambda msg: None)
     live.vision = None
     live.session = session_stub(
         host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None), geom=None
@@ -81,8 +78,7 @@ def test_follow_trim_admitted_before_stop_is_refused_and_public_trim_is_absent(m
     live.stops.epoch, live.stops.lock = 0, _t.Lock()
     msg = {"type": "calrun", "action": "trim", "leg": 0, "deg": 2.0}
     assert verbs.find(msg) is None and verbs.handler_for(calhandlers.REAL, msg) is None
-    cmd.epoch = 0
     live.stops.epoch = 1
     with pytest.raises(ValueError, match="Stop"):
-        caltrim.trim(live, 0, 2.0, epoch=cmd.epoch)
+        caltrim.trim(live, 0, 2.0, epoch=0)
     assert live.session.host.cal is None, "a trim a Stop voided changed the zero"
