@@ -82,8 +82,9 @@ def quick(test: str, seed: int, rate: float | None) -> dict:
         out["signature_error"] = str(e)
     out["asked"] = bands(tr.tick, tr.tilt)
     out["asked_ticks"] = spaced(tr.tick)
-    on = simgap._cut(log["t"], log["began"], p.secs)
-    out["plant_pose"] = bands(log["t"][on], log["pose"][on, 3:5])
+    if log["began"] is not None:
+        on = simgap._cut(log["t"], log["began"], p.secs)
+        out["plant_pose"] = bands(log["t"][on], log["pose"][on, 3:5])
     out["crank_ticks"] = spaced(np.asarray(log["crank_t"], float))
     return out
 
