@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S10 2 failed, 90 passed, 3 warnings in 13.73s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep       raise ValueError(f"not run: {STOP_CAME}")
+LOGgrep   ValueError: not run: a Stop came after it was asked for
+LOGgrep       raise ValueError(f"not run: {STOP_CAME}")
+test_nothing_a_command_does_comes_after_a_stop[calrun.restore]
+test_nothing_a_command_does_comes_after_a_stop[calrun.current, a trial]
+== S11 1 failed, 91 passed in 13.41s
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[calrun.current]
+== S13 1 failed, 91 passed in 14.67s
+LOGgrep _ test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile _
+LOGgrep tests/test_stop_admission_latency.py:38: in test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile
+LOGgrep E   AssertionError: a drive was admitted while the stopScript's state was pending
+LOGgrep FAILED tests/test_stop_admission_latency.py::test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile
+test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile
+== S19 8 failed, 84 passed in 15.30s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[stream]
