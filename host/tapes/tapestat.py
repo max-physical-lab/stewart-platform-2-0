@@ -1,5 +1,5 @@
 """The one delay/error computation of a run: a leg-bench run's (computed at the end of every run; analyses
-import this same function) and the shadow's windows (host/shadow/metrics.py: shadow crank vs real reading).
+import this same function).
 The read position lags the command: read(t) ~ cmd(t - D). D = mean over the six legs of each leg's best-fit shift
 (least squares, 0..60 ms, 0.1 ms resolution). Error = read(t) - cmd(t - D) with that one D for all legs: what is left
 once the delay is removed. A run slower than `min_peak` (MIN_PEAK) deg/s has no identifiable delay: {"slow": True}.

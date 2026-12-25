@@ -36,7 +36,7 @@ from host.base import eventlog
 from host.base.eventlog import DOWN, HEAD, UP
 from host.link import reads as rd
 from host.link import wire
-from host.shadow.replay import raw_base
+from host.shadow.events import raw_base
 from host.tapes.runlog import RunLog
 
 MOVED = 0.02  # deg: a target that has moved this far from where it was at `on` has started a motion (the reads' own dither is ~0.003)

@@ -37,7 +37,7 @@ def test_a_kept_world_stays_bounded_while_a_whole_one_grows():
 
 
 BUILDERS = {"build", "wired", "machine_around"}  # the calls that make a simulated machine's records (keep: its bound)
-SERVICES = ("host/emu/emulator.py", "host/session/siminproc.py", "host/shadow/machine.py")
+SERVICES = ("host/emu/emulator.py", "host/session/siminproc.py")
 
 
 def _builder_calls(src: str) -> list[ast.Call]:

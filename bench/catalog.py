@@ -9,7 +9,7 @@ covers, #1004; `segments` raw segments of it found on either disk, `gaps` number
 drive); without it the state dir is read, then its offload copy when the drive is mounted (`--no-offload` leaves the drive asleep). The first root is
 the state dir and the rest are copies of it: every row says where its record is (`where`: local | offload | both), its `rel` (the id for
 core.storage.resolve, which finds it wherever retention moved it) and its `sha256` where a ledger holds one. A link row's `rel` is what
-`python -m host.shadow.replay` takes: the log replayed through the simulator against what the real machine read, with its own calibration and rig.
+`host/shadow/events.py` `raw_base` takes: the log's bytes, read back as typed events.
 A search that finds nothing says so on stderr, with up to when each copy it read is complete (core.storage.not_held)."""
 
 from __future__ import annotations
