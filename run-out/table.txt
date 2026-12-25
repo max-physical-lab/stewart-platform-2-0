@@ -1,0 +1,4 @@
+test_balance_parts rc=0 6 passed in 2.87s
+test_balance_start rc=0 17 passed in 1.58s
+test_balance_score_emu rc=0 2 passed in 42.41s
+test_balance_plant rc=0 18 passed in 66.81s (0:01:06)
