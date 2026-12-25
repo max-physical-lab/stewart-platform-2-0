@@ -195,14 +195,12 @@ def test_adopt_refuses_a_file_that_changed_between_the_review_and_the_adopt(tmp_
 
 def test_lens_write_refuses_a_rev_that_moved_during_the_fit(tmp_path):
     store = CalStore(tmp_path / "cal.json", fullsync=False)
-    BC.write_lens(store, {"quality": "good"}, "a", "t0", 0)  # rev 1: creates the store
-    store.update(
-        BS.ACTOR["lens"], "another lens", lambda d: BS.set_lens(d, {"quality": "warn"}, {"status": "done"})
-    )  # rev 2
+    BC.write_lens(store, {"quality": "good"}, "a", 0)  # rev 1: creates the store
+    store.update(BS.ACTOR["lens"], "another lens", lambda d: BS.set_lens(d, {"quality": "warn"}))  # rev 2
     with pytest.raises(Conflict) as e:
-        BC.write_lens(store, {"quality": "good"}, "b", "t1", 1)  # the fit began at rev 1: refused, nothing written
+        BC.write_lens(store, {"quality": "good"}, "b", 1)  # the fit began at rev 1: refused, nothing written
     assert e.value.kind == "rev" and store.read()["rev"] == 2
-    BC.write_lens(store, {"quality": "good"}, "b", "t2", 2)  # the rev the fit began at: goes through
+    BC.write_lens(store, {"quality": "good"}, "b", 2)  # the rev the fit began at: goes through
     assert store.read()["rev"] == 3 and store.read()["lens"] == {"quality": "good"}
 
 
@@ -425,15 +423,13 @@ def test_the_hubs_own_writes_go_through_while_it_holds_the_port(tmp_path):
 def test_the_fit_writers_are_refused_while_a_hub_holds_the_port(tmp_path):
     """boardcal's lens write and skipwatch's baseline write (the same store call, with skipwatch's actor) go through CalStore's check."""
     store = CalStore(tmp_path / "cal.json", fullsync=False)
-    BC.write_lens(store, {"quality": "good"}, "a", "t0", 0)  # rev 1: no hub yet
+    BC.write_lens(store, {"quality": "good"}, "a", 0)  # rev 1: no hub yet
     _hub_holds_the_port(store.path)
     with pytest.raises(Conflict) as e:
-        BC.write_lens(store, {"quality": "warn"}, "b", "t1", 1)
+        BC.write_lens(store, {"quality": "warn"}, "b", 1)
     assert e.value.kind == "held"
     with pytest.raises(Conflict) as e:
-        store.update(
-            BS.ACTOR["model"], "baseline", lambda d: BS.set_model(d, {"rms_px": 0.1}, {"status": "done"}), expect_rev=1
-        )
+        store.update(BS.ACTOR["model"], "baseline", lambda d: BS.set_model(d, {"rms_px": 0.1}), expect_rev=1)
     assert e.value.kind == "held"
     assert store.read()["rev"] == 1 and store.read()["lens"] == {"quality": "good"}
 
