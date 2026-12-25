@@ -184,3 +184,5 @@ shn-4 cmd cloud/sharp-new shn-4 env SEL=sel uv run python mut/run.py X09 X10 X11
 shn-5 cmd cloud/sharp-new shn-5 env SEL=sel uv run python mut/run.py S31 S32 S33 S34 S40 S42 S43 S47 S48 S51 S52 S55 S56 S57
 shn-6 cmd cloud/sharp-new shn-6 env SEL=sel uv run python mut/run.py S58 S59 S82 S83 S84 S85 S86 S87 X13 X14 B01 B02 B03 B04
 shn-7 cmd cloud/sharp-new shn-7 env SEL=sel uv run python mut/run.py B05 B06 B07 B08 B09 B10 B11 S53 X15 X16 X17 N1 N1r
+sht-0 cmd cloud/sharp-time sht-0 sh mut/time2.sh
+sht-1 cmd cloud/sharp-time sht-1 sh mut/many.sh 10 12
