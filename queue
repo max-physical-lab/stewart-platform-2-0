@@ -35,3 +35,8 @@ pf-033 cmd prepare-flow-fixed pf-unit-h sh tools/test-one.sh tests/test_recalibr
 pf-034 cmd prepare-flow-fixed pf-prepfit-h sh tools/test-one.sh tests/test_prepfit.py
 pf-035 cmd prepare-flow-fixed pf-imuid-h sh tools/test-one.sh tests/test_imuid.py
 pf-036 cmd prepare-flow-fixed pf-hub-h sh tools/test-one.sh tests/test_recalibrate.py -k through_the_hub
+r1-probe cmd cloud/r1-probe r1-probe sh -c "sh tools/test-one.sh tests/test_r1_probe.py > $OUT/log.txt 2>&1"
+r1-mg cmd cloud/r1-probe r1-mg sh -c "uv run python r1mut.py tests/test_modegate.py 5 6 7 > $OUT/log.txt 2>&1"
+r1-ra cmd cloud/r1-probe r1-ra sh -c "uv run python r1mut.py tests/test_recalibrate.py 1 2 > $OUT/log.txt 2>&1"
+r1-rb cmd cloud/r1-probe r1-rb sh -c "uv run python r1mut.py tests/test_recalibrate.py 3 4 > $OUT/log.txt 2>&1"
+r1-rc cmd cloud/r1-probe r1-rc sh -c "uv run python r1mut.py tests/test_recalibrate.py 8 9 > $OUT/log.txt 2>&1"
