@@ -1,0 +1,1139 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-960e42",
+ "commit": "79fe4b84a2e524850c3e2aa62fe50d713b5fdc44",
+ "ended": 1798236569,
+ "parts": [
+  {
+   "all": "cba5f6148c883efc",
+   "file": "tests/test_balance_reference.py",
+   "peak": 448,
+   "rc": 0,
+   "red": [],
+   "s": 26.5,
+   "shared": {
+    "bound_law": 0.34
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_reference.py::test_a_ball_found_after_its_path_has_ended_is_fetched_by_a_way": [
+     1.12
+    ],
+    "tests/test_balance_reference.py::test_a_ball_lost_and_found_goes_on_along_the_path": [
+     0.84
+    ],
+    "tests/test_balance_reference.py::test_a_curve_that_is_no_finite_number_is_refused_wherever_it_comes_on_the_path[terms0-2.0]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_curve_that_is_no_finite_number_is_refused_wherever_it_comes_on_the_path[terms1-nan]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_curve_that_is_no_finite_number_is_refused_wherever_it_comes_on_the_path[terms2-2.0]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handled_path_is_read_back_from_its_tape[back]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handled_path_is_read_back_from_its_tape[change]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handled_path_is_read_back_from_its_tape[kick]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handled_path_is_read_back_from_its_tape[stop]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_that_is_not_on_the_path_is_refused[-0.1]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_that_is_not_on_the_path_is_refused[9.1]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_that_is_not_on_the_path_is_refused[nan]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_too_short_for_the_check_to_see_is_no_path[-1.0]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_too_short_for_the_check_to_see_is_no_path[0.0001]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_too_short_for_the_check_to_see_is_no_path[0.039]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_too_short_for_the_check_to_see_is_no_path[0.0]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_handling_too_short_for_the_check_to_see_is_no_path[nan]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_kick_is_a_run_up_that_leaves_the_path_at_its_speed": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_kick_leaves_the_law_to_bring_the_ball_back_to_its_path": [
+     1.24
+    ],
+    "tests/test_balance_reference.py::test_a_path_changed_goes_over_to_the_other_curve": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_is_taken_back_or_stopped_on_the_curve_it_went_over_to_last": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_kept_before_it_could_be_handled_is_read_back": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_starts_and_ends_at_rest_on_the_centre_with_no_step_in_its_jerk[circle]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_starts_and_ends_at_rest_on_the_centre_with_no_step_in_its_jerk[figure8]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_starts_and_ends_at_rest_on_the_centre_with_no_step_in_its_jerk[irregular]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_stopped_rests_where_it_was_and_goes_on_from_there": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_taken_back_goes_the_way_it_came": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_path_told_on_the_way_to_a_target_is_followed": [
+     1.22
+    ],
+    "tests/test_balance_reference.py::test_a_path_within_its_rate_is_followed_as_it_is[F12]": [
+     0.01,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_a_path_within_its_rate_is_followed_as_it_is[F14]": [
+     0.0,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_a_path_within_its_rate_is_followed_as_it_is[F6]": [
+     0.0,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_a_path_within_its_rate_is_followed_as_it_is[F7]": [
+     0.0,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_a_paths_check_by_the_law_is_against_its_own_limits": [
+     0.12
+    ],
+    "tests/test_balance_reference.py::test_a_paths_speed_and_acceleration_are_those_of_its_position[back]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_paths_speed_and_acceleration_are_those_of_its_position[change]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_paths_speed_and_acceleration_are_those_of_its_position[circle]": [
+     0.05
+    ],
+    "tests/test_balance_reference.py::test_a_paths_speed_and_acceleration_are_those_of_its_position[figure8]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_paths_speed_and_acceleration_are_those_of_its_position[irregular]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_paths_speed_and_acceleration_are_those_of_its_position[kick]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_paths_speed_and_acceleration_are_those_of_its_position[stop]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_a_target_told_on_a_path_goes_on_from_the_paths_own_motion": [
+     0.66
+    ],
+    "tests/test_balance_reference.py::test_a_throw_told_on_a_path_ends_it_and_a_path_told_over_a_throw_ends_that": [
+     0.21
+    ],
+    "tests/test_balance_reference.py::test_a_turned_path_is_the_same_path_turned": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_check_reads_the_path_from_its_start_to_its_end[1.0]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_check_reads_the_path_from_its_start_to_its_end[4.5]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_check_reads_the_path_from_its_start_to_its_end[8.0]": [
+     0.01
+    ],
+    "tests/test_balance_reference.py::test_check_refuses_a_path_that_is_no_number": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_check_refuses_a_path_the_plate_cannot_give_with_the_numbers": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_every_kick_of_a_path_leaves_it_at_its_own_speed": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_the_check_sees_the_most_that_the_shortest_handling_asks": [
+     0.01
+    ],
+    "tests/test_balance_reference.py::test_the_law_follows_a_path_to_its_end_and_rests_the_ball_there[circle-4.0]": [
+     1.61
+    ],
+    "tests/test_balance_reference.py::test_the_law_follows_a_path_to_its_end_and_rests_the_ball_there[figure8-4.0]": [
+     1.8
+    ],
+    "tests/test_balance_reference.py::test_the_law_follows_a_path_to_its_end_and_rests_the_ball_there[irregular-8.0]": [
+     1.87
+    ],
+    "tests/test_balance_reference.py::test_the_law_is_led_by_one_way_and_following_has_no_switch": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_the_law_leads_the_path_by_what_the_drives_lag": [
+     2.51
+    ],
+    "tests/test_balance_reference.py::test_the_law_takes_the_ball_along_a_path_that_is_handled[back]": [
+     1.4
+    ],
+    "tests/test_balance_reference.py::test_the_law_takes_the_ball_along_a_path_that_is_handled[change]": [
+     1.66
+    ],
+    "tests/test_balance_reference.py::test_the_law_takes_the_ball_along_a_path_that_is_handled[stop]": [
+     1.79
+    ],
+    "tests/test_balance_reference.py::test_the_law_waits_at_the_start_of_a_path_that_is_to_begin_later": [
+     0.54
+    ],
+    "tests/test_balance_reference.py::test_the_shapes_are_what_they_are_called_and_their_size_is_the_farthest_they_go": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_the_target_a_path_ends_at_told_on_the_path_ends_it_now": [
+     0.59
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_is_worked_out_before_the_run": [
+     0.77,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F10]": [
+     0.55,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F11]": [
+     0.44,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F12]": [
+     0.07,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F13]": [
+     0.08,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F14]": [
+     0.09,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F15]": [
+     0.07,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F16]": [
+     0.35,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F17]": [
+     0.35,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F1]": [
+     0.08,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F2]": [
+     0.07,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F3]": [
+     0.08,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F4]": [
+     0.07,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F5]": [
+     0.08,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F6]": [
+     0.08,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F7]": [
+     0.08,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F8]": [
+     0.07,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound[F9]": [
+     0.85,
+     "bound_law"
+    ],
+    "tests/test_balance_reference.py::test_what_makes_no_path_is_refused[bad0-one of circle]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_what_makes_no_path_is_refused[bad1-lap]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_what_makes_no_path_is_refused[bad2-half]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_what_makes_no_path_is_refused[bad3-ramp]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_what_makes_no_path_is_refused[bad4-0.04 <= ramp]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_what_makes_no_path_is_refused[bad5-finite]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_what_makes_no_path_is_refused[bad6-finite]": [
+     0.0
+    ],
+    "tests/test_balance_reference.py::test_without_a_planner_a_target_still_ends_the_path": [
+     0.5
+    ]
+   }
+  },
+  {
+   "all": "816f2fcaad6485b6",
+   "file": "tests/test_real_enable_emu.py",
+   "peak": 533,
+   "rc": 0,
+   "red": [],
+   "s": 20.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_enable_emu.py::test_enable_before_the_trim_ramp_has_finished_moves_no_crank": [
+     6.41
+    ],
+    "tests/test_real_enable_emu.py::test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read": [
+     11.42
+    ]
+   }
+  },
+  {
+   "all": "7183d874e720f420",
+   "file": "tests/test_routine_emu.py",
+   "part": true,
+   "peak": 1365,
+   "rc": 0,
+   "red": [],
+   "s": 48.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id": [
+     45.09
+    ]
+   }
+  },
+  {
+   "all": "5513cdf5292d929f",
+   "file": "tests/test_turn_recovery_emu.py",
+   "peak": 641,
+   "rc": 0,
+   "red": [],
+   "s": 38.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_turn_recovery_emu.py::test_a_leg_that_jumped_under_drive_stays_held_after_another_legs_re_zero_and_a_restart": [
+     34.29
+    ]
+   }
+  },
+  {
+   "all": "589244aa7f0d76f1",
+   "file": "tests/test_walkbatch.py",
+   "part": true,
+   "peak": 749,
+   "rc": 0,
+   "red": [],
+   "s": 57.1,
+   "shared": {
+    "safety": 4.03
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[10]": [
+     0.02
+    ],
+    "tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[2]": [
+     0.01
+    ],
+    "tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[3]": [
+     0.01
+    ],
+    "tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[4]": [
+     0.01
+    ],
+    "tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[5]": [
+     0.01
+    ],
+    "tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[7]": [
+     0.02
+    ],
+    "tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[8]": [
+     0.02
+    ],
+    "tests/test_walkbatch.py::test_a_trajectory_leaving_the_space_is_refused_at_the_same_first_sample[to3]": [
+     2.93,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_admission_judges_a_script_the_same_in_blocks": [
+     2.96,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_an_exception_in_a_walk_thread_propagates_and_never_passes_the_block[1]": [
+     0.43,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_every_tick_the_walk_covers_is_in_its_checkpoints_certified_ball": [
+     5.96,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_near_the_wall_the_walk_falls_back_to_the_ticks_and_refuses_where_the_one_pose_walk_does": [
+     5.45,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_rotation_heavy_lines_are_first_refused_where_the_one_pose_walk_refuses": [
+     18.38,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_the_batch_judges_every_pose_as_check_does_and_computes_what_it_computes[1.0-1]": [
+     3.88,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_the_batch_judges_every_pose_as_check_does_and_computes_what_it_computes[1.6-2]": [
+     5.7,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_the_batch_judges_every_pose_as_check_does_and_computes_what_it_computes[2.2-3]": [
+     4.17,
+     "safety"
+    ],
+    "tests/test_walkbatch.py::test_the_vector_measure_is_the_scalar_one_row_by_row_and_the_unit_is_mm_per_rad_of_degrees": [
+     0.01
+    ],
+    "tests/test_walkbatch.py::test_the_vectorised_script_side_is_the_scalar_one_bit_for_bit": [
+     0.46,
+     "safety"
+    ]
+   }
+  },
+  {
+   "all": "c696f90a70fd8be1",
+   "file": "tests/control_readiness_fresh.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_readiness_fresh.test.mjs::1 hello with the power off locks Balance with the host's words (the page's own gate is open)": [
+     0
+    ],
+    "tests/control_readiness_fresh.test.mjs::2 a pushed readiness after the power comes on unlocks Balance, with no reload": [
+     0
+    ],
+    "tests/control_readiness_fresh.test.mjs::3 an older document never replaces a newer one; an equal revision (a repeat) is taken": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "422af1eb2ab55187",
+   "file": "tests/test_relink_swap.py",
+   "peak": 291,
+   "rc": 0,
+   "red": [],
+   "s": 3.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relink_swap.py::test_a_demote_after_the_shutdown_makes_no_relink": [
+     0.01
+    ],
+    "tests/test_relink_swap.py::test_a_demote_during_an_adoption_waits_for_it_and_closes_the_adopted_session": [
+     0.05
+    ],
+    "tests/test_relink_swap.py::test_a_demote_whose_close_raises_still_lets_the_port_go": [
+     0.02
+    ],
+    "tests/test_relink_swap.py::test_a_release_the_store_cannot_make_stays_pending_and_a_retry_clears_it": [
+     0.02
+    ],
+    "tests/test_relink_swap.py::test_a_shutdown_during_a_demote_halts_the_relink_the_demote_makes": [
+     0.03
+    ],
+    "tests/test_relink_swap.py::test_a_shutdown_whose_close_raises_still_lets_the_port_go": [
+     0.01
+    ],
+    "tests/test_relink_swap.py::test_a_stop_during_the_claim_opens_nothing_and_the_claim_goes": [
+     0.02
+    ],
+    "tests/test_relink_swap.py::test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go": [
+     0.02
+    ],
+    "tests/test_relink_swap.py::test_two_retries_at_once_release_each_pending_claim_once": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "cf6dc2e702376f55",
+   "file": "tests/test_usb.py",
+   "peak": 400,
+   "rc": 0,
+   "red": [],
+   "s": 11.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_usb.py::test_a_pipe_keeps_order_and_is_late_or_loses_a_frame_now_and_then": [
+     0.84
+    ],
+    "tests/test_usb.py::test_the_pcs_tick_jitters_about_its_schedule_and_now_and_then_runs_late": [
+     0.1
+    ],
+    "tests/test_usb.py::test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before": [
+     8.25
+    ]
+   }
+  },
+  {
+   "all": "6176530e3c9fe98a",
+   "file": "tests/test_setpoint_kernel.py",
+   "peak": 335,
+   "rc": 0,
+   "red": [],
+   "s": 9.7,
+   "shared": {
+    "budget": 1.84
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_setpoint_kernel.py::test_a_clock_going_back_a_long_gap_and_a_jittery_drag_are_the_numpy_filters": [
+     0.71,
+     "budget"
+    ],
+    "tests/test_setpoint_kernel.py::test_a_slider_jumping_one_axis_at_a_time_is_the_numpy_filters": [
+     1.79,
+     "budget"
+    ],
+    "tests/test_setpoint_kernel.py::test_a_sway_then_a_held_target_settling_to_still_is_the_numpy_filters": [
+     1.58,
+     "budget"
+    ],
+    "tests/test_setpoint_kernel.py::test_a_tick_rebinds_x_and_v_and_never_writes_into_them": [
+     0.03,
+     "budget"
+    ],
+    "tests/test_setpoint_kernel.py::test_at_rest_on_the_target_the_step_is_the_target_without_work": [
+     0.0
+    ],
+    "tests/test_setpoint_kernel.py::test_braking_still_triggers_for_a_real_overshoot_and_not_for_the_cap": [
+     0.05
+    ],
+    "tests/test_setpoint_kernel.py::test_taken_over_past_the_ceiling_the_brake_is_the_numpy_filters": [
+     0.36,
+     "budget"
+    ],
+    "tests/test_setpoint_kernel.py::test_the_brake_decision_is_the_same_under_any_sum_order": [
+     0.52
+    ],
+    "tests/test_setpoint_kernel.py::test_the_hand_written_reductions_are_numpys_blas_on_random_data": [
+     0.11
+    ],
+    "tests/test_setpoint_kernel.py::test_the_kernel_is_pinned_on_every_platform": [
+     0.32
+    ]
+   }
+  },
+  {
+   "all": "af28b1c870dce7e1",
+   "file": "tests/test_balance_fidelity.py",
+   "peak": 211,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_fidelity.py::test_crossings_of_a_bounce": [
+     0.05
+    ],
+    "tests/test_balance_fidelity.py::test_crossings_without_a_full_contact_raises_instead_of_none[gap0-never touched]": [
+     0.0
+    ],
+    "tests/test_balance_fidelity.py::test_crossings_without_a_full_contact_raises_instead_of_none[gap1-had not ended]": [
+     0.04
+    ]
+   }
+  },
+  {
+   "all": "9c75718cee9920d1",
+   "file": "tests/test_host_shutdown.py",
+   "peak": 337,
+   "rc": 0,
+   "red": [],
+   "s": 3.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_host_shutdown.py::test_a_session_built_while_the_server_goes_is_never_started": [
+     0.02
+    ],
+    "tests/test_host_shutdown.py::test_a_stop_survives_its_waiter_being_cancelled": [
+     0.01
+    ],
+    "tests/test_host_shutdown.py::test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on": [
+     0.21
+    ]
+   }
+  },
+  {
+   "all": "ffc86fc2fb6f3d8e",
+   "file": "tests/test_power_dispatch.py",
+   "peak": 314,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_power_dispatch.py::test_a_platform_enable_written_stands_as_the_hosts_own_request_for_as_long_as_a_drive_waits_on_it": [
+     0.0
+    ],
+    "tests/test_power_dispatch.py::test_platform_enable_goes_to_the_machine_only_when_the_pose_is_known": [
+     0.0
+    ],
+    "tests/test_power_dispatch.py::test_platform_reboot_needs_a_leg_and_is_refused_on_a_running_machine": [
+     0.04
+    ],
+    "tests/test_power_dispatch.py::test_platform_refuses_an_enable_before_the_machine_is_told_when_the_state_forbids_it": [
+     0.0
+    ],
+    "tests/test_power_dispatch.py::test_platform_releases_once_the_rules_pass_and_holds_after": [
+     0.0
+    ],
+    "tests/test_power_dispatch.py::test_platform_treats_a_release_with_the_drives_off_as_done_and_tells_the_machine_nothing": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "b048ca4e6facd602",
+   "file": "tests/control_inflight.test.mjs",
+   "peak": 80,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_inflight.test.mjs::1 every command the confirm table names has a case here, and the table names only real outcomes": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::10 the waits, pinned: 2 s for a command a frame shows (as the page always lapsed it); 120 s for a Go or a Run, which plan 5\u201327 s first": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::11 a burst of Stop presses (50 within 100 ms) sends once; a press at stopRepeat is sent again": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::12 stopRepeat is 250 ms: a Stop 300 ms after the sent one is sent; a Stop answered before the next press is sent at once": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::13 Stop and E-stop are independent: each repeat window is its own": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::14 a Stop is never blocked by another command asking (a Run, a move, a mode change)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::15 a refusal ends a Stop wait, so the next press sends at once (no collapse by a refused one)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::16 calrun.job.stop has a page sender (the Machine window's Stop) and its confirm entry: a Stop, shown by a frame whose job is no longer running": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::17 reconnect (clear) during an unanswered Stop keeps it as a timeout (its cue persists); another ask is dropped": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::18 a stopped or off frame cannot answer this E-stop, even after a timeout or reconnect": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::19 a Script Stop can still be shown by a late frame": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::2 asking \u2192 shown by the frame that shows it (frame) or by the host reply (reply); a frame that does not show it leaves it asking": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::20 a Stop whose certification the frame shows winding down waits up to the planning wait from its press, not the ask wait": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::21 E-stop matches only its own board reply and ignores older success and refusal": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::22 a delayed board refusal is reported after the wait, and does not become a success on an off frame": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::23 a late refusal for the previous Stop cannot replace the new Stop timeout": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::24 a success cannot overwrite the same Stop already refused": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::25 duplicate replies cannot change an already confirmed Stop": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::26 the stopped states are the host's enable guard, all firmware states": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::27 power.stop timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::28 power.stop refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::29 power.stop dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::3 a command with no observable confirmation is not confirmed by any frame or reply: it ends by a refusal or the lapse": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::30 stopScript timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::31 stopScript refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::32 stopScript dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::33 a refusal never clears a cue that already stands: a re-press refused after a lapse replaces the words, the cue stays": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::34 a Stop refused with no reason still says it is refused (no empty words)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::35 a stopScript frame without host says nothing about the script: the ask stays, no cue is cleared": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::36 endWord ignores a dropped Stop: nothing to say for it (the next outcome of the same control is the one said)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::37 link down: a non-Stop ask ends now as dropped with the reason (its busy control says \"not sent: link down\", no wait for the lapse)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::38 link down: a Stop asking ends as a timeout and its cue is not cleared by a stopped frame": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::4 asking \u2192 refused when the host refuses the command (refuse(type, action))": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::5 asking \u2192 timeout on the policy wait of its command (fake clock): the shown value reverts at the lapse": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::6 a re-press of a command still asking is a no-op (begin \u2192 false), unless the command declares rearm": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::7 subscribers hear each change of a command (begin, shown, refused, timeout, drop)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::8 cmd.run: one press sends once; a second press while it asks is not sent; a send that throws leaves nothing asking": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::9 the host's refusal ends the wait where its words are shown (refusals.js \u2192 inflight.refuse)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "6aedcfb517e64632",
+   "file": "tests/test_release_patience.py",
+   "peak": 287,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_release_patience.py::test_a_refusal_that_names_another_state_is_raised_at_once": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_the_machine_finds_off_where_the_rules_saw_the_drives_on_is_a_success": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_the_machine_refuses_for_an_old_read_is_asked_again": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_the_platform_still_settles_under_is_asked_again": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_with_the_drives_off_already_is_a_success_that_sends_nothing": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_with_the_drives_still_on_that_the_machine_refuses_is_a_failure": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_rule_that_a_moment_does_not_lift_is_raised_at_once": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_no_verb_summary_says_a_release_while_off_is_refused": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_only_a_release_is_asked_again[clear]": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_only_a_release_is_asked_again[enable]": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_only_a_release_is_asked_again[reboot]": [
+     0.04
+    ],
+    "tests/test_release_patience.py::test_the_patience_bounds_the_asks_and_the_last_refusal_is_raised": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "04d85c1c9a99d1ef",
+   "file": "tests/control_cmd_contract.test.mjs",
+   "peak": 80,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_cmd_contract.test.mjs::1 a local refusal reaches the call's sink exactly once and nothing is sent; with no sink it throws": [
+     0
+    ],
+    "tests/control_cmd_contract.test.mjs::2 a bounded refusal has the page's shape: re and action, code bad_value, the message in plain words; the bounds phrase goes to the console": [
+     0
+    ],
+    "tests/control_cmd_contract.test.mjs::3 a row without an action has no action key, and keeps its widget": [
+     0
+    ],
+    "tests/control_cmd_contract.test.mjs::4 a row this machine lacks has its action when it has one, and no widget (the row names it)": [
+     0
+    ],
+    "tests/control_cmd_contract.test.mjs::5 a bound is inclusive at both ends, for a single value and for each element of a list": [
+     0
+    ],
+    "tests/control_cmd_contract.test.mjs::6 a null field of an open row (a sim world's) is refused, not sent; an absent field is left out": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "2fd9526f28d4550b",
+   "file": "tests/control_busy_commands.test.mjs",
+   "peak": 108,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_busy_commands.test.mjs::1 power.enable: busy on the press frame; a second press is not sent; the frame that shows the drives enabling ends it": [
+     0.02
+    ],
+    "tests/control_busy_commands.test.mjs::10 Go: the planning shows on the press frame; the certifying percent shows its progress; a refusal ends it": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::11 Run: a run shows as running from its first tick (no way home), then done": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::12 Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after stopRepeat sends; they are independent; a refusal resets the next press": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::2 Enable says that the plate moves: its title before the press, the card's line while the drives come on": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::3 power.enable: a host refusal ends the busy and the card says why; a lapse with no answer ends it too": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::4 power.release: two presses (the first arms, no busy); the second is busy and ends on the frame that shows the drives off": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::5 claim.take: two presses within ARM_MS send; busy on the sending press; the frame that shows this page holding it ends it": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::6 claim.take: another playground tab holding the lease does not end this page's busy; this page holding it (hello.you) does": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::7 claim.take: a host refusal ends the busy; the armed label reverts by the clock with no frame (bug d)": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::8 Run: press is busy on the same frame with Starting\u2026; a second press is not sent; Stop stays pressable": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::9 Run: the running script ends the busy (started); a refusal ends it and shows on the card": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "48f74aee604a4593",
+   "file": "tests/disturb_dock.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_dock.test.mjs::1 the dock offers exactly three actions, Drag, Rotate and Hit, and the More tool: nothing else to press": [
+     0.01
+    ],
+    "tests/disturb_dock.test.mjs::10 the result line reads in plain words: at rest after, not at rest, peak kept": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::2 the dock's labels are attributes, not JS expandos (aria-label is what readers and selectors see)": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::3 Move: the actions are off, More stays on, and the dock says why; its title is the reason and goes back when unlocked": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::4 paused: the actions are off and the note says Resume; More stays on; back to Disturb, all on again": [
+     0.01
+    ],
+    "tests/disturb_dock.test.mjs::5 the lit action is the one the model holds: a press asks the model, and a refused press puts the model's back": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::6 the live number is the badge of the lit action: the impulse while a hit charges, nothing otherwise": [
+     0.01
+    ],
+    "tests/disturb_dock.test.mjs::7 the CSS blocks no dock or tools row in Move: the kit locks the controls, the title shows the reason": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::8 the card has one size and no head control; the open state sets the width": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::9 the dock's width: the card's when open, the content's (max-content) when closed": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "da17853d2c8d92f3",
+   "file": "tests/control_golden_messages.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_golden_messages.test.mjs::1 the table: ids are unique, and each has a driver": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::10 Clear \u00b7 one press (a fault frame)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::11 Motor on \u00b7 one press (the supply off)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::12 Motor off \u00b7 first press only: arms, sends nothing": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::13 Motor off \u00b7 second press within ARM_MS": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::14 \u00d7 \u00b7 one press (the machine was turned by hand: the rotation warning stands)": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::15 Restart \u00b7 one press (a doubted position on a machine no camera sees)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::16 Calibrate \u00b7 one press (a doubt about the legs is the alarm, and Calibrate is the way out)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::17 Script Run \u00b7 Run with the picked script": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::18 Script Stop (stopScript) \u00b7 Stop": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::19 Script Run with loop \u00b7 Run, then its recording is written and it finished: the re-run": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::2 lease chip (renew) \u00b7 a frame says this page drives; the renewal sends": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::20 Go (Move) \u00b7 Go, speed 60 %": [
+     0.08
+    ],
+    "tests/control_golden_messages.test.mjs::21 Target sliders (Stream) \u00b7 a slider drag lands (the stream of the pose)": [
+     0.03
+    ],
+    "tests/control_golden_messages.test.mjs::22 Target band walls \u00b7 a slider move in Stream or Move asks the walls": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::23 Target band walls (paused) \u00b7 a slider move asks the walls while paused: nothing is sent; the ask waits for Resume": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::24 mode switch (bar.modes) \u00b7 switch to Stream": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::25 mode switch (bar.modes): Balance \u00b7 switch to Balance: the trial seconds come from the mode row (hello valueDefaults, 20 s); the host refuses a Balance without them": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::26 Rate (bar.rate) \u00b7 a rate of 2": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::27 Pause (bar.pause) \u00b7 press while running": [
+     0.02
+    ],
+    "tests/control_golden_messages.test.mjs::28 Resume (badge) \u00b7 press while paused": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::29 Stop (Calibrate) \u00b7 Stop pressed while a calibration runs": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::3 Take control \u00b7 another page holds a live lease: two presses within ARM_MS": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::30 ball kind select \u00b7 pick ping-pong": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::31 \u00d7 (take the ball away) \u00b7 press": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::32 Flick \u00b7 press": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::33 Push \u00b7 press": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::34 Place \u00b7 press": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::35 Throw \u00b7 press (the aim as set)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::36 by select (speed) \u00b7 configure asks the aim (the hello preview), then the by select is set to speed: each preview after its debounce": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::37 \ud83c\udfb2 Roll (verified envelope) \u00b7 a verified drop rolled by the host": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::38 lease renewal (default 1 s) \u00b7 a frame each 999, 1000, 1999, 2000 ms: a claim at 0, 1000, 2000 (the boundary, both sides)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::39 lease renewal (leaseRenewS 2) \u00b7 hello leaseRenewS 2: a claim at 0, 2000, 4000 only": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::4 Take control \u00b7 the other holder lapsed (ttl 0): one press": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::40 script loop after a run off its path \u00b7 its recording says it left its path: no re-run": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::41 script loop after a stopped run \u00b7 its recording says stopped: no re-run": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::42 throw by speed, arc high \u00b7 by speed with value 9 on a high arc: speed is value \u00d7 1000 (9000), arc high": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::43 throw with spin \u00b7 spin 1 rev/s at azimuth 0: the spin vector is (0, 2\u03c0, 0)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::44 Drag: a drag on the plate \u00b7 press, drag past the threshold, release: start (kind drag, the press point), the level, end": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::45 Drag: the hand resting \u00b7 a drag held still for 600 ms: the level repeats on a beat (three of 200 ms) so the host's TTL never lapses": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::46 stream throttle (SEND_MS 33) \u00b7 moves at 1010, 1040, 1045, 1100 ms: the 1040 move waits its timer (33 ms from the first, not 40), the 1045 move queues behind it, the 1100 move is past the window and sends at once": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::47 stream throttle: the last value is sent on release \u00b7 a move inside the throttle window, then release: the queued level is sent before the end": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::48 rounding \u00b7 a 45\u00b0 drag \u00b7 a 45\u00b0 drag: the level's vector at 4 decimals (not 3)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::49 ball \u00b7 Drag: a drag on the ball \u00b7 a drag on the ball: start (target ball, no point), the level, end": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::5 Enable \u00b7 one press (drives off)": [
+     0.01
+    ],
+    "tests/control_golden_messages.test.mjs::50 Rotate: a sweep about the plate's centre \u00b7 the pointer sweeps a quarter turn about the centre (the full torque): start (kind rotate), the level about +z, end": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::51 Rotate: a sweep the other way \u00b7 a quarter turn backwards: the level about -z": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::52 Hit: a click on the plate \u00b7 press and release at once (25 ms held): the impulse, down onto the plate": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::53 rounding \u00b7 a click on a tilted plate \u00b7 a click on a tilted plate: the normal's direction at 4 decimals (-0.1235, not -0.124)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::54 ball \u00b7 Hit: a click on the ball \u00b7 a click on the ball: the impulse along the way away from the hand (+x), no point": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::6 Release \u00b7 first press only: arms, sends nothing": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::7 Release \u00b7 second press within ARM_MS": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::8 E-stop \u00b7 one press (locked only while the link is down)": [
+     0
+    ],
+    "tests/control_golden_messages.test.mjs::9 Park \u00b7 one press (drives on)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "77b988655f9398d0",
+   "file": "tests/control_notice.test.mjs",
+   "peak": 78,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_notice.test.mjs::1 the five legal forms, and the two roles a level may take": [
+     0
+    ],
+    "tests/control_notice.test.mjs::10 a state word is text in a node with no role": [
+     0
+    ],
+    "tests/control_notice.test.mjs::2 a card note: a result carries no role; a refusal (tone bad) is role=alert; a generic line takes the role back": [
+     0
+    ],
+    "tests/control_notice.test.mjs::3 a note refuses an unknown tone, naming the fix (the refuse path is gone: a refusal is set(text, bad))": [
+     0
+    ],
+    "tests/control_notice.test.mjs::4 a transient message is role-set at creation and at each show, and clears when its time is up; onEnd runs only then": [
+     0
+    ],
+    "tests/control_notice.test.mjs::5 a sticky message holds until the next show or clear, and a replaced timer does not clear the newer words": [
+     0
+    ],
+    "tests/control_notice.test.mjs::6 a toast keeps its words when it ends: only its shown class goes (the desk fades it out with them)": [
+     0
+    ],
+    "tests/control_notice.test.mjs::7 a container that is a notice by its content takes its level\u2019s role only": [
+     0
+    ],
+    "tests/control_notice.test.mjs::8 the reason line: one line, set to the gate\u2019s reason, nothing when it may run": [
+     0
+    ],
+    "tests/control_notice.test.mjs::9 a progress row is not live by default (its words change per frame); live: true makes it role=status for milestones": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
