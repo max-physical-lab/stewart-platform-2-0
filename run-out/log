@@ -1,0 +1,8 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+LIVES  8 the way follows the ball off the line too: 383 passed in 130.96s (0:02:10)
+LIVES  9 the run-up jerks twice as hard: 383 passed in 136.72s (0:02:16)
+LIVES  10 the run-up may ask ten times the cap: 383 passed in 134.57s (0:02:14)
+killed  11 the next way goes on from a run-up that is over: FAILED tests/test_pointplan.py::test_a_ball_that_does_not_get_to_the_point_is_not_thrown
+LIVES  12 the run-up is within the plan's share of the cap: 383 passed in 129.11s (0:02:09)
+killed  13 a push of before counts for this one: FAILED tests/test_balljudge.py::test_a_ball_pushed_and_back_in_time_passes_with_its_speed_and_how_far_it_went[H2]
+killed  14 a push is made only as it was ordered: FAILED tests/test_balljudge.py::test_a_push_made_too_late_for_the_whole_of_the_time_to_come_back_was_not_made[just in time]
