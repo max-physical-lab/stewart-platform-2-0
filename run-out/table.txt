@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+R tennis 109 at 37 -- | void None | fail None | rail None | path None None | settle [] | back [] | ended done late% 0.035 late False lean 4.04 tiltv [2.9, 14.4, 31.5] limits None err None
+G1 tennis 109 at 108 ok | void None | fail None | rail 0 | path None None | settle [] | back [] | ended done late% 0.12 late False lean 7.55 tiltv [14.0, 48.1, 63.9] limits None err None
+F7 tennis 109 at 197 ok | void None | fail None | rail 0 | path 3.5 8.5 | settle [] | back [] | ended done late% 0.15 late False lean 11.86 tiltv [38.1, 53.6, 58.1] limits None err None
+R rand 208 at 36 -- | void None | fail None | rail None | path None None | settle [] | back [] | ended done late% 0.043 late False lean 0.21 tiltv [0.2, 1.2, 3.0] limits None err None
+G1 rand 208 at 159 ok | void None | fail None | rail 0 | path None None | settle [] | back [] | ended done late% 0.052 late False lean 9.95 tiltv [11.8, 46.0, 66.8] limits None err None
+F7 rand 208 at 318 -- | void None | fail {'why': 'rail', 'at_s': 2.6, 'out_mm': 237.5, 'speed_mm_s': 173, 'unseen_s': 0.008, 'tilt_deg': 13.8, 'behind_deg': 0.3, 'cap_deg': 21.2} | rail 1 | path 37.4 217.1 | settle [] | back [] | ended done late% 0.01 late False lean 21.2 tiltv [15.8, 59.0, 63.1] limits None err {'code': 'failed', 'message': 'the trial did not pass: F7 seed 208: at the rail at 2.6 s, 237.5 mm out, at 173 mm/s; the tilt asked was 13.8° of 21.2°, the plate up to 0.3° behind'}
+R rand 209 at 32 -- | void None | fail None | rail None | path None None | settle [] | back [] | ended done late% 0.061 late False lean 0.2 tiltv [0.3, 1.1, 7.4] limits None err None
+G1 rand 209 at 123 ok | void None | fail None | rail 0 | path None None | settle [] | back [] | ended done late% 0.053 late False lean 7.27 tiltv [10.4, 33.1, 42.3] limits None err None
+F7 rand 209 at 244 ok | void None | fail None | rail 0 | path 3.2 8.1 | settle [] | back [] | ended done late% 0.035 late False lean 9.82 tiltv [36.7, 46.2, 52.2] limits None err None
+-- plate and ball (npz): start tilt, end tilt, most; ball first seen at mm, its speed, farthest, last
+today-F7-rand-208 start 0.03 end 0.13 most 21.2 | first 0.2 mm 7 mm/s far 217 last 217.1 n 332
+today-F7-rand-209 start 0.01 end 0.01 most 9.8 | first 0.1 mm 4 mm/s far 8 last 3.0 n 2883
+today-F7-tennis-109 start 0.19 end 0.01 most 11.9 | first 0.1 mm 6 mm/s far 9 last 0.8 n 2882
+today-G1-rand-208 start 0.05 end 0.03 most 10.0 | first 40.0 mm 3 mm/s far 40 last 1.9 n 2881
+today-G1-rand-209 start 0.02 end 0.01 most 7.3 | first 40.0 mm 5 mm/s far 42 last 2.2 n 2882
+today-G1-tennis-109 start 0.14 end 0.19 most 7.6 | first 39.9 mm 5 mm/s far 43 last 4.1 n 2881
+today-R-rand-208 start 0.00 end 0.05 most 0.2 | first 0.2 mm 3 mm/s far 0 last 0.2 n 2189
+today-R-rand-209 start 0.00 end 0.02 most 0.2 | first 0.2 mm 7 mm/s far 0 last 0.1 n 2191
+today-R-tennis-109 start 0.00 end 0.14 most 4.0 | first 0.1 mm 4 mm/s far 13 last 1.9 n 2399
