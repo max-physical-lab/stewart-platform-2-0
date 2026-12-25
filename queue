@@ -390,3 +390,4 @@ hs-t70 cmd handshake hsLint3 npm run lint
 hs-t71 cmd handshake hsLint4 npm run lint
 hs-t72 cmd handshake hsT72 sh tools/test-one.sh tests/test_rezero.py
 hs-t73 cmd handshake hsT73 sh tools/test-one.sh tests/test_write_path_guard.py
+hs-t74 cmd handshake hsLint5 npm run lint
