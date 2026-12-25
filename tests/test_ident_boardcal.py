@@ -144,7 +144,7 @@ def _store_with_lens(tmp_path, intr):
     CalStore(calib, fullsync=False).update(
         BS.ACTOR["lens"],
         "lens",
-        lambda d: BS.set_lens(d, BS.lens_section(intr, "test", "t"), {"status": "done"}),
+        lambda d: BS.set_lens(d, BS.lens_section(intr, "test", "t")),
         create=True,
     )
     return calib
@@ -162,7 +162,7 @@ def test_selfcal_writes_the_zero_proposal_through_the_store(rig_json, tmp_path):
     doc = CalStore(calib).read()
     prop = doc["board"]["zero_proposal"]
     assert np.abs(np.degrees(prop["z_rad"]) - np.degrees(z)).max() < 0.1  # the hidden zeros, with nothing trusted
-    assert doc["steps"]["board"]["status"] == "done" and doc["board"]["selfcal"]["twin_suspect"] is False
+    assert doc["board"]["selfcal"]["twin_suspect"] is False
     assert sorted(p.name for p in rec.iterdir()) == ["rows.jsonl"]  # nothing written beside the recording any more
 
 

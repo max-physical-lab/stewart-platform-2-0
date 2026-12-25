@@ -31,10 +31,10 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "cal:restore": None,
     "adopt": None,
     # the vision fit's writers, each for its own sections only
-    "boardcal:lens": frozenset({"lens", "steps"}),
-    "boardcal:selfcal": frozenset({"board", "steps"}),
-    "skipwatch:baseline": frozenset({"board", "steps"}),
-    "import:skip-baseline": frozenset({"lens", "board", "steps"}),
+    "boardcal:lens": frozenset({"lens"}),
+    "boardcal:selfcal": frozenset({"board"}),
+    "skipwatch:baseline": frozenset({"board"}),
+    "import:skip-baseline": frozenset({"lens", "board"}),
     "ident:geom": frozenset(
         {"sense", "mech", "geomfit"}
     ),  # the geometric identification (the retired fit; geomstore.py): its own sections
