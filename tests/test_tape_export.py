@@ -290,9 +290,7 @@ def test_served_meta_survives_the_tape(tmp_path, monkeypatch):
 def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_path):
     """The exporter of 9666fcab (script_doc over the header's top-level keys) gave this tape's document exactly this meta; the export keeps it
     and adds `script_t0`, which the header held at the top level and the old exporter did not read, `script_t` (its start in the document's
-    own t, #416), and `settle_mm` (the replay's band: every run carries the judge's settle)."""
-    from hw.drop import judge_table
-
+    own t, #416)."""
     p = write_run(
         tmp_path / "old1.tape.mcap", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done"
     )
@@ -335,7 +333,6 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
         "script": "excite",
         "script_t0": 52.5,
         "script_t": 2.5,
-        "settle_mm": judge_table()["settle"],
         "tape": {"file": "old1.tape.mcap", "schema": tape.SCHEMA, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()},
         "trim": [0.0] * 6,
     }

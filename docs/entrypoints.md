@@ -74,7 +74,7 @@
 
 ## bench/
 
-只剩擷取與載荷分析：`metrics.py`（擷取檔指標）、`plots.py`／`plot_style.py`（學術格式圖）、`load_inertia.py`／`load_report.py`／`load/`（載荷慣量）、`results/`（歷史結果）。
+只剩擷取與載荷分析：`metrics.py`（擷取檔指標）、`plot_style.py`（學術格式圖）、`load_inertia.py`／`load_report.py`／`load/`（載荷慣量）、`results/`（歷史結果）。
 
 ## 進入點登錄（service／lab）
 

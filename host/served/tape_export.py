@@ -9,7 +9,6 @@ Every hwc.run/1 document is built in this module and written by `write_doc`, the
   G_E1_TOL degrees of its theta_read; otherwise meta.drawn says "unverified crank mapping" and the page shows it.
 - `script` tape: `script_doc` → `script_document`, a served script's run (host/served/realrecord.py make writes the tape, then exports it);
   its meta is the header's `meta`, the whole meta the recording made.
-- a simulated trial (evals/record.py): `run_doc` takes the arrays of its run (ball, truth, estimate), which no tape carries.
 
 Nothing is converted in bulk: the user picks the tape."""
 
@@ -37,7 +36,6 @@ from host.tapes import imutape, tape, tapename, tapestat
 from host.tapes.jsonsafe import json_safe
 from host.tapes.tape import TapeFile, run_meta
 from plant import joints
-from hw.drop import judge_table
 
 if TYPE_CHECKING:
     from host.tapes.runlog import RunLog, SentLog
@@ -80,17 +78,12 @@ def run_doc(
     setpoint_joints,
     meta: dict,
     fps: float = FPS,
-    ball_pos=None,
-    ball_quat=None,
-    truth=None,
-    est=None,
 ) -> dict:
     """The hwc.run/1 document of one run: the machine's q (36 per sample, from the 6×6 of each) and base pose, this machine's own
-    per-sample arrays under `extra` (the ball's, when there is one: a script of the served machine has none), what is not per sample under
+    per-sample arrays under `extra`, what is not per sample under
     `meta`. The arrays come in the digits the page draws them in; `q` and the per-sample arrays may be numpy arrays, which the document
     keeps as they are until it is written (hwc.run.make: a long run as Python floats is several times its arrays)."""
     flat = np.asarray(q, float).reshape(len(q), -1)
-    ball = {"ball_pos": ball_pos, "ball_quat": ball_quat, "truth": truth, "est": est}
     return hwcrun.make(
         robotjson.robot_of(rig),
         name=name,
@@ -100,12 +93,8 @@ def run_doc(
         t=t,
         q=flat,
         base=[{"pose": p} for p in pose],
-        meta=json_safe({"settle_mm": judge_table()["settle"], **meta}),
-        extra={
-            "setpoint": setpoint,
-            "setpoint_joints": setpoint_joints,
-            **{k: v for k, v in ball.items() if v is not None},
-        },
+        meta=json_safe(meta),
+        extra={"setpoint": setpoint, "setpoint_joints": setpoint_joints},
     )
 
 
