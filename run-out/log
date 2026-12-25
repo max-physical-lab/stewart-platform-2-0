@@ -1,0 +1,238 @@
+d4b57959d945621efb828da372c41e74e45f7c55
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T23:45:37.637+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+False 0.5 1.0 0.004360274998276736 True 9.460219 ('off', None, 63, 0.0020200179987748257)
+False 3.0 1.0 0.004360274998276736 True 11.954976 ('off', None, 63, -0.0005366560002793008)
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-25T23:45:55.100+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+True 0.5 1.0 1.1968972949994523 True 9.19019 ('no_motor_power', 'no_motor_power', 0, 1.2121075430011494)
+True 3.0 1.0 1.1968972949994523 True 11.667834 ('no_motor_power', 'no_motor_power', 0, 1.2108058020011079)
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+F{"ts": "2026-12-25T23:46:49.165+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+because the machine left `on`: link lost: STATUS too old to drive (the G474 last said on) 1 stopped idle 0.23818173800039588
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F
+=================================== FAILURES ===================================
+_________ test_off_drives_still_read_and_enable_after_a_stall[skipped] _________
+
+expired = True
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-71/test_off_drives_still_read_and1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd0c4f85eb0>
+
+    @pytest.mark.parametrize("expired", [False, True], ids=["held", "skipped"])
+    def test_off_drives_still_read_and_enable_after_a_stall(expired, tmp_path, monkeypatch):
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    
+        async def go():
+            async with realws.emu_server() as (c, hub, live):
+                ws, _ = await realws.claimed_ws(c, hub)
+                s = live.session
+                _full_speed(live)
+                assert (await realws.frame_where(ws, realws.rested()))["board"]["state"] == "off"
+                latest = s.machine.client.latest_telemetry
+                start = latest()
+                assert start.link_up and start.qok == QOK_ALL
+                gaps = []
+                for _ in range(5):  # about 1.2 s in gaps below the 400 ms STATUS silence limit
+                    gaps.append(await _stall(s, expired))
+                    await asyncio.to_thread(s.clock.sleep, 0.2)
+                assert all((gap >= const("READ_FRESH")) == expired for gap in gaps), gaps
+                resume = s.clock.now()
+                samples = []
+                last = start
+                for seconds in (0.5, 3.0):
+                    await realws.until(lambda: s.clock.now() > resume + seconds, 60)
+                    since = time.perf_counter()
+                    frame = await realws.frame_where(ws, lambda m: realws.fresh(m, since))
+                    snap = latest()
+                    assert snap.link_up and snap.board_state == "off"
+                    assert all(map(math.isfinite, snap.q_read + snap.t_read))
+                    assert min(snap.t_read) > last.board_now_s
+                    last = snap
+                    samples.append((frame["board"]["state"], frame["power_can"]["enable"], snap.qok, _lag(start, snap)))
+                    print(expired, seconds, s.clock.scale, sum(gaps), snap.link_up, min(snap.t_read), samples[-1])
+                assert s.machine.stats["losses"] == 0
+                assert all(
+                    (state, why, qok) == ("off", None, QOK_ALL) and abs(lag) < const("READ_FRESH")
+                    for state, why, qok, lag in samples
+                ), samples
+                await realws.enable_on(ws, live)
+    
+>       realws.run(go())
+
+tests/test_emu_stall.py:118: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with realws.emu_server() as (c, hub, live):
+            ws, _ = await realws.claimed_ws(c, hub)
+            s = live.session
+            _full_speed(live)
+            assert (await realws.frame_where(ws, realws.rested()))["board"]["state"] == "off"
+            latest = s.machine.client.latest_telemetry
+            start = latest()
+            assert start.link_up and start.qok == QOK_ALL
+            gaps = []
+            for _ in range(5):  # about 1.2 s in gaps below the 400 ms STATUS silence limit
+                gaps.append(await _stall(s, expired))
+                await asyncio.to_thread(s.clock.sleep, 0.2)
+            assert all((gap >= const("READ_FRESH")) == expired for gap in gaps), gaps
+            resume = s.clock.now()
+            samples = []
+            last = start
+            for seconds in (0.5, 3.0):
+                await realws.until(lambda: s.clock.now() > resume + seconds, 60)
+                since = time.perf_counter()
+                frame = await realws.frame_where(ws, lambda m: realws.fresh(m, since))
+                snap = latest()
+                assert snap.link_up and snap.board_state == "off"
+                assert all(map(math.isfinite, snap.q_read + snap.t_read))
+                assert min(snap.t_read) > last.board_now_s
+                last = snap
+                samples.append((frame["board"]["state"], frame["power_can"]["enable"], snap.qok, _lag(start, snap)))
+                print(expired, seconds, s.clock.scale, sum(gaps), snap.link_up, min(snap.t_read), samples[-1])
+            assert s.machine.stats["losses"] == 0
+>           assert all(
+                (state, why, qok) == ("off", None, QOK_ALL) and abs(lag) < const("READ_FRESH")
+                for state, why, qok, lag in samples
+            ), samples
+E           AssertionError: [('no_motor_power', 'no_motor_power', 0, 1.2121075430011494), ('no_motor_power', 'no_motor_power', 0, 1.2108058020011079)]
+E           assert False
+E            +  where False = all(<generator object test_off_drives_still_read_and_enable_after_a_stall.<locals>.go.<locals>.<genexpr> at 0x7fd0b21e8040>)
+
+tests/test_emu_stall.py:112: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (Unanswered: reply timeout); it is tried again
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+___________ test_a_balance_ends_braked_after_the_emulator_skips_time ___________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-71/test_a_balance_ends_braked_aft0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd0a396e580>
+
+    def test_a_balance_ends_braked_after_the_emulator_skips_time(tmp_path, monkeypatch):
+        built.ball_lag_path()
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    
+        async def go():
+            async with realws.emu_server(booted=True, camera="emu") as (c, hub, live):
+                ws, _ = await realws.claimed_ws(c, hub)
+                s = live.session
+                await realws.enable_on(ws, live, 60)
+                await realws.until(lambda: s.report()["camera"]["state"] == "live", 60)
+                await ws.send_json({"type": "mode", "mode": "balance", "secs": 60})
+                await realws.frame_where(ws, lambda m: m["mode"] == "balance", 120)
+                _full_speed(live)
+                latest = s.machine.client.latest_telemetry
+                start = latest()
+                assert await _stall(s, True) >= const("READ_FRESH")
+                trial = await realws.next_msg(ws, "trial", 60)
+                assert not trial["ok"] and trial["ended"] != "done", trial
+                await realws.until(lambda: s.status().state == "stopped" and s.machine.lost is None, 60, s.status)
+                print(
+                    trial["ended"], s.machine.stats["losses"], s.status().state, s.report()["mode"], _lag(start, latest())
+                )
+                assert s.machine.stats["losses"] >= 1 and s.machine.stats["reconnects"] >= 1
+                assert s.status().fault is None and s.report()["mode"] == "idle"
+                assert set(s.status().drives) == {"on"} and abs(_lag(start, latest())) < const("READ_FRESH")
+    
+>       realws.run(go(), 240)
+
+tests/test_emu_stall.py:147: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with realws.emu_server(booted=True, camera="emu") as (c, hub, live):
+            ws, _ = await realws.claimed_ws(c, hub)
+            s = live.session
+            await realws.enable_on(ws, live, 60)
+            await realws.until(lambda: s.report()["camera"]["state"] == "live", 60)
+            await ws.send_json({"type": "mode", "mode": "balance", "secs": 60})
+            await realws.frame_where(ws, lambda m: m["mode"] == "balance", 120)
+            _full_speed(live)
+            latest = s.machine.client.latest_telemetry
+            start = latest()
+            assert await _stall(s, True) >= const("READ_FRESH")
+            trial = await realws.next_msg(ws, "trial", 60)
+            assert not trial["ok"] and trial["ended"] != "done", trial
+            await realws.until(lambda: s.status().state == "stopped" and s.machine.lost is None, 60, s.status)
+            print(
+                trial["ended"], s.machine.stats["losses"], s.status().state, s.report()["mode"], _lag(start, latest())
+            )
+            assert s.machine.stats["losses"] >= 1 and s.machine.stats["reconnects"] >= 1
+            assert s.status().fault is None and s.report()["mode"] == "idle"
+>           assert set(s.status().drives) == {"on"} and abs(_lag(start, latest())) < const("READ_FRESH")
+E           AssertionError: assert ({'on'} == {'on'}
+E             
+E             Use -v to get more diff and 0.23818173800039588 < 0.1)
+E            +  where 0.23818173800039588 = abs(0.23818173800039588)
+E            +    where 0.23818173800039588 = _lag(Telemetry(t_s=0.613213, state='on', board_state='on', mode_kind='PoseStream', qok=63, flags=1, drives=('on', 'on', 'on...xits': 0, 'stream_expiries': 0}, gyro_resid_deg=None, gyro_state='blind: window filling', aim_age_ms=0.0, trim_drops=0), Telemetry(t_s=9.295435, state='stopped', board_state='stopped', mode_kind='Hold', qok=63, flags=17, drives=('on', 'on'...ced': 1, 'tube_exits': 0, 'stream_expiries': 0}, gyro_resid_deg=None, gyro_state='idle', aim_age_ms=None, trim_drops=0))
+E            +      where Telemetry(t_s=9.295435, state='stopped', board_state='stopped', mode_kind='Hold', qok=63, flags=17, drives=('on', 'on'...ced': 1, 'tube_exits': 0, 'stream_expiries': 0}, gyro_resid_deg=None, gyro_state='idle', aim_age_ms=None, trim_drops=0) = latest_telemetry()
+E            +  and   0.1 = const('READ_FRESH')
+
+tests/test_emu_stall.py:145: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (Unanswered: reply timeout); it is tried again
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (LinkError: link lost: STATUS too old to drive); it is tried again
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the link is lost, so the supply is not read: link down
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+FAILED tests/test_emu_stall.py::test_off_drives_still_read_and_enable_after_a_stall[skipped]
+FAILED tests/test_emu_stall.py::test_a_balance_ends_braked_after_the_emulator_skips_time
+2 failed, 1 passed, 2 deselected in 100.02s (0:01:40)
