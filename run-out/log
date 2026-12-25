@@ -1,0 +1,721 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.FFFFFFFFFFFFFFFFFFF                                                     [100%]
+=================================== FAILURES ===================================
+_________ test_nothing_a_command_does_comes_after_a_stop[power.enable] _________
+
+name = 'power.enable'
+machine = <function machine.<locals>.run at 0x7fcdbb9165c0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbc9baa50>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'off'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+_________ test_nothing_a_command_does_comes_after_a_stop[power.clear] __________
+
+name = 'power.clear'
+machine = <function machine.<locals>.run at 0x7fcdbb9e85e0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbc946710>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'fault'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+_________ test_nothing_a_command_does_comes_after_a_stop[power.reboot] _________
+
+name = 'power.reboot'
+machine = <function machine.<locals>.run at 0x7fcdbb9e91c0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbc947110>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'off'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+_________ test_nothing_a_command_does_comes_after_a_stop[power.motor] __________
+
+name = 'power.motor'
+machine = <function machine.<locals>.run at 0x7fcdbb9e8a40>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbb998c30>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'off'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+_____________ test_nothing_a_command_does_comes_after_a_stop[move] _____________
+
+name = 'move', machine = <function machine.<locals>.run at 0x7fcdbb9e9bc0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbb999940>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'on'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+_____________ test_nothing_a_command_does_comes_after_a_stop[park] _____________
+
+name = 'park', machine = <function machine.<locals>.run at 0x7fcdbb9ea7a0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbb9c8830>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'on'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+____ test_nothing_a_command_does_comes_after_a_stop[park, out of a stream] _____
+
+name = 'park, out of a stream'
+machine = <function machine.<locals>.run at 0x7fcdbb9eb2e0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbb9a08d0>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'on'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+_____________ test_nothing_a_command_does_comes_after_a_stop[mode] _____________
+
+name = 'mode', machine = <function machine.<locals>.run at 0x7fcdbb9ebe20>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbb9a16a0>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'on'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+____________ test_nothing_a_command_does_comes_after_a_stop[target] ____________
+
+name = 'target', machine = <function machine.<locals>.run at 0x7fcdbb9eb380>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbc99f790>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'on'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+____________ test_nothing_a_command_does_comes_after_a_stop[stream] ____________
+
+name = 'stream', machine = <function machine.<locals>.run at 0x7fcdbb9e9da0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbb9a07c0>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'on'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+___ test_nothing_a_command_does_comes_after_a_stop[stream, the next target] ____
+
+name = 'stream, the next target'
+machine = <function machine.<locals>.run at 0x7fcdbb9e8ae0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbb9a0d10>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'on'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+_______ test_nothing_a_command_does_comes_after_a_stop[park, by itself] ________
+
+name = 'park, by itself'
+machine = <function machine.<locals>.run at 0x7fcdbb9acf40>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbb9a0c00>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'on'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+____________ test_nothing_a_command_does_comes_after_a_stop[script] ____________
+
+name = 'script', machine = <function machine.<locals>.run at 0x7fcdbb9ac360>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbb9a1f20>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'on'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+_____ test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check] ______
+
+name = 'calrun.vision.check'
+machine = <function machine.<locals>.run at 0x7fcdbb9ad300>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbb9a2470>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'off'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+_____ test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply] ______
+
+name = 'calrun.vision.apply'
+machine = <function machine.<locals>.run at 0x7fcdbb9e9da0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbc99f680>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'off'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+______ test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate] ______
+
+name = 'calrun.recalibrate'
+machine = <function machine.<locals>.run at 0x7fcdbb9eb4c0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbb9a0c00>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.01, -0.02, 0.0, 0.003, 0.0, -0.1), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'off'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+________ test_nothing_a_command_does_comes_after_a_stop[calrun.restore] ________
+
+name = 'calrun.restore'
+machine = <function machine.<locals>.run at 0x7fcdbb9add00>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbb9a09e0>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'off'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+________ test_nothing_a_command_does_comes_after_a_stop[calrun.current] ________
+
+name = 'calrun.current'
+machine = <function machine.<locals>.run at 0x7fcdbb9ae3e0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbb9a1d00>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'off'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+___ test_nothing_a_command_does_comes_after_a_stop[calrun.current, a trial] ____
+
+name = 'calrun.current, a trial'
+machine = <function machine.<locals>.run at 0x7fcdbb9accc0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_nothing_a_command_does_comes_after_a_stop(name, machine):
+        act = ACTS[name]
+>       alone = machine(act)
+                ^^^^^^^^^^^^
+
+tests/test_stop_rule.py:211: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_stop_rule.py:196: in run
+    b = Bench(mp, calib.load(at / "calibration.json"), act.drives)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/stopbench.py:283: in __init__
+    self._make_session(calib, state)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.stopbench.Bench object at 0x7fcdbb9a29c0>
+calib = Calib(legmap=(2, 1, 3, 4, 5, 6), sign=(1, -1, 1, -1, 1, -1), turns=(-1, 0, -1, 0, -1, 0), zero=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0), meta={'by': 'test'}, current_ma=(1000, 1000, 1000, 1000, 1000, 1000), rev=2, warnings=())
+state = 'off'
+
+    def _make_session(self, calib: Calib, state: str) -> None:
+        self.daemon = Daemon(self, calib, state)
+        log = EventLog(None, self.clock, raw=False)
+        plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
+        plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
+        twin = SimpleNamespace(
+            built=(plant, None), get=lambda: (plant, None), use=lambda ball: None, close=lambda: None
+        )
+>       monkeypatch.setattr(realsession, "RtRunner", _Runner)
+        ^^^^^^^^^^^
+E       NameError: name 'monkeypatch' is not defined
+
+tests/stopbench.py:297: NameError
+=========================== short test summary info ============================
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[power.enable]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[power.clear]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[power.motor]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[move]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[park]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[mode]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[target]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[stream]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[script]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.restore]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.current]
+FAILED tests/test_stop_rule.py::test_nothing_a_command_does_comes_after_a_stop[calrun.current, a trial]
+19 failed, 1 passed in 1.62s
