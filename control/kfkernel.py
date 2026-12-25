@@ -346,9 +346,9 @@ def _bounded(x, s):
 def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
     """A frame exposed at t, the instant x is at, saw the ball at z, with the variance `blur` (mm²) beyond every frame's; a: the tilt's pull then."""
     R = max(s.meas_mm * s.meas_mm, s.adapt_scale * s.adapt_scale * m[NOISE]) + blur
+    _noise(m, Z, t, z0, z1, s)  # (of an odd one too: where most are odd, the camera has got worse)
     if _odd(x, P, m, Z, t, z0, z1, R, s):
         return
-    _noise(m, Z, t, z0, z1, s)
     _keep(m, Z, t, z0, z1)
     if m[LIES] > 0:
         _lay(x, P, m, Z, t, z0, z1, blur, a0, a1, R, s)

@@ -416,6 +416,18 @@ def test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball(rig_
     assert np.hypot(*level) < 60.0 and b.track[-1][3] == 0.0 and np.hypot(*b.p) < REST_MM, (held, left, level, b.p)
 
 
+@pytest.mark.parametrize("way", [0.0, 37.0, 160.0])
+def test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball(rig_json, way):
+    """REAL's base leans by up to 2.1 deg, and a tennis ball rolls on from 1.0 deg."""
+    lean, way = 6327.0 * math.sin(math.radians(2.1)), math.radians(way)
+    b = Bench(rig_json, xy=(60.0, 0.0), lean=(lean * math.cos(way), lean * math.sin(way)), drag=113.0)
+    b.run(2.0)
+    b.end()
+    b.run(4.0)
+    left = ball_accel(b.host.setpoint, BALL.k) + b.lean
+    assert np.hypot(*left) < 113.0 and b.track[-1][3] == 0.0 and np.hypot(*b.p) <= REST_MM, (left, b.p)
+
+
 def test_the_end_stops_the_orders_and_the_meter(rig_json):
     b = Bench(rig_json)
     told = played(b, program("G5", 0))

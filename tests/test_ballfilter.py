@@ -47,7 +47,7 @@ class Ball:
         self,
         secs: float,
         tilt: Callable[[float], Vec] = lambda t: np.zeros(2),
-        look: Callable[[dict], None] = lambda s: None,
+        look: Callable[[dict], object] = lambda s: None,
         blind=False,
     ) -> None:
         for _ in range(round(secs / DT)):
