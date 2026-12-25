@@ -158,7 +158,7 @@ def add_real_arguments(ap) -> None:
 
 
 def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
-    """host/server.py's command line: [port] [addr] [--machine SPEC] [--scale S] [--log PATH] [--ball B] [--booted] [--powered] [--camera C] [--stage-max S] [--zeros-doubted REASON] ->
+    """host/server.py's command line: [port] [addr] [--machine SPEC] [--scale S] [--log PATH] [--ball B] [--booted] [--powered] [--camera C] [--stage-max S] ->
     (port, addr, spec, how its session is opened: host/rules/opening.py); SystemExit with usage on a bad one. --booted and --powered are the
     emulator's. --camera: the machine's (host/served/realsensor.py: none | emu | emu-marks | usb:<i> | video:<f>, default none).
     --stage-max: the furthest ladder stage (host/safety/ladder.py STAGES) this deploy opens, default none (host/session/modegate.py refuses every stage mode)."""
@@ -176,12 +176,6 @@ def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
         choices=sorted(STAGES),
         help="the furthest ladder stage this deploy opens (default none: only the S0 modes run)",
     )
-    ap.add_argument(
-        "--zeros-doubted",
-        default=None,
-        metavar="REASON",
-        help="(the eval hook, --machine emu only) the emulated machine's zeros injected-doubted at its launch with this detail (calrun.zeros.inject): Enable is refused",
-    )
     args = ap.parse_args(argv)
     try:
         spec = parse(args.machine)
@@ -191,8 +185,6 @@ def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
         ap.error("--truth-ball is the emulator's (--machine emu)")
     if spec.kind == "real" and (args.booted or args.powered):
         ap.error("--booted and --powered are the emulator's (--machine emu)")
-    if spec.kind == "real" and args.zeros_doubted is not None:
-        ap.error("--zeros-doubted is the emulator's (--machine emu)")
     return (
         args.port,
         args.addr,
@@ -206,7 +198,6 @@ def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
             args.stage_max,
             args.powered,
             args.truth_ball,
-            args.zeros_doubted,
         ),
     )
 

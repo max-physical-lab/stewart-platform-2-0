@@ -75,7 +75,6 @@ class View:
         None  # the legs a re-zero would name (those the keeper doubts; empty: not known, all), None: none can be made
     )
     doubted: bool = False  # the zeros are doubted (the machine's zeros_unverified)
-    injected: bool = False  # a live test's doubt of them (its zeros_injected)
     slipped: bool = False  # the doubt names the legs the camera saw slip
 
     @property
@@ -330,8 +329,6 @@ def _only_step(v: View, c: Ctx, waiting: WaitingLike | None, back: tuple[int, ..
         return supply
     if _rotation_alarmed(v):
         return [*(["cal recalibrate"] if v.recal is not None else []), *([] if v.slipped else ["cal dismiss"])]
-    if v.injected and not v.doubted:
-        return ["cal zeros-clear"]
     return _zeros_step(v, c)
 
 
@@ -370,7 +367,7 @@ def _turn_doubted(v: View) -> bool:
 
 
 def _zeros_step(v: View, c: Ctx) -> list[str] | None:
-    """The way out of a real doubt of the zeros or of a whole turn, every leg read; None: neither, or no camera step can be named."""
+    """The way out of a doubt of the zeros or of a whole turn, every leg read; None: neither, or no camera step can be named."""
     if v.state not in ("on", "off", "stopped", "fault") or v.qok != QOK_ALL or v.unread:
         return None
     if v.held and held_code(v.held) == "cal_pending":  # (the journal's: every re-zero waits for the server's restart)
