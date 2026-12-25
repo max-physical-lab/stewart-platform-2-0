@@ -18,7 +18,6 @@
   },
   "files": {
     "vision/camd.py": {"role": "service", "hardware": true, "owner_check": "camera"},
-    "bench/ballreplay.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/catalog.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/detecteval.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/heldout/__main__.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
