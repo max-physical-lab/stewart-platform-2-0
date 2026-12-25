@@ -229,6 +229,7 @@ hb-q5-tennis-forget cmd cloud/law-held-b-q5 hb-q5-tennis-forget export SP2_NO_JO
 hb-q5-v-sure cmd cloud/law-held-b-q5 hb-q5-v-sure export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/vrev.py sure > $OUT/table.txt 2>&1
 hb-q5-rand-sure cmd cloud/law-held-b-q5 hb-q5-rand-sure export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/vary.py 'G,H 0-19 rand' sure > $OUT/table.txt 2>&1
 hb-q5-tennis-sure cmd cloud/law-held-b-q5 hb-q5-tennis-sure export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/vary.py 'G,H 0-19 tennis' sure > $OUT/table.txt 2>&1
+hb-q6-v-base cmd cloud/law-held-b-q6 hb-q6-v-base export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/vrev.py base > $OUT/table.txt 2>&1
 heldrev-m1 cmd cloud/heldrev heldrev-m1 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 1/3
 heldrev-m2 cmd cloud/heldrev heldrev-m2 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 2/3
 heldrev-m3 cmd cloud/heldrev heldrev-m3 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 3/3
