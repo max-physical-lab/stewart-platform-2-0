@@ -21,6 +21,7 @@ from hw.ball import BALLS
 from kin.crank import CrankIK
 from plant.ballbody import pivot
 from plant.plant import Plant
+from tests.estimates import ball_at
 
 
 @pytest.fixture(scope="module")
@@ -159,7 +160,7 @@ def _law_worst(setup, spec: ControlSpec, shape: tuple[float, float] | None = Non
                 pos = rng.normal(0, 10, 2) + (rng.normal(size=2) / 0.01 * 1.2 if far else 0)
                 if lose and t >= gone and rng.random() < 0.03:
                     gone = t + rng.uniform(0.02, 0.3)
-                est = {"ok": t >= gone, "pos": pos, "vel": rng.normal(0, 150, 2), "bias": np.zeros(2)}
+                est = {**ball_at(pos, rng.normal(0, 150, 2)), "ok": t >= gone}
             ts.append(t)
             qs.append(ik.reach(p.home + law(t, est))[0])
         worst = max(worst, float(guard_readings(np.array(ts), np.array(qs))[1].max()))
