@@ -70,8 +70,8 @@ def test_a_resting_ball_does_not_move_or_creep_below_the_breakaway_slope():
 
 
 @pytest.mark.parametrize(
-    "ball,within", [(STIFF, 0.1), (ROUND, 0.2)]
-)  # (the hold ROUND loses is small: it takes 0.5 s to go 3 mm)
+    "ball,within", [(STIFF, 0.25), (ROUND, 0.2)]
+)  # (STIFF breaks loose 0.18 deg past HOLDS: at full hold it must first slip the age away over WAY to move 3 mm; ROUND's hold is small)
 def test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope(ball, within):
     p, holds = resting(ball), math.degrees(math.atan(ball.breakaway / ball.radius))
     deg, x0 = holds - 0.5, along(p, 0.0)[0]
@@ -116,15 +116,16 @@ def test_the_hold_does_not_grow_with_how_long_it_has_lain(lain):
         assert (along(p, 0.3)[0] - x0 < 0.1) is stays, deg
 
 
-@pytest.mark.parametrize("rolls,stays", [(0.02, True), (3.0, False)])
-def test_a_ball_loses_the_hold_of_its_rest_as_it_rolls_not_at_the_first_slip(rolls, stays):
-    """REAL, 12-25: rocked by 3 deg about a lean of 4.6 deg for 2.5 s, the ball moved to and fro by a millimetre and did not leave."""
+@pytest.mark.parametrize("rolls,stays,deg", [(0.02, True, 5.0), (3.0, False, HOLDS + 1.0)])
+def test_a_ball_loses_the_hold_of_its_rest_as_it_rolls_not_at_the_first_slip(rolls, stays, deg):
+    """REAL, 12-25: rocked by 3 deg about a lean of 4.6 deg for 2.5 s, the ball moved to and fro by a millimetre and did not leave.
+    The forcing lean is past the breakaway slope in the 3 mm case: at full hold (7.1 deg) a 5 deg lean no longer moves it at all."""
     p = held()
     p.place_ball((0, 0), 0.0, (30.0, 0, 0))
     while p.hits[AGE] < 5.0:
         p.advance(p.t + 0.01)
     x0 = along(p, 0.0)[0]
-    tilt(p, 5.0)
+    tilt(p, deg)
     while along(p, 0.001)[0] - x0 < rolls:
         pass
     tilt(p, 2.8)
