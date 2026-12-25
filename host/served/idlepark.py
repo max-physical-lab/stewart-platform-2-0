@@ -5,8 +5,7 @@ none of them releases. This is the one owner of that end; a measurement or a cur
 The wait is PARK_AFTER s, or what `park --after S` said (for the wait under way, or the next one when said while something runs). It is counted while the drives are
 on, the host holds with nothing under way and nobody has the machine (no hold on the bench, none whose end is still to be judged, no live lease: host/session/leasing.py holder, watch_hold); any motion or holder
 starts it anew, and the idle park's own move stops where it is when someone takes the machine (`park --after` takes no
-lease: the verb table's `unled`). A script paused and at rest counts as such a hold, for its end does
-not come by itself: any page may resume it until the wait is over, then it is held and parked.
+lease: the verb table's `unled`).
 
 A hold the keeper lets go (host/client/keeper.py: on every way out it can run, an end, an error, a TERM) is wound down at once: it says `park --after 0` and this
 one owner applies its checks, so an answer that is no is `park.why_not` (the keeper prints it). A hold that merely ran out (kill -9, a crash, the TTL) is not an
@@ -30,7 +29,6 @@ from core import durable
 from host.base.refused import PASSING, Refused
 from host.session import leasing
 from host.session.host import Hold
-from host.session.scriptrun import ScriptRun
 from . import realmove, realpark, realsession
 from .realscripts import CertifyTimeout
 
@@ -41,17 +39,12 @@ FILE = "idlepark"  # the record of {pinned, hold}: its stem in the hub's state d
 # logged (no CAN read for either, no sensor on the G474). `park --after` says another wait.
 PARK_AFTER = 600.0
 STOPPED = "held after a Stop: `park` parks it, `power enable` takes it again"
-LEFT_PAUSED = "a script stood paused with nobody at it: the idle park winds it down"
 ENDING = "a hold on the bench has just ended"
 
 
 def _passes(e: Exception) -> bool:
     """Whether what refused a park passes by itself (host/base/refused.py PASSING), or the certify worker was stuck (it is restarted)."""
     return isinstance(e, CertifyTimeout) or (isinstance(e, Refused) and e.code in PASSING)
-
-
-def _paused(mode) -> bool:
-    return isinstance(mode, ScriptRun) and mode.standing
 
 
 class IdlePark:
@@ -166,13 +159,13 @@ class IdlePark:
         return {"in_s": round(max(0.0, self._wait() - (time.monotonic() - self.since))), "after_s": self._wait()}
 
     def _in_use(self, host) -> bool:
-        """A motion, a trial, a recording, a certification or a recalibration is under way (a paused script at rest is none, nor is its recording; nor is
-        a certification that was cancelled: it installs nothing, so it is no work that lifts a pin)."""
-        live, paused = self.live, _paused(host.mode)
+        """A motion, a trial, a recording, a certification or a recalibration is under way (a certification that was cancelled is none:
+        it installs nothing, so it is no work that lifts a pin)."""
+        live = self.live
         return (
-            not (paused or isinstance(host.mode, Hold))
+            not isinstance(host.mode, Hold)
             or live.trials.trial is not None
-            or (live.recs.recording is not None and not paused)
+            or live.recs.recording is not None
             or (live.planning is not None and not live.planning.stopped)
             or live.recal.running
         )
@@ -186,7 +179,7 @@ class IdlePark:
 
     def _pass(self) -> None:
         live = self.live
-        s, sp = live.snapshot()
+        s, _ = live.snapshot()
         with s.runner.lock:
             power, fault = s.host.power, s.machine.status().fault
             if (
@@ -201,17 +194,12 @@ class IdlePark:
             self.unfit = None
             working = self._in_use(s.host)
             act = self._working(s.host) if working else self._due(s)
-            paused = act and _paused(s.host.mode)
-            # (ended under the lock it was judged under: a resume let in after it would be accepted, then cut)
-            end = live.hold_locked(LEFT_PAUSED, False, session=s, spec=sp) if paused else None
             epoch = self._stops  # what `_due` decided at: a Stop since voids the park, even one before its thread runs
         if not act:
             return
         if working:
             live.hold(f"the idle park gives way: {self.waits_for}")
             return
-        if paused:
-            live.hold_after(end, LEFT_PAUSED, session=s)
         self.worker = threading.Thread(
             target=live.end.guarded(partial(self._park, epoch), "idle-park"), name="idle-park", daemon=True
         )

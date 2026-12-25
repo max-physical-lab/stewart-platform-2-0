@@ -139,8 +139,6 @@ PROBES = {
     ("stream", None): _probe_require_on,
     ("move", None): _probe_require_on,
     ("script", None): _probe_require_on,
-    ("script", "pause"): _probe_require_on,
-    ("script", "resume"): _probe_require_on,
 }
 # the mode row is the strictest of its values: a run mode needs on, idle takes any state (realcmd.mode), and the row cannot say per value.
 # The page locks Idle while the machine is not on (as before); the host would take it. A known over-lock, reported for the user to veto.

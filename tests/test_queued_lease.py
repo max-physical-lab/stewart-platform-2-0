@@ -36,7 +36,6 @@ STARTS = [
     {"type": "power", "action": "motor", "state": "on"},
     {"type": "mode", "mode": "balance"},
     {"type": "park"},
-    {"type": "script", "action": "resume"},
     {"type": "fan", "action": "set", "level": 0.5},
 ]
 ENDS = [
@@ -44,7 +43,6 @@ ENDS = [
     {"type": "mode", "mode": "move"},  # (a mode the host holds for: Go starts it)
     {"type": "power", "action": "motor", "state": "off"},
     RELEASE,
-    {"type": "script", "action": "pause"},
     {"type": "park", "after": 0},  # (the bench window's last word: the idle park, which comes anyway, now)
 ]
 
