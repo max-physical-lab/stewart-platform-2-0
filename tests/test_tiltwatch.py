@@ -48,7 +48,7 @@ def watch_of(
     *,
     mode="idle",
     fault="",
-    streaming=False,
+    flowing=True,
     stale=False,
     powered=False,
     move=None,
@@ -80,8 +80,7 @@ def watch_of(
     monkeypatch.setattr(tiltwatch, "store", lambda s: SimpleNamespace(read=lambda: {}, history=lambda: []))
     monkeypatch.setattr(tiltwatch.imucal, "of", lambda doc: cal)
     monkeypatch.setattr(tiltwatch.imucal, "stale", lambda history: stale)
-    monkeypatch.setattr(espaux, "streaming", lambda m: streaming)
-    monkeypatch.setattr(espaux, "stream_gate", lambda m: None)
+    monkeypatch.setattr(espaux, "flowing", lambda m: flowing)
 
     def samples(m, between=None):
         if move is not None:
@@ -193,9 +192,10 @@ def test_a_doubt_while_powered_holds_the_plate_where_it_is_and_an_unpowered_one_
 
 
 @pytest.mark.parametrize(
-    ("kw", "why"), [({"mode": "run"}, "busy: run"), ({"fault": "x"}, "fault: x"), ({"streaming": None}, "no ESP")]
+    ("kw", "why"),
+    [({"mode": "run"}, "busy: run"), ({"fault": "x"}, "fault: x"), ({"flowing": False}, "no IMU samples")],
 )
-def test_a_plate_that_is_someone_elses_or_has_no_esp_is_not_read(monkeypatch, rig, tmp_path, kw, why):
+def test_a_plate_that_is_someone_elses_or_sends_no_samples_is_not_read(monkeypatch, rig, tmp_path, kw, why):
     q = np.zeros(6)
     w, _, owed, held = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q), **kw)
     assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == why
@@ -223,19 +223,6 @@ def test_a_plate_that_moves_and_comes_back_inside_the_window_is_not_judged(monke
 
     w, _, owed, _ = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q), move=move)
     assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "moved" and owed == []
-
-
-def test_a_hold_is_skipped_when_a_recording_is_turning_the_stream_on(monkeypatch, rig, tmp_path):
-    """#541: the watch and a recording's start share the stream's gate; a held gate makes the watch skip, never turn the stream off under it."""
-    q = np.zeros(6)
-    w, _, _, _ = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q))
-    gate = threading.Lock()
-    monkeypatch.setattr(espaux, "stream_gate", lambda m: gate)
-    gate.acquire()  # (a recording's start in progress)
-    assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "stream"
-    gate.release()
-    assert w.sample() == "ok" and gate.acquire(blocking=False)  # (taken for the read, given back after)
-    gate.release()
 
 
 def test_a_stale_calibration_judges_nothing_and_says_so(monkeypatch, rig, tmp_path):
@@ -383,8 +370,7 @@ def test_the_watch_looks_at_the_plate_a_finished_move_holds(monkeypatch, tmp_pat
             monkeypatch.setattr(tiltwatch, "store", lambda _: SimpleNamespace(read=lambda: {}, history=lambda: []))
             monkeypatch.setattr(tiltwatch.imucal, "of", lambda doc: cal)
             monkeypatch.setattr(tiltwatch.imucal, "stale", lambda history: False)
-            monkeypatch.setattr(espaux, "stream_state", lambda m: espaux.OFF)
-            monkeypatch.setattr(espaux, "stream_gate", lambda m: None)
+            monkeypatch.setattr(espaux, "flowing", lambda m: True)
             monkeypatch.setattr(
                 tiltwatch, "samples", lambda m, between=None: (np.linspace(0.0, 1.0, 100), np.tile(g, (100, 1)))
             )

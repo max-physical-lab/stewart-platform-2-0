@@ -91,7 +91,7 @@ class Consistency:
 
 def blind(live: Any) -> str | None:
     """Why no watch can give a look at rest until something changes, so a stale verdict cannot be refreshed (None: one can). The camera: it judged a
-    row within FRESH_S (at rest its rows come at 1 Hz). The IMU: the tilt watch's own preconditions; a move and a stream's tail pass by themselves."""
+    row within FRESH_S (at rest its rows come at 1 Hz). The IMU: the tilt watch's own preconditions; a move and a silent ESP pass by themselves."""
     if live.consistency.looked(CAMERA):
         return None
     from host.cal import imucal  # lazy: the watches import this module
@@ -101,7 +101,7 @@ def blind(live: Any) -> str | None:
     tilt, s = live.tilt, live.session
     if tilt is None or not tilt.on:
         return "the IMU tilt watch is off"
-    if espaux.stream_state(s.machine) is None:
+    if espaux.heard(s.machine) is None:
         return "no ESP"
     store = calreads.store(s)
     if imucal.of(store.read()).r_mm is None:

@@ -582,7 +582,7 @@ class RealLive:
         """A mode the page `page` started, the host's from now under that page's lease; `recording` taps the host from the same tick. `since` (the setpoint
         a start was certified from) and `epoch` (the Stop count taken before certifying) are what `check_install` looks at again."""
         s, _ = self.snapshot()
-        with realsessionrec.handover(self, s) as given, s.runner.lock:
+        with realsessionrec.handover(self) as given, s.runner.lock:
             h = s.host
             self.check_install(s, page, since, epoch, self.planning)
             if (why := zerogate.drive_gate(self, installing=True, action=action, rate_deg_s=rate_deg_s)) is not None:

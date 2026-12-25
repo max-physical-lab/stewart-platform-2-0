@@ -331,11 +331,10 @@ def test_the_esp_links_baud_is_the_g474s_aux_baud():
     assert int(link) == int(g474) > 0
 
 
-def test_the_esp_refusals_the_host_reads_are_the_g474s_own_words():
-    """The host tells a G474 with no ESP behind it (host/calrun/restwindow.py: "no ESP", #1295) and a full transmit buffer (espaux.Full) from the
-    G474's REPLY text alone, so both must stay the firmware's words (firmware/g474/core/fw_app.c aux_send)."""
+def test_the_esp_refusal_the_host_reads_is_the_g474s_own_words():
+    """The host tells a full transmit buffer (espaux.Full) from the G474's REPLY text alone, so it must stay the firmware's words
+    (firmware/g474/core/fw_app.c aux_send)."""
     from host.machine import espaux
 
     src = (CORE / "fw_app.c").read_text()
-    assert f'"{espaux.NO_ESP}"' in src
     assert espaux.FULL in src

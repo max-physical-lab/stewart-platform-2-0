@@ -147,7 +147,7 @@ def test_a_verdict_that_fails_costs_neither_the_tape_nor_the_start_that_took_the
 def test_a_save_that_fails_after_a_start_leaves_the_next_one_made(served):
     """A start can take off two recordings: the run's own and the automatic one."""
     made: list[str] = []
-    with realsessionrec.handover(served.live, served.live.session) as given:
+    with realsessionrec.handover(served.live) as given:
         given += [lambda: 1 / 0, lambda: made.append("the automatic recording")]
     assert made == ["the automatic recording"] and "ZeroDivisionError" in served.said[-1]["message"]
 
