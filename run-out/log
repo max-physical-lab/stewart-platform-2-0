@@ -1,0 +1,30 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (2 s)
+lint: allowances ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+test_weaken_check: 95531c379486 weakens a test: rtcore/crates/sp2-daemon/src/serial_handshake/connect.rs:265 removed `assert_eq!(`
+test_weaken_check: 95531c379486 weakens a test: rtcore/crates/sp2-daemon/src/serial_handshake/connect.rs:274 removed `assert_eq!(`
+  add to the commit message: Test-changed: <why> (Fixes #N | Refs #N)
+lint: test_weaken FAILED (3 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (2 s)
+lint: imports ok (0 s)
+lint: depcruise ok (2 s)
+lint: depcruise-agent ok (1 s)
+lint: strict-js ok (6 s)
+lint: tsc ok (5 s)
+lint: knip ok (3 s)
+lint: eslint ok (3 s)
+lint: lizard ok (1 s)
+lint: rust ok (3 s)
+lint: failed: test_weaken (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 13s  (01-sh-tools-lint-sh.log)
