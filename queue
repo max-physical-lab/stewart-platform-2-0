@@ -731,3 +731,4 @@ fwc2-boot25 cmd cloud/fwc2-boot25 fwc2-boot25 export SP2_NO_JOBDESK='fwc2 plant'
 fwc2-hostback cmd cloud/fwc2-hostback fwc2-hostback export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
 fwc2-supnow cmd cloud/fwc2-supnow fwc2-supnow export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
 fwc2-diag110 cmd cloud/fwc2-diag110 fwc2-diag110 export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
+ps-lint4 cmd path-smooth ps-lint4 npm run lint
