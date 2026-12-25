@@ -348,7 +348,7 @@ def _history() -> list:
     key = fileid.identity(path)
     with _cal_lock:
         hit = _hist_memo.get(path)
-    if hit is not None and hit[0] == key:
+    if hit is not None:
         return hit[1]
     entries = CalStore(path).history()
     with _cal_lock:
