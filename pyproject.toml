@@ -309,7 +309,7 @@ include_external_packages = true
 # its CAN link and drive, the camera's pinhole, the ball's specs, the flight law), so the simulation and the real path both import it
 # and neither imports the other. source sits below kin (its leaf modules are the kernels' cache plumbing), except the build
 # orchestration in source.assetsfresh, whose lazy twin/space imports are named in the source contract (#1750). bench sits above host
-# (it replays host tapes) and below mech (mech.servo_* fit against bench's metrics). Every contract below forbids its package importing a higher one, chains included (allow_indirect_imports = false),
+# (it replays host tapes) and below mech. Every contract below forbids its package importing a higher one, chains included (allow_indirect_imports = false),
 # except two that check direct imports only: the real machine's modules may not import plant, mujoco or coal, and ident may not
 # import evals. An ignore_imports entry names one measured back-edge that exists today, with its issue in the contract's comment; a
 # back-edge not listed there fails the gate. tools/ is a root package (no __init__.py: a namespace package of entry-point scripts) with no source contract,

@@ -401,55 +401,19 @@ def test_the_delivery_stamp_hashes_the_port_that_sets_the_real_timing():
     assert {"firmware/g474/src/hal_core.c", "firmware/g474/src/hal_can.c"} <= set(timing()["firmware"])
 
 
-def test_a_fresh_clone_judges_absent_terms_as_a_refusal_not_a_crash(monkeypatch, tmp_path, capsys):
-    """#167: a peer's copy judged on a checkout without the built servo JSON (its timing terms read it) is absent here: the judge
-    exits 1 with the line that names the file, and never the traceback of exit 2 (tools/assets-pull.sh reads exit 2 as a bug)."""
-    entry = {
-        "producer": "host.session.delivery",
-        "rerun": "npm run delivery",
-        "commit": "abc",
-        "roots": [],
-        "code": "c",
-        "inputs": {},
-        "terms": {},
-        "platform": "p",
-    }
-    monkeypatch.setattr(provenance, "read", lambda path=None: {"delivery.json": entry})
-    (tmp_path / "provenance.json").write_text("{}")
-    (tmp_path / "stewart.xml").write_text("<mujoco/>")
-    (tmp_path / "delivery.json").write_text(
-        '{"timing": {}, "spread": 0.0}'
-    )  # no servo fit beside it: the timing term is absent
-
-    assert assetsfresh.run(lambda: assetsfresh.refusals(tmp_path), "fresh") == 1
-    err = capsys.readouterr().err
-    assert "term absent servo.json" in err and "Traceback" not in err and "npm run delivery" in err
-
-
-def test_a_delivery_whose_timing_reads_an_absent_file_is_refused_with_the_file(tmp_path):
-    path = tmp_path / "delivery.json"
-    path.write_text('{"timing": {}, "spread": 0.0}')
-    with pytest.raises(RuntimeError, match="servo.json is absent"):
-        assetsfresh.delivery_check(path)
-
-
-def test_the_delivery_terms_are_read_from_the_judged_directory(monkeypatch, tmp_path):
-    """#166: a peer's copy is judged by its own servo, stewart and rig (timing(assets)), not this checkout's: the judged directory's
-    files are the ones the terms hash and load."""
+def test_the_delivery_terms_are_read_from_the_judged_directory(tmp_path):
+    """#166: a peer's copy is judged by its own stewart and rig (timing(assets)), not this checkout's: the judged directory's
+    files are the ones the terms hash."""
     from host.machine import timing as timing_mod
 
-    seen = {}
-    monkeypatch.setattr(timing_mod, "load", lambda path=None: (seen.setdefault("servo", path) and {"k": 1}, {}))
-    for name in ("stewart.xml", "rig.json", "servo.json"):
+    for name in ("stewart.xml", "rig.json"):
         (tmp_path / name).write_text('{"name": "%s"}\n' % name)  # (the rig is read as JSON: #948)
     t = timing_mod.timing(tmp_path)
-    assert seen["servo"] == tmp_path / "servo.json"
     assert t["files"]["web/assets/rig.json"] == provenance.content(
         tmp_path / "rig.json"
     )  # (the rig as physics reads it, #948)
-    assert t["servo"] == {"k": 1}
     now = provenance.terms_now("delivery.json", tmp_path)
-    assert now is not None and now["files"]["web/assets/servo.json"] == provenance.sha(tmp_path / "servo.json")
+    assert now is not None and now["files"]["web/assets/stewart.xml"] == provenance.sha(tmp_path / "stewart.xml")
 
 
 def test_the_files_assets_pull_judges_first_are_all_the_judge_reads(tmp_path):

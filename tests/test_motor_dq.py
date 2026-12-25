@@ -5,7 +5,7 @@ the machine's 24 V in the plant and the host's budget (MACHINE_VDC)."""
 import numpy as np
 import pytest
 
-from hw.motor_dq import KT_DATASHEET, implied_vdc, kt_bench, torque
+from hw.motor_dq import KT_DATASHEET, kt_bench, torque
 from plant.plant import Plant
 from hw.servo import MACHINE_VDC, RPM, ceiling, load, with_vdc
 
@@ -24,12 +24,12 @@ def test_the_bench_kt_is_its_low_speed_torque_per_amp(servo):
 def test_the_bench_implies_a_12_to_14_v_supply_and_matches_the_fitted_power_there(servo):
     p, fixed = servo
     kt, cap = kt_bench(fixed), fixed["tau_max"]
-    fit = implied_vdc(fixed["evidence"]["tw_n4"], cap, kt)
-    assert fit["vdc"] == fixed["bench_vdc"] and 12 < fit["vdc"] < 15 and fit["rms_up"] < 0.05  # 13.55 V, 2.5 %
+    vdc = fixed["bench_vdc"]
+    assert 12 < vdc < 15  # 13.55 V
     w = np.array([500, 770, 1000, 1250, 1500]) * RPM  # the bench's voltage-limited band
-    dq = torque(w, fit["vdc"], kt, tau_cap=cap)
+    dq = torque(w, vdc, kt, tau_cap=cap)
     assert dq == pytest.approx(np.minimum(fixed["p_acc_W"] / w, cap), rel=0.06)
-    assert torque(0.0, fit["vdc"], kt, tau_cap=cap)[0] == cap  # standstill: the iron's cap
+    assert torque(0.0, vdc, kt, tau_cap=cap)[0] == cap  # standstill: the iron's cap
 
 
 def test_more_supply_buys_torque_at_speed_and_none_at_standstill(servo):
@@ -58,7 +58,7 @@ def test_the_machine_runs_the_dq_ceiling_at_24_v(servo):
 
 
 def test_a_fit_made_on_other_motor_constants_is_refused(tmp_path):
-    """servo JSON records the datasheet its dq fit ran on (mech/servo_fit.py); R, L, poles and i_max set the
+    """servo JSON records the datasheet its dq fit ran on; R, L, poles and i_max set the
     ceilings and the bench supply (so the rpm cap), and load() compared only the bench Kt."""
     import json
 

@@ -64,7 +64,7 @@ npm run serve              # 本機 hub（emu）；啟動行印出網址，操�
 | `control/` | 平衡控制律（積分器鏈 LQR、估測器、傾斜包絡） | [`architecture.md`](docs/architecture.md)（控制模型）、[`balance-limits.md`](docs/balance-limits.md) |
 | `plant/` | MuJoCo 世界：球的剛體、視線遮擋、關節讀取、接觸代理、衝擊事件 | [`simulation.md`](docs/simulation.md) |
 | `hw/` | 實體機器的事實：SERVO42D 模型與驅動、CAN、相機針孔、球與砝碼規格 | [`docs/hardware/servo42d-model.md`](docs/hardware/servo42d-model.md)、[`architecture.md`](docs/architecture.md)（分層） |
-| `mech/` | 傳動與剛體模型、伺服擬合（`mech/servo_fit.py` → web/assets/servo.json） | [`mechanics.md`](docs/mechanics.md) |
+| `mech/` | 傳動與剛體模型 | [`mechanics.md`](docs/mechanics.md) |
 | `vision/` | 板上相機 `camd`（常駐 daemon）、偵測、tap、UDS／HTTP 介面 | [`docs/hardware/camera.md`](docs/hardware/camera.md)、[`entrypoints.md`](docs/entrypoints.md)（camd） |
 | `ident/` | 實機系統鑑別，先在模擬機上驗證 | [`bringup.md`](docs/bringup.md) |
 | `core/` | 所有層共用的底層：角度、旋轉、運動曲線、物理常數、路徑（`core/paths.py`），不 import 上層 | [`architecture.md`](docs/architecture.md)（分層） |

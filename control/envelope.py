@@ -62,6 +62,7 @@ from space.space import FAST
 from space.runtime import Space, current_signature
 
 from hw.ball import BALLS
+from hw.servo import SERVO_JSON
 from plant.ballbody import pivot
 from kin.tilt import lean, tilt_pose, toward
 from plant.plant import Plant
@@ -202,7 +203,7 @@ def main() -> None:
         files = [
             paths.ASSETS / "stewart.xml",
             paths.rig_json(),
-            paths.ASSETS / "servo.json",
+            SERVO_JSON,
             materials.PATH,
         ]  # the plant's
         at = {name: [float(x) for x in c] for name, c in pivots.items()}

@@ -44,10 +44,9 @@ def _hashes(rig: dict, tmp_path, monkeypatch) -> tuple:
     """(the input records' and caches' hash, the clearance tables' signature, the delivery's term) of `rig`."""
     path = tmp_path / "rig.json"
     path.write_text(json.dumps(rig, indent=1))
-    for name in ("stewart.xml", "servo.json"):
-        (tmp_path / name).write_text("{}")
+    (tmp_path / "stewart.xml").write_text("{}")
     monkeypatch.setattr(cleartables, "mesh_key", lambda: "meshes")
-    monkeypatch.setattr(timing, "load", lambda _: ({}, None))
+    monkeypatch.setattr(timing, "load", lambda: ({}, None))
     return (
         provenance.content(path),
         cleartables.signature(rig, {"parts": []}, 1.5),
