@@ -1,0 +1,54 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S05 36 failed, 56 passed in 15.90s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+test_nothing_a_command_does_comes_after_a_stop[power.motor]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+test_what_ends_a_start_before_its_install_installs_nothing[script-certified-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[script-not begun-_idles-superseded by mode idle]
+== S07 2 failed, 90 passed in 15.44s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+== S08 7 failed, 85 passed in 14.78s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: the runner lock was not taken before S: []
+LOGgrep E   AssertionError: after a Stop
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_the_admission_lock_is_never_held_over_another_lock
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+test_nothing_a_command_does_comes_after_a_stop[calrun.restore]
+test_nothing_a_command_does_comes_after_a_stop[calrun.current]
+test_nothing_a_command_does_comes_after_a_stop[calrun.current, a trial]
+== S09 7 failed, 85 passed in 14.46s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+test_nothing_a_command_does_comes_after_a_stop[calrun.restore]
+test_the_admission_lock_is_never_held_over_another_lock
+test_nothing_a_command_does_comes_after_a_stop[calrun.current]
+test_nothing_a_command_does_comes_after_a_stop[calrun.current, a trial]
