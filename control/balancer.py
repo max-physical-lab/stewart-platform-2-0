@@ -46,6 +46,8 @@ Without a ball (none yet, or a lost one forgotten) the plate goes to where a bal
 - anywhere else it is pushed toward where it is to be, by the feedback and PUSH mm/s³ more, until it comes loose. Never so hard that the plate, once the
   camera shows the ball roll, could not take it back before it is PAST_MM past (`_most`): a push against a hand that holds the ball stays within that too, so
   it counts from the plate's level, not from what the ball's place is taken to pull. Loose, the ball has the speed of a tilt that has just sufficed;
+- one that rocks in the pit it is in (`_rocks`: BEHIND_MM[1] off its place, and not PIT_MM from where it was PIT_S ago) is held as well, though it does not
+  lie still: it is pushed in the same way, beside the feedback;
 - while no camera frame shows it (BLIND_S) it is left alone wherever it is: a push would go on growing on a ball long loose.
 
 **The way.** The ball is led along one way at a time: planned to a new target or past it (set_target, throw: control/pointplan.py), or a path to follow
@@ -91,6 +93,10 @@ NEAR_MM = 9.5  # mm: a ball that lies this near its target has arrived (a test a
 STOP_MM, STOP_V = 7.5, 50.0  # mm, mm/s: and so has one no faster than this whose drag will stop it this near
 PUSH = 4000.0  # mm/s³: how fast the push on a ball that is held grows
 PAST_MM = 25.0  # mm: how far past its place a ball may roll that the push has let go
+PIT_MM, PIT_S = (
+    5.0,
+    0.25,
+)  # mm, s: a ball that has not got this far in this time is in a pit (the unevenness of felt changes over 2.5 mm)
 BLIND_S = 0.1  # s: a ball that lay when it was last seen, longer ago than this, may have come loose since
 
 
@@ -317,6 +323,7 @@ class Balancer:
         self.thrown_at: float | None = None  # host s it let go of the ball last told to be thrown (None: it has not)
         self.held = False  # the ball lay a tick ago
         self.push = 0.0  # mm/s², on a ball that friction holds where it is not to be, besides the feedback's
+        self.pit = (-math.inf, np.full(2, np.inf))  # (since when, about where) the ball has not got PIT_MM away
 
     def warm(self) -> None:
         """The kernel loaded now (numba: milliseconds, once a process), not on the first tick of the balancing."""
@@ -424,10 +431,12 @@ class Balancer:
         held, age = est["lies"], max(t - est["seen"], 0.0)
         if (self.way is None and self._stays(e, est)) or (held and age > BLIND_S):
             self.push = 0.0
-            return self._calmed(_clip(-est["pull"], self.a_cap), held, dt)
+            return _clip(self._calmed(_clip(-est["pull"], self.a_cap), held, dt), self.a_cap)
         x = (self.x0 + b, self.x1 + b - f1, self.a + b - f0)
         u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * x[0] + K[3] * x[1] + K[4] * x[2])
-        if not held or (self.way is not None and self.way.thrown):
+        rocks = self._rocks(t, est["pos"], math.hypot(e[0], e[1])) and not held
+        freed = np.zeros(2)
+        if not (held or rocks) or (self.way is not None and self.way.thrown):
             self.push = 0.0
         elif (d := math.hypot(e[0], e[1])) > 0:
             # (a way waits for the ball: this is as far as it has to go, not as far as it is behind)
@@ -436,8 +445,18 @@ class Balancer:
             net = u - push * e / d + est["level"]
             if math.hypot(net[0], net[1]) <= most:
                 self.push = push
-            u = _clip(net, most) - est["level"]
-        return _clip(f2 + self._calmed(_clip(u, self.a_cap) - f2, held, dt), self.a_cap)
+            if held:
+                u = _clip(net, most) - est["level"]
+            else:  # (its rocking stays with the feedback's own stage; the push goes past it, and is gone at once with the pit)
+                freed = -self.push * e / d
+        return _clip(f2 + self._calmed(_clip(u, self.a_cap) - f2, held, dt) + freed, self.a_cap)
+
+    def _rocks(self, t: float, pos: NDArray[np.float64], off: float) -> bool:
+        """Whether the ball at `pos`, `off` mm from where it is to be, has not got out of the place it is in."""
+        since, about = self.pit
+        if math.dist(pos, about) > PIT_MM:
+            self.pit = since, about = t, pos.copy()
+        return off > BEHIND_MM[1] and t - since > PIT_S
 
     def _calmed(self, u: NDArray[np.float64], held: bool, dt: float) -> NDArray[np.float64]:
         """x0, a step of dt s toward the feedback u. All the way for a ball that is held, whose place does not move the plate, and when it comes loose: the

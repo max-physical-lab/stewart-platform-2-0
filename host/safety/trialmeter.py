@@ -26,7 +26,7 @@ from host.cal.calfile import Check
 from .ladder import BALL_MM, Summary, checks
 
 TRIAL_MAX_S = 120.0
-TILT_HZ = 450.0  # the tilt asked is kept no closer than this: a tick of 400 Hz, every other one of 800
+TILT_HZ = 450.0  # the tilt asked is kept no closer than this (a balance asks at each camera frame, 120 Hz, or at each tick)
 
 
 @dataclass(frozen=True)

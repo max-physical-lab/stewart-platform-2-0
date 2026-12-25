@@ -3,6 +3,7 @@ the encoders read 0.8, and it rings in tilt near 20 Hz.
 
 The legs' upper bolts hold a foot, and the plate stands on the foot by four springs: sideways x and y, and tilt about x and y, all through one point `centre`
 above the plate's origin. The plate keeps its free joint, so its pose and the ball's contact read as before; the foot is its child, the welds hold the foot.
+The disk that the legs could run into (`plate.legs`) goes with the foot: what gives is between the foot and the plate, not a leg that comes nearer.
 Heave and yaw stay as stiff as the legs: not measured.
 
 The numbers (REAL, 2026-12-25): 32 small sines at once (3 to 26 Hz, sideways and tilt, 0.02 to 0.2 mm and deg each), twice 24 s. Encoders in, the plate's
@@ -49,3 +50,11 @@ def add(spec: mujoco.MjSpec, s: Sway) -> None:
         name, pos, quat = up.name, np.array(up.pos), np.array(up.quat)
         spec.delete(up)
         foot.add_site(name=name, pos=pos - [0, 0, s.centre], quat=quat)
+    disk = spec.geom("plate.legs")
+    kept = {k: np.array(getattr(disk, k)) for k in ("size", "rgba", "solref", "solimp", "friction")}
+    kept |= {k: getattr(disk, k) for k in ("type", "contype", "conaffinity", "group", "condim", "margin", "gap", "mass")}
+    pos = np.array(disk.pos)
+    spec.delete(disk)
+    foot.add_geom(name="plate.legs", pos=pos - [0, 0, s.centre], **kept)
+    for body in [b.name for b in spec.bodies if b.name.startswith("mount")]:
+        spec.add_exclude(bodyname1=body, bodyname2="foot")  # (bolted to it, as the CAD's to the plate: twin/proxies.py)

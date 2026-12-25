@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+import mujoco
 import numpy as np
 import pytest
 
@@ -40,3 +41,16 @@ def sways(give: sway.Sway | None) -> float:
 def test_the_plate_rings_to_the_side_as_the_real_one_and_a_rigid_one_follows():
     assert sways(sway.MEASURED) == pytest.approx(4.5, rel=0.25)  # (REAL, 12-25: 3.6 to 4.5)
     assert sways(None) == pytest.approx(1.1, rel=0.15)
+
+
+def test_a_plate_that_gives_comes_no_nearer_to_its_legs():
+    """2 deg on its springs, more than the clearance under it: the legs hold the foot, and the foot has not moved."""
+    p = Plant(None)
+    m, d = p.m, p.d
+    at, turned = m.joint("plate").qposadr[0], np.empty(4)
+    a = math.radians(2.0)
+    mujoco.mju_mulQuat(turned, np.array([math.cos(a / 2), math.sin(a / 2), 0, 0]), d.qpos[at + 3 : at + 7].copy())
+    d.qpos[at + 3 : at + 7] = turned
+    d.qpos[m.joint("foot_hinge_x").qposadr[0]] -= a
+    mujoco.mj_forward(m, d)
+    assert [(m.geom(c.geom1).name, m.geom(c.geom2).name) for c in d.contact] == []

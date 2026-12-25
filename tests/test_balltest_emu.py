@@ -69,6 +69,7 @@ def test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same():
         got = out["trial"]["test"]
         assert out["trial"]["ended"] == "done" and got["ok"] and got["said"] == "G1 seed 4: passed", out["trial"]
         assert 0.5 <= got["start_s"] < balltests.START_S and got["steps"]["settled"] == 2
+        assert [c["ok"] for c in out["trial"]["checks"] if c["name"].startswith("tilt travelled")] == [True]
 
     run(go(), 500)
     file, rig, cam = inputs.of("bt")
