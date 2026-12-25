@@ -1,0 +1,19 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error[E0689]: can't call method `abs` on ambiguous numeric type `{float}`
+   --> crates/sp2-core/src/engine/modes/tests.rs:252:44
+    |
+252 |         let a = lim[3] * scale[3] / dir[3].abs();
+    |                                            ^^^
+
+error[E0689]: can't call method `max` on ambiguous numeric type `{float}`
+   --> crates/sp2-core/src/engine/modes/tests.rs:254:26
+    |
+241 |     for (v, v_along) in [(-30.0, 30.0), (0.0, 0.0), (30.0, -30.0)] {
+    |             ------- you must specify a type for this binding, like `f32`
+...
+254 |         let v0 = v_along.max(0.0);
+    |                          ^^^
+
+For more information about this error, try `rustc --explain E0689`.
+error: could not compile `sp2-core` (lib test) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
