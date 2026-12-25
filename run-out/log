@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+LIVES  0 nothing changed: 455 passed in 121.86s (0:02:01)
+killed  1 the next way forgets the ball's speed across the line: FAILED tests/test_pointplan.py::test_a_way_told_during_a_run_up_goes_on_from_the_ball_not_from_the_speed_it_should_have
+killed  2 the next way starts on the line, not at the ball: FAILED tests/test_pointplan.py::test_a_way_told_during_a_run_up_goes_on_from_the_ball_not_from_the_speed_it_should_have
+killed  3 the next way starts without the lean of the held ball: FAILED tests/test_pointplan.py::test_a_way_told_during_a_run_up_goes_on_from_the_ball_not_from_the_speed_it_should_have
+killed  4 a ball is let go of at the point at any speed: FAILED tests/test_pointplan.py::test_a_thrown_ball_is_let_go_of_past_the_point_at_the_speed_asked[too slow]
+LIVES  5 EASY is of the whole speed, from the start of the run-up on: 455 passed in 119.69s (0:01:59)
+killed  6 the time allowed is half as long again, not twice: FAILED tests/test_pointplan.py::test_a_ball_that_does_not_get_to_the_point_is_not_thrown
+LIVES  7 the run-up is within the plan's share of the cap: 455 passed in 119.38s (0:01:59)
+killed  8 a run-up is told on the plate's place of a tick before: FAILED tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H3-prompt]
