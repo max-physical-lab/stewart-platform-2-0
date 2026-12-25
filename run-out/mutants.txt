@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+SURVIVED  (none: this line must say SURVIVED)  <- ce-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+42 passed, 1 warning in 27.55s
+
+KILLED  an opening that fails does not end camd  <- FAILED tests/test_camd_life.py::test_a_camera_that_does_not_come_back_from_a_reopening_ends_camd_and_the_next_one_serves[no 1280x960 camera]
+KILLED  a reopening that fails is tried for ever  <- FAILED tests/test_camd_life.py::test_a_camera_that_does_not_come_back_from_a_reopening_ends_camd_and_the_next_one_serves[no 1280x960 camera]
+KILLED  a failed exposure hands the camera over  <- FAILED tests/test_camd_life.py::test_a_camera_that_does_not_come_back_from_a_reopening_ends_camd_and_the_next_one_serves[the exposure was not taken]
+KILLED  the profile is switched with no lock  <- FAILED tests/test_camd_life.py::test_nothing_asked_of_camd_opens_a_second_camera_or_records_one_that_is_away[/profile?name=board]
+KILLED  the status waits for the opening  <- FAILED tests/test_camd_life.py::test_camd_answers_while_it_opens_again_and_again
+KILLED  the count of subscribers has no lock while the camera opens  <- FAILED tests/test_camd_life.py::test_who_comes_as_the_last_one_leaves_gets_the_ball_stream
+KILLED  a subscriber that failed is still counted  <- FAILED tests/test_camd_uds.py::test_the_ball_stream_stays_while_anybody_reads_it_and_goes_with_the_last_one
+KILLED  the first of two leaving takes the camera away  <- FAILED tests/test_camd_uds.py::test_the_ball_stream_stays_while_anybody_reads_it_and_goes_with_the_last_one
+KILLED  the tap stays  <- FAILED tests/test_camd_uds.py::test_the_ball_stream_stays_while_anybody_reads_it_and_goes_with_the_last_one
+KILLED  the bunched stream is not closed before the next is opened  <- FAILED tests/test_camd_life.py::test_nothing_asked_of_camd_opens_a_second_camera_or_records_one_that_is_away[/profile?name=board]
+KILLED  the hub waits 3 s for the answer  <- FAILED tests/test_uvc.py::test_every_reopening_fits_in_a_subscribers_wait - a...
