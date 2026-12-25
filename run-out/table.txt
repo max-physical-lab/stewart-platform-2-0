@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== frame rc 1 (513 s)
+        A failure also says every error and refusal the server sent while we waited (a failed save or a refused command answers with nothing
+                ):  # the hub stops: no live session (its build failed)
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: the move home did not end
+FAILED tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[turns-bad5-\xa71.1]
+FAILED tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does
+FAILED tests/test_zeros_frame_log.py::test_frame_host_carries_the_zeros_state
+3 failed, 1530 passed, 3 warnings in 490.51s (0:08:10)
+== wiring rc 1 (460 s)
+FAILED tests/test_calib.py::test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step[turns-bad5-\xa71.1]
+FAILED tests/test_rezero.py::test_rezero_on_an_absent_file_bootstraps_it - as...
+2 failed, 1531 passed, 5 warnings in 458.58s (0:07:38)
