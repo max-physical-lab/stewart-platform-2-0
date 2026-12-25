@@ -6,6 +6,8 @@ stdout carries exactly one JSON document, at the end of every command:
     {"ok": false, "verb": "move", "error": {"code": "refused", "message": "…", "re": "move", "cause": "state_not_allowed"}, "state": {…}}
 
 `error.cause` is the hub's own stable code for a refusal when it gave one (host/safety/powerrules.py: tripped, not_clearable, qok_bad, …).
+`error.job` is the id of the Move refused, or under way when the command was cut off (no connection, timeout, interrupted): `job <id>` says what
+became of it.
 
 What is printed is its short form (host/client/brief.py); `--full` on any command prints all of it.
 
