@@ -240,3 +240,22 @@ def test_the_part_plugin_tells_what_ran_and_what_a_shared_fixture_cost(repo: Rep
     one, rest = run({"only": [f + "test_w[x]"]}), run({"but": [f + "test_w[x]", f + "gone"]})
     assert set(one["tests"]) == {f + "test_w[x]"} and set(rest["tests"]) == {f + "test_w[y]", f + "test_free"}
     assert one["all"] == rest["all"] == whole["all"], "every part tells the whole file, without the timing tier"
+
+
+def test_an_empty_part_keeps_the_files_digest(repo: Repo):
+    """Mutant: tools/test-one.sh's timing probe runs with --part too, and its collect-only session overwrites the empty part's answer with the timing tier's, so the file counts as not judged (#2078)."""
+    repo.write("tests/test_w.py", "def test_a():\n    pass\n\n\ndef test_b():\n    pass\n")
+    f = "tests/test_w.py::"
+    whole = part(repo, "tests/test_w.py", {})
+    spec = repo.dir.parent / "part.json"
+    spec.write_text(json.dumps({"but": [f + "test_a", f + "test_b"]}))
+    p = subprocess.run(
+        ["sh", "tools/test-one.sh", "tests/test_w.py", "-p", "tests.part", "--part", str(spec)],
+        cwd=repo.dir,
+        env=repo.env,
+        capture_output=True,
+        text=True,
+    )
+    assert p.returncode == 5, p.stdout + p.stderr
+    empty = json.loads(Path(f"{spec}.out").read_text())
+    assert empty["all"] == whole["all"] and empty["tests"] == {}
