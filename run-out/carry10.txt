@@ -1,0 +1,3 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  slow hand, lets go at once: tennis: rail 15/96 farther out by p90 46 max 83 tilt 1508 p90 2094 | golfpp: rail 16/48 farther out by p90 57 max 75 tilt 1530 p90 2046 | rand: rail 9/72 farther out by p90 43 max 83 tilt 1520 p90 2057
+new  slow hand, lets go after 1 to 3 s: tennis: rail 10/96 farther out by p90 32 max 83 tilt 1331 p90 1933 | golfpp: rail 2/48 farther out by p90 20 max 54 tilt 1255 p90 1394 | rand: rail 8/72 farther out by p90 41 max 83 tilt 1360 p90 1621

@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  stall 0.3 s each second    tennis: rail 0/40 med   5.0 p90   9.6 worst  81.8 | golf/pp: rail 0/16 med   2.6 p90   4.8 worst   9.1 | rand: rail 3/48 med   4.4 p90  12.6 worst  90.2
+new  lean 2.1                   tennis: rail 0/40 med   3.5 p90   6.1 worst   8.4 | golf/pp: rail 0/16 med   1.3 p90   2.8 worst   3.5 | rand: rail 0/48 med   3.1 p90   7.5 worst  10.5
+new  lean 3                     tennis: rail 0/40 med   4.4 p90   7.1 worst   8.9 | golf/pp: rail 0/16 med   2.7 p90   3.2 worst   3.9 | rand: rail 0/48 med   3.8 p90   8.0 worst  12.3
+new  lean 4                     tennis: rail 0/40 med   4.9 p90   8.1 worst   8.5 | golf/pp: rail 0/16 med   2.4 p90   3.5 worst   4.4 | rand: rail 0/48 med   4.8 p90  10.5 worst  50.4
+new  hit, 150 mm/s              tennis: rail 0/40 med  28.1 p90  36.4 worst  41.1 | golf/pp: rail 0/16 med  33.2 p90  34.6 worst  35.0 | rand: rail 0/48 med  28.2 p90  35.9 worst  41.6
+new  hit, 300 mm/s              tennis: rail 0/40 med  72.9 p90  85.1 worst  94.5 | golf/pp: rail 0/16 med  82.6 p90  85.3 worst  86.1 | rand: rail 0/48 med  72.6 p90  84.7 worst  90.7
