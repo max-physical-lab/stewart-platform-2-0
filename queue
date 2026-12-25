@@ -19,6 +19,7 @@ hb-final-z2-t-3 cmd cloud/law-held-b-z2 hb-final-z2-t-3 export SP2_NO_JOBDESK='c
 hb-final-z2-r-1 cmd cloud/law-held-b-z2 hb-final-z2-r-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G1,G2,G3,G4,G5,G6 0-19 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-final-z2-r-2 cmd cloud/law-held-b-z2 hb-final-z2-r-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main H1,H2,H3,H4,H5,H6 0-19 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-final-z2-r-3 cmd cloud/law-held-b-z2 hb-final-z2-r-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F1,F2,F3,F4,F5,F6 0-19 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hbe-c3t cmd cloud/hbe-c4 hbe-c3t export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/planted3b.py wiring readiness none > $OUT/table.txt 2>&1
 hbe-a3s cmd cloud/hbe-a3 hbe-a3s export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/states3a.py > $OUT/table.txt 2>&1
 hbe-a3b cmd cloud/hbe-a3b hbe-a3b export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/states3a.py > $OUT/table.txt 2>&1
 hbe-a3f cmd cloud/hbe-a3 hbe-a3f export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/faults3a.py none driven > $OUT/table.txt 2>&1
