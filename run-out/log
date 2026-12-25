@@ -1,0 +1,137 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....FFF.......                                                          [100%]
+=================================== FAILURES ===================================
+_ test_a_lost_origin_answer_is_unknown_not_the_boards_refusal[refused: superseded by emergency stop-LinkError] _
+
+self = <test_rtclient_origin_row._StubClient object at 0x7f664e98c9d0>
+cmd = 'origin', params = {'turns': [1, -32768, -32768, -32768, -32768, -32768]}
+timeout_s = 2.0
+
+    def rpc(self, cmd, params=None, timeout_s=2.0):
+>       raise RtRpcRefused(self._text)
+E       host.rtclient.conn.RtRpcRefused: refused: superseded by emergency stop
+
+tests/test_rtclient_origin_row.py:87: RtRpcRefused
+
+The above exception was the direct cause of the following exception:
+
+text = 'refused: superseded by emergency stop'
+exc = <class 'host.base.linkvocab.LinkError'>
+
+    @pytest.mark.parametrize(
+        "text,exc",
+        [
+            ("reply timeout", Unanswered),
+            ("link lost: port closed", LinkError),
+            ("refused: link offline", LinkError),
+            ("refused: superseded by emergency stop", LinkError),
+            ("refused: the link went down in the same round", LinkError),
+        ],
+    )
+    def test_a_lost_origin_answer_is_unknown_not_the_boards_refusal(text, exc):
+        """#2080: sp2-daemon's no-answer reports reach `origin` as LinkError (Unanswered for its reply timeout), never as the board's
+        refusal: no `reply ok=False` row says the zero did not move, and the calibration is unpublished."""
+        m = _StubMachine(text)
+        with pytest.raises(exc):
+>           m.origin({0: 1}, origin=ASKED)
+
+tests/test_rtclient_origin_row.py:116: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/rtclient/machine.py:764: in origin
+    text = self._call_rpc("origin", {"turns": [turns.get(i, wire.NO_TURN) for i in range(wire.N)]})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_rtclient_origin_row._StubMachine object at 0x7f664edfae90>
+cmd = 'origin', params = {'turns': [1, -32768, -32768, -32768, -32768, -32768]}
+
+    def _call_rpc(self, cmd: str, params: dict[str, Any] | None = None) -> str:
+        try:
+            return self._require_client().rpc(cmd, params, timeout_s=2.0)
+        except RtRpcRefused as e:
+            text = str(e)
+            # sp2-daemon's own no-answer reports, not the board's refusal: its reply timed out (Unanswered, the board may hold the
+            # command), its link to the board was lost, or it was offline and wrote nothing. Only the board's own answer is its refusal.
+            if text == "reply timeout":
+                raise Unanswered(text) from e
+            if text.startswith("link lost:") or text == "refused: link offline":
+                raise LinkError(text) from e
+>           raise board_refusal(text) from e
+E           ValueError: refused: superseded by emergency stop
+
+host/rtclient/machine.py:603: ValueError
+_ test_a_lost_origin_answer_is_unknown_not_the_boards_refusal[refused: the link went down in the same round-LinkError] _
+
+self = <test_rtclient_origin_row._StubClient object at 0x7f664ed07820>
+cmd = 'origin', params = {'turns': [1, -32768, -32768, -32768, -32768, -32768]}
+timeout_s = 2.0
+
+    def rpc(self, cmd, params=None, timeout_s=2.0):
+>       raise RtRpcRefused(self._text)
+E       host.rtclient.conn.RtRpcRefused: refused: the link went down in the same round
+
+tests/test_rtclient_origin_row.py:87: RtRpcRefused
+
+The above exception was the direct cause of the following exception:
+
+text = 'refused: the link went down in the same round'
+exc = <class 'host.base.linkvocab.LinkError'>
+
+    @pytest.mark.parametrize(
+        "text,exc",
+        [
+            ("reply timeout", Unanswered),
+            ("link lost: port closed", LinkError),
+            ("refused: link offline", LinkError),
+            ("refused: superseded by emergency stop", LinkError),
+            ("refused: the link went down in the same round", LinkError),
+        ],
+    )
+    def test_a_lost_origin_answer_is_unknown_not_the_boards_refusal(text, exc):
+        """#2080: sp2-daemon's no-answer reports reach `origin` as LinkError (Unanswered for its reply timeout), never as the board's
+        refusal: no `reply ok=False` row says the zero did not move, and the calibration is unpublished."""
+        m = _StubMachine(text)
+        with pytest.raises(exc):
+>           m.origin({0: 1}, origin=ASKED)
+
+tests/test_rtclient_origin_row.py:116: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/rtclient/machine.py:764: in origin
+    text = self._call_rpc("origin", {"turns": [turns.get(i, wire.NO_TURN) for i in range(wire.N)]})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_rtclient_origin_row._StubMachine object at 0x7f664edfac10>
+cmd = 'origin', params = {'turns': [1, -32768, -32768, -32768, -32768, -32768]}
+
+    def _call_rpc(self, cmd: str, params: dict[str, Any] | None = None) -> str:
+        try:
+            return self._require_client().rpc(cmd, params, timeout_s=2.0)
+        except RtRpcRefused as e:
+            text = str(e)
+            # sp2-daemon's own no-answer reports, not the board's refusal: its reply timed out (Unanswered, the board may hold the
+            # command), its link to the board was lost, or it was offline and wrote nothing. Only the board's own answer is its refusal.
+            if text == "reply timeout":
+                raise Unanswered(text) from e
+            if text.startswith("link lost:") or text == "refused: link offline":
+                raise LinkError(text) from e
+>           raise board_refusal(text) from e
+E           ValueError: refused: the link went down in the same round
+
+host/rtclient/machine.py:603: ValueError
+_ test_an_adopt_the_daemon_never_sent_raises_instead_of_saying_the_board_holds_another _
+
+    def test_an_adopt_the_daemon_never_sent_raises_instead_of_saying_the_board_holds_another():
+        """#2103: `adopt` was answered by the daemon's queue drain while the link dropped in the same round: nothing was sent, so it is a lost
+        link (LinkError), not the board holding another config (False, which reconcile closed the journal over)."""
+        m = _StubMachine("refused: superseded by emergency stop")
+>       with pytest.raises(LinkError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE LinkError
+
+tests/test_rtclient_origin_row.py:125: Failed
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_origin_row.py::test_a_lost_origin_answer_is_unknown_not_the_boards_refusal[refused: superseded by emergency stop-LinkError]
+FAILED tests/test_rtclient_origin_row.py::test_a_lost_origin_answer_is_unknown_not_the_boards_refusal[refused: the link went down in the same round-LinkError]
+FAILED tests/test_rtclient_origin_row.py::test_an_adopt_the_daemon_never_sent_raises_instead_of_saying_the_board_holds_another
+3 failed, 12 passed in 2.98s
