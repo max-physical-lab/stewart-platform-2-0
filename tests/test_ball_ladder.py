@@ -12,7 +12,6 @@ from typing import Any
 import numpy as np
 import pytest
 
-from bench.card import __main__ as card
 from control.balltests import program
 from evals import balltests as bt
 
@@ -195,7 +194,7 @@ def test_how_precise_f_was_is_one_figure_over_its_levels_and_the_other_modes_hav
     assert climb(lambda *_: "ok")[0]["precision"] == []
 
 
-def test_the_scorecards_record_is_of_points_to_rest_at_and_a_path_has_none(tmp_path):
+def test_the_raw_record_is_of_points_to_rest_at_and_a_path_has_none():
     t = np.arange(0.0, 26.0, 0.01)
     log = log_of(np.zeros_like(t), t, t < 99.0)
     meta = {
@@ -209,10 +208,6 @@ def test_the_scorecards_record_is_of_points_to_rest_at_and_a_path_has_none(tmp_p
     }
     records = {test: bt.raw(program(test, 0), log, meta) for test in ("G4", "F1")}
     assert records["G4"] is not None and records["F1"] is None
-    runs = [{**verdict(test, 0, "ok"), "trial": r} for test, r in records.items()]
-    file = tmp_path / "balltests.json"
-    file.write_text(json.dumps({"ladders": [{"levels": [{"verdicts": runs}]}]}))
-    assert len(card.load([file])) == 1
 
 
 def test_a_hubs_run_is_the_clis_command_and_a_refusal_ends_the_ladder(monkeypatch):

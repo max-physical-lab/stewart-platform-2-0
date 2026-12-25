@@ -17,7 +17,7 @@ Chosen runs (`G4 --seeds 0-4`: a level in parts for several machines, or the run
 of them, each as one line of json on stdout when it is over (the verdict; `ok` passed, `void` no verdict, `truth` the ball on a simulated plate).
 
 The result is one line a ball, `G4` (the highest level passed), and the first failure in words. The json in DIR keeps every verdict and, of a simulated
-run, the raw record the scorecard reads (`python -m bench.card report`, given that file)."""
+run, its raw record (bench/card/trial.py)."""
 
 from __future__ import annotations
 
@@ -131,7 +131,7 @@ class Machine:
 
 
 def raw(p: balltests.Program, log: dict[str, Any], meta: dict[str, Any]) -> dict[str, Any] | None:
-    """The run's program as the scorecard's raw record (bench/card/trial.py), which is of points to rest at; None: it never began, or follows a path."""
+    """The run's program as a raw record (bench/card/trial.py), which is of points to rest at; None: it never began, or follows a path."""
     if (t0 := log["began"]) is None or p.path is not None:
         return None
     w = (log["t"] >= t0) & (log["t"] <= t0 + p.secs)

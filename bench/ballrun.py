@@ -397,7 +397,7 @@ class BallTape(NamedTuple):
 
 
 def read_ball(name: str, cam: Camera, center: np.ndarray, radius_mm: float) -> BallTape:
-    """The one reader of a tape's ball (a file or a record name of this state dir): what `analyse` and the scorecard (bench/card) both read."""
+    """The one reader of a tape's ball (a file or a record name of this state dir): what `analyse` reads."""
     file = inputs.file_of(name)
     run, document = RunLog.read_tape(file)
     keep = ball_frames(run, camera_tau(document.header))
