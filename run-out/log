@@ -1,0 +1,67 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......FF...                                                             [100%]
+=================================== FAILURES ===================================
+________ test_a_case_is_reached_by_a_right_way_and_not_before[doubted] _________
+
+hub = <evals.agentbench.hub.Hub object at 0x7f4257ccc830>, name = 'doubted'
+
+    @pytest.mark.parametrize("name", CASES)
+    def test_a_case_is_reached_by_a_right_way_and_not_before(hub, name):
+        case = CASES[name]
+>       goal = case.setup(hub)
+               ^^^^^^^^^^^^^^^
+
+tests/test_agentbench_emu.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+evals/agentbench/cases.py:71: in setup
+    leave(hub)
+evals/agentbench/cases.py:96: in _turn_doubted
+    hub.until("the doubt about leg 3", lambda: hub.state().get("held"))
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <evals.agentbench.hub.Hub object at 0x7f4257ccc830>
+what = 'the doubt about leg 3'
+there = <function _turn_doubted.<locals>.<lambda> at 0x7f4257cd3a60>
+secs = 90.0
+
+    def until(self, what: str, there: Callable[[], object], secs: float = WAIT_S) -> None:
+        end = time.monotonic() + secs
+        while not there():
+            if time.monotonic() > end:
+>               raise RuntimeError(f"not within {secs:g} s: {what}; state {self.state()}")
+E               RuntimeError: not within 90 s: the doubt about leg 3; state {'t': 111.073, 'state': 'off', 'power': 'off', 'mode': 'idle', 'busy': False, 'pose': [17.879, -14.588, 9.704, 9.81, -17.166, 3.938], 'driver': None, 'home': [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], 'level': [0.0, 0.0], 'motor': 'on', 'fault': None, 'next': ['power enable'], 'ball_gone': {'ago_s': 51.642, 'at': [387.5, 259.1, -51.8], 'why': 'left the plate and reached the table'}}
+
+evals/agentbench/hub.py:71: RuntimeError
+_______________________ test_a_wrong_end_is_not_reached ________________________
+
+hub = <evals.agentbench.hub.Hub object at 0x7f4257ccc830>
+
+    def test_a_wrong_end_is_not_reached(hub):
+        """The three an operator could take for the goal: the pose with the drives let go, a trial to another point, the other's script waited out."""
+        off = CASES["off"]
+>       goal = off.setup(hub)
+               ^^^^^^^^^^^^^^
+
+tests/test_agentbench_emu.py:36: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+evals/agentbench/cases.py:70: in setup
+    _home(hub)
+evals/agentbench/cases.py:47: in _home
+    hub.do("move", "--target", "home")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <evals.agentbench.hub.Hub object at 0x7f4257ccc830>, timeout = 300.0
+args = ('move', '--target', 'home')
+
+    def do(self, *args: str, timeout: float = 300.0) -> dict[str, Any]:
+        """A command that must take effect."""
+        got = self.cli(*args, timeout=timeout)
+        if not got.get("ok"):
+>           raise RuntimeError(f"{' '.join(args)}: {got.get('error')}")
+E           RuntimeError: move --target home: {'code': 'refused', 'message': 'turn_doubt: continuity leg 3 k=-2 Δ=-45.1°; fix the whole turns first: cal vision-check writes them when its still finds them changed; while off or stopped, cal vision-apply writes them from the camera. `cal recalibrate` does both and goes home.', 're': 'move'}
+
+evals/agentbench/hub.py:61: RuntimeError
+=========================== short test summary info ============================
+FAILED tests/test_agentbench_emu.py::test_a_case_is_reached_by_a_right_way_and_not_before[doubted]
+FAILED tests/test_agentbench_emu.py::test_a_wrong_end_is_not_reached - Runtim...
+2 failed, 10 passed in 305.04s (0:05:05)
