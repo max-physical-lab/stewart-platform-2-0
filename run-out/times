@@ -1,1 +1,1 @@
-hb-q5-tennis-sure cmd cloud/law-held-b-q5 5ec7a0e4fe81603a68bf0171f5b1c52ad267615e rc=0 ready_s=7 run_s=111 host=vm ended=00:54:17Z cpu_s=437 cores=3.95 mem_mb=267
+hb-q6-tennis-base cmd cloud/law-held-b-q6 30a31b4c5cde19cdf942a34b98249586fc1ed9c4 rc=1 ready_s=0 run_s=0 host=vm ended=00:54:27Z cpu_s=0 cores=0.00 mem_mb=0
