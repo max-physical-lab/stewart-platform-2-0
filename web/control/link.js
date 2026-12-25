@@ -29,7 +29,7 @@ export function arrivalStamped(handOn) {
 
 export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onPlan = (..._a) => {}, onRanges = (..._a) => {},
   onRefused = (..._a) => {}, onError = (..._a) => {}, onDown = (..._a) => {}, onOpen = (..._a) => {}, onWarming = (..._a) => {},
-  onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, onEnded = (..._a) => {}, onRecorded = (..._a) => {}, onRuns = (..._a) => {}, onFan = (..._a) => {}, onRoutines = (..._a) => {},
+  onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, onEnded = (..._a) => {}, onRecorded = (..._a) => {}, onRuns = (..._a) => {}, onFan = (..._a) => {}, onJobs = (..._a) => {}, onRoutines = (..._a) => {},
   now = () => performance.now() } = {}) {
   // role=gui: a person's page (host/session/leasing.py: with this server's own Origin, which a browser sends, it may take the lease)
   const query = '?progress=1&role=gui';
@@ -40,6 +40,8 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
       onRoutines(m);
     else if (m.type === 'fan' || m.type === 'light')
       onFan(m);
+    else if (m.type === 'job')
+      onJobs(m); // the records of the newest moves (move.js)
     else if (m.type === 'power' && m.action === 'stop' && m.ok === true)
       inflight.reply('power.stop', m.ask);
     else if (m.type === 'power' && m.data?.unsaved)

@@ -26,7 +26,7 @@ export const SNAPSHOT = {
   'lead': ['hello:function', 'leads:function', 'sent:function'],
   'lease': ['forget:function', 'frame:function', 'hello:function', 'renew:function', 'root:object', 'view:function'],
   'lib': ['fab:object', 'phone:object', 'pop:object'],
-  'move': ['cancel:function', 'decision:function', 'escape:function', 'failed:function', 'gate:function', 'notes:object', 'planned:function', 'progress:function', 'show:function', 'tail:object'],
+  'move': ['cancel:function', 'decision:function', 'escape:function', 'failed:function', 'gate:function', 'hello:function', 'notes:object', 'planned:function', 'progress:function', 'records:function', 'show:function', 'tail:object'],
   'pause': ['badge:object', 'button:object', 'failed:function', 'frame:function', 'hello:function', 'paused:function'],
   'pal': ['button:object', 'close:function', 'isOpen:function', 'open:function', 'root:object', 'shortcut:function'],
   'phone': ['cover:function'],
@@ -54,7 +54,7 @@ export const SNAPSHOT = {
 // the test reads its object through its aliases (control_window_api.test.mjs ALIAS), not through SNAPSHOT.
 export const NOT_WINDOWS = ['deep', 'F', 'P', 'sample', 'ball', 'mode', 'plateTop', 'shown', 'store', 'target', 'modeCtl', 'modeOf', 'modesOf', 'powered', 'sendWhy', 'slider', 'W', 'steps', 'targetReason']; // targetReason: the Target window's reason slot (web/control/notice/index.js reasonSlot: one line, not a window). W: the bound windows (web/control/window/defineWindow.js: the contract test reads them). steps: the windows' bus fns by name (a table, not a window)
 
-export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'ended', 'recorded', 'runs', 'refused', 'fan', 'error', 'down', 'linkUp'];
+export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'ended', 'recorded', 'runs', 'refused', 'fan', 'error', 'down', 'linkUp', 'jobs'];
 
 // ---- build()'s units in source order: a plain unit's calls, a bus.add unit's stages and each stage's calls ----
 export const UNITS = {
@@ -107,6 +107,9 @@ export const UNITS = {
     'refusals.refused',
     'pose.pose',
     'pose.decided',
+    'poseCtl.status.set',
+    'cmd.run',
+    'refusals.refused',
     'posePanel',
     'targetReason.lane',
     'modeOf',
@@ -303,6 +306,7 @@ export const UNITS = {
     'modesOf',
     'sw.show',
     'modeCtl.hello',
+    'move.hello',
     'store.setPower',
     'stateOf',
     'inflight.askedValues',
@@ -418,6 +422,8 @@ export const UNITS = {
     'bus.frame',
     'store.setLink',
     'move.planned',
+    'inflight.reply',
+    'move.records',
     'pose.ranges',
     'catcher.thrown',
     'catcher.preview',
