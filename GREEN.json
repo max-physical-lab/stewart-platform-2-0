@@ -1,0 +1,3052 @@
+{
+ "base": "ec756386eadac8614904e5f9b6d599746f319986",
+ "by": "vm-483c8c",
+ "commit": "6ae49085d898e5daba06f9ae6c4a0b675aa8514b",
+ "ended": 1798171237,
+ "parts": [
+  {
+   "all": "b87f444579e5b6e2",
+   "file": "tests/test_page_contract.py",
+   "peak": 1610,
+   "rc": 0,
+   "red": [],
+   "s": 30.6,
+   "shared": {
+    "page_reads": 10.15,
+    "session": 9.79
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[hello.judge.nonexistent-False]": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[hello.sim.launch.height.nonexistent-False]": [
+     0.4
+    ],
+    "tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.power.drives.map-True]": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.power.drives.nonexistent-False]": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.stream.nonexistent-False]": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[sim.ball.nonexistent-False]": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[sim.ball.pos-True]": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_a_running_script_frame_matches_the_schema": [
+     6.7,
+     "session"
+    ],
+    "tests/test_page_contract.py::test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract": [
+     0.0,
+     "page_reads"
+    ],
+    "tests/test_page_contract.py::test_every_silence_the_frame_can_carry_matches_the_schema": [
+     0.01
+    ],
+    "tests/test_page_contract.py::test_frame_extension_matches_the_schema": [
+     0.0,
+     "session"
+    ],
+    "tests/test_page_contract.py::test_hello_and_frame_pass_hwcs_contract": [
+     0.22,
+     "session"
+    ],
+    "tests/test_page_contract.py::test_hello_extension_matches_the_schema": [
+     0.01,
+     "session"
+    ],
+    "tests/test_page_contract.py::test_the_pages_enumerations_are_the_hosts": [
+     0.1,
+     "session"
+    ],
+    "tests/test_page_contract.py::test_the_pages_word_defaults_hold_no_copy_of_the_host": [
+     0.09
+    ],
+    "tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/power.js-host.power.fault]": [
+     0.0,
+     "page_reads"
+    ],
+    "tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/power/motor.js-host.power.motor]": [
+     0.0,
+     "page_reads"
+    ],
+    "tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/scriptcard.js-host.script.elapsed]": [
+     0.0,
+     "page_reads"
+    ],
+    "tests/test_page_contract.py::test_the_stall_guard_fails_on_an_unchanging_state_however_many_frames_arrive": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_the_stall_guard_is_kept_by_a_state_that_keeps_changing": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "636a9b550711d842",
+   "file": "tests/test_stop_rests.py",
+   "part": true,
+   "peak": 1100,
+   "rc": 0,
+   "red": [],
+   "s": 50.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-move]": [
+     13.62
+    ],
+    "tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[stopScript]": [
+     18.28
+    ],
+    "tests/test_stop_rests.py::test_a_stop_while_the_machine_answers_nothing_for_a_second_is_sent_again_and_the_hub_goes_on": [
+     15.86
+    ]
+   }
+  },
+  {
+   "all": "7faf2356ec9643b8",
+   "file": "tests/test_sim_enable_gate_emu.py",
+   "peak": 870,
+   "rc": 0,
+   "red": [],
+   "s": 52.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_enable_gate_emu.py::test_enable_refuses_an_unreadable_leg": [
+     11.24
+    ],
+    "tests/test_sim_enable_gate_emu.py::test_sim_enable_after_a_one_turn_relabel_enables_but_refuses_motion_as_real_does": [
+     17.47
+    ],
+    "tests/test_sim_enable_gate_emu.py::test_sim_enable_refused_by_a_set_hold": [
+     12.76
+    ],
+    "tests/test_sim_enable_gate_emu.py::test_sim_hub_keeper_lives_in_its_own_state_dir": [
+     7.85
+    ]
+   }
+  },
+  {
+   "all": "63cd19d613f825da",
+   "file": "tests/test_jobdesk_guard.py",
+   "part": true,
+   "peak": 812,
+   "rc": 0,
+   "red": [],
+   "s": 62.7,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_jobdesk_guard.py::test_inside_a_jobdesk_task_the_run_passes": [
+     30.95,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_guard.py::test_the_escape_hatch_runs_and_writes_who_and_why": [
+     30.58,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "25df687967477352",
+   "file": "tests/test_real_camera_fault_emu.py",
+   "peak": 867,
+   "rc": 0,
+   "red": [],
+   "s": 13.0,
+   "shared": {
+    "cam": 7.95
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_real_camera_fault_emu.py::test_a_failing_camera_holds_the_platform_and_the_session_lives": [
+     1.08,
+     "cam"
+    ],
+    "tests/test_real_camera_fault_emu.py::test_balance_is_refused_while_the_camera_is_down": [
+     0.99,
+     "cam"
+    ],
+    "tests/test_real_camera_fault_emu.py::test_frames_arrive_on_the_tick_from_the_emulators_camera": [
+     0.01,
+     "cam"
+    ]
+   }
+  },
+  {
+   "all": "3b7e0fba20d28d2b",
+   "file": "tests/test_calcli_writes.py",
+   "peak": 530,
+   "rc": 0,
+   "red": [],
+   "s": 12.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calcli_writes.py::test_a_calcli_write_during_the_hubs_session_open_is_refused_and_the_claim_is_released": [
+     1.84
+    ],
+    "tests/test_calcli_writes.py::test_a_dead_owner_note_does_not_block_a_write": [
+     0.02
+    ],
+    "tests/test_calcli_writes.py::test_a_job_the_hub_started_may_write_and_nothing_else_may": [
+     1.8
+    ],
+    "tests/test_calcli_writes.py::test_a_store_opened_before_the_claim_is_refused_by_a_later_write": [
+     0.0
+    ],
+    "tests/test_calcli_writes.py::test_a_write_holding_the_lock_lands_before_the_hub_claim": [
+     0.31
+    ],
+    "tests/test_calcli_writes.py::test_adopt_refuses_a_file_that_changed_between_the_review_and_the_adopt": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_adopt_requires_camera_to_verify_foreign_reference": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_adopt_takes_in_the_foreign_file_the_operator_reviewed": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_an_alias_of_the_hubs_calibration_gets_the_same_lock_and_check": [
+     0.0
+    ],
+    "tests/test_calcli_writes.py::test_every_calcli_write_is_refused_while_a_hub_holds_the_port": [
+     0.02
+    ],
+    "tests/test_calcli_writes.py::test_fwpin_refuses_live_hub_then_writes_after_release": [
+     0.67
+    ],
+    "tests/test_calcli_writes.py::test_lens_write_refuses_a_rev_that_moved_during_the_fit": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_only_the_file_the_hub_marks_is_guarded": [
+     0.02
+    ],
+    "tests/test_calcli_writes.py::test_restore_at_the_rev_it_read_goes_through": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_restore_does_not_reinstate_old_camera_verification[False]": [
+     0.03
+    ],
+    "tests/test_calcli_writes.py::test_restore_does_not_reinstate_old_camera_verification[True]": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_restore_refuses_a_rev_the_caller_did_not_read": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_the_fit_writers_are_refused_while_a_hub_holds_the_port": [
+     0.0
+    ],
+    "tests/test_calcli_writes.py::test_the_guard_does_not_depend_on_the_writers_environment": [
+     1.78
+    ],
+    "tests/test_calcli_writes.py::test_the_hub_claim_waits_for_a_write_that_holds_the_lock": [
+     0.47
+    ],
+    "tests/test_calcli_writes.py::test_the_hubs_own_writes_go_through_while_it_holds_the_port": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_the_relink_claims_before_each_open_and_releases_a_refused_try": [
+     2.53
+    ]
+   }
+  },
+  {
+   "all": "bcf4f3ad04279bfb",
+   "file": "tests/test_realpowerup_emu.py",
+   "peak": 547,
+   "rc": 0,
+   "red": [],
+   "s": 21.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realpowerup_emu.py::test_the_host_asks_no_drive_while_dark_and_reboots_none_when_the_supply_comes": [
+     7.63
+    ],
+    "tests/test_realpowerup_emu.py::test_the_looks_stop_with_the_companion_and_the_session_is_not_reopened_by_them": [
+     1.41
+    ],
+    "tests/test_realpowerup_emu.py::test_the_power_makes_the_waiting_session_drivable_with_no_reopen": [
+     9.53
+    ]
+   }
+  },
+  {
+   "all": "a7bdc824e525af50",
+   "file": "tests/test_montecarlo_camera.py",
+   "peak": 676,
+   "rc": 0,
+   "red": [],
+   "s": 5.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_montecarlo_camera.py::test_a_shifted_range_keeps_the_disturbance_and_the_ball_and_rescales_the_camera": [
+     0.01
+    ],
+    "tests/test_montecarlo_camera.py::test_span_parses_lo_colon_hi_and_refuses_the_rest": [
+     0.03
+    ],
+    "tests/test_montecarlo_camera.py::test_the_default_ranges_draw_what_they_always_drew": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "058b115a2298e011",
+   "file": "tests/test_lane.py",
+   "peak": 424,
+   "rc": 0,
+   "red": [],
+   "s": 5.1,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_lane.py::test_a_job_is_refused_before_it_starts_when_the_disk_is_under_the_floor": [
+     0.23,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_a_job_larger_than_the_mac_runs_with_the_processes_that_fit[args0-4-4]": [
+     0.21,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_a_job_larger_than_the_mac_runs_with_the_processes_that_fit[args1-1-4]": [
+     0.25,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_a_lane_inside_a_job_runs_no_more_processes_than_the_job_has_cores": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_a_lane_inside_a_lane_job_runs_in_its_grant_with_no_second_admission": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_a_prange_kernel_inside_a_job_runs_on_as_many_threads_as_the_job_has_cores": [
+     1.14,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_a_project_python_that_cannot_import_hwc_is_refused_with_the_remedy[absent]": [
+     0.08,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_a_project_python_that_cannot_import_hwc_is_refused_with_the_remedy[stale]": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_a_stale_copy_of_a_lane_file_hands_over_to_main[None]": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_a_stale_copy_of_a_lane_file_hands_over_to_main[lane.sh]": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_a_stale_copy_of_a_lane_file_hands_over_to_main[plat.sh]": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_processes_gb_and_priority_reach_jobdesk_with_the_command_as_asked[args0-extra0--c 2 -m 3 --prio 0]": [
+     0.26,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_processes_gb_and_priority_reach_jobdesk_with_the_command_as_asked[args1-extra1--c 2 -m 1 --prio 1]": [
+     0.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_processes_gb_and_priority_reach_jobdesk_with_the_command_as_asked[args2-extra2--c 1 -m 0.5 --prio -2]": [
+     0.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_room_is_one_line_from_jobdesk_and_starts_nothing[0 3.50-room 0 3.50 2 0.5]": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_room_is_one_line_from_jobdesk_and_starts_nothing[1 0.00-room 1 0.00 2 0.5]": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_the_callers_checkout_sets_the_default_gb": [
+     0.44,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_usage[args0]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_usage[args1]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_usage[args2]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_usage[args3]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_usage[args4]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_usage[args5]": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_usage[args6]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_usage[args7]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane.py::test_without_jobdesk_a_mac_refuses_and_linux_runs_the_command": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "e8ae642561a8f359",
+   "file": "tests/test_units.py",
+   "peak": 288,
+   "rc": 0,
+   "red": [],
+   "s": 4.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_units.py::test_g_mm_is_g_m_in_mm": [
+     0.03
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.balllink]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.ballplots]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.ballreplay]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.ballrun]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.ballvideo]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.card.__main__]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.card.axes]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.card.card]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.card.measure]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.card.plan]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.card.provenance]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.card.read]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.card.render]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.card.trial]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.card]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.catalog]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.detecteval]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.heldout.__main__]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.heldout.gate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.heldout]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.inputs]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.load_inertia]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.load_report]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.metrics]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.plot_style]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.plots]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench.simreplay]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[bench]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[control.balancer]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[control.ballgate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[control.balltests]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[control.cone]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[control.ctlkernel]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[control.envelope]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[control.estimator]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[control.feasible]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[control.kfkernel]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[control.loopmargin]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[control.pointplan]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[control.reference]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[control]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.angle]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.cpuuse]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.durable]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.envvars]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.fileid]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.gaussnewton]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.owner]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.paths]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.pdf]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.peak]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.proc]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.procpool]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.profile]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.rig]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.rot]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.storage]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.threadqos]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core.tol]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[core]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.__main__]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.archive]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.audit]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.axes]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.breakdown]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.coverage]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.doubted]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.hub]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.locate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.paired]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.probe]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.quiet]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.real]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.recover_task]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.registry]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.relay]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.report]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.rules]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.score]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.tasks]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.tour]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.unknown]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench.usage]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.agentbench]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.balltests]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.collapse]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.contacts]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.fidelity]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.legs]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.montecarlo]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.pathlimits]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.perturb]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.plots]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.record]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.scenarios]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.sensing]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.servedbalance]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals.validate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[evals]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.camtrack]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.currentfrf]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.currentplot]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.currentsweep]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.e5rec]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.followfault]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.followscan]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.gap]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.gyroreplay]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.imuana]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.imurec]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.linkstall]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.recdrive]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.runname]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.streamana]": [
+     0.08
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis.streamreplay]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.analysis]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.aim]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.balljudge]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.ballmarks]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.buildid]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.clock]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.clockfile]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.currents]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.eventlog]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.fdwrite]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.fwcfg]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.heap]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.linkvocab]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.lowthread]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.policyhooks]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.poseio]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.progress]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.rate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.refused]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.rigdata]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.stallctx]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.stallwatch]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.stopthread]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.threadguard]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.tracking]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base.worker]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.base]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.boardfit]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.boardhome]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.boardstore]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.bringup_steps]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.calfile]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.calhist]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.calib]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.calibrate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.calrules]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.calstore]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.camnoise]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.extrinsics]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.fwpin]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.geomjudge]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.geomsolve]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.geomstore]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.heldmarker]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.homing]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.imucal]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.imudyn]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.imuid]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.imureport]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.legmap_pose]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.stickerfit]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.stills]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.visionlimits]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal.zerogate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.cal]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.boardcal]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.caladopt]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.calcurrent]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.calhandlers]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.calhoming]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.caljobs]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.calmarks]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.calreads]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.calrecord]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.calroutine]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.caltrim]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.calwrites]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.camdctl]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.canpoll]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.consistency]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.imuturn]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.imuwindow]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.motionprobe]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.reconcile]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.restwindow]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.rezero]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.runfiles]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.skipwatch]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.slipguard]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.slipsolve]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.tiltwatch]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.trusted]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.wiring]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.zerocheck]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun.zerostate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.calrun]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.camera.camdfeed]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.camera.camproxy]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.camera.visionacquire]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.camera.visioncal]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.camera.visiondelay]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.camera.visionstream]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.camera.visiontrim]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.camera.visionwork]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.camera.visionzero]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.camera]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.__main__]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.api]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.argtypes]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.asks]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.brief]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.cli]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.digest]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.envelope]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.fwirq]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.help]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.keeper]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.powerwait]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.prediction]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.reasons]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client.trials]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.client]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.clock.latency]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.clock.model]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.clock.registry]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.clock]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.contract.calrows]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.contract.modereg]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.contract.routinerows]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.contract.verbs]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.contract.verbtable]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.contract]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.applib]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.board]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.camwire]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.cmachine]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.drivelink]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.emucam]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.emulator]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.emumarkcam]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.emureset]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.emutime]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.emuworld]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.espwire]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.geomread]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.geomsim]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.imusim]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.lib]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.markersensor]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.markwire]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.plants]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.process]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.ptyio]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.record]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.timing]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.world]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu.worldwire]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.emu]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.jsonlog]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.calgeom]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.calmodel]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.fwdiag]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.linkwatch]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.readhist]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.reads]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.stopnote]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.usb]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.wire]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.wireamb]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.wirediag]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.wirefan]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.wireframe]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.wirehealth]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.wirelight]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.wiremotion]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link.wirempwr]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.link]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.machine.absent]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.machine.balllag]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.machine.espaux]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.machine.espota]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.machine.fan]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.machine.light]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.machine.machine]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.machine.motorsupply]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.machine.silence]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.machine.timing]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.machine]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.routines.compile]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.routines.compiled]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.routines.generators.brown]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.routines.generators.excite]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.routines.generators.shape]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.routines.generators.sweep]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.routines.generators.wave]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.routines.generators.waypoints]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.routines.generators]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.routines.model]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.routines.predict]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.routines.schema]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.routines.store]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.routines]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rtclient.conn]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rtclient.env]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rtclient.machine]": [
+     0.02
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rtclient.protocol]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rtclient.rises]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rtclient]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.applied]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.dynamics]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.excite]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.level]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.opening]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.place]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.plan]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.planning]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.playout]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.rigmap]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.robotjson]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.scriptmath]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.setpoint]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.setpoint_kernel]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.streamband]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.streambudget]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.streamparts]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.zeros]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules.zeroswatch]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.rules]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.accel]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.admission]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.boardstate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.certify]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.continuity]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.crankway]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.escape]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.guard]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.ladder]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.lampwant]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.lastpose]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.planner]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.powerrules]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.powerview]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.supplywant]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.trialmeter]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.turnres]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.wallgate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety.wayout]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.safety]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.sense.board]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.sense.campose]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.sense.geometry]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.sense.imumount]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.sense.lens]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.sense.marker]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.sense.motionalarm]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.sense.motionpairs]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.sense.motionwindow]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.sense]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.autorecord]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.certjobs]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.cmdage]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.driveimu]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.emuadmit]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.emurate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.idlepark]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.inboxage]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.jobs]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.livestate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.loopstats]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.playframe]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.readypush]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realball]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realbuild]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realcmd]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realend]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realframe]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realhold]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.reallive]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realmodes]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realmove]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realpark]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realpowerup]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realreads]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realrecord]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realreport]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realreprobe]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realroutines]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realruns]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realscripts]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realsense]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realsensor]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realsession]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realsessionrec]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realstops]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realtarget]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realturn]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realtwin]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realwall]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.realwarm]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.reboots]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.recalibrate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.recimu]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.recvideo]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.relink]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.routinebook]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.routinerun]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.rtrun]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.runbundle]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.runfiles]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.runlocations]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.seenball]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.simcam]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.stopadmission]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.tape_export]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served.tickwarm]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.served]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.server]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.automodes]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.balllag]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.ballplay]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.basicmodes]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.brake]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.delivery]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.heard]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.holding]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.homeplan]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.host]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.hostframe]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.leasing]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.machsel]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.modectx]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.modegate]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.modes]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.policy]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.posehold]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.powerverb]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.ready]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.runner]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.scenarios]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.scriptrun]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.scriptverb]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.settle]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.siminproc]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.simtrial]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.simulate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.streammode]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.streamverb]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session.switch]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.session]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.shadow.anchor]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.shadow.engine]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.shadow.events]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.shadow.machine]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.shadow.metrics]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.shadow.replay]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.shadow]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tapes.columns]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tapes.imutape]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tapes.jsonsafe]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tapes.lineio]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tapes.mcaptape]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tapes.pins]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tapes.runlog]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tapes.sources]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tapes.tape]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tapes.tapename]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tapes.tapeout]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tapes.tapestat]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tapes]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tools.assetspair]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tools.busload]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tools.calcli]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tools.deploygate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tools.deployinfo]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tools.footprint]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tools.hubs]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tools.inspect]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tools.inspectchild]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tools.latencyinfo]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tools.preflight]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tools.routetable]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tools.runsinfo]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.tools]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.world.actions]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.world.ballcaps]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.world.disturb]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.world.dstream]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.world.kinds]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.world.launch]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.world.pitch]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.world.readout]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.world.response]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.world.world]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host.world]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[host]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[hw.ball]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[hw.ballsample]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[hw.camera]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[hw.camkernel]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[hw.can]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[hw.drive]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[hw.drop]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[hw.flight]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[hw.motor_dq]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[hw.params]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[hw.servo]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[hw]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.bringup]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.camdrecord]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.camera]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.camlatency]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.cascade]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.ctx]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.dossier]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.dryrun]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.lampcurve]": [
+     0.08
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.latency]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.legmap]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.record]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.servo]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.sessions]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.sim]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.step_camera]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.step_can]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.step_drive]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.step_homing]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.step_validate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.step_zero]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.steps]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.stills]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.suite]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.tap]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.tapfit]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.truth]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.turns]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.validate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident.wiring_motion]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[ident]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[kin.crank]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[kin.crankkernel]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[kin.lash]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[kin.mech]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[kin.tilt]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[kin]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[mech.doctable]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[mech.dynamics]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[mech.rigid]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[mech.servo_bench]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[mech.servo_fit]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[mech]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.apart]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.ballbody]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.ballworld]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.bank]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.bankview]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.cameras]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.certcap]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.fisheye]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.fresh]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.gate]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.hit]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.identified]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.impact]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.joints]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.kernel]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.loads]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.macro]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.mjb]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.mjlib]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.model]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.multirate]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.occlusion]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.plant]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.reads]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.rolling]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.sensor]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.sightline]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.stepbind]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.stepper]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.through]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.visual]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant.whatif]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[plant]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.affected]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.arrays]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.assetsfresh]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.closure]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.cloudgreen]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.cloudplan]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.cloudverdict]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.cloudwork]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.conftestdiff]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.depchange]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.float_env]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.imported]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.jitcache]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.jitdir]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.kept]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.pages]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.provenance]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.publish]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.repoindex]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source.terms]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[source]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.__main__]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.audit]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.bench]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.benchwork]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.box]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.boxrun]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.bvh]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.calibrate]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.clearance]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.clearstamp]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.cleartables]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.climbaudit]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.collide]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.condition]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.constrain]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.cores]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.depth]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.drift]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.errbatch]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.error]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.explore]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.extent]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.home]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.ik]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.ikpose]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.ikwalk]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.jsjson]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.legkin]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.limits]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.limits_load]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.mounted]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.nbbroad]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.nbclear]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.nbclimb]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.nbfall]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.nbgeom]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.nbjit]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.nbmesh]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.nbobb]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.nbprobe]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.nbscreen]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.nbtree]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.nbtri]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.need]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.oracle]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.pairs]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.pipeline]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.probe]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.project]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.reach]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.report]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.reseed]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.runtime]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.scene]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.shard]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.signature]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.space]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.stops]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.symmetry]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.terms]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.tracked_platform]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.trajectory]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.tritri]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.walkbatch]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.walkcover]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space.walkkern]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[space]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.arm]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.bearings]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.build]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.buildterms]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.camera]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.catalog]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.crank]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.cuts]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.decomp]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.deflection]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.display]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.displayterms]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.drawing]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.drive]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.extension]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.fat]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.features]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.gearbox]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.glb]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.home]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.housing]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.hub]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.imu]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.mass]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.massmodel]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.materials]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.mating]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.mjcf]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.model]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.nbcover]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.nbpieces]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.nbwind]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.outer]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.planes]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.plate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.proxies]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.restamp]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.rig]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.slab]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.step_parts]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin.tessellation]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[twin]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.camd]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.camd_age]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.camd_http]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.camd_modes]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.camd_recorder]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.camd_seconds]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.camd_uds]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.camd_video]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.camopen]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.camowner]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.cli]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.clockmap]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.detect]": [
+     0.01
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.ellipse]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.fakes]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.intrinsics]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.lines]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.markers]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.plate]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.platemask]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.remote]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.score]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.sensor]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.snap]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.source]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.stickers]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.still]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.synth]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.tap]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.target]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.uvc]": [
+     0.0
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision.validate]": [
+     0.04
+    ],
+    "tests/test_units.py::test_no_module_writes_its_own_gravity[vision]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "9c75718cee9920d1",
+   "file": "tests/test_host_shutdown.py",
+   "peak": 263,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_host_shutdown.py::test_a_session_built_while_the_server_goes_is_never_started": [
+     0.01
+    ],
+    "tests/test_host_shutdown.py::test_a_stop_survives_its_waiter_being_cancelled": [
+     0.02
+    ],
+    "tests/test_host_shutdown.py::test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on": [
+     0.21
+    ]
+   }
+  },
+  {
+   "all": "c9a46210c8e87619",
+   "file": "tests/test_calverbs_pure.py",
+   "peak": 315,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calverbs_pure.py::test_a_read_answers_the_page_with_its_id_and_ok": [
+     0.03
+    ],
+    "tests/test_calverbs_pure.py::test_daemon_calibration_is_published_only_after_both_replies[None]": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_daemon_calibration_is_published_only_after_both_replies[config]": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_daemon_calibration_is_published_only_after_both_replies[origin]": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_diff_gives_the_old_and_new_of_each_changed_key": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_diff_of_a_rev_that_is_not_there_says_which_revs_are": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_disconnected_daemon_rolls_back_current_and_refuses_restore": [
+     0.02
+    ],
+    "tests/test_calverbs_pure.py::test_failed_restore_never_rolls_back_a_newer_revision": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_history_lists_the_revs_and_refuses_a_limit_out_of_range": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_history_of_one_key_finds_its_revs_and_shows_a_long_value_whole": [
+     0.02
+    ],
+    "tests/test_calverbs_pure.py::test_restore_is_off_only_and_at_the_rev_the_page_saw": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_restore_sends_the_restored_config_to_the_off_board": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_status_gives_no_count_of_history_entries_to_be_read_as_a_rev": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_status_has_the_golden_keys": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_status_shows_how_crooked_the_stored_imu_sits": [
+     0.02
+    ],
+    "tests/test_calverbs_pure.py::test_the_reads_are_free_and_there_is_no_sign_off": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "35e6efe3ee46a644",
+   "file": "tests/control_gate_wiring.test.mjs",
+   "peak": 176,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_gate_wiring.test.mjs::1 bindLock is called at exactly the pinned sites (per file); a site added or removed fails until BIND_SITES is updated": [
+     0.04
+    ],
+    "tests/control_gate_wiring.test.mjs::10 the E-stop is never locked, the link down included (DV8): a press with no link is refused where it is shown": [
+     0
+    ],
+    "tests/control_gate_wiring.test.mjs::11 every bindLock takes the page's gate (its second argument is the identifier gate), and openGate() is made only as a default parameter (M2)": [
+     0.04
+    ],
+    "tests/control_gate_wiring.test.mjs::12 main.js gives the power card its two reasons: Enable's (power.enable) and Release's (power.release: taken paused) (M11)": [
+     0
+    ],
+    "tests/control_gate_wiring.test.mjs::2 each bindLock key is the verb of the command it guards (the tag's verb or the cmd.run's), or is pinned UNVERIFIED by file and key": [
+     0.01
+    ],
+    "tests/control_gate_wiring.test.mjs::3 every cmd.run is bound to the gate (its verb asked by its function or one around it, or a bindLock), or EXEMPT by file, function and verb": [
+     0.03
+    ],
+    "tests/control_gate_wiring.test.mjs::4 every raw send( (a call of send, not cmd.run) is pinned by file, function and callee, with its reason": [
+     0.02
+    ],
+    "tests/control_gate_wiring.test.mjs::5 page.js: lock() calls the gate's changed() (every page change repaints the bound controls)": [
+     0
+    ],
+    "tests/control_gate_wiring.test.mjs::6 start.js: the link coming back sets the page's link fact (the gate's subscriber re-locks), so a Stop is not left locked until the hello": [
+     0
+    ],
+    "tests/control_gate_wiring.test.mjs::7 the script loop stops with the gate's reason, and sends no Run, while the gate holds the Run (paused)": [
+     0.01
+    ],
+    "tests/control_gate_wiring.test.mjs::8 pause: paused() is true for paused, pausing and resuming, and false before the hello (no sim-paused body class)": [
+     0
+    ],
+    "tests/control_gate_wiring.test.mjs::9 pause: its changed() is called on each repaint (the gate reads paused from it)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "08106d4cf056976f",
+   "file": "tests/test_reprobe.py",
+   "peak": 245,
+   "rc": 0,
+   "red": [],
+   "s": 2.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_reprobe.py::test_a_drive_that_refuses_f3_0_is_stopped_and_released_again_then_every_leg_is_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_with_the_drive_heartbeat_has_only_the_legs_it_reports_back_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_with_the_heartbeat_that_reports_no_drive_back_is_sent_nothing": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_with_the_heartbeat_whose_drives_came_up_enabled_is_released_once_first": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_without_the_heartbeat_is_probed_the_old_way_even_after_an_open_waited_for_it": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_leg_its_stale_health_names_is_neither_sent_nor_rebooted_and_the_wait_says_why": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_leg_left_unread_while_off_is_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_leg_named_before_the_release_whose_health_stops_with_it_is_neither_sent_nor_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_look_that_reboots_nothing_is_logged_once_not_at_every_look": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_reboot_failed_otherwise_stays_a_link_error": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_reboot_the_g474_does_not_answer_is_the_legs_unread_not_a_dead_link": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_stop_the_g474_refuses_while_off_is_nothing_to_brake_not_a_failure": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_an_open_waits_for_the_first_report_of_a_g474_whose_heartbeat_has_not_come_round_yet": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_another_legs_drive_on_does_not_hold_back_the_reboot_of_a_silent_leg_whose_own_drive_is_off": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_drives_that_came_up_on_are_released_once_then_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_drives_that_do_not_go_off_end_the_open_with_why": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_legs_given_up_on_with_the_drives_off_are_rebooted_once_each": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_no_health_since_open_holds_every_silent_leg_and_says_why": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_nothing_is_done_unless_the_g474_is_off_or_in_fault_with_a_leg_unread": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_the_q_ref_sent_after_a_release_is_the_whole_turn_of_the_camera_read_after_it": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "c5ba15db49068c22",
+   "file": "tests/test_client_verbs.py",
+   "peak": 176,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_client_verbs.py::test_verbs_fit_one_screen_and_what_they_say_of_a_command_is_its_row": [
+     0.03
+    ],
+    "tests/test_client_verbs.py::test_vision_check_is_a_bench_request_distinct_from_calibration": [
+     0.06
+    ]
+   }
+  },
+  {
+   "all": "ef9476f8b7b4a759",
+   "file": "tests/control_machinepill.test.mjs",
+   "peak": 110,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_machinepill.test.mjs::1 the pill says the kind and, off the sim, the link": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ecbda2250b00c2cb",
+   "file": "tests/test_ci_products.py",
+   "peak": 165,
+   "rc": 0,
+   "red": [],
+   "s": 4.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_ci_products.py::test_a_ball_set_commit_beside_a_firmware_commit_has_both_tables_rebuilt_delivery_first": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ci_products.py::test_a_crashed_judge_is_exit_2_and_never_a_rebuild": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ci_products.py::test_a_delivery_still_stale_after_the_rebuild_is_a_failure_with_its_reason": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ci_products.py::test_a_stale_delivery_alone_is_rebuilt_and_judged_again": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ci_products.py::test_a_stale_delivery_whose_rebuild_fails_is_a_failure": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ci_products.py::test_a_stale_lag_alone_leaves_the_delivery_as_it_is": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ci_products.py::test_an_expensive_stale_product_is_not_rebuilt_and_fails_with_its_reason": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ci_products.py::test_cheap_only_needs_every_line_to_be_delivery": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ci_products.py::test_fresh_is_zero_with_no_rebuild": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "01c2b807ce05e645",
+   "file": "tests/disturb_gesture_refusal.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 3.7,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture_refusal.test.mjs::1 a start the row refuses (a NaN point) is the card\u2019s refusal: no throw out of the move, one refusal, nothing sent after it": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::10 a rotate carries no point: a NaN press point does not refuse it": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::2 a stream the row refuses (a NaN level) stops the press: advancing 1000 ms sends and refuses nothing more": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::3 a refused start ends the press even where the card does not cancel it: no stream follows the refusal": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::4 a drag stream the row refuses inside the move ends the press there: no live line, drag phase or send follows the refusal": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::5 a release whose stream end the row refuses keeps the refusal on the line": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::6 a hit the row refuses (a NaN point) keeps the refusal on the line and sends nothing": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::7 a stream the link refuses mid-drag ends the press: no live line or drag phase follows": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::8 a start the link refuses ends the press: no stream or beat follows": [
+     0
+    ],
+    "tests/disturb_gesture_refusal.test.mjs::9 a stream end the link refuses is the refusal on the line": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b45aec7618e36476",
+   "file": "tests/viewcube.test.mjs",
+   "peak": 88,
+   "rc": 0,
+   "red": [],
+   "s": 3.7,
+   "skipped": [],
+   "tests": {
+    "tests/viewcube.test.mjs::1 each face reads upright when the camera looks at it from its own view": [
+     0
+    ],
+    "tests/viewcube.test.mjs::2 the old presets: front, side (right), top with the front below it": [
+     0
+    ],
+    "tests/viewcube.test.mjs::3 straight up or down keeps the azimuth nearest the current view: the side faced stays in view": [
+     0
+    ],
+    "tests/viewcube.test.mjs::4 the keyboard steps through the 26 views a click gives": [
+     0
+    ],
+    "tests/viewcube.test.mjs::5 edges and corners: the diagonal views, the same from every face that shares them": [
+     0
+    ],
+    "tests/viewcube.test.mjs::6 the cube matrix is a pure rotation-reflection (CSS y down): no scale, no shift": [
+     0
+    ],
+    "tests/viewcube.test.mjs::7 the Home button is labelled Home view": [
+     0.3
+    ],
+    "tests/viewcube.test.mjs::8 dispose removes the camera listener and the mounted group": [
+     0.01
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
