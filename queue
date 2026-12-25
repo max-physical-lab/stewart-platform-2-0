@@ -561,3 +561,7 @@ ck-final-cal cmd clock ckfcal sh tools/test-one.sh tests/test_cal_sync.py
 ck-final-sp cmd clock ckfsp sh tools/test-one.sh tests/test_script_pause.py
 ck-final-gold cmd clock ckfgold sh tools/test-one.sh tests/test_rtclient_telemetry_golden.py
 ck-final-trim cmd clock ckftrim sh tools/test-one.sh tests/test_host_trim.py
+ck-final-jd cmd clock ckfjd sh tools/test-one.sh tests/test_jobdesk_rules.py
+ck-final-core cmd clock ckfcore sh tools/rust-test.sh -p sp2-core a_trajectory_started_in_the_trim_drop_window
+ck-final-dmn cmd clock ckfdmn sh tools/rust-test.sh -p sp2-daemon telemetry_golden
+ck-final-frames cmd clock ckffrm sh tools/rust-test.sh -p sp2-daemon a_ticks_telemetry_carries_the_trim_drops
