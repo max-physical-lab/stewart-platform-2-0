@@ -392,11 +392,17 @@ def smoothed(p: Path, rate: Callable[[ArrayLike], Any], off_mm: float) -> Path:
         sigma = hi
     if sigma <= 0:
         return p
+    return _checked(p, rate, off_mm, sigma)
+
+
+def _checked(p: Path, rate: Callable[[ArrayLike], Any], off_mm: float, sigma: float) -> Path:
+    """`p` averaged over `sigma`, checked on the table itself at GRID_S/2: sigma walked by 2 % until the jerk it asks stays within `rate` and no point
+    is more than `off_mm` from `p`'s (the last way inside `off_mm` kept, where the walk does not settle)."""
     way = Averaged(p.terms, p.lap, p.ramp, p.duration, p.changes, p.kicks, sigma, p)
     fine = np.arange(0.0, p.duration + GRID_S / 2, GRID_S / 2)
     asked_fine = p.at(fine)[0]
     best: Path | None = None
-    for _ in range(10):  # (the sampled search against the table itself, at half the grid step)
+    for _ in range(10):
         fr, _, fa = way.at(fine)
         fam = np.hypot(fa[:, 0], fa[:, 1])
         frates = np.asarray(rate(fam), float)
