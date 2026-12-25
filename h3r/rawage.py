@@ -20,6 +20,7 @@ from host.link import wire  # noqa: E402
 
 HEAD = struct.Struct("<dBI")
 GAP, LOOK = 0.15, 1.0
+SINCE = "20261219-232500"  # c334a45b5: the first STATUS is taken before the probe (by commit time; a hub of that image starts later)
 
 
 def records(seg, most=None):
@@ -89,24 +90,51 @@ def judge(recs, gap):
     }
 
 
+ORDER = {"sessions": 0, "status": 0, "status_same_seq": 0, "status_seq_back": 0, "now_back": 0, "replies": 0, "reply_seq_twice": 0, "undecodable": 0}
+
+
+def order(recs):
+    """Swapped or repeated frames on the real link: STATUS by its own number and clock, replies by the number they carry."""
+    last, seen = None, set()
+    ORDER["sessions"] += 1
+    for i, (t, m) in enumerate(frames(recs, 1)):
+        if m is None:
+            ORDER["undecodable"] += i > 0
+        elif isinstance(m, wire.StatusMsg):
+            ORDER["status"] += 1
+            if last is not None:
+                step = (m.seq - last.seq) & 0xFFFF
+                ORDER["status_same_seq"] += step == 0
+                ORDER["status_seq_back"] += step > 0x8000
+                ORDER["now_back"] += m.status.now < last.status.now
+            last = m
+        elif isinstance(m, (wire.Reply, wire.MpwrState)):
+            ORDER["replies"] += 1
+            ORDER["reply_seq_twice"] += m.seq in seen
+            seen.add(m.seq)
+
+
 def main():
     out, folders = [], [Path(x) for x in sys.argv[1:]]
     names = sorted({p.name.split(".raw.")[0] for f in folders for p in f.glob("*.jsonl.raw.*")})
-    for name in names:
+    for name in sorted(names, reverse=True):
         segs = {}
         for f in folders:
             for p in f.glob(name + ".raw.*"):
-                segs.setdefault(int(p.name.split(".raw.")[1].split(".")[0]), p)
+                k = p.name.split(".raw.")[1].split(".")[0]
+                if k.isdigit():  # (the rest are other files about the log)
+                    segs.setdefault(int(k), p)
         text = next((f / name).read_text() for f in folders if (f / name).exists()) if any((f / name).exists() for f in folders) else ""
         ups = sum('"kind": "rt_link_state"' in x and '"up": true' in x or '"kind": "reconnected"' in x or '"kind": "up"' in x for x in text.splitlines())
-        whole = ups > 1  # (a reconnect inside the session: all of it is read; else its first second)
+        whole = ups > 1 and name[5:20] >= SINCE  # (a reconnect inside the session: all of it is read; else its first second)
         last, cur, gap, t0 = None, None, None, None
 
         def end():
             if cur:
                 r = judge(cur, gap)
                 if r is not None:
-                    out.append({"log": name[5:20], "t": round(t0, 2), **r})
+                    out.append({"log": name[5:20], "t": round(t0, 2), "whole": whole, **r})
+                    print(json.dumps(out[-1]), flush=True)
 
         for k in sorted(segs) if whole else [k for k in (0,) if k in segs]:
             for t, d, b in records(segs[k], None if whole else 3_000_000):
@@ -121,9 +149,9 @@ def main():
                         end()
                         cur = None
         end()
-    for r in out:
-        print(json.dumps(r))
-    since = "20261219-232500"  # c334a45b5: the first STATUS is taken before the probe (by commit time; a hub of that image starts later)
+        order(records(segs[0], 1_000_000) if 0 in segs else ())
+    print("# order of the frames as read, first 1 MB of each session:", json.dumps(ORDER), flush=True)
+    since = SINCE
     for name, rows in (
         ("opens with a probe, sessions since 12-19 23:25", [r for r in out if r["probe"] and r["log"] >= since]),
         ("opens with a probe, before", [r for r in out if r["probe"] and r["log"] < since]),
