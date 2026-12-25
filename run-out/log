@@ -1,0 +1,13 @@
+==> /tmp/run/sr-ckearly5/a.log <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-f2eab6f141a0
+G5 0 True None 0.22 119.4 
+H5 0 True None 0.144 111.5 
+F5 0 True None 0.079 115.6 
+
+==> /tmp/run/sr-ckearly5/b.log <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-f2eab6f141a0
+G4 0 True None 0.139 124.3 
+H4 0 False push 1 gave the ball 307 mm/s of the 200 asked: too fast 0.192 113.8 
+F4 0 True None 0.167 109.1 
