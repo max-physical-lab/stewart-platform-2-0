@@ -317,56 +317,55 @@ fn crank_limited_counts_each_cut_step_and_work_max_counts_the_most_solves() {
     }
 }
 
-/// The deep step a brake takes when no verified plan is kept is verified at `A_G`: on cranks steep enough that the hardest braking step
-/// reads just over `A_G`, the step taken reads at most `A_G` — the hardest is refused, a gentler sigma taken (#2015).
+/// A brake that keeps no plan takes the hardest step that reads at most `A_G`, whether the stop after it could be verified or not: over many
+/// steepnesses and speeds no step reads more. Both kinds are seen where the hardest step reads just over it, so a budget 10 % larger would take it (#2015).
 #[test]
-fn the_deep_brake_step_is_verified_at_a_g() {
-    let reading = |steep: f64, f: &PoseFilter| {
-        let map = cranks(steep);
-        let mut c = *f;
-        c.tgt = roll(0.0);
-        let (x, _) = c.brake_scaled(DT, 1.0);
-        let q = degrees(map.cranks(&x).unwrap());
-        let q0 = degrees(map.cranks(&roll(10.0)).unwrap());
-        let v0 = degrees(map.cranks(&roll(-30.0)).unwrap());
-        let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - q0[i]);
-        guard_reading(&dq, DT, &v0, DT)
-            .iter()
-            .cloned()
-            .reduce(f64::max)
-            .unwrap()
-    };
-    let base = in_motion(roll(10.0), roll(-30.0), &cranks(1.0));
-    let mut found = None;
-    for k in 1..=4000u32 {
-        let steep = 0.005 * f64::from(k);
-        let hardest = reading(steep, &base);
-        if hardest > A_G * 1.02 && hardest < A_G * 1.08 {
-            found = Some((steep, hardest));
-            break;
+fn a_brake_without_a_plan_takes_no_step_over_a_g() {
+    let from = roll(10.0);
+    let (mut verified, mut unverified) = (0, 0);
+    for (speed, end) in [
+        (-0.3, 10.0),
+        (-1.0, 10.0),
+        (-3.0, 10.0),
+        (-30.0, 0.0),
+        (-90.0, 0.0),
+    ] {
+        for k in 1..=2000u32 {
+            let map = cranks(0.01 * f64::from(k));
+            let turned = |pose: &[f64; LEGS]| degrees(map.cranks(pose).unwrap());
+            let (q0, v0) = (turned(&from), turned(&roll(speed)));
+            let read = |to: &[f64; LEGS]| {
+                let q = turned(to);
+                let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - q0[i]);
+                guard_reading(&dq, DT, &v0, DT)
+                    .into_iter()
+                    .fold(0.0, f64::max)
+            };
+            let mut f = in_motion(from, roll(speed), &map);
+            f.tgt = roll(end);
+            f.plan_tgt = Some(roll(end));
+            let hardest = read(&{ f }.brake_scaled(DT, 1.0).0);
+            let (to, _) = f.brake_with(DT, &map);
+            if f.crank_shortfalls() > 0 {
+                continue; // no step at all reads within it: counted, and asked elsewhere
+            }
+            let taken = read(&to);
+            assert!(
+                taken <= A_G * (1.0 + 1e-9),
+                "{speed} deg/s, cranks x{}: {taken}",
+                0.01 * f64::from(k)
+            );
+            if hardest > A_G * 1.001 && hardest < A_G * 1.1 {
+                *(if f.crank_unverified() > 0 {
+                    &mut unverified
+                } else {
+                    &mut verified
+                }) += 1;
+            }
         }
     }
-    let (steep, hardest) = found.expect("a steepness whose hardest step reads just over A_G");
-    let map = cranks(steep);
-    let mut f = in_motion(roll(10.0), roll(-30.0), &map);
-    f.tgt = roll(0.0);
-    f.plan_tgt = Some(roll(0.0));
-    let q0 = degrees(map.cranks(&roll(10.0)).unwrap());
-    let v0 = degrees(map.cranks(&roll(-30.0)).unwrap());
-    let (to, _) = f.brake_with(DT, &map);
-    let q = degrees(map.cranks(&to).unwrap());
-    let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - q0[i]);
-    let taken = guard_reading(&dq, DT, &v0, DT)
-        .iter()
-        .cloned()
-        .reduce(f64::max)
-        .unwrap();
     assert!(
-        taken <= A_G * (1.0 + 1e-9),
-        "steep {steep}: hardest {hardest} of A_G, taken {taken}"
-    );
-    assert!(
-        taken > 0.4 * A_G,
-        "a verified step was taken: {taken} of {hardest}"
+        verified > 0 && unverified > 0,
+        "premise: {verified} verified, {unverified} not"
     );
 }
