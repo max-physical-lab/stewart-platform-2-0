@@ -330,3 +330,4 @@ hs-t33 cmd handshake hsT33 sh tools/test-one.sh tests/test_relabel_reach_emu.py
 hs-t34 cmd handshake hsT34 sh tools/test-one.sh tests/test_rezero_settle.py
 hs-t35 cmd handshake hsT35 sh tools/test-one.sh tests/test_rezero_still.py
 hs-t36 cmd handshake hsT36 sh tools/test-one.sh tests/test_rtclient_board_fw.py
+t7-rollpre2 cmd tests7 t7-rollpre2 sh -c 'printf "import hashlib, os, sys\nsys.path.insert(0, os.getcwd())\nimport numpy as np\nfrom plant.plant import Plant\np = Plant(\"tennis\", fast=False)\np.place_ball((0, 0), 0.0, (80.0, 20.0, 0))\np.advance(3.0)\np.m.opt.gravity[:] = [9.81 * 0.05, 0, -9.81]\np.advance(5.0)\nh = hashlib.sha256()\nfor a in (p.d.qpos.copy(), p.d.qvel.copy(), p.hits.copy()):\n    h.update(np.ascontiguousarray(a).tobytes())\nprint(\"digest\", h.hexdigest())\nprint(p.ball_state())\n" > $OUT/probe.py; uv run python $OUT/probe.py'
