@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RUN spring
+spring 1020.0 0x8 named [0, 1, 2, 4, 5] delta 0.57954,0.55231,-4.48651,3.01754,-0.38718,-0.52399 readError nan,nan,nan,-3.000,nan,nan unconfirmed [3]
+camera spring 7520.0 0x3f configs [[0, 1, 2, 4, 5]] bad [3] delta 0.5792,0.5523,-4.4865,3.0174,-0.3868,-0.5245
+RUN rigid
+rigid 1020.0 0x2c named [0, 1, 4] delta 0.53591,0.30024,-4.88063,2.89356,-1.34121,-0.05702 readError nan,nan,5.000,-3.000,nan,0.000 unconfirmed [2, 3, 5]
+camera rigid 7520.0 0x3f configs [[0, 1, 4]] bad [2, 3] delta 0.5360,0.2999,-4.8806,2.8934,-1.3411,-0.0575
+RUN neutral
+neutral 1020.0 0x8 named [0, 1, 2, 4, 5] delta 0.57954,0.55231,-4.48651,3.01754,-0.38718,-0.52399 readError nan,nan,nan,-3.000,nan,nan unconfirmed [3]
+camera neutral 7520.0 0x3f configs [[0, 1, 2, 4, 5]] bad [3] delta 0.5792,0.5523,-4.4865,3.0174,-0.3868,-0.5245
+RUN slide
+slide 1020.0 0x8 named [0, 1, 2, 4, 5] delta 0.57954,0.55231,-4.48651,3.01754,-0.38718,-0.52399 readError nan,nan,nan,-3.000,nan,nan unconfirmed [3]
+camera slide 7520.0 0x3f configs [[0, 1, 2, 4, 5]] bad [3] delta 0.5792,0.5523,-4.4865,3.0174,-0.3868,-0.5245
+RUN tilt
+tilt 1020.0 0x8 named [0, 1, 2, 4, 5] delta 0.57954,0.55231,-4.48651,3.01754,-0.38718,-0.52399 readError nan,nan,nan,-3.000,nan,nan unconfirmed [3]
+camera tilt 7520.0 0x3f configs [[0, 1, 2, 4, 5]] bad [3] delta 0.5792,0.5523,-4.4865,3.0174,-0.3868,-0.5245
