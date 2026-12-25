@@ -32,7 +32,7 @@ from host.session import automodes, modectx
 from host.session.modegate import Snapshot
 from tests.calfixtures import GOOD, write_cal_file
 from tests.helpers import stamp
-from tests.stopbench import CRANKS, HOME, PAGE, STOPS, Bench
+from tests.stopbench import CRANKS, HOME, LAST, PAGE, STOPS, Bench
 
 POSE = HOME.tolist()
 CAL = GOOD | {"turns": [math.floor(q / TURN) for q in CRANKS]}  # (the turns its board holds)
@@ -111,6 +111,7 @@ class Act:
     may: str = ""
 
 
+EARLY = (("admitted",), ("stamped",), ("queued",))  # (the moments before it runs)
 STARTS = ("stop", "stopScript")  # (a command that installs a mode)
 DRIVES = (*STARTS, "stop, run late")  # (one that speaks to a mode that drives already)
 BALANCE = {"type": "mode", "mode": "balance", "secs": 1.0}
@@ -124,17 +125,18 @@ ACTS = {
     "power.motor": Act(
         {"type": "power", "action": "motor", "state": "on"}, "power motor on", "off", supply_off, again=True
     ),
-    "move": Act({"type": "move", "target": POSE}, "a motion", ready=after(STOPS["stopScript"]), stops=STARTS),
-    "park": Act({"type": "park"}, "a motion", stops=STARTS),
-    "mode": Act(BALANCE, "a motion", ready=balance, stops=STARTS),
+    "move": Act({"type": "move", "target": POSE}, "a path", ready=after(STOPS["stopScript"]), stops=STARTS),
+    "park": Act({"type": "park"}, "a path", stops=STARTS),
+    "park, out of a stream": Act({"type": "park"}, "a path", ready=after(STREAM), stops=STARTS),
+    "mode": Act(BALANCE, "a pose", ready=balance, stops=STARTS),
     "target": Act({"type": "target", "x": 5, "y": 5}, "the ball's target", ready=after(BALANCE, ready=balance)),
-    "stream": Act(STREAM, "a motion", stops=STARTS),
+    "stream": Act(STREAM, "a pose", stops=STARTS),
     "stream, the next target": Act(STREAM, "a stream target", ready=after(STREAM), stops=DRIVES),
-    "park, by itself": Act({"type": "park", "after": 0}, "a motion", ready=left_alone, stops=STARTS),
-    "script": Act(SCRIPT, "a motion", ready=routine, stops=STARTS),
+    "park, by itself": Act({"type": "park", "after": 0}, "a path", ready=left_alone, stops=STARTS),
+    "script": Act(SCRIPT, "a pose", ready=routine, stops=STARTS),
     "script.resume": Act(
         {"type": "script", "action": "resume"},
-        "a motion",
+        "a pose",
         ready=after(SCRIPT, {"type": "script", "action": "pause"}, ready=routine),
         stops=DRIVES,
     ),
@@ -142,7 +144,7 @@ ACTS = {
     "calrun.vision.apply": Act({"type": "calrun", "action": "vision.apply"}, "a write", "off", after(STOPS["stop"])),
     "calrun.vision.follow": Act({"type": "calrun", "action": "vision.follow", "on": True}, "Follow"),
     "calrun.recalibrate": Act(
-        {"type": "calrun", "action": "recalibrate"}, "power enable, a motion, a write", "off", zero=OFF
+        {"type": "calrun", "action": "recalibrate"}, "power enable, a path, a write", "off", zero=OFF
     ),
     "calrun.restore": Act(
         {"type": "calrun", "action": "restore", "rev": 2, "expect_rev": 3}, "a write", "off", after(CURRENT)
@@ -210,7 +212,7 @@ def machine(tmp_path, monkeypatch):
             try:
                 act.ready(b)
                 b.send(act.msg, stop_at, how)
-                b.done, b.did = b.kept(), b.acts(whole, act.again and stop_at not in (("admitted",), ("queued",)))
+                b.done, b.did = b.kept(), b.acts(whole, act.again and stop_at not in EARLY)
             finally:
                 b.close()
         return b
@@ -224,11 +226,12 @@ def test_nothing_a_command_does_comes_after_a_stop(name, machine):
     alone = machine(act)
     for does in act.does.split(", "):
         assert any(did.startswith(does) for did in alone.did), f"with no Stop it does {does}: {alone.did}, {alone.said}"
-    after_it = {}
+    assert (LAST,) in alone.sites or act.stops != STARTS, "a start did not come by its last check"
+    after_it = []
     for how in act.stops:
         for moment in alone.sites:
             b = machine(act, alone.done, moment, how)
             did = [d for d in b.did if d != act.may] if b.stopped else "the command did not come by here again"
             if did:
-                after_it[how, moment[:4]] = did
-    assert not after_it, "what it did after a Stop that came just before each of these lines"
+                after_it.append(f"{how}, just before {moment[:4]}: {did}")
+    assert not after_it, "after a Stop\n" + "\n".join(after_it)

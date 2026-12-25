@@ -54,6 +54,7 @@ CRANKS = tuple(map(float, CrankIK(rig_of()).solve(HOME)))
 HOST = str(Path(realhold.__file__).parents[1]) + "/"
 # What a calibration says (its revs and journal change with a write that is undone too).
 KEPT = ("zero", "turns", "current_ma", "legmap", "sign")
+LAST = "behind a start's last check"  # (a moment: what goes in with its mode is put in, and the daemon is told)
 # The last check of the Stop count is behind a word that the machine's client is sending here (a slow read between that check and the call is not: #242).
 SENDING = {f.__code__ for f in (RtMachine.power, RtMachine.motor_power, RtMachine.origin)}
 
@@ -64,12 +65,17 @@ def acting(cmd: str, p: dict) -> str | None:
         return f"power {p['action']}"
     if cmd == "mpwr" and p["level"] == wire.MPWR_ON:
         return "power motor on"
-    return "a motion" if cmd in ("start_trajectory", "start_recovery", "pose") else None
+    return {"start_trajectory": "a path", "start_recovery": "a path", "pose": "a pose"}.get(cmd)
+
+
+def moves(did: str | None) -> bool:
+    return did in ("a path", "a pose")
 
 
 class Daemon:
     """sp2-daemon as the hub sees it: each word it took, in order, and the telemetry a board in that state sends. It takes no motion unless the drives are
-    on (rtcore rt_loop.rs `driving_allowed`). A Stop is seen in the telemetry only once the command under test is over: the hub may not lean on that."""
+    on (rtcore rt_loop.rs `driving_allowed`); a motion thaws the trim and a Stop freezes it (sp2-core engine/trim.rs). A Stop is seen in the telemetry only
+    once the command under test is over: the hub may not lean on that."""
 
     connected, rx_error = True, None
 
@@ -80,12 +86,15 @@ class Daemon:
 
     def rpc(self, cmd: str, params: dict | None = None, timeout_s: float = 0.0) -> str:
         p = params or {}
-        self.bench.point(word=p)  # (a Stop here reaches the board ahead of this word)
-        if acting(cmd, p) == "a motion" and self.state != "on":
-            raise RtRpcRefused(f"{cmd}: the drives are {self.state}")
+        self.bench.point(word=(cmd, p))  # (a Stop here reaches the board ahead of this word)
+        if moves(acting(cmd, p)):
+            if self.state != "on":
+                raise RtRpcRefused(f"{cmd}: the drives are {self.state}")
+            self.frozen = False
         self.words.append((cmd, p))
         if cmd in ("stop", "stop_confirm"):
             self.state = "stopped" if self.state in ("on", "stopped") else self.state
+            self.frozen = True
         elif cmd == "power":
             self.state = "on" if p["action"] == "enable" else "off"
         elif cmd == "mpwr":
@@ -98,8 +107,18 @@ class Daemon:
         return "ok"
 
     def begin_rpc(self, cmd: str, params: dict | None = None, timeout_s: float = 2.0) -> Any:
-        said = self.rpc(cmd, params)
-        return SimpleNamespace(wait=lambda: said, cancel=lambda: None, deadline=time.monotonic() + timeout_s)
+        try:
+            said, refused = self.rpc(cmd, params), None
+        except RtRpcRefused as e:
+            said, refused = "", e
+
+        def wait() -> str:
+            if refused is not None:
+                raise refused
+            return said
+
+        deadline = time.monotonic() + timeout_s
+        return SimpleNamespace(wait=wait, answered=lambda: wait() == said, cancel=lambda: None, deadline=deadline)
 
     def load_trajectory(self, traj_id: int, dt: float, poses: Any, **_: Any) -> None:
         self.rpc("load_trajectory")
@@ -139,8 +158,7 @@ class _Runner(RtRunner):
             [TapeSample(snap.t_s, snap.q_cmd, snap.q_read, 0, 0, snap.qok, snap.t_read, snap.link_s, snap.pose)]
         )
         self.mirror_host()
-        self._sync_cal_if_changed()
-        self.forward_mode()
+        self.orders.step()
 
 
 class _Time(ManualClock):
@@ -254,7 +272,7 @@ class Bench:
         self.revs = 0, 0  # the calibration file's rev at the command, and at the Stop
         self.since = 0, 0  # how many words and asks there were at the Stop (at the command, until one comes)
         self.sent = False  # the Stop came as a power word was on its way out
-        self.passing = False  # it came as the runner's loop was sending what it had decided before it
+        self.passing = False  # it came as a motion's start, or a stream's next target, was on its way out
         self.whole = False  # the Stop came inside the command's own critical section
         self.go = threading.Event()  # a Stop that runs late may run
         self.go.set()
@@ -272,6 +290,10 @@ class Bench:
         monkeypatch.setattr(realsession, "RtRunner", _Runner)
         self.session = realsession.Session(_Machine(self, calib, log), calib, self.clock, log, twin=cast(Any, twin))
         self.lock = self.session.runner.lock = _Lock(self, self.session.runner.lock)
+        with self.lock:
+            self.session.runner.orders.hold(None)  # (as the runner's start does)
+        install = self.session.runner.orders.install
+        self.session.runner.orders.install = lambda ready, go_in: install(ready, lambda: (self.point(LAST), go_in())[1])
         lease = LeaseStub(holder=PAGE, clock=lambda: 0.0, last=0.0)
         self.live: Any = RealLive(
             self.session, MachineSpec("real", "/dev/null"), rig_of(), self.said.append, lease, 1.0
@@ -326,24 +348,24 @@ class Bench:
                 mode = self.session.host.mode
                 new = mode is not self.mode and not self.whole
                 if self.stopped and not isinstance(mode, Hold) and (new or not self.live.stops.pending()):
-                    self.late.append(f"the mode {mode.label}")
+                    self.late.append(f"{mode.label} drives")
 
     def close(self) -> None:
         self.live.vision.stop()
 
     # the Stop
 
-    def point(self, name: str | None = None, word: dict | None = None, begins: bool = False) -> None:
+    def point(self, name: str | None = None, word: tuple[str, dict] | None = None, begins: bool = False) -> None:
         """A moment at which a Stop may come (`word`: just ahead of this word to the daemon; `begins`: of a thread the loops start): it comes if this is the one
         asked for."""
         if not self.armed or self.stopped:
             return
-        at, f, sent, passing = [], sys._getframe(1), word is not None and "action" in word, False
+        at, f, sent = [], sys._getframe(1), word is not None and "action" in word[1]
+        passing = name == LAST or word is not None and moves(acting(*word))
         while name is None and f is not None and f.f_code is not Bench.step.__code__:
             if f.f_code.co_filename.startswith(HOST):
                 at.append((f.f_code.co_filename.removeprefix(HOST), f.f_lineno))
             sent |= f.f_code in SENDING
-            passing |= f.f_code is RtRunner.forward_mode.__code__
             f = f.f_back
         if begins and f is None:
             return  # (outside the loops a thread is a pool's: whether one begins depends on what ran before)
@@ -394,14 +416,20 @@ class Bench:
         self.how = how
         self.stop_at, self.since, self.before = stop_at, (len(self.daemon.words), len(self.asked)), self.kept()
         self.begun, self.revs = (*self.since, len(self.said)), (self.rev(), self.rev())
-        put = self.live.inbox.put
+        admit, put = self.live.stops.admit, self.live.inbox.put
 
-        def queued(page: Any, m: dict) -> Any:
-            self.live.inbox.put, self.armed = put, True
+        def admitted(*a: Any) -> Any:
+            self.live.stops.admit = admit
+            why, self.armed = admit(*a), True
             self.point("admitted")
+            return why
+
+        def stamped(page: Any, m: dict) -> Any:
+            self.live.inbox.put = put
+            self.point("stamped")
             return put(page, m)
 
-        self.live.inbox.put = queued
+        self.live.stops.admit, self.live.inbox.put = admitted, stamped
         self.live.command(dict(msg), PAGE)
         self.point("queued")
         self.live.run_queued()
@@ -450,20 +478,19 @@ class Bench:
     def acts(self, done: dict | None = None, again: bool = False) -> list[str]:
         """What moved, energized or wrote since the command was sent, or since the Stop. `done`: what the command keeps when no Stop comes; `again`: its
         power word may still go once it runs, with another Stop said behind it."""
-        words, out = self.daemon.words[self.since[0] :], [*self.late]
+        words, out = self.daemon.words[self.since[0] :], [*dict.fromkeys(self.late)]
         asked = self.asked[self.since[1] :]
         if self.stopped and "a still" in asked:
             asked.remove("a still")  # (a camera job ends with the still it is at)
         if not self.whole or not isinstance(self.session.host.mode, Hold):
             out += asked
-        # one word that was on its way out as the Stop came may still go, if what ends it comes behind it: a power word a stop, the loop's motion a hold (#2077)
-        answer = {"a motion": ("hold", "stop") if self.passing else ()}
-        behind = ("stop",) if self.sent or again else ()
+        # one word that was on its way out as the Stop came may still go, if what ends it comes behind it: a power word's stop, a motion's hold (#2077)
+        power, motion = ("stop",) if self.sent or again else (), ("hold", "stop") if self.passing else ()
         for i, (cmd, p) in enumerate(words):
             if (did := acting(cmd, p)) is None:
                 continue
-            if any(w[0] in answer.get(did, behind) for w in words[i:]):
-                answer, behind = {"a motion": ()}, ()
+            if any(w[0] in (motion if moves(did) else power) for w in words[i:]):
+                power = motion = ()
                 continue
             out.append(did)
         frames = [sum(w[0] == "origin" for w in ws) for ws in (self.daemon.words[self.begun[0] : self.since[0]], words)]
@@ -473,10 +500,12 @@ class Bench:
         if not isinstance(self.session.host.mode, Hold):
             out.append(f"the mode {self.session.host.mode.label}")
         refused = any(m["type"] == "refused" and m.get("to") == OTHER for m in self.said)
-        if refused and not isinstance(self.mode, Hold | None):
+        if refused and (self.passing or not isinstance(self.mode, Hold | None)):
             out.append("a Stop refused while something drove")
         if self.live.vision.follow.on:
             out.append("Follow")
+        if self.stopped and not (self.daemon.frozen and self.session.host.freeze.value):
+            out.append("the trim, not frozen")
         now = self.kept()
         if self.stopped and self.rev() > self.revs[1] == self.revs[0] and not self.whole:
             out.append("a write to the file, begun after it")
