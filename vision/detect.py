@@ -21,6 +21,7 @@ here and nowhere else.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import cv2
@@ -204,7 +205,7 @@ class Detector:
     def detect(
         self,
         gray: np.ndarray,
-        prior: tuple[float, ...] | None = None,
+        prior: Sequence[float] | None = None,
         decoys: np.ndarray | None = None,
         spots=(),
         inside=None,
