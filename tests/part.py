@@ -92,8 +92,8 @@ class Part:
         return [k for n in names if n in self.scopes and (k := shared_key(item, n, self.scopes[n])) in self.shared]
 
     @pytest.hookimpl(trylast=True)
-    def pytest_sessionfinish(self, config: pytest.Config) -> None:
-        if getattr(config.option, "collectonly", False):
+    def pytest_sessionfinish(self, session: pytest.Session) -> None:
+        if getattr(session.config.option, "collectonly", False):
             return  # a collect-only session ran nothing: it must not overwrite the answer of the run that did (#2078)
         by = {
             what: [i for i in self.items if self.outcome.get(i.nodeid) == what] for what in ("tests", "skipped", "red")
