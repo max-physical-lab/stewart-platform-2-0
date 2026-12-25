@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok   an enabling machine is told to be enabled: rc=1
+     FAILED tests/test_require_on_settle.py::test_a_machine_that_is_coming_on_is_not_told_to_be_enabled[enabling-it is coming on]
+     1 failed, 38 passed in 29.86s
+     1 failed, 38 passed in 29.86s
+ok   the page does not say it: rc=1
+ok   the simulated H5 does not wait for on: rc=1
+     FAILED tests/test_ident_bringup.py::test_the_simulated_h5_reads_home_at_home
+     1 failed, 13 passed in 23.30s
+     1 failed, 13 passed in 23.30s
+3 cases, not as they must be: 0
