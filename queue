@@ -558,3 +558,13 @@ fsx40 cmd fine-sway fsx40 uv run python -m evals.finesway wire F1 0.14
 fsx41 cmd fine-sway fsx41 uv run python -m evals.finesway clocked F1 0.137
 fsx42 cmd fine-sway fsx42 uv run python -m evals.finesway woken F1 0.137
 fsx43 cmd fine-sway fsx43 uv run python -m evals.finesway quiet F1 0.137
+unr2130stall1 cmd stale-unread unr2130-stall1 sh tools/test-one.sh tests/test_emu_stall.py -s
+unr2130lint1 cmd stale-unread unr2130-lint1 npm run lint
+unr2130types1 cmd stale-unread unr2130-types1 uv run basedpyright host/emu/emulator.py tests/test_emu_stall.py && uv run python tools/test_weaken_check.py 55c65bfaf625b7dc4b9cbd57dae3099bb67afd64 HEAD
+unr2130wire1 cmd stale-unread unr2130-wire1 sh tools/test-one.sh tests/test_emu_stall_deaf.py tests/test_emu_usb_ring.py tests/test_emu_parent_gone.py
+unr2130clock1 cmd stale-unread unr2130-clock1 sh tools/test-one.sh tests/test_clock_cap.py tests/test_clock_records.py tests/test_clock_shared.py tests/test_link_clock_golden.py tests/test_emurate.py tests/test_emutime.py
+unr2130stop1 cmd stale-unread unr2130-stop1 sh tools/test-one.sh tests/test_stop_rests.py
+unr2130realemu1 cmd stale-unread unr2130-realemu1 sh tools/test-one.sh tests/test_real_emu.py
+unr2130hang1 cmd stale-unread unr2130-hang1 sh tools/test-one.sh tests/test_emu_hang.py
+unr2130silence1 cmd stale-unread unr2130-silence1 sh tools/test-one.sh tests/test_continuity_emu.py
+unr2130power1 cmd stale-unread unr2130-power1 sh tools/test-one.sh tests/test_realpowerup_emu.py tests/test_realpowerup.py
