@@ -28,6 +28,7 @@ import aiohttp
 
 from core import paths
 from host.session import holding, policy
+from host.base.fwcfg import const
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
 from host.base.rigdata import PARK_POSE, at_park  # (a park's target and the one at-park rule)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
@@ -48,6 +49,9 @@ SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (
 PARK_OFF_S = (
     10.0  # s for the board to say `off` after a park's release was sent (it is sent before the hold that ends the move)
 )
+POWER_S = 5.0  # s: how long a power action may take to show; an Enable has besides
+# the check stroke of the board (firmware/g474/core/fw_prove.c), made again for each leg it enables again, about 0.2 s of F3 0, F3 1 and zero with each
+POWER_WAIT = {"enable": (1 + const("PROVE_TRIES")) * (const("PROVE_T") + 0.2) + POWER_S}
 EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/link/wire.py STATES)
 
 
@@ -364,7 +368,8 @@ class Client:
             answer["data"] if "data" in answer else {k: answer[k] for k in ("runs", "routines") if k in answer}
         )  # (`runs list` answers its two lists as they are told to a page)
 
-    def power(self, action: str, timeout: float = 5.0, **fields) -> None:
+    def power(self, action: str, timeout: float | None = None, **fields) -> None:
+        timeout = POWER_WAIT.get(action, POWER_S) if timeout is None else timeout
         if action in (
             "enable",
             "release",

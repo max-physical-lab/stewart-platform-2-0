@@ -3,6 +3,8 @@ the H7 stop, the leg-table detector on a wired machine, what `Applied` turns the
 The whole sequence on a machine with a hidden truth is ident/dryrun.py (a lane job, not a test)."""
 
 import json
+from types import SimpleNamespace
+from typing import cast
 
 import numpy as np
 import pytest
@@ -15,6 +17,7 @@ from ident.sim import world_of
 from host.cal.calfile import STEPS, CalFile, Check, NeedsData, Outcome
 from tests.calkit import ok
 from ident.ctx import Ctx
+from ident.truth import Truth
 from host.tapes.runlog import Health, RunLog
 
 
@@ -86,6 +89,19 @@ def test_can_and_h5_gates_read_the_recordings(tmp_path):
         json.dumps({"home_deg": home.tolist(), "landing_deg": tight.tolist(), "creep_deg_per_h": None})
     )
     assert np.allclose(analyse_h5(c).sections["homing"]["landing_deg"], tight.mean(0))
+
+
+def test_the_simulated_h5_reads_home_at_home(tmp_path, monkeypatch):
+    """Its move starts when the machine is on: one that came during the Enable's check stroke (#341) was dropped, and the parked cranks, 12 deg off, were written as home."""
+    from host.cal.calibrate import HOME
+    from ident import step_can
+
+    monkeypatch.setattr(step_can, "H5_REPEATS", 1)
+    c = ctx_of(tmp_path, "sim")
+    c.truth = cast(Truth, SimpleNamespace(seed=0, world=SimpleNamespace(zero=None)))
+    step_can.record_h5(c)
+    home = json.loads(c.path("h5.json").read_text())["home_deg"]
+    assert np.abs(home[0] - np.degrees(c.ik.solve(HOME, np.zeros(6)))).max() < 5.0  # (it goes to within 3 mm of home)
 
 
 def test_the_homing_step_writes_no_second_landing(tmp_path, rig_json):

@@ -26,6 +26,7 @@ def us(t: float) -> float:
 class AppAdapter(A.AppC):
     def __init__(self, *a, check=True, **k):
         super().__init__(*a, **k)
+        self.prove(False)  # as the bare core it is compared with (firmware/g474/test/sim_lib.c sl_fw_new)
         self.n_seq, self.check, self.statuses, self.last = 0, check, 0, wire.Reply(0, True, "")
         self.last_status_seq, self.last_msg = None, None
         self.health: list = []  # every HEALTH frame the core sent (host/link/wire.py HealthMsg), in order

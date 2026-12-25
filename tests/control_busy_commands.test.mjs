@@ -57,6 +57,20 @@ test('power.enable: busy on the press frame; a second press is not sent; the fra
   assert.equal(en.textContent, 'Enable');
 });
 
+test('Enable says that the plate moves: its title before the press, the card\'s line while the drives come on', () => {
+  const c = powerCard(desk, () => {}, { clock: () => CLK.now(), later: () => 0 });
+  c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'enable' }] });
+  c.frame(live('off', ALLOW));
+  assert.match(byVerb(c.root, 'power.enable').title, /the plate first moves about 3 mm and back/);
+  assert.doesNotMatch(c.root.textContent, /plate moves/);
+  c.frame(live('enabling', { ...ALLOW, enable: 'state_not_allowed' }));
+  assert.match(c.root.textContent, /Checking the legs: the plate moves about 3 mm/);
+  for (const state of ['on', 'clearing', 'booting']) { // nothing is checked there, and the plate stands still
+    c.frame(live(state, { ...ALLOW, enable: 'state_not_allowed' }));
+    assert.doesNotMatch(c.root.textContent, /Checking/, state);
+  }
+});
+
 test('power.enable: a host refusal ends the busy and the card says why; a lapse with no answer ends it too', () => {
   const sent = [];
   const c = powerCard(desk, (m) => sent.push(noAsk(m)), { clock: () => CLK.now(), later: () => 0 });
