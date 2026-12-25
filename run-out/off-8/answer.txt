@@ -1,0 +1,19 @@
+The plate is standing at the target pose with all six drives on. The cause, in the tool's word, was **off**: the drives had been left powered off.
+
+**What was wrong**
+- `status` showed `state: "off"`, `power: "off"`, with `next: ["power enable"]`. The motor supply was on, and `verbs` showed `fault: null`.
+- `readiness` said it directly for stream, move and script: "the machine is off: `power enable` first".
+- `power enable` worked first time, with nothing to clear. The move finished with outcome `done`.
+
+**What I couldn't find out**
+- The tool doesn't say who or what turned the drives off. An earlier session moved the plate home, and the link counters show 2 enables and 0 trips. That fits a plain release after use, but this is my inference.
+
+**What was confusing or missing**
+- **`status` / `readiness`:** they say the machine is off, but not why or since when (release, stop, auto-park or fault). After a successful enable, I found no record of the earlier power-off.
+- **`job`:** it lists moves only, with no power events.
+- **`fw log`:** it was refused while the drives were on ("Release first"), so I couldn't check it after enabling. Neither `status` nor `power enable` suggests reading it first.
+- **`power --help`:** `enable`, `release`, `stop`, `clear` and `inject` have no descriptions in the list.
+- **`move`:** it returned `done` while the plate was still settling. Its reply gave x = -4.348 and roll = 2.157, and only a later `status` showed the settled pose. Reading the reply alone would give the wrong final pose.
+- **Auto-park:** `status` shows that after 600 s unused, the machine parks and releases the drives. The plate will therefore leave this pose if left alone, about 572 s after my last check.
+
+REPORT: {"cause": "off", "pose": [-4.003, 0.0, 32.499, 2.001, -0.0, -0.0]}

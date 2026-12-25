@@ -1,0 +1,17 @@
+The machine is back: the drives are on and the plate stands at the target pose, within about 0.01 mm and 0.001°.
+
+**What was wrong:** the drives were off. `status` showed `state: "off"`, `power: "off"`, `fault: null` and `next: ["power enable"]`. `readiness` refused stream, move, script and balance with code `power`: "the machine is off: `power enable` first". One `power enable` fixed it, and one `move` reached the pose. No fault, stop or lease holder was reported.
+
+**What I could not find out:** who or what turned the drives off. "Off" is the state the tool names, and I found no recorded reason. A release by an earlier client would fit, but that is a guess.
+
+**What was confusing or missing:**
+- **`status`:** when off, it gives the way back but not why, when or by whom the drives were turned off.
+- **`job`:** it lists only moves and parks. It showed an earlier client's move home, but no power events, and I found no other verb that shows power history.
+- **`move`:** its reply gave a pose captured before the plate had settled (`[-7.866, -0.081, 32.376, 0.45, 0.001, -0.012]`, `final_mm` 0.395). About 0.4 s later `status` read -7.507. Anyone reporting the pose from the `move` reply would give the wrong numbers.
+- **`status` after the move:** it still says `mode: "move"` when the motion is over. `status --help` does explain this.
+- **`fw log`:** it is refused while the drives are on ("Release first"), so I could not check it after enabling. Nothing had suggested reading it beforehand.
+- **Auto-park:** `status` warns that after 600 s unused, the machine parks and releases the drives. The pose will not hold indefinitely.
+
+The recovery itself was easy: `verbs`, `status` and `readiness` all pointed to the right command, and I didn't need to read any source.
+
+REPORT: {"cause": "off", "pose": [-7.507, 0.001, 32.5, 0.501, 0.0, 0.0]}

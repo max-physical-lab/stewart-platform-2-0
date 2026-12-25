@@ -1,0 +1,16 @@
+The machine is back: the drives are on and the plate is standing at the requested pose. The last status reads [9.009, 0.0, 32.498, 3.501, -0.001, 0.0].
+
+**What was wrong:** the machine was in state `stopped`. `status` gave the cause as `agent`: "stopped by an agent '7515ac28' (power stop) at t=6.3 s". There was no fault. The tool says who sent the stop but not the reason for it.
+
+**What I did:** I ran `power enable`, then `move --target 9,0,32.5,3.5,0,0`. The move finished with outcome `done` and a final error of 0.015 mm and 0.004 deg.
+
+**It won't stay there indefinitely:** after 600 s unused, the machine moves itself to the park pose and releases the drives. `status` showed 598 s left.
+
+**What was confusing or missing:** nothing blocked me. `status` gave the cause and the next step (`next: ["power enable"]`) straight away. The rough spots were:
+- **`power --help`:** it lists `enable,release,stop,clear,inject,reboot,motor`, but only describes the arguments of `reboot` and `motor`. It doesn't explain what `enable` does, whether it causes motion, or how it differs from `clear`. I relied on the `next` hint from `status` instead.
+- **`status` and `verbs`, while stopped:** `power` reads `stopped`, but the drives were still on. `verbs` also showed `motor: "on"`, while `status` left that field out. Only the `park.why_not` text explains that the drives were holding.
+- **`status`, after the move:** `mode` still reads `move` once the move is done, with no field saying the plate has arrived and is holding. I took that from the move reply's `outcome: done` and the steady pose.
+- **`move` reply:** it doesn't mention the 600 s auto-park, which matters if the plate has to stay put. I only saw it in the `status` that followed.
+- **`readiness`:** it returns `"zero": null` with no explanation. The balance entry also says "Enable it first", where the others name the command `power enable`.
+
+REPORT: {"cause": "agent", "pose": [9.009, 0.0, 32.498, 3.501, -0.001, 0.0]}

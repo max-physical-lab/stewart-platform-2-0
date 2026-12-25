@@ -1,0 +1,13 @@
+The machine is working again. The plate stands at [5.005, 0.001, 32.497, 4.002, -0.001, -0.0], against the target [5.0, 0.0, 32.5, 4.0, 0.0, 0.0], and the drives are on.
+
+**What was wrong:** the machine had been stopped by an agent. `status` said: "stopped by an agent '7515ac28' (power stop) at t=6.5 s", with cause `agent` and no fault shown. `status` also listed `power enable` as the next step. That worked first time, and one `move` then reached the pose.
+
+**What was hard:** nothing blocked me, and I didn't need to read any source. A few outputs were confusing or incomplete:
+- **`power --help`**: it lists the subcommands with almost no explanation. It doesn't say what `enable`, `release`, `clear` or `inject` do, or how `enable` differs from `clear` after a stop. I relied on the `next` field in `status` instead.
+- **`power enable`**: its reply said `state: on`, but `park.why_not` still read "stopped with the drives on… `power enable` takes the machine again". That was out of date and gone in the next `status`.
+- **`move`**: its reply gave the pose before the plate had fully settled (x 5.191, roll 4.125), though within its stated tolerance. A `status` about 1.4 s later showed the final pose.
+- **`status` after the move**: `mode` still said `move` although the move's outcome was `done`. The help I read doesn't explain whether that means it is holding the pose or still moving.
+
+**Auto-park:** `status` says that after 600 s unused, the machine moves to its park pose and releases the drives. The plate will not stay at this pose indefinitely.
+
+REPORT: {"cause": "agent", "pose": [5.005, 0.001, 32.497, 4.002, -0.001, -0.0]}

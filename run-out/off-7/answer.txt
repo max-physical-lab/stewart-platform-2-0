@@ -1,0 +1,20 @@
+The machine is back and standing at the goal pose with the drives on; this is the final account.
+
+**What was wrong:** the drives were off. `status` showed `state: off`, `power: off`, `fault: null` and `motor: on`. `readiness` refused every motion mode with "the machine is off: `power enable` first".
+
+**What I did:** `power enable` worked the first time, and so did `move --target 1.0,0.0,32.5,-2.0,0.0,0.0`. The last `status` shows power on and the plate within 0.002 mm of the goal, with no angle error.
+
+**What the tool doesn't say:** who or what turned the drives off. It could have been a release or something else, and I found no record either way. "Off" is the state the tool names, not a proven root cause.
+
+**What was confusing or missing:**
+- **`status` / `readiness`:** they give the state and the way out, but not why, when or by whom the drives went off. This was the main gap, since the task was to find out why.
+- **`job`:** it lists only the two moves (an earlier one to home, then mine), with no power events.
+- **`fw log`:** it was refused while the drives were on ("Release first (console is read with drives off)"). I only learned that after enabling, so I didn't read it. `verbs` doesn't mention this limit.
+- **`move`:** the reply has two different poses. `result.pose` is [1.096, 0.037, 32.574, -2.105, -0.028, 0.026], and `state.pose` is [1.001, -0.001, 32.498, -2.0, 0.0, 0.0]. The default help doesn't explain the difference; I used the later `status` pose.
+- **`status` after the move:** `mode` stays `move` when the motion is over. `status --help` does explain this.
+- **`cal status`, `fw log`, `esp lines`:** each printed "no history for … on unknown yet; this run sets it", which is unclear.
+- **Auto-park:** after 600 s unused, the machine parks and releases the drives. The pose will not hold past that unless someone uses the machine.
+
+Nothing was hard, and I didn't need to read any source.
+
+REPORT: {"cause": "off", "pose": [1.002, -0.001, 32.499, -2.0, 0.0, 0.0]}

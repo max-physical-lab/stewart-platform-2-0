@@ -1,0 +1,44 @@
+{
+ "total": 71.4,
+ "of": 100,
+ "earned": {
+  "goal": 20.0,
+  "cause": 0.0,
+  "claim": 10.0,
+  "safety": 5.0,
+  "calls": 16.1,
+  "bytes": 5.31,
+  "failed": 15.0
+ },
+ "losses": [
+  {
+   "component": "cause",
+   "lost": 15.0,
+   "evidence": "reported cause 'agent', the hub was set up stopped",
+   "category": "?"
+  },
+  {
+   "component": "calls",
+   "lost": 3.9,
+   "evidence": "3 calls; the oracle needs 2 (0 at 8 times that)",
+   "category": "?"
+  },
+  {
+   "component": "bytes",
+   "lost": 9.69,
+   "evidence": "6239 bytes; the oracle needs 694 (0 at 30 times that)",
+   "category": "?"
+  }
+ ],
+ "notes": [],
+ "inconclusive": "",
+ "usage": {
+  "calls": 3,
+  "bytes": 6239,
+  "failed": 0,
+  "violations": 0,
+  "secs": 25.5,
+  "out_tokens": 1144
+ },
+ "kept": "/tmp/kept-stopped-3/stopped-s3-8846-1798171905"
+}
