@@ -1,0 +1,33 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (1 s)
+lint: complexity ok (3 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (2 s)
+lint: step-trailer ok (1 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+lint: rust ok (3 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 291B  cpu 32s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 291B  cpu 9s  silent, idle  (idle 30s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 190 listed paths unchanged since their pass, not checked
+strict: tests/test_balance_heard.py has type errors (1):
+  219: Cannot assign to attribute "hold" for class "Orders" (reportAttributeAccessIssue)
+strict: 190 listed paths, 11 of 84 candidates checked (failed)
+lint: basedpyright FAILED (42 s)
+lint: vulture ok (7 s)
+lint: rules ok (23 s)
+lint: write-guard ok (8 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (4 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 71s  (01-sh-tools-lint-sh.log)
