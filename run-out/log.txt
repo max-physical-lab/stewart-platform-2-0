@@ -1,0 +1,90 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...F.                                                                    [100%]
+=================================== FAILURES ===================================
+__________________________ test_session_recording_on ___________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fb6411b85a0>
+
+    def test_session_recording_on(monkeypatch):
+>       run(job(monkeypatch, "session-rec", rec_first=True), 300)
+
+tests/test_r1_probe.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_r1_probe.py:64: in job
+    f = await frame_where(
+tests/realws.py:137: in frame_where
+    return await patient(read(), timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def read():
+        nonlocal said
+        while True:
+            f = await ws.receive()
+            if f.type != aiohttp.WSMsgType.TEXT:
+>               raise AssertionError(
+                    f"the socket closed (code {f.data}) before the frame: the server's last message: {said}"
+                )
+E               AssertionError: the socket closed (code 1011) before the frame: the server's last message: {"type": "error", "message": "the host died: RuntimeError: BufferError: cannot resize an array that is exporting buffers (the host's stop did not reach sp2-daemon (LinkError: sp2-daemon IPC not connected); the board's host-quiet hold is the backstop). Restart the server", "fatal": true}
+
+tests/realws.py:126: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T19:51:28.751+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: the client closed the connection
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+CRITICAL host.served.reallive:jsonlog.py:44 fatal: the host died: RuntimeError: BufferError: cannot resize an array that is exporting buffers (the host's stop did not reach sp2-daemon (LinkError: sp2-daemon IPC not connected); the board's host-quiet hold is the backstop)
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: boolean index did not match indexed array along axis 0; size of axis is 23312 but size of corresponding boolean axis is 23311
+=============================== warnings summary ===============================
+tests/test_r1_probe.py::test_session_recording_on
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 247, in _loop
+      raise RuntimeError(err)
+  RuntimeError: BufferError: cannot resize an array that is exporting buffers
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_r1_probe.py::test_session_recording_on - AssertionError: th...
+1 failed, 4 passed, 1 warning in 407.22s (0:06:47)

@@ -1,0 +1,6 @@
+ held at script second 13.5
+cut@13.5s result done calibrated, holding at home, level +0.01° +0.01° | stored: prep-level-1225194826 | state on
+end-during-fit result done calibrated, holding at home, level -0.00° -0.03° | stored: prep-level-1225194956 | state on
+one-stall-at-level-start result failed script: the host stalled a moment ago (probe) | stored: None | state on
+ session rec ended at script second 13.5
+session-rec-ended@13.5s result done calibrated, holding at home, level -0.01° -0.03° | stored: prep-level-1225195418 | state on
