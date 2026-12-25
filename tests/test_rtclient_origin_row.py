@@ -104,6 +104,8 @@ class _StubMachine(RtMachine):
         ("reply timeout", Unanswered),
         ("link lost: port closed", LinkError),
         ("refused: link offline", LinkError),
+        ("refused: superseded by emergency stop", LinkError),
+        ("refused: the link went down in the same round", LinkError),
     ],
 )
 def test_a_lost_origin_answer_is_unknown_not_the_boards_refusal(text, exc):
@@ -114,6 +116,31 @@ def test_a_lost_origin_answer_is_unknown_not_the_boards_refusal(text, exc):
         m.origin({0: 1}, origin=ASKED)
     assert m.log.events("reply") == []
     assert m.calib.turns == IDENTITY.turns
+
+
+def test_an_adopt_the_daemon_never_sent_raises_instead_of_saying_the_board_holds_another():
+    """#2103: `adopt` was answered by the daemon's queue drain while the link dropped in the same round: nothing was sent, so it is a lost
+    link (LinkError), not the board holding another config (False, which reconcile closed the journal over)."""
+    m = _StubMachine("refused: superseded by emergency stop")
+    with pytest.raises(LinkError):
+        m.adopt(IDENTITY)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "origin: not while on",
+        "motor power on refused: the supply went off 12 ms ago",
+        "enable: not while on",
+    ],
+)
+def test_a_board_answer_that_merely_contains_refused_is_still_the_boards(text):
+    """No board answer begins `refused:` (the firmware's TARGET log lines do, but they never answer an RPC): only the daemon's not-sent
+    form is a lost link."""
+    m = _StubMachine(text)
+    with pytest.raises(ValueError, match="refused|not while") as e:
+        m.origin({0: 1}, origin=ASKED)
+    assert not isinstance(e.value, LinkError)
 
 
 def test_the_boards_own_refusal_keeps_its_type_and_row():
