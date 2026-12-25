@@ -300,6 +300,8 @@ def main() -> None:
         sys.exit(0 if result["ok"] else 1)
     reallive.FATAL_EXIT = lifecycle.fatal_exit
     heap.enable()  # the heap is frozen at the first session's open (host/base/heap.py), never per session (#398)
+    # a thread out of its pause gets the interpreter within 0.1 ms, not Python's 5: the one that sends a balance its targets shares it with a dozen (#2061)
+    sys.setswitchinterval(1e-4)
     jsonlog.event(
         logging.getLogger(__name__),
         logging.INFO,
