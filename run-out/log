@@ -1,0 +1,15 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    p4
+    a stream's target goes after the zeros' answer was lost
+    FAILED tests/test_cal_sync.py::test_a_stream_under_way_pauses_when_an_answer_is_lost_until_the_daemon_took_the_zeros
+CAUGHT
+    p5
+    a start goes on zeros the daemon has not confirmed
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a move-queue full]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a move-timed out]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-queue full]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-timed out]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-queue full]
+    FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-timed out]
+missed: []

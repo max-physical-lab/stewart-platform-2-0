@@ -1,0 +1,272 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFFFFF....................                                               [100%]
+=================================== FAILURES ===================================
+___ test_no_motion_begins_before_the_daemon_took_the_zeros[a move-timed out] ___
+
+mode = <function <lambda> at 0x7f4fa04a1bc0>, begins = 'start_trajectory'
+error = RtError("IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s")
+
+    @pytest.mark.parametrize("error", [LATE, FULL], ids=["timed out", "queue full"])
+    @pytest.mark.parametrize(
+        ("mode", "begins"),
+        [
+            (lambda: Go(plan_stub()), "start_trajectory"),
+            (_recovery_home, "start_recovery"),
+            (_stream, "target"),
+        ],
+        ids=["a move", "a recovery home", "a stream"],
+    )
+    def test_no_motion_begins_before_the_daemon_took_the_zeros(mode, begins, error):
+        """A start is refused until then, and the same one goes a moment later (`PASSING`). One whose calibration changes while the daemon is made ready is
+        refused too; one that finds it on its way waits for the answer."""
+        runner, daemon, rows = _runner(Answer(error))
+>       with pytest.raises(Refused, match="not confirmed") as e:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE Refused
+
+tests/test_cal_sync.py:114: Failed
+__ test_no_motion_begins_before_the_daemon_took_the_zeros[a move-queue full] ___
+
+mode = <function <lambda> at 0x7f4fa04a1bc0>, begins = 'start_trajectory'
+error = RtRpcRefused('cmd queue full')
+
+    @pytest.mark.parametrize("error", [LATE, FULL], ids=["timed out", "queue full"])
+    @pytest.mark.parametrize(
+        ("mode", "begins"),
+        [
+            (lambda: Go(plan_stub()), "start_trajectory"),
+            (_recovery_home, "start_recovery"),
+            (_stream, "target"),
+        ],
+        ids=["a move", "a recovery home", "a stream"],
+    )
+    def test_no_motion_begins_before_the_daemon_took_the_zeros(mode, begins, error):
+        """A start is refused until then, and the same one goes a moment later (`PASSING`). One whose calibration changes while the daemon is made ready is
+        refused too; one that finds it on its way waits for the answer."""
+        runner, daemon, rows = _runner(Answer(error))
+>       with pytest.raises(Refused, match="not confirmed") as e:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE Refused
+
+tests/test_cal_sync.py:114: Failed
+_ test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-timed out] _
+
+mode = <function _recovery_home at 0x7f4fb6f58fe0>, begins = 'start_recovery'
+error = RtError("IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s")
+
+    @pytest.mark.parametrize("error", [LATE, FULL], ids=["timed out", "queue full"])
+    @pytest.mark.parametrize(
+        ("mode", "begins"),
+        [
+            (lambda: Go(plan_stub()), "start_trajectory"),
+            (_recovery_home, "start_recovery"),
+            (_stream, "target"),
+        ],
+        ids=["a move", "a recovery home", "a stream"],
+    )
+    def test_no_motion_begins_before_the_daemon_took_the_zeros(mode, begins, error):
+        """A start is refused until then, and the same one goes a moment later (`PASSING`). One whose calibration changes while the daemon is made ready is
+        refused too; one that finds it on its way waits for the answer."""
+        runner, daemon, rows = _runner(Answer(error))
+>       with pytest.raises(Refused, match="not confirmed") as e:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE Refused
+
+tests/test_cal_sync.py:114: Failed
+_ test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-queue full] _
+
+mode = <function _recovery_home at 0x7f4fb6f58fe0>, begins = 'start_recovery'
+error = RtRpcRefused('cmd queue full')
+
+    @pytest.mark.parametrize("error", [LATE, FULL], ids=["timed out", "queue full"])
+    @pytest.mark.parametrize(
+        ("mode", "begins"),
+        [
+            (lambda: Go(plan_stub()), "start_trajectory"),
+            (_recovery_home, "start_recovery"),
+            (_stream, "target"),
+        ],
+        ids=["a move", "a recovery home", "a stream"],
+    )
+    def test_no_motion_begins_before_the_daemon_took_the_zeros(mode, begins, error):
+        """A start is refused until then, and the same one goes a moment later (`PASSING`). One whose calibration changes while the daemon is made ready is
+        refused too; one that finds it on its way waits for the answer."""
+        runner, daemon, rows = _runner(Answer(error))
+>       with pytest.raises(Refused, match="not confirmed") as e:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE Refused
+
+tests/test_cal_sync.py:114: Failed
+__ test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-timed out] __
+
+mode = <function _stream at 0x7f4fa3da1da0>, begins = 'target'
+error = RtError("IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s")
+
+    @pytest.mark.parametrize("error", [LATE, FULL], ids=["timed out", "queue full"])
+    @pytest.mark.parametrize(
+        ("mode", "begins"),
+        [
+            (lambda: Go(plan_stub()), "start_trajectory"),
+            (_recovery_home, "start_recovery"),
+            (_stream, "target"),
+        ],
+        ids=["a move", "a recovery home", "a stream"],
+    )
+    def test_no_motion_begins_before_the_daemon_took_the_zeros(mode, begins, error):
+        """A start is refused until then, and the same one goes a moment later (`PASSING`). One whose calibration changes while the daemon is made ready is
+        refused too; one that finds it on its way waits for the answer."""
+        runner, daemon, rows = _runner(Answer(error))
+>       with pytest.raises(Refused, match="not confirmed") as e:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE Refused
+
+tests/test_cal_sync.py:114: Failed
+_ test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-queue full] __
+
+mode = <function _stream at 0x7f4fa3da1da0>, begins = 'target'
+error = RtRpcRefused('cmd queue full')
+
+    @pytest.mark.parametrize("error", [LATE, FULL], ids=["timed out", "queue full"])
+    @pytest.mark.parametrize(
+        ("mode", "begins"),
+        [
+            (lambda: Go(plan_stub()), "start_trajectory"),
+            (_recovery_home, "start_recovery"),
+            (_stream, "target"),
+        ],
+        ids=["a move", "a recovery home", "a stream"],
+    )
+    def test_no_motion_begins_before_the_daemon_took_the_zeros(mode, begins, error):
+        """A start is refused until then, and the same one goes a moment later (`PASSING`). One whose calibration changes while the daemon is made ready is
+        refused too; one that finds it on its way waits for the answer."""
+        runner, daemon, rows = _runner(Answer(error))
+>       with pytest.raises(Refused, match="not confirmed") as e:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE Refused
+
+tests/test_cal_sync.py:114: Failed
+=============================== warnings summary ===============================
+tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 253, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 239, in step
+      self._tell_zeros(client)
+      ~~~~~~~~~~~~~~~~^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 296, in _tell_zeros
+      if self._zeros.taken(r.log):
+         ~~~~~~~~~~~~~~~~~^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 153, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+  host.rtclient.conn.RtError: IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a move-timed out]
+FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a move-queue full]
+FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-timed out]
+FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-queue full]
+FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-timed out]
+FAILED tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-queue full]
+6 failed, 20 passed, 1 warning in 16.61s
