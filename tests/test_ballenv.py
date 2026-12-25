@@ -68,7 +68,13 @@ def test_residual_is_clipped_and_the_cone_still_binds():
     for info in bounded:
         assert np.hypot(*info["asked_tilt_deg"]) <= info["cone_deg"] + 1e-6
         terms = info["reward_terms"]
-        assert terms["off_mm"] >= 0 and terms["shake_deg_s"] >= 0 and terms["rail"] == 0 and terms["rail_s"] == 0.0
+        assert terms["off_mm"] >= 0 and terms["shake_deg_s"] >= 0 and terms["rail"] in (0, 1)
+        # this held action drives the ball to the rail: the charge is the episode's seconds still to go, else nothing
+        assert (
+            terms["rail_s"] == pytest.approx(max(0.0, 2.0 - info["elapsed_s"]))
+            if terms["rail"]
+            else terms["rail_s"] == 0.0
+        )
 
 
 def test_observation_holds_no_truth():
