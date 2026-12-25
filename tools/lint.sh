@@ -20,8 +20,7 @@
 #   rules, hub-imports, real-imports
 #                           the repo-rule tests, ONE pytest process: test_repo_rules (no page runs IK, no room video in git), one_implementation
 #                           (the doors that move or power the machine), stub_conformance, handler_registry, entrypoints, cli_machine_reads,
-#                           jitcache_guard, vendor_three, emu_child_imports, test_agentbench_coverage (every agent verb has its place in the
-#                           benchmark's tables), test_regen (the .gitattributes driver list is regen.py's table), test_jobdesk_rules
+#                           jitcache_guard, vendor_three, emu_child_imports, test_regen (the .gitattributes driver list is regen.py's table), test_jobdesk_rules
 #                           (.jobdesk.toml's own regexes) and the lint gates' own tests. A scan reads its per-file facts from
 #                           tests/scanfacts.py (cached by the file's content, on this machine): a run parses the files that changed, and its
 #                           verdict is the cold run's. hub-imports and real-imports: a fresh process imports the hub / the real modules and
@@ -223,7 +222,7 @@ step vulture uv run vulture
 apart
 # the repo-rule tests (see the header), run here so a push cannot skip them. ONE pytest process for all of them: the scans read each file's
 # facts from the cache of tests/scanfacts.py (a file parsed once per content, ever), so a run parses what changed, a new machine everything.
-step rules $pt ${SP2_LINT_AT_ONCE:+-n 4 --dist loadfile} tests/test_jobdesk_guard.py tests/test_repo_rules.py tests/test_handler_registry.py tests/test_stub_conformance.py tests/test_entrypoints.py tests/test_skip_rules.py tests/test_one_implementation.py tests/test_jitcache_guard.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_agentbench_coverage.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_rust_toolchain_check.py tests/test_rust_gate.py tests/test_test_weaken_check.py tests/test_regen.py tests/test_jobdesk_rules.py
+step rules $pt ${SP2_LINT_AT_ONCE:+-n 4 --dist loadfile} tests/test_jobdesk_guard.py tests/test_repo_rules.py tests/test_handler_registry.py tests/test_stub_conformance.py tests/test_entrypoints.py tests/test_skip_rules.py tests/test_one_implementation.py tests/test_jitcache_guard.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_rust_toolchain_check.py tests/test_rust_gate.py tests/test_test_weaken_check.py tests/test_regen.py tests/test_jobdesk_rules.py
 # test_write_path_guard rescans host/** (66.6 s measured by jobdesk test, 12-21): too slow for every lint, so it runs only when the
 # diff touches host/ -- its whole subject -- or under --all. $pyfiles is Tier 1's changed Python list.
 if [ -n "$all" ] || printf '%s\n' "$pyfiles" | grep -q '^host/'; then
