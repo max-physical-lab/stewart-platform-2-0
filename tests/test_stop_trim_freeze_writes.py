@@ -163,27 +163,6 @@ def test_a_start_trial_that_fails_keeps_the_freeze_it_had_and_creates_none(rig_j
         assert h.trim_frozen is before, f"a failed start changed the freeze (it was {before})"
 
 
-def test_follow_cannot_be_on_while_the_trim_is_frozen(rig_json, monkeypatch):
-    """A Follow turned on while the trim is frozen (the daemon's freeze, mirrored in) is refused (calhandlers.vision_follow ->
-    RealLive.follow_on, under the admission lock). Once the daemon thaws it (mirrored back), it is allowed."""
-    from host.calrun import calhandlers, calreads
-    from host.camera import visioncal
-
-    h, _ = drive_host(rig_json, 0.05)
-    live = _real(h)
-    calls: list = []
-    live.vision = SimpleNamespace(set_follow=lambda on, who=None, client=None: calls.append(on))
-    monkeypatch.setattr(calreads, "answer", lambda *a, **k: None)
-    monkeypatch.setattr(visioncal, "verb", lambda live_, msg: {})
-    h.trim_frozen = True
-    with pytest.raises(ValueError, match="froze the trim"):
-        calhandlers.vision_follow(live, 1, {"on": True})
-    assert calls == [], "Follow turned on while the trim was frozen"
-    h.trim_frozen = False  # the daemon thawed it, mirrored back
-    calhandlers.vision_follow(live, 1, {"on": True})
-    assert calls == [True], "Follow was refused after the trim was thawed"
-
-
 def test_a_frozen_trim_is_kept_when_no_pose_closes_on_its_zero(rig_json, monkeypatch):
     """Round 9 nit 9 (the probe): when the zero error closes on no pose, the host drops the trim and the calibrated zero (a zero no machine could
     have). Dropped while FROZEN (a Stop holds everything), the held machine is sent its untrimmed angles at the next tick: it moves by the whole

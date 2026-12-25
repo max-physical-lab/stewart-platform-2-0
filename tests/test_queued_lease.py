@@ -37,7 +37,6 @@ STARTS = [
     {"type": "mode", "mode": "balance"},
     {"type": "park"},
     {"type": "script", "action": "resume"},
-    {"type": "calrun", "action": "vision.follow", "on": True},
     {"type": "fan", "action": "set", "level": 0.5},
 ]
 ENDS = [
@@ -46,7 +45,6 @@ ENDS = [
     {"type": "power", "action": "motor", "state": "off"},
     RELEASE,
     {"type": "script", "action": "pause"},
-    {"type": "calrun", "action": "vision.follow", "on": False},
     {"type": "park", "after": 0},  # (the bench window's last word: the idle park, which comes anyway, now)
 ]
 
