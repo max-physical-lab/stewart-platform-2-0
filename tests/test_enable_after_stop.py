@@ -31,6 +31,9 @@ class _PlatformMachine:
     def power(self, action, leg=None):
         self.sent.append((action, leg))
 
+    def status(self):
+        return SimpleNamespace(back=None)
+
 
 class _AnnouncingLock:
     """The runner's lock as the test sees it: entering it (an energizing verb's `with runner.lock:`, before any read) sets `reached` first,

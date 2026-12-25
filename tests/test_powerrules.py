@@ -388,13 +388,13 @@ def test_can_all_keeps_release_and_stop_and_names_link_and_supply_through_a_wait
 
 def _hub_refusal(waiting, action, view, leg=None, back=None) -> str | None:
     """The code Session.power_rules refuses `action` with on `view` (host/served/realsession.py: the effective wait's refusal, then the
-    rules), or None: the hub sends it."""
+    rules, both told which drives answer), or None: the hub sends it."""
     from host.base.refused import Refused
     from host.served.realreprobe import refuse_while_waiting
 
     try:
         refuse_while_waiting(R.effective_waiting(view, waiting), action, leg=leg, back=back, reads_all=view.reads_all)
-        R.check(action, view, Ctx("real", leg=leg))
+        R.check(action, view, Ctx("real", leg=leg, back=back))
     except Refused as e:
         return e.code
     return None
@@ -433,13 +433,14 @@ def _partial_returns(state: str):
 def test_next_names_exactly_the_reboots_the_hub_takes_as_drives_come_back(state):
     """#1855: with some of the angle-less legs answering, `next` named every angle-less leg's reboot while can_all and the hub took only the
     answering ones (602 of the 728 inputs per state at 3071d8a7c). The frame's `next` (realturn.next_commands over it), the can-list, and the
-    hub's own refusal name the same legs; with no wait, every angle-less leg; Stop is taken in every case."""
+    hub's own refusal name the same legs, and with no wait the same ones again (#2026: a reboot of a drive that does not answer changes nothing);
+    a G474 that does not report its drives leaves every angle-less leg to be tried; Stop is taken in every case."""
     from host.served.realreprobe import Waiting
     from host.served.realturn import next_commands
 
     real = Ctx("real")
     cases = 0
-    disagree: dict[str, list] = {"can": [], "next": [], "frame": [], "no wait": []}
+    disagree: dict[str, list] = {"can": [], "next": [], "frame": [], "no wait": [], "no heartbeat": []}
     for view, legs, back in _partial_returns(state):
         cases += 1
         waiting = Waiting(list(legs), "no encoder read", None, True)
@@ -453,10 +454,18 @@ def test_next_names_exactly_the_reboots_the_hub_takes_as_drives_come_back(state)
             disagree["next"].append(case)
         if _reboots(next_commands(steps, {"next": []}, back)) != taken:
             disagree["frame"].append(case)
+        free = [i for i in legs if _hub_refusal(None, "reboot", view, leg=i, back=back) is None]
+        if not (
+            R.can_all(view, real, None, back)["reboot"]["legs"]
+            == _reboots(next_commands(R.next_steps(view, real, None, back), None, back))
+            == free
+            == list(back)
+        ):
+            disagree["no wait"].append(case)
         if not back and not (
             R.can_all(view, real)["reboot"]["legs"] == _reboots(R.next_steps(view, real)) == list(legs)
         ):
-            disagree["no wait"].append(case)
+            disagree["no heartbeat"].append(case)
         assert can["stop"]["ok"] and R.verdict("stop", view, real).ok, case
     assert cases == 3**6 - 1
     assert {k: len(x) for k, x in disagree.items()} == dict.fromkeys(disagree, 0), {
@@ -496,6 +505,26 @@ def test_a_reboot_refused_twice_over_the_same_input_is_not_named_again():
     can = R.can_all(lost, real, waiting, ())
     assert R.next_steps(lost, real, waiting, ()) == []
     assert "the host looks again by itself" in str(can["reboot"]["message"]) and can["stop"]["ok"]
+
+
+def test_a_silent_drives_reboot_is_refused_with_no_wait_too_and_each_other_refusal_keeps_its_own_words():
+    """#2026: with no turn wait the reboot of a drive that does not answer was offered, taken and answered ok, and changed nothing. A link that is
+    down, a supply switched off, a state no reboot is taken in, and a leg whose angle is known (the G474's own refusal) are said as such."""
+    real, off = Ctx("real"), ("off",) * 6
+    lost = v(state="off", drives=off, qok=QOK_ALL & ~0b101, unread=(0, 2), motor="on")
+    no = R.verdict("reboot", lost, Ctx("real", leg=0, back=(2,)))
+    assert (no.ok, no.code) == (False, "no_motor_power") and "leg 0's drive does not answer" in no.message
+    assert R.verdict("reboot", lost, Ctx("real", leg=2, back=(2,))).ok
+    assert R.next_steps(lost, real, None, (2,)) == ["power reboot 2"] and R.next_steps(lost, real, None, ()) == []
+    can = R.can_all(lost, real, None, ())["reboot"]
+    assert (can["ok"], can["code"], can["legs"]) == (False, "no_motor_power", [])
+    for view, leg, code in (
+        (v(state="off", drives=off, qok=QOK_ALL & ~1, unread=(0,), link="silent 250 ms"), 0, "link_down"),
+        (v(state="off", drives=off, qok=0, unread=tuple(range(6)), motor="off"), 0, "supply_off"),
+        (v(state="stopped", qok=QOK_ALL & ~1, unread=(0,)), 0, "state_not_allowed"),
+        (lost, 1, None),
+    ):
+        assert _hub_refusal(None, "reboot", view, leg=leg, back=()) == code
 
 
 def test_an_answering_leg_whose_drive_is_on_offers_no_reboot():

@@ -152,7 +152,7 @@ _ROWS: tuple[Verb, ...] = (
         drives=True,
         args=args("leg:leg@"),
         cli="power reboot LEG",
-        summary="boot one leg's drive again (LEG 0-5: legs are numbered 0-5 everywhere; its crank angle unknown, its drive off)",
+        summary="boot one leg's drive again (LEG 0-5: legs are numbered 0-5 everywhere; its crank angle unknown, its drive off and answering)",
     ),
     Verb(  # the 24 V to the drives through the G474's PE4 (host/machine/motorsupply.py): off always; on only idle with every drive off and past the off-dwell
         "power",
