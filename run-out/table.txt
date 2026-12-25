@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+d_nocomp         G2 drag 0.5: 37/54 rail 0 points missed 19/432 {'ok': 413, 'late': 9, 'rocked': 8, 'stuck': 2} failed by relief {0.4: 4, 0.9: 5, 1.6: 8} rest p50 1.4 p90 3.9
+d_halfcomp       G2 drag 0.5: 43/54 rail 0 points missed 14/432 {'ok': 418, 'rocked': 13, 'late': 1} failed by relief {0.4: 2, 0.9: 1, 1.6: 8} rest p50 1.3 p90 3.8
+d_55             G2 drag 0.5: 32/54 rail 0 points missed 29/432 {'ok': 403, 'rocked': 19, 'stuck': 4, 'late': 6} failed by relief {0.4: 4, 0.9: 3, 1.6: 15} rest p50 1.4 p90 4.5
+d_nopull         G2 drag 0.5: 28/54 rail 0 points missed 44/432 {'ok': 388, 'rocked': 20, 'late': 13, 'stuck': 11} failed by relief {0.4: 3, 0.9: 8, 1.6: 15} rest p50 4.5 p90 8.0
