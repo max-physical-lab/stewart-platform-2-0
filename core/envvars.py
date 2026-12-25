@@ -90,7 +90,6 @@ REGISTRY: dict[str, str] = {
     "SP2_PLACE": "where tools/run.sh runs a job: auto, local, felix or oscar",
     "SP2_PLAT_AVAIL_FILE": "test override: a file read at each call for the available memory",
     "SP2_PLAT_AVAIL_GB": "test override: the available memory in GB",
-    "SP2_PLAT_FOOT_FILE": "test override: '<pid> <kb>' lines standing in for the footprint",
     "SP2_PLAT_MACHINE": "test override: which machine this is, oscar, felix or unknown",
     "SP2_PLAT_OS": "forces the platform branch of tools/plat.sh: darwin or linux",
     "SP2_PLAT_RSS_FILE": "test override: '<pid> <kb>' lines standing in for the RSS of a pid",

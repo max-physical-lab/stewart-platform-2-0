@@ -2,6 +2,7 @@
 
 import asyncio
 import subprocess
+import threading
 import time
 from types import SimpleNamespace
 
@@ -10,7 +11,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from host.tools import deployinfo, footprint
+from host.tools import deployinfo
 from source import provenance
 from host.session import holding, machsel
 from host.server import make_app
@@ -162,49 +163,23 @@ def test_api_deploy_emu_reports_power_off():
     run(go())
 
 
-def test_a_sibling_reads_this_hubs_tree_from_api_deploy_as_the_watch_does(monkeypatch, tmp_path):
-    """The watch's sum is only as good as the one number it reads from the sibling: footprint.peer_total on a real /api/deploy answer."""
+def test_a_hub_never_reads_the_table_of_processes(monkeypatch, tmp_path):
+    """#2055: psutil holds the interpreter lock while the kernel answers, and on a busy machine it answers for seconds: every thread of the hub, the one
+    that sends to the plate too, stood still that long. Every way psutil has to list processes goes through `pids`."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    reads, pids = [], psutil.pids
+    monkeypatch.setattr(psutil, "pids", lambda: reads.append(threading.current_thread().name) or pids())
+    psutil.Process().children()
+    assert reads.pop() == "MainThread" and reads == []  # (a read is seen)
 
     async def go():
         async with TestClient(TestServer(make_app())) as c:
-            origin = f"http://{c.server.host}:{c.server.port}"
-            mine = (await (await c.get("/api/deploy")).json())["footprint"]["total_mb"]
-            got = await asyncio.get_running_loop().run_in_executor(None, footprint.peer_total, origin)
-            assert got is not None and got == pytest.approx(mine, abs=50) and got > 0
+            for _ in range(5):
+                assert (await c.get("/api/deploy")).status == 200
+                await asyncio.sleep(0.1)
 
     asyncio.run(go())
-
-
-def test_api_deploy_serves_the_hubs_process_tree_and_runs_its_watch(monkeypatch, tmp_path):
-    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-
-    async def go():
-        async with TestClient(TestServer(make_app())) as c:
-            d = await (await c.get("/api/deploy")).json()
-            fp = d["footprint"]
-            assert (
-                fp["processes"][0]["role"] == "hub" and fp["total_mb"] > 0
-            )  # (a tree is served alone: the limits are the hubs' together, the watch's)
-            assert d["schema"] == "sp2.deploy/1" and "uptime_s" in d  # (the hwc facts are all still there)
-
-    asyncio.run(go())
-
-
-def test_a_request_never_scans_the_process_table_itself(monkeypatch, tmp_path):
-    """#807: the scan was nearly all of a request's time and grew with the machine's load. The watch's sample is served."""
-    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    scans = []
-    children = psutil.Process.children
-    monkeypatch.setattr(psutil.Process, "children", lambda self, *a, **k: scans.append(1) or children(self, *a, **k))
-
-    async def go():
-        async with TestClient(TestServer(make_app())) as c:
-            for _ in range(20):
-                assert (await (await c.get("/api/deploy")).json())["footprint"]["total_mb"] > 0
-            assert len(scans) <= 2  # (the watch's own; a request's own scan made it 20 or more)
-
-    asyncio.run(go())
+    assert reads == []
 
 
 READ_S = 0.2  # s: how long the stubbed read takes (git describe and the assets' judge take 1 s on felix)
