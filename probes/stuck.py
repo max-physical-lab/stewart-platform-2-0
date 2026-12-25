@@ -5,6 +5,23 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
 K, B = "control/kfkernel.py", "control/balancer.py"
+# the author's test of the level that a balance leaves behind, all the way round and with its number: mm/s2 that still pull the ball (the tennis ball's drag is 113)
+LEFT = """import math
+import numpy as np
+from tests.test_ballplay import BALL, REST_MM, Bench, ball_accel
+
+
+def test_left(rig_json):
+    for deg in (1.0, 1.5, 2.1):
+        out, bad = [], 0
+        for way in range(0, 360, 20):
+            lean, w = 6327.0 * math.sin(math.radians(deg)), math.radians(way)
+            b = Bench(rig_json, xy=(60.0, 0.0), lean=(lean * math.cos(w), lean * math.sin(w)), drag=113.0)
+            b.run(2.0); b.end(); b.run(4.0)
+            left = float(np.hypot(*(ball_accel(b.host.setpoint, BALL.k) + b.lean)))
+            out.append(left); bad += not (left < 113.0 and b.track[-1][3] == 0.0 and np.hypot(*b.p) <= REST_MM)
+        print(f"LEFT base {deg}: not as asked {bad} of {len(out)}, left most {max(out):.0f}, all " + " ".join(f"{x:.0f}" for x in out))
+"""
 if sys.argv[1] == "trace":
     from poison import DEG, G, fly
     from fast import B as BALL
@@ -76,4 +93,8 @@ def _not_its_own(""")
             print(f"== {name} {what} ({time.time() - t0:.0f} s)\n" + "\n".join(l[:200] for l in (r.stdout.strip() or r.stderr[-1500:]).split("\n")), flush=True)
         r = subprocess.run([sys.executable, "probes/carry.py"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
         print(f"== {name} carry ({time.time() - t0:.0f} s)\n" + (r.stdout or r.stderr[-1500:]), flush=True)
+        (d / "tests/test_zz_left.py").write_text(LEFT)
+        for what, args in (("left", ["tests/test_zz_left.py", "-s"]), ("tests", ["tests/test_ballplay.py", "tests/test_ballfilter.py"])):
+            r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *args], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
+            print(f"== {name} {what} ({time.time() - t0:.0f} s)\n" + "\n".join(l[:260] for l in (r.stdout + r.stderr[-800:]).split("\n") if what == "left" or l.startswith(("FAILED", "ERROR", "E  ")) or " passed" in l or " failed" in l), flush=True)
         shutil.rmtree(d)
