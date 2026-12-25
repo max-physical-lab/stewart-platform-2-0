@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok   the scan counts no second stroke: rc=1
+     FAILED tests/test_followscan.py::test_scan_counts_the_enables_that_took_a_second_check_stroke_and_the_faults_they_end_in
+     1 failed, 2 passed in 1.11s
+     1 failed, 2 passed in 1.11s
+ok   the emulated board never checks after its boot: rc=1
+     FAILED tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True]
+     1 failed, 35 passed in 114.56s (0:01:54)
+     1 failed, 35 passed in 114.56s (0:01:54)
+2 cases, not as they must be: 0
