@@ -102,7 +102,9 @@ def _job_ended(live, s, m, moved: dict | None, stopped: bool, judged: str | None
         return
     try:
         verdict = _verdict(s, m, stopped) if moved is None else moved
-        pose = [round(float(x), 4) for x in s.host.measured()] if verdict["outcome"] in ("done", "short") else None
+        pose = None
+        if verdict["outcome"] in ("done", "short"):  # (`stale`: the pose is not known, and reading it may raise)
+            pose = [round(float(x), 4) for x in (s.host.measured() if m.parked is None else m.parked)]
         live.jobs.ended(m, verdict, stopped=stopped, pose=pose, judged=judged)
     except Exception as e:  # noqa: BLE001 the journal's row is evidence, not the hold: its loss is logged, the hold goes on
         s.log.add("job_end_unrecorded", job=m.job, error=repr(e))

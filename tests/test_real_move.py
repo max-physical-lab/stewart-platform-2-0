@@ -5,7 +5,6 @@ legs daemon), a Go pressed while a stop-script's hold still settles, and park (h
 import asyncio
 import json
 import threading
-from typing import Any
 
 import aiohttp
 import numpy as np
@@ -13,6 +12,7 @@ import pytest
 
 from host.base.rigdata import PARK_POSE
 from host.served import realpark, realsession
+from host.served.realmove import Go
 from host.session.host import Hold
 from host.cal.calibrate import HOME
 
@@ -261,8 +261,9 @@ def test_a_stop_during_park_does_not_release():
     run(go(), 300)
 
 
-def test_a_stop_admitted_while_the_parks_release_reads_voids_the_release():
-    """#593: the release's reads (power_rules) come after the mode check; a Stop admitted in that window must stop the release before its write."""
+def test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_voids_the_release():
+    """#593: a Stop admitted during the release's reads (power_rules) must stop it before its write; so must a move that took the machine once
+    the pose was read, or its drives go off under it."""
     from types import SimpleNamespace
 
     from host.base.rigdata import PARK_POSE
@@ -282,7 +283,7 @@ def test_a_stop_admitted_while_the_parks_release_reads_voids_the_release():
                 raise ValueError("not run: a Stop came while it was certified")
 
     stops, wrote, held = Stops(), [], []
-    go: Any = SimpleNamespace(t0=0.0, plan=SimpleNamespace(T=1.0))
+    go = Go(SimpleNamespace(T=1.0), t0=0.0, park=True)
     host = SimpleNamespace(mode=go, measured=lambda: PARK_POSE, t=1.5)
     session = session_stub(
         host=host,
@@ -292,6 +293,12 @@ def test_a_stop_admitted_while_the_parks_release_reads_voids_the_release():
     live = live_stub(stops=stops, hold=lambda *a: held.append(a))
     realpark.settle(live, session, go)
     assert wrote == [] and held == [], "a Stop admitted during the reads did not void the release"
-    session.power_rules = lambda action: None  # the control: no Stop, the release goes and the park is held as parked
+    assert go.parked is None  # (its record does not say parked)
+    session.power_rules = lambda action: None
+    host.measured = lambda: setattr(host, "mode", "a move") or PARK_POSE  # another command's, as the pose is read
     realpark.settle(live, session, go)
-    assert wrote == ["release"] and held == [()]
+    assert (wrote, held, go.parked) == ([], [], None), "the drives were released under the move that took the machine"
+    host.mode = go  # the control: nothing came, the release goes and the park is held as parked
+    host.measured = lambda: PARK_POSE
+    realpark.settle(live, session, go)
+    assert wrote == ["release"] and held == [()] and go.parked is PARK_POSE
