@@ -170,4 +170,5 @@ def main():
             print(f"#   states of the first: { {s: sum(1 for r in part if r['first'] and r['first'][1] == s) for s in {r['first'][1] for r in part if r['first']}} }")
 
 
-main()
+if __name__ == "__main__":
+    main()

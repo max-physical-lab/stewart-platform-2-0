@@ -580,39 +580,54 @@ def zero_write(b, a) -> None:
 
 
 def diag_eats(b: Bench, a) -> None:
-    """The board's text log is read (`fw log`, the fault snapshot) while another command's answer is on its way."""
-    rows = []
-    for k in range(a.n):
-        command = ("origin", "fan", "reboot", "enable")[k % 4]
-        if b.to("off") is None:
-            continue
-        d, t0, got = b.rng.uniform(-0.004, 0.004), time.monotonic(), {}
+    """The board's text log is read (`fw log`) near another command. `later`: the log is read whole, the command is asked 0.3 s after it. `before`: the word
+    goes out 0 to 3 ms after the command. `zero`: the stand-in closes the word with a zero byte, which the daemon does not (the control)."""
+    for when in ("later", "before"):
+        for zero in (False, True):
+            rows = []
+            for k in range(a.n):
+                command = ("enable", "release", "origin", "fan", "reboot", "stop")[k % 6]
+                pre = {"release": "stopped", "stop": "stopped"}.get(command, "off")
+                if b.to(pre) is None:
+                    continue
+                _, fn, pred = COMMANDS[command]
+                b.si.word_zero, got = zero, {}
 
-        def read(d=d):
-            time.sleep(max(0.0, d))
-            t = time.monotonic()
-            try:
-                got["n"] = len(b.m.diag(0.5)["text"])
-            except Exception as e:  # noqa: BLE001 the words are the result
-                got["n"] = str(e)[:80]
-            got["ms"] = ms(time.monotonic() - t)
+                def read():
+                    try:
+                        got["n"] = len(b.m.diag(0.5)["text"])
+                    except Exception as e:  # noqa: BLE001 the words are the result
+                        got["n"] = str(e)[:80]
 
-        th = threading.Thread(target=read)
-        th.start()
-        time.sleep(max(0.0, -d))
-        _, fn, pred = COMMANDS[command]
-        b.look()
-        said, words = ask(b, fn)
-        th.join()
-        time.sleep(0.3)
-        seen = b.looked()
-        sent = next((m for t, m, ok in list(b.si.down) if t >= t0 and pred(m)), None)
-        done = sent is not None and any(m.seq == sent.seq and (m.ok if isinstance(m, wire.Reply) else True) for t, m in list(b.si.up) if t >= t0 and isinstance(m, ANSWERS))
-        time.sleep(0.4)
-        r = {"case": "diag_eats", "command": command, "said": said, "words": words[:100], "done": done, "diag": got, "verdict": verdict(said, done), "link": b.m.lost, "cfg_same": b.m.calib.config().crc == b.si.cfg, **seen}
-        rows.append(r)
-        print(json.dumps(r), flush=True)
-    print(f"# diag_eats: {dict(Counter((r['command'], r['verdict']) for r in rows))}")
+                t0 = time.monotonic()
+                if when == "later":
+                    read()
+                    time.sleep(0.3)
+                    said, words = ask(b, fn)
+                else:
+                    th = threading.Thread(target=read)
+                    d = b.rng.uniform(0.0, 0.003)
+                    b.si.after_down = lambda msg, t, pred=pred, th=th, d=d: (setattr(b.si, "after_down", None), b.si.later(d, th.start)) if pred(msg) else None
+                    said, words = ask(b, fn)
+                    b.si.after_down = None
+                    b.until(lambda: th.ident is not None, 1.0)
+                    if th.ident is not None:
+                        th.join()
+                time.sleep(0.6)
+                down = [(t, m) for t, m, ok in list(b.si.down) if t >= t0]
+                sent = next(((t, m) for t, m in down if pred(m)), None)
+                word = next((t for t, m in down if m == "LOG!"), None)
+                heard = [m for t, m in list(b.si.up) if t >= t0 and sent and isinstance(m, ANSWERS) and m.seq == sent[1].seq]
+                r = {"case": "diag_eats", "when": when, "zero_added": zero, "command": command, "word_to_command_ms": ms(sent[0] - word) if sent and word else None, "said": said, "words": words[:100],
+                     "board_answered": bool(heard), "text": got.get("n"), "link": b.m.lost, "board": b.si.state,
+                     "verdict": ("heard and told" if said in ("ok", "refused") else "HEARD, ANSWER EATEN") if heard else "NEVER REACHED THE BOARD"}
+                if not heard or said not in ("ok", "refused"):
+                    b.until(lambda: b.m.lost is None, 6.0)
+                    r["asked_again"] = ask(b, fn)[0] if b.si.state == pre else f"in {b.si.state} by now"
+                rows.append(r)
+                print(json.dumps(r), flush=True)
+            b.si.word_zero = False
+            print(f"# diag_eats {when}, zero {'added' if zero else 'not added'}: n={len(rows)} {dict(Counter((r['command'], r['verdict']) for r in rows))}")
 
 
 def low_seqs(b: Bench, a) -> None:

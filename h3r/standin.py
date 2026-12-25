@@ -52,6 +52,7 @@ class StandIn:
         self.up_rule = None  # (message, raw, s) -> [(delay s, raw), ...]; None: pass
         self.down_rule = None
         self.after_down = None  # (message, s): called once the frame is on its way to the board
+        self.word_zero = False  # (the text log word is closed with a zero byte: a control)
         self.old_first: list[bytes] | None = None  # at the next open: these in place of the kept ones
         self.keeps = True  # False: nothing is kept over a closed port
         self.frozen = False  # the board's bytes stop on their way (every one kept, in order)
@@ -175,7 +176,7 @@ class StandIn:
             if (i := host.find(b"LOG!\n")) >= 0:  # (the console word is no frame)
                 head = bytearray(host[:i])
                 self._from_host(head, t)
-                self._push(t, 0, b"LOG!\n", None)
+                self._push(t, 0, b"LOG!\n\0" if self.word_zero else b"LOG!\n", None)
                 self.down.append((t, "LOG!", True))
                 del host[: i + 5]
             self._from_board(board, t)
