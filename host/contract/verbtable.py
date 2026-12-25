@@ -121,7 +121,10 @@ _ROWS: tuple[Verb, ...] = (
         summary="what became of a move or a park, from any client, across a hub restart (the job journal, <state>/jobs.jsonl): JOB, the id its `planned` reply (or its refusal, or `moved`) gave, answers {job, status, outcome, stopped, by, t, target, evidence}; with no JOB (or --list N) the newest N (10) of them, newest first, and `journal`: how far back it goes. `status`: running (sent by this hub run, not ended yet), ended (`outcome` done/short/stale/dropped, `stopped`: a Stop ended it), not_sent (refused before it was sent: `reason`), unknown (sent by an earlier hub run that ended before the move did: it may have moved, and what it did is not known; nothing fills it in later). `by`: the page, its role and its claimed name; `evidence`: the journal's rows. A read: any state, no lease, nothing sent; an id the journal does not hold is refused `not_found` with how far back it goes",
     ),
     # ---- power ----
-    _power("enable", summary="the drives on, holding where they stand (also resumes a `stopped` machine)"),
+    _power(
+        "enable",
+        summary="the drives on, holding where they stand. Drives that were off first move the plate about 3 mm out and back (under 2 s): each leg shows that its motor follows; one that does not is enabled again by itself, a few times at most, then the Enable ends in a fault that names it. A crank loose behind its motor is not seen by this. Also resumes a `stopped` machine, where it stands",
+    ),
     _power(
         "release",
         urgent=True,

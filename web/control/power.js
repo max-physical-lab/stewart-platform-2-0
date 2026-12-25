@@ -24,6 +24,7 @@ export { ARM_MS };
 const NOT_NOW = 'Not possible now';
 const NO_FRAME = 'Waiting for the machine';
 const CONFIRM = 'Sure?';
+const CHECKING = 'Checking the legs: the plate moves about 3 mm'; // while the drives come on (firmware/g474/core/fw_prove.c)
 const NO_ANSWER = 'No answer';
 const DRIVE = Object.freeze({ on: 'on', off: 'off', tripped: 'safety stop', clearing: 'clearing' });
 // why Enable waits, when another line of the window says it already: the state's word, or Clear standing in Enable's place
@@ -90,7 +91,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     }
   };
 
-  const enable = tag(button('Enable', () => act('enable'), { title: 'Hold here with the motors on' }), 'power.enable', 'power.enable');
+  const enable = tag(button('Enable', () => act('enable'), { title: 'Hold here with the motors on. From off, the plate first moves about 3 mm and back' }), 'power.enable', 'power.enable');
   const clear = tag(button('Clear', () => act('clear'), { title: 'Clear the safety stop' }), 'power.clear', 'power.clear');
   const release = tag(button('Release', () => {
     if (!inflight.asking('power.release'))
@@ -147,6 +148,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     if (held === WHY.down)
       return null;
     const code = no('enable');
+    if (!held && !fix && !why && p0?.state === ENABLING)
+      return CHECKING;
     if (held || fix || why || code === null || SAID.includes(code) || PASSING.includes(p0?.state))
       return held;
     const text = sayNo(code);

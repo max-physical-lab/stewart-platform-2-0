@@ -1,6 +1,7 @@
 """The emulator's `turn` fault (host/emu/drivelink.py) is a relabel of a drive's count, nothing that moves the leg (#680): reads and F5
 targets are in one count, as on the drive. A relabel put on an enabled drive is gone at its next 0x92; one put on a drive that is off stays
-past the 0x92s it gets while off (it stands for the G474 taking the wrong turn at boot) and is gone at the first one it gets enabled. Fakes only."""
+past the 0x92s it gets while off (it stands for the G474 taking the wrong turn at boot) and is gone at the first one it gets enabled. And its
+`one_phase` counts enables, not F3 1 frames (#341). Fakes only."""
 
 import math
 
@@ -16,6 +17,7 @@ class Shaft:
 
     def __init__(self, enabled: bool):
         self.enabled, self.at, self.told = enabled, 100 / Q, None
+        self.theta, self.phase_next = 0.0, None
 
     def read_pos(self) -> float:
         return self.at
@@ -25,6 +27,11 @@ class Shaft:
 
     def zero(self, t) -> None:
         self.at = 0.0
+
+    def f3(self, t, on) -> None:
+        self.enabled = on
+        if on:
+            self.phase_next = None  # (the drive's enable takes it)
 
 
 @pytest.mark.parametrize("enabled", [True, False])
@@ -58,3 +65,15 @@ def test_enable_after_a_relabel_on_an_off_drive_holds_the_shaft_where_it_is():
     link.f5(0.0, 0.0, 0, 0)
     assert shaft.told == pytest.approx(shaft.at, abs=1 / Q)
     assert link.read_pos() == pytest.approx(0.0, abs=1 / Q)
+
+
+def test_an_f3_1_asked_again_uses_up_no_further_one_phase_enable():
+    """The board asks an F3 1 again when its answer is late: the drive is on already, and its next enable is the one after an F3 0."""
+    link = DriveLink(0, [], Shaft(enabled=False))
+    link.one_phase = 2
+    link.f3(0.0, True)
+    link.f3(0.1, True)
+    assert link.one_phase == 1
+    link.f3(0.2, False)
+    link.f3(0.3, True)
+    assert link.one_phase == 0

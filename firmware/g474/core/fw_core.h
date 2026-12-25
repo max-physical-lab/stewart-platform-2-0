@@ -59,6 +59,7 @@ typedef struct {
     double tim_period, tim_phase; /* the F5 timer on the G474's clock */
     double isr_margin; /* dispatch ISR latency allowance (the plant's step, 0.1 ms) */
     double sign[FW_N]; /* +1 / -1 per leg: mirrored legs (controller-g474 §0; sim: all +1) */
+    bool prove;        /* an Enable makes the check stroke (fw_prove.c) before it is on: off only in the C tests whose scripted drives stand still */
     bool drives_switched; /* the drives are fed through the motor supply's switch (the DRG ST-10, board.h BOARD_DRIVES_SWITCHED): the core starts with it off (fw_app_init, #512) */
     uint32_t fw_id;    /* the source hash baked in (lessons E) */
 } fw_cfg_t;
@@ -117,6 +118,7 @@ typedef struct {
     bool st_ok; /* the last position reply came while ON */
     int64_t st_n, st_asks; /* position-read gaps over FW_STALL_READ while ON: how many; the requests asked inside the worst */
     double st_gap, st_wait, st_rt; /* the worst gap, split: the previous reply to the ask of this one (the scheduler's), the ask to its reply (bus, drive) */
+    double pv_home, pv_off, pv_way;    /* the check stroke (crank rad): where the Enable found it and it ends, how far from there it starts, its whole way */
     fw_tick tick;
 } fw_leg;
 
@@ -147,7 +149,11 @@ typedef struct fw {
     bool has_fault, trip_only, relapse, braked;
     bool stop_settles;                 /* a host Stop taken in a non-trip fault: the fault settles to stopped once every F7 is on the wire (fw_power.c) */
     int en_tries;                      /* F3 1 asked again so far this Enable (fw_steps.c enabled_step) */
-    unsigned en_mask;                  /* the legs this Enable enables: all from off, the follow-faulted legs when Enable re-enables them out of a fault (fw_power.c) */
+    unsigned en_mask;                  /* the legs this Enable enables: all from off, the follow-faulted legs when Enable re-enables them out of a fault (fw_power.c); 0: they are enabled and make the check stroke (fw_prove.c) */
+    unsigned unproven;                 /* legs enabled since their last whole check stroke: no Enable is over before they made one */
+    unsigned pv_late;                  /* legs whose read was older than FW_READ_FRESH during this check stroke */
+    int pv_tries;                      /* legs the check stroke of this Enable enabled again so far */
+    double pv_s, pv_at, pv_by;         /* the check stroke: s of it done, the tick it was last at, its time limit */
     unsigned unzeroed;                 /* legs whose F3 1 went out and whose 0x92 has not: their F3 1 shifted the drive's coordinates by the lag it cleared, so no absolute F5 may reach them (target NaN, fw_set_target_all skips them), and no Enable resumes over them (fw_power.c); only the zero (fw_zero_here) or the supply's loss ends it: an F3 0 does not (a drive that refuses it is still shifted) */
     unsigned follow_mask;              /* the legs whose follow fault the standing fault is (fw_fault.c fail), else 0: Enable re-enables them instead of resuming over their stuck lag */
     fw_state clear_to;
@@ -178,7 +184,7 @@ typedef struct fw {
     int every, slot0[FW_N], read_gaps, pattern, f5n;
     fw_play play;
     fw_leg leg[FW_N];
-    fw_diagrec dg;                     /* one for the machine: a diagnosis starts only out of ON, so no two legs are in one at once */
+    fw_diagrec dg;                     /* one for the machine: a diagnosis starts only out of ON or an Enable's check stroke, for one leg, so no two legs are in one at once */
     fw_bus bus[FW_NB];
     fw_due due[FW_DUE_MAX];
     int ndue;
@@ -294,6 +300,11 @@ void fw_got_trip(fw_t *f, int leg, bool tripped);
 void fw_got_en(fw_t *f, int leg, bool enabled);
 void fw_zero_here(fw_t *f, int leg);
 unsigned fw_moving_legs(const fw_t *f, unsigned mask); /* legs in mask whose last speed is above FW_REST (fw_power.c) */
+void fw_reenable_legs(fw_t *f, double now, unsigned mask); /* F3 0, F3 1, the zero and the check stroke for the legs in mask, the others holding (fw_power.c) */
+bool fw_proving(const fw_t *f);                        /* the check stroke of an Enable is under way (fw_prove.c) */
+void fw_prove_start(fw_t *f);
+void fw_prove_tick(fw_t *f, double t);
+void fw_prove_got(fw_t *f, int leg, double r);
 void fw_enable_drives(fw_t *f, double now, unsigned mask); /* F3 1 to the legs in mask, then the enable check (fw_power.c, fw_steps.c enabled_step) */
 void fw_at(fw_t *f, double t, int kind, unsigned mask, double until);
 void fw_due_run(fw_t *f, const fw_due *d);

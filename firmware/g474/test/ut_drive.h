@@ -17,6 +17,10 @@ typedef struct {
     double lag;              /* s: > 0, the shaft follows its F5 target with this first-order lag (a loaded drive behind a swing, #382); 0: at the ceiling */
     bool frozen;             /* an F5 does not move it (the silent hang of bench 2026-11-25: on, untripped, deaf to F5); else its position becomes the F5's at once */
     bool hold31;             /* 0x31 (position) requests are not answered: everything else is */
+    bool zeroes;             /* a 0x92 makes where it stands its 0, as the real one's does; else its 0x31 goes on counting (scripts whose frames are pinned) */
+    int hang_on;             /* this many of its next F3 1 leave it deaf to F5 until its next F3 0 (#341: it reports on, untripped, and stands still) */
+    bool hung;
+    double trail;            /* counts: > 0, the shaft stands until its target is farther than this, then follows this far behind (friction) */
     int skip_f3_on;          /* this many F3 1 are lost before it takes one (a frame lost on a loaded bus) */
     bool stuck_on;           /* an F3 0 is not taken: it stays enabled (a drive that refuses to be disabled) */
     int64_t pos, abs;        /* 0x31, 0x35 counts */
@@ -55,8 +59,9 @@ static inline void ud_track(udrive *d, double now) {
     if (!d->t_seen) { d->t_seen = true; d->t_mv = now; return; }
     double dt = now - d->t_mv;
     d->t_mv = now;
-    if (dt <= 0 || d->frozen) return;
+    if (dt <= 0 || d->frozen || d->hung) return;
     double step = dt * FW_SLEW * 16.0 * (FW_ABS_AXIS / FW_TWO_PI), e = (double)(d->tgt - d->pos);
+    if (d->trail > 0) e = e > d->trail ? e - d->trail : e < -d->trail ? e + d->trail : 0.0;
     if (d->lag > 0) e *= 1.0 - exp(-dt / d->lag);
     d->pos += (int64_t)llround(e > step ? step : e < -step ? -step : e);
 }
@@ -119,7 +124,12 @@ static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
     case 0xF3:
         if (fr->d[1] && d->skip_f3_on > 0) d->skip_f3_on--;
         else if (!fr->d[1] && d->stuck_on) break;
-        else d->enabled = fr->d[1] != 0;
+        else {
+            ud_track(d, w->now);
+            d->hung = fr->d[1] && !d->enabled && d->hang_on > 0;
+            if (d->hung) d->hang_on--;
+            d->enabled = fr->d[1] != 0;
+        }
         break;
     case 0xF5: /* the F5 target: the shaft follows it at the physical ceiling (ud_track), not at once */
         if (!d->frozen) {
@@ -131,7 +141,10 @@ static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
         ud_track(d, w->now);
         d->tgt = d->pos;
         break;
-    case 0x92: case 0x3D: break;
+    case 0x92:
+        if (d->zeroes) d->pos = d->tgt = 0;
+        break;
+    case 0x3D: break;
     default: break;
     }
 }
