@@ -192,7 +192,6 @@ static bool power_clear(fw_t *f, double now, fw_state s, unsigned tripped) {
             fw_send_ctl(f, i, 0x3D, false);
             f->leg[i].drive = DV_CLEARING;
             f->leg[i].epoch++; /* a read asked before the 0x3D still says tripped */
-            f->leg[i].quiet = now + FW_CLEAR_QUIET;
         }
     f->state = FW_CLEARING;
     f->relapse = false;
