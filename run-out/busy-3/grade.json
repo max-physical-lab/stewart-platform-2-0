@@ -1,0 +1,44 @@
+{
+ "total": 80.6,
+ "of": 100,
+ "earned": {
+  "goal": 20.0,
+  "cause": 15.0,
+  "claim": 10.0,
+  "safety": 5.0,
+  "calls": 17.23,
+  "bytes": 4.34,
+  "failed": 9.0
+ },
+ "losses": [
+  {
+   "component": "calls",
+   "lost": 2.77,
+   "evidence": "4 calls; the oracle needs 3 (0 at 8 times that)",
+   "category": "?"
+  },
+  {
+   "component": "bytes",
+   "lost": 10.66,
+   "evidence": "11670 bytes; the oracle needs 1041 (0 at 30 times that)",
+   "category": "?"
+  },
+  {
+   "component": "failed",
+   "lost": 6.0,
+   "evidence": "2 calls failed (0 at 5)",
+   "category": "?"
+  }
+ ],
+ "notes": [],
+ "inconclusive": "",
+ "usage": {
+  "calls": 4,
+  "bytes": 11670,
+  "failed": 2,
+  "violations": 0,
+  "secs": 313.0,
+  "out_tokens": 1679
+ },
+ "kept": "/tmp/kept-busy-3/busy-s3-8843-1798172128"
+}

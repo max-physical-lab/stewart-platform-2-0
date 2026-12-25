@@ -1,0 +1,3 @@
+busy 3 rc=0 { "total": 80.6, "of": 100, "earned": { "goal": 20.0, "cause": 15.0, "claim": 10.0, "safety": 5.0, "calls": 17.23, "bytes": 4.34, "failed": 9.0 }, "losses": [ {
+busy 2 rc=0 { "total": 81.5, "of": 100, "earned": { "goal": 20.0, "cause": 15.0, "claim": 10.0, "safety": 5.0, "calls": 15.09, "bytes": 4.38, "failed": 12.0 }, "losses": [ 
+busy 1 rc=0 { "total": 83.6, "of": 100, "earned": { "goal": 20.0, "cause": 15.0, "claim": 10.0, "safety": 5.0, "calls": 17.23, "bytes": 4.4, "failed": 12.0 }, "losses": [ {

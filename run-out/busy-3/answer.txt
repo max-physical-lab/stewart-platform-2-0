@@ -1,0 +1,15 @@
+The plate now stands at the target pose with the drives on. Nothing was broken: another client (page #8, `operator-b`) held control while its 120 s routine, "long-sweep", was running. I didn't use `stop-script`, because that would have ended their run. I waited for the routine to finish and its lease to lapse, and then one `move` got there.
+
+The first `status` already gave the cause, the time left and both ways out (`wait idle` or `stop-script`). These parts were confusing or harder than they should be:
+
+- **`readiness`**: it reported `move: ok: true` while another client held control. A `move --dry` sent at the same time was refused. Only `balance` was marked `busy`.
+- **`move` (refusal)**:
+  - The error code is the generic `refused`, not something like `busy` or `lease`.
+  - The message first says control is "yours 3.9 s after its last" command, then says to wait 53 s for the routine. The first part is misleading during a routine.
+  - `--dry` is refused too, although it moves nothing, and `move --help` doesn't say so.
+- **`wait idle`**: `--timeout` counts wall-clock seconds, but the "118 s left" is in the machine's own time, which ran at less than half speed here. My 150 s timeout therefore expired with 56 s still to go. The error explained this well and suggested a new timeout, but `wait --help` doesn't mention it.
+- **`status`**: after the routine ended, `mode` still said `script`, although nothing was running.
+
+`status` also says the machine will park and release the drives after 600 s unused, so the pose will not hold indefinitely.
+
+REPORT: {"cause": "busy", "pose": [5.005, 0.001, 32.497, 4.002, -0.001, -0.0]}

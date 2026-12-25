@@ -1,0 +1,16 @@
+The machine had no fault. Another client (page #8, `operator-b`) held the lease and was running "Routine long-sweep". `readiness` gives the code for this as `busy`. I let the run finish instead of sending `stop-script`, which would have cut it short. The lease was then free, and my `move` went through.
+
+The plate now stands at the goal pose, within about 0.01 mm and 0.001°. The drives are on, and the pose was the same in two status reads about 1 s apart.
+
+**What was hard or confusing:**
+- **`status`:** it was the clearest part. The `lease` and `busy_why` fields gave the holder, the time left and both ways out.
+- **`wait idle --timeout`:** it counts wall-clock seconds, but the "118 s left" is in the machine's slower time. My 150 s wait timed out with 57 s still to go. The error explained this and suggested a new timeout, but `wait --help` doesn't mention the difference.
+- **`wait --help`:** it says the default is 30 s and also that `idle` "waits out a running script". It's unclear whether plain `wait idle` would have waited long enough.
+- **`readiness`:** it showed `move`, `stream` and `script` as `ok: true` while the other client held the machine. Only `balance` was marked `busy`, which is misleading.
+- **`move`:** its reply gave the pose before the plate had settled (9.509 mm and 3.722°, against 9.0 and 3.5). I needed another `status` to confirm the final pose.
+- **`power --help`:** it lists `enable`, `release`, `stop`, `clear` and `inject` with no description.
+- **Auto-park:** `status` says that after 600 s unused, the machine parks and releases the drives. The plate won't hold this pose indefinitely, and `move --help` doesn't mention it.
+
+I never sent a real command while the machine was busy, so I didn't see what the refusal looks like.
+
+REPORT: {"cause": "busy", "pose": [9.009, 0.0, 32.498, 3.501, -0.001, 0.0]}

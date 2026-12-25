@@ -1,0 +1,16 @@
+The machine is back under my control. The plate is standing at the goal pose with the drives on.
+
+**What was wrong:** nothing had faulted. Another client, `operator-b` on page #8, held the lease and was running a 120 s routine called "long-sweep". The tool offered two ways out: wait, or `stop-script`, which would have ended their run. I waited for it to finish, then `move` went through on the first try. I never sent a command while the routine was running, so I inferred the block from `status` and did not see an actual refusal.
+
+**What worked well:** `status` gave the holder, the time left and both ways out in its `lease` text, so I found the cause on the first read. `move` waited out the last seconds of the other client's lease by itself.
+
+**What was confusing or missing:**
+- **`status`, `readiness` ("118 s left"):** this is machine time, not wall time. The emulator ran at well under half of wall speed, so my `wait idle --timeout 150` timed out with 58 s still left. Only that timeout message explained the difference. `status` or `wait --help` should say it up front or give a wall-clock estimate.
+- **`wait --help`:** it says `idle` "waits out a running script", which reads as if the default timeout covers the whole script. My explicit 150 s did not.
+- **`readiness`:** it showed `move`, `script` and `stream` as `ok: true` while another client held the lease. Only `balance` was listed as busy. That is misleading when you are trying to find out why commands are refused.
+- **`power --help`:** `enable`, `release`, `stop`, `clear` and `inject` are listed with no description. I didn't need them here, but a real fault would have left me guessing.
+- **The cause itself:** there is no short code for it. It appears only in the long `lease` sentence, and the only code I saw was `busy`, from `readiness`. I took "lease" from the field name.
+
+The tool also says it will park the plate and release the drives after 600 s unused, so the pose will not hold indefinitely.
+
+REPORT: {"cause": "lease (holder: another client)", "pose": [5.504, -0.0, 32.497, 1.001, -0.001, 0.0]}
