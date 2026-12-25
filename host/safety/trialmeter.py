@@ -26,6 +26,7 @@ from host.cal.calfile import Check
 from .ladder import BALL_MM, Summary, checks
 
 TRIAL_MAX_S = 120.0
+TILT_HZ = 450.0  # the tilt asked is kept no closer than this: a tick of 400 Hz, every other one of 800
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,9 @@ class Meter:
             tuple[float, float, float]
         ] = []  # a test's: (s from t0, the tilt asked, the plate's off it) deg, per sample
         self.pushed: list[tuple[float, float, float]] = []  # a test's: (s from t0, vx, vy mm/s asked) of each push made
+        self.tilt: list[
+            tuple[float, float, float]
+        ] = []  # a test's: (s from t0, roll, pitch deg asked), TILT_HZ at most
         self.end = trial.t0 + trial.secs  # link s the ball is scored up to (`close`: earlier when it was stopped)
         self._ball: dict[str, Any] | None = None
 
@@ -91,6 +95,13 @@ class Meter:
         gx, gy = np.asarray(goal, float)
         self.off.append((when, round(float(x - gx), 2), round(float(y - gy), 2)))
         self.at.append((when, round(float(x), 2), round(float(y), 2)))
+
+    def lean(self, t: float, pose: ArrayLike) -> None:
+        """The pose (mm, deg) asked of the plate at a tick, link time t."""
+        when = t - self.trial.t0
+        if not self.tilt or when - self.tilt[-1][0] >= 1 / TILT_HZ:
+            q = np.asarray(pose, float)
+            self.tilt.append((when, float(q[3]), float(q[4])))
 
     def push(self, t: float, v: tuple[float, float]) -> None:
         """At link time t the ball was let go of, pushed to `v` (mm/s)."""
@@ -130,6 +141,7 @@ class Meter:
             plate=self.plate,
             cap_deg=self.cap_deg,
             camera=None if self.fps is None else (self.frames, self.fps),
+            tilt=self.tilt,
         )
         return {
             "program": tr.test.to_dict(),

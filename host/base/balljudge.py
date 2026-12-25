@@ -8,7 +8,7 @@ It reads what the camera saw and nothing else, in this order:
    that gave the ball less or more than the level's), or the ball never came to rest at the start. A failure is void too when the camera gave too few
    frames in the stretch it is about (`_thin`): of several marks missed, in the stretch of each. A contact speaks for the run alone: without the rail
    the ball would be gone, and what follows is no test.
-3. The mode's own marks (host/base/ballmarks.py). A program played to its end that missed one has failed, whatever ended the run after it; one that
+3. The mode's own marks (host/base/ballmarks.py), and that the plate did not tremble (`_steady`). A program played to its end that missed one has failed, whatever ended the run after it; one that
    kept them all is void when something did (a fault while the ball is put down): the machine is what has to be looked at."""
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from numpy.typing import ArrayLike
 from control.balltests import CENTRE, SEEN_MIN, START_S, Program
 
 from . import ballmarks, tracking
+from .steady import SPARE_MAX, travel
 
 BEFORE_S = 0.5  # s before a contact in which the data is asked what went wrong (a ball crosses half the plate in it), and in which frames are counted
 AT_CAP = 0.95  # of the law's tilt cap: the tilt has no room left
@@ -39,11 +40,12 @@ def judge(
     plate: ArrayLike = (),
     cap_deg: float | None = None,
     camera: tuple[ArrayLike, float] | None = None,
+    tilt: ArrayLike = (),
 ) -> dict[str, Any]:
     """`seen`: [(t, x, y)] of each camera frame that had the ball (s from the program's start, mm on the plate); `secs`: how long the program ran;
     `ended`: "done", or why it was cut short; `started`: the ball came to rest at the start (False: `seen` and `secs` are the start's own); `pushed`:
     [(t, vx, vy)] of each push made; `plate`: [(t, tilt asked, tilt off the asked)] deg; `cap_deg`: the law's tilt cap; `camera`: when each frame was
-    exposed, with the ball or without, and how many a second there should be (None: a simulated camera misses none). `ok`: passed; `void`: why the run is no
+    exposed, with the ball or without, and how many a second there should be (None: a simulated camera misses none); `tilt`: [(t, roll, pitch)] deg asked at each tick (none: how steady the plate was is not judged). `ok`: passed; `void`: why the run is no
     verdict (None: it is one); `fail`: the first failure."""
     s = np.asarray(seen, float).reshape(-1, 3)
     s = s[(s[:, 0] >= 0) & (s[:, 0] <= secs)]
@@ -61,6 +63,7 @@ def judge(
         "rail": rail,
         **asked.more,
     }
+    marks = [*asked.marks, *_steady(tilt, secs)]
     played = secs >= p.secs - 0.05
     if share < SEEN_MIN:
         out["void"] = f"the camera had the ball {100 * share:.0f} % of the time (needs {100 * SEEN_MIN:g} %)"
@@ -70,7 +73,7 @@ def judge(
         out["void"] = f"the run ended after {secs:.1f} of its {p.secs:g} s: {ended}"
     elif asked.void is not None:
         out["void"] = asked.void
-    elif missed := [{k: v for k, v in m.items() if k != "ok"} for m in asked.marks if not m["ok"]]:
+    elif missed := [{k: v for k, v in m.items() if k != "ok"} for m in marks if not m["ok"]]:
         out |= _failed(p, missed, camera)
     elif ended != "done":
         out["void"] = f"the program was played, then the run ended: {ended}"
@@ -79,9 +82,24 @@ def judge(
         _check("rail contacts", rail["contacts"], "0", not rail["contacts"]),
         _check("the ball seen (%)", out["seen_pct"], f">= {100 * SEEN_MIN:g}", share >= SEEN_MIN),
         _check("the program played (s)", out["secs"], f"{p.secs:g}", played),
-        *_kept(asked.marks),
+        *_kept(marks),
     ]
     return out
+
+
+def _steady(tilt: ArrayLike, secs: float) -> Iterator[dict[str, Any]]:
+    """The mark of a plate that does not tremble (host/base/steady.py), at any level: the ball may be where it should and the machine shake all the same."""
+    q = np.asarray(tilt, float).reshape(-1, 3)
+    q = q[(q[:, 0] >= 0) & (q[:, 0] <= secs)]
+    if (way := travel(q[:, 0], q[:, 1:])) is not None:
+        yield {
+            "mark": "tilt travelled for nothing (deg/s)",
+            "why": "shakes",
+            "value": round(way.spare, 2),
+            "limit": f"<= {SPARE_MAX:g}",
+            "share": round(way.share, 3),
+            "ok": way.spare <= SPARE_MAX,
+        }
 
 
 def _not_started(xy: np.ndarray, ended: str) -> dict[str, Any]:
@@ -114,8 +132,9 @@ def _seen(t: np.ndarray, until: float) -> float:
 
 
 def _failed(p: Program, fails: list[dict[str, Any]], camera: tuple[ArrayLike, float] | None) -> dict[str, Any]:
-    """What its failures make of the run: it has failed on the first of `fails` in whose stretch the camera gave its frames; without one it is void."""
-    thin = [_thin(camera, *ballmarks.stretch(p, f)) for f in fails]
+    """What its failures make of the run: it has failed on the first of `fails` in whose stretch the camera gave its frames (a plate
+    that shakes was not read by the camera); without one it is void."""
+    thin = [None if f["why"] == "shakes" else _thin(camera, *ballmarks.stretch(p, f)) for f in fails]
     return {"fail": fails[thin.index(None)]} if None in thin else {"void": thin[0]}
 
 

@@ -46,7 +46,7 @@ from evals.perturb import Perturb
 from evals.scenarios import run
 from host.base.balljudge import judge, said
 from host.base.ballmarks import precision, precision_said
-from host.base.steady import tremor
+from host.base.steady import travel
 from host.base.tracking import path_totals, rail_score, step_totals
 from hw.ball import BALLS, BENCH, Ball
 from hw.ballsample import RAND, Range, is_unknown, of_run, resolve
@@ -182,6 +182,7 @@ def verdict(p: balltests.Program, log: dict[str, Any]) -> Verdict:
         "pushed": pushed,
         "plate": plate,
         "cap_deg": round(log["cone"], 1),
+        "tilt": np.column_stack([t[played], asked]),
     }
     secs = p.secs if t0 is not None else balltests.START_S
     v = judge(p, seen, secs, **how)
@@ -190,10 +191,10 @@ def verdict(p: balltests.Program, log: dict[str, Any]) -> Verdict:
         v = judge(p, true, secs, **how)
     r, speed = np.hypot(*log["pos"][-1]), np.hypot(*log["vel"][-1])
     level_s = None if log["level"] is None else round(log["level"] - base - p.secs, 2)
-    shook = {"asked": tremor(t[played], asked), "plate": tremor(t[played], pose[played, 3:5])}
+    ways = {"asked": travel(t[played], asked), "plate": travel(t[played], pose[played, 3:5])}
     return {
         **v,
-        "tremor_deg_s": {k: None if x is None else round(x, 2) for k, x in shook.items()},
+        "spare_deg_s": {k: None if w is None else round(w.spare, 2) for k, w in ways.items()},
         "end": {"r_mm": round(float(r), 1), "mm_s": round(float(speed), 1), "level_s": level_s},
     }
 
