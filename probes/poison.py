@@ -37,7 +37,7 @@ def ease(u): return u * u * (3 - 2 * u)
 
 def fly(case, truth, lean, seed, keep=False):
     """`case`: its name, and after @ what is wrong with what the host reads: shift (mm a reading is off a degree of tilt), late (ms more until the plate follows),
-    fuzz (px of noise more at 600 mm/s), odd (share of frames that are 4 to 25 mm off); dwell: s the hand holds the ball at its place (3). brought: the ball comes onto the plate in the hand, which trembles;
+    fuzz (px of noise more at 600 mm/s), odd (share of frames that are 4 to 25 mm off); dwell: s the hand holds the ball at its place (3). more: s it is watched beyond 7. brought: the ball comes onto the plate in the hand, which trembles;
     again: the hand takes it off three times, 0.5 s to carry, 0.4 s held, 1.1 s let go."""
     named, (case, _, wrong) = case, case.partition("@")
     wrong = {k: float(v) for k, _, v in (q.partition("=") for q in wrong.split("+") if q)}
@@ -59,7 +59,7 @@ def fly(case, truth, lean, seed, keep=False):
     T0 = 0.0 if case in ("railrest", "brought") else 5.0
     t1 = {"railrest": 0.0, "calm": T0, "rail": T0 + 0.05, "hold": T0 + dwell, "wiggle": T0 + 5.0, "taken": T0 + 7.0, "swap": T0 + 0.4, "swap1": T0 + 1.0, "gap": T0 + 0.05, "gapm": T0,
           "endheld": T0 + 99, "handend": T0 + dwell, "brought": 0.3 + dwell, "again": T0 + 4.9, "step": T0, "kick": T0}[case]
-    end = t1 + 7.0
+    end = t1 + 7.0 + wrong.get("more", 0.0)
     to_n = (1 + B.k) / G
     dr = ((1 + ball.k) * ball.radius - (1 + B.k) * B.radius) * 1e3 / (1 + ball.k)
     dt, lag = 1 / HZ, M["lag"]

@@ -1,0 +1,33 @@
+"""PROBE. A ball brought in the hand that then lies away from its target: what holds it there. python probes/stuck.py trace CASE/TRUTH/LEAN/SEED … | vary OUTDIR VARIANT[,…]
+none: as it is; lay: a ball said to lie keeps what it has taught; own: nothing is unlearnt from how a ball goes; both; frompull: the push's limit counts from the pull, not the level."""
+import math, os, shutil, subprocess, sys, time
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); sys.path.insert(0, str(Path(__file__).resolve().parent))
+import numpy as np
+K, B = "control/kfkernel.py", "control/balancer.py"
+if sys.argv[1] == "trace":
+    from poison import DEG, G, fly
+    from fast import B as BALL
+    to = (1 + BALL.k) / G * DEG
+    for job in sys.argv[2:]:
+        case, truth, lean, seed = job.split("/")
+        v, z = fly(case, truth, float(lean), int(seed), keep=True)
+        rng = np.random.default_rng([int(seed), 77]); th = rng.uniform(0, 2 * math.pi)
+        up = math.radians(float(lean)) / to * DEG * np.array([math.cos(th), math.sin(th)])
+        free = z[-1, 0] - 7.0 - float(case.partition("more=")[2] or 0)
+        print(f"== {job} {v['arm']}: back {v['back']} rest {v['rest']:.1f}; the base pulls {up[0]:.0f},{up[1]:.0f} mm/s2")
+        print(" s from letting go | ball x, y, speed | plate's pull x, y and its size in deg against the true level | lies drag gain | level x, y | pull x, y")
+        for t in np.r_[np.arange(-free, 0, 0.2), np.arange(0, 2, 0.1), np.arange(2, 7, 0.5), np.arange(7, z[-1, 0] - free, 1.0)]:
+            r = z[min(int(np.searchsorted(z[:, 0], t + free)), len(z) - 1)]
+            print(f"{t:6.2f} | {r[1]:6.1f} {r[2]:6.1f} {math.hypot(r[3], r[4]):4.0f} | {r[5]:5.0f} {r[6]:5.0f} {math.hypot(r[5] + up[0], r[6] + up[1]) * to:5.1f} | {r[14]:.0f} {r[13]:4.0f} {r[15]:5.2f} | {r[7]:5.0f} {r[8]:5.0f} | {r[9]:5.0f} {r[10]:5.0f}", flush=True)
+else:
+    import numbs
+    LAY = (K, "        _unlearns(x, m, Z, t - STILL_S)  # (it stood all that time)\n", "")
+    OWN = (K, "    if _not_its_own(x, a0, a1, was, s):", "    if False:")
+    numbs.V.update({"none": [], "lay": [LAY], "own": [OWN], "both": [LAY, OWN], "frompull": [(B, 'net = u - push * e / d + est["level"]', 'net = u - push * e / d + est["pull"]'), (B, 'u = _clip(net, most) - est["level"]', 'u = _clip(net, most) - est["pull"]')]})
+    out, t0 = sys.argv[2], time.time()
+    for name in sys.argv[3].split(","):
+        d = numbs.tree(name)
+        r = subprocess.run([sys.executable, "probes/poison.py", "brought@dwell=0+more=8,brought@dwell=0.3+more=8,brought@dwell=1+more=8,brought@dwell=3+more=8", "tennis", "1.5", "700-729", "-j", "4", "-o", f"{out}/{name}.jsonl"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
+        print(f"== {name} ({time.time() - t0:.0f} s)\n" + "\n".join(l[:200] for l in (r.stdout.strip() or r.stderr[-1500:]).split("\n")), flush=True)
+        shutil.rmtree(d)
