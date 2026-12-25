@@ -1,0 +1,58 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== X11 3 failed, 89 passed in 13.48s
+LOGgrep E   AssertionError: with no Stop it does power enable: [], [{'type': 'refused', 'to': 1, 're': 'power', 'message': 'not run: a Stop came after it was asked for', 'action': 'enable', 'widget': 'power.enable'}]
+LOGgrep E   AssertionError: with no Stop it does a path: [], [{'type': 'refused', 'to': 1, 're': 'stopScript', 'message': 'Stop: no script is running', 'widget': 'script.stop'}, {'type': 'refused', 'to': 1, 're': 'move', 'message': 'not run: a Stop came after it was asked for', 'widget': 'move.go'}]
+LOGgrep E   AssertionError: with no Stop it does a write: [], [{'type': 'refused', 'to': 1, 're': 'calrun', 'message': 'not run: a Stop came after it was asked for', 'action': 'vision.apply'}]
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+== X13 4 failed, 88 passed in 13.84s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+== X14 18 failed, 74 passed in 13.82s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+test_nothing_a_command_does_comes_after_a_stop[power.motor]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+== X15 18 failed, 74 passed in 14.39s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+test_nothing_a_command_does_comes_after_a_stop[power.motor]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[stream]
