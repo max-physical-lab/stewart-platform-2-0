@@ -322,12 +322,13 @@ def stamp(live, msg: dict, page, epoch: int | None = None) -> None:
     msg[WORK] = work = Work(live.stops, epoch, page, names_hold(live, page), start=drives)
     if live.lease is None:
         return
-    if gives_lease(live, msg, page):
+    free = live.policy.key(msg) in live.policy.free
+    if not free and gives_lease(live, msg, page):
         _takes(live, page)
         live.lease.take(page, msg)
     if why := _supersedes(msg):
         _end(live, lambda w: w.start, f"superseded by {why}")
-    if live.policy.key(msg) not in live.policy.free and not verbs.only_ends(msg):
+    if not (free or verbs.only_ends(msg)):
         begin(live, work)
 
 

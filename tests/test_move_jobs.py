@@ -180,7 +180,7 @@ def test_a_wedged_disk_refuses_within_the_bound_and_its_late_intent_never_reads_
     [({"type": "power", "action": "release"}, "release"), ({"type": "mode", "mode": "idle"}, "mode idle")],
 )
 def test_a_release_or_mode_idle_queued_while_the_intent_is_saved_refuses_the_move(monkeypatch, tmp_path, msg, why):
-    live, told = mover(monkeypatch, tmp_path, lambda *a, **k: pytest.fail("installed past the command that ended it"))
+    live, told = mover(monkeypatch, tmp_path)
     real = calhist.append_log
 
     def append(path, row):
@@ -193,7 +193,7 @@ def test_a_release_or_mode_idle_queued_while_the_intent_is_saved_refuses_the_mov
         _move(live)
     record = live.jobs.record(_id(e.value))
     assert (record["status"], record["reason"]) == ("not_sent", f"not run: superseded by {why}")
-    assert not told and live.planning is None
+    assert not told and live.planning is None and live.session.host.mode is None
 
 
 def test_the_four_statuses(tmp_path):

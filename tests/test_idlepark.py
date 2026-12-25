@@ -80,10 +80,12 @@ class Fake:
         self.admitted.append(work.epoch)
         yield
 
-    def claim(self, page: int, **query: str) -> None:
-        """`page` connects with this query (?hold=<id>, as a job's clients do) and claims the machine."""
+    def join(self, page: int, **query: str) -> None:
+        """`page` connects with this query: ?hold=<id>, as a job's clients do."""
         request = NS(app={ALLOW: NS(own=lambda request: True)}, query=query)
         leasing.on_page(self.live.lease)(page, request)
+
+    def claim(self, page: int) -> None:
         leasing.admit_claim(self.live, {"type": "claim"}, page)
         self.live.lease.hand(page)
 
@@ -210,7 +212,8 @@ def test_nothing_parks_while_the_bench_is_held(monkeypatch):
     )  # (the test's clock jumps hours: the holder renews)
     leasing.watch_hold(f.live)
     f.idle.say(1)
-    f.claim(4, hold="h1")  # the holder's next connection: what the one before said stands
+    f.join(4, hold="h1")
+    f.claim(4)  # the holder's next connection: what the one before said stands
     assert f.after(idlepark.PARK_AFTER * 2) == [] and "held by me" in f.said()["waits_for"]
     holding.release(holding.record_path(), "h1")
     leasing.watch_hold(f.live)
@@ -225,16 +228,26 @@ def test_nothing_parks_while_a_recalibration_runs_and_the_wait_starts_when_it_en
     assert f.after(idlepark.PARK_AFTER - 1) == [] and len(f.after(1)) == 1
 
 
-def test_nothing_parks_while_a_page_leads_and_the_whole_wait_starts_when_it_stops(monkeypatch):
-    """#1966: the 5 s that the page before had asked for parked the machine under this one."""
+@pytest.mark.parametrize("taker", ["page #3", "held by agent1"])
+def test_nothing_parks_while_somebody_new_has_it_and_the_whole_wait_starts_when_they_stop(monkeypatch, taker):
+    """#1966: the 5 s that whoever was there before had asked for parked the machine 5 s after this one."""
     f = Fake(monkeypatch)
     f.idle.watch()
     f.idle.say(5)
     f.t += idlepark.PARK_AFTER * 2
-    f.claim(3)
+    if taker == "page #3":
+        f.claim(3)
+    else:
+        f.join(3, hold="h1")
+        take = {"type": "hold", "action": "take", "who": "agent1", "why": "a job"}
+        assert leasing.admit_hold(f.live, take, 3) is None
+    leasing.watch_hold(f.live)
     f.idle.watch()
-    assert f.parked == [] and "page #3" in f.said()["waits_for"]
+    assert f.parked == [] and taker in f.said()["waits_for"]
     f.t += LEASE + 1  # silent: its lease lapsed
+    if taker != "page #3":
+        assert leasing.admit_hold(f.live, {"type": "hold", "action": "release"}, 3) is None
+    leasing.watch_hold(f.live)
     assert f.after(idlepark.PARK_AFTER - 1) == [] and len(f.after(1)) == 1
 
 
