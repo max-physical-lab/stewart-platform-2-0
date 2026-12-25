@@ -603,3 +603,9 @@ ck-fix3-lint cmd clock ckfx3lin npm run lint
 ck-fix3-cal cmd clock ckfx3cal sh tools/test-one.sh tests/test_cal_sync.py
 ck-fix3-pv cmd clock ckfx3pv sh tools/test-one.sh tests/test_powerview.py
 rc-f-lint5 cmd records rc-f-lint5 npm run lint
+ss11t2 cmd sharp-stop ss-epoch4 sh tools/test-one.sh tests/test_real_stop_epoch.py
+ss11t3 cmd sharp-stop ss-modes4 sh tools/test-one.sh tests/test_real_stop_modes.py
+ss11t4 cmd sharp-stop ss-admcom4 sh tools/test-one.sh tests/test_stop_admission_commit.py
+ss11t5 cmd sharp-stop ss-zerocon4 sh tools/test-one.sh tests/test_stop_zero_consistency.py
+ss11t6 cmd sharp-stop ss-drive4 sh tools/test-one.sh tests/test_real_drive_guard.py
+ss11t7 cmd sharp-stop ss-turn4 sh tools/test-one.sh tests/test_turn_apply.py
