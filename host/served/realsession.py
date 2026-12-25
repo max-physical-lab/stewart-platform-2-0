@@ -530,8 +530,9 @@ class Session:
         plan that drives nothing (a dry move) also goes ahead on a lost pose when the camera saw the plate lately (plan_start). `still`: the
         Watch of a start certified from the setpoint, which also waits for a hold's setpoint to stand (wait_still; outside the runner's lock)."""
         realreprobe.refuse_while_waiting(self.waiting, "drive")
-        if self.machine.status().state != "on":
-            raise ValueError(f"the machine is {self.machine.status().state}: Enable it first")
+        if (state := self.machine.status().state) != "on":
+            then = "it is coming on: again once it is on" if state == "enabling" else "Enable it first"
+            raise ValueError(f"the machine is {state}: {then}")
         if self.host.power != "on" and not (settle and self.wait_driving()):
             raise ValueError(
                 "the drives just came on and the host has not taken that in yet: again in a moment (the tick that does would drop a motion)"

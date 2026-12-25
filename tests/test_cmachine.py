@@ -8,6 +8,7 @@ import pytest
 
 from host.rules.dynamics import Dynamics
 from host.emu.cmachine import CMachine
+from host.base.fwcfg import const
 from host.base.linkvocab import RATIO
 from hw.ball import BALLS
 from plant.plant import Plant
@@ -57,6 +58,28 @@ def test_a_full_speed_move_on_the_c_firmware_ends_at_its_target(rig):
     assert (
         off[2] < 0.1 and np.delete(off, 2).max() < 0.01
     )  # mm, deg: z the drives' P droop under the plate (0.082, the rest ≤ 0.004: 12-01)
+
+
+def test_an_enable_after_the_boot_makes_the_check_stroke():
+    """The boot stands for a machine that is on already and leaves the check stroke out; every later Enable makes it, as the board's do (#341)."""
+    m = CMachine(None, seed=5)
+    m.boot()
+
+    def rest(s: float) -> None:
+        t0 = m.plant.t
+        while m.plant.t < t0 + s:
+            m.step()
+
+    rest(0.5)  # (every leg read anew and at rest: a Release and an Enable are refused before that)
+    m.power("release")
+    rest(3.0)  # (let go, the platform sinks)
+    assert m.status().state == "off"
+    m.power("enable")
+    t0 = m.plant.t
+    while m.status().state != "on":
+        assert m.plant.t < t0 + 10.0, m.status()
+        m.step()
+    assert m.plant.t - t0 > const("PROVE_T")
 
 
 def test_a_refused_power_command_is_the_firmwares_words():

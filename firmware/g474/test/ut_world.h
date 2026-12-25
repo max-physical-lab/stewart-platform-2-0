@@ -50,6 +50,7 @@ static inline void uw_init(uw *w) {
     w->now = 0.0;
     w->refuse = false;
     fw_cfg_default(&cfg);
+    cfg.prove = false; /* (many of these worlds script drives that stand still: the check stroke of an Enable is firmware/g474/test/ut_prove.c's) */
     fw_init(&w->f, &cfg, &p, 0.0);
 }
 

@@ -16,7 +16,7 @@ means and what to do (host/client/digest.py says it to an agent); `classify` is 
                 legs_unread     the G474 answers but some legs give no encoder read (those drives)
     board       booting         the firmware configures the drives and finds each crank
                 fault           the firmware's fault (a drive tripped or went silent): the other legs hold
-                enabling        each drive is zeroed where it stands and enabled
+                enabling        the drives come on where they stand, then every leg goes a little out and back to show that its motor follows
                 clearing        a tripped drive re-enables itself
     position    pose_unknown    the encoders' angles fit no platform pose (a folded leg too)
                 position_lost   legs lost their position after a reset (STATUS.qok)
@@ -92,12 +92,12 @@ STATES: dict[str, dict[str, str]] = {
     },
     "fault": {
         "layer": "board",
-        "means": "the firmware stopped on a fault (a drive tripped or went silent); the other legs hold",
-        "next": "Clear the tripped legs, or Release then Enable",
+        "means": "the firmware stopped on a fault (a drive tripped, went silent or did not follow); the other legs hold. A leg that again does not follow after an Enable: see that nothing holds the plate, then Release, then Enable; if that does not help either: look at its motor, drive and cable",
+        "next": "Clear the tripped legs, or Enable; the same leg again: Release, then Enable",
     },
     "enabling": {
         "layer": "board",
-        "means": "each drive is zeroed where it stands and enabled",
+        "means": "the drives come on where they stand, then the plate moves about 3 mm out and back: each leg shows that its motor follows (a crank loose behind its motor is not seen by this)",
         "next": "wait",
     },
     "clearing": {

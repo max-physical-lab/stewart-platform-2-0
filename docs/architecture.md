@@ -232,7 +232,7 @@ agent 頁（`web/agent.html`）**畫面純觀看，沒有任何 UI 互動**，�
 | `legs_unread` | 有幾腿讀不到 | （查接線） | 馬達的字 | Leg N not responding | — |
 | `booting` | 馬達啟動中 | （等待） | starting | — | — |
 | `fault` | 韌體安全停止 | `power clear`／`enable`／`release` | safety stop | Safety stop | — |
-| `enabling` | 正在上電 | （等待） | turning on | — | — |
+| `enabling` | 正在上電，接著頂板來回動約 3 mm，檢查每條腿的馬達都跟得上 | （等待） | turning on | — | — |
 | `clearing` | 正在清除跳脫 | （等待） | clearing | — | — |
 | `pose_unknown` | 角度湊不出姿態 | `cal vision-apply` | 馬達的字 | Position unknown | Calibrate（模擬機：Restart） |
 | `position_lost` | 有腿重置後失去位置 | `power release`、`power reboot N` | 馬達的字 | Leg N position lost | Calibrate（模擬機：Restart） |
