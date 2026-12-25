@@ -21,7 +21,7 @@ def warm() -> None:
     its gains), run once. Milliseconds once loaded; seconds on a cold cache."""
     from control.balancer import Balancer  # lazy: defers numba
     from control.ctlkernel import tilt_poses  # lazy: defers numba
-    from control.estimator import BallKF  # lazy: defers numba
+    from control.estimator import HISTORY, BallKF  # lazy: defers numba
     from hw.camera import Camera  # lazy: defers numba
     from kin.crank import CrankIK  # lazy: defers numba
 
@@ -35,9 +35,11 @@ def warm() -> None:
     kf = BallKF(0.4)  # (any ball: only the calls matter)
     still = np.zeros(2)
     kf.predict(0.0, still)
-    kf.correct(0.0, still.copy())  # the first frame: the replay
-    kf.predict(0.01, still)  # a step with a state
-    kf.correct(0.005, still.copy())  # a late frame: the step and the replay from the history
+    kf.correct(0.0, still.copy())  # the first frame
+    kf.predict(0.01, still)  # a step with a ball
+    kf.correct(0.005, still.copy())  # a late frame: the correction, and the inputs since it once more
+    kf.state()
+    kf.predict(0.01 + 2 * HISTORY, still)  # no frame for so long that a step is taken without one
     Balancer(0.4, np.zeros(3), 10.0).warm()  # (any ball, pivot and cone, as above)
     # what a Balance's install runs beside the tick (control/feasible.py crank_limits): the grid of the law's poses and the IK at each
     tilt_poses(np.zeros((1, 2)), 0.4, 5.0, np.zeros(3), np.empty((1, 6)))
