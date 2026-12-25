@@ -1,0 +1,41 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+not in the code: []
+SURVIVES   64 s the code as it is | 
+SURVIVES   86 s the code as it is | 
+SURVIVES  108 s the code as it is | 
+caught      7 s a path waits | FAILED tests/test_balancer.py::test_on_a_path_the_push_goes_by_how_far_behind_the_ball_is_not_by_where_the_path_ends
+caught      8 s the push is kept for a new place | FAILED tests/test_balancer.py::test_a_ball_held_on_its_way_and_told_elsewhere_starts_from_where_it_lies_with_no_push_left
+caught      9 s a ball that lies is led from where the way was | FAILED tests/test_balancer.py::test_a_ball_held_on_its_way_and_told_elsewhere_starts_from_where_it_lies_with_no_push_left
+caught      6 s on a path the push knows the path's end | FAILED tests/test_balancer.py::test_on_a_path_the_push_goes_by_how_far_behind_the_ball_is_not_by_where_the_path_ends
+caught      5 s a ball that lies 19 mm off has arrived | FAILED tests/test_balancer.py::test_a_ball_that_lies_farther_off_than_a_test_allows_is_pushed
+caught      5 s the way back begins at once | FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_the_plate_can_take_back
+caught      5 s the push does not know its distance | FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_the_plate_can_take_back
+caught      7 s out of sight is half a second | FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_left_alone_while_no_frame_shows_it
+caught      6 s the push grows by the tick, not by time | FAILED tests/test_balancer.py::test_the_push_grows_by_the_time_not_by_the_ticks
+caught      5 s the push has no most | FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_the_plate_can_take_back
+caught      2 s the tilt wanted has no cap | FAILED tests/test_balancer.py::test_whatever_the_estimate_does_the_command_stays_within_its_bounds[3.0]
+caught     33 s a way that waits still asks its speed | FAILED tests/test_ball_push.py::test_a_ball_held_on_its_way_and_called_back_does_not_go_on_that_way[golf]
+caught     23 s the feedforward does not lead by the drives' lag | FAILED tests/test_balance_reference.py::test_the_law_leads_the_path_by_what_the_drives_lag
+caught     29 s a frame that is no number is taken | FAILED tests/test_balance_sensing.py::test_a_frame_without_a_finite_position_is_no_sighting[bad0]
+caught      9 s a frame may be no later than a tick | FAILED tests/test_balance_sensing.py::test_late_frames_give_the_same_estimate_as_timely_ones
+caught     34 s the pull told is the level's | FAILED tests/test_ball_push.py::test_the_filter_learns_the_lean_of_the_base
+caught     17 s a frame far off is believed as the third one, on a line or not | FAILED tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.3]
+SURVIVES   76 s a thrown ball is pushed too | 
+caught     18 s a rolling ball's frames are odd only where it cannot be | FAILED tests/test_ballfilter.py::test_a_frame_beside_the_ball_is_not_followed_and_a_knock_as_small_is
+caught     30 s a ball that lies is judged by the rolling ball's misses | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+caught     99 s no ball: the plate goes level, not by the level | FAILED tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[38.0]
+caught     30 s a creeping ball lies | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+caught     15 s it says it the wrong way round | FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[20.0-75.0]
+caught     18 s a camera that has got worse is not followed | FAILED tests/test_ballfilter.py::test_a_camera_that_gets_twenty_times_worse_is_followed[lies]
+SURVIVES   58 s the frames that show a hit are not kept | 
+caught     16 s any drag is known to hold | FAILED tests/test_ballfilter.py::test_a_ball_that_turns_round_fast_does_not_lie
+caught     15 s the pull of a place is never forgotten made up for | FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[20.0-75.0]
+caught     30 s a ball lies at 25 mm/s | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+caught     15 s a ball has no drag | FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[40.0-95.0]
+caught     20 s the drag's turning is left out | FAILED tests/test_kfkernel.py::test_the_slopes_are_those_of_the_step[0.00125]
+caught     16 s a ball let loose is where it was | FAILED tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.3]
+caught     16 s a ball that lies is taken on to the frame | FAILED tests/test_ballfilter.py::test_a_ball_that_is_held_is_known_to_lie_and_the_tilt_it_does_not_follow_is_no_pull[0.05]
+caught     30 s the noise has no least | FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+caught     25 s a ball not seen for half a second is still followed | FAILED tests/test_ballplay.py::test_a_ball_lost_on_its_run_up_is_not_thrown_when_it_is_found_again
+clean: ['ok', 'ok', 'ok']
+32 of 34 caught

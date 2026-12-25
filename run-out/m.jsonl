@@ -1,0 +1,37 @@
+{"fault": "the code as it is", "file": "control/balancer.py", "red": null, "s": 64}
+{"fault": "the code as it is", "file": "control/balancer.py", "red": null, "s": 86}
+{"fault": "the code as it is", "file": "control/balancer.py", "red": null, "s": 108}
+{"fault": "a path waits", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_on_a_path_the_push_goes_by_how_far_behind_the_ball_is_not_by_where_the_path_ends", "s": 7}
+{"fault": "the push is kept for a new place", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_held_on_its_way_and_told_elsewhere_starts_from_where_it_lies_with_no_push_left", "s": 8}
+{"fault": "a ball that lies is led from where the way was", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_held_on_its_way_and_told_elsewhere_starts_from_where_it_lies_with_no_push_left", "s": 9}
+{"fault": "on a path the push knows the path's end", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_on_a_path_the_push_goes_by_how_far_behind_the_ball_is_not_by_where_the_path_ends", "s": 6}
+{"fault": "a ball that lies 19 mm off has arrived", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_that_lies_farther_off_than_a_test_allows_is_pushed", "s": 5}
+{"fault": "the way back begins at once", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_the_plate_can_take_back", "s": 5}
+{"fault": "the push does not know its distance", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_the_plate_can_take_back", "s": 5}
+{"fault": "out of sight is half a second", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_left_alone_while_no_frame_shows_it", "s": 7}
+{"fault": "the push grows by the tick, not by time", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_the_push_grows_by_the_time_not_by_the_ticks", "s": 6}
+{"fault": "the push has no most", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_the_plate_can_take_back", "s": 5}
+{"fault": "the tilt wanted has no cap", "file": "control/balancer.py", "red": "FAILED tests/test_balancer.py::test_whatever_the_estimate_does_the_command_stays_within_its_bounds[3.0]", "s": 2}
+{"fault": "a way that waits still asks its speed", "file": "control/balancer.py", "red": "FAILED tests/test_ball_push.py::test_a_ball_held_on_its_way_and_called_back_does_not_go_on_that_way[golf]", "s": 33}
+{"fault": "the feedforward does not lead by the drives' lag", "file": "control/balancer.py", "red": "FAILED tests/test_balance_reference.py::test_the_law_leads_the_path_by_what_the_drives_lag", "s": 23}
+{"fault": "a frame that is no number is taken", "file": "control/estimator.py", "red": "FAILED tests/test_balance_sensing.py::test_a_frame_without_a_finite_position_is_no_sighting[bad0]", "s": 29}
+{"fault": "a frame may be no later than a tick", "file": "control/estimator.py", "red": "FAILED tests/test_balance_sensing.py::test_late_frames_give_the_same_estimate_as_timely_ones", "s": 9}
+{"fault": "the pull told is the level's", "file": "control/estimator.py", "red": "FAILED tests/test_ball_push.py::test_the_filter_learns_the_lean_of_the_base", "s": 34}
+{"fault": "a frame far off is believed as the third one, on a line or not", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.3]", "s": 17}
+{"fault": "a thrown ball is pushed too", "file": "control/balancer.py", "red": null, "s": 76}
+{"fault": "a rolling ball's frames are odd only where it cannot be", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_a_frame_beside_the_ball_is_not_followed_and_a_knock_as_small_is", "s": 18}
+{"fault": "a ball that lies is judged by the rolling ball's misses", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 30}
+{"fault": "no ball: the plate goes level, not by the level", "file": "control/balancer.py", "red": "FAILED tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[38.0]", "s": 99}
+{"fault": "a creeping ball lies", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 30}
+{"fault": "it says it the wrong way round", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[20.0-75.0]", "s": 15}
+{"fault": "a camera that has got worse is not followed", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_a_camera_that_gets_twenty_times_worse_is_followed[lies]", "s": 18}
+{"fault": "the frames that show a hit are not kept", "file": "control/kfkernel.py", "red": null, "s": 58}
+{"fault": "any drag is known to hold", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_a_ball_that_turns_round_fast_does_not_lie", "s": 16}
+{"fault": "the pull of a place is never forgotten made up for", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[20.0-75.0]", "s": 15}
+{"fault": "a ball lies at 25 mm/s", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 30}
+{"fault": "a ball has no drag", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[40.0-95.0]", "s": 15}
+{"fault": "the drag's turning is left out", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_slopes_are_those_of_the_step[0.00125]", "s": 20}
+{"fault": "a ball let loose is where it was", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball[lies-0.3]", "s": 16}
+{"fault": "a ball that lies is taken on to the frame", "file": "control/kfkernel.py", "red": "FAILED tests/test_ballfilter.py::test_a_ball_that_is_held_is_known_to_lie_and_the_tilt_it_does_not_follow_is_no_pull[0.05]", "s": 16}
+{"fault": "the noise has no least", "file": "control/kfkernel.py", "red": "FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform", "s": 30}
+{"fault": "a ball not seen for half a second is still followed", "file": "host/session/modes.py", "red": "FAILED tests/test_ballplay.py::test_a_ball_lost_on_its_run_up_is_not_thrown_when_it_is_found_again", "s": 25}
