@@ -1,0 +1,27 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................................ [ 68%]
+.................................                                        [100%]
+105 passed in 0.72s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+s......                                                                  [100%]
+----------- declared skips and xfails: 1 premises (no issue), 0 gaps -----------
+  premise [skip] tests/test_kfkernel.py::test_the_step_is_numpys: the numpy twin is bit-exact only on macOS's Accelerate (mirrors_accelerate()): not this host's
+6 passed, 1 skipped in 1.54s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......                                                                  [100%]
+7 passed in 4.08s
+mutant rule cpuuse: FAILED tests/test_jobdesk_rules.py::test_every_test_file_that_says_it_needs_macos_runs_on_a_mac
+mutant ci-mac cpuuse: FAILED tests/test_jobdesk_rules.py::test_the_nightly_mac_job_runs_every_test_file_only_a_mac_can_judge
+mutant rule deploy_scripts: FAILED tests/test_jobdesk_rules.py::test_a_test_of_what_only_a_mac_does_runs_on_a_mac[tests/test_deploy_scripts.py]
+mutant ci-mac deploy_scripts: FAILED tests/test_jobdesk_rules.py::test_the_nightly_mac_job_runs_every_test_file_only_a_mac_can_judge
+mutant rule fw_flash_cut: FAILED tests/test_jobdesk_rules.py::test_every_test_file_that_says_it_needs_macos_runs_on_a_mac
+mutant ci-mac fw_flash_cut: FAILED tests/test_jobdesk_rules.py::test_the_nightly_mac_job_runs_every_test_file_only_a_mac_can_judge
+mutant rule kfkernel: FAILED tests/test_jobdesk_rules.py::test_every_test_file_that_says_it_needs_macos_runs_on_a_mac
+mutant ci-mac kfkernel: FAILED tests/test_jobdesk_rules.py::test_the_nightly_mac_job_runs_every_test_file_only_a_mac_can_judge
+mutant rule lane_place: FAILED tests/test_jobdesk_rules.py::test_a_test_of_what_only_a_mac_does_runs_on_a_mac[tests/test_lane_place.py]
+mutant ci-mac lane_place: FAILED tests/test_jobdesk_rules.py::test_the_nightly_mac_job_runs_every_test_file_only_a_mac_can_judge
+mutant rule rawlog_golden: FAILED tests/test_jobdesk_rules.py::test_every_test_file_that_says_it_needs_macos_runs_on_a_mac
+mutant ci-mac rawlog_golden: FAILED tests/test_jobdesk_rules.py::test_the_nightly_mac_job_runs_every_test_file_only_a_mac_can_judge
+mutant rule thread_qos: FAILED tests/test_jobdesk_rules.py::test_a_test_of_what_only_a_mac_does_runs_on_a_mac[tests/test_thread_qos.py]
+FAILED tests/test_jobdesk_rules.py::test_every_test_file_that_says_it_needs_macos_runs_on_a_mac
+mutant ci-mac thread_qos: FAILED tests/test_jobdesk_rules.py::test_the_nightly_mac_job_runs_every_test_file_only_a_mac_can_judge
