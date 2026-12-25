@@ -502,8 +502,6 @@ class Bench:
         refused = any(m["type"] == "refused" and m.get("to") == OTHER for m in self.said)
         if refused and (self.passing or not isinstance(self.mode, Hold | None)):
             out.append("a Stop refused while something drove")
-        if self.live.vision.follow.on:
-            out.append("Follow")
         if self.stopped and not (self.daemon.frozen and self.session.host.freeze.value):
             out.append("the trim, not frozen")
         now = self.kept()

@@ -20,14 +20,13 @@ import pytest
 from core import paths
 from host.cal import calib
 from host.cal.calstore import CalStore
-from host.calrun import calmarks
 from host.contract import verbs
 from host.link.calmodel import TURN
 from host.routines import compile as routine_compile
 from host.routines import store
 from host.rules import zeros
 from host.served import realmodes
-from host.served.realmodes import Plan, Request
+from host.served.realmodes import Request
 from host.session import automodes, modectx
 from host.session.modegate import Snapshot
 from tests.calfixtures import GOOD, write_cal_file
@@ -59,11 +58,11 @@ class Ball(SimpleNamespace):
 
 
 def balance(b: Bench) -> None:
-    p = Plan(Request("balance", 1.0, 0.25, None, "home"), "S1", 0.25)
+    p = Request("balance", 1.0, 0.25, None, "home")
     policy = SimpleNamespace(
         r=np.zeros(2), check_path=nothing, set_path=nothing, set_target=lambda xy: b.asked.append("the ball's target")
     )
-    b.mp.setattr(realmodes.modegate, "snapshot", lambda live: Snapshot(kind="real", sig="sig"))
+    b.mp.setattr(realmodes.modegate, "snapshot", lambda live: Snapshot(kind="emu"))
     b.mp.setattr(realmodes, "plan", lambda snap, msg: p)
     b.mp.setattr(modectx, "from_real", lambda live, scale, ctl=None: SimpleNamespace(level=np.zeros(6), base=HOME))
     b.mp.setattr(automodes, "build", lambda ctx, mode, way: Ball(policy=policy))
@@ -74,11 +73,6 @@ def balance(b: Bench) -> None:
 def routine(b: Bench) -> None:
     c = routine_compile.compile_routine("waypoints", {"points": [STILL, STILL]})
     store.save(paths.routines_dir(), "still", c.routine, c.recipe, stamp())
-
-
-def landing(b: Bench) -> None:
-    b.mp.setattr(calmarks, "homing_doc", lambda q, px: {"frames": 1})
-    b.session.runner.sensor = SimpleNamespace(unlinger=lambda: False)
 
 
 def left_alone(b: Bench) -> None:
@@ -134,15 +128,8 @@ ACTS = {
     "stream, the next target": Act(STREAM, "a stream target", ready=after(STREAM), stops=DRIVES),
     "park, by itself": Act({"type": "park", "after": 0}, "a path", ready=left_alone, stops=STARTS),
     "script": Act(SCRIPT, "a pose", ready=routine, stops=STARTS),
-    "script.resume": Act(
-        {"type": "script", "action": "resume"},
-        "a pose",
-        ready=after(SCRIPT, {"type": "script", "action": "pause"}, ready=routine),
-        stops=DRIVES,
-    ),
     "calrun.vision.check": Act({"type": "calrun", "action": "vision.check"}, "a write", "off", doubted=True),
     "calrun.vision.apply": Act({"type": "calrun", "action": "vision.apply"}, "a write", "off", after(STOPS["stop"])),
-    "calrun.vision.follow": Act({"type": "calrun", "action": "vision.follow", "on": True}, "Follow"),
     "calrun.recalibrate": Act(
         {"type": "calrun", "action": "recalibrate"}, "power enable, a path, a write", "off", zero=OFF
     ),
@@ -151,23 +138,19 @@ ACTS = {
     ),
     "calrun.current": Act(CURRENT, "a write", "off"),
     "calrun.current, a trial": Act(CURRENT | {"trial": True}, "a write", "off"),
-    "calrun.record, h5": Act(  # (the repeat it has made is noted, a Stop or not)
-        {"type": "calrun", "action": "record", "step": "h5"}, "power enable", "off", may="a write: runs"
-    ),
-    "calrun.record, homing": Act({"type": "calrun", "action": "record", "step": "homing"}, "a write", "off", landing),
 }
 
 
 # Every other command of the hub, by why no Stop can be passed by it.
 NOT_ACTS = {
-    "it only reads": "readiness.get sense job ladder.status ranges routines.get routines.list runs.list esp.lines fan.get light.get "
-    "cal.status cal.history cal.diff cal.job cal.wiring cal.next cal.vision cal.vision.measure cal.vision.still cal.vision.live fw.log",
+    "it only reads": "readiness.get sense job ranges routines.get routines.list runs.list esp.lines fan.get light.get "
+    "cal.status cal.history cal.diff cal.job cal.wiring cal.vision cal.vision.measure cal.vision.still cal.vision.live fw.log",
     "it says who has the machine": "claim claim.take hold hold.renew hold.release",
-    "it ends work, or turns the drives off": "power.stop power.release stopScript script.pause calrun.job.stop camd.stop fw.settle",
+    "it ends work, or turns the drives off": "power.stop power.release stopScript calrun.job.stop camd.stop fw.settle",
     "it records, or keeps a file of its own": "rec.start rec.end rec.auto camd.record camd.profile calrun.lens.record routines.compile routines.save "
-    "routines.delete runs.delete calrun.step.run calrun.fit calrun.adopt",
-    "it turns no drive: a lamp, a fan, the IMU's board": "light.set fan.set esp.send esp.hold esp.release esp.flash",
-    "it raises, or answers, an alarm": "power.inject calrun.zeros.inject calrun.zeros.clear calrun.dismiss calrun.tilt.watch",
+    "routines.delete runs.delete calrun.fit calrun.adopt",
+    "it turns no drive: a lamp, a fan, the IMU's board": "light.set fan.set esp.send esp.flash",
+    "it raises, or answers, an alarm": "power.inject calrun.dismiss calrun.tilt.watch",
     "the simulated world, not the machine": "sim.pause sim.timescale sim.preview sim.place sim.drop sim.throw sim.flick sim.push sim.remove sim.reset "
     "sim.kind sim.disturb sim.stream",
 }
