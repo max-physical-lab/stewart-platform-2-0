@@ -1,0 +1,117 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+base        Traceback (most recent call last):
+base          File "/tmp/v-base-vbkflfp3/lab/rev/cases.py", line 3, in <module>
+base            from loop import *
+base          File "/tmp/v-base-vbkflfp3/lab/rev/loop.py", line 14, in <module>
+base            from plant.plant import Plant
+base          File "/tmp/v-base-vbkflfp3/plant/plant.py", line 58, in <module>
+base            from hw.params import DETENT, DETENTS, HOLD, drive
+base          File "/tmp/v-base-vbkflfp3/hw/params.py", line 13, in <module>
+base            from twin.massmodel import ASSUMED, gearbox
+base          File "/tmp/v-base-vbkflfp3/twin/massmodel.py", line 25, in <module>
+base            PRINT = {"density": materials()["print"]["density"] * KG_M3, "fill": materials()["print"]["fill"]}
+base                                ~~~~~~~~~^^
+base          File "/tmp/v-base-vbkflfp3/twin/materials.py", line 20, in materials
+base            return json.loads(PATH.read_text())
+base                              ~~~~~~~~~~~~~~^^
+base          File "/usr/local/lib/python3.13/pathlib/_local.py", line 546, in read_text
+base            return PathBase.read_text(self, encoding, errors, newline)
+base                   ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+base          File "/usr/local/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+base            with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+base                 ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+base          File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+base            return io.open(self, mode, buffering, encoding, errors, newline)
+base                   ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+base        FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-base-vbkflfp3/twin/materials.json'
+base        Traceback (most recent call last):
+base          File "/tmp/v-base-vbkflfp3/lab/rev/round2.py", line 1, in <module>
+base            import sys; import cases as c
+base                        ^^^^^^^^^^^^^^^^^
+base          File "/tmp/v-base-vbkflfp3/lab/rev/cases.py", line 3, in <module>
+base            from loop import *
+base          File "/tmp/v-base-vbkflfp3/lab/rev/loop.py", line 14, in <module>
+base            from plant.plant import Plant
+base          File "/tmp/v-base-vbkflfp3/plant/plant.py", line 58, in <module>
+base            from hw.params import DETENT, DETENTS, HOLD, drive
+base          File "/tmp/v-base-vbkflfp3/hw/params.py", line 13, in <module>
+base            from twin.massmodel import ASSUMED, gearbox
+base          File "/tmp/v-base-vbkflfp3/twin/massmodel.py", line 25, in <module>
+base            PRINT = {"density": materials()["print"]["density"] * KG_M3, "fill": materials()["print"]["fill"]}
+base                                ~~~~~~~~~^^
+base          File "/tmp/v-base-vbkflfp3/twin/materials.py", line 20, in materials
+base            return json.loads(PATH.read_text())
+base                              ~~~~~~~~~~~~~~^^
+base          File "/usr/local/lib/python3.13/pathlib/_local.py", line 546, in read_text
+base            return PathBase.read_text(self, encoding, errors, newline)
+base                   ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+base          File "/usr/local/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+base            with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+base                 ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+base          File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+base            return io.open(self, mode, buffering, encoding, errors, newline)
+base                   ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+base        FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-base-vbkflfp3/twin/materials.json'
+base        Traceback (most recent call last):
+base          File "/tmp/v-base-vbkflfp3/lab/rev/past.py", line 2, in <module>
+base            import sys; import round2 as z; import cases as c
+base                        ^^^^^^^^^^^^^^^^^^
+base          File "/tmp/v-base-vbkflfp3/lab/rev/round2.py", line 1, in <module>
+base            import sys; import cases as c
+base                        ^^^^^^^^^^^^^^^^^
+base          File "/tmp/v-base-vbkflfp3/lab/rev/cases.py", line 3, in <module>
+base            from loop import *
+base          File "/tmp/v-base-vbkflfp3/lab/rev/loop.py", line 14, in <module>
+base            from plant.plant import Plant
+base          File "/tmp/v-base-vbkflfp3/plant/plant.py", line 58, in <module>
+base            from hw.params import DETENT, DETENTS, HOLD, drive
+base          File "/tmp/v-base-vbkflfp3/hw/params.py", line 13, in <module>
+base            from twin.massmodel import ASSUMED, gearbox
+base          File "/tmp/v-base-vbkflfp3/twin/massmodel.py", line 25, in <module>
+base            PRINT = {"density": materials()["print"]["density"] * KG_M3, "fill": materials()["print"]["fill"]}
+base                                ~~~~~~~~~^^
+base          File "/tmp/v-base-vbkflfp3/twin/materials.py", line 20, in materials
+base            return json.loads(PATH.read_text())
+base                              ~~~~~~~~~~~~~~^^
+base          File "/usr/local/lib/python3.13/pathlib/_local.py", line 546, in read_text
+base            return PathBase.read_text(self, encoding, errors, newline)
+base                   ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+base          File "/usr/local/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+base            with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+base                 ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+base          File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+base            return io.open(self, mode, buffering, encoding, errors, newline)
+base                   ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+base        FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-base-vbkflfp3/twin/materials.json'
+base        Traceback (most recent call last):
+base          File "/tmp/v-base-vbkflfp3/lab/poison.py", line 15, in <module>
+base            from host.session.modes import Balance
+base          File "/tmp/v-base-vbkflfp3/host/session/modes.py", line 54, in <module>
+base            from host.session.modectx import KF
+base          File "/tmp/v-base-vbkflfp3/host/session/modectx.py", line 16, in <module>
+base            from host.cal.calstore import CalStore
+base          File "/tmp/v-base-vbkflfp3/host/cal/calstore.py", line 23, in <module>
+base            from ..link.calmodel import CalibrationError
+base          File "/tmp/v-base-vbkflfp3/host/link/calmodel.py", line 13, in <module>
+base            from host.base.linkvocab import ConfigCmd
+base          File "/tmp/v-base-vbkflfp3/host/base/linkvocab.py", line 14, in <module>
+base            from host.base.fwcfg import CORE, QOK_ALL, const, enum
+base          File "/tmp/v-base-vbkflfp3/host/base/fwcfg.py", line 89, in <module>
+base            QOK_ALL = (1 << int(const("N"))) - 1  # STATUS.qok when every leg's q is valid (fw_config.c: (1u << FW_N) - 1)
+base                                ~~~~~^^^^^
+base          File "/tmp/v-base-vbkflfp3/host/base/fwcfg.py", line 36, in const
+base            return float(_eval(name, _defines(path), ()))
+base                                     ~~~~~~~~^^^^^^
+base          File "/tmp/v-base-vbkflfp3/host/base/fwcfg.py", line 26, in _defines
+base            text = re.sub(r"/\*.*?\*/", " ", path.read_text(), flags=re.S)
+base                                             ~~~~~~~~~~~~~~^^
+base          File "/usr/local/lib/python3.13/pathlib/_local.py", line 546, in read_text
+base            return PathBase.read_text(self, encoding, errors, newline)
+base                   ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+base          File "/usr/local/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+base            with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+base                 ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+base          File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+base            return io.open(self, mode, buffering, encoding, errors, newline)
+base                   ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+base        FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-base-vbkflfp3/firmware/g474/core/fw_cfg.h'
