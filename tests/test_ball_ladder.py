@@ -6,6 +6,7 @@ import json
 import subprocess
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from types import SimpleNamespace
 from typing import Any
 
@@ -14,7 +15,9 @@ import pytest
 
 from control.balltests import program
 from evals import balltests as bt
+from evals import machines
 from hw.ball import BALLS
+from hw.ballsample import of_run
 
 
 def verdict(test: str, seed: int, how: str) -> dict[str, Any]:
@@ -132,7 +135,7 @@ def test_a_simulated_ladder_is_climbed_with_the_hosts_ball_and_with_unknown_ones
     """Each run says which it was, in the lines of a part and in the ladder's file."""
 
     def run(self, test, attempt, seed):
-        return {**verdict(test, seed, "ok"), "truth": self.spec(seed)}
+        return {**verdict(test, seed, "ok"), "truth": of_run(self.truth, seed)}
 
     monkeypatch.setattr(bt.Machine, "run", run)
     monkeypatch.setattr(bt.procpool, "pool", lambda _: ThreadPoolExecutor(1))
@@ -264,7 +267,8 @@ def test_a_ball_that_left_the_plate_unseen_has_failed_where_the_plant_knows_it()
 
 
 def test_a_simulated_run_draws_its_level_error_and_camera_from_its_seed():
-    assert bt.draw(3) == bt.draw(3) and bt.draw(3) != bt.draw(4) and bt.draw(3) != bt.draw(3, 1)
+    of = partial(machines.measured, "tennis")
+    assert of(3) == of(3) and of(3).numbers != of(4).numbers and of(3).numbers != of(3, 1).numbers
 
 
 def test_a_simulated_run_is_given_the_ball_the_camera_and_the_lean_measured_on_real(monkeypatch):
