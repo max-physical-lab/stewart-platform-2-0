@@ -384,3 +384,4 @@ t7f-test_stepper cmd tests7 t7f-test_stepper sh tools/test-one.sh tests/test_ste
 t7f-test_bank cmd tests7 t7f-test_bank sh tools/test-one.sh tests/test_bank.py
 t7f-test_idlepark cmd tests7 t7f-test_idlepark sh tools/test-one.sh tests/test_idlepark.py
 t7f-test_ballfilter cmd tests7 t7f-test_ballfilter sh tools/test-one.sh tests/test_ballfilter.py
+t7f-test_balancer cmd tests7 t7f-test_balancer sh tools/test-one.sh tests/test_balancer.py
