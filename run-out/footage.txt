@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..F                                                                      [100%]
+=================================== FAILURES ===================================
+________________ test_room_footage_is_git_ignored_and_untracked ________________
+
+    def test_room_footage_is_git_ignored_and_untracked() -> None:
+        """CLAUDE.md §5: REAL video never enters git (public repo, #1281). Every video suffix is ignored by .gitignore, so a
+        recording written next to the code cannot be staged by `git add -A`; and no tracked file carries one."""
+        for suffix in ROOM_FOOTAGE_SUFFIXES:
+            probe = f"runs/room-capture{suffix}"
+            hit = subprocess.run(["git", "check-ignore", "-q", probe], cwd=ROOT, capture_output=True)
+            assert hit.returncode == 0, f"{probe} is not git-ignored: add `*{suffix}` to .gitignore"
+        footage = tracked(*ROOM_FOOTAGE_SUFFIXES)
+>       assert not footage, f"room footage is tracked (git rm --cached it, and keep it outside git): {footage}"
+E       AssertionError: room footage is tracked (git rm --cached it, and keep it outside git): ['docs/mut.mp4']
+E       assert not ['docs/mut.mp4']
+
+tests/test_repo_rules.py:65: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_repo_rules.py::test_room_footage_is_git_ignored_and_untracked
+1 failed, 2 passed in 0.36s

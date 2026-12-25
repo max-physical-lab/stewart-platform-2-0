@@ -1,0 +1,4 @@
+motionpast rc=1 FAILED tests/test_one_implementation.py::test_pose_control_enters_only_by_stream_balance_move_and_script 1 failed, 1 passed in 2.83s 
+secondpower rc=1 FAILED tests/test_one_implementation.py::test_one_power_handler - AssertionEr... 1 failed, 1 passed in 0.62s 
+pageik rc=1 FAILED tests/test_repo_rules.py::test_no_page_runs_ik - AssertionError: ['web... 1 failed, 2 passed in 0.34s 
+footage rc=1 FAILED tests/test_repo_rules.py::test_room_footage_is_git_ignored_and_untracked 1 failed, 2 passed in 0.36s 

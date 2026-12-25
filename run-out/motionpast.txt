@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+_______ test_pose_control_enters_only_by_stream_balance_move_and_script ________
+
+    def test_pose_control_enters_only_by_stream_balance_move_and_script():
+        found = _mode_installs()
+>       assert set(found) == set(MOTION_INSTALLS) | STOPS | SIMULATED, sorted(found)
+E       AssertionError: ['bench/simreplay.py', 'evals/validate.py', 'host/served/realhold.py', 'host/served/reallive.py', 'host/served/realmodes.py', 'host/served/realsensor.py', ...]
+E       assert {'bench/simre...nsor.py', ...} == {'bench/simre...nsor.py', ...}
+E         
+E         Extra items in the left set:
+E         'tools/dailyreport.py'
+E         Use -v to get more diff
+
+tests/test_one_implementation.py:148: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_one_implementation.py::test_pose_control_enters_only_by_stream_balance_move_and_script
+1 failed, 1 passed in 2.83s

@@ -1,0 +1,23 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F.                                                                      [100%]
+=================================== FAILURES ===================================
+_____________________________ test_no_page_runs_ik _____________________________
+
+    def test_no_page_runs_ik() -> None:
+        """The JS IK is gone: its module does not exist and no page names it. Pages draw the host's joint
+        vectors (the frame's q, host.targetJoints, POST /api/place); a ghost's plate is placed from the pose."""
+        assert not PLATFORM.exists(), "kin/platform.js is back: pages do not run IK (host/rules/place.py answers)"
+        users = set()
+        for f in tracked(".js", ".mjs", ".html"):
+            if f.startswith("web/") and any(
+                imported(f, spec) == PLATFORM for spec in IMPORT.findall((ROOT / f).read_text())
+            ):
+                users.add(f)
+>       assert not users, f"{sorted(users)} import kin/platform.js: pages do not run IK"
+E       AssertionError: ['web/mut.js'] import kin/platform.js: pages do not run IK
+E       assert not {'web/mut.js'}
+
+tests/test_repo_rules.py:51: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_repo_rules.py::test_no_page_runs_ik - AssertionError: ['web...
+1 failed, 2 passed in 0.34s

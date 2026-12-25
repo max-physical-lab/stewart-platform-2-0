@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+____________________________ test_one_power_handler ____________________________
+
+    def test_one_power_handler():
+        """The verb table's power dispatches to one module-level function (host/session/powerverb.py); the machines' own methods named power are
+        the machine interface, not the verb."""
+        found = {rel for rel, facts in _facts().items() if facts["power"] and rel.startswith("host/")}
+>       assert found == {"host/session/powerverb.py"}, found
+E       AssertionError: {'host/session/powerverb.py', 'host/session/streamverb.py'}
+E       assert {'host/sessio...treamverb.py'} == {'host/session/powerverb.py'}
+E         
+E         Extra items in the left set:
+E         'host/session/streamverb.py'
+E         Use -v to get more diff
+
+tests/test_one_implementation.py:103: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_one_implementation.py::test_one_power_handler - AssertionEr...
+1 failed, 1 passed in 0.62s
