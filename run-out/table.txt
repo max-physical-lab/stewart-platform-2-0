@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tennis at once: rail 0/96 out p90 3 max 6 tilt 1316/1533 drag 0/0 | late: rail 0/96 out p90 3 max 6 tilt 1276/1504 drag 0/0
+golfpp at once: rail 0/48 out p90 4 max 13 tilt 1358/1529 drag 0/0 | late: rail 0/48 out p90 4 max 5 tilt 1255/1516 drag 0/0
+rand   at once: rail 0/48 out p90 0 max 3 tilt 1371/1516 drag 0/0 | late: rail 0/48 out p90 0 max 3 tilt 1273/1497 drag 0/0
