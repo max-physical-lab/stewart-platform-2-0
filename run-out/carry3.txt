@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+as it is               d 30: rail 0/32 farther out by median -0 p90 2 max 3  drag before 123
+as it is               d 60: rail 0/32 farther out by median -0 p90 2 max 3  drag before 123
+as it is               d 80: rail 0/32 farther out by median -0 p90 2 max 3  drag before 123

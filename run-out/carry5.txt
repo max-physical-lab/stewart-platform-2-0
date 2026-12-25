@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  only lay      stops    at 40: tennis: rail 0/64 out to 40 p90 42 max 43 tilt 974 | golfpp: rail 0/16 out to 41 p90 43 max 44 tilt 969 | rand: rail 0/48 out to 40 p90 40 max 57 tilt 949
+new  only lay      stops    at 60: tennis: rail 0/64 out to 60 p90 62 max 102 tilt 1109 | golfpp: rail 0/16 out to 61 p90 63 max 64 tilt 1090 | rand: rail 0/48 out to 60 p90 60 max 65 tilt 1094
+new  only lay      stops    at 80: tennis: rail 0/64 out to 80 p90 82 max 113 tilt 1288 | golfpp: rail 0/16 out to 81 p90 83 max 84 tilt 1302 | rand: rail 0/48 out to 80 p90 80 max 85 tilt 1254
+new  only lay      goes on  at 30: tennis: rail 0/64 out to 36 p90 45 max 51 tilt 985 | golfpp: rail 0/16 out to 37 p90 42 max 48 tilt 1016 | rand: rail 0/48 out to 36 p90 45 max 53 tilt 1006
+new  only lay      goes on  at 50: tennis: rail 0/64 out to 55 p90 60 max 64 tilt 1280 | golfpp: rail 0/16 out to 57 p90 60 max 62 tilt 1260 | rand: rail 0/48 out to 55 p90 60 max 64 tilt 1282
+new  rolled before stops    at 40: tennis: rail 0/64 out to 41 p90 45 max 48 tilt 973 | golfpp: rail 0/16 out to 40 p90 40 max 41 tilt 965 | rand: rail 0/48 out to 40 p90 42 max 57 tilt 1008
+new  rolled before stops    at 60: tennis: rail 0/64 out to 61 p90 65 max 77 tilt 1159 | golfpp: rail 0/16 out to 60 p90 60 max 61 tilt 1093 | rand: rail 0/48 out to 60 p90 62 max 76 tilt 1192
+new  rolled before stops    at 80: tennis: rail 0/64 out to 80 p90 85 max 88 tilt 1341 | golfpp: rail 0/16 out to 80 p90 80 max 81 tilt 1284 | rand: rail 0/48 out to 80 p90 82 max 95 tilt 1370
+new  rolled before goes on  at 30: tennis: rail 0/64 out to 37 p90 45 max 53 tilt 875 | golfpp: rail 0/16 out to 36 p90 41 max 49 tilt 942 | rand: rail 0/48 out to 37 p90 46 max 55 tilt 834
+new  rolled before goes on  at 50: tennis: rail 0/64 out to 55 p90 61 max 67 tilt 1288 | golfpp: rail 0/16 out to 54 p90 58 max 62 tilt 1391 | rand: rail 0/48 out to 56 p90 61 max 73 tilt 1273

@@ -1,0 +1,3 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  stops at 70: tennis: rail 0/320 p90 72 p99 75 | golfpp: rail 1/160 p90 74 p99 83 | rand: rail 0/240 p90 70 p99 72
+new  stops at 80: tennis: rail 0/320 p90 82 p99 86 | golfpp: rail 3/160 p90 84 p99 120 | rand: rail 0/240 p90 80 p99 83
