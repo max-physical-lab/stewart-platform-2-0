@@ -16,7 +16,7 @@ from tests.livestub import LeaseStub
 
 
 def platform_live(calls):
-    write = lambda action, leg=None: calls.append(("session", action, leg))
+    write = lambda action, leg=None, by=None: calls.append(("session", action, leg))
     session = session_stub(
         drive_power=write,
         power_rules=lambda action, leg=None: None,
@@ -42,7 +42,7 @@ def test_a_release_stops_what_keeps_the_plate_moving_before_it_asks():
     calls = []
     live = platform_live(calls)
 
-    def drive_power(action, leg=None):
+    def drive_power(action, leg=None, by=None):
         if ("hold",) not in calls:
             raise Refused("release: still moving", code="moving")
         calls.append((action,))

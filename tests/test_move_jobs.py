@@ -300,6 +300,17 @@ def test_the_list_is_newest_first_and_bounded(tmp_path):
     assert j.recent(jobs.LIST_N)["note"] == jobs.SAME_TARGET
 
 
+def test_power_rows_are_listed_newest_first_beside_the_jobs(tmp_path):
+    """#2046: Enable, Release, Clear and Reboot leave a row (action, who, answer) that `job --list` shows."""
+    j = jobs.Journal(tmp_path / "jobs.jsonl")
+    j.power("enable", BY, "ok")
+    j.power("release", {"page": None, "role": "host", "who": "recalibrate"}, "enable: not while on")
+    listed = j.recent(10)
+    assert [r["action"] for r in listed["power"]] == ["release", "enable"]
+    assert listed["power"][1]["by"] == BY and listed["power"][1]["answer"] == "ok"
+    assert listed["power"][0]["answer"] == "enable: not while on" and listed["jobs"] == []
+
+
 def test_the_verb_answers_its_page_and_refuses_both_an_id_and_a_list(tmp_path):
     told: list = []
     live = live_stub(_out=told.append, jobs=jobs.Journal(tmp_path / "jobs.jsonl"))

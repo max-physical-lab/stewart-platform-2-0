@@ -239,7 +239,8 @@ def motor(live, msg: dict, page=None) -> dict:
 
 
 def power(live, msg: dict, page=None) -> dict | None:
-    """One `power` command of `page` -> what `motor` answers (the supply's state); the other actions answer nothing (the frames say their effect)."""
+    """One `power` command of `page` -> what `motor` answers (the supply's state); the other actions answer nothing (the frames say their effect).
+    Enable, Release, Clear and Reboot are rowed in the job journal with who asked (`by`, as a Move's): host/served/jobs.py `power`."""
     action = msg.get("action")
     if action == "motor":
         return motor(live, msg, page)
@@ -249,13 +250,16 @@ def power(live, msg: dict, page=None) -> dict | None:
     if action == "stop":
         _platform_stop(live, leg)
         return
+    from host.served import jobs  # (lazy: the journal's readers are above this module)
+
+    by = jobs.by(live, page)
     try:
         if action in ENERGIZING:
-            energize_locked(live, action, leg, live.work)
+            energize_locked(live, action, leg, live.work, by=by)
         else:
             if action == "release":
                 _hold(live, "power release")
-            live.session.drive_power(action, leg=leg)
+            live.session.drive_power(action, leg=leg, by=by)
     finally:
         if action != "enable":
             _hold(live, f"power {action}")
@@ -266,7 +270,7 @@ def power(live, msg: dict, page=None) -> dict | None:
 ENERGIZING = ("enable", "reboot", "clear")
 
 
-def energize_locked(live, action: str, leg, work: Work) -> None:
+def energize_locked(live, action: str, leg, work: Work, by: dict | None = None) -> None:
     """The one energizing helper of every platform verb that turns drives on (enable, clear, reboot): under the runner's
     lock (R), all reads first (the View, the rules: `power_rules`), then the final check that its `work` is not over, then the one write, with nothing between the check
     and the write but the write (#242). A Stop admitted during the write (its G474 stop is never queued behind R, so it may go out before this
@@ -275,6 +279,6 @@ def energize_locked(live, action: str, leg, work: Work) -> None:
     with s.runner.lock:
         s.power_rules(action, leg)  # I/O: every read comes before the final check
         work.check()  # the final check; from here to the write, no I/O
-        s.send_power(action, leg)  # the write
+        s.send_power(action, leg, by=by)  # the write
         if live.stops.came_since(work.epoch):  # (a brief admission-lock read: no I/O)
             s.machine.power("stop")  # the bound on the ON window: one serial write (docs/pitfalls.md)
