@@ -1,1 +1,7 @@
 # ID shard BRANCH I K | ID cmd BRANCH NAME CMD...      most urgent first; the runner (branch cloud/runner) takes the first unclaimed one
+pf-001 cmd prepare-flow pf-lint npm run lint
+pf-002 cmd prepare-flow pf-prepfit sh tools/test-one.sh tests/test_prepfit.py
+pf-003 cmd prepare-flow pf-modegate sh tools/test-one.sh tests/test_modegate.py
+pf-004 cmd prepare-flow pf-imuid sh tools/test-one.sh tests/test_imuid.py
+pf-005 cmd prepare-flow pf-recal-unit sh tools/test-one.sh tests/test_recalibrate.py -k not-through-the-hub
+pf-006 cmd prepare-flow pf-recal-hub sh tools/test-one.sh tests/test_recalibrate.py -k 'through_the_hub'
