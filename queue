@@ -584,6 +584,7 @@ sr-smqp2 cmd cloud/sim-real-give sr-smqp2 uv run python lab/scan.py -o $OUT -j $
 sr-smq1 cmd cloud/sim-real-give sr-smq1 uv run python lab/scan.py -o $OUT -j $(nproc) --seeds 0-7 'q1=tennis:pits=0.07,pits_share=0.3,relief=0.0122,roll=9.94e-4,roll_fast=6.72e-4,roll_s=1.29e-3' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
 sr-smq2 cmd cloud/sim-real-give sr-smq2 uv run python lab/scan.py -o $OUT -j $(nproc) --seeds 0-7 'q2=tennis:pits=0.07,pits_share=0.3,relief=0.0122,roll=1.17e-3,roll_fast=6.72e-4,roll_v=0.04,roll_s=1.4e-3' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
 sr-smq3 cmd cloud/sim-real-give sr-smq3 uv run python lab/scan.py -o $OUT -j $(nproc) --seeds 0-7 'q3=tennis:pits=0.087,pits_share=0.3,relief=0.0087,roll=9.94e-4,roll_fast=6.72e-4,roll_s=1.29e-3' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
+sr-smq4 cmd cloud/sim-real-give sr-smq4 uv run python lab/scan.py -o $OUT -j $(nproc) --seeds 0-7 'q4=tennis:pits=0.087,pits_share=0.2,relief=0.0122,roll=9.94e-4,roll_fast=6.72e-4,roll_s=1.29e-3' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
 cn-grid cmd cone-bound-nudge cn-grid env KIND=0 sh review/judge.sh here adv ballfast 0 8000
 cn-fast cmd cone-bound-nudge cn-fast sh review/judge.sh here adv ballfast 0 12000; sh review/judge.sh 30e447837 adv ballfast 0 6000
 cn-new cmd cone-bound-nudge cn-new sh review/judge.sh here adv balllaw 0 6000; sh review/judge.sh here adv balljump 0 6000
