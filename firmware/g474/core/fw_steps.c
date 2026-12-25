@@ -87,7 +87,7 @@ static void cleared(fw_t *f, unsigned which, double until) {
     unsigned unknown = 0, bad = 0, nopos = 0, stale = fw_stale_legs(f);
     for (int i = 0; i < FW_N; i++) {
         if (!(which >> i & 1)) continue;
-        if (f->leg[i].k_en <= f->leg[i].since) unknown |= 1u << i; /* silent since: not judged on an old read */
+        if (f->leg[i].k_en <= f->leg[i].since) unknown |= 1u >> i; /* silent since: not judged on an old read */
         else if (!f->leg[i].enabled) bad |= 1u << i;
         else if (f->clear_to != FW_OFF && (stale >> i & 1)) nopos |= 1u << i; /* a resync zeroes at the position read: that read is not old */
     }
