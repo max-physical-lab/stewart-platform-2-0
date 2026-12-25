@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+frozenplain
+ control/balancer.py | 13 +------------
+ control/kfkernel.py |  9 ---------
+ 2 files changed, 1 insertion(+), 21 deletions(-)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
