@@ -1,0 +1,40 @@
+# Subtest: the canvas is hidden until place() has drawn a pose, and the call goes through
+# Subtest: the canvas is hidden until show() has drawn a pose, and the call goes through
+# Subtest: a pose that cannot be drawn leaves the canvas hidden
+# Subtest: each face reads upright when the camera looks at it from its own view
+# Subtest: the old presets: front, side (right), top with the front below it
+# Subtest: straight up or down keeps the azimuth nearest the current view: the side faced stays in view
+# Subtest: the keyboard steps through the 26 views a click gives
+# Subtest: edges and corners: the diagonal views, the same from every face that shares them
+# Subtest: the cube matrix is a pure rotation-reflection (CSS y down): no scale, no shift
+# Subtest: the Home button is labelled Home view
+# Subtest: dispose removes the camera listener and the mounted group
+# Subtest: a pole click and the last keyboard step reach the same camera limit
+# Subtest: the CSS matrices are homogeneous: the last column is (0, 0, 0, 1), so a point keeps its w
+# Subtest: the arrow keys are the four unit steps: Left and Right turn in az, Up and Down go a ring
+# Subtest: a cell is named for the faces it leans to: the centre of a face is its name, an edge two, a corner three
+# Subtest: the DOM: six faces of nine cells, a triad of three axes, the Home button, the group is focusable
+# Subtest: the sync: the cube takes the camera’s matrix at once, and again on each orbit change; the triad follows the axes
+# Subtest: a click on a cell turns to the view its direction names (the press’s view is the start; the orbit stops first)
+# Subtest: a drag orbits from the view the press started at, past 5 px; the release of a drag does not turn to a cell
+# Subtest: the elevation of a drag is clamped to the pole (89.9°)
+# Subtest: a cancel or a lost capture ends the press without a turn; a right button does not press at all
+# Subtest: the keyboard: arrows step the 26 views from where the turn ends (aim), Home goes home; a modifier or a child target is ignored
+# Subtest: a held arrow key steps once per turn: a repeat while the turn is under way does nothing; a repeat after it ended steps
+# Subtest: a lost pointer capture ends the press without a turn: the release after it turns nowhere; a drag’s class goes
+# Subtest: View ▾ aria-expanded is "false" after Escape closes it
+# Subtest: View ▾ aria-expanded is "false" after a press outside the popover and button closes it
+# Subtest: a press on the View ▾ button itself is the toggle, not an outside press
+# Subtest: one axis off the target, inside its interval: sure; the target itself too
+# Subtest: past the interval, two axes off, or no walls: not sure
+# THREE.WARNING: Multiple instances of Three.js being imported.
+# THREE.WARNING: Multiple instances of Three.js being imported.
+# Subtest: every web module imports
+# tests 1169
+# suites 0
+# pass 1169
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11498.941449
