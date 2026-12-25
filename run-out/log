@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S62 130 passed, 2 warnings in 12.22s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== S63 130 passed, 2 warnings in 12.19s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== S64 130 passed, 2 warnings in 11.92s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== S65 1 failed, 129 passed, 2 warnings in 11.35s
+LOGgrep E   TypeError: test_a_restore_admitted_before_a_stop_writes_nothing.<locals>.FakeStore.restore() got an unexpected keyword argument 'adjust'
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_restore_admitted_before_a_stop_writes_nothing
