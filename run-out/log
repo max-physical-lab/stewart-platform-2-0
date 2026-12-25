@@ -1,0 +1,54 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+   --> evals/ballenv.py:370:12
+    |
+369 |             raise RuntimeError(f"{self.test}: the trial ended without the episode ending")
+    -         if snap["rel"] < self._prev_rel - 1e-9:  # the trial touched itself and was run again from its start (evals/scenarios.py run)
+370 +         if (
+371 +             snap["rel"] < self._prev_rel - 1e-9
+372 +         ):  # the trial touched itself and was run again from its start (evals/scenarios.py run)
+373 |             self._active = False
+374 |             self._stop()
+    -             raise RuntimeError(f"{self.test}: the trial restarted itself (its parts touched); the episode is invalid, reset with another seed")
+375 +             raise RuntimeError(
+376 +                 f"{self.test}: the trial restarted itself (its parts touched); the episode is invalid, reset with another seed"
+377 +             )
+378 |         dt = snap["rel"] - self._prev_rel
+--------------------------------------------------------------------------------
+453 |         return {
+    -             "reward_terms": {"off_mm": float(mean_d), "shake_deg_s": float(shake), "rail": int(contacts), "rail_s": float(rail_s)},
+454 +             "reward_terms": {
+455 +                 "off_mm": float(mean_d),
+456 +                 "shake_deg_s": float(shake),
+457 +                 "rail": int(contacts),
+458 +                 "rail_s": float(rail_s),
+459 +             },
+460 |             "privileged": np.concatenate([snap["true"], self._machine]).astype(np.float32),
+    |
+
+1 file would be reformatted, 1595 files already formatted
+lint: ruff-format FAILED (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (8 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: depcruise ok (2 s)
+lint: depcruise-agent ok (1 s)
+lint: strict-js ok (6 s)
+lint: tsc ok (5 s)
+lint: knip ok (2 s)
+lint: eslint ok (3 s)
+lint: lizard ok (2 s)
+lint: failed: ruff-format (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 14s  (01-sh-tools-lint-sh.log)
