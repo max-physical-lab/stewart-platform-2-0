@@ -1525,3 +1525,4 @@ ps-2a cmd cloud/platespeed ps-2a sh evals/simspeed_cases.sh 2 a
 ps-0b cmd cloud/platespeed ps-0b sh evals/simspeed_cases.sh 0 b
 ps-1b cmd cloud/platespeed ps-1b sh evals/simspeed_cases.sh 1 b
 ps-2b cmd cloud/platespeed ps-2b sh evals/simspeed_cases.sh 2 b
+ipc1-lint cmd ipc-class ipc1-lint npm run lint
