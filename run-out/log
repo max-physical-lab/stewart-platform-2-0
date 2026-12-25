@@ -1,0 +1,24 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+complexity: new offender host/safety/continuity.py::read_last_pose: cc 21, statements <=50
+complexity: new offender tests/test_real_emu.py::test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes: cc 17, statements <=50
+complexity: tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash grew: complexity 24 -> 25
+complexity: tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash grew: statements 59 -> 60
+complexity: 79 offenders (failed)
+lint: complexity FAILED (1 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (0 s)
+lint: lizard ok (0 s)
+lint: failed: complexity (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 2s  (01-sh-tools-lint-sh.log)

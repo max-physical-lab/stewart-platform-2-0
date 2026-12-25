@@ -1,0 +1,501 @@
+
+> bootstrap
+> sh tools/bootstrap.sh
+
+bootstrap: npm ci
+bootstrap: sp2-daemon (deploy/build-rtcore.sh)
+bootstrap: uv sync --frozen
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Checked 132 packages in 1ms
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+> prepare
+> git config core.hooksPath tools/hooks && git config merge.regen.driver true || true
+
+
+added 161 packages in 3s
+bootstrap: built products are not fresh here: looking on this Mac (tools/assets-pull.sh local)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: term balls; code changed since deploy/20261225T103650Z-a1a159ceb064-8-g453a018c8867 (host.session.balllag; `npm run lag`)
+stale assets (check: ball lag, host/machine/balllag.py; `npm run lag`): assets/ball_lag.json is stale (term balls changed since deploy/20261225T103650Z-a1a159ceb064-8-g453a018c8867 made it): run `npm run lag`
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: term balls; code changed since deploy/20261225T103650Z-a1a159ceb064-8-g453a018c8867 (host.session.balllag; `npm run lag`)
+stale assets (check: ball lag, host/machine/balllag.py; `npm run lag`): assets/ball_lag.json is stale (term balls changed since deploy/20261225T103650Z-a1a159ceb064-8-g453a018c8867 made it): run `npm run lag`
+assets: stale here; 
+bootstrap: none here: trying the newest published copy (tools/products-fetch.sh)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-made: no delivery.json shared for these inputs (0b368511cc0e526d000513aa)
+products-made: no ball_lag.json shared for these inputs (4700803811afd23e4b4a1308)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: term servo; code changed since deploy/20261225T055959Z-19be10701f57-10-gec5502479862 (host.session.balllag; `npm run lag`)
+delivery.json      stale: term files; code changed since deploy/20261225T022826Z-d313cb6746c8-5-g2217809d730b (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+products-fetch: products-20261225T063900Z-ec55024798624fd7cf5381bfe2542338a3887c7e.tar.gz is not fresh for this checkout (the reasons above): not placed
+bootstrap: built products are not fresh here: trying felix's copy (tools/assets-pull.sh felix)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: term balls; code changed since deploy/20261225T103650Z-a1a159ceb064-8-g453a018c8867 (host.session.balllag; `npm run lag`)
+stale assets (check: ball lag, host/machine/balllag.py; `npm run lag`): assets/ball_lag.json is stale (term balls changed since deploy/20261225T103650Z-a1a159ceb064-8-g453a018c8867 made it): run `npm run lag`
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: term balls; code changed since deploy/20261225T103650Z-a1a159ceb064-8-g453a018c8867 (host.session.balllag; `npm run lag`)
+stale assets (check: ball lag, host/machine/balllag.py; `npm run lag`): assets/ball_lag.json is stale (term balls changed since deploy/20261225T103650Z-a1a159ceb064-8-g453a018c8867 made it): run `npm run lag`
+assets: stale here; felix not answering ssh (kept as it is)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-made: no delivery.json shared for these inputs (0b368511cc0e526d000513aa)
+products-made: no ball_lag.json shared for these inputs (4700803811afd23e4b4a1308)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: term servo; code changed since deploy/20261225T055959Z-19be10701f57-10-gec5502479862 (host.session.balllag; `npm run lag`)
+delivery.json      stale: term files; code changed since deploy/20261225T022826Z-d313cb6746c8-5-g2217809d730b (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+products-fetch: measuring the stale tables here (about 3 min on 4 cores); the next machine with these inputs takes them
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+delivery.json: taken from /root/.cache/sp2-products/delivery.json/e2bdeb38118bfd91d2629aa0549e81744c135855e0ab3a4916371df7331fc8cc (the same signature was made before; SP2_REMAKE=1 makes it again)
+{
+ "spread": 0.00255612036442398,
+ "peak": 333.378138958308,
+ "kvkp": 175180.02955156757,
+ "even": 109.48751846972974,
+ "runs": [
+  {
+   "seed": 1,
+   "phase": 0.0,
+   "max": 321.674470759558,
+   "p999": 308.7693656924998
+  },
+  {
+   "seed": 1,
+   "phase": 0.0625,
+   "max": 321.41127256022594,
+   "p999": 309.29998589311845
+  },
+  {
+   "seed": 1,
+   "phase": 0.125,
+   "max": 322.40243183474325,
+   "p999": 308.9030080186237
+  },
+  {
+   "seed": 1,
+   "phase": 0.1875,
+   "max": 319.9948676618317,
+   "p999": 309.1093247002393
+  },
+  {
+   "seed": 1,
+   "phase": 0.25,
+   "max": 316.73371026435666,
+   "p999": 309.5925635502299
+  },
+  {
+   "seed": 1,
+   "phase": 0.3125,
+   "max": 316.11288807655353,
+   "p999": 309.5360335639626
+  },
+  {
+   "seed": 1,
+   "phase": 0.375,
+   "max": 321.4112725602234,
+   "p999": 309.47910462145177
+  },
+  {
+   "seed": 1,
+   "phase": 0.4375,
+   "max": 321.3397490725116,
+   "p999": 308.99961546674206
+  },
+  {
+   "seed": 1,
+   "phase": 0.5,
+   "max": 319.2569049037316,
+   "p999": 308.3434984170905
+  },
+  {
+   "seed": 1,
+   "phase": 0.5625,
+   "max": 320.3713802054207,
+   "p999": 307.7330518734058
+  },
+  {
+   "seed": 1,
+   "phase": 0.625,
+   "max": 319.4314226364565,
+   "p999": 309.58227730130386
+  },
+  {
+   "seed": 1,
+   "phase": 0.6875,
+   "max": 316.3951288672431,
+   "p999": 309.30277044567777
+  },
+  {
+   "seed": 1,
+   "phase": 0.75,
+   "max": 319.06134524494166,
+   "p999": 308.32549100075914
+  },
+  {
+   "seed": 1,
+   "phase": 0.8125,
+   "max": 319.38760767659846,
+   "p999": 309.58222823502854
+  },
+  {
+   "seed": 1,
+   "phase": 0.875,
+   "max": 323.04149471847444,
+   "p999": 309.8056514424091
+  },
+  {
+   "seed": 1,
+   "phase": 0.9375,
+   "max": 319.0129901989636,
+   "p999": 309.4344589303584
+  },
+  {
+   "seed": 2,
+   "phase": 0.0,
+   "max": 330.69839379082816,
+   "p999": 307.0299941586426
+  },
+  {
+   "seed": 2,
+   "phase": 0.0625,
+   "max": 327.66032534592085,
+   "p999": 306.7821112071327
+  },
+  {
+   "seed": 2,
+   "phase": 0.125,
+   "max": 318.0451495162925,
+   "p999": 307.13356347767314
+  },
+  {
+   "seed": 2,
+   "phase": 0.1875,
+   "max": 319.77496587958854,
+   "p999": 307.42872291335055
+  },
+  {
+   "seed": 2,
+   "phase": 0.25,
+   "max": 329.2447176998994,
+   "p999": 307.1107826724006
+  },
+  {
+   "seed": 2,
+   "phase": 0.3125,
+   "max": 322.44096612431065,
+   "p999": 307.84688570045915
+  },
+  {
+   "seed": 2,
+   "phase": 0.375,
+   "max": 333.378138958308,
+   "p999": 307.36757458564824
+  },
+  {
+   "seed": 2,
+   "phase": 0.4375,
+   "max": 318.9548249386318,
+   "p999": 307.0615461426059
+  },
+  {
+   "seed": 2,
+   "phase": 0.5,
+   "max": 320.3514696540559,
+   "p999": 307.1669727446225
+  },
+  {
+   "seed": 2,
+   "phase": 0.5625,
+   "max": 322.8010749630173,
+   "p999": 306.9565420280091
+  },
+  {
+   "seed": 2,
+   "phase": 0.625,
+   "max": 322.08139813617737,
+   "p999": 307.57070324022266
+  },
+  {
+   "seed": 2,
+   "phase": 0.6875,
+   "max": 319.31947148226976,
+   "p999": 307.4999231392412
+  },
+  {
+   "seed": 2,
+   "phase": 0.75,
+   "max": 320.26504618661755,
+   "p999": 306.7289425186378
+  },
+  {
+   "seed": 2,
+   "phase": 0.8125,
+   "max": 318.2896319772072,
+   "p999": 307.45523870918277
+  },
+  {
+   "seed": 2,
+   "phase": 0.875,
+   "max": 320.76334070861805,
+   "p999": 307.2526922495161
+  },
+  {
+   "seed": 2,
+   "phase": 0.9375,
+   "max": 318.3882863973711,
+   "p999": 307.4743442733783
+  },
+  {
+   "seed": 3,
+   "phase": 0.0,
+   "max": 330.41906050695366,
+   "p999": 308.11460746846166
+  },
+  {
+   "seed": 3,
+   "phase": 0.0625,
+   "max": 325.450940325865,
+   "p999": 308.0157823926306
+  },
+  {
+   "seed": 3,
+   "phase": 0.125,
+   "max": 318.1926831825896,
+   "p999": 308.12979139294544
+  },
+  {
+   "seed": 3,
+   "phase": 0.1875,
+   "max": 329.84840761252417,
+   "p999": 307.99147328709245
+  },
+  {
+   "seed": 3,
+   "phase": 0.25,
+   "max": 318.82536680132205,
+   "p999": 308.0226543380475
+  },
+  {
+   "seed": 3,
+   "phase": 0.3125,
+   "max": 317.1572130663906,
+   "p999": 307.7958742896886
+  },
+  {
+   "seed": 3,
+   "phase": 0.375,
+   "max": 323.1817667232108,
+   "p999": 307.6565856949585
+  },
+  {
+   "seed": 3,
+   "phase": 0.4375,
+   "max": 323.56320716153067,
+   "p999": 307.5772154904682
+  },
+  {
+   "seed": 3,
+   "phase": 0.5,
+   "max": 317.8032715845627,
+   "p999": 308.11871859181576
+  },
+  {
+   "seed": 3,
+   "phase": 0.5625,
+   "max": 323.4462295550972,
+   "p999": 307.6075743200652
+  },
+  {
+   "seed": 3,
+   "phase": 0.625,
+   "max": 325.9516209132651,
+   "p999": 308.26438322056396
+  },
+  {
+   "seed": 3,
+   "phase": 0.6875,
+   "max": 316.8510421203358,
+   "p999": 307.9251983150334
+  },
+  {
+   "seed": 3,
+   "phase": 0.75,
+   "max": 327.0764301106045,
+   "p999": 308.57140490923575
+  },
+  {
+   "seed": 3,
+   "phase": 0.8125,
+   "max": 325.95162091324016,
+   "p999": 308.2643832204391
+  },
+  {
+   "seed": 3,
+   "phase": 0.875,
+   "max": 317.56667803074845,
+   "p999": 308.07964602843913
+  },
+  {
+   "seed": 3,
+   "phase": 0.9375,
+   "max": 323.38736223127773,
+   "p999": 307.5452525353404
+  }
+ ],
+ "timing": {
+  "rate": 800,
+  "rest": 2.0,
+  "firmware": {
+   "firmware/g474/core/fw_admit.c": "c1:2bae7119f8ba4846",
+   "firmware/g474/core/fw_app.c": "c1:81adc69a3617a6cb",
+   "firmware/g474/core/fw_app.h": "c1:b01116e05eecc444",
+   "firmware/g474/core/fw_aux.c": "c1:107a8c0a1248f114",
+   "firmware/g474/core/fw_aux.h": "c1:7d8128ab5cc3587e",
+   "firmware/g474/core/fw_bittime.c": "c1:9e3b5d13594446ff",
+   "firmware/g474/core/fw_bittime.h": "c1:61f9576621ae6bba",
+   "firmware/g474/core/fw_boot.c": "c1:56f6582d0346d14a",
+   "firmware/g474/core/fw_bootdrill.h": "c1:ca8934d982bf50ca",
+   "firmware/g474/core/fw_bootloop.c": "c1:b073461691d788db",
+   "firmware/g474/core/fw_bootloop.h": "c1:e1c8f740dfaf1286",
+   "firmware/g474/core/fw_buserr.c": "c1:07b52c72e9e6eeec",
+   "firmware/g474/core/fw_can42d.c": "c1:07d8607df2de7517",
+   "firmware/g474/core/fw_can42d.h": "c1:951d2e7e91fe256e",
+   "firmware/g474/core/fw_canbits.c": "c1:25429a3b5caf8ddb",
+   "firmware/g474/core/fw_canbits.h": "c1:d6cbf1e9382f91f9",
+   "firmware/g474/core/fw_cfg.h": "c1:ef44f7cc25614a6a",
+   "firmware/g474/core/fw_config.c": "c1:e2bed49c03a87acd",
+   "firmware/g474/core/fw_core.h": "c1:b420e6a7d99f663e",
+   "firmware/g474/core/fw_ctl.c": "c1:a91624b5bdda1324",
+   "firmware/g474/core/fw_diag.c": "c1:3af0f5ccd9690bed",
+   "firmware/g474/core/fw_diag.h": "c1:208b861ebe259100",
+   "firmware/g474/core/fw_fan.c": "c1:a4b9ed0f14d6051b",
+   "firmware/g474/core/fw_fan.h": "c1:109d372c614bc795",
+   "firmware/g474/core/fw_fault.c": "c1:cdf970e82f7fccfe",
+   "firmware/g474/core/fw_log.c": "c1:3480b3b42db644cd",
+   "firmware/g474/core/fw_log.h": "c1:9d174242b275561f",
+   "firmware/g474/core/fw_mpwr.c": "c1:d9339334cee19833",
+   "firmware/g474/core/fw_mpwr.h": "c1:9a74c48ff9ad6944",
+   "firmware/g474/core/fw_ping.c": "c1:24c01b4454429d5e",
+   "firmware/g474/core/fw_play.c": "c1:e0ca4a73538db5e2",
+   "firmware/g474/core/fw_play.h": "c1:4ad9aa401b2d924d",
+   "firmware/g474/core/fw_power.c": "c1:94898ba2909f5a7a",
+   "firmware/g474/core/fw_prove.c": "c1:cd66225dec8d25c1",
+   "firmware/g474/core/fw_reads.c": "c1:86ff51a95e952938",
+   "firmware/g474/core/fw_run.c": "c1:d13d1643b61dd841",
+   "firmware/g474/core/fw_send.c": "c1:39f9b5a593f26e6d",
+   "firmware/g474/core/fw_slots.c": "c1:15dcea71757ff0cd",
+   "firmware/g474/core/fw_steps.c": "c1:fc845e6dcee1c89e",
+   "firmware/g474/core/fw_text.c": "c1:93a1e1dcba1dac3f",
+   "firmware/g474/core/fw_tick.c": "c1:06e12e7cece8b3a8",
+   "firmware/g474/core/fw_tick.h": "c1:f238b47545f4c640",
+   "firmware/g474/core/fw_turn.c": "c1:8fb3e875ba558f91",
+   "firmware/g474/core/fw_wire.c": "c1:acb178c666e0a185",
+   "firmware/g474/core/fw_wire.h": "c1:8901d3b74c2de4ba",
+   "firmware/g474/src/app_priv.h": "c1:32a8b1e106b520cc",
+   "firmware/g474/src/hal_aux.c": "c1:106f76ba9d1e441f",
+   "firmware/g474/src/hal_can.c": "c1:18c992010ffbab21",
+   "firmware/g474/src/hal_can.h": "c1:32e497acb42c5c66",
+   "firmware/g474/src/hal_can_irq.c": "c1:d9162e93be226dd8",
+   "firmware/g474/src/hal_clock.c": "c1:76ef4ce9854ec2e0",
+   "firmware/g474/src/hal_core.c": "c1:998efb428bd0fd68",
+   "firmware/g474/src/hal_dcmp.c": "c1:b4035ff84ff916cb",
+   "firmware/g474/src/hal_halt.c": "c1:98e3677febed613b",
+   "firmware/g474/src/hal_mpwr.c": "c1:4db2f9c47d47090f",
+   "firmware/g474/src/hal_prof.c": "c1:504c114a5be5f0ae",
+   "firmware/g474/src/hal_pwm.c": "c1:6f41449d238b7a06",
+   "firmware/g474/src/hal_stall.c": "c1:7f4e35dbc572227a",
+   "firmware/g474/src/hal_time.c": "c1:d99682265235b683",
+   "firmware/g474/src/hal_trace.c": "c1:7fd1455522adceef",
+   "firmware/g474/src/hal_uart.c": "c1:b97cc97cc3646de9",
+   "firmware/g474/src/main.c": "c1:ad489b231ace7d01",
+   "firmware/g474/src/usb_cdc.c": "c1:ddf2a31801112ebf",
+   "firmware/g474/src/usb_conf.c": "c1:0bfb1f6515a0913b",
+   "firmware/g474/src/usb_desc.c": "c1:bf9190fcdcfa647a",
+   "firmware/g474/src/usb_link.c": "c1:7545d37b1157441e"
+  },
+  "latency": [
+   0.000125,
+   0.001
+  ],
+  "tick_jitter": 3e-05,
+  "fw_tick": 0.00125,
+  "xtal": 5e-05,
+  "drive_tick": 0.000995,
+  "drift": 0.005,
+  "can": [
+   500000.0,
+   [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     3,
+     4,
+     5
+    ]
+   ]
+  ],
+  "can_jitter": [
+   5e-05,
+   0.015
+  ],
+  "drive": [
+   0.00065,
+   0.000334,
+   6,
+   0.004750000000000001
+  ],
+  "version": 1,
+  "protocol": [
+   16,
+   [
+    1,
+    2,
+    3
+   ],
+   2.5,
+   0.5,
+   3000.0,
+   200
+  ],
+  "servo": {
+   "acc": 1.4500000000000004,
+   "amax": 30250.644505471293,
+   "dt": 0.0001,
+   "ff": 1.0,
+   "kp": 450.38590585143635,
+   "kv": 388.9553986384117,
+   "pacc": 1138975.1084230694,
+   "pbrk": 2405169.8520372584,
+   "td": 0.0008160291397767583
+  },
+  "vdc": 24.0,
+  "files": {
+   "web/assets/stewart.xml": "20d1ab28b9303884",
+   "web/assets/rig.json": "j1:9fcb55ab4b6812f2",
+   "hw/servo.json": "j1:6332437144a91bb5",
+   "twin/materials.json": "j1:b38841b52553cd05"
+  },
+  "plant": {
+   "macro": 5,
+   "rest_v": 0.05,
+   "rest_slip": 0.005,
+   "rest_wh": 0.34,
+   "rest_t": 0.003,
+   "a_every": 0.004,
+   "fd_delta": 0.001
+  }
+ },
+ "source": "host/session/delivery.py"
+}
+products-made: delivery.json, ball_lag.json shared on cloud/made
+fresh
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-fetch: placed products-20261225T063900Z-ec55024798624fd7cf5381bfe2542338a3887c7e.tar.gz from the published products (fresh for this checkout)
+bootstrap: built products fetched and fresh for this checkout
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-71a51e79b281
+bootstrap: ready. The push gate (pre-push hook) is on: commit, `sh tools/ship.sh` (merge queue). ship runs lint and the tests the branch reaches before anything is pushed.
