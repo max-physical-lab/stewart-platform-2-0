@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________________ test_a_hub_never_reads_the_table_of_processes _________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fe8fb3b2c40>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-88/test_a_hub_never_reads_the_tab0')
+
+    def test_a_hub_never_reads_the_table_of_processes(monkeypatch, tmp_path):
+        """#2055: psutil holds the interpreter lock while the kernel answers, and on a busy machine it answers for seconds: every thread of the hub, the one
+        that sends to the plate too, stood still that long. Every way psutil has to list processes goes through `pids`."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        reads, pids = [], psutil.pids
+        monkeypatch.setattr(psutil, "pids", lambda: reads.append(threading.current_thread().name) or pids())
+        psutil.Process().children()
+>       assert reads.pop() == "MainThread" and reads == []  # (a read is seen)
+               ^^^^^^^^^^^
+E       IndexError: pop from empty list
+
+tests/test_deploy_info.py:173: IndexError
+=========================== short test summary info ============================
+FAILED tests/test_deploy_info.py::test_a_hub_never_reads_the_table_of_processes
+1 failed, 26 deselected in 1.01s
+red rc 1 (1 wanted)
