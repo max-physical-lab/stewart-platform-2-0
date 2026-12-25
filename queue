@@ -302,3 +302,4 @@ hs-t9 cmd handshake hsT9 sh tools/test-one.sh tests/test_realpowerup.py
 hs-t10 cmd handshake hsT10 sh tools/test-one.sh tests/test_rtclient_stop_rows.py
 hs-t11 cmd handshake hsT11 sh tools/test-one.sh tests/test_espaux.py
 hs-t12 cmd handshake hsT12 sh tools/test-one.sh tests/test_calwrites.py
+hs-t13 cmd handshake hsT13 sh tools/test-one.sh tests/test_rezero.py
