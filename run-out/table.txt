@@ -1,0 +1,3 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F10 tennis seeds 100-129 u90      passed 29/30 rail 1 largest off med 12 p90 22 rms med 4.2; rail at [(112, 19.1)]
+F10 tennis seeds 100-129 rate1.4  passed 30/30 rail 0 largest off med 12 p90 16 rms med 3.9; rail at []
