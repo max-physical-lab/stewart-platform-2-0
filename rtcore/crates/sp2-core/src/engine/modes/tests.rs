@@ -237,13 +237,14 @@ fn dt_min_is_the_least_of_the_window_and_the_step() {
 /// nothing), at the allowance along the way, counting a speed already along it; or `1 / omega` where that is longer (#2015).
 #[test]
 fn traverse_time_is_the_covering_time_at_the_allowance_along_the_way() {
-    let scale = [1.0; LEGS];
-    for (v, v_along) in [(-30.0, 30.0), (0.0, 0.0), (30.0, -30.0)] {
+    let scale: [f64; LEGS] = [1.0; LEGS];
+    let cases: [(f64, f64); 3] = [(-30.0, 30.0), (0.0, 0.0), (30.0, -30.0)];
+    for (v, v_along) in cases {
         let mut f = following(Some(CONE));
         f.v[3] = v;
         let mut tgt = [0.0; LEGS];
         tgt[3] = -40.0;
-        let mut dir = [0.0; LEGS];
+        let mut dir: [f64; LEGS] = [0.0; LEGS];
         dir[3] = -1.0;
         let active: [bool; LEGS] = std::array::from_fn(|i| {
             f.v[i].abs() > ACTIVE_EPS || (tgt[i] - f.x[i]).abs() > ACTIVE_EPS
