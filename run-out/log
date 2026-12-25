@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..F...                                                                   [100%]
+=================================== FAILURES ===================================
+______________ test_residual_is_clipped_and_the_cone_still_binds _______________
+
+    def test_residual_is_clipped_and_the_cone_still_binds():
+        """An action past the bounds is the bounded one; every asked tilt stays inside the cone the law was certified with."""
+        env = BallEnv("G1", ball="tennis", episode_s=2.0)
+        _seen, clipped = _run(env, 4, np.array([5.0, -5.0]))
+        _seen, bounded = _run(env, 4, np.array([1.0, -1.0]))
+        last_a, last_b = clipped[-1], bounded[-1]
+        np.testing.assert_array_equal(
+            np.array([(s[1], s[2]) for s in last_a["sightings"]]), np.array([(s[1], s[2]) for s in last_b["sightings"]])
+        )
+        for info in bounded:
+            assert np.hypot(*info["asked_tilt_deg"]) <= info["cone_deg"] + 1e-6
+            terms = info["reward_terms"]
+>           assert terms["off_mm"] >= 0 and terms["shake_deg_s"] >= 0 and terms["rail"] == 0 and terms["rail_s"] == 0.0
+E           assert (99.44359159426259 >= 0 and 0.0 >= 0 and 1 == 0)
+
+tests/test_ballenv.py:71: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ballenv.py::test_residual_is_clipped_and_the_cone_still_binds
+1 failed, 5 passed in 81.69s (0:01:21)
