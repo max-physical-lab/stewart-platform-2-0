@@ -1,0 +1,10 @@
+    Updating crates.io index
+     Locking 12 packages to highest Rust 1.100.1 compatible versions
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling ct1 v0.1.0 (/home/user/stewart-platform-2-0/review/ct1)
+    Finished `release` profile [optimized] target(s) in 4.65s
