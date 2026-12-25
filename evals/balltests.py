@@ -3,16 +3,18 @@
     uv run python -m evals.balltests [G …] [--from 1] [--to 6] [--runs N] [-j N] [--truth SPEC|rand] [--ctl k=v,…] [--kf k=v,…] [-o DIR]
     uv run python -m evals.balltests G --hub real [--record bal-1224] [--from 3]
     uv run python -m evals.balltests G4 --seeds 0-4 [-j N] > g4-0-4.jsonl
+    uv run python -m evals.balltests G1 G2 H1 --seeds 0-4 --hub real [--record bal-1224]
 
 Simulated: 20 runs a level, seeds 0 to 19, each with a hidden level error and a camera drawn from its seed (`draw`); a level is passed when every run
 passed. The ladder is climbed twice: with the ball the host believes in, which says what the machine may be given, and with a different unknown ball each
 seed (`rand`: "swap the ball, calibrate nothing"), which says whether that holds for any ball and stops nothing. `--truth` climbs it once, with that ball
 (`tennis`, `rand`, or any spec of hw/ballsample.py). A hub (`--hub sim|real|URL`): 3 runs, one after another through `host.client mode balance --test`, each
 recorded as RECORD-<test>-<seed>; the level ends at its first failure. A void run (host/base/balljudge.py) is neither: it is run again, counted, and
-VOIDS_MAX of them in a level end the ladder.
+VOIDS_MAX of them in a level end the ladder. On the real machine the camera looks at the legs before and after each run (evals/legs.py): a leg that has come
+loose voids the run and ends every ladder there and then, with exit code 1.
 
-A level in parts, for several machines (`G4 --seeds 0-4`): those simulated runs and no others, each as one line of json on stdout when it is over (the
-verdict; `ok` passed, `void` no verdict, `truth` the ball on the plate).
+Chosen runs (`G4 --seeds 0-4`: a level in parts for several machines, or the runs of an earlier round again on a hub): those and no others, whatever comes
+of them, each as one line of json on stdout when it is over (the verdict; `ok` passed, `void` no verdict, `truth` the ball on a simulated plate).
 
 The result is one line a ball, `G4` (the highest level passed), and the first failure in words. The json in DIR keeps every verdict and, of a simulated
 run, the raw record the scorecard reads (`python -m bench.card report`, given that file)."""
@@ -41,6 +43,7 @@ from control.balancer import ControlSpec, overrides
 from control.estimator import KFSpec
 from core import paths, procpool
 from core.rig import rig_of
+from evals import legs
 from evals.montecarlo import LATENCY_MS, LEVEL, NOISE_PX
 from evals.scenarios import run
 from host.base.balljudge import judge, said
@@ -168,7 +171,8 @@ def verdict(p: balltests.Program, log: dict[str, Any]) -> Verdict:
 
 def on_hub(hub: str, place: bool, record: str, ctl: str) -> Runs:
     """The runs of a level on a hub, one `host.client` command each (the one way a trial is run there). `place`: a simulated hub, whose ball is put on
-    the plate first; the real one's is there."""
+    the plate first and whose legs no camera sees; the real one's ball is there, and each of its verdicts has `legs`: the looks at them `before` and `after`.
+    One with a leg loose is void whatever it was, and `stop` says why no run is to follow."""
 
     def client(*words: str) -> dict[str, Any]:
         out = subprocess.run(
@@ -177,8 +181,19 @@ def on_hub(hub: str, place: bool, record: str, ctl: str) -> Runs:
         doc = json.loads(out.stdout) if out.stdout.strip() else {}
         return {"ok": out.returncode == 0, "result": doc.get("result") or {}, "error": doc.get("error") or {}}
 
+    looks: list[legs.Look] = []  # of the round
+
+    def look() -> legs.Look:
+        looks.append(legs.look(hub))
+        return looks[-1]
+
     def runs(test: str, seeds: list[int], attempt: int) -> Iterable[Verdict]:
         for seed in seeds:
+            # (the look after a run is the one before the next)
+            before = None if place else looks[-1] if looks and looks[-1]["judged"] else look()
+            if before is not None and (why := legs.loose(before, looks)) is not None:
+                yield {**_loose(test, seed, why), "legs": {"before": before, "after": None}, "run": None}
+                return
             if place and not (put := client("sim", "place", "xy=0,0"))["ok"]:
                 raise SystemExit(f"{test} seed {seed}: {put['error'].get('message')}")
             name = f"{record}-{test}-{seed}" + (f"-v{attempt}" if attempt else "")
@@ -196,18 +211,31 @@ def on_hub(hub: str, place: bool, record: str, ctl: str) -> Runs:
             doc = client(*words)
             if (trial := doc["result"].get("trial")) is None:  # refused, or the hub went away: no run was made
                 raise SystemExit(f"{test} seed {seed}: {doc['error'].get('message', 'no answer from host.client')}")
-            yield {**trial["test"], "checks": trial["checks"], "run": name}
+            v = {**trial["test"], "checks": trial["checks"], "run": name}
+            if before is not None:
+                after = look()
+                v["legs"] = {"before": before, "after": after}
+                if (why := legs.loose(after, looks)) is not None:
+                    yield {**v, **_loose(test, seed, why), "otherwise": said(v)}
+                    return
+            yield v
 
     return runs
+
+
+def _loose(test: str, seed: int, why: str) -> Verdict:
+    """What a loose leg makes of a run, one made or one not made for it."""
+    return {"test": test, "seed": seed, "ok": False, "void": why, "stop": why}
 
 
 def climb(
     mode: str, first: int, last: int, n: int, runs: Runs, *, stop_early: bool, say: Callable[[str], None] = print
 ) -> dict[str, Any]:
     """The levels `first` to `last` of `mode`, `n` runs each, until one fails: {mode, passed (the highest level passed; `first` - 1: none), voids, levels,
-    failure (the first, None), why (the ladder was ended by void runs), precision (F's: host/base/ballmarks.py)}. `stop_early`: a level's other runs are not
-    made once one has failed."""
+    failure (the first, None), why (the ladder was ended by void runs, or by the machine), stop (by the machine: no other ladder is to be climbed on it),
+    precision (F's: host/base/ballmarks.py)}. `stop_early`: a level's other runs are not made once one has failed."""
     out: dict[str, Any] = {"mode": mode, "passed": first - 1, "voids": 0, "levels": [], "failure": None, "why": None}
+    out["stop"] = False
     for level in range(first, last + 1):
         test = f"{mode}{level}"
         got, voids = _level(test, n, runs, stop_early, say)
@@ -216,7 +244,11 @@ def climb(
         row = _row(test, got, voids)
         out["levels"].append(row)
         off = f", {_off(row['path'])}" if row["path"] else ""
+        off += f"; {row['legs']}" if row["legs"] else ""
         say(f"{test}  {row['passed']}/{row['runs']} passed, {row['voids']} void{off}")
+        if voids and (why := voids[-1].get("stop")) is not None:
+            out |= {"why": f"{test}: {why}", "stop": True}
+            break
         if failed:
             out["failure"] = failed[0]
             break
@@ -232,6 +264,7 @@ def _row(test: str, got: list[Verdict], voids: list[Verdict]) -> dict[str, Any]:
     """One level's runs as one: how many, how many passed, and what they did together (`steps` None on a hub, whose verdicts have only their own totals)."""
     each = [e for v in got for e in v.get("steps", {}).get("each", [])]
     kept = [v["path"] for v in got if "path" in v]
+    looks = [v["legs"]["after"] or v["legs"]["before"] for v in got + voids if "legs" in v]
     return {
         "test": test,
         "runs": len(got),
@@ -239,6 +272,7 @@ def _row(test: str, got: list[Verdict], voids: list[Verdict]) -> dict[str, Any]:
         "voids": len(voids),
         "steps": step_totals(each) if each else None,
         "path": path_totals(kept) if kept else None,
+        "legs": legs.farthest(looks),
         "verdicts": got + voids,
     }
 
@@ -260,7 +294,7 @@ def _off(off: dict[str, Any]) -> str:
 def _level(
     test: str, n: int, runs: Runs, stop_early: bool, say: Callable[[str], None]
 ) -> tuple[list[Verdict], list[Verdict]]:
-    """(the verdicts, by seed; the void runs) of one level: a void seed is run again, until VOIDS_MAX of them."""
+    """(the verdicts, by seed; the void runs) of one level: a void seed is run again, until VOIDS_MAX of them or one that says `stop`."""
     got: dict[int, Verdict] = {}
     voids: list[Verdict] = []
     attempt = 0
@@ -272,7 +306,7 @@ def _level(
                 voids.append(v)
             else:
                 got[v["seed"]] = v
-            if len(voids) >= VOIDS_MAX or (stop_early and v["void"] is None and not v["ok"]):
+            if "stop" in v or len(voids) >= VOIDS_MAX or (stop_early and v["void"] is None and not v["ok"]):
                 return [got[s] for s in sorted(got)], voids
         attempt += 1
     return [got[s] for s in sorted(got)], voids
@@ -314,17 +348,18 @@ def seeds(text: str) -> range:
     return range(int(first), int(last or first) + 1)
 
 
-def part(tests: list[str], some: range, runs: Runs) -> None:
-    """The simulated runs of `tests` with the seeds `some`: a line of json each, without the run's raw record."""
+def part(tests: list[str], some: range, runs: Runs) -> bool:
+    """The runs of `tests` with the seeds `some`: a line of json each, without the run's raw record. False: the machine ended them (`stop`)."""
     for test in tests:
         for v in runs(test, list(some), 0):
             print(json.dumps({k: x for k, x in v.items() if k != "trial"}), flush=True)
+            if "stop" in v:
+                return False
+    return True
 
 
 def _simulators(a: argparse.Namespace) -> str | None:
     """The first word given that a hub would not hear of (None: there is none)."""
-    if a.seeds is not None:
-        return "--seeds is for the simulator: a hub runs its level whole"
     given = {"--kf": a.kf != "", "--truth": a.truth is not None, "--ball": a.ball != BENCH}
     name = next((k for k, is_given in given.items() if is_given), None)
     return name and f"{name} is for the simulator: a hub has its own ball, and takes the filter's settings in --ctl"
@@ -356,7 +391,7 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--from", dest="first", type=count, default=1)
     ap.add_argument("--to", dest="last", type=count, default=None, help="default: the last level of the mode")
     ap.add_argument("--runs", type=count, default=None, help="runs a level (default: 20 simulated, 3 on a hub)")
-    ap.add_argument("--seeds", type=seeds, default=None, help="simulated: only these runs (0-4) of the levels named")
+    ap.add_argument("--seeds", type=seeds, default=None, help="only these runs (0-4) of the levels named")
     ap.add_argument("-j", "--workers", dest="j", type=count, default=None, help="worker processes (simulated)")
     ap.add_argument(
         "--hub", default=None, help="run on this hub (sim, real or a URL) instead of the simulator in this process"
@@ -379,33 +414,50 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
     return a
 
 
+def _climbed(a: argparse.Namespace, runs: Runs, n: int, stop_early: bool) -> list[dict[str, Any]]:
+    """The ladders asked for, `n` runs a level unless `--runs` says otherwise, up to one the machine ended."""
+    out: list[dict[str, Any]] = []
+    for mode in a.modes:
+        last = min(a.last or 99, len(balltests.LEVELS[mode]))
+        out.append(climb(mode, a.first, last, a.runs or n, runs, stop_early=stop_early))
+        if out[-1]["stop"]:
+            break
+    return out
+
+
+def _at_hub(a: argparse.Namespace) -> list[dict[str, Any]]:
+    """The ladders on the hub of `--hub`. Chosen runs (`--seeds`) end the program, their lines printed: 1 when the machine ended them."""
+    runs = on_hub(a.hub, a.hub != "real", a.record or time.strftime("test-%m%d-%H%M"), a.ctl)
+    if a.seeds is not None:
+        sys.exit(0 if part(a.modes, a.seeds, runs) else 1)
+    return _climbed(a, runs, 3, True)
+
+
+def _simulated(a: argparse.Namespace) -> list[dict[str, Any]]:
+    """The ladders in the simulator, one of each ball. Chosen runs: none, their lines printed."""
+    prov, ladders = provenance(a.out.name), []
+    sims = [Machine(a.ball, b, a.ctl, a.kf, prov) for b in ([a.ball, RAND] if a.truth is None else [a.truth])]
+    with procpool.pool(a.j or workers()) as ex:
+        for sim in sims:
+            if a.seeds is not None:
+                part(a.modes, a.seeds, sim.runs(ex))
+                continue
+            print(f"with {_name(sim.truth)}:")
+            ladders += [{**x, "truth": sim.truth} for x in _climbed(a, sim.runs(ex), 20, False)]
+    return ladders
+
+
 def main(argv: list[str] | None = None) -> None:
     a = _args(argv)
-
-    def climbed(runs: Runs, n: int, stop_early: bool) -> list[dict[str, Any]]:
-        out = []
-        for mode in a.modes:
-            last = min(a.last or 99, len(balltests.LEVELS[mode]))
-            out.append(climb(mode, a.first, last, a.runs or n, runs, stop_early=stop_early))
-        return out
-
     a.out.mkdir(parents=True, exist_ok=True)
-    if a.hub is not None:
-        ladders = climbed(on_hub(a.hub, a.hub != "real", a.record or time.strftime("test-%m%d-%H%M"), a.ctl), 3, True)
-    else:
-        prov, ladders = provenance(a.out.name), []
-        sims = [Machine(a.ball, b, a.ctl, a.kf, prov) for b in ([a.ball, RAND] if a.truth is None else [a.truth])]
-        with procpool.pool(a.j or workers()) as ex:
-            if a.seeds is not None:
-                for sim in sims:
-                    part(a.modes, a.seeds, sim.runs(ex))
-                return
-            for sim in sims:
-                print(f"with {_name(sim.truth)}:")
-                ladders += [{**x, "truth": sim.truth} for x in climbed(sim.runs(ex), 20, False)]
+    ladders = _simulated(a) if a.hub is None else _at_hub(a)
+    if not ladders:
+        return
     opts = {k: v for k, v in vars(a).items() if k != "out"}
     (a.out / "balltests.json").write_text(json.dumps({**opts, "ladders": ladders}, indent=1) + "\n")
     print(line(ladders, a.first))
+    if any(x["stop"] for x in ladders):
+        sys.exit(1)
 
 
 if __name__ == "__main__":
