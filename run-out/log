@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+a plain command that takes the lease is nobody new | fast 0 0 [] ['1212 passed, 11 warnings in 130.79s (0:02:10)']
+a plain command that takes the lease is nobody new | emulator 1 2 ['tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does', 'tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True]'] ['2 failed, 561 passed, 2 warnings in 709.70s (0:11:49)']
+a `mode idle` leaves the idle park's start | fast 0 0 [] ['1212 passed, 10 warnings in 173.28s (0:02:53)']
+a `mode idle` leaves the idle park's start | emulator 1 2 ['tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does', 'tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True]'] ['2 failed, 561 passed, 2 warnings in 727.08s (0:12:07)']
