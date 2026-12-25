@@ -3,7 +3,7 @@ statuses cannot disagree). Its blind spot (a whole-tooth slip on three alternati
 stays the net for it.
 
 Every POLL_S (POWERED_POLL_S while the motor supply is on, CONFIRM_S while it holds over the threshold) the thread takes one still window of the plate IMU's raw reads (imuwindow.SECS) when the
-plate is idle (restwindow.due): a stream a recording keeps open is listened to (#1065), else the share's hold is taken for the window (imuwindow: espaux.window_hold at IMU_HZ) and given back after.
+plate is idle (restwindow.due), listening to the stream the daemon keeps on (imuwindow).
 It judges the window as one look on the 200 Hz grid (zeroswatch.look_residual, the crank held at the window's pose, which is still), and steps the
 watch. CONFIRM_HOLDS looks in a row over THRESHOLD_DEG are a doubt: zerocheck.owe blocks motion and holds the powered plate while recording the doubt.
 The watch cannot write encoder offsets or establish zero trust. Gravity-based tilt is judged only at rest.
@@ -34,11 +34,11 @@ from host.sense import imumount as IM
 
 POLL_S = (
     consistency.FRESH_S - imuwindow.SECS
-)  # s between looks (~29): an agreeing look and its window keep the verdict fresh (~3 % of the ESP's time)
+)  # s between looks (~29): an agreeing look and its window keep the verdict fresh
 CONFIRM_S = 10.0  # s to the next look while the watch holds over the threshold: CONFIRM_HOLDS looks come in about 30 s
 # Powered, the drives hold the plate and a leg can creep under load (fault-holds-power keeps the supply on): the doubt must come within
 # consistency.FRESH_S (the rest creep bound, #1120) of the residual crossing THRESHOLD_DEG: one poll, CONFIRM_HOLDS - 1 confirmations, each look SECS
-# long. ~7 s: one look is ~14 % of the ESP's time while powered. Unpowered nothing holds the plate against a drive; the admission's fresh verdict
+# long: ~7 s. Unpowered nothing holds the plate against a drive; the admission's fresh verdict
 # (host/calrun/consistency.py) asks for a look before anything drives.
 POWERED_POLL_S = (
     consistency.FRESH_S - (zeroswatch.CONFIRM_HOLDS - 1) * CONFIRM_S - zeroswatch.CONFIRM_HOLDS * imuwindow.SECS
@@ -54,9 +54,9 @@ REMEASURE = (
 
 def samples(machine: Any, between: Callable[[], None] | None = None) -> tuple[np.ndarray, np.ndarray]:
     """One still window of the plate IMU's raw reads: stamps (s, unwrapped across the ESP's wrap) and specific force (n, 3) g in the sensor's axes.
-    The reads are imuwindow.read_texts': a stream a recording keeps open is listened to and left as it is, else the share's hold is taken and given back after;
-    `between` is called after each (restwindow.still_read: a move and back inside the window is seen, #541). ValueError when too few samples came back
-    (the ESP's IMU is not there, or the link lost them; a stream that ended inside the window), Refused when the stream running is not in IM.RANGE."""
+    The reads are imuwindow.read_texts'; `between` is called after each (restwindow.still_read: a move and back inside the window is seen, #541).
+    ValueError when too few samples came back (the link lost them, or the stream ended inside the window), Refused when none come or they are not in
+    IM.RANGE."""
     texts, _ = imuwindow.read_texts(machine, between)
     got = [p for p in (IM.parse(t, IM.RANGE) for t in texts) if p is not None]
     if len(got) < imuwindow.MIN_SAMPLES:
@@ -200,9 +200,7 @@ class TiltWatch:
             return self._skip(STALE)
         try:
             got = window(s, st)
-        except (
-            Refused
-        ) as e:  # (a stream in other ranges, a stream's tail: a reason no look was taken, counted with the others)
+        except Refused as e:  # (no stream, or one in other ranges: a reason no look was taken, counted with the others)
             return self._skip(str(e))
         if isinstance(got, str):
             return self._skip(got)
