@@ -1,0 +1,40 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (2 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (2 s)
+lint: imports ok (0 s)
+lint: depcruise ok (2 s)
+lint: depcruise-agent ok (1 s)
+lint: strict-js ok (6 s)
+lint: tsc ok (6 s)
+lint: knip ok (3 s)
+lint: eslint ok (3 s)
+lint: lizard ok (1 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 549B  cpu 28s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 549B  cpu 66s  silent, busy  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  90s  out 549B  cpu 11s  silent, idle  (idle 30s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 188 listed paths unchanged since their pass, not checked
+strict: tests/test_real_scripts.py has type errors (1):
+  23: "stream" is unknown import symbol (reportAttributeAccessIssue)
+strict: 188 listed paths, 26 of 140 candidates checked (failed)
+lint: basedpyright FAILED (66 s)
+lint: vulture ok (8 s)
+lint: rules ok (21 s)
+lint: write-guard ok (7 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (4 s)
+lint: failed: basedpyright
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 96s  (01-sh-tools-lint-sh.log)
