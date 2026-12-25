@@ -1804,5 +1804,3 @@ pull-h cmd cloud/heldpull pull-h sh review-scripts/heldrev/hands.sh $OUT few
 pull-t cmd cloud/heldpull pull-t sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth tennis --seeds 0-7 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 pull-r cmd cloud/heldpull pull-r sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth rand --seeds 0-9 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 pull-a cmd cloud/heldpull pull-a sh review-scripts/heldrev/all.sh $OUT
-hs-lint cmd hub-switch hs-lint npm run lint
-hs-py cmd hub-switch hs-py printf '%s\n' tests/test_real_signals.py tests/test_server_check.py tests/test_spawn_main.py tests/test_deploy_info.py tests/test_hubs.py tests/test_cite_guard_docs.py | xargs -P4 -n1 sh tools/test-one.sh
