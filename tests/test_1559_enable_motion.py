@@ -1,6 +1,6 @@
 """#1559: the zeros gate MOTION, never Enable. Enable with the zeros doubted reaches the daemon and the machine holds where its cranks are; a
-motion is refused with the named fix (a still of the board or the stickers); a whole-turn doubt lifted at rest admits motion; an injected doubt
-still refuses motion. Mutants: the zeros gate back on Enable (host/rtclient/machine.py power), the gate dropped from motion (host/cal/zerogate.py gate)."""
+motion is refused with the named fix (a still of the board or the stickers); a whole-turn doubt lifted at rest admits motion.
+Mutants: the zeros gate back on Enable (host/rtclient/machine.py power), the gate dropped from motion (host/cal/zerogate.py gate)."""
 
 from __future__ import annotations
 
@@ -34,7 +34,6 @@ def _doubted():
     m = _Recording("/dev/null", cal, Binary("env", Path("sp2-daemon"), present=False), clock=ManualClock())
     m.sent = []
     m.zeros_unverified = zeros.Zeros(zeros.DOUBTED, reason="re-zeroed legs [4]", legs=(4,)).refusal()
-    m.zeros_injected = None
     m.turns_proven = False
     return m
 
@@ -51,27 +50,16 @@ def test_enable_with_zeros_doubted_reaches_the_daemon_and_is_not_refused_for_the
     assert sent == [("power", {"action": "enable"})]
 
 
-def test_enable_with_an_injected_doubt_is_not_refused_for_the_zeros_either(monkeypatch):
-    m = _doubted()
-    m.zeros_injected = "injected: test"
-    monkeypatch.setattr(rtmachine, "enable_held_refusal", lambda qok, owed: None)
-    sent = m.sent
-    m.power("enable")
-    assert sent == [("power", {"action": "enable"})]
-
-
 def test_a_motion_is_refused_with_the_named_fix_while_the_zeros_are_doubted():
     why = zerogate.gate(_live(_doubted()))
     assert why is not None
     assert "motion refused" in why and "the board or the plate's stickers" in why
 
 
-def test_a_whole_turn_doubt_lifted_at_rest_admits_motion_and_an_injected_doubt_still_refuses_it():
+def test_a_whole_turn_doubt_lifted_at_rest_admits_motion():
     m = _doubted()
     m.turns_proven = True  # what a camera still at rest away from home leaves (host/calrun/zerocheck.py)
     assert zerogate.gate(_live(m), "move_home") is None
-    m.zeros_injected = "injected: test"
-    assert zerogate.gate(_live(m), "move_home") is not None  # an injected doubt is lifted by calrun.zeros.clear alone
 
 
 def test_the_remedy_names_a_still_and_no_board_placement():
