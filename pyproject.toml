@@ -235,6 +235,7 @@ strict = [
     "tests/test_emu_child_imports.py",
     "tests/test_envvars.py",
     "tests/test_g474c_canbits.py",
+    "tests/test_fwdiag_emu.py",
     "tests/test_getattr_ratchet.py",
     "tests/test_host_server.py",
     "tests/test_hub_startup_heavy_imports.py",
