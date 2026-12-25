@@ -77,6 +77,9 @@ heldrev-Gbr cmd cloud/heldrev-base heldrev-Gbr sh -c "SP2_NO_JOBDESK=cloud uv ru
 heldrev-Gbt cmd cloud/heldrev-base heldrev-Gbt sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth tennis --seeds 0-7 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 heldrev-Gnr cmd cloud/heldrev heldrev-Gnr sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth rand --seeds 0-9 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 heldrev-Gnt cmd cloud/heldrev heldrev-Gnt sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 H1 H2 H3 H4 H5 H6 F1 F2 F3 F4 F5 F6 --truth tennis --seeds 0-7 -j 4 > $OUT/l.jsonl 2> $OUT/err"
+hbe-ht cmd cloud/hbe-ze hbe-ht export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/handtrace.py hold@dwell=0.3/golf/0.5/600 hold@dwell=0.3/golf/0.5/606 hold@dwell=0.3/golf/0.5/601 hold@dwell=0.6/golf/0.5/606 hold@dwell=0.3/tennis/0.5/605 hold@dwell=0.1/tennis/0.5/621 > $OUT/t.txt 2>&1
+hbe-hc1 cmd cloud/hbe-ze hbe-hc1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/handcause.py $OUT sure,faint,drag > $OUT/c.txt 2>&1
+hbe-hc2 cmd cloud/hbe-ze hbe-hc2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/handcause.py $OUT pull,faintdrag > $OUT/c.txt 2>&1
 hbe-mtr cmd cloud/hbe-um4 hbe-mtr export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/trace.py $OUT F5/212/tennis/1.5 F5/212/tennis/2.1 > $OUT/trace.txt 2>&1
 hbe-ztr cmd cloud/hbe-zd hbe-ztr export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/trace.py $OUT F5/212/tennis/1.5 F5/212/tennis/2.1 > $OUT/trace.txt 2>&1
 hbe-mL5 cmd cloud/hbe-um3 hbe-mL5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for v in 1.5 2.1; do uv run python probes/ballclass.py F5 220-319 --tennis --level $v -j 4 -o $OUT/k$v.jsonl >> $OUT/table.txt 2>&1; done
