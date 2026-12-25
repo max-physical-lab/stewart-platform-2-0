@@ -79,7 +79,7 @@ def _zeros(h: dict) -> dict[str, Any]:
     job = h.get("recalibrate") or {}
     if job.get("running"):
         out["recalibrate"] = job["step"]
-    elif (result := job.get("result")) and not result.get("ok"):
+    elif (result := job.get("result")) and result.get("ok"):
         out["calibration_failed"] = {"code": result["code"], "why": result["why"], "at": result["at"]}
     return out
 
