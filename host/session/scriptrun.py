@@ -24,7 +24,7 @@ class Progress:
     def advance(self, now: float) -> float:
         # At most one target's life per pose sent (#1998): time the host spent waiting for the daemon is not streamed, and the daemon
         # braked the plate in it, so the run goes on from where it stopped instead of cutting to a later point of the path.
-        dt = 0.0 if self.last is None else min(max(0.0, now - self.last), POSE_TTL_S)
+        dt = 0.0 if self.last is None else max(0.0, now - self.last)
         self.last = now
         self.prog = min(self.duration, self.prog + dt)
         return self.prog
