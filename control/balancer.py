@@ -35,8 +35,9 @@ Without a ball (none yet, or a lost one forgotten) the plate goes to where a bal
 
 - where it is to rest (`_stays`: it lies within NEAR_MM of there, or rolls so slowly that its drag stops it there) it is left to its friction: u = −pull, the
   tilt under which nothing pulls it. The plate stands still, and what is not known of the pull is held by the friction as long as it is less;
-- anywhere else it is pushed toward where it is to be, by the feedback and PUSH mm/s³ more, until it comes loose; never so hard that the plate could not
-  take it back before the ball is PAST_MM past (`_most`). Loose, it has the speed of a tilt that has just sufficed;
+- anywhere else it is pushed toward where it is to be, by the feedback and PUSH mm/s³ more, until it comes loose. Never so hard that the plate, once the
+  camera shows the ball roll, could not take it back before it is PAST_MM past (`_most`): a push against a hand that holds the ball stays within that too, so
+  it counts from the plate's level, not from what the ball's place is taken to pull. Loose, the ball has the speed of a tilt that has just sufficed;
 - while no camera frame shows it (BLIND_S) it is left alone wherever it is: a push would go on growing on a ball long loose.
 
 **The way.** The ball is led along one way at a time: planned to a new target or past it (set_target, throw: control/pointplan.py), or a path to follow
@@ -45,7 +46,7 @@ to ṙ. The feedforward is r̈ taken ahead by what each stage lags: a follows r�
 s), so on the way δ1 = δ2 = 0 and the feedback has nothing to correct. At its end the ball rests on the target, a path's own end point.
 A way to a point is there for the ball, not the other way round: its clock slows down for a ball that is BEHIND_MM[0] behind and stands at BEHIND_MM[1], so
 one that friction held longer than planned is not chased after a point that is long gone, and goes past it. A path has times of its own and a throw
-its speed: they wait for nobody.
+its speed: they wait for nobody. The next way goes on from where this one has got to, as fast as the ball kept up with it; from the ball itself where it lies.
 
 **Where the plate turns.** A ball rolling on a plate that pitches by θ about a point h below its top obeys (Lagrange, per
 axis; s along the plate, r the ball's radius) (1+k)·s̈ = (h + (1+k)·r)·θ̈ + s·θ̇² − g·sin θ. So every tilt turns about the

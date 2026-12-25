@@ -18,6 +18,13 @@ balancer turns the plate about the point where its rotation leaves the ball alon
 its hold for a pull. It is said to lie once its frames show no speed (control/kfkernel.py `_stands`), and that is the one time it tells of its pull: nothing
 pulls it then, to within about its drag. From there on x stands still until a frame shows it elsewhere, or all of them together that it creeps.
 
+**A ball in a hand** is held or carried by what the model does not have. No place of a ball pulls it more than PULL_SD of `uneven` off the level: what would
+need more is the hand's, and g is not told of it.
+
+**Frames that do not show the ball** (a glint, a hand, the camera's own hops) are told by how far they are off where the ball should be, against what frames
+miss by as a rule, and passed over; a third such frame in a row is believed (control/kfkernel.py `_odd`). What noise the frames have is the median of what
+they show, so that a few odd ones among them do not raise it.
+
 Frames come `latency` s after their exposure. The filter keeps the state of its last frame and the inputs since; a frame takes that state to its exposure,
 corrects it there, and goes on by the inputs to now. So the estimate the controller reads is for this instant, not for the frame's.
 """
