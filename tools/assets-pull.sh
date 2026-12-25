@@ -190,7 +190,7 @@ fi
 
 # A search that found nothing finds nothing again until this checkout or a source changes. Every job of a checkout pulls, one at a time under the
 # lock: with no fresh copy anywhere each searched all sources again (18 s for this Mac's, 35 s for felix's), and the last of a sweep of 40 waited
-# 20 min while the rented machines it was for sat idle (12-13).
+# 20 min while the cloud machines it was for sat idle (12-13).
 list=$(echo $srcs)
 seen=$({ git -C "$top" rev-parse HEAD; git -C "$top" diff HEAD; ssh_ "$target" "for d in $list; do echo \$d; cksum \$d/web/assets/*.json; done 2>/dev/null" </dev/null; } | git hash-object --stdin)
 memo=$top/design/out/.assets-pull.none-$peer$repairable
