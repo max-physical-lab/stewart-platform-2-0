@@ -4,6 +4,7 @@ mod brake_tests;
 mod clocks;
 mod common;
 mod during_brake;
+mod ipcr1;
 mod starts_a;
 mod starts_b;
 mod trimdrop_b;
