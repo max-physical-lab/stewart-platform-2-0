@@ -391,3 +391,5 @@ hs-t71 cmd handshake hsLint4 npm run lint
 hs-t72 cmd handshake hsT72 sh tools/test-one.sh tests/test_rezero.py
 hs-t73 cmd handshake hsT73 sh tools/test-one.sh tests/test_write_path_guard.py
 hs-t74 cmd handshake hsLint5 npm run lint
+ss1a cmd sharp-stop ss-rule sh tools/test-one.sh tests/test_stop_rule.py
+ss1b cmd sharp-stop ss-kept sh tools/test-one.sh tests/test_real_stop_epoch.py tests/test_real_stop_modes.py tests/test_stop_admission_commit.py tests/test_stop_zero_consistency.py
