@@ -216,18 +216,23 @@ def test_a_leg_with_no_angle_on_file_is_measured_from_the_cameras_and_finds_its_
 
 def test_a_leg_read_a_whole_turn_off_is_never_drivable(tmp_path):
     """#508, the invariant: a session is drivable only when every leg reads on the whole turn the plate is on (within half a turn of the camera's crank). The G474 can
-    take a leg's whole turn wrong without naming it (a plate moved k whole turns reads as a small move: the residue is the same), so the leg the
-    camera does not match is refused and the session waits on it; it is never driven."""
+    take a leg's whole turn wrong without naming it (a plate moved k whole turns reads as a small move: the residue is the same), so a leg the
+    camera does not match is refused and the session waits on it; it is never driven. The plate slides as it settles, by turns and not the same on
+    each platform (see the power-gap test above), so the leg named is judged by what the plate did, not by the leg first moved."""
     m = boot_machine(tmp_path)
     rig = Rig(m, str(tmp_path / "last_pose.json"), PlantCamera(m, SEED))
     power_gap(m, {LEG: 1.6 * TURN})
     power_back(rig)
     ready = any(look_once(rig) for _ in range(LOOKS))
+    off = np.abs(np.asarray(m.status().q, float) - m.truth())
     if ready:
-        off = np.abs(np.asarray(m.status().q, float) - m.truth())
         assert np.all(off < TURN / 2), f"drivable with a leg {np.degrees(off.max()):.2f} deg off the plate"
     else:
-        assert LEG in rig.s.turns.refused or LEG in rig.s.turns.bad, rig.s.waiting.why
+        named = set(rig.s.turns.refused) | set(rig.s.turns.bad)
+        assert named, rig.s.waiting.why
+        assert all(off[leg] > TURN / 2 for leg in rig.s.turns.bad), (
+            f"{rig.s.turns.bad}: read {np.degrees(off).round(2)} deg off the plate"
+        )
 
 
 def test_the_camera_names_the_whole_turn_even_when_it_is_a_half_turn_from_the_encoders_residue(tmp_path):
