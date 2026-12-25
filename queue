@@ -342,3 +342,5 @@ fsq1 cmd fine-sway fsq1 uv run python -m evals.finesway quick F1 1
 hv4lint cmd heavy-side hv-g-lint npm run lint
 hv4kf cmd heavy-side hv-g-kf sh tools/test-one.sh tests/test_kfkernel.py tests/test_ballfilter.py
 be2prof2 cmd ball-env be2-prof2 uv run python -m evals.ballenv G1 --seed 0 --episode-s 12
+be2lint2 cmd ball-env be2-lint2 npm run lint
+be2test2 cmd ball-env be2-test2 sh tools/test-one.sh tests/test_ballenv.py
