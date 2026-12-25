@@ -43,10 +43,6 @@
   "cc": 19,
   "stmts": 0
  },
- "host/link/fwdiag.py::parse_log": {
-  "cc": 20,
-  "stmts": 0
- },
  "host/rules/applied.py::Applied._from": {
   "cc": 21,
   "stmts": 0
