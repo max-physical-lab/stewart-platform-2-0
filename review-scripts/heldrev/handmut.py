@@ -1,8 +1,9 @@
 """Planted faults in the filter and the law of the final candidate: which of the ball tests go red (the golden of the kernel left out: any change turns it), and what the hand tables say.
-handmut.py OUT [PART OF]"""
+handmut.py OUT [PART OF [new|rest]]"""
 import json, os, re, subprocess, sys
 from pathlib import Path
 O = Path(sys.argv[1]); part, of = (int(sys.argv[2]), int(sys.argv[3])) if len(sys.argv) > 2 else (0, 1)
+NEW = ("after a hand", "the pull stays", "the slope of", "a stop tells", "a ball held by more", "its own drag", "every stop", "no stop after", "a new ball lay", "the push grows on", "the next way goes", "a run-up", "the run-up")  # the rules changed last and the two joins with main's push
 M = [
  ('as it is', 'control/kfkernel.py', None, None),
  ('nothing goes back', 'control/kfkernel.py', '            x[6:10] = Z[j % FRAMES, 3:]\n            break\n', '            break\n'),
@@ -37,6 +38,7 @@ M = [
  ('the bound is not counted from the level', 'control/balancer.py', '            u = _clip(net, most) - est["level"]', '            u = _clip(u - push * e / d, most)'),
 ]
 T = ['tests/test_ball_push.py', 'tests/test_ballfilter.py', 'tests/test_balance_sensing.py', 'tests/test_balance_heard.py', 'tests/test_ballplay.py', 'tests/test_balance_ending.py', 'tests/test_held_ball.py', 'tests/test_ballthrow.py', 'tests/test_balancer.py', 'tests/test_pointplan.py', 'tests/test_ballgate.py']
+M = [m for m in M if (m[0].startswith(NEW) or m[1] is None or m[2] is None) == (len(sys.argv) <= 4 or sys.argv[4] == "new")]
 for name, f, a, b in M[part::of]:
     F = Path(f); src = F.read_text()
     try:
