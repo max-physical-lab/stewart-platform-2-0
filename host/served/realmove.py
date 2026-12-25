@@ -24,6 +24,7 @@ from host.base.rigdata import MOVE_SPEED, PLATFORM
 from host.cal import zerogate
 from host.link.reads import READ_FRESH
 from host.rules import zeros
+from host.session import leasing
 from host.session.scriptrun import ScriptRun
 
 from ..safety import certify
@@ -144,10 +145,10 @@ def _speed(msg: dict) -> float:
     return speed
 
 
-def start(live, page, msg: dict, park: bool = False) -> None:
+def start(live, page, msg: dict, park: bool = False) -> str | None:
     """A move's start, refused (ValueError) before anything changes: a pose and a speed, the machine on, nothing running, the way
     certified. Then it is the host's under `page`'s lease, and the page is told {planned: T, Tmin, binding, dry}; with `dry: true`
-    the move is planned and told only. It is this thread's work (RealLive.work): whatever ends that, a Stop first of all, voids this Go (`drive`)."""
+    the move is planned and told only. Returns the started move's job (host/served/jobs.py; None: only planned). It is this thread's work (RealLive.work): whatever ends that, a Stop first of all, voids this Go (`drive`)."""
     speed = _speed(msg)
     target = as_pose(msg.get("target"))
     dry = (
@@ -187,7 +188,7 @@ def start(live, page, msg: dict, park: bool = False) -> None:
         if not dry:
             go = Go(plan, park=park)
             digest = jobs.params_digest(target=target.tolist(), speed=msg.get("speed"), park=park)
-            job = live.jobs.intent(go, jobs.by(live, page), target.tolist(), digest, park)
+            job = live.jobs.intent(go, leasing.by(live, page), target.tolist(), digest, park)
             _install(live, page, go, job, since, work, action="move_home" if going_home else "move", rate_deg_s=rate)
             s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T, job=go.job)
     if page is not None:  # (the idle park's Go answers nobody)
@@ -203,6 +204,7 @@ def start(live, page, msg: dict, park: bool = False) -> None:
                 **named,
             }
         )
+    return None if go is None else go.job
 
 
 def _install(live, page, go: Go, job: str, since, work: certify.Work, **gate) -> None:

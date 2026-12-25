@@ -202,7 +202,7 @@ def test_a_release_in_the_dark_sends_nothing_and_one_with_a_tripped_drive_is_sen
         view = View("fault", ("tripped",) + ("off",) * 5, qok=0, motor="off")
         monkeypatch.setattr(powerview, "view", lambda *a, **k: view)
     sent: list[str] = []
-    s.send_power = lambda action, leg=None: sent.append(action)
+    s.send_power = lambda action, leg=None, by=None: sent.append(action)
     s.drive_power("release")
     assert sent == (["release"] if tripped else [])
 
@@ -225,7 +225,7 @@ def test_while_the_drives_give_no_read_only_stop_and_release_are_let_through(mon
 def test_a_release_during_the_wait_reaches_the_machine_and_the_wait_stays(monkeypatch):
     s = _waiting_on_view(monkeypatch, "on")
     sent: list[str] = []
-    s.send_power = lambda action, leg=None: sent.append(action)
+    s.send_power = lambda action, leg=None, by=None: sent.append(action)
     s.drive_power("release")
     assert (
         sent == ["release"] and s.waiting is not None

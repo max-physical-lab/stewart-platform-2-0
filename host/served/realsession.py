@@ -381,8 +381,7 @@ class Session:
         while True:
             try:
                 if self.power_rules(action, leg):
-                    if getattr(self, "journal", None) is not None:  # (a stub session without one rows nothing)
-                        self._power_row(action, by, leg, "already off")
+                    self._power_row(action, by, leg, "already off")
                 else:
                     self.send_power(action, leg, by=by)
                 return

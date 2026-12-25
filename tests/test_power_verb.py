@@ -16,7 +16,7 @@ from tests.livestub import LeaseStub
 
 
 def platform_live(calls):
-    write = lambda action, leg=None, by=None: calls.append(("session", action, leg))
+    write = lambda action, leg=None, by=None: calls.append(("session", action, by and by["page"]))
     session = session_stub(
         drive_power=write,
         power_rules=lambda action, leg=None: None,
@@ -29,12 +29,12 @@ def platform_live(calls):
     return live
 
 
-def test_a_platform_action_goes_to_the_session_and_the_run_holds_after_it_unless_enable():
+def test_a_platform_action_goes_to_the_session_with_who_asked_and_the_run_holds_after_it_unless_enable():
     calls = []
     live = platform_live(calls)
-    powerverb.power(live, {"type": "power", "action": "release"})
-    powerverb.power(live, {"type": "power", "action": "enable"})
-    assert calls == [("hold",), ("session", "release", None), ("hold",), ("session", "enable", None)]
+    powerverb.power(live, {"type": "power", "action": "release"}, "p1")
+    powerverb.power(live, {"type": "power", "action": "enable"}, "p1")
+    assert calls == [("hold",), ("session", "release", "p1"), ("hold",), ("session", "enable", "p1")]
 
 
 def test_a_release_stops_what_keeps_the_plate_moving_before_it_asks():
