@@ -11,8 +11,10 @@ space's collider), and before any machine session is opened: what is frozen is t
 collector's. It runs at the hub's build (host/served/realbuild.py), before its first session, present or absent. It is the
 server's policy (host/server.py `enable()`): a library user (tests, scripts) keeps the collector as it is, and settle() is a no-op there.
 
-While the drives follow (`powered`), no full collection runs on its own: a session's objects make one take 150–200 ms on a loaded felix, and the
-G474 faults after 250 ms without a TARGET (REAL 12-13, twice). The young generations go on; the full one runs once the drives stop."""
+While the drives hold powered (`powered`, told by the session's watchdog: host/served/realhold.py `watch`), no full collection runs on its own: it stops
+every thread of the hub, the one that sends a balance its targets too, and the daemon brakes the plate after 50 ms without one. With 70 k objects
+outside the frozen heap (a hub 25 minutes old) it took 14 to 21 ms on felix, and the hub's event log alone still grows from there. Held off it costs
+nothing: such a collection freed at most 330 objects. The young generations go on; the full one runs once the drives let go."""
 
 from __future__ import annotations
 
@@ -30,11 +32,11 @@ class Heap:
         self.enabled = False
         self.settled = False
         self.held: tuple[int, int, int] | None = (
-            None  # the collector's thresholds as they were, while the drives follow
+            None  # the collector's thresholds as they were, while the drives hold powered
         )
 
     def powered(self, on: bool) -> None:
-        """The drives follow (`on`) or do not: the full collection is held off while they do. Called every tick: a change only acts."""
+        """The drives hold powered (`on`) or do not: the full collection is held off while they do. Told at every look: only a change acts."""
         if on == (self.held is not None) or not self.enabled:
             return
         with self.lock:
