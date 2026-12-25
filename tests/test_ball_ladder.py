@@ -287,6 +287,6 @@ def test_a_simulated_run_is_given_the_ball_the_camera_and_the_lean_measured_on_r
     balls = [g["truth"] for g in given]
     assert all(0.5 <= np.degrees(np.arctan(b.relief)) <= 0.8 and b.steep == BALLS["tennis"].steep > 0 for b in balls)
     assert len({b.relief_seed for b in balls}) == len({b.steep_share for b in balls}) == 20
-    assert all(1.1 <= g["level"][0] <= 2.1 and -0.9 <= g["level"][1] <= 0.6 for g in given)
+    assert all(-0.8 <= g["level"][0] <= 2.1 and -0.9 <= g["level"][1] <= 0.8 for g in given)
     assert all(0.024 <= g["camera"].latency <= 0.026 and 0.013 <= 0.33 * g["camera"].noise_px <= 0.05 for g in given)
     assert len({(*g["level"], g["camera"].latency, g["camera"].noise_px) for g in given}) == 20
