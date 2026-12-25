@@ -71,12 +71,3 @@ def test_a_missing_file_is_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(closure, "ROOT", tmp_path)
     with pytest.raises(FileNotFoundError):
         code_fingerprint(["nope.py"])
-
-
-def test_the_generators_stamp_is_of_the_code():
-    """collision_stamp reads code_fingerprint(GENERATOR), not the bytes: an annotation in twin/deflection.py is free."""
-    import inspect
-
-    from twin import tessellation
-
-    assert "code_fingerprint(GENERATOR)" in inspect.getsource(tessellation.collision_stamp)

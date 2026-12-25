@@ -1,5 +1,5 @@
 # tests/<file> <GB>: the process-tree peak (pytest + its wall/worker children) of one pytest process on the file, RSS sampled every
 # 0.5 s, rounded up; files not listed are charged the lane default declared in tools/test-changed.sh, the one place that states it.
 # tests/test_host_disturb.py measured on oscar 2026-12-22 (jobdesk task 42709 held 0.78 GB, rounded up).
-# tools/test-changed.sh passes the heaviest selected file as `tools/lane.sh -m`; tests/test_repo_rules.py: every row's file exists.
+# tools/test-changed.sh passes the heaviest selected file as `tools/lane.sh -m`.
 tests/test_host_disturb.py 0.8

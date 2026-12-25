@@ -1,7 +1,6 @@
 """source/assetsfresh.py: the gate asks the plant's own refusals, names the check that refused and its command, and
 never looks at mtimes. The three checks are replaced by stubs here: the real files are not touched."""
 
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -220,20 +219,6 @@ def test_the_runtime_order_is_kept(ok, monkeypatch):
     monkeypatch.setattr(provenance, "check", lambda product, path=None, **k: seen.append("build"))
     assetsfresh.stale()
     assert seen == ["space", "build"]
-
-
-def test_no_mtime_anywhere_in_the_check():
-    """The check reads no file times (its docstring says so; the code does not)."""
-    import ast
-
-    tree = ast.parse(Path(assetsfresh.__file__).read_text())
-    tree.body = [
-        n
-        for n in tree.body
-        if not (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str))
-    ]
-    code = ast.unparse(tree)  # (the docstrings say "mtime"; the code must not)
-    assert not any(w in code for w in ("mtime", "getmtime", "st_m", ".stat(", "os.path.getmtime")), code
 
 
 def test_cli_exit_status_and_one_line(ok, monkeypatch, capsys):

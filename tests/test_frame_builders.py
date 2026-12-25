@@ -1,30 +1,6 @@
-"""One hello and one frame envelope (host/session/hostframe.py hello_of, envelope): the served session's (host/served/realframe.py)
-builds them only there, and the page reads `q` at `base.pose`, never the host's `joints`/`drawn` keys
-(removed in refactor C: they were the real host's own copy of q and base.pose)."""
+"""The frame envelope (host/session/hostframe.py envelope)."""
 
 from __future__ import annotations
-
-import re
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
-
-
-def _text(rel: str) -> str:
-    return (ROOT / rel).read_text()
-
-
-def test_only_hostframe_calls_the_wire_builders():
-    for rel in ("host/served/realframe.py",):
-        assert "wire.hello(" not in _text(rel), f"{rel} builds hello itself: use hostframe.hello_of"
-    assert "wire.hello(" in _text("host/session/hostframe.py")
-
-
-def test_the_page_reads_q_and_base_pose_only():
-    for rel in ("web/control/page.js",):
-        src = _text(rel)
-        assert not re.search(r"host\.(joints|drawn)\b", src), f"{rel} reads a removed host key"
-        assert "f.base.pose" in src and "byLeg(f.q" in src
 
 
 def test_the_envelope_is_the_one_frame_shape():

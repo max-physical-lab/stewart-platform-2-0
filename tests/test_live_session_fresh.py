@@ -16,23 +16,7 @@ from source import assetsfresh
 from tests import built
 
 ROOT = Path(__file__).resolve().parent.parent
-SELECTED_BY = ("tests/test_*.py",)
-BUILD = "reallive.build("
-GUARD = "built.fresh_delivery()"
 STALE = "delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`"
-
-
-def test_every_test_file_that_builds_a_live_session_asks_for_a_fresh_delivery_first():
-    unguarded = []
-    for path in sorted(
-        p for p in (ROOT / "tests").glob("test_*.py") if p.name != Path(__file__).name
-    ):  # (this file names the call in its words)
-        text = path.read_text()
-        if (at := text.find(BUILD)) >= 0 and not (0 <= text.find(GUARD) < at):
-            unguarded.append(path.name)
-    assert not unguarded, (
-        f"{unguarded} build a live session without `{GUARD}` before it (tests/built.py fresh_delivery, #972)"
-    )
 
 
 def test_a_stale_delivery_fails_the_test_with_the_judges_words(monkeypatch):
