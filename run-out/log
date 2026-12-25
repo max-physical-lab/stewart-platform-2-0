@@ -1,0 +1,42 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S25 28 failed, 102 passed, 2 warnings in 14.17s
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_hold_ran_out-the hold on the bench 
+test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_hold_ran_out-the hold on the ben
+test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_hold_ran_out-the hold on the ben
+test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[script]
+test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[move]
+test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[stream]
+test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[balance]
+test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[script]
+== S26 4 failed, 126 passed, 2 warnings in 11.48s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[scrip
+test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[move]
+test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[strea
+test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[balan
+== S27 130 passed, 2 warnings in 11.00s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== S30 7 failed, 123 passed, 3 warnings in 14.58s
+LOGgrep E   AssertionError: enable reached the G474 after the Stop (#228): [('stop', None), ('enable', None), ('stop', None)]
+LOGgrep E   AssertionError: reboot reached the G474 after the Stop (#228): [('stop', None), ('reboot', 2), ('stop', None)]
+LOGgrep     assert not errors, f"the Enable crashed: {errors}"
+LOGgrep E   AssertionError: the Enable crashed: [AttributeError("'types.SimpleNamespace' object has no attribute 'ticks'")]
+LOGgrep E   assert not [AttributeError("'types.SimpleNamespace' object has no attribute 'ticks'")]
+test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474[enable-None]
+test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474[reboot-2]
+test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474[clear-None]
+test_a_stop_after_the_check_leaves_the_drives_stopped_with_the_inline_stop_under_the_lock
+test_a_stop_during_the_view_read_refuses_the_enable_before_any_write
+test_the_command_path_stop_inside_the_enable_window_is_answered_inline
+test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_real_path[enable]
