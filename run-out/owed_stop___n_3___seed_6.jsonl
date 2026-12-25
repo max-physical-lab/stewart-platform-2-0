@@ -1,0 +1,10 @@
+# owed_stop n=3 seed=6: open, board stopped, off after 0.0076071139992563985 s
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-5.93], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-5.53], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "as_kept", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [-4.83], "end": ["stopped", "stopped"], "verdict": "stopped"}
+# owed_stop as_kept: {'stopped': 3}; first STATUS {'[]': 3}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": [], "stop_reached_ms_after_up": [262.13, 264.56], "end": ["stopped", "stopped"], "verdict": "stopped"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+{"case": "owed_stop", "how": "old_off", "said": ["ok", ""], "first": ["off"], "stop_reached_ms_after_up": [], "end": ["on", "on"], "verdict": "STOP LOST, STILL ON"}
+# owed_stop old_off: {'stopped': 1, 'STOP LOST, STILL ON': 2}; first STATUS {'[]': 1, "['off']": 2}
+# owed_stop: 12 s, frames up 7590, down 1860

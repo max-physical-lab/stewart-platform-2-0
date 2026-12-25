@@ -1,0 +1,17 @@
+# stop_moving n=2 seed=13: open, board stopped, off after 0.010487669000212918 s
+{"case": "stop_moving", "how": "none", "said": ["ok", ""], "deg_s_before": 4.88, "stop_at_board_ms": 0.94, "stopped_ms": 3.88, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "none", "said": ["ok", ""], "deg_s_before": 1.99, "stop_at_board_ms": 1.77, "stopped_ms": 3.39, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+# stop_moving none: n=2 {'stopped, still': 2}; stopped after ms median 3.635 max 3.88; moving before deg/s median 3.435
+{"case": "stop_moving", "how": "shuffle", "said": ["ok", ""], "deg_s_before": 4.88, "stop_at_board_ms": 1.67, "stopped_ms": 3.02, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "shuffle", "said": ["ok", ""], "deg_s_before": 5.7, "stop_at_board_ms": 0.72, "stopped_ms": 1.99, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+# stop_moving shuffle: n=2 {'stopped, still': 2}; stopped after ms median 2.505 max 3.02; moving before deg/s median 5.29
+{"case": "stop_moving", "how": "stall40", "said": ["ok", ""], "deg_s_before": 5.36, "stop_at_board_ms": 1.32, "stopped_ms": 2.74, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "stall40", "said": ["ok", ""], "deg_s_before": 5.77, "stop_at_board_ms": 1.52, "stopped_ms": 2.87, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+# stop_moving stall40: n=2 {'stopped, still': 2}; stopped after ms median 2.805 max 2.87; moving before deg/s median 5.5649999999999995
+{"case": "stop_moving", "how": "cut", "said": ["ok", ""], "deg_s_before": 3.57, "stop_at_board_ms": 2.47, "stopped_ms": 4.06, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "cut", "said": ["ok", ""], "deg_s_before": 0.82, "stop_at_board_ms": 2.72, "stopped_ms": 4.03, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+# stop_moving cut: n=2 {'stopped, still': 2}; stopped after ms median 4.045 max 4.06; moving before deg/s median 2.195
+{"case": "stop_moving", "how": "old_on", "said": ["ok", ""], "deg_s_before": 1.03, "stop_at_board_ms": 1.69, "stopped_ms": 2.88, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+{"case": "stop_moving", "how": "old_on", "said": ["ok", ""], "deg_s_before": 4.39, "stop_at_board_ms": 2.3, "stopped_ms": 3.72, "driven_again": false, "moved_after_deg": 0.0, "verdict": "stopped, still"}
+# stop_moving old_on: n=2 {'stopped, still': 2}; stopped after ms median 3.3 max 3.72; moving before deg/s median 2.71
+# stop_moving: 22 s, frames up 15780, down 7879

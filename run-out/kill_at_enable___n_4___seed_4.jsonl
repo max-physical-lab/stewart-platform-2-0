@@ -1,0 +1,17 @@
+# kill_at_enable n=4 seed=4: open, board stopped, off after 0.007811199999196106 s
+{"case": "kill_at_enable", "how": "natural", "killed_ms_after": 0.47, "board_before": "on", "first_status": "enabling", "closed_s": 0.35, "stop_sent": true, "board_after": "stopped", "host_shows": "stopped", "open": null, "verdict": "stopped"}
+{"case": "kill_at_enable", "how": "natural", "killed_ms_after": 0.21, "board_before": "on", "first_status": "enabling", "closed_s": 0.35, "stop_sent": true, "board_after": "stopped", "host_shows": "stopped", "open": null, "verdict": "stopped"}
+{"case": "kill_at_enable", "how": "natural", "killed_ms_after": 0.79, "board_before": "on", "first_status": "enabling", "closed_s": 0.35, "stop_sent": true, "board_after": "stopped", "host_shows": "stopped", "open": null, "verdict": "stopped"}
+{"case": "kill_at_enable", "how": "natural", "killed_ms_after": 0.31, "board_before": "on", "first_status": "enabling", "closed_s": 0.35, "stop_sent": true, "board_after": "stopped", "host_shows": "stopped", "open": null, "verdict": "stopped"}
+# kill_at_enable natural: {'stopped': 4}; first STATUS {'enabling': 4}
+{"case": "kill_at_enable", "how": "old", "killed_ms_after": 0.13, "board_before": "on", "first_status": "off", "closed_s": 0.35, "stop_sent": false, "board_after": "on", "host_shows": "on", "open": null, "verdict": "LEFT ON, NO STOP"}
+{"case": "kill_at_enable", "how": "old", "killed_ms_after": 0.8, "board_before": "on", "first_status": "off", "closed_s": 0.35, "stop_sent": false, "board_after": "on", "host_shows": "on", "open": null, "verdict": "LEFT ON, NO STOP"}
+{"case": "kill_at_enable", "how": "old", "killed_ms_after": 1.84, "board_before": "on", "first_status": "off", "closed_s": 0.35, "stop_sent": false, "board_after": "on", "host_shows": "on", "open": null, "verdict": "LEFT ON, NO STOP"}
+{"case": "kill_at_enable", "how": "old", "killed_ms_after": 1.6, "board_before": "on", "first_status": "off", "closed_s": 0.35, "stop_sent": false, "board_after": "on", "host_shows": "on", "open": null, "verdict": "LEFT ON, NO STOP"}
+# kill_at_enable old: {'LEFT ON, NO STOP': 4}; first STATUS {'off': 4}
+{"case": "kill_at_enable", "how": "fresh", "killed_ms_after": 1.53, "board_before": "on", "first_status": null, "closed_s": 0.35, "stop_sent": true, "board_after": "stopped", "host_shows": "stopped", "open": null, "verdict": "stopped"}
+{"case": "kill_at_enable", "how": "fresh", "killed_ms_after": 0.44, "board_before": "on", "first_status": null, "closed_s": 0.35, "stop_sent": true, "board_after": "stopped", "host_shows": "stopped", "open": null, "verdict": "stopped"}
+{"case": "kill_at_enable", "how": "fresh", "killed_ms_after": 1.07, "board_before": "on", "first_status": null, "closed_s": 0.35, "stop_sent": true, "board_after": "stopped", "host_shows": "stopped", "open": null, "verdict": "stopped"}
+{"case": "kill_at_enable", "how": "fresh", "killed_ms_after": 0.55, "board_before": "on", "first_status": null, "closed_s": 0.35, "stop_sent": true, "board_after": "stopped", "host_shows": "stopped", "open": null, "verdict": "stopped"}
+# kill_at_enable fresh: {'stopped': 4}; first STATUS {'None': 4}
+# kill_at_enable: 19 s, frames up 12809, down 163

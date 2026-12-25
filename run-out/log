@@ -1,0 +1,79 @@
+matrix --n 1 --only enable,stop --disorder none,cut,hold600 --seed 1: rc 0
+kill_at_enable --n 4 --seed 4: rc 0
+matrix --n 1 --only origin,resume --seed 2: rc 0
+stale_on --n 4 --seed 5: rc 0
+zero_write --n 1 --seed 21: rc 0
+owed_stop --n 3 --seed 6: rc 0
+diag_eats --n 12 --seed 8: rc 0
+origin_cut --n 2 --seed 7: rc 0
+matrix --n 1 --only supply_off,supply_on --disorder none,lost,twice,cut,forged --seed 3: rc 0
+stop_moving --n 2 --seed 13: rc 0
+# diag_eats n=12 seed=8: open, board stopped, off after 0.007540796001194394 s
+# diag_eats: {('origin', 'no answer, as a refusal, was not done'): 2, ('fan', 'no answer, as a refusal, was not done'): 2, ('reboot', 'no answer said, was not done'): 3, ('enable', 'no answer said, was not done'): 2, ('origin', 'right'): 1, ('fan', 'right'): 1, ('enable', 'right'): 1}
+# diag_eats: 16 s, frames up 11083, down 571
+# kill_at_enable n=4 seed=4: open, board stopped, off after 0.007811199999196106 s
+# kill_at_enable natural: {'stopped': 4}; first STATUS {'enabling': 4}
+# kill_at_enable old: {'LEFT ON, NO STOP': 4}; first STATUS {'off': 4}
+# kill_at_enable fresh: {'stopped': 4}; first STATUS {'None': 4}
+# kill_at_enable: 19 s, frames up 12809, down 163
+# matrix n=1 seed=1: open, board stopped, off after 0.007583049999084324 s
+# enable     none      n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.37]
+# enable     cut       n=1 {'no answer, as a refusal, was done': 1} end wrong 0 cfg differs 0 shown older 0 lag max 458.8 way out [0.06]
+# enable     hold600   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 612.5 way out [0.07]
+# stop       none      n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.06]
+# stop       cut       n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 118.8 way out [0.07]
+# stop       hold600   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 613.8 way out [0.07]
+# matrix: 17 s, frames up 8639, down 878
+# matrix n=1 seed=2: open, board stopped, off after 0.007668662001378834 s
+# origin     none      n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.1]
+# origin     lost      n=1 {'no answer, as a refusal, was done': 1} end wrong 0 cfg differs 0 shown older 0 lag max 25.0 way out [0.11]
+# origin     late200   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.1]
+# origin     late700   n=1 {'no answer, as a refusal, was done': 1} end wrong 0 cfg differs 1 shown older 0 lag max 22.5 way out [0.11]
+# origin     twice     n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 28.8 way out [0.11]
+# origin     stall40   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 45.0 way out [0.11]
+# origin     cut       n=1 {'no answer, as a refusal, was done': 1} end wrong 0 cfg differs 0 shown older 0 lag max 61.3 way out [0.11]
+# origin     hold600   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 621.2 way out [0.11]
+# origin     wrong_seq n=1 {'no answer, as a refusal, was not done': 1} end wrong 0 cfg differs 0 shown older 0 lag max 23.7 way out [0.11]
+# origin     forged    n=1 {'SAID DONE, WAS NOT': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# resume     none      n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 31.3 way out [0.37]
+# resume     lost      n=1 {'ERROR RtRpcRefused: reply timeout': 1} end wrong 0 cfg differs 0 shown older 0 lag max 0 way out []
+# resume     late200   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 25.0 way out [0.36]
+# resume     late700   n=1 {'ERROR RtRpcRefused: reply timeout': 1} end wrong 0 cfg differs 0 shown older 0 lag max 0 way out []
+# resume     twice     n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 33.8 way out [0.37]
+# resume     stall40   n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 42.5 way out [0.37]
+# resume     cut       n=1 {'ERROR RtRpcRefused: link lost: STATUS silence > 50 ms': 1} end wrong 0 cfg differs 0 shown older 0 lag max 0 way out []
+# resume     hold600   n=1 {'ERROR RtRpcRefused: link lost: STATUS too old to drive': 1} end wrong 0 cfg differs 0 shown older 0 lag max 0 way out []
+# resume     wrong_seq n=1 {'ERROR RtRpcRefused: reply timeout': 1} end wrong 0 cfg differs 0 shown older 0 lag max 0 way out []
+# resume     forged    n=1 {'SAID DONE, WAS NOT': 1} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.36]
+# matrix: 40 s, frames up 27423, down 6936
+# matrix n=1 seed=3: open, board stopped, off after 0.007390440998278791 s
+# supply_off none      n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [5.62]
+# supply_off lost      n=1 {'no answer, as a refusal, was done': 1} end wrong 0 cfg differs 0 shown older 0 lag max 21.2 way out [5.62]
+# supply_off twice     n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [5.62]
+# supply_off cut       n=1 {'no answer, as a refusal, was done': 1} end wrong 0 cfg differs 0 shown older 0 lag max 65.0 way out [4.7]
+# supply_off forged    n=1 {'SAID DONE, WAS NOT': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# supply_on  none      n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [4.1]
+# supply_on  lost      n=1 {'no answer, as a refusal, was not done': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [4.09]
+# supply_on  twice     n=1 {'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [3.81]
+# supply_on  cut       n=1 {'no answer, as a refusal, was not done': 1} end wrong 0 cfg differs 0 shown older 0 lag max 65.0 way out [3.19]
+# supply_on  forged    n=1 {'SAID DONE, WAS NOT': 1} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [4.11]
+# matrix: 74 s, frames up 54995, down 171
+# origin_cut n=2 seed=7: open, board stopped, off after 0.007606810000652331 s
+# origin_cut done
+# origin_cut: 21 s, frames up 14798, down 1301
+# owed_stop n=3 seed=6: open, board stopped, off after 0.0076071139992563985 s
+# owed_stop as_kept: {'stopped': 3}; first STATUS {'[]': 3}
+# owed_stop old_off: {'stopped': 1, 'STOP LOST, STILL ON': 2}; first STATUS {'[]': 1, "['off']": 2}
+# owed_stop: 12 s, frames up 7590, down 1860
+# stale_on n=4 seed=5: open, board stopped, off after 0.007598540998515091 s
+# stale_on old kept True: n=4 back 4 lost to up ms median 263.735 max 266.16; with a refused startup stop 4
+# stale_on old kept False: n=4 back 4 lost to up ms median 4.16 max 4.2; with a refused startup stop 0
+# stale_on: 6 s, frames up 2860, down 1129
+# stop_moving n=2 seed=13: open, board stopped, off after 0.010487669000212918 s
+# stop_moving none: n=2 {'stopped, still': 2}; stopped after ms median 3.635 max 3.88; moving before deg/s median 3.435
+# stop_moving shuffle: n=2 {'stopped, still': 2}; stopped after ms median 2.505 max 3.02; moving before deg/s median 5.29
+# stop_moving stall40: n=2 {'stopped, still': 2}; stopped after ms median 2.805 max 2.87; moving before deg/s median 5.5649999999999995
+# stop_moving cut: n=2 {'stopped, still': 2}; stopped after ms median 4.045 max 4.06; moving before deg/s median 2.195
+# stop_moving old_on: n=2 {'stopped, still': 2}; stopped after ms median 3.3 max 3.72; moving before deg/s median 2.71
+# stop_moving: 22 s, frames up 15780, down 7879
+# zero_write done
