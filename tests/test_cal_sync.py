@@ -247,6 +247,7 @@ def test_a_trim_drop_the_daemon_tells_is_logged_once_shown_and_the_zeros_count_a
     from host.session import hostframe
 
     runner, daemon, rows = _runner()
+    runner.host.measured = lambda: np.zeros(6)  # (the stub's sync reads no local time: the frame here says the trim count)
     _passes(runner)
     assert runner.orders.cal_late is None and len(_told(daemon)) == 1
     snap = decode_telemetry(bytes(TELEMETRY_BYTES))._replace(
