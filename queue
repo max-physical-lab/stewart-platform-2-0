@@ -387,3 +387,6 @@ t7f-test_ballfilter cmd tests7 t7f-test_ballfilter sh tools/test-one.sh tests/te
 t7f-test_balancer cmd tests7 t7f-test_balancer sh tools/test-one.sh tests/test_balancer.py
 t7f-test_jobdesk_rules cmd tests7 t7f-test_jobdesk_rules sh tools/test-one.sh tests/test_jobdesk_rules.py
 hs-t70 cmd handshake hsLint3 npm run lint
+hs-t71 cmd handshake hsLint4 npm run lint
+hs-t72 cmd handshake hsT72 sh tools/test-one.sh tests/test_rezero.py
+hs-t73 cmd handshake hsT73 sh tools/test-one.sh tests/test_write_path_guard.py
