@@ -1,0 +1,106 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T02:04:23.045+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power enable => {"power": "on"}
+[verb_reboot 8.2] emu:fault 1 mute
+[verb_reboot 8.2] wait:2
+[verb_reboot 10.2] cli:power release
+[EMU - rig=platform sha=4d012feb45d0]
+  -> ok
+[verb_reboot 10.8] wait:1
+[verb_reboot 11.9] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW verb_reboot {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power reboot 1", "power release"], "lost": "the crank angles have no platform pose", "frame.next": ["power reboot 1", "power release"], "board": {"state": "legs_unread", "why": "legs [1]: no reply 3× 150 ms (§6)", "legs": [1]}, "reboot": {"legs": [1]}, "release": null, "back": [], "qok": 61, "motor": "on"}
+[verb_reboot 11.9] cli:power reboot 1
+[EMU - rig=platform sha=4d012feb45d0]
+  -> refused: reboot: leg 1 is not disabled (drive held or running, 0x3A = 1): Release first
+[verb_reboot 11.9] wait:1.5
+[verb_reboot 13.4] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW verb_reboot {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power reboot 1", "power release"], "lost": "the crank angles have no platform pose", "frame.next": ["power reboot 1", "power release"], "board": {"state": "legs_unread", "why": "legs [1]: no reply 3× 150 ms (§6)", "legs": [1]}, "reboot": {"legs": [1]}, "release": null, "back": [], "qok": 61, "motor": "on"}
+[verb_reboot 13.5] follow:3
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power reboot 1 -> refused: reboot: leg 1 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power reboot 1", "power release"], "lost": "the crank angles have no platform pose"}
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power reboot 1 -> refused: reboot: leg 1 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power reboot 1", "power release"], "lost": "the crank angles have no platform pose"}
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power reboot 1 -> refused: reboot: leg 1 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power reboot 1", "power release"], "lost": "the crank angles have no platform pose"}
+  -> followed: ["power reboot 1 -> refused: reboot: leg 1 is not disabled (drive held or running, 0x3A = 1): Release first", "power reboot 1 -> refused: reboot: leg 1 is not disabled (drive held or running, 0x3A = 1): Release first", "power reboot 1 -> refused: reboot: leg 1 is not disabled (drive held or running, 0x3A = 1): Release first"] NOT healthy
+[verb_reboot 18.3] emu:fault 1 mute off
+[verb_reboot 18.3] wait:2
+[verb_reboot 20.3] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW verb_reboot {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power reboot 1", "power release"], "lost": "the crank angles have no platform pose", "frame.next": ["power reboot 1", "power release"], "board": {"state": "legs_unread", "why": "legs [1]: no reply 3× 150 ms (§6)", "legs": [1]}, "reboot": {"legs": [1]}, "release": null, "back": [1], "qok": 61, "motor": "on"}
+[verb_reboot 20.3] follow:10
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power reboot 1 => {"power": "fault", "fault": "legs [1]: no reply 3× 150 ms (§6)", "next": ["power release", "power enable (once off)"]}
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power release => {"power": "off", "next": ["power enable"]}
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+[EMU - rig=platform sha=4d012feb45d0]
+STEP power enable => {"power": "on"}
+  -> followed: ["power reboot 1", "power release", "power enable"] healthy
+[verb_reboot 26.5] show
+[EMU - rig=platform sha=4d012feb45d0]
+SHOW verb_reboot {"power": "on", "frame.next": [], "board": {"state": "on", "why": null, "legs": []}, "reboot": "state_not_allowed", "release": null, "back": [], "qok": 63, "motor": "on"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+1 passed in 34.90s
