@@ -159,7 +159,9 @@ def test_a_part_of_a_level_is_those_seeds_and_no_others_a_line_of_json_each(caps
     assert not any("trial" in v for v in lines) and lines[1]["fail"]["why"] == "rail"
 
 
-@pytest.mark.parametrize("words", ["G --seeds 0-4", "G4", "G4 --seeds 4-0", "G4 --seeds a", "G4 --seeds 0-1 --hub sim"])
+@pytest.mark.parametrize(
+    "words", ["G --seeds 0-4", "G4", "G4 --seeds 4-0", "G4 --seeds a", "G4 --seeds 0-1 --hub sim --kf accel=60"]
+)
 def test_a_part_that_is_not_one_is_refused(words, capsys):
     with pytest.raises(SystemExit) as why:
         bt.main(words.split())
