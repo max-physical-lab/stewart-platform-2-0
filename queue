@@ -82,6 +82,10 @@ fbw9safety cmd fw-quiet-bus fbw9safety sh tools/test-one.sh tests/test_g474c_saf
 fbw9scen cmd fw-quiet-bus fbw9scen sh tools/test-one.sh tests/test_g474c_scenarios.py
 fbw9wire cmd fw-quiet-bus fbw9wire sh tools/test-one.sh tests/test_g474c_wire.py
 fbw9appmain cmd main fbw9appmain sh tools/test-one.sh tests/test_g474c_app.py
+fbz7a cmd fw-quiet-bus fb-fwtest-tip make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
+fbz7b cmd fw-quiet-bus fb-lint-tip npm run lint
+fbz7c cmd fb-mut3-1984 fb-1984-mut3 make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
+fbz7d cmd fb-mut3-2034 fb-2034-mut3 make -C firmware/g474 build/fwtest && ./firmware/g474/build/fwtest
 be-test1 cmd ball-env be-ballenv-test sh tools/test-one.sh tests/test_ballenv.py
 be-lint1 cmd ball-env be-ballenv-lint npm run lint
 be-bench1 cmd ball-env be-ballenv-bench uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
