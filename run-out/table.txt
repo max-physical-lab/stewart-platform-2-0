@@ -1,0 +1,5 @@
+rand   main                                         G1    -    G2    -    H1    -    H6  18/20  F1    -    rail  7 err 0 | 300: far   71/  84 back 0.83/1.28 over 120: 0
+rand   main|omega=45                                G1    -    G2    -    H1    -    H6  17/20  F1    -    rail  7 err 0 | 300: far   69/  82 back 0.81/1.30 over 120: 0
+rand   main|omega=63                                G1    -    G2    -    H1    -    H6  19/20  F1    -    rail  6 err 0 | 300: far   68/  79 back 0.85/1.31 over 120: 0
+rand   main|vlaw=37                                 G1    -    G2    -    H1    -    H6   0/20  F1    -    rail 44 err 0 | 300: far  125/ 125 back 2.00/3.13 over 120: 17
+rand   main|vlaw=52                                 G1    -    G2    -    H1    -    H6   0/20  F1    -    rail 36 err 0 | 300: far   76/ 125 back 1.51/2.89 over 120: 6
