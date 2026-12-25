@@ -1,0 +1,28 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S72 4 failed, 88 passed in 21.77s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: host.cal kept the reverted zero
+LOGgrep E   AssertionError: after a Stop
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_repro_207_a_publish_that_fails_after_host_cal_is_set_is_reverted_in_full
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+== S73 2 failed, 90 passed in 22.72s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+== S74 2 failed, 90 passed in 22.46s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+== S76 1 failed, 91 passed in 22.61s
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
