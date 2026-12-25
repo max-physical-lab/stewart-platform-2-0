@@ -1,0 +1,2 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rand   ok  87/138 v2 F87/138 rail 35 | rest nan/nan/nan >5  0% >10  0% plate nan/nan | - | F 9.7/30 | H away 1/80 | main
