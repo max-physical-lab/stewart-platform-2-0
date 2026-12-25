@@ -115,7 +115,7 @@ static int next_clear(const fw_t *f, int k) {
 }
 
 /* a drive of i's bus other than i whose position read is due at its next gap a read may take, that gap within the partner stagger
- * of tau: a read of i's at tau would push it a pattern on (FW_FLAG_EVERY: a flag read yields to it; while the bus's F5s share a tick,
+ * of tau: a read of i's at tau would push it a pattern on (a flag read yields to it; while the bus's F5s share a tick,
  * its read slots do too) */
 static bool partner_due(const fw_t *f, int i, double tau) {
     const fw_bus *b = &f->bus[fw_bus_of(f, i)];

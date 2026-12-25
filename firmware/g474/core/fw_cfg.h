@@ -69,7 +69,6 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_AIM 0.75
 #define FW_REPLY_GUARD 0.11e-3
 #define FW_LATE_GUARD 30e-6
-#define FW_STAGGER 2.5
 /* the playout (g474-delivery §2) */
 #define FW_RISE 200e-6
 #define FW_QUAD 2.5e-3
@@ -151,10 +150,10 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_FLAG_EVERY 5 /* stamp day 2026-11-27: the beat is the only rotation shipped */
 #endif
 #ifndef FW_STAGGER_BEAT
-#define FW_STAGGER_BEAT 0.9 /* ticks: two drives of a bus read this far apart at least, with the reads on a beat (FW_FLAG_EVERY; FW_STAGGER, 2.5, is for reads that wait their turn in gap counts): not in one tick, in adjacent ones (12-01: was 1.2; with reads only in the gap after an F5, 1.2 left one read slot a pattern while a bus's F5s share a tick, and its flags at half their rate) */
+#define FW_STAGGER_BEAT 0.9 /* ticks: two drives of a bus read this far apart at least, with the reads on a beat: not in one tick, in adjacent ones (12-01: was 1.2; with reads only in the gap after an F5, 1.2 left one read slot a pattern while a bus's F5s share a tick, and its flags at half their rate) */
 #endif
 #ifndef FW_BEAT_PATTERNS
-#define FW_BEAT_PATTERNS 0 /* FW_FLAG_EVERY: n > 0 = the position beat is n patterns long (a whole number of F5 patterns: every read the same tick of the pattern, no 9..12 ms spread; 3 = 111.6 Hz, 4 = 83.7 Hz), 0 = 1/read_hz */
+#define FW_BEAT_PATTERNS 0 /* n > 0 = the position beat is n patterns long (a whole number of F5 patterns: every read the same tick of the pattern, no 9..12 ms spread; 3 = 111.6 Hz, 4 = 83.7 Hz), 0 = 1/read_hz */
 #endif
 #define FW_FOLLOW_WIN 0.3 /* s: a drive whose read has not moved (FW_FOLLOW_MOVE) for this long while the F5s sent to it moved FW_FOLLOW_SPAN is not following them: a fault (bench 2026-11-25: a drive silently stops following F5 once in ~100 Enables, reports on and untripped, and only F3 0 then F3 1 brings it back) */
 #define FW_FOLLOW_MOVE 0.25 /* crank deg: the read moved less than this = not moving */
