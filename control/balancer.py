@@ -341,7 +341,6 @@ class Balancer:
     def _past(self, a: float, late: float) -> float:
         """mm a ball rolls that comes loose under a net pull a: the camera sees that it has once it is OFF_MM off its place, and `late` s after that the plate
         begins to take the pull back, at its rate bound."""
-        late += math.sqrt(2 * OFF_MM / a)
         w, v = self.w_cap, a * late
         s = (a + math.sqrt(a * a + 2 * w * v)) / w  # s more, until it stands
         return v * late / 2 + (v + (a / 2 - w * s / 6) * s) * s
