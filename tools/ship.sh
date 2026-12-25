@@ -38,8 +38,12 @@ command -v jobdesk >/dev/null 2>&1 || machinery "jobdesk not found" "the local l
 
 dirty=$(git status --porcelain)
 [ -z "$dirty" ] || { printf 'ship: uncommitted changes ship cannot take:\n%s\n' "$dirty" >&2; refuse "commit them first (ship sends committed work only)"; }
+[ -d node_modules ] || refuse "no node_modules in this checkout: the page tests cannot run" "npm run bootstrap, then ship again"
 
-git fetch origin --quiet || machinery "git fetch origin failed" "check the network and the origin remote, then ship again"
+# The refs ship reads and no other: main, and this branch's cloud verdicts (source/cloudgreen.py). A fetch of all of origin fails when another
+# worktree's fetch holds the lock of any one of its thousands of result branches.
+git fetch origin --quiet "+refs/heads/main:refs/remotes/origin/main" "+refs/heads/cloud/green-$branch-*:refs/remotes/origin/cloud/green-$branch-*" ||
+  machinery "git fetch origin failed" "check the network and the origin remote, then ship again"
 # The queue judges with origin/main's rules, so ship must too: a branch cut before a ship.sh change still holds
 # the old script, which would gate the branch on rules the queue no longer uses (#1784: a pre-ratchet copy passed
 # locally, the queue then refused the module sizes). Hand over to main's copy, once.
@@ -157,7 +161,7 @@ fi
 [ "$rc" -eq 0 ] || refuse "a test this branch reaches is red (rc $rc)" "fix the red test(s) above, commit, then ship again (nothing was pushed); a test already red on origin/main is fixed first, on its own branch"
 
 # --force-with-lease: the rebase above rewrites commits this branch may already have pushed
-# (a re-ship); the lease still refuses if the remote branch moved since the fetch above.
+# (a re-ship); the lease refuses if the remote branch is not what this repository last saw or pushed.
 if ! out=$(git push --force-with-lease -u origin "$branch" 2>&1); then
   printf '%s\n' "$out" >&2
   machinery "git push failed" "if the branch diverged: git pull --rebase origin main, then ship again"
