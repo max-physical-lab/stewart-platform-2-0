@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+wrong-leg-named: fast rc 1 1 failed, 26 passed in 3.57s | test_a_silent_drives_reboot_is_refused_with_no_wait_too_and_each_other_refusal_keeps_its_own_words [55 s]
+leg-out-of-range: fast rc 1 1 failed, 1 passed in 4.14s | test_each_rule_has_its_code [56 s]
+any-answer-will-do: fast rc 1 1 failed, 22 passed in 4.30s | test_next_names_exactly_the_reboots_the_hub_takes_as_drives_come_back[off] [56 s]
+silence-said-before-the-supply: fast rc 1 1 failed, 26 passed in 4.43s | test_a_silent_drives_reboot_is_refused_with_no_wait_too_and_each_other_refusal_keeps_its_own_words [58 s]
+can-without-a-wait-forgets: fast rc 1 1 failed, 22 passed in 4.54s | test_next_names_exactly_the_reboots_the_hub_takes_as_drives_come_back[off] [24 s]
+hub-keeps-the-first-answer: fast rc 1 1 failed, 39 passed in 6.47s | test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing[back0-sent0] [26 s]
+report-next-forgets: fast rc 0 230 passed in 71.24s (0:01:11) | 
+   report-next-forgets: slow rc 1 1 failed, 1 passed in 9.71s | test_silence_restart_forgets_qok_and_reboot_recovers [96 s]
+builder-next-forgets: fast rc 0 230 passed in 70.94s (0:01:10) | 
+   builder-next-forgets: slow rc 1 1 failed, 1 passed in 10.00s | test_silence_restart_forgets_qok_and_reboot_recovers [97 s]
+old-board-means-nobody: fast rc 1 1 failed, 154 passed in 30.01s | test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc [42 s]
+leg-bits-shifted: fast rc 0 230 passed in 66.61s (0:01:06) | 
+   leg-bits-shifted: slow rc 1 1 failed, 1 passed in 11.10s | test_silence_restart_forgets_qok_and_reboot_recovers [90 s]
+frame-can-forgets: fast rc 0 230 passed in 74.37s (0:01:14) | 
+   frame-can-forgets: slow rc 124 .................... |  [260 s]
+drive-on-offered-without-a-wait: fast rc 0 230 passed in 74.46s (0:01:14) | 
+   drive-on-offered-without-a-wait: slow rc 124 .................... |  [262 s]
