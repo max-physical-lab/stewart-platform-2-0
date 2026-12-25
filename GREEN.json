@@ -1,0 +1,503 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-9ceaca",
+ "commit": "d379e5774e1dc800e859f3a63352842e69d9ff8b",
+ "ended": 1798235549,
+ "parts": [
+  {
+   "all": "6b4442ff4b90d3d4",
+   "file": "tests/test_brake_emu.py",
+   "peak": 593,
+   "rc": 0,
+   "red": [],
+   "s": 34.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_brake_emu.py::test_a_still_host_is_held_not_braked": [
+     15.35
+    ],
+    "tests/test_brake_emu.py::test_a_stop_brakes_within_the_cap_and_the_host_lives": [
+     16.28
+    ]
+   }
+  },
+  {
+   "all": "1cc2ccbed65dbdb5",
+   "file": "tests/test_g474c_real.py",
+   "peak": 540,
+   "rc": 0,
+   "red": [],
+   "s": 32.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_g474c_real.py::test_a_lost_uplink_is_the_hosts_stop_never_a_release_and_it_does_not_enable_again": [
+     3.47
+    ],
+    "tests/test_g474c_real.py::test_a_reset_g474_is_sent_its_config_again_and_comes_up_in_fault_until_released": [
+     3.61
+    ],
+    "tests/test_g474c_real.py::test_a_silent_pc_is_a_hold_however_long_and_never_a_release": [
+     14.47
+    ],
+    "tests/test_g474c_real.py::test_a_stream_back_before_the_g474_reports_its_hold_is_no_deafness": [
+     3.83
+    ],
+    "tests/test_g474c_real.py::test_boot_enable_hold_stop_resume_and_a_refusal_over_the_real_link": [
+     4.27
+    ]
+   }
+  },
+  {
+   "all": "5697cde68a84fb5b",
+   "file": "tests/test_balance_envelope.py",
+   "peak": 545,
+   "rc": 0,
+   "red": [],
+   "s": 18.7,
+   "shared": {
+    "recorded": 2.5
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_envelope.py::test_a_walk_does_not_depend_on_the_walk_before": [
+     2.31,
+     "recorded"
+    ],
+    "tests/test_balance_envelope.py::test_the_cap_is_certified_and_binds_where_recorded[golf]": [
+     3.38,
+     "recorded"
+    ],
+    "tests/test_balance_envelope.py::test_the_cap_is_certified_and_binds_where_recorded[pingpong]": [
+     4.62,
+     "recorded"
+    ],
+    "tests/test_balance_envelope.py::test_the_cap_is_certified_and_binds_where_recorded[tennis]": [
+     3.32,
+     "recorded"
+    ],
+    "tests/test_balance_envelope.py::test_the_envelope_walks_the_balancers_poses": [
+     0.08
+    ]
+   }
+  },
+  {
+   "all": "08a6817504a5a2df",
+   "file": "tests/test_dynamics_fresh.py",
+   "peak": 329,
+   "rc": 0,
+   "red": [],
+   "s": 5.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_dynamics_fresh.py::test_a_copy_costs_a_copy": [
+     0.08
+    ],
+    "tests/test_dynamics_fresh.py::test_a_copy_is_a_new_model_bit_for_bit_with_its_own_branch": [
+     3.57
+    ]
+   }
+  },
+  {
+   "all": "86bdfc03b103bfe8",
+   "file": "tests/test_real_live.py",
+   "peak": 1066,
+   "rc": 0,
+   "red": [],
+   "s": 13.0,
+   "shared": {
+    "session": 8.17
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_real_live.py::test_a_bad_or_malformed_command_is_answered_to_its_page_and_the_session_goes_on": [
+     0.46,
+     "session"
+    ],
+    "tests/test_real_live.py::test_first_command_takes_a_free_lease_and_another_page_is_refused": [
+     0.01,
+     "session"
+    ],
+    "tests/test_real_live.py::test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints": [
+     0.14,
+     "session"
+    ],
+    "tests/test_real_live.py::test_stopscript_free_on_real": [
+     0.01,
+     "session"
+    ],
+    "tests/test_real_live.py::test_the_gate_never_parks_the_host": [
+     1.0,
+     "session"
+    ],
+    "tests/test_real_live.py::test_the_reallive_hello_on_the_emulator_carries_the_judge_table": [
+     0.0,
+     "session"
+    ]
+   }
+  },
+  {
+   "all": "2b0dcfaaac704f4d",
+   "file": "tests/theme_rules.test.mjs",
+   "peak": 89,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/theme_rules.test.mjs::1 the detector sees the bug it is for, and passes the rules that are right": [
+     0
+    ],
+    "tests/theme_rules.test.mjs::2 a state rule sets its fill and its ink together; a fill ink only goes with its fill; no literal white or black": [
+     0.01
+    ],
+    "tests/theme_rules.test.mjs::3 every SAFE entry still names a rule that exists (a stale entry hides nothing, but misleads)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "dfda5a6a6532489d",
+   "file": "tests/test_rtrun_host_died.py",
+   "part": true,
+   "peak": 597,
+   "rc": 0,
+   "red": [],
+   "s": 64.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtrun_host_died.py::test_a_machine_whose_daemon_died_is_never_opened_again": [
+     12.88
+    ],
+    "tests/test_rtrun_host_died.py::test_an_unexpected_error_from_the_host_death_stop_still_ends_with_a_stop_failed_row": [
+     12.56
+    ],
+    "tests/test_rtrun_host_died.py::test_an_unexpected_error_in_the_sync_loop_logs_host_died_and_stops_the_drives": [
+     11.7
+    ],
+    "tests/test_rtrun_host_died.py::test_two_holds_in_a_row_without_an_answer_log_host_died_and_stop_the_drives": [
+     12.06
+    ],
+    "tests/test_rtrun_host_died.py::test_while_the_host_death_stop_is_under_way_failed_never_says_the_drives_were_told_stop": [
+     12.27
+    ]
+   }
+  },
+  {
+   "all": "06eb2307856831a2",
+   "file": "tests/control_verdict.test.mjs",
+   "peak": 80,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_verdict.test.mjs::1 the policy: a question gives up after 5000 ms": [
+     0
+    ],
+    "tests/control_verdict.test.mjs::2 a timeout is a verdict \"none in 5 s\": no answer, not a refusal": [
+     0
+    ],
+    "tests/control_verdict.test.mjs::3 the target asks the host with a 5000 ms deadline (the question's timeout, both tries)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "8c1db9eed14fb2dc",
+   "file": "tests/test_balance_start.py",
+   "peak": 337,
+   "rc": 0,
+   "red": [],
+   "s": 5.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_start.py::test_a_balance_is_not_installed_when_the_drives_were_taken_in_only_after_the_way_was_planned": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_balance_refused_at_its_last_checks_leaves_the_move_running_with_no_reason[a target-this mode has no target]": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_balance_refused_at_its_last_checks_leaves_the_move_running_with_no_reason[the drive gate-doubted]": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_balance_refused_at_its_last_checks_leaves_the_move_running_with_no_reason[the install's look-not on]": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_balance_that_fails_as_it_goes_in_leaves_no_move_running_in_the_journal": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_calibration_file_that_cannot_be_read_is_refused_before_the_balance_is_installed": [
+     0.0
+    ],
+    "tests/test_balance_start.py::test_a_camera_lost_while_the_way_home_is_certified_refuses_the_trial_and_the_next_one_runs": [
+     0.11
+    ],
+    "tests/test_balance_start.py::test_a_camera_that_does_not_open_refuses_the_trial_and_lets_go": [
+     0.05
+    ],
+    "tests/test_balance_start.py::test_a_dark_picture_refuses_the_trial_unless_the_ball_is_seen_in_it": [
+     0.68
+    ],
+    "tests/test_balance_start.py::test_a_move_a_balance_replaces_keeps_that_as_its_reason": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_session_without_a_camera_holds_none": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera": [
+     0.05
+    ],
+    "tests/test_balance_start.py::test_a_trial_that_fails_to_install_lets_the_camera_go": [
+     0.05
+    ],
+    "tests/test_balance_start.py::test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after": [
+     0.06
+    ],
+    "tests/test_balance_start.py::test_the_balance_is_logged_with_the_level_why_read_before_it_was_installed": [
+     0.05
+    ]
+   }
+  },
+  {
+   "all": "7c36971457d32c6b",
+   "file": "tests/test_motor_dq.py",
+   "peak": 312,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_motor_dq.py::test_a_fit_made_on_other_motor_constants_is_refused": [
+     0.05
+    ],
+    "tests/test_motor_dq.py::test_more_supply_buys_torque_at_speed_and_none_at_standstill": [
+     0.0
+    ],
+    "tests/test_motor_dq.py::test_the_bench_implies_a_12_to_14_v_supply_and_matches_the_fitted_power_there": [
+     0.0
+    ],
+    "tests/test_motor_dq.py::test_the_bench_kt_is_its_low_speed_torque_per_amp": [
+     0.05
+    ],
+    "tests/test_motor_dq.py::test_the_machine_runs_the_dq_ceiling_at_24_v": [
+     0.58
+    ]
+   }
+  },
+  {
+   "all": "8b94437137472ba6",
+   "file": "tests/disturb_gesture_scenarios.test.mjs",
+   "peak": 105,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture_scenarios.test.mjs::1 30 scripted presses send and show what the golden records": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 1721,
+   "rc": 0,
+   "red": [],
+   "s": 67.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_run_the_machine_core_did_not_follow_is_recorded_as_off_its_path": [
+     27.1
+    ],
+    "tests/test_real_scripts.py::test_a_wave_routine_runs_on_the_served_machine_to_a_hold_at_home": [
+     32.75
+    ]
+   }
+  },
+  {
+   "all": "50d9bdaa1779985d",
+   "file": "tests/control_ghost_power_on.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_ghost_power_on.test.mjs::1 built with the first hello power on, the ghost is shown": [
+     0.35
+    ]
+   }
+  },
+  {
+   "all": "791e5e2e63ccb686",
+   "file": "tests/test_real_companions.py",
+   "peak": 312,
+   "rc": 0,
+   "red": [],
+   "s": 3.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_companions.py::test_companions_stop_before_the_drives_are_told_to_stop": [
+     0.01
+    ],
+    "tests/test_real_companions.py::test_companions_stop_once_however_often_the_session_ends": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "62493917d0f79720",
+   "file": "tests/control_gate_absent.test.mjs",
+   "peak": 78,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_gate_absent.test.mjs::1 non-stop, row present, paused: Paused": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::10 stop, row absent: never locked (the stop keys: power.stop, calrun.job.stop, stopScript)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::11 the absent reason is the page's words, not the host's refusal": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::12 a stop with no row, in either spelling: never locked (the object form is the same control as the string)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::2 non-stop, row absent, paused: not here (WHY.absent)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::3 non-stop, row present, leased: Someone else has control": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::4 non-stop, row absent, leased: not here (WHY.absent)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::5 non-stop, row present, paused and leased: Someone else has control": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::6 non-stop, row absent, paused and leased: not here (WHY.absent)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::7 non-stop, row present, free: open": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::8 non-stop, row absent, free: not here (WHY.absent)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::9 stop, row present: never locked, whatever the facts": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "218756544922178e",
+   "file": "tests/test_tape_route.py",
+   "peak": 330,
+   "rc": 0,
+   "red": [],
+   "s": 3.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_tape_route.py::test_a_tape_is_served_by_its_name_and_nothing_else_of_the_folder": [
+     0.05
+    ]
+   }
+  },
+  {
+   "all": "06940244d76c6e3e",
+   "file": "tests/control_stop_set.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_stop_set.test.mjs::1 the host marks its Stops, and the page's isStop agrees row by row": [
+     0
+    ],
+    "tests/control_stop_set.test.mjs::2 the confirm table's Stops are the host's Stops (one set, derived from the host)": [
+     0
+    ],
+    "tests/control_stop_set.test.mjs::3 each page Stop is confirmed like power.stop: asked, re-armed on a repeat, its own timeout": [
+     0
+    ],
+    "tests/control_stop_set.test.mjs::4 no host Stop is ever locked: a paused or unlinked page still lets each through (DV8)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "7b4850e61f19e3db",
+   "file": "tests/control_number_text.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_number_text.test.mjs::1 sigValue is the number the old toPrecision text read back to, for every finite value": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::2 sigText: the text of sigValue; a non-finite value is the dash, never NaN or Infinity": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::3 the text sites: a non-finite value shows the dash (the chart tick, the HUD live line)": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::4 a non-finite value never reaches the Balance status: the words are the phase's, never NaN": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::5 rateText and spanText: a non-finite value is the dash; a negative zero prints as zero": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::6 the pitcher readout: a non-finite distance is the dash; a tie rounds toward +infinity (Math.round)": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::7 the Calibrate and Stop buttons carry their titles": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "38d8a366f0a43b45",
+   "file": "tests/eyecam.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "skipped": [],
+   "tests": {
+    "tests/eyecam.test.mjs::1 a first view (nothing remembered) starts collapsed at the bottom left, not over the model": [
+     0
+    ],
+    "tests/eyecam.test.mjs::2 a remembered placement is kept as it was left: no first-view default over it": [
+     0
+    ],
+    "tests/eyecam.test.mjs::3 a defined --dock-w sets the window width (px, as the CSS length reads)": [
+     0
+    ],
+    "tests/eyecam.test.mjs::4 no --dock-w defined: the default 320 px, not NaN and not the canvas size": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
