@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+killed  0 a ball is held until it has come 5 mm: FAILED tests/test_pointplan.py::test_a_throw_comes_to_its_speed_within_its_bounds_and_the_ball_is_let_go_of_past_the_point[50.0]
+killed  1 any progress at all is progress: FAILED tests/test_pointplan.py::test_the_plate_leans_ever_more_to_a_ball_that_is_held_on_its_run_up_until_it_goes
+killed  2 only a crossing down lets go: FAILED tests/test_pointplan.py::test_a_thrown_ball_is_let_go_of_past_the_point_at_the_speed_asked[up through the speed]
+killed  3 the first sight counts as a crossing: FAILED tests/test_pointplan.py::test_a_thrown_ball_is_let_go_of_past_the_point_at_the_speed_asked[too slow]
+LIVES  4 the speed in any direction counts: 383 passed in 123.11s (0:02:03)
+killed  5 the point is as far as the ball is from it, not along the line: FAILED tests/test_pointplan.py::test_a_throw_comes_to_its_speed_within_its_bounds_and_the_ball_is_let_go_of_past_the_point[50.0]
+killed  6 the time allowed leaves out the way to the point: FAILED tests/test_pointplan.py::test_a_throw_comes_to_its_speed_within_its_bounds_and_the_ball_is_let_go_of_past_the_point[50.0]
+killed  7 the lean goes on growing at ten times the rate: FAILED tests/test_pointplan.py::test_the_plate_leans_ever_more_to_a_ball_that_is_held_on_its_run_up_until_it_goes
