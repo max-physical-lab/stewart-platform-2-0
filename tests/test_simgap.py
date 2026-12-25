@@ -7,8 +7,9 @@ from core.units import G_MM
 from evals.simgap import KEYS, Trace, cover, signature
 
 
-def rolled(gain=0.6, late=0.04, drag=100.0, push=0.0, shake=0.0, secs=24.0):
-    """A ball on a tilting plate, integrated: its acceleration is gain·g·sin(tilt `late` s ago), less `drag` against its way, and `push` at 1.7 Hz."""
+def rolled(gain=0.6, late=0.04, drag=100.0, push=0.0, shake=0.0, bumps=0.0, secs=24.0):
+    """A ball on a tilting plate, integrated: its acceleration is gain·g·sin(tilt `late` s ago), less `drag` against its way, and `push` at 1.7 Hz or
+    `bumps` along x, one every 120 mm of its way."""
     h = 0.001
     t = np.arange(0, secs, h)
 
@@ -18,9 +19,10 @@ def rolled(gain=0.6, late=0.04, drag=100.0, push=0.0, shake=0.0, secs=24.0):
     a = np.radians(tilt(t - late))
     pull = gain * G_MM * np.column_stack([np.sin(a[:, 1]), -np.sin(a[:, 0]) * np.cos(a[:, 1])])
     pull[:, 0] += push * np.sin(2 * np.pi * 1.7 * t)
-    x, v = np.zeros((len(t), 2)), np.array([20.0, -35.0])
+    x, v, way = np.zeros((len(t), 2)), np.array([20.0, -35.0]), 0.0
     for i in range(1, len(t)):
-        v = v + h * (pull[i] - drag * v / max(np.hypot(*v), 5.0))
+        way += h * np.hypot(*v)
+        v = v + h * (pull[i] - drag * v / max(np.hypot(*v), 5.0) + [bumps * np.sin(2 * np.pi * way / 120), 0])
         x[i] = x[i - 1] + h * v
     x -= np.linspace(0, 1, len(t))[:, None] * x[-1]  # (its slow drift off the plate: no acceleration)
     seen, tick = np.arange(0, secs, 1 / 120), np.arange(0, secs, 1 / 200)
@@ -42,6 +44,11 @@ def test_a_force_without_a_name_is_left_over():
     """A push of 150 mm/s² at its height is 106 rms; what 0.19 s of the ball's way still shows of it at 1.7 Hz is most of that."""
     plain, pushed = signature(rolled()), signature(rolled(push=150.0))
     assert 75 < pushed["left"] < 115 and pushed["left"] > 3 * plain["left"]
+
+
+def test_a_force_that_lies_on_the_ball_comes_with_its_way():
+    got = signature(rolled(bumps=150.0))
+    assert got["left"] > 50 and got["left_5"] > 0.8 and got["left_60"] < -0.4
 
 
 def test_a_shake_of_the_plate_is_in_its_own_band():

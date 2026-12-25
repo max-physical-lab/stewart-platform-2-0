@@ -21,6 +21,7 @@ The numbers of a run:
   lean_deg    the constant pull, as a tilt (the level error)
   left        mm/s² rms of its acceleration that these four do not explain: the force the model has no name for
   left_long   how alike that force is 0.1 s later (0: a noise, 1: a slope)
+  left_5, left_20, left_60   how alike it is 5, 20 and 60 mm of its way on: what lies on the ball comes with the way and not with the time
   jitter_mm   rms of the sightings above 6 Hz
   off_mm, far_mm   the ball from where it was to be: rms, largest
   sway_1_3, sway_3_6, sway_6_15, sway_15_40   deg/s rms of the asked tilt's rate in those Hz"""
@@ -51,7 +52,19 @@ RIM_MM = 105.0  # farther out the rail may push it
 SWAYS = ((1, 3), (3, 6), (6, 15), (15, 40))  # Hz
 RATE = 200.0  # Hz, the tilt is read at
 OUTSIDE = 0.05  # a REAL run below this share of the simulated ones, or above 1 less it, is outside
-NAMES = ("gain", "delay_ms", "drag", "lean_deg", "left", "left_long", "jitter_mm", "off_mm", "far_mm")
+WAYS = (5, 20, 60)  # mm
+NAMES = (
+    "gain",
+    "delay_ms",
+    "drag",
+    "lean_deg",
+    "left",
+    "left_long",
+    *(f"left_{w}" for w in WAYS),
+    "jitter_mm",
+    "off_mm",
+    "far_mm",
+)
 KEYS = (*NAMES, *(f"sway_{a}_{b}" for a, b in SWAYS))
 
 
@@ -72,6 +85,13 @@ def _spectrum(x: np.ndarray, step: float) -> tuple[np.ndarray, np.ndarray]:
     p = (np.abs(np.fft.rfft(x, axis=0)) ** 2).sum(1) / len(x) ** 2
     p[1 : (len(x) + 1) // 2] *= 2
     return np.fft.rfftfreq(len(x), step), p
+
+
+def _alike(now: np.ndarray, then: np.ndarray) -> float:
+    """The correlation of two rows of forces (n, 2), of those known at both; 0 with too few to say."""
+    ok = np.isfinite(now).all(axis=1) & np.isfinite(then).all(axis=1)
+    a, b = now[ok].ravel(), then[ok].ravel()
+    return float(np.corrcoef(a, b)[0, 1]) if ok.sum() >= 50 else 0.0
 
 
 def _rolls(tr: Trace) -> dict[str, float]:
@@ -109,15 +129,21 @@ def _rolls(tr: Trace) -> dict[str, float]:
     both = np.full((len(t) - 2 * HALF, 2), np.nan)
     both[keep] = left.reshape(2, -1).T
     n = round(0.1 / STEP)
-    now, then = both[:-n].ravel(), both[n:].ravel()
-    ok = np.isfinite(now) & np.isfinite(then)
+    rolling = np.flatnonzero(speed > ROLLS)
+    way = np.cumsum(speed[rolling]) * STEP
+    ways: dict[str, float] = {}
+    for w in WAYS:
+        on = np.searchsorted(way, way + w)
+        there = on < len(way)
+        ways[f"left_{w}"] = _alike(both[rolling[there]], both[rolling[on[there]]])
     return {
         "gain": float(c[0]),
         "delay_ms": 1e3 * lag * STEP,
         "drag": float(c[1]),
         "lean_deg": float(np.degrees(np.hypot(c[2], c[3]) / (max(c[0], 0.1) * G_MM))),
         "left": float(np.sqrt(2 * np.mean(left**2))),
-        "left_long": float(np.corrcoef(now[ok], then[ok])[0, 1]),
+        "left_long": _alike(both[:-n], both[n:]),
+        **ways,
     }
 
 
