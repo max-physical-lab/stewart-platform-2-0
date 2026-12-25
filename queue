@@ -350,3 +350,4 @@ fss1 cmd fine-sway fss1 uv run python -m evals.finesway served F1 1 --scale 1
 fssg cmd fine-sway fssg uv run python -m evals.finesway served G1 0 --scale 1
 fsqg cmd fine-sway fsqg uv run python -m evals.finesway quick G1 0
 fsq2 cmd fine-sway fsq2 uv run python -m evals.finesway quick F1 0 --rate 200
+hv6red cmd hv-red hv-red1 sh tools/test-one.sh tests/test_rolling.py tests/test_ballsample.py tests/test_ballfilter.py
