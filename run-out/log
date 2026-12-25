@@ -1,0 +1,65 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.FF.FF                                                                   [100%]
+=================================== FAILURES ===================================
+___________ test_a_leg_slipped_five_degrees_of_crank_names_its_motor ___________
+
+    def test_a_leg_slipped_five_degrees_of_crank_names_its_motor():
+        out = run(slip_leg=2, slip_rad=np.radians(5.0))
+>       assert out["slipped"], out
+E       AssertionError: {'level_deg': [-0.3870357414162486, -0.5517065004930406], 'level_sd_deg': [1.0948553809239294, 1.0929584524290472], 'k...099999999714988, 0.9999999999925238], 'bias_g': [0.020139709670336937, 0.016863822696489648, 0.05193910788774531], ...}
+E       assert False
+
+tests/test_prepfit.py:94: AssertionError
+_______________________ test_a_mirrored_gyro_axis_fails ________________________
+
+    def test_a_mirrored_gyro_axis_fails():
+        out = run(mirror=True)
+>       assert out["why"], out
+E       AssertionError: {'level_deg': [0.4104084827026158, -0.30487216958694446], 'level_sd_deg': [0.02204735671845072, 0.022047214874631033],...100000001342284, 0.9999999995467715], 'bias_g': [0.01983584637323544, -0.010150415223893098, 0.05004229475680671], ...}
+E       assert []
+
+tests/test_prepfit.py:100: AssertionError
+__________ test_the_slipped_leg_is_named_whichever_it_is[kw0-motor 1] __________
+
+kw = {'slip_leg': 0, 'slip_rad': np.float64(0.08726646259971647)}
+why = 'motor 1'
+
+    @pytest.mark.parametrize(
+        ("kw", "why"),
+        [
+            ({"slip_leg": 0, "slip_rad": np.radians(5.0)}, "motor 1"),
+            ({"slip_leg": 5, "slip_rad": np.radians(5.0)}, "motor 6"),
+        ],
+    )
+    def test_the_slipped_leg_is_named_whichever_it_is(kw, why):
+        out = run(**kw)
+>       assert out["slipped"] and why in "; ".join(out["why"]), out
+E       AssertionError: {'level_deg': [0.6385479463672915, 0.47281973385131015], 'level_sd_deg': [1.1012718969286808, 1.1058833045945795], 'k'...099999999751934, 0.9999999999881357], 'bias_g': [0.02047800991768085, -0.022949979188846236, 0.02593412640727464], ...}
+E       assert (False)
+
+tests/test_prepfit.py:117: AssertionError
+__________ test_the_slipped_leg_is_named_whichever_it_is[kw1-motor 6] __________
+
+kw = {'slip_leg': 5, 'slip_rad': np.float64(0.08726646259971647)}
+why = 'motor 6'
+
+    @pytest.mark.parametrize(
+        ("kw", "why"),
+        [
+            ({"slip_leg": 0, "slip_rad": np.radians(5.0)}, "motor 1"),
+            ({"slip_leg": 5, "slip_rad": np.radians(5.0)}, "motor 6"),
+        ],
+    )
+    def test_the_slipped_leg_is_named_whichever_it_is(kw, why):
+        out = run(**kw)
+>       assert out["slipped"] and why in "; ".join(out["why"]), out
+E       AssertionError: {'level_deg': [0.8927195306332266, -0.30599266668285957], 'level_sd_deg': [1.0875672779228056, 1.0856402639422305], 'k...099999999998113, 0.9999999999614245], 'bias_g': [0.020375418503238322, -0.01871885407545035, 0.02689029023973515], ...}
+E       assert (False)
+
+tests/test_prepfit.py:117: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_prepfit.py::test_a_leg_slipped_five_degrees_of_crank_names_its_motor
+FAILED tests/test_prepfit.py::test_a_mirrored_gyro_axis_fails - AssertionErro...
+FAILED tests/test_prepfit.py::test_the_slipped_leg_is_named_whichever_it_is[kw0-motor 1]
+FAILED tests/test_prepfit.py::test_the_slipped_leg_is_named_whichever_it_is[kw1-motor 6]
+4 failed, 2 passed in 8.79s
