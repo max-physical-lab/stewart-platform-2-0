@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  lean 0.0 carried 30 mm: tennis: rail 0/32 farther out by 0 p90 2 max 4, ends 3 max 7 | golfpp: rail 0/16 farther out by -0 p90 0 max 1, ends 0 max 3 | rand: rail 0/48 farther out by -0 p90 0 max 3, ends 2 max 7
+new  lean 0.0 carried 60 mm: tennis: rail 0/32 farther out by 0 p90 2 max 4, ends 2 max 9 | golfpp: rail 0/16 farther out by -0 p90 0 max 1, ends 1 max 2 | rand: rail 0/48 farther out by -0 p90 0 max 3, ends 3 max 11
+new  lean 0.0 carried 80 mm: tennis: rail 0/32 farther out by 0 p90 2 max 4, ends 4 max 11 | golfpp: rail 0/16 farther out by -0 p90 0 max 1, ends 0 max 3 | rand: rail 0/48 farther out by -0 p90 0 max 3, ends 2 max 9
+new  lean 2.1 carried 30 mm: tennis: rail 0/32 farther out by 0 p90 3 max 7, ends 3 max 9 | golfpp: rail 0/16 farther out by -0 p90 0 max 11, ends 1 max 3 | rand: rail 0/48 farther out by 0 p90 0 max 11, ends 3 max 30
+new  lean 2.1 carried 60 mm: tennis: rail 0/32 farther out by 0 p90 3 max 4, ends 4 max 10 | golfpp: rail 0/16 farther out by -0 p90 0 max 1, ends 1 max 3 | rand: rail 0/48 farther out by 0 p90 0 max 3, ends 3 max 14
+new  lean 2.1 carried 80 mm: tennis: rail 0/32 farther out by 0 p90 3 max 4, ends 5 max 8 | golfpp: rail 0/16 farther out by -0 p90 0 max 1, ends 1 max 3 | rand: rail 0/48 farther out by 0 p90 0 max 3, ends 3 max 18
