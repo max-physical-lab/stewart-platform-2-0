@@ -82,6 +82,9 @@ class AbsentMachine:
     def current_health(self) -> None:
         return None  # (no G474: no fresh frame)
 
+    def take_abandon(self) -> None:
+        return None  # (no daemon: no motion it could have dropped)
+
     def power(self, action: str, leg: int | None = None) -> None:
         raise ValueError(f"no_device: {self.why}")
 

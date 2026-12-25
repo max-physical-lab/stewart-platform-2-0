@@ -23,7 +23,7 @@ def test_each_machine_provides_every_member_of_the_view():
         assert missing == [], f"{type(m).__name__} lacks {missing}"
 
 
-@pytest.mark.parametrize("name", ["msg", "reader_failed", "motion_hold", "resume_motion", "link"])
+@pytest.mark.parametrize("name", ["msg", "reader_failed", "motion_hold", "resume_motion", "link", "take_abandon"])
 def test_each_served_machine_provides_what_the_hub_reads_besides(name: str):
     for m in (real_machine(IDENTITY), AbsentMachine("unplugged")):
         assert hasattr(m, name), type(m).__name__
