@@ -756,8 +756,6 @@ ps-bF14t cmd cloud/ps-before ps-bF14t uv run python lab/fast.py main F14 200-259
 ps-aF14t cmd cloud/ps-after ps-aF14t uv run python lab/fast.py main F14 200-259 tennis -j 4 --short -o $OUT/ps-aF14t.jsonl
 ps-lint5 cmd path-smooth ps-lint5 npm run lint
 ps-tref4 cmd path-smooth ps-tref4 sh tools/test-one.sh tests/test_balance_reference.py
-ps-iso206d cmd cloud/ps-after ps-iso206d uv run python lab/isolate.py F10 206 tennis 16.0 20.5
-ps-iso216d cmd cloud/ps-after ps-iso216d uv run python lab/isolate.py F10 216 tennis 9.5 12.5
 ps-bF6r cmd cloud/ps-before ps-bF6r uv run python lab/fast.py main F6 200-259 rand -j 4 --short -o $OUT/ps-bF6r.jsonl
 ps-aF6r cmd cloud/ps-after ps-aF6r uv run python lab/fast.py main F6 200-259 rand -j 4 --short -o $OUT/ps-aF6r.jsonl
 ps-bF7r cmd cloud/ps-before ps-bF7r uv run python lab/fast.py main F7 200-259 rand -j 4 --short -o $OUT/ps-bF7r.jsonl
