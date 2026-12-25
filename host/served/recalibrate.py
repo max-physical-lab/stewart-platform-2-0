@@ -220,12 +220,10 @@ class Recalibrate:
         not measured (`_level_note`), done as before. A slipped leg or a fit past the bars ends the job, storing nothing. The
         motion's recording is the tape every routine run keeps; the ESP's stream is the daemon's, tapped by that recording."""
         self.step = "level"
-        from host.cal import imucal, prepfit
+        from host.cal import imucal
         from host.calrun import calreads
-        from host.sense import imumount as IM
         from host.served import realscripts
         from host.session.scriptrun import ScriptRun
-        from host.tapes import imutape
         from kin.crank import CrankIK
 
         live, s = self.live, self._session
@@ -259,10 +257,24 @@ class Recalibrate:
         if st.state != "on":
             raise _End("failed", f"the level motion: the machine is {st.state}" + (f": {st.fault}" if st.fault else ""))
         run, events, trim, meta, simulated = self._level_take(mode, rec, srec)
+        if (out := self._level_measure(cal, ik, p.home, run, events, trim, meta, simulated)) is None:
+            return
+        from host.served import routinerun
+
+        name = rec.name if rec is not None else routinerun.run_name(loaded.name, taken=live.recs.names())
+        self._level_store(store, doc, name, out)
+
+    def _level_measure(self, cal, ik, home, run, events, trim, meta, simulated) -> dict | None:
+        """The fit from the taken run, or None (its why in `_level_note`): ranges unheard or a silent IMU measure nothing;
+        a slipped leg or a fit past the bars ends the job storing nothing."""
+        from host.cal import prepfit
+        from host.sense import imumount as IM
+        from host.tapes import imutape
+
         cfg = IM.parse_cfg(str(meta.get("imu_cfg") or ""))
         if cfg is None and not simulated:
             self._level_note = "the IMU ranges were never heard"
-            return
+            return None
         rows = imutape.samples([(e["t"], e["seq"], e["text"]) for e in events if e["kind"] == "aux"], cfg or IM.RESET)
         got = prepfit.stills(
             run,
@@ -275,14 +287,13 @@ class Recalibrate:
         )
         if got["why"]:
             self._level_note = "; ".join(got["why"])
-            return
-        out = prepfit.fit(got, cal.A, cal.ka, cal.kg, ik, p.home)
+            return None
+        out = prepfit.fit(got, cal.A, cal.ka, cal.kg, ik, home)
         if out.get("slipped"):
             raise _End("slipped", next(w for w in out["why"] if "slipped" in w))
         if out["why"]:
             raise _End("level", "; ".join(out["why"]))
-        name = rec.name if rec is not None else routinerun.run_name(loaded.name, taken=live.recs.names())
-        self._level_store(store, doc, name, out)
+        return out
 
     def _level_setup(self, page):
         """The motion as a routine to play (its table sampled here, judged at its start like any routine) and its
