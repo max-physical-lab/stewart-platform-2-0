@@ -19,7 +19,7 @@ def _ticks(script, home, rate: float) -> list:
     return [np.asarray(home, float) + script.trajectory(i / rate) for i in range(int(script.duration * rate) + 1)]
 
 
-AMP = 0.25  # the dry-run multiplier the bring-up recorders run the excite multisine at (host/calrun/calrecord.py)
+AMP = 0.25  # a dry run's size of the excite multisine (docs/bringup.md §3)
 
 
 def _excite(amp: float) -> Script:

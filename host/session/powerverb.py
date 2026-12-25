@@ -269,15 +269,12 @@ ENERGIZING = ("enable", "reboot", "clear")
 
 
 def energize_locked(live, action: str, leg, epoch: int) -> None:
-    """The one energizing helper of every platform verb that turns drives on (enable, clear, reboot; the H5 record's enable): under the runner's
+    """The one energizing helper of every platform verb that turns drives on (enable, clear, reboot): under the runner's
     lock (R), all reads first (the View, the rules: `power_rules`), then the final Stop check, then the one write, with nothing between the check
     and the write but the write (#242). A Stop admitted during the write (its G474 stop is never queued behind R, so it may go out before this
     write) is answered inline here, under R: the drives are on for one serial write at most, never a queue or thread hop away from the stop."""
     s = live.session
     with s.runner.lock:
-        rec = live.recs.session_rec
-        if rec is not None and rec.meta.get("homing_capture"):
-            raise ValueError("power: homing capture is recording with the drives off")
         s.power_rules(action, leg)  # I/O: every read comes before the final check
         live.stops.check(epoch)  # the final check; from here to the write, no I/O
         s.send_power(action, leg)  # the write
