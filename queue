@@ -57,3 +57,5 @@ px-mode1 cmd prep-flow px-mode1 sh tools/test-one.sh tests/test_modegate.py
 px-lint1 cmd prep-flow px-lint1 npm run lint
 px-rs1 cmd prep-flow px-rs1 sh tools/test-one.sh tests/test_real_scripts.py
 px-rr1 cmd prep-flow px-rr1 sh tools/test-one.sh tests/test_routinerun.py
+px-rec2 cmd prep-flow px-rec2 sh tools/test-one.sh tests/test_recalibrate.py
+px-lint2 cmd prep-flow px-lint2 npm run lint
