@@ -158,8 +158,6 @@ PROBES = {
     ("script", "pause"): _probe_require_on,
     ("script", "resume"): _probe_require_on,
 }
-# the rows whose state is a condition of one step, not of the row: the row names the states it needs in its summary (the test pins them)
-STEP_LEVEL = {("calrun", "record"): "h5 takes on or off only (host/calrun/calrecord.h5)"}
 # the mode row is the strictest of its values: a run mode needs on, idle takes any state (realcmd.mode), and the row cannot say per value.
 # The page locks Idle while the machine is not on (as before); the host would take it. A known over-lock, reported for the user to veto.
 MODE_VALUES = {"stream": _probe_run_mode, "move": _probe_run_mode, "script": _probe_run_mode, "idle": _probe_idle}
@@ -207,15 +205,6 @@ def test_every_row_with_a_machine_state_need_is_probed_or_named_as_unprobed():
     for v in verbs.rows():
         if v.power != "any":
             assert (v.type, v.action) in named, f"{v.name}: power {v.power} not probed"
-
-
-def test_the_step_level_and_the_inexpressible_rows_say_their_states_in_the_summary():
-    rows = {(v.type, v.action): v for v in verbs.rows()}
-    for key, text in STEP_LEVEL.items():
-        assert rows[key].power == "any", key
-        assert text.split()[0] in rows[key].summary or text in rows[key].summary, (
-            f"{key}: the summary must say {text!r}"
-        )
 
 
 def test_hello_publishes_the_state_need():

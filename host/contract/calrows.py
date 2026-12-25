@@ -59,15 +59,6 @@ CAL_ROWS: tuple[Verb, ...] = (
         cli="cal wiring",
         summary="the wiring check, no motion: link, firmware, CONFIG, each drive (ID, leg, bus), each bus's TEC/REC, encoders still (host/calrun/wiring.py)",
     ),
-    Verb(
-        "cal",
-        "next",
-        lease="free",
-        observe=True,
-        cli="cal next [--all|--no-all]",
-        args=args("all?:bool"),
-        summary="the bring-up's next step (step, title, human, gate); all=true: the whole list with each status (host/cal/bringup_steps: next_info, step_list)",
-    ),
     # vision calibration (host/camera/visioncal.py): reading the camera drives no motor, so free; the machines' (a camera, camd)
     Verb(
         "cal",
@@ -188,14 +179,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     ),
     Verb(
         "calrun",
-        "step.run",
-        drives=True,
-        args=args("step:enum(host.calrun.caljobs:STEP_RUNS)@ name:slug@"),
-        cli="cal step-run STEP NAME",
-        summary="a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store. No page control sends it (the CLI: cal step-run)",
-    ),
-    Verb(
-        "calrun",
         "fit",
         drives=True,
         args=args("step:enum(host.calrun.caljobs:FIT_STEPS)@ recs:str@"),
@@ -218,15 +201,6 @@ CAL_ROWS: tuple[Verb, ...] = (
         args=args("rev:int@ expect_rev:int"),
         cli="cal restore REV --expect-rev N",
         summary="the file as it was at a rev, as a new rev (off only). No page control sends it",
-    ),
-    Verb(
-        "calrun",
-        "record",
-        drives=True,
-        lease="lease",
-        args=args("step:str@ scale?:num collect?:bool"),
-        cli="cal record STEP [--scale S] [--collect|--no-collect]",
-        summary="one bring-up step recorded through the hub into runs/ (host/calrun/calrecord.py RECORDABLE; the others say why not). The machine state is per step, not in this row: h5 takes on or off only (calrecord.h5); the others are named there. No page control sends it (the CLI: cal record)",
     ),
     Verb(
         "calrun",
