@@ -24,6 +24,7 @@ from tests import built
 from tests.realws import emu_server, run, until
 from tests.test_real_client import client_url, enable_when_allowed, off_loop
 
+EVEN = "tennis:relief=0"  # what is asked is the host's part of a test: main's law keeps an even ball, not the bench's
 SHORT_S = 8.0  # s: two points of G1, one push of H, F1's path at its size for 2 s (a run at the emulator's quarter speed, not a level's verdict)
 
 
@@ -56,7 +57,7 @@ async def left(live) -> tuple[float, float]:
 
 def test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same():
     async def go():
-        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+        async with emu_server(booted=True, camera="emu", ball=EVEN) as (c, hub, live):
             cl = await on_the_plate(c, live)
             try:
                 out: dict[str, Any] = await off_loop(
@@ -82,7 +83,7 @@ def test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same():
 
 def test_the_host_pushes_the_ball_itself_and_the_tape_has_the_push():
     async def go():
-        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+        async with emu_server(booted=True, camera="emu", ball=EVEN) as (c, hub, live):
             cl = await on_the_plate(c, live)
             try:
                 out: dict[str, Any] = await off_loop(
@@ -112,7 +113,7 @@ def test_the_host_leads_the_ball_along_a_path_and_refuses_one_the_plate_cannot_g
     monkeypatch.setitem(balltests.LEVELS, "F", (slow, balltests.Follow("circle", 60.0, 1.0)))
 
     async def go():
-        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+        async with emu_server(booted=True, camera="emu", ball=EVEN) as (c, hub, live):
             cl = await on_the_plate(c, live)
             try:
                 at = live.session.host.setpoint.copy()
@@ -145,7 +146,7 @@ def test_the_host_leads_the_ball_along_a_path_and_refuses_one_the_plate_cannot_g
 
 def test_a_page_that_leaves_in_the_middle_leaves_the_ball_at_rest():
     async def go():
-        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+        async with emu_server(booted=True, camera="emu", ball=EVEN) as (c, hub, live):
             cl = await on_the_plate(c, live)
             await off_loop(cl.command, {"type": "mode", "mode": "balance", "test": "G1", "seed": 4, "record": "gone"})
             await until(lambda: (tr := live.trials.trial) is not None and tr.start_s is not None, 120)

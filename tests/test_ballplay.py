@@ -32,6 +32,7 @@ from control.estimator import ball_accel
 from control.pointplan import LET_GO_MM
 from evals import scenarios
 from hw.ball import BALLS
+from hw.ballsample import resolve
 from hw.camera import Camera, Frame
 from host.session.ballplay import Play, check
 from host.session.modes import END_S, LEARN_S, Balance
@@ -530,6 +531,8 @@ def test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest(deg, way, tar
     """On the simulated machine, a trial that is over while its ball is on the way to its first target."""
     level = (deg * math.cos(math.radians(way)), deg * math.sin(math.radians(way)))
     p = Program("short", 0, secs, ((0.0, target, 0.0),))
-    _, log = scenarios.run({"kind": "test", "program": p, "level": level}, "tennis", seed=1)
+    _, log = scenarios.run(
+        {"kind": "test", "program": p, "level": level}, "tennis", seed=1, truth=resolve("tennis:relief=0")
+    )
     r, speed = float(np.hypot(*log["pos"][-1])), float(np.hypot(*log["vel"][-1]))
     assert r <= REST_MM and speed < 1.0, (r, speed, log["level"])
