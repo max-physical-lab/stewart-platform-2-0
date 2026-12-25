@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== none rust rc 0 (65 s)
+
+== none pytest rc 0 (155 s, 31 files)
+424 passed in 88.11s (0:01:28)
+== driven rust rc 0 (57 s)
+
+== driven pytest rc 1 (151 s, 31 files)
+FAILED tests/test_espota.py::test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream
+FAILED tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking
+2 failed, 422 passed in 92.34s (0:01:32)
