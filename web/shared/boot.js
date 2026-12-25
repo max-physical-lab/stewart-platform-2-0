@@ -1,6 +1,6 @@
 // This machine's bootstrap for the pages: hwc's boot (model + catalog + rig JSON, viewer, parts, the robot's
 // kinematics: hwc/web/shared/boot.js) plus what is this machine's: its handle on the drawn robot (rig.js: setPose asks the
-// host's IK), collision inspection and simulated runs (both asked of the host: inspect.js, simview.js). Adds
+// host's IK), collision inspection (asked of the host: inspect.js). Adds
 // no input handlers: agent.html (the agent's read-only page) and web/control.html
 // (the user's interactive page) each wire their own operation on top, and
 // each tab owns its scene. `progress` hears its stages as they happen (the
@@ -12,7 +12,6 @@ import { boot as hwcBoot } from 'hwc/shared/boot.js';
 import { attachRig } from './rig.js';
 import { unveilOnFirstPose } from './unveil.js';
 import { attachInspect } from './inspect.js';
-import { attachSim } from './simview.js';
 import { getJson } from './fetch.js';
 
 // The interactive pages (control, replay) draw the display model (display GLB: the render model with each part simplified
@@ -21,8 +20,7 @@ import { getJson } from './fetch.js';
 // built: its captures stay exact.
 const DISPLAY_MODEL = 'model_display.glb';
 
-// container: where the canvas goes; status: element the simulation playback
-// writes its readout into (null: none, the page shows playback itself);
+// container: where the canvas goes; status: hwc's boot takes it (null: none);
 // coalesce: one render per animation frame (viewer.js; the interactive page); display: draw the display model (above) rather than
 // the model as built.
 export async function boot(container, status, { coalesce = false, display = false, progress = undefined } = {}) {
@@ -30,10 +28,6 @@ export async function boot(container, status, { coalesce = false, display = fals
   const files = { robot: 'rig.json', ...(display ? { model: DISPLAY_MODEL } : {}) };
   const ctx = await hwcBoot(container, status, { coalesce, progress, files, ground: 'pedestal', robotId: robot.id,
     attach: (drawn, { v }) => attachRig(unveilOnFirstPose(drawn, v.renderer.domElement)),
-    extend: ({ v, parts, kin }) => {
-      const collision = attachInspect(v, parts, kin);
-      const sim = attachSim(v, kin, status); // runs on the host (host/session/simulate.py)
-      return { collision, sim, simulate: (scenario, opts) => sim.run(scenario, opts) };
-    } });
+    extend: ({ v, parts, kin }) => ({ collision: attachInspect(v, parts, kin) }) });
   return { ...ctx, rig: ctx.raw, robotHash: robot.robot_hash }; // the replay page warns on a run of another build (hwc/web/replay/run.js)
 }
