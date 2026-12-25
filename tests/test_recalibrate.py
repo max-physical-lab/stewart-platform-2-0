@@ -611,13 +611,14 @@ async def _level_run(monkeypatch, section=True, silent=False, stop_midway=False)
         cam.looks = [turns, at_pose]
         m.zeros_unverified, m.turns_proven = DOUBT, False
         monkeypatch.setattr(live, "vision", cam)
+        since = time.perf_counter()
         await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
         await until(lambda: live.recal.running, 30)
         if stop_midway:
             await frame_where(ws, lambda f: (f["host"]["recalibrate"] or {}).get("step") == "level", 240)
             await ws.send_str(json.dumps({"type": "power", "action": "stop"}))
         f = await frame_where(
-            ws, lambda f: fresh(f, time.perf_counter() - 1) and f["host"]["recalibrate"]["result"] is not None, 240
+            ws, lambda f: fresh(f, since) and (f["host"]["recalibrate"] or {}).get("result") is not None, 240
         )
         sec = store.read().get("imu") or {}
         return {
