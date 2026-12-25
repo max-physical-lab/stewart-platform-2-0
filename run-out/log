@@ -1,0 +1,11 @@
+==> /tmp/run/sr-j2-14/a.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+sim1-G1-1 True G1 seed 1: passed False 
+sim1-G2-1 True G2 seed 1: passed False 
+sim1-H1-1 False H1 seed 1: void, push 3 gave the ball 36 mm/s of the 50 asked False 
+
+==> /tmp/run/sr-j2-14/b.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+sim4-G1-4 True G1 seed 4: passed False 
+sim4-G2-4 True G2 seed 4: passed False 
+sim4-H1-4 True H1 seed 4: passed False 
