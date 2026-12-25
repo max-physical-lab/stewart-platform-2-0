@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+LIVE power waits as before for an Enable: rc=0
+     9 passed in 18.55s
+     9 passed in 18.55s
+ok   the scan counts no second stroke: rc=1
+     FAILED tests/test_followscan.py::test_scan_counts_the_enables_that_took_a_second_check_stroke_and_the_faults_they_end_in
+     1 failed, 2 passed in 1.09s
+     1 failed, 2 passed in 1.09s
+ok   the texts name another distance: rc=1
+     FAILED tests/test_enable_proof_emu.py::test_the_words_say_how_far_the_plate_goes
+     1 failed in 0.92s
+     1 failed in 0.92s
+ok   one phase: full torque: rc=1
+     FAILED tests/test_drive.py::test_a_drive_with_one_phase_follows_a_fast_move_sticks_in_a_slow_one_and_f3_off_on_cures_it
+     1 failed, 18 passed in 2.13s
+     1 failed, 18 passed in 2.13s
+ok   one phase: the kernel's torque is full: rc=1
+     FAILED tests/test_bank.py::test_bank_matches_drive_clocked[1] - AssertionErro...
+     FAILED tests/test_bank.py::test_bank_matches_drive_clocked[2] - AssertionErro...
+     FAILED tests/test_bank.py::test_bank_matches_drive_lumped_and_mixed[3] - Asse...
+     5 failed, 18 passed in 12.99s
+5 cases, not as they must be: 1
