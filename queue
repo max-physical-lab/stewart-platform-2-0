@@ -259,3 +259,33 @@ pin-l1 cmd hwc-pin pin-l1 npm run lint
 da2-pc cmd cloud/da2-mut da2-pc export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py c d e
 da2-lint2 cmd direct-ask da2-lint2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
 da2-lint3 cmd direct-ask da2-lint3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
+da2-m1 cmd cloud/da2-mut2 da2-m1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py p1 p2 p3 p6
+da2-m2 cmd cloud/da2-mut2 da2-m2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py p4 p5
+da2-m3 cmd cloud/da2-mut2 da2-m3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py p8 p9 p20 p11
+da2-m4 cmd cloud/da2-mut2 da2-m4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py p7 p10
+da2-m5 cmd cloud/da2-mut2 da2-m5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py p12 p13 p14
+da2-m6 cmd cloud/da2-mut2 da2-m6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py p15 p16
+da2-m7 cmd cloud/da2-mut2 da2-m7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py p17
+da2-m8 cmd cloud/da2-mut2 da2-m8 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py p18 p19 p21 p22
+da2-m9 cmd cloud/da2-mut2 da2-m9 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py p23 p24 p25
+da2-m10 cmd cloud/da2-mut2 da2-m10 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py r1
+da2-m11 cmd cloud/da2-mut2 da2-m11 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py r2 r3
+da2-m12 cmd cloud/da2-mut2 da2-m12 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py r4
+da2-m13 cmd cloud/da2-mut2 da2-m13 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py r5
+da2-m14 cmd cloud/da2-mut2 da2-m14 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py r6 s2
+da2-m15 cmd cloud/da2-mut2 da2-m15 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py w1 w2 w3 w4 s1 d2
+da2-m16 cmd cloud/da2-mut2 da2-m16 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py d1 d3 d4
+da2-m17 cmd cloud/da2-mut2 da2-m17 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py a b
+da2-m18 cmd cloud/da2-mut2 da2-m18 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py c d e
+da2-m19 cmd cloud/da2-mut2 da2-m19 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py ctl0
+da2-m20 cmd cloud/da2-mut2 da2-m20 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py ctl1
+da2-m21 cmd cloud/da2-mut2 da2-m21 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py ctl2
+da2-rs cmd direct-ask da2-rs export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/rust-test.sh -p sp2-core && sh tools/rust-test.sh -p sp2-daemon
+da2-s1 shard direct-ask 1 8
+da2-s2 shard direct-ask 2 8
+da2-s3 shard direct-ask 3 8
+da2-s4 shard direct-ask 4 8
+da2-s5 shard direct-ask 5 8
+da2-s6 shard direct-ask 6 8
+da2-s7 shard direct-ask 7 8
+da2-s8 shard direct-ask 8 8
