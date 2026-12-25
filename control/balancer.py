@@ -91,7 +91,7 @@ ON_WAY_MM = 25.0  # mm: a ball this near the way's point follows it (a push take
 BEHIND_MM = (5.0, 15.0)  # mm: how far behind its way a ball is when the way begins to wait, and when it stands
 NEAR_MM = 9.5  # mm: a ball that lies this near its target has arrived (a test asks for 10, control/balltests.py)
 STOP_MM, STOP_V = 7.5, 50.0  # mm, mm/s: and so has one no faster than this whose drag will stop it this near
-PUSH = 4000.0  # mm/s³: how fast the push on a ball that is held grows
+PUSH = 10000.0  # mm/s³: how fast the push on a ball that is held grows
 PAST_MM = 25.0  # mm: how far past its place a ball may roll that the push has let go
 PIT_MM, PIT_S = (
     5.0,
