@@ -1,0 +1,1 @@
+{"id": "S54", "rc": 1, "secs": 6.2, "n": 28, "red": ["tests/test_real_move.py::test_a_stop_admitted_while_the_parks_release_reads_voids_the_release"], "again": ["tests/test_real_move.py::test_a_stop_admitted_while_the_parks_release_reads_voids_the_release"]}

@@ -1,0 +1,1 @@
+{"id": "S46", "rc": 1, "secs": 10.1, "n": 111, "red": ["tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[balance]"], "again": ["tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[balance]"]}

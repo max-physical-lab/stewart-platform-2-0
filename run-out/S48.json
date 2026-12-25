@@ -1,0 +1,1 @@
+{"id": "S48", "rc": 1, "secs": 12.4, "n": 42, "red": ["tests/test_certify_watch.py::test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds"], "again": ["tests/test_certify_watch.py::test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds"]}

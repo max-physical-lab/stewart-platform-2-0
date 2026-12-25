@@ -1,0 +1,1 @@
+{"id": "S44", "rc": 1, "secs": 9.1, "n": 59, "red": ["tests/test_real_stop_epoch.py::test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial"], "again": ["tests/test_real_stop_epoch.py::test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial"]}

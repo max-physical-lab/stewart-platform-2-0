@@ -1,0 +1,1 @@
+{"id": "S43", "rc": 1, "secs": 10.2, "n": 111, "red": ["tests/test_real_stop_epoch.py::test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[balance]"], "again": ["tests/test_real_stop_epoch.py::test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[balance]"]}

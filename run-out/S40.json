@@ -1,0 +1,1 @@
+{"id": "S40", "rc": 1, "secs": 6.3, "n": 34, "red": ["tests/test_real_stop_modes.py::test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_stream_runs"], "again": ["tests/test_real_stop_modes.py::test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_stream_runs"]}
