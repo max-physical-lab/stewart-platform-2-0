@@ -84,19 +84,15 @@ def _ship_scenario(
     regen: str = "",
     cloud_lint: bool = False,
     cloud_tree: bool = False,
+    node_modules: bool = True,
 ) -> tuple[subprocess.CompletedProcess, dict, Path]:
     """A work repo whose `feature` branch and origin/main both moved off one base, each changing
     one tracked file (same line = conflict, different lines = clean rebase). Returns (ship's result,
     {feature tip before ship, main tip}, the work repo)."""
     _stubs(tmp_path, test_rc)
-    if first_run:
-        (tmp_path / "bin/first_run").write_text(first_run)
-    if cloud:
-        (tmp_path / "bin/cloud_green").write_text(cloud)
-    if reaches:
-        (tmp_path / "bin/reaches").write_text(reaches)
-    if left:
-        (tmp_path / "bin/left").write_text(left)
+    for name, text in {"first_run": first_run, "cloud_green": cloud, "reaches": reaches, "left": left}.items():
+        if text:
+            (tmp_path / "bin" / name).write_text(text)
     if cloud_lint:
         (tmp_path / "bin/cloud_lint").touch()
     if cloud_tree:
@@ -144,6 +140,12 @@ def _ship_scenario(
     main_tip = git("rev-parse", "HEAD").stdout.strip()
     git("push", "-q", "origin", "main")
     git("switch", "-q", "feature")
+    if node_modules:
+        (repo / "node_modules").mkdir()  # (empty: git does not see it)
+    # origin has a verdict on this branch and another agent's result; another fetch in this repository holds the lock of the second
+    git("push", "-q", str(origin), "HEAD:refs/heads/cloud/green-feature-1of1", "HEAD:refs/heads/review/run-x")
+    (repo / ".git/refs/remotes/origin/review").mkdir()
+    (repo / ".git/refs/remotes/origin/review/run-x.lock").touch()
 
     r = subprocess.run(["sh", "tools/ship.sh"], cwd=repo, env=env, capture_output=True, text=True, timeout=120)
     return r, {"feature": feature_tip, "main": main_tip}, repo
@@ -158,6 +160,10 @@ def test_ship_rebases_a_behind_branch_onto_origin_main_before_lint(tmp_path: Pat
     )
     assert ancestor.returncode == 0, "origin/main is not in the shipped history: ship did not rebase"
     assert (repo / "file.txt").read_text() == "ONE\n2\n3\n4\nfive\n"  # both sides' changes, rebased
+    verdict = subprocess.run(
+        ["git", "rev-parse", "-q", "--verify", "origin/cloud/green-feature-1of1"], cwd=repo, env=env
+    )
+    assert verdict.returncode == 0, "the branch's cloud verdicts were not fetched: ship would run it all again here"
     assert (
         subprocess.run(["git", "status", "--porcelain"], cwd=repo, env=env, capture_output=True, text=True).stdout == ""
     )
@@ -181,6 +187,15 @@ def test_ship_conflicting_rebase_exits_1_with_the_tree_restored(tmp_path: Path):
     assert not (repo / ".git/rebase-merge").exists() and not (repo / ".git/rebase-apply").exists()
 
 
+def test_ship_refuses_a_checkout_without_node_modules_before_it_does_anything(tmp_path: Path):
+    r, tips, repo = _ship_scenario(
+        tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text=BASE + "6\n", node_modules=False
+    )
+    assert r.returncode == 1 and "npm run bootstrap" in r.stderr, r.stderr
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, env=_env(tmp_path), capture_output=True, text=True)
+    assert head.stdout.strip() == tips["feature"] and not (tmp_path / "bin/lint.log").exists()
+
+
 def test_ship_hands_over_to_origin_mains_copy_when_the_branchs_differs(tmp_path: Path):
     """#1784: a branch cut before a ship.sh change holds the old copy; the queue judges with main's rules, so ship runs
     main's copy (here main's adds a line that says so, before anything else it does)."""
@@ -196,6 +211,7 @@ def test_ship_hands_over_to_origin_mains_copy_when_the_branchs_differs(tmp_path:
         )
 
     (repo / "tools").mkdir()
+    (repo / "node_modules").mkdir()
     shipped = (ROOT / "tools/ship.sh").read_text()
     (repo / "tools/ship.sh").write_text(shipped)
     (repo / "tools/regen.sh").write_text("#!/bin/sh\nexit 0\n")
