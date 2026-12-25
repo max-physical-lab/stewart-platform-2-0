@@ -1,0 +1,37 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[lint] 1/1 est. ~3 min (p90 3 min, 1 runs on unknown, rough)
+lint: ruff ok (1 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (1 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (1 s)
+lint: regression ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 297B  cpu 36s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 297B  cpu 19s  silent, idle  (idle 30s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 162 of 203 listed paths unchanged since their pass, not checked
+strict: tests/test_ballsample.py is listed but not strict-clean (4):
+  97: Type of parameter "spec" is unknown (reportUnknownParameterType)
+  97: Type annotation is missing for parameter "spec" (reportMissingParameterType)
+  98: Argument type is unknown (reportUnknownArgumentType)
+  98: Argument type is unknown (reportUnknownArgumentType)
+strict: 203 listed paths, 6 of 23 candidates checked (failed)
+lint: basedpyright FAILED (35 s)
+lint: vulture ok (8 s)
+lint: rules ok (37 s)
+lint: write-guard ok (8 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (3 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 74s  (01-sh-tools-lint-sh.log)
