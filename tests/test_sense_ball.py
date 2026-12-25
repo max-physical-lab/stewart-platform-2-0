@@ -79,6 +79,13 @@ def _session(sensor: RealSensor, age: float = 0.0) -> SimpleNamespace:
     return session_stub(runner=runner_stub(sensor=sensor), clock=SimpleNamespace(now=time.monotonic), host=host)
 
 
+@pytest.fixture(autouse=True)
+def _own_camd_answers_whether_recording(monkeypatch):
+    """`ball` asks the machine's real camd (its own port) whether it is recording; these tests run their own camd, so the question is
+    answered here, once for the file (#1997). A test that needs another answer replaces it, as the recording tests do."""
+    monkeypatch.setattr(camproxy, "health", lambda: {})
+
+
 @contextmanager
 def _ticked(remote: RemoteSensor, cam: Camera) -> Iterator[RealSensor]:
     """The sensor the session builds on `remote`, polled as the tick polls it."""
