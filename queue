@@ -620,6 +620,8 @@ bf-tests4 cmd ball-flip bf-tests4 export SP2_NO_JOBDESK='cloud session: no jobde
 bf-lint4 cmd ball-flip bf-lint4 npm run lint
 ipcr1-eng cmd review-ipcr1 ipcr1-eng export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/rust-test.sh -p sp2-core --lib ipcr1 -- --nocapture --test-threads=1 > $OUT/new.txt 2>&1; r=$?; git checkout -q d313cb674 -- rtcore/crates/sp2-core/src/engine/trim.rs rtcore/crates/sp2-core/src/engine/tick/brake.rs && RETELL=1 sh tools/rust-test.sh -p sp2-core --lib ipcr1 -- --nocapture --test-threads=1 > $OUT/base.txt 2>&1; echo rc=$r base=$?; tail -4 $OUT/new.txt $OUT/base.txt
 ipcr1-edge cmd review-ipcr1 ipcr1-edge PYTHONPATH=. timeout 280 uv run python ipcr1_edge.py > $OUT/edge.txt 2>&1; echo rc=$?; tail -8 $OUT/edge.txt
+ipcr2-eng cmd ipcr2-probe ipcr2-eng sh tools/ipcr2.sh
+ipcr2-hub cmd ipcr2-probe ipcr2-hub PYTHONPATH=. timeout 280 uv run python ipcr2_hub.py > $OUT/hub.txt 2>&1; r=$?; tail -30 $OUT/hub.txt; exit $r
 r1ep-y0 cmd read1-enable-proof r1ep-y0 uv run --frozen python read1/mut.py py 0/3
 r1ep-y1 cmd read1-enable-proof r1ep-y1 uv run --frozen python read1/mut.py py 1/3
 r1ep-y2 cmd read1-enable-proof r1ep-y2 uv run --frozen python read1/mut.py py 2/3
