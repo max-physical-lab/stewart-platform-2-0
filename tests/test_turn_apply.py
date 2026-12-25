@@ -30,7 +30,7 @@ class _Vc:
     clears `result` and sets `busy`; the job then finishes (`finish(out)`: busy clear, `result` the job's {ok, msg, …}, as
     host/camera/visionzero.py returns it — never by raising). `finish_as_voided_by(current)`: the job's Stop check
     (visionzero._voided through StopAdmission.check: an epoch that is not the current Stop count raises) as the fake's one-line mirror;
-    the real check is covered by tests/test_zero_admission_writers.py."""
+    the real check is covered by tests/test_stop_rule.py."""
 
     def __init__(self, busy: bool = False) -> None:
         self.busy = busy
