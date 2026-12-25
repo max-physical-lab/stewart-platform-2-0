@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok   the page does not say it: rc=1
+ok   one phase: an F3 1 to a drive that is on uses it up: rc=1
+     FAILED tests/test_emu_drivelink.py::test_an_f3_1_asked_again_uses_up_no_further_one_phase_enable
+     1 failed, 5 passed in 0.57s
+     1 failed, 5 passed in 0.57s
+2 cases, not as they must be: 0
