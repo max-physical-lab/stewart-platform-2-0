@@ -1,0 +1,646 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-e33f83",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798234834,
+ "parts": [
+  {
+   "all": "8b5d4a3471b4d7d6",
+   "file": "tests/test_continuity_emu.py",
+   "peak": 553,
+   "rc": 0,
+   "red": [],
+   "s": 27.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_continuity_emu.py::test_a_rezero_transaction_seeds_the_reference_and_enable_runs": [
+     4.46
+    ],
+    "tests/test_continuity_emu.py::test_ambiguous_reference_holds_without_a_suggestion": [
+     3.67
+    ],
+    "tests/test_continuity_emu.py::test_mcu_reset_off_landing_flips_and_zero_apply_fixes": [
+     6.21
+    ],
+    "tests/test_continuity_emu.py::test_no_last_q_fails_closed_then_seeds": [
+     5.4
+    ],
+    "tests/test_continuity_emu.py::test_silence_restart_forgets_qok_and_reboot_recovers": [
+     5.62
+    ]
+   }
+  },
+  {
+   "all": "6bab842518e88bdf",
+   "file": "tests/test_emu_hang.py",
+   "peak": 882,
+   "rc": 0,
+   "red": [],
+   "s": 36.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_hang.py::test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers[5]": [
+     18.03
+    ],
+    "tests/test_emu_hang.py::test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers[7]": [
+     16.09
+    ]
+   }
+  },
+  {
+   "all": "565a8db485218080",
+   "file": "tests/test_rolling.py",
+   "part": true,
+   "peak": 1015,
+   "rc": 0,
+   "red": [],
+   "s": 46.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rolling.py::test_a_ball_that_leaves_the_plate_forgets_where_it_stuck": [
+     1.82
+    ],
+    "tests/test_rolling.py::test_a_resting_ball_does_not_move_or_creep_below_the_breakaway_slope": [
+     4.05
+    ],
+    "tests/test_rolling.py::test_a_rolling_ball_is_resisted_by_the_kinetic_slope[0.0-240.0]": [
+     1.79
+    ],
+    "tests/test_rolling.py::test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope[ball0-0.25]": [
+     4.01
+    ],
+    "tests/test_rolling.py::test_the_give_pulls_a_ball_that_stops_back[60.0]": [
+     8.34
+    ],
+    "tests/test_rolling.py::test_the_hold_does_not_grow_with_how_long_it_has_lain[0.15]": [
+     4.06
+    ],
+    "tests/test_rolling.py::test_the_hold_does_not_grow_with_how_long_it_has_lain[2.0]": [
+     6.36
+    ],
+    "tests/test_rolling.py::test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball[0.07]": [
+     5.46
+    ],
+    "tests/test_rolling.py::test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball[0.0]": [
+     5.66
+    ],
+    "tests/test_rolling.py::test_the_reliefs_slope_is_the_balls_and_its_seed_is_another_ball": [
+     0.01
+    ],
+    "tests/test_rolling.py::test_the_steep_places_take_their_share_of_the_ball_and_are_as_steep_as_said": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "fc6d4639ade7e7b2",
+   "file": "tests/test_impact_step.py",
+   "peak": 406,
+   "rc": 0,
+   "red": [],
+   "s": 12.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_impact_step.py::test_a_rehit_inside_the_latch_cannot_fire_the_event_twice": [
+     0.21
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[0]": [
+     1.38
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[1]": [
+     1.38
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[2]": [
+     1.31
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[3]": [
+     1.35
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[4]": [
+     1.33
+    ],
+    "tests/test_impact_step.py::test_balance_jolts_with_the_ball_rolling_fire_no_event[5]": [
+     1.41
+    ],
+    "tests/test_impact_step.py::test_python_step_and_kernel_agree_through_an_impact": [
+     1.94
+    ],
+    "tests/test_impact_step.py::test_the_macro_keeps_the_reaction_on_the_plate_through_its_bookkeeping": [
+     0.49
+    ]
+   }
+  },
+  {
+   "all": "e63f01665556e9b0",
+   "file": "tests/test_emuworld.py",
+   "peak": 604,
+   "rc": 0,
+   "red": [],
+   "s": 22.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emuworld.py::test_a_drop_is_told_to_every_page_as_the_sims_and_a_refusal_is_the_handlers": [
+     0.12
+    ],
+    "tests/test_emuworld.py::test_a_hit_on_the_emulators_plate_is_tracked_as_the_sims_and_its_world_is_reported": [
+     10.16
+    ],
+    "tests/test_emuworld.py::test_a_page_stamped_ball_command_is_not_refused_for_its_ask": [
+     0.0
+    ],
+    "tests/test_emuworld.py::test_a_preview_is_told_to_the_asking_page_only_and_throws_nothing": [
+     0.0
+    ],
+    "tests/test_emuworld.py::test_a_push_ends_on_the_wires_schedule_and_the_world_stops_there": [
+     0.0
+    ],
+    "tests/test_emuworld.py::test_the_emulators_hand_refuses_sets_down_and_flicks": [
+     9.98
+    ]
+   }
+  },
+  {
+   "all": "bf2d786b524c86e7",
+   "file": "tests/control_target_controller.test.mjs",
+   "peak": 86,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_target_controller.test.mjs::1 stream, running: streamed once, this page leads afterwards": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::10 a slider mode: the ghost is the sliders' (null), not the host's target": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::11 a resume in Stream: a page that leads tells its target again; a held ask is made once": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::12 a resume outside Stream: a held ask is made (Move), nothing is told": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::13 a resume with nothing held and no Stream: nothing": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::14 a non-slider mode entered: its first frame adopts nothing (the host's target is the ghost's)": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::2 stream, paused: nothing sent, false, the page does not lead": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::3 a Go this page sent: it leads (sentOwn) and nothing is streamed": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::4 a slider mode entered: its first frame in that mode adopts the host's target; the next frame adopts nothing": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::5 a frame from before the host took the mode adopts nothing": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::6 another page sets a target while the sliders are the user's: the target is adopted each time it changes": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::7 this page leads (its own target): nothing of the host's is adopted": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::8 the machine is off: no adoption": [
+     0
+    ],
+    "tests/control_target_controller.test.mjs::9 a non-slider mode: the ghost draws the host's target (and its joints); no slider adopts": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "4e4c1bab7cb4ab70",
+   "file": "tests/test_realpowerup.py",
+   "peak": 345,
+   "rc": 0,
+   "red": [],
+   "s": 5.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realpowerup.py::test_a_leg_that_still_reads_nothing_after_its_reboot_keeps_waiting_and_says_which": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_look_at_a_g474_that_reports_the_returns_says_so_and_the_powerup_looks_often": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_look_at_drives_that_still_give_no_read_keeps_the_session_waiting": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_power_step_with_the_machine_on_every_leg_reading_and_the_turn_unconfirmed_stays_waiting_and_sends_nothing": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_reboot_of_a_leg_whose_drive_answers_is_let_through_while_waiting": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_reboot_that_is_answered_clears_the_count": [
+     0.69
+    ],
+    "tests/test_realpowerup.py::test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_enable_is": [
+     2.44
+    ],
+    "tests/test_realpowerup.py::test_a_release_during_the_wait_reaches_the_machine_and_the_wait_stays": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_release_in_the_dark_sends_nothing_and_one_with_a_tripped_drive_is_sent[False]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_release_in_the_dark_sends_nothing_and_one_with_a_tripped_drive_is_sent[True]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_release_is_let_through_while_waiting_and_enable_and_driving_are_not": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_release_with_the_link_down_is_answered_by_the_machine_not_by_the_last_switch_or_the_wait": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_session_that_is_not_waiting_is_ready_and_nothing_is_done": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_the_fault_the_silent_legs_left_is_settled_by_a_stop_and_another_fault_state_is_not_touched": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_the_look_that_finds_every_leg_reading_finishes_the_open": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_the_powerup_looks_at_the_session_the_hub_has_now_and_says_a_failed_look_once": [
+     0.13
+    ],
+    "tests/test_realpowerup.py::test_the_powerup_thread_looks_each_period_and_ends_when_stopped": [
+     0.04
+    ],
+    "tests/test_realpowerup.py::test_the_wait_look_with_every_leg_reading_releases_and_reboots_nothing[fault]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_the_wait_look_with_every_leg_reading_releases_and_reboots_nothing[off]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_the_drives_give_no_read_only_stop_and_release_are_let_through": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_on_a_turn_the_camera_disagrees_with_and_every_leg_reading_enable_goes_and_a_move_is_refused": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_on_an_unconfirmed_turn_with_every_leg_reading_enable_goes_and_a_move_is_refused": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_with_a_silent_leg_enable_is_still_refused[unread0]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_with_a_silent_leg_enable_is_still_refused[unread1]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_with_no_status_enable_is_refused_and_never_reaches_the_machine": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_with_the_supply_switched_off_a_release_is_done_and_the_other_verbs_name_the_switch": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "a4c26384f9056b62",
+   "file": "tests/test_spawn_main.py",
+   "peak": 525,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.3
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_spawn_main.py::test_a_spawn_child_of_the_hub_entry_does_not_load_the_hub": [
+     2.2,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "184ff9b851ba5119",
+   "file": "tests/control_pose.test.mjs",
+   "peak": 134,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_pose.test.mjs::1 the target starts at the host home, and the sliders read 0 there (not pose 0)": [
+     0.02
+    ],
+    "tests/control_pose.test.mjs::10 a sure target the host refuses after all goes back to the last it closed, settled and walled there": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::11 a reconnect (hello: home, then the mode set again) forgets the host's answers": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::12 a slider released before its answer settles, and asks for walls, at the target it lands on": [
+     0.02
+    ],
+    "tests/control_pose.test.mjs::13 entering a slider mode redraws the target: a pose still awaiting its answer no longer counts": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::2 a slider moves the target from home; Home puts it back": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::3 an adopted target is shown from home and marked the host's (not sent), once": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::4 a new home keeps the target where it is and reads it from the new home": [
+     0
+    ],
+    "tests/control_pose.test.mjs::5 each track spans the machine's reach from home (hello.space), not a constant; a new reach respans it": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::6 a refused target: the host's own rest is outside the space (its way out), the user's is past the wall": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::7 a slider's band holds only while the other five axes are where it was computed": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::8 inside the dragged slider's fresh wall the target moves at once; the host checks it after": [
+     0.01
+    ],
+    "tests/control_pose.test.mjs::9 a pose the host refuses leaves the target at the last it closed, and says so": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ce996c9eede9b540",
+   "file": "tests/test_whatif.py",
+   "peak": 291,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_whatif.py::test_the_delay_factor_delays_the_first_motion[clocked]": [
+     0.37
+    ],
+    "tests/test_whatif.py::test_the_delay_factor_delays_the_first_motion[lumped]": [
+     0.54
+    ]
+   }
+  },
+  {
+   "all": "c845abc85d07c53c",
+   "file": "tests/control_balance_press.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_balance_press.test.mjs::1 the Balance press builds the fixture message from its verb row": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3cb3ed1fafe82cdf",
+   "file": "tests/test_gate_rows.py",
+   "peak": 315,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_gate_rows.py::test_a_bad_state_need_is_refused_at_import": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key0]": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key1]": [
+     0.01
+    ],
+    "tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key2]": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key3]": [
+     0.01
+    ],
+    "tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key4]": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key5]": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_a_probed_row_names_the_states_the_host_accepts[key6]": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_every_row_with_a_machine_state_need_is_probed_or_named_as_unprobed": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_hello_publishes_the_state_need": [
+     0.01
+    ],
+    "tests/test_gate_rows.py::test_the_host_checks_the_lease_before_the_pause": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_the_mode_row_is_the_strictest_of_its_values": [
+     0.0
+    ],
+    "tests/test_gate_rows.py::test_the_unprobed_rows_are_the_state_machine_or_stop_an_on_machine_themselves": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "50d9bdaa1779985d",
+   "file": "tests/control_ghost_power_on.test.mjs",
+   "peak": 101,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_ghost_power_on.test.mjs::1 built with the first hello power on, the ghost is shown": [
+     0.39
+    ]
+   }
+  },
+  {
+   "all": "45d0009004b0b5ae",
+   "file": "tests/control_cmd_default.test.mjs",
+   "peak": 128,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_cmd_default.test.mjs::1 a refusal with no onRefused goes to the page sink in the host's shape: nothing is sent, and the route is the card's": [
+     0.01
+    ],
+    "tests/control_cmd_default.test.mjs::10 power.js:45: a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::11 power/recovery.js (\u00d7): a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::12 power/recovery.js (Calibrate): a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::13 the Script card's Stop, end to end: the host-less refusal lands in the card (refusals.js \u2192 scriptCard.failed)": [
+     0.01
+    ],
+    "tests/control_cmd_default.test.mjs::14 the guard reads an empty-function refusal as silent, and not an explicit sink": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::15 no cmd.run under web/control hides a refusal with an empty function": [
+     0.39
+    ],
+    "tests/control_cmd_default.test.mjs::2 with no sink and no onRefused a refused command throws: the page never drops one silently": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::3 a call's own onRefused takes the refusal instead of the page sink": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::4 lease.js:51: a machine without the row shows the refusal on its route (console)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::5 scriptcard.js:25 (Run): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::6 scriptcard.js:28 (Stop): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::7 scriptcard.js:52 (loop): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::8 main.js:92 (ranges): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::9 main.js:151 (stream): a machine without the row shows the refusal on its route (target)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "574eb09b5a8587ee",
+   "file": "tests/control_recovery.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 3.5,
+   "skipped": [],
+   "tests": {
+    "tests/control_recovery.test.mjs::1 an unverified zero says the leg it lost in the alarm line and marks that leg cell lost": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::10 a press the machine never answers says so on the window (Enable, past the ask wait)": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::11 the keyboard stays on the calibration: the button it pressed gives its focus to the one that takes its place": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::12 with the line down the window says it once: the word is offline, no reason line repeats it, and the buttons still say why": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::13 Calibrate is not offered where no camera sees the machine (a simulated one): the host says null": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::2 a lost position is no alarm while the motor supply is off: motors with no power give no angles": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::3 Calibrate is one press and sends calrun recalibrate; while it runs Stop takes its place and sends calrun job.stop": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::4 the running calibration says its step in words: Taking photo, Going home, Finishing": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::5 a failed run says its plain words and its button says Try again; a stopped run shows no failure; a finished run says Calibrated": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::6 no text of the host reaches the window: a refused command and a failed run show the page's words, the host's reason stays out": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::7 a leg folded past its toggle, and a tilt the camera disputes, are alarms that Calibrate answers": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::8 the window is pinned: it holds the page's one E-stop and hears every refusal no window owns": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::9 why Enable waits is on the window, not only in its title; a reason another line gives already is not said twice": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "516133f807c9ffe4",
+   "file": "tests/control_rig_rows.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 3.5,
+   "skipped": [],
+   "tests": {
+    "tests/control_rig_rows.test.mjs::1 the words of an absent control are the page's: \"Not available\"; isAbsent names exactly them": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::10 the page shows the absent reason nowhere as a lock: the console line, the notice lines and the bound controls read isAbsent": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::11 a reason line bound to an absent row shows nothing; a present reason shows": [
+     0.01
+    ],
+    "tests/control_rig_rows.test.mjs::2 real page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::3 real page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::4 real page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::5 emu page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::6 emu page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::7 emu page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::8 a key and its object form are one control: the stop check follows the name, not the spelling": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::9 a stop with no row on the page is still never locked; a non-stop with no row is not here": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a1c34e4393f367f4",
+   "file": "tests/test_balance_ending_emu.py",
+   "part": true,
+   "peak": 1114,
+   "rc": 0,
+   "red": [],
+   "s": 112.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_ending_emu.py::test_a_stop_after_the_clock_does_not_finish_a_trial_its_page_had_left": [
+     57.43
+    ],
+    "tests/test_balance_ending_emu.py::test_a_target_told_in_the_ending_does_not_send_the_ball_away_again": [
+     52.01
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
