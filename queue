@@ -633,3 +633,7 @@ ck-final2-gold cmd clock ckf2gold sh tools/test-one.sh tests/test_rtclient_telem
 ck-final2-jd cmd clock ckf2jd sh tools/test-one.sh tests/test_jobdesk_rules.py
 rc-f-lint8 cmd records rc-f-lint8 npm run lint
 rc-f-slip2 cmd records rc-f-slip2 sh tools/test-one.sh tests/test_slipguard.py tests/test_rotation_alarm.py tests/test_zerocheck.py
+rc-ff-recal cmd records rc-ff-recal sh tools/test-one.sh tests/test_recalibrate.py
+rc-ff-realemu cmd records rc-ff-realemu sh tools/test-one.sh tests/test_real_emu.py
+rc-ff-jobs cmd records rc-ff-jobs sh tools/test-one.sh tests/test_move_jobs.py tests/test_power_verb.py tests/test_release_patience.py tests/test_client_digest.py
+rc-ff-rt cmd records rc-ff-rt sh tools/test-one.sh tests/test_rtclient_origin_row.py tests/test_agentbench_emu.py
