@@ -1,0 +1,53 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (2 s)
+lint: allowances ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+test_weaken_check: f80e0c2c2b7d weakens a test: tests/test_balance_heard.py:145 removed `assert float(np.sqrt(np.mean(np.square(s.sped)))) < 3.0, np.percentile(s.sped, [50, 100])`
+test_weaken_check: f80e0c2c2b7d weakens a test: tests/test_balance_heard.py:259 removed `assert max(far) < 80 and max(far[100:]) < 1`
+test_weaken_check: f80e0c2c2b7d weakens a test: tests/test_balance_sensing.py:77 removed `assert np.allclose(a.x, b.x, atol=1e-9) and np.allclose(a.P, b.P, atol=1e-9)`
+test_weaken_check: f80e0c2c2b7d weakens a test: tests/test_balance_sensing.py:85 removed `assert s["bias"] == pytest.approx([400, 0], abs=60)  # mm/s²`
+test_weaken_check: f80e0c2c2b7d weakens a test: tests/test_balance_sensing.py:86 removed `assert s["vel"] == pytest.approx([30 + 400 * 6.0, -15], abs=30)  # ~12 mm/s rms over seeds`
+test_weaken_check: f80e0c2c2b7d weakens a test: tests/test_balance_sensing.py:149 removed `assert F.tobytes() == F0.tobytes() and g.tobytes() == g0.tobytes() and Q.tobytes() == Q0.tobytes(), dt`
+test_weaken_check: f80e0c2c2b7d weakens a test: tests/test_balance_sensing.py:169 removed `assert times[0] > 1e-3`
+test_weaken_check: f80e0c2c2b7d weakens a test: tests/test_balance_sensing.py:170 removed `assert kf.x is not None`
+  and 45 more
+  add to the commit message: Test-changed: <why> (Fixes #N | Refs #N)
+lint: test_weaken FAILED (1 s)
+lint: regression ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (0 s)
+lint: depcruise ok (2 s)
+lint: depcruise-agent ok (1 s)
+lint: strict-js ok (6 s)
+lint: tsc ok (5 s)
+lint: knip ok (2 s)
+lint: eslint ok (3 s)
+lint: lizard ok (1 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 2042B  cpu 27s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 2042B  cpu 4s  silent, idle  (idle 30s)
+[lint] 1/1 sh tools/lint.sh  90s  out 2042B  cpu 28s  silent, busy  (idle 0s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 207 listed paths unchanged since their pass, not checked
+strict: tests/test_ballfilter.py has type errors (1):
+  167: Argument of type "(s: dict[Unknown, Unknown]) -> tuple[None, None]" cannot be assigned to parameter "look" of type "(dict[Unknown, Unknown]) -> None" in function "run" (reportArgumentType)
+strict: 207 listed paths, 7 of 37 candidates checked (failed)
+lint: basedpyright FAILED (49 s)
+lint: vulture ok (9 s)
+lint: rules ok (59 s)
+lint: write-guard ok (8 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (3 s)
+lint: failed: test_weaken basedpyright
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 117s  (01-sh-tools-lint-sh.log)
+rc=1
