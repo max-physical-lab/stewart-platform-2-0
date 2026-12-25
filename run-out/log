@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CONTROL-RED
+    ctl0
+    nothing planted
+    FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_recovery-sent3-refused]
+    FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_recovery-sent3-unanswered]
+missed: ['ctl0']
