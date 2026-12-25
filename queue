@@ -497,3 +497,5 @@ ss5x1 cmd ss-mut ss-x1o sh mutx/runold.sh mutx/old10 N1r
 t7f5-rolling cmd tests7 t7f5-rolling sh tools/test-one.sh tests/test_rolling.py
 t7f5-cloudwork cmd tests7 t7f5-cloudwork sh tools/test-one.sh tests/test_cloudwork.py
 t7f5-rust cmd tests7 t7f5-rust sh tools/rust-test.sh -p sp2-core
+rc-2073red cmd records-red2073 rc-2073red sh tools/test-one.sh tests/test_recalibrate.py
+rc-2073 cmd records rc-2073 sh tools/test-one.sh tests/test_recalibrate.py
