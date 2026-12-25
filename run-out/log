@@ -1,0 +1,28 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/isolate.py", line 30, in <module>
+    v, rows, base = fast.fly("main", test, seed, truth, keep=True)
+                    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/lab/fast.py", line 154, in fly
+    law(t, st)
+    ~~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 422, in __call__
+    u, rate = (self._want(t, dt, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
+               ~~~~~~~~~~^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/lab/isolate.py", line 21, in wrapped
+    u = want(t, dt, est)
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 391, in _want
+    r, rd, f0, f1, f2 = self._led(t, dt, est)
+                        ~~~~~~~~~^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 357, in _led
+    r, rd, _ = way.at(tau)
+               ~~~~~~^^^^^
+  File "/home/user/stewart-platform-2-0/control/reference.py", line 222, in at
+    return _one(float(x), self.duration, r, v)
+  File "/home/user/stewart-platform-2-0/control/reference.py", line 272, in _one
+    v = np.array([mix(*cs[1], j) for j in (0, 1)]) / GRID_S
+                  ~~~^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/reference.py", line 264, in mix
+    return a * r[i][j] + b * GRID_S * v[i][j] + c * r[i + 1][j] + d * GRID_S * v[i + 1][j]
+               ~~~~^^^
+IndexError: invalid index to scalar variable.
