@@ -1,0 +1,20 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[lint] 1/1 sh tools/lint.sh  30s  out 549B  cpu 29s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 549B  cpu 64s  silent, busy  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  90s  out 549B  cpu 11s  silent, idle  (idle 30s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 186 listed paths unchanged since their pass, not checked
+strict: evals/agentbench/__main__.py has type errors (1):
+  94: Expected 3 positional arguments (reportCallIssue)
+strict: evals/agentbench/cases.py has type errors (1):
+  169: Argument of type "(hub: HubAt, _goal: Goal) -> dict[str, Any]" cannot be assigned to parameter "solve" of type "(HubAt, Goal) -> None" in function "__init__" (reportArgumentType)
+strict: 186 listed paths, 23 of 129 candidates checked (failed)
+lint: basedpyright FAILED (64 s)
+lint: failed: basedpyright
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 92s  (01-sh-tools-lint-sh.log)
