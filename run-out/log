@@ -1,0 +1,11 @@
+==> /tmp/run/sr-ej2-03/a.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+sim0-G1-0 True G1 seed 0: passed False 
+sim0-G2-0 False G2 seed 0: the point told at 0 s was reached after 0.806 s, 12.6 mm off after that (asked: points kept within 10 mm from 1.5 s on) False 
+sim0-H1-0 False H1 seed 0: at the rail at 0.9 s, 126.9 mm out, at 202 mm/s; the tilt asked was 12.5° of 21.2°, the plate up to 0.3° behind False 
+
+==> /tmp/run/sr-ej2-03/b.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+sim3-G1-3 False G1 seed 3: the point told at 0 s was reached after 0.864 s, 13 mm off after that (asked: points kept within 10 mm from 1.5 s on) False 
+sim3-G2-3 False G2 seed 3: the point told at 0 s was reached after 0.768 s, 19.6 mm off after that (asked: points kept within 10 mm from 1.5 s on) False 
+sim3-H1-3 True H1 seed 3: passed False 
