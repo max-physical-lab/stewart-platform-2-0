@@ -57,7 +57,13 @@ def quick(test: str, seed: int, rate: float | None) -> dict:
         from host.session import simtrial
 
         simtrial.check_rate = lambda _r: None
-        simtrial.Trial.__dataclass_fields__["rate"].default = float(rate)
+        init = simtrial.Trial.__init__
+
+        def at_rate(self, plant, policy, *args, **kw):
+            kw.setdefault("rate", float(rate))
+            init(self, plant, policy, *args, **kw)
+
+        simtrial.Trial.__init__ = at_rate
     p = program(test, seed)
     _, log = scenarios.run(
         {"kind": "test", "program": p, "level": (0.0, 0.0)},
