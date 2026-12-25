@@ -290,7 +290,7 @@ def test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten(tmp_pa
         monkeypatch.setattr(zerocheck, "trusted_still", still_while_it_slips)
         out = zerocheck.run(check_vc(s))
         z = zeros_of(path)
-        assert out["ok"] is False and "changed since this check" in out["msg"]
+        assert out["ok"] is False and "changed since this check" in out["msg"], out["msg"]
         assert z.state == zeros.DOUBTED and z.reason == why and s.machine.zeros_unverified is not None
         monkeypatch.setattr(
             zerocheck, "trusted_still", lambda _vc, label: row
@@ -316,7 +316,7 @@ def test_a_stop_while_the_checks_still_is_taken_voids_its_write(tmp_path, monkey
         monkeypatch.setattr(zerocheck, "trusted_still", still_then_stop)
         rev = CalStore(path).rev()
         out = zerocheck.run(vc)
-        assert out["ok"] is False and "Stop" in out["msg"]
+        assert out["ok"] is False and "Stop" in out["msg"], out["msg"]
         assert zeros_of(path).state == zeros.DOUBTED and CalStore(path).rev() == rev
         assert s.machine.zeros_unverified is not None
     finally:
@@ -401,7 +401,7 @@ def test_without_a_still_the_zeros_stay_doubted_and_refused_and_the_check_never_
         s.machine.zeros_unverified = "zeros rev 2 unverified: stale"  # (what a restore or a restart left in memory)
         dark_still(monkeypatch)
         out = zerocheck.run(check_vc(s))
-        assert out["ok"] is False and "no camera still" in out["msg"]
+        assert out["ok"] is False and "no camera still" in out["msg"], out["msg"]
         assert s.machine.zeros_unverified == "zeros rev 2 unverified: stale"
         assert zeros_of(path).state == zeros.DOUBTED
     finally:
@@ -414,7 +414,7 @@ def test_a_slip_refusal_is_not_cleared_by_a_check_with_no_still(tmp_path, monkey
         s.machine.zeros_unverified = "legs [2] slipped"
         dark_still(monkeypatch)
         out = zerocheck.run(check_vc(s))
-        assert out["ok"] is False and s.machine.zeros_unverified == "legs [2] slipped"
+        assert out["ok"] is False and s.machine.zeros_unverified == "legs [2] slipped", out["msg"]
         assert zeros_of(path).state == zeros.DOUBTED
     finally:
         s.close()

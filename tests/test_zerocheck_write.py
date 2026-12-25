@@ -231,7 +231,7 @@ def test_a_check_that_wakes_behind_a_recovery_move_ends_no_proof_and_takes_no_st
             out = zerocheck.run(check_vc(s))
         finally:
             host.mode = installed
-        assert out["ok"] is False and "nothing checked" in out["msg"] and "proof is untouched" in out["msg"]
+        assert out["ok"] is False and "nothing checked" in out["msg"], out["msg"] and "proof is untouched" in out["msg"], out["msg"]
         assert calls == [] and proof_intact(s, epoch) and CalStore(path).rev() == rev
         # (and held on, the plain form of the same race)
         for _ in range(100):  # (Enable waits for rest: the re-zero's settle may still be moving)
@@ -246,7 +246,7 @@ def test_a_check_that_wakes_behind_a_recovery_move_ends_no_proof_and_takes_no_st
             s.clock.sleep(0.1)
         assert s.machine.status().state == "on"
         out = zerocheck.run(check_vc(s))
-        assert out["ok"] is False and "nothing checked" in out["msg"]
+        assert out["ok"] is False and "nothing checked" in out["msg"], out["msg"]
         assert calls == [] and proof_intact(s, epoch) and CalStore(path).rev() == rev
         assert s.machine.status().state == "on"  # (not stopped, not braked: the move keeps its machine)
     finally:
