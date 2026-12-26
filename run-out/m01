@@ -1,0 +1,111 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...........F.F                                                           [100%]
+=================================== FAILURES ===================================
+_ test_a_stream_target_expires_from_its_computation_on_the_applied_reads[5-0-pending-None] _
+
+age = 5, work = 0, interruption = 'pending', ttl = None
+
+    @pytest.mark.parametrize(
+        ("age", "work", "interruption", "ttl"),
+        [
+            (0, 0, "", 0.050),
+            (0, 0.020, "", 0.030),
+            (0, 0.046, "", None),
+            (0, 5, "", None),
+            (0, 0.010, "stop", None),
+            (0.265, 0.010, "", None),
+            (5, 0, "pending", None),
+            (5, 0, "applied", 0.050),
+            (0, 0, "untimed", None),
+        ],
+    )
+    def test_a_stream_target_expires_from_its_computation_on_the_applied_reads(
+        age: float, work: float, interruption: str, ttl: float | None
+    ) -> None:
+        def pose(_t: float) -> list[float]:
+            m.clock.sleep(work)
+            if interruption == "stop":
+                runner.stop_pending = lambda: True
+            return [0.0] * 6
+    
+        with tempfile.TemporaryDirectory(dir="/tmp") as d, socket.socket(socket.AF_UNIX) as listener:
+            listener.bind(f"{d}/s")
+            listener.listen(1)
+            m = _Connected(Path(d) / "s")
+            assert m.client is not None
+            daemon, _ = listener.accept()
+            try:
+                runner = RtRunner(host_stub(mode=Follow(pose)), m, m.clock)
+                m.telemetry_cb = runner.on_telemetry
+                m.handle_event({"event": "link_state", "up": True, "reason": ""})
+                snap = proto.decode_telemetry(bytes.fromhex(GOLDEN["hex"]))
+                m.take(snap)
+                runner.mirror_host()
+                m.clock.sleep(age)
+                if interruption in ("pending", "applied", "untimed"):
+                    stamp = float("nan") if interruption == "untimed" else snap.link_s + age
+                    m.take(replace(snap, ticks=snap.ticks + 1, link_s=stamp))
+                    if interruption != "pending":
+                        runner.mirror_host()
+                runner.orders.step()
+>               assert bool(select.select([daemon], [], [], 0)[0]) == (ttl is not None)
+E               assert True == (None is not None)
+E                +  where True = bool([<socket.socket fd=15, family=1, type=1, proto=0, laddr=/tmp/tmpwt4ukkfg/s>])
+
+tests/test_rtclient_conn.py:212: AssertionError
+_ test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0-untimed-None] _
+
+age = 0, work = 0, interruption = 'untimed', ttl = None
+
+    @pytest.mark.parametrize(
+        ("age", "work", "interruption", "ttl"),
+        [
+            (0, 0, "", 0.050),
+            (0, 0.020, "", 0.030),
+            (0, 0.046, "", None),
+            (0, 5, "", None),
+            (0, 0.010, "stop", None),
+            (0.265, 0.010, "", None),
+            (5, 0, "pending", None),
+            (5, 0, "applied", 0.050),
+            (0, 0, "untimed", None),
+        ],
+    )
+    def test_a_stream_target_expires_from_its_computation_on_the_applied_reads(
+        age: float, work: float, interruption: str, ttl: float | None
+    ) -> None:
+        def pose(_t: float) -> list[float]:
+            m.clock.sleep(work)
+            if interruption == "stop":
+                runner.stop_pending = lambda: True
+            return [0.0] * 6
+    
+        with tempfile.TemporaryDirectory(dir="/tmp") as d, socket.socket(socket.AF_UNIX) as listener:
+            listener.bind(f"{d}/s")
+            listener.listen(1)
+            m = _Connected(Path(d) / "s")
+            assert m.client is not None
+            daemon, _ = listener.accept()
+            try:
+                runner = RtRunner(host_stub(mode=Follow(pose)), m, m.clock)
+                m.telemetry_cb = runner.on_telemetry
+                m.handle_event({"event": "link_state", "up": True, "reason": ""})
+                snap = proto.decode_telemetry(bytes.fromhex(GOLDEN["hex"]))
+                m.take(snap)
+                runner.mirror_host()
+                m.clock.sleep(age)
+                if interruption in ("pending", "applied", "untimed"):
+                    stamp = float("nan") if interruption == "untimed" else snap.link_s + age
+                    m.take(replace(snap, ticks=snap.ticks + 1, link_s=stamp))
+                    if interruption != "pending":
+                        runner.mirror_host()
+                runner.orders.step()
+>               assert bool(select.select([daemon], [], [], 0)[0]) == (ttl is not None)
+E               assert True == (None is not None)
+E                +  where True = bool([<socket.socket fd=15, family=1, type=1, proto=0, laddr=/tmp/tmp1ngwbzk_/s>])
+
+tests/test_rtclient_conn.py:212: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[5-0-pending-None]
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0-untimed-None]
+2 failed, 12 passed in 1.10s
