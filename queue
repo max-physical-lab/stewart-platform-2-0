@@ -2928,3 +2928,4 @@ lfte6 cmd ball-size lfth3t uv run python -m evals.balltests H3 --seeds 0-9 --bal
 lfte7 cmd ball-size lfth3p uv run python -m evals.balltests H3 --seeds 0-9 --ball pingpong --truth pingpong -j 4 > $OUT/r.txt 2>&1
 lfte8 cmd ball-size lftf3t uv run python -m evals.balltests F3 --seeds 0-9 --ball tennis --truth tennis -j 4 > $OUT/r.txt 2>&1
 trn-b2-7 cmd fast-moves trn-b2-lib5 sh tools/rust-test.sh --lib tick::tests
+lfte9 cmd ball-size lftf3p uv run python -m evals.balltests F3 --seeds 0-9 --ball pingpong --truth pingpong -j 4 > $OUT/r.txt 2>&1
