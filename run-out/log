@@ -1,0 +1,174 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tests/test_relabel_reach_emu.py:67:57: invalid-syntax: Expected a newline after line continuation character
+tests/test_relabel_reach_emu.py:67:58: invalid-syntax: missing closing quote in string literal
+tests/test_relabel_reach_emu.py:68:5: invalid-syntax: Expected `}`, found `)`
+tests/test_relabel_reach_emu.py:68:6: invalid-syntax: Expected `)`, found newline
+Found 4 errors.
+lint: ruff FAILED (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+invalid-syntax: Expected a newline after line continuation character
+  --> tests/test_relabel_reach_emu.py:67:57
+   |
+65 |     sp2_daemon_binary()
+66 |     s = Session.open(
+67 |         machsel.parse("emu"), scale=SCALE, emu=powered({\"booted\": True, \"seed\": 3}), prepare=False, continuity=True
+   |                                                         ^
+68 |     )
+69 |     try:
+   |
+
+1596 files already formatted
+lint: ruff-format FAILED (0 s)
+lint: baseline ok (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/tools/complexity_gate.py", line 200, in <module>
+    sys.exit(main(sys.argv[1:]))
+             ~~~~^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tools/complexity_gate.py", line 189, in main
+    current = measure()
+  File "/home/user/stewart-platform-2-0/tools/complexity_gate.py", line 140, in measure
+    cached[shas[f]] = _offenders(f, report.get(f, []))
+                      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tools/complexity_gate.py", line 71, in _offenders
+    stmts_at = _statements(file)
+  File "/home/user/stewart-platform-2-0/tools/complexity_gate.py", line 53, in _statements
+    for node in ast.walk(ast.parse((ROOT / file).read_text(encoding="utf-8"))):
+                         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/ast.py", line 50, in parse
+    return compile(source, filename, mode, flags,
+                   _feature_version=feature_version, optimize=optimize)
+  File "<unknown>", line 67
+    machsel.parse("emu"), scale=SCALE, emu=powered({\"booted\": True, \"seed\": 3}), prepare=False, continuity=True
+                                                     ^
+SyntaxError: unexpected character after line continuation character
+lint: complexity FAILED (1 s)
+lint: allowances ok (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+test_weaken_check: ba3677356a1e weakens a test: rtcore/crates/sp2-core/src/engine/tick/tests/trim_snap.rs:257 removed `assert_eq!(eng.trim_drops(), 1, "premise: the trim dropped");`
+  add to the commit message: Test-removed: <feature gone | covered by <path>::<test>>
+test_weaken_check: 4c3e30f3133c weakens a test: rtcore/crates/sp2-core/src/engine/tick/tests/trim_snap.rs:222 removed `assert_eq!(out.tripped, None, "the walk tripped: {:?}", out.tripped);`
+  add to the commit message: Test-changed: <why> (Fixes #N | Refs #N)
+test_weaken_check: 634b57668e61 weakens a test: rtcore/crates/sp2-core/src/safety/turnjump.rs:278 removed `assert_eq!(f.leg0(TURN_RAD, 1.0 + SETTLE_S + 0.101, true), 0b1);`
+test_weaken_check: 634b57668e61 weakens a test: rtcore/crates/sp2-core/tests/turn_relabel_trip.rs:231 removed `assert_eq!(r.frame(BoardState::On).relabels, [0; LEGS]);`
+test_weaken_check: 634b57668e61 weakens a test: rtcore/crates/sp2-core/tests/turn_relabel_trip.rs:244 removed `assert_eq!(out.tripped, None);`
+test_weaken_check: 634b57668e61 weakens a test: rtcore/crates/sp2-core/tests/turn_relabel_trip.rs:245 removed `assert_eq!(out.trips, 0);`
+test_weaken_check: 634b57668e61 weakens a test: rtcore/crates/sp2-core/tests/turn_relabel_trip.rs:246 removed `assert!(!out.power_stop);`
+test_weaken_check: 634b57668e61 weakens a test: rtcore/crates/sp2-daemon/tests/turnjump_replay_1109.rs:92 removed `assert!(relabels.is_empty(), "{relabels:?}");`
+test_weaken_check: 634b57668e61 weakens a test: rtcore/crates/sp2-daemon/tests/turnjump_replay_1109.rs:104 removed `assert!(relabels.is_empty(), "{relabels:?}");`
+  add to the commit message: Test-changed: <why> (Fixes #N | Refs #N)
+lint: test_weaken FAILED (1 s)
+lint: step-trailer ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/tools/suppression_gate.py", line 95, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/user/stewart-platform-2-0/tools/suppression_gate.py", line 86, in main
+    found = [msg for f in python_files() for msg in problems(f)]
+                                                    ~~~~~~~~^^^
+  File "/home/user/stewart-platform-2-0/tools/suppression_gate.py", line 66, in problems
+    for tok in tokenize.generate_tokens(io.StringIO(source).readline):
+               ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/tokenize.py", line 588, in _generate_tokens_from_c_tokenizer
+    raise TokenError(msg, (e.lineno, e.offset)) from None
+tokenize.TokenError: ('unexpected character after line continuation character', (67, 120))
+lint: suppression FAILED (1 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+Diff in /home/user/stewart-platform-2-0/rtcore/crates/sp2-core/src/engine/tick/tests/trim_snap.rs:119:
+         raw_vel_deg < 1.0,
+         "the snap tick read a crank speed of {raw_vel_deg} deg/s"
+     );
+[31m-    assert!(eng.commanded_at_rest(), "the snap tick left the command moving");
+[m[32m+    assert!(
+[m[32m+        eng.commanded_at_rest(),
+[m[32m+        "the snap tick left the command moving"
+[m[32m+    );
+[m     let out = aged_tick(&mut eng, &mut t, &mut seq, q_sim);
+     let raw_vel_deg = eng
+         .raw_vel
+Diff in /home/user/stewart-platform-2-0/rtcore/crates/sp2-core/src/engine/tick/tests/trim_snap.rs:166:
+             emergency_stop: false,
+         });
+         assert_eq!(out.send_q, None);
+[31m-        assert_eq!(eng.trim.cur, Some(zeros), "premise: the trim was taken whole");
+[m[32m+        assert_eq!(
+[m[32m+            eng.trim.cur,
+[m[32m+            Some(zeros),
+[m[32m+            "premise: the trim was taken whole"
+[m[32m+        );
+[m     }
+     let out = aged_tick(&mut eng, &mut t, &mut seq, q_sim);
+     let sent = out.send_q.expect("the next read sends");
+Diff in /home/user/stewart-platform-2-0/rtcore/crates/sp2-core/src/engine/tick/tests/trim_snap.rs:272:
+     let cal = [1.5; LEGS];
+     let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - 2.0 * cur0[i] + cal[i]);
+     assert!(
+[31m-        ik.forward(&check, &ZERO_POSE, crate::kin::DEFAULT_FK_TOL, crate::kin::DEFAULT_FK_ITERS)
+[m[31m-            .is_err(),
+[m[32m+        ik.forward(
+[m[32m+            &check,
+[m[32m+            &ZERO_POSE,
+[m[32m+            crate::kin::DEFAULT_FK_TOL,
+[m[32m+            crate::kin::DEFAULT_FK_ITERS
+[m[32m+        )
+[m[32m+        .is_err(),
+[m         "premise: sent + target must be FK-unsolvable"
+     );
+     let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
+Diff in /home/user/stewart-platform-2-0/rtcore/crates/sp2-core/src/engine/tick/tests/trim_snap.rs:305:
+     let cal = [1.5; LEGS];
+     let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - 2.0 * cur0[i] + cal[i]);
+     assert!(
+[31m-        ik.forward(&check, &ZERO_POSE, crate::kin::DEFAULT_FK_TOL, crate::kin::DEFAULT_FK_ITERS)
+[m[31m-            .is_err(),
+[m[32m+        ik.forward(
+[m[32m+            &check,
+[m[32m+            &ZERO_POSE,
+[m[32m+            crate::kin::DEFAULT_FK_TOL,
+[m[32m+            crate::kin::DEFAULT_FK_ITERS
+[m[32m+        )
+[m[32m+        .is_err(),
+[m         "premise: sent + target must be FK-unsolvable"
+     );
+     let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
+Diff in /home/user/stewart-platform-2-0/rtcore/crates/sp2-core/src/safety/turnjump.rs:243:
+             q[0] = q0;
+             self.frame(qok, q, [t; LEGS], on).map_or(0, |r| r.legs)
+         }
+[31m-
+[m     }
+ 
+     #[test]
+Diff in /home/user/stewart-platform-2-0/rtcore/crates/sp2-core/tests/turn_relabel_trip.rs:500:
+         assert!(out.power_stop);
+     } else {
+         assert_eq!(
+[31m-            out.tripped, None,
+[m[32m+            out.tripped,
+[m[32m+            None,
+[m             "{kind} {silence_ms} ms, {turns} turns: net step {} deg",
+             net.to_degrees()
+         );
+Diff in /home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon/tests/turnjump_replay_1109.rs:54:
+         .iter()
+         .map(|m| {
+             let on = m.status.state == BoardState::On;
+[31m-            (m.seq, j.frame(on, m.qok, &m.status.q, &m.status.t, &m.status.t))
+[m[32m+            (
+[m[32m+                m.seq,
+[m[32m+                j.frame(on, m.qok, &m.status.q, &m.status.t, &m.status.t),
+[m[32m+            )
+[m         })
+         .collect()
+ }
+lint: rust FAILED (0 s)
+lint: failed: ruff ruff-format complexity test_weaken suppression rust (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 2s  (01-sh-tools-lint-sh.log)
