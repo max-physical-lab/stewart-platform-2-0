@@ -1,0 +1,53 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T06:26:58.528+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+{"ts": "2026-12-26T06:26:59.110+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+the lamp read 0 with 1 asked last: sent again
+G1-tennis-9-move a 32.97 [False, False, 30.2, 2.89, None] [None, None, False, 0.00182]
+G1-tennis-19-move a 35.66 [False, False, 81.0, 5.4, None] [None, None, False, 0.00146]
+G1-tennis-9-move b 48.46 [False, False, 31.1, 2.89, 0.7333] [None, None, True, 0.0]
+G1-tennis-19-move b 54.49 [False, False, 79.7, 5.41, 0.7001] [None, None, True, 0.0]
+G1-tennis-9-move l0 65.87 [False, False, 30.6, 2.92, 1.5249] [0.0267, 0.5779, True, 0.00077]
+G1-tennis-19-move l0 73.15 [False, False, 81.2, 5.81, None] [0.0304, 0.5066, True, 0.00039]
+G1-tennis-9-move s14 79.02 [False, False, 30.3, 2.69, None] [0.4444, 0.724, True, 0.00042]
+G1-tennis-19-move s14 86.55 [False, False, 79.4, 5.65, None] [0.487, 0.6408, True, 0.00083]
+G1-tennis-9-move r.05 91.8 [False, False, 31.1, 2.94, None] [None, None, False, 0.0]
+G1-tennis-19-move r.05 99.13 [False, False, 80.3, 5.65, None] [None, None, False, 0.0]
+G1-tennis-9-move r.2 104.98 [False, False, 30.2, 2.83, None] [None, None, False, 0.00079]
+G1-tennis-19-move r.2 112.42 [False, False, 85.0, 5.84, None] [None, None, False, 0.0]
+G1-tennis-9-move r.4 118.84 [False, False, 30.1, 2.75, None] [None, None, False, 0.0008]
+G1-tennis-19-move r.4 125.88 [False, False, 77.6, 5.53, None] [None, None, False, 0.0012]
+G1-tennis-9-move r1 132.59 [False, False, 31.9, 2.97, None] [None, None, False, 0.0004]
+G1-tennis-19-move r1 138.39 [False, False, 83.9, 5.73, None] [None, None, False, 0.0004]
+G3-tennis-9-move a 149.83 [False, True, 58.6, 7.4, 0.7501] [None, None, False, 0.00246]
+G3-tennis-19-move a 151.45 [False, False, 80.0, 11.63, None] [None, None, False, 0.00079]
+G3-tennis-9-move b 165.43 [False, False, 67.3, 7.88, 0.575] [None, None, True, 0.0]
+G3-tennis-19-move b 169.92 [False, False, 83.6, 12.23, 0.8082] [None, None, True, 0.00081]
+G3-tennis-9-move l0 182.07 [False, False, 72.1, 8.1, 0.6334] [0.0319, 0.6173, True, 0.00076]
+G3-tennis-19-move l0 184.08 [False, False, 79.9, 11.7, None] [0.026, 0.3935, True, 0.00039]
+G3-tennis-19-move s14 196.89 [False, False, 80.2, 11.98, None] [0.4554, 0.5717, True, 0.00081]
+G3-tennis-9-move s14 198.76 [False, True, 61.9, 7.41, 0.8334] [0.5008, 0.6668, True, 0.00363]
+G3-tennis-9-move r.05 210.18 [False, True, 62.0, 7.52, None] [None, None, False, 0.00328]
+G3-tennis-19-move r.05 210.48 [False, False, 85.4, 12.18, None] [None, None, False, 0.0]
+G3-tennis-9-move r.2 223.59 [False, False, 63.1, 7.38, None] [None, None, False, 0.0]
+G3-tennis-19-move r.2 223.37 [False, False, 82.8, 11.76, None] [None, None, False, 0.00201]
+G3-tennis-9-move r.4 237.54 [False, True, 67.6, 8.07, None] [None, None, False, 0.00161]
+G3-tennis-19-move r.4 237.38 [False, False, 81.8, 11.65, None] [None, None, False, 0.0]
+short batch
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+short batch
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
