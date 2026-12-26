@@ -1,0 +1,31 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_sim_restart_enable_emu.py 39.7 s 844 MB
+ok  tests/test_keeper_winddown.py 48.2 s 1269 MB
+ok  tests/test_keeper_winddown.py 63.2 s 1296 MB
+ok  tests/test_envelope_contract.py 27.7 s 1292 MB
+ok  tests/test_zerocheck_write.py 40.5 s 541 MB
+RED tests/test_cal_sync.py 23.9 s 1083 MB
+ok  tests/test_real_safety.py 91.5 s 1108 MB
+ok  tests/test_real_camera_fault_emu.py 15.6 s 864 MB
+ok  tests/test_visioncal.py 5.1 s 310 MB
+ok  tests/test_delivery_version.py 14.4 s 569 MB
+ok  tests/test_move_save_window.py 3.7 s 332 MB
+ok  tests/test_relabel_origin.py 4.1 s 317 MB
+ok  tests/test_camera_lost.py 3.9 s 317 MB
+ok  tests/test_drive_gate.py 2.8 s 307 MB
+ok  tests/test_recovery_coverage.py 2.6 s 281 MB
+ok  tests/test_camera_authority.py 2.7 s 245 MB
+ok  tests/test_host_access.py 2.9 s 306 MB
+ok  tests/test_machine_link_states.py 2.7 s 266 MB
+ok  tests/test_real_raw_log_required.py 2.2 s 225 MB
+ok  tests/test_balance_stamp.py 1.8 s 250 MB
+ok  tests/test_realsession_lifecycle.py 2.6 s 284 MB
+ok  tests/control_gate_bind.test.mjs 0.8 s 110 MB
+ok  tests/desk_layout.test.mjs 1.0 s 96 MB
+ok  tests/control_phone_more.test.mjs 0.8 s 113 MB
+ok  tests/script_editor_draft.test.mjs 0.8 s 106 MB
+ok  tests/disturb_session.test.mjs 0.6 s 111 MB
+ok  tests/control_window_contract.test.mjs 1.2 s 126 MB
+ok  tests/test_cal_sync.py 22.9 s 1083 MB (again)
+cloudgreen: the cores were 82 % busy, memory peaked at 2.4 GB
+parts 27 passed 298 skipped 0 red 0 red_once ['tests/test_cal_sync.py']
