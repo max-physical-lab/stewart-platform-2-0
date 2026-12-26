@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:18:31.742+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+the lamp read 0 with 1 asked last: sent again
+waiting for the motor power: a look failed (LinkError: IPC RPC 'light' (id=36) timed out before its reply); it is tried again
+STALL 2.20089
+SCRIPT tape ended stood still for 1.92 s in all made 1162 sent 1162 final-asks [(4.8932, 0.7, 1.9243), (4.8979, 0.7, 1.9243), (4.9, 0.7, 1.9243), (4.9, 0.7, 1.9243), (4.9, 0.7, 1.9243)] last-sent-z 0.7 actual-setpoint-z 0.7 measured-z 0.6966 lost None
+HEADER ['script', 'params', 'routine', 'recipe', 'script_t0', 'script_T', 'ball_type', 'imu_cfg', 'rig', 'camera'] ['kind', 'schema', 'run_kind', 'channels', 'git', 'host_role', 'rig_sha', 'robot_hash', 'crank_mm', 'calibration_sha', 'machine', 'scale', 'hz', 'fw', 'cfg', 'rig', 'name', 'label', 'health_present']
+EVENTS tape Counter({'sent': 5394, 'aux': 1136, 'health': 68}) ticks -
+TAPE tape imu 1136 seq-gap 232 seq-total 1367 max-gap-s 1.16 aux_lost 231 aux_dropped None end {'kind': 'end', 'ended': 'stood still for 1.92 s in all', 'loop': {'ticks': 5394, 'overruns': 9, 'mean_ms': 0.03775543347001076, 'max_ms': 0.8665984869003296, 'load1': 1.22}, 'ticks': 5394, 'frames': 0, 'dropped': 0, 'sent_samples': 5394, 'log_events': 0, 'log_events_dropped': 0, 'stream_in': 0, 'aux': 1136} tape-lost 0 log [] machine-log [{'t': 20.773849, 'kind': 'rt_telemetry_dropped', 'dropped': 327}, {'t': 21.520926, 'kind': 'rt_telemetry_dropped', 'dropped': 328}]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (328 telemetry frames were dropped for it)
