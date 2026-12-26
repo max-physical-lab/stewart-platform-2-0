@@ -94,7 +94,7 @@ impl TurnJudge {
             if let Some((q_prev, t_prev)) = leg.last {
                 let step = (q[i] - q_prev).abs();
                 let dt = ti - t_prev;
-                if step >= TURN_RAD / 2.0 && (fresh || ti < leg.until || step > V_MAX_RAD_S * dt) {
+                if step >= TURN_RAD / 2.0 && ((driven && dt <= 0.045) || fresh || ti < leg.until || step > V_MAX_RAD_S * dt) {
                     legs |= 1 << i;
                     was_rad[i] = q_prev;
                 }
