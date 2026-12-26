@@ -13,6 +13,7 @@ import pytest
 from bench import ballrun
 from control.balancer import Balancer
 from control.loopmargin import LoopMargin, loop_margin
+from host.rtclient.protocol import TapeSample
 from host.served.cmdage import SWING
 from host.served.orders import POSE_TTL_S
 from host.session.basicmodes import Hold
@@ -36,11 +37,42 @@ def _margin(live: Any) -> LoopMargin | None:
     return mode.loop_margin() if isinstance(mode, Balance) and mode.ball is not None else None
 
 
+async def cut_stream(a, link, monkeypatch) -> str:
+    """Let one last order through, then check the expiry against its send and adoption times on the shared link clock."""
+    unsent: list[Any] = []
+    send, record = link.client.send_pose_target, link.on_tape_cb
+    sent: float | None = None
+    adopted: list[float] = []
+
+    def send_last(pose, ttl_s):
+        nonlocal sent
+        if sent is not None:
+            unsent.append(pose)
+            return
+        sent = link.clock.now()
+        send(pose, ttl_s)
+
+    def ticks(samples: list[TapeSample]) -> None:
+        adopted.extend(t.link_s for t in samples if t.aim_age_ms == 0)
+        record(samples)
+
+    with monkeypatch.context() as cut:
+        cut.setattr(link, "on_tape_cb", ticks)
+        cut.setattr(link.client, "send_pose_target", send_last)
+        why = (await next_msg(a, "trial", timeout=120))["ended"]
+    assert sent is not None and unsent
+    (row,) = link.log.events("rt_stream_expired")
+    assert (row["total"], row["new"]) == (1, 1), row
+    # The daemon starts the TTL on receipt (no earlier than send), the age on the tick that adopts the target.
+    assert row["link_s"] > sent + POSE_TTL_S, row
+    assert row["aim_age_ms"] == (row["link_s"] - adopted[-1]) * 1e3, row
+    return why
+
+
 def test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was(
     tmp_path: Path, monkeypatch, capsys
 ):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    unsent: list[Any] = []
     margins: list[LoopMargin] = []
 
     async def go():
@@ -70,16 +102,12 @@ def test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_p
             assert _margin(live) == margin and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, stats
             assert link.log.events("rt_stream_expired") == [], "a stream that is fed was written down as run out"
 
-            with monkeypatch.context() as cut:
-                cut.setattr(link.client, "send_pose_target", lambda pose, ttl_s: unsent.append(pose))
-                why = (await next_msg(a, "trial", timeout=120))["ended"]
+            why = await cut_stream(a, link, monkeypatch)
             assert "ms old" in why and f"{bound:.0f} ms" in why and "no newer command reached the plate" in why, why
             assert (await next_msg(a, "recorded", timeout=180))["name"] == "late"
-            assert unsent and isinstance(s.host.mode, Hold) and s.runner.tripped is None
+            assert isinstance(s.host.mode, Hold) and s.runner.tripped is None
             assert s.status().state == "on" and set(s.status().drives) == {"on"}  # held, with power
             assert [e["why"] for e in link.log.events("watchdog_hold")] == [why]
-            (row,) = link.log.events("rt_stream_expired")
-            assert (row["total"], row["new"]) == (1, 1) and row["aim_age_ms"] > 1e3 * POSE_TTL_S, row
 
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 2}))
             assert (await next_msg(a, "trial", timeout=120))["ended"] == "done"
