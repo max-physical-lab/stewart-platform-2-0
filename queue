@@ -2878,3 +2878,4 @@ agfZG cmd target-age agfZG sh tools/test-one.sh tests/test_loopmargin.py
 agfZH cmd target-age agfZH sh tools/test-one.sh tests/test_balance_feasible.py
 agfZI cmd target-age agfZI sh tools/test-one.sh tests/test_ballrun.py
 agfZJ cmd target-age agfZJ sh tools/test-one.sh tests/test_balance_heard.py
+trn-b2-1 cmd fast-moves trn-b2-lib sh tools/rust-test.sh --lib tick::tests
