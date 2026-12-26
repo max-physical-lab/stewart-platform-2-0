@@ -1,0 +1,32 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+   --> host/calrun/rezero.py:570:27
+    |
+569 |     op.moved = True
+    -     mark = _applied_stamp(session, m)  # (a STATUS generated after the ORIGIN applied, not merely received after its reply: #1976)
+570 +     mark = _applied_stamp(
+571 +         session, m
+572 +     )  # (a STATUS generated after the ORIGIN applied, not merely received after its reply: #1976)
+573 |     read = read_after(session, mark if math.isfinite(mark) else -math.inf) + new.zero_error
+    |
+
+1 file would be reformatted, 1591 files already formatted
+lint: ruff-format FAILED (1 s)
+lint: baseline ok (1 s)
+lint: complexity ok (1 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+lint: failed: ruff-format (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 2s  (01-sh-tools-lint-sh.log)
+rc=1
