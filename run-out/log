@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_unsafe_sweep.py 31.4 s 1136 MB
+ok  tests/test_balance_crank.py 38.5 s 809 MB
+ok  tests/test_fault_matrix_supply_emu.py 41.5 s 1084 MB
+ok  tests/test_sim_enable_gate_emu.py 41.6 s 875 MB
+ok  tests/test_emu_hang.py 38.9 s 878 MB
+ok  tests/test_balance_ending_emu.py 44.2 s 1092 MB
+ok  tests/test_session_freed_emu.py 22.8 s 840 MB
+ok  tests/test_emu_marks_e2e.py 21.0 s 889 MB
+ok  tests/test_emutime.py 15.6 s 869 MB
+ok  tests/control_target.test.mjs 5.3 s 268 MB
+ok  tests/test_stop_zero_consistency.py 3.3 s 316 MB
+ok  tests/test_waiting_report.py 8.9 s 704 MB
+ok  tests/test_routinerun.py 3.3 s 313 MB
+ok  tests/test_steady.py 2.8 s 280 MB
+ok  tests/test_camtape.py 3.7 s 317 MB
+ok  tests/test_drive_label.py 3.1 s 339 MB
+ok  tests/test_rezero_rest.py 2.0 s 239 MB
+ok  tests/test_recovery_held_emu.py 3.3 s 322 MB
+ok  tests/test_power_dispatch.py 2.5 s 234 MB
+ok  tests/test_realtwin.py 2.7 s 317 MB
+ok  tests/test_rtrun_traj_refused.py 2.9 s 340 MB
+ok  tests/control_library_rows.test.mjs 0.8 s 127 MB
+ok  tests/test_recalibrate.py 114.1 s 1162 MB
+ok  tests/test_loopmargin.py 1.8 s 292 MB
+ok  tests/disturb_dock.test.mjs 0.8 s 110 MB
+ok  tests/disturb_gpacer.test.mjs 1.2 s 126 MB
+ok  tests/control_power_motor.test.mjs 0.8 s 100 MB
+ok  tests/theme.test.mjs 0.8 s 100 MB
+ok  tests/power_window.test.mjs 0.6 s 110 MB
+cloudgreen: the cores were 95 % busy, memory peaked at 2.4 GB
+parts 29 passed 130 skipped 0 red 0 red_once []
