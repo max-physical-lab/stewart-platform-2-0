@@ -1,0 +1,26 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+margin LoopMargin(max_command_age_s=0.11054909592455271, period_s=1.0547134622626657)
+0 tennis G1 17 D80 11.985 False None rail [32.18, 102.18, 108.43, 113.85, 115.93] 3.38
+20 tennis H1 18 0 None True None None [22.18, 24.26, 29.68, 35.11, 37.18] 12.94
+40 pingpong G1 19 T40 None True None None [26.86, 31.42, 49.57, 67.71, 72.27] 24.77
+60 pingpong H1 20 0 None False push 1 gave the ball 116 mm/s of the 50 asked: too fast None [21.4, 23.46, 28.9, 34.34, 36.82] 35.86
+80 tennis G1 22 0 None False None late [21.82, 23.88, 29.32, 34.76, 37.24] 46.59
+100 tennis H1 23 0 None False push 2 was not made: the ball did not rest where it starts, or got to its speed too late None [20.52, 22.58, 28.02, 33.46, 35.94] 55.74
+120 pingpong G1 24 0 None False None late [21.02, 23.08, 28.52, 33.93, 36.02] 66.2
+SUM 0 pingpong G1 n ok rail void 8 4 0 0
+SUM 0 pingpong H1 n ok rail void 8 4 0 4
+SUM 0 tennis G1 n ok rail void 8 0 0 0
+SUM 0 tennis H1 n ok rail void 8 6 0 2
+SUM D80 pingpong G1 n ok rail void 8 3 0 0
+SUM D80 pingpong H1 n ok rail void 8 4 0 4
+SUM D80 tennis G1 n ok rail void 8 0 1 0
+SUM D80 tennis H1 n ok rail void 8 5 0 3
+SUM T40 pingpong G1 n ok rail void 8 5 0 0
+SUM T40 pingpong H1 n ok rail void 8 4 0 4
+SUM T40 tennis G1 n ok rail void 8 3 0 0
+SUM T40 tennis H1 n ok rail void 8 5 0 3
+SUM T60 pingpong G1 n ok rail void 8 4 0 0
+SUM T60 pingpong H1 n ok rail void 8 4 0 4
+SUM T60 tennis G1 n ok rail void 8 2 0 0
+SUM T60 tennis H1 n ok rail void 8 4 0 3
+done 128 69.5
