@@ -1,0 +1,31 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+diff --git a/control/kfkernel.py b/control/kfkernel.py
+index c90586457..78a8219f8 100644
+--- a/control/kfkernel.py
++++ b/control/kfkernel.py
+@@ -192,15 +192,6 @@ def _slopes1(x, a0, a1, dt, s):
+     bxx, byy = x[10] - back * ex * vx, x[12] - back * ey * vy
+     bxy = x[11] - back * (ex * vy + ey * vx) / 2
+     jxx, jyy, jxy = keep * bxx, keep * byy, keep * bxy
+-    if speed2 > 0:
+-        q = math.sqrt(speed2) * dt / s.uneven_mm
+-        dk = -2 * keep * dt / s.uneven_mm / (math.sqrt(speed2) * (1 + q))
+-        F[10, 2] += dk * vx * bxx
+-        F[10, 3] += dk * vy * bxx
+-        F[11, 2] += dk * vx * bxy
+-        F[11, 3] += dk * vy * bxy
+-        F[12, 2] += dk * vx * byy
+-        F[12, 3] += dk * vy * byy
+     for j in range(2, N):
+         F[4, j] += (vx * F[10, j] + vy * F[11, j]) * dt
+         F[5, j] += (vx * F[11, j] + vy * F[12, j]) * dt
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heavy 113.0 42.87503759874631 40.05977661855584
+heavy 0.0 13.159639934202922 2.4561481510208805
+circle 0 0 71.95843811395855 135.00073388105434 61.04741407652435 86.85962402859577
+circle -3 0 78.72133642258669 135.36539266211565 65.82956164898117 86.85962402859577
+circle 3 0 75.87681500032424 134.63083120225699 63.92077153363627 86.85962402859577
+circle -8 0 96.06126645762606 135.98072521848465 78.39934293427372 86.85962402859577
+circle 8 0 91.2457730198602 134.0168217525561 75.23759099542815 86.85962402859577
+circle 0 0.2 72.04065498071694 134.99814892609956 60.45312828811214 86.40901907628043
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
