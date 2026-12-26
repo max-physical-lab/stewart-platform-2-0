@@ -467,6 +467,43 @@ def test_a_stale_reading_past_the_old_sleep_is_not_judged(s, tmp_path, monkeypat
     assert "pending" not in CalStore(path).read() and CalStore(path).read()["turns"] == list(s.calib.turns)
 
 
+@pytest.mark.parametrize("late_s", [0.2, math.inf])
+def test_a_reading_made_before_the_origin_is_not_judged_however_late_it_comes(s, tmp_path, monkeypatch, late_s):
+    """On a busy host STATUS frames made before the ORIGIN come in after its reply, stamped later than the newest one here then, with the old turns
+    and the old cfg: for `late_s`. They are waited out. Where nothing else ever comes the ORIGIN is undone (#1976)."""
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    wait_booted(s)
+    m = s.machine
+    before = m.msg
+    truth = before.status.q + np.array([2, -1, 0, 0, 3, 0]) * TURN + np.radians([3.0, -2.0, 0, 0, 1.0, 0])
+    calls, replied = [], []
+    real_origin, real_msg = m.origin, type(m).msg.fget
+
+    def origin(turns, origin=None):
+        real_origin(turns, origin=origin)
+        calls.append(dict(turns))
+        replied.append(s.clock.now())
+
+    def msg(self):
+        if len(calls) != 1 or (since := s.clock.now() - replied[0]) >= late_s:
+            return real_msg(self)
+        return replace(before, status=replace(before.status, now=before.status.now + 0.01 + since))
+
+    monkeypatch.setattr(m, "origin", origin)
+    monkeypatch.setattr(type(m), "msg", property(msg))
+    monkeypatch.setattr(m, "status", lambda: m.msg.status)
+    if late_s == math.inf:
+        with pytest.raises(ValueError, match="not the ORIGIN's cfg"):
+            rezero.rezero(s, truth, [0, 1, 4])
+        assert len(calls) == 2, "written, and undone"
+    else:
+        out = rezero.rezero(s, truth, [0, 1, 4])
+        assert len(calls) == 1 and np.allclose(out["read"], truth[[0, 1, 4]], atol=1e-3)
+        assert CalStore(path).read()["turns"] == list(s.calib.turns)
+    assert "pending" not in CalStore(path).read()
+
+
 @pytest.mark.parametrize("kind", ["settled", "fault"])
 def test_no_fresh_reading_in_time_undoes_the_origin_and_never_judges_the_stale_one(s, tmp_path, monkeypatch, kind):
     """A reader that never catches up: the bounded wait ends, the stale reading is never the result, and the one ORIGIN is undone."""
