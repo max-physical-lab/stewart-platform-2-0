@@ -2979,3 +2979,4 @@ taaB1 cmd target-age taaB1 sh tools/test-one.sh tests/test_command_age_emu.py > 
 taaB2 cmd target-age taaB2 sh tools/test-one.sh tests/test_rtclient_e2e.py > $OUT/r.txt; sh tools/test-one.sh tests/test_command_age.py >> $OUT/r.txt
 taaB3 cmd target-age taaB3 sh tools/rust-test.sh -p sp2-core --lib the_age > $OUT/r.txt; sh tools/rust-test.sh -p sp2-core --test command_age >> $OUT/r.txt
 taaB4 cmd target-age taaB4 sh tools/rust-test.sh -p sp2-daemon --lib > $OUT/r.txt
+taaM1 cmd target-age taaM1 echo cD0naG9zdC9zZXJ2ZWQvb3JkZXJzLnB5Jzsgcz1vcGVuKHApLnJlYWQoKQphPSdwb3NlLCByZW1haW5pbmcsIE5vbmUgaWYgZXhwb3N1cmUgaXMgTm9uZSBlbHNlIGV4cG9zdXJlIC0gci5tYWNoaW5lLmhvc3RfdGltZSgwLjApJwphc3NlcnQgcy5jb3VudChhKT09MSwgcy5jb3VudChhKQpvcGVuKHAsJ3cnKS53cml0ZShzLnJlcGxhY2UoYSwncG9zZSwgcmVtYWluaW5nLCBleHBvc3VyZScpKQpwcmludCgnTTEgcGF0Y2hlZCcpCg== | base64 -d > /tmp/p.py && uv run python /tmp/p.py && sh tools/test-one.sh tests/test_command_age_emu.py > $OUT/r.txt
