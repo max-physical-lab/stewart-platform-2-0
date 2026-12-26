@@ -1,0 +1,37 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T06:01:00.500+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+{"ts": "2026-12-26T06:01:00.504+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+the lamp read 0 with 1 asked last: sent again
+F3-tennis-2-move a 27.13 [False, True, 57.0, 53.54, None] [None, None, False, 0.00137]
+F3-tennis-12-move a 30.01 [False, True, 103.1, 62.96, 0.9584] [None, None, False, 0.00097]
+F3-tennis-2-move b 43.03 [False, True, 44.6, 56.37, None] [None, None, True, 0.00061]
+F3-tennis-12-move b 47.61 [False, True, 133.2, 56.75, 1.0417] [None, None, True, 0.00061]
+F3-tennis-2-move l0 59.81 [False, True, 42.7, 57.83, None] [0.0318, 0.59, True, 0.00061]
+F3-tennis-12-move l0 64.57 [False, True, 219.9, 75.19, 0.6916] [0.0308, 0.7768, True, 0.0002]
+F3-tennis-2-move s14 76.47 [False, True, 51.3, 53.81, None] [0.5002, 0.9502, True, 0.0]
+F3-tennis-12-move s14 81.81 [False, True, 178.8, 64.37, 0.9917] [0.5, 0.8963, True, 0.00141]
+F3-tennis-2-move r.05 93.15 [False, True, 46.6, 54.26, None] [None, None, False, 0.0]
+F3-tennis-12-move r.05 97.69 [False, True, 217.7, 72.26, None] [None, None, False, 0.00081]
+F3-tennis-2-move r.2 109.91 [False, True, 61.1, 55.39, None] [None, None, False, 0.0]
+F3-tennis-12-move r.2 114.53 [False, True, 217.1, 73.15, None] [None, None, False, 0.0002]
+F3-tennis-2-move r.4 126.6 [False, True, 66.1, 54.58, None] [None, None, False, 0.0]
+F3-tennis-12-move r.4 131.33 [False, True, 129.1, 53.73, None] [None, None, False, 0.0004]
+F3-tennis-2-move r1 143.47 [False, True, 48.3, 58.06, None] [None, None, False, 0.0002]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F3-tennis-12-move r1 150.49 [False, True, 192.4, 66.05, 0.9916] [None, None, False, 0.0]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
