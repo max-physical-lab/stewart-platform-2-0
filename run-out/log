@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rvb7208 injected host/rtclient/machine.py 'if self.clock.now() - self.host_time(snap.link_s) <= silence_s(self._rate_hz):' -> 'if not self.clock.now() - self.host_time(snap.link_s) > silence_s(self._rate_hz):'
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......................F................................                  [100%]
+=================================== FAILURES ===================================
+_ test_dropped_events_hand_the_link_back_to_the_snapshot[nan-stale daemon telemetry] _
+
+stamp = nan, loss = 'stale daemon telemetry'
+
+    @pytest.mark.parametrize(("stamp", "loss"), [(7.0, None), (float("nan"), "stale daemon telemetry")])
+    def test_dropped_events_hand_the_link_back_to_the_snapshot(stamp: float, loss: str | None) -> None:
+        """The dropped event may be the link_state up that ended the loss (#1568): with the reason kept, a healthy link would read lost until
+        the next reconnect."""
+        m = _Linked(stamp)
+        m.handle_event({"event": "link_state", "up": False, "lost": True, "reason": "STATUS silence > 300 ms"})
+        m.handle_event({"event": "events_dropped", "dropped": 1})
+>       assert m.lost == loss
+E       AssertionError: assert None == 'stale daemon telemetry'
+E        +  where None = <test_rtclient_events._Linked object at 0x7f2356b2fb10>.lost
+
+tests/test_rtclient_events.py:221: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_events.py::test_dropped_events_hand_the_link_back_to_the_snapshot[nan-stale daemon telemetry]
+1 failed, 54 passed in 2.07s
