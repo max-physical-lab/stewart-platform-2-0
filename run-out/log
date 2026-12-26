@@ -1,0 +1,12 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+["all", "tennis", "F1", 2, false, {"mark": "tilt travelled for nothing (deg/s)", "why": "shakes", "value": 1.57, "limit": "<= 1", "share": 1.121}, 1.57, 0, 7.7, [8.817893240207125, 5.733948074876535, 0.7525759418538485]]
+["noH", "tennis", "F1", 2, false, {"mark": "tilt travelled for nothing (deg/s)", "why": "shakes", "value": 1.02, "limit": "<= 1", "share": 1.074}, 1.02, 0, 7.3, [7.2933411792407385, 4.383785940911159, 0.5632605746257664]]
+["noState", "tennis", "F1", 2, false, {"mark": "tilt travelled for nothing (deg/s)", "why": "shakes", "value": 1.24, "limit": "<= 1", "share": 1.09}, 1.24, 0, 8.8, [8.729898656286585, 4.386204897816326, 0.6408236294284511]]
+["noClamp", "tennis", "F1", 2, false, {"mark": "tilt travelled for nothing (deg/s)", "why": "shakes", "value": 1.57, "limit": "<= 1", "share": 1.121}, 1.57, 0, 7.7, [8.817893240207125, 5.733948074876535, 0.7525759418538485]]
+["noBrake", "tennis", "F1", 2, false, {"mark": "tilt travelled for nothing (deg/s)", "why": "shakes", "value": 1.38, "limit": "<= 1", "share": 1.11}, 1.38, 0, 6.7, [6.888759612315773, 5.769995911031827, 0.5536308980177017]]
+["all", "tennis", "F1", 5, false, {"mark": "largest distance off the path (mm)", "why": "off", "value": 40.3, "limit": "<= 40", "rms_mm": 9.9, "max_mm": 40.3, "at_s": 11.97, "lag_ms": 114}, 0.39, 0, 9.9, [10.105812468064315, 3.6539837432302598, 0.7040000365047664]]
+["noH", "tennis", "F1", 5, false, {"mark": "largest distance off the path (mm)", "why": "off", "value": 46.8, "limit": "<= 40", "rms_mm": 11.8, "max_mm": 46.8, "at_s": 20.39, "lag_ms": 136}, 0.47, 0, 11.8, [9.854328135337084, 3.6322999367552646, 0.6056365216091677]]
+["noState", "tennis", "F1", 5, true, null, 0.43, 0, 10.0, [8.855531997103688, 3.1978341764606966, 0.5690920642176235]]
+["noClamp", "tennis", "F1", 5, false, {"mark": "largest distance off the path (mm)", "why": "off", "value": 40.3, "limit": "<= 40", "rms_mm": 9.9, "max_mm": 40.3, "at_s": 11.97, "lag_ms": 114}, 0.39, 0, 9.9, [10.105812468064315, 3.6539837432302598, 0.7040000365047664]]
+["noBrake", "tennis", "F1", 5, true, null, 0.45, 0, 9.0, [8.55839979124854, 3.67965369038977, 0.5490637209267396]]
