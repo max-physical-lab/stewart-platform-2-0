@@ -1,0 +1,168 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......FF.....F.F.F..F..FF                                                [100%]
+=================================== FAILURES ===================================
+_ test_persistent_lateness_ends_at_the_first_late_frame_after_the_wait[steady] _
+
+ages = [61.0, 61.0, 61.0, 61.0, 61.0, 61.0, ...]
+
+    @pytest.mark.parametrize(
+        "ages",
+        [
+            [BUDGET_MS + 1] * 100,
+            [30.0, 68.0] * 50,  # the host renews every 40 ms
+        ],
+        ids=["steady", "renewals"],
+    )
+    def test_persistent_lateness_ends_at_the_first_late_frame_after_the_wait(ages):
+        at, why = ended(balance(), ages)
+>       assert at is not None and WAIT_S < at <= WAIT_S + 2 / HZ
+E       assert (None is not None)
+
+tests/test_command_age.py:99: AssertionError
+_ test_persistent_lateness_ends_at_the_first_late_frame_after_the_wait[renewals] _
+
+ages = [30.0, 68.0, 30.0, 68.0, 30.0, 68.0, ...]
+
+    @pytest.mark.parametrize(
+        "ages",
+        [
+            [BUDGET_MS + 1] * 100,
+            [30.0, 68.0] * 50,  # the host renews every 40 ms
+        ],
+        ids=["steady", "renewals"],
+    )
+    def test_persistent_lateness_ends_at_the_first_late_frame_after_the_wait(ages):
+        at, why = ended(balance(), ages)
+>       assert at is not None and WAIT_S < at <= WAIT_S + 2 / HZ
+E       assert (None is not None)
+
+tests/test_command_age.py:99: AssertionError
+_ test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_same_mode_balances _
+
+    def test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_same_mode_balances():
+        """One and the same mode goes to base and then balances (host/session/modes.py Balance.pose), so the span has to start with the balancing: a
+        plate that ends its way behind gets the full wait to catch up."""
+    
+        def ended_after_the_way(behind_s: float) -> float | None:
+            """s from the end of the way to the rule's end of the balance, the plate behind on all its way and `behind_s` longer."""
+            mode, host, rule = balance(approach=(_Way(), 0.0)), host_stub(), CommandAge()
+            for i in range(int(2 * _Way.T * HZ)):
+                t = i / HZ
+                mode.pose(t, host)
+                rule.judge(mode, telemetry(link_s=t, aim_age_ms=812.0 if t < _Way.T + behind_s else 9.0))
+                if rule.take(mode) is not None:
+                    return t - _Way.T
+            return None
+    
+>       assert ended_after_the_way(0.9 * WAIT_S) is None
+E       assert 0.6000000000000001 is None
+E        +  where 0.6000000000000001 = <function test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_same_mode_balances.<locals>.ended_after_the_way at 0x7f7b9ff70720>((0.9 * 0.75))
+
+tests/test_command_age.py:145: AssertionError
+____ test_the_period_is_that_of_the_law_that_runs_under_the_measured_budget ____
+
+    def test_the_period_is_that_of_the_law_that_runs_under_the_measured_budget():
+        mode = balance()
+        mode.policy.shape(2 * OMEGA, 1000.0)
+        margin = mode.loop_margin()
+>       assert margin is not None and margin.max_command_age_s * 1e3 == BUDGET_MS
+E       assert (LoopMargin(max_command_age_s=0.10138905016277355, period_s=1.0320114892507815) is not None and (0.10138905016277355 * 1000.0) == 60.0)
+E        +  where 0.10138905016277355 = LoopMargin(max_command_age_s=0.10138905016277355, period_s=1.0320114892507815).max_command_age_s
+
+tests/test_command_age.py:163: AssertionError
+_ test_no_stream_followed_starts_the_span_again_and_a_frame_of_unknown_time_neither_ends_nor_lengthens_it _
+
+    def test_no_stream_followed_starts_the_span_again_and_a_frame_of_unknown_time_neither_ends_nor_lengthens_it():
+        late = [500.0] * 20
+        assert ended(balance(), (late + [None]) * 5) == (None, None)
+        rule, mode = CommandAge(), balance()
+        assert ended(mode, late, rule) == (None, None)
+        for _ in range(200):
+            rule.judge(mode, telemetry(link_s=float("nan"), aim_age_ms=500.0))
+            assert rule.take(mode) is None
+        at, _ = ended(mode, late, rule, t0=20 / HZ)
+>       assert at == pytest.approx((math.ceil(WAIT_S * HZ) - 20) / HZ)  # (the 0.4 s before the gap still count)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 0.2 == 0.36 ± 3.6e-07
+E         
+E         comparison failed
+E         Obtained: 0.2
+E         Expected: 0.36 ± 3.6e-07
+
+tests/test_command_age.py:183: AssertionError
+_ test_the_cause_names_the_age_the_bound_and_what_to_do_and_distinguishes_silence_from_late_feedback _
+
+    def test_the_cause_names_the_age_the_bound_and_what_to_do_and_distinguishes_silence_from_late_feedback():
+        _, behind = ended(balance(), [812.0] * 60)
+        margin = balance().loop_margin()
+        assert margin is not None
+        allows = f"{1e3 * margin.max_command_age_s:.0f} ms"
+>       assert behind is not None and "812 ms old" in behind and allows in behind and "0.8 s" in behind, behind
+E       AssertionError: the plate was following a command 812 ms old, and for 0.6 s more than the 101 ms balancing allows: newer commands had come and the plate had not caught up with them. Put the ball back and balance again; if it ends like this again, record it and run bench.ballrun on the recording: its lag line shows when the plate fell behind
+E       assert ('the plate was following a command 812 ms old, and for 0.6 s more than the 101 ms balancing allows: newer commands had... ends like this again, record it and run bench.ballrun on the recording: its lag line shows when the plate fell behind' is not None and '812 ms old' in 'the plate was following a command 812 ms old, and for 0.6 s more than the 101 ms balancing allows: newer commands had... ends like this again, record it and run bench.ballrun on the recording: its lag line shows when the plate fell behind' and '101 ms' in 'the plate was following a command 812 ms old, and for 0.6 s more than the 101 ms balancing allows: newer commands had... ends like this again, record it and run bench.ballrun on the recording: its lag line shows when the plate fell behind' and '0.8 s' in 'the plate was following a command 812 ms old, and for 0.6 s more than the 101 ms balancing allows: newer commands had... ends like this again, record it and run bench.ballrun on the recording: its lag line shows when the plate fell behind')
+
+tests/test_command_age.py:206: AssertionError
+_ test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives[missing-frames] _
+
+age_ms = 68.0, stride = 3, between = False
+
+    @pytest.mark.parametrize(
+        ("age_ms", "stride", "between"),
+        [(812.0, 1, False), (68.0, 3, False), (30.0, 1, True)],
+        ids=["telemetry", "missing-frames", "between-frames"],
+    )
+    def test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives(age_ms, stride, between):
+        """A peak just before every other telemetry frame is invisible at 50 Hz."""
+        mode, runner = balance(), rt_runner_stub()
+        runner.host = host_stub(mode=mode)
+        for i in range(0, 60, stride):
+            t = i / HZ
+            if between and i % 2:
+                s = t - 0.00125
+                runner.on_tape([TapeSample(s, (), (), 0, 0, 0, (), s, (), 68.0)])
+            runner.on_telemetry(telemetry(link_s=t, aim_age_ms=age_ms))
+>       assert f"{68 if between else age_ms:.0f} ms old" in str(runner.command_age.take(mode))
+E       AssertionError: assert '68 ms old' in 'None'
+E        +  where 'None' = str(None)
+E        +    where None = take(<host.session.modes.Balance object at 0x7f7b9e50fd90>)
+E        +      where take = <host.served.cmdage.CommandAge object at 0x7f7b9e5db770>.take
+E        +        where <host.served.cmdage.CommandAge object at 0x7f7b9e5db770> = <host.served.rtrun.RtRunner object at 0x7f7b9e56a690>.command_age
+
+tests/test_command_age.py:255: AssertionError
+_ test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives[between-frames] _
+
+age_ms = 30.0, stride = 1, between = True
+
+    @pytest.mark.parametrize(
+        ("age_ms", "stride", "between"),
+        [(812.0, 1, False), (68.0, 3, False), (30.0, 1, True)],
+        ids=["telemetry", "missing-frames", "between-frames"],
+    )
+    def test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives(age_ms, stride, between):
+        """A peak just before every other telemetry frame is invisible at 50 Hz."""
+        mode, runner = balance(), rt_runner_stub()
+        runner.host = host_stub(mode=mode)
+        for i in range(0, 60, stride):
+            t = i / HZ
+            if between and i % 2:
+                s = t - 0.00125
+                runner.on_tape([TapeSample(s, (), (), 0, 0, 0, (), s, (), 68.0)])
+            runner.on_telemetry(telemetry(link_s=t, aim_age_ms=age_ms))
+>       assert f"{68 if between else age_ms:.0f} ms old" in str(runner.command_age.take(mode))
+E       AssertionError: assert '68 ms old' in 'None'
+E        +  where 'None' = str(None)
+E        +    where None = take(<host.session.modes.Balance object at 0x7f7b9e50f110>)
+E        +      where take = <host.served.cmdage.CommandAge object at 0x7f7b9a109550>.take
+E        +        where <host.served.cmdage.CommandAge object at 0x7f7b9a109550> = <host.served.rtrun.RtRunner object at 0x7f7b9e569eb0>.command_age
+
+tests/test_command_age.py:255: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_command_age.py::test_persistent_lateness_ends_at_the_first_late_frame_after_the_wait[steady]
+FAILED tests/test_command_age.py::test_persistent_lateness_ends_at_the_first_late_frame_after_the_wait[renewals]
+FAILED tests/test_command_age.py::test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_same_mode_balances
+FAILED tests/test_command_age.py::test_the_period_is_that_of_the_law_that_runs_under_the_measured_budget
+FAILED tests/test_command_age.py::test_no_stream_followed_starts_the_span_again_and_a_frame_of_unknown_time_neither_ends_nor_lengthens_it
+FAILED tests/test_command_age.py::test_the_cause_names_the_age_the_bound_and_what_to_do_and_distinguishes_silence_from_late_feedback
+FAILED tests/test_command_age.py::test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives[missing-frames]
+FAILED tests/test_command_age.py::test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives[between-frames]
+8 failed, 17 passed in 1.27s
