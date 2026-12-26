@@ -1,0 +1,36 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_gyro_alarm_emu.py 70.5 s 779 MB
+ok  tests/test_session_ready.py 40.3 s 905 MB
+ok  tests/test_sim_enable_gate_emu.py 113.0 s 1372 MB
+ok  tests/test_plate_pose_emu.py 28.6 s 1090 MB
+ok  tests/test_brake_emu.py 32.2 s 592 MB
+ok  tests/test_real_move.py 151.5 s 1819 MB
+ok  tests/test_stop_rests.py 152.7 s 1101 MB
+ok  tests/test_real_live.py 11.7 s 1066 MB
+ok  tests/test_move_save_window.py 3.6 s 338 MB
+ok  tests/test_run_save_peak.py 17.2 s 463 MB
+ok  tests/test_applied.py 8.3 s 718 MB
+ok  tests/test_realbuild_judge.py 3.2 s 314 MB
+ok  tests/test_imports.py 10.9 s 751 MB
+ok  tests/test_camera_lost.py 4.4 s 332 MB
+ok  tests/test_stop_trim_freeze_writes.py 2.8 s 278 MB
+ok  tests/test_camera_replaced.py 3.6 s 337 MB
+ok  tests/test_watch_session_swap.py 2.8 s 311 MB
+ok  tests/test_rtclient_jumps.py 2.6 s 311 MB
+ok  tests/test_session_snapshot.py 2.6 s 311 MB
+ok  tests/test_recovery_watch.py 2.6 s 277 MB
+ok  tests/control_palette_filter.test.mjs 2.2 s 135 MB
+ok  tests/control_library_rows.test.mjs 0.8 s 100 MB
+ok  tests/test_realsession_lifecycle.py 2.7 s 273 MB
+ok  tests/control_readiness_boot.test.mjs 1.0 s 110 MB
+ok  tests/control_band_slider.test.mjs 0.8 s 81 MB
+ok  tests/test_rtrun_tape_ticks.py 2.1 s 236 MB
+ok  tests/control_host_restart.test.mjs 0.8 s 100 MB
+ok  tests/control_workspace.test.mjs 0.8 s 112 MB
+ok  tests/catch_pitcher_parts.test.mjs 0.6 s 100 MB
+ok  tests/control_pose_hosts.test.mjs 0.8 s 101 MB
+ok  tests/disturb_glevel.test.mjs 0.6 s 114 MB
+ok  tests/web_imports.test.mjs 0.8 s 110 MB
+ok  tests/control_refusal_route.test.mjs 0.6 s 101 MB
+ok  tests/script_diag.test.mjs 0.4 s 115 MB
+cloudgreen: the cores were 77 % busy, memory peaked at 3.0 GB
