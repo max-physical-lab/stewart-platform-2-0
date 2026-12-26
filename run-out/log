@@ -1,0 +1,35 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_supply_restore_dark_emu.py 23.2 s 836 MB
+ok  tests/test_sim_stack_parity.py 31.3 s 930 MB
+ok  tests/test_real_modes_emu.py 53.1 s 1094 MB
+ok  tests/test_enable_proof_emu.py 32.8 s 593 MB
+ok  tests/test_stop_rests.py 59.0 s 1088 MB
+ok  tests/test_camd_life.py 30.9 s 596 MB
+ok  tests/test_waiting_report.py 8.3 s 779 MB
+ok  tests/test_relabel_reach_emu.py 15.2 s 628 MB
+ok  tests/control_livecam.test.mjs 1.0 s 124 MB
+ok  tests/test_emureset.py 13.6 s 1100 MB
+ok  tests/control_phone_tools.test.mjs 0.8 s 96 MB
+ok  tests/control_link_retarget.test.mjs 0.4 s 113 MB
+ok  tests/control_target.test.mjs 4.1 s 254 MB
+ok  tests/test_move_jobs.py 3.6 s 342 MB
+ok  tests/test_rtclient_conn.py 2.8 s 310 MB
+ok  tests/test_stop_never_lost.py 2.6 s 316 MB
+ok  tests/test_realmodes.py 2.0 s 233 MB
+ok  tests/test_relink_freeze.py 2.6 s 316 MB
+ok  tests/test_envvars.py 1.8 s 240 MB
+ok  tests/script_plan.test.mjs 0.4 s 113 MB
+ok  tests/test_realtwin.py 2.6 s 255 MB
+ok  tests/control_props.test.mjs 0.8 s 109 MB
+ok  tests/desk_layout.test.mjs 1.0 s 105 MB
+ok  tests/test_continuity_emu.py 28.0 s 551 MB
+ok  tests/control_card_skeleton.test.mjs 0.8 s 128 MB
+ok  tests/test_ball_score.py 1.9 s 251 MB
+ok  tests/control_move.test.mjs 0.8 s 111 MB
+ok  tests/ghud.test.mjs 0.8 s 114 MB
+ok  tests/control_fan_card.test.mjs 0.8 s 113 MB
+ok  tests/desk_dispose.test.mjs 0.8 s 111 MB
+ok  tests/materials.test.mjs 0.6 s 113 MB
+ok  tests/control_inflight.test.mjs 0.6 s 105 MB
+ok  tests/control_sync.test.mjs 0.4 s 113 MB
+cloudgreen: the cores were 89 % busy, memory peaked at 2.3 GB
