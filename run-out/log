@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T01:02:19.390+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 488 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the motor supply is wanted on and is not switched on yet: the supply reads 'off', want 'off'
+the lamp read 0 with 1 asked last: sent again
+RATE ('off', 'link', 10) 2.005 3.242 {'imu': 22633, 'tape': 131835, 'telem': 23034, 'reply': 927, 'motor_supply': 399, 'health': 6185} (8.154656846871868, 'fault', 'Hold', False, None) off
+WAKE ('off', 'link', 10) 16.426 10.001 stale daemon telemetry 0 10.012 None
+the event loop was held 16367 ms (no request answered meanwhile)
+the motor supply is wanted on and is not switched on yet: the link is lost, so the supply is not read: stale daemon telemetry
+waiting for the motor power: a look failed (ValueError: reboot: the motor supply is off (switch it on: MPWR)); it is tried again
+the motor supply is wanted on and is not switched on yet: the supply reads 'off', want 'off'
+RESULT ('off', 'link', 10) fatal False failed None ipc True None last (19.147336612543572, 'fault', 'Hold', False, None) mode Hold auxlost 1783 lease 2 drops {'telemetry_dropped': 464, 'tape_dropped': 4771, 'events_dropped': 1899} expiry []
+CHECK ('off', 'link', 10) qok 0 lost None stale 1 silent 0 sent_after [] prehold 0 target_during 0
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (464 telemetry frames were dropped for it)
+BOARD ('off', 'link', 10) [(0.001, ('fault', ['off']))] through 10.001 quiet [(0, 0)] aux 2000
