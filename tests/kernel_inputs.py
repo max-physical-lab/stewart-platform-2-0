@@ -90,7 +90,7 @@ _Kf = namedtuple("_Kf", KF)
 
 def kf_state(m: Mix) -> tuple[np.ndarray, np.ndarray]:
     """A ball anywhere the filter can have it, and a covariance (L Lᵀ, of what each number can be off by)."""
-    most = (150.0, 150.0, 900.0, 900.0, 500.0, 500.0, 200.0, 200.0, 400.0, 0.3, 150.0, 150.0, 150.0, 0.3, 0.3)
+    most = (150.0, 150.0, 900.0, 900.0, 500.0, 500.0, 200.0, 200.0, 400.0, 0.3, 150.0, 150.0, 150.0, 0.3, 0.3, 0.3, 0.3, 0.3)
     x = np.array([m.span(-v, v) for v in most])
     x[8] = abs(x[8])
     L = [

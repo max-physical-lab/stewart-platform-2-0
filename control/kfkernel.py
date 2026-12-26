@@ -1,8 +1,9 @@
 """The steps of the ball's filter, compiled; the model they stand for is control/estimator.py's. No call here is answered by the platform's math
 library (`math.sqrt` is IEEE's), so their results are the same bits on every platform (tests/test_kfkernel.py).
 
-    x (15,)          the ball: place 0:2, speed 2:4, pull 4:6, level 6:8, drag 8, gain 9, slope of the pull 10:13 (xx, xy, yy), sighting error 13:15
-    P (15, 15)       its covariance
+    x (18,)          the ball: place 0:2, speed 2:4, pull 4:6, level 6:8, drag 8, gain 9, slope of the pull 10:13 (xx, xy, yy), sighting error
+                     13:15 and its slope along the way rolled 15:18 (xx, xy, yy)
+    P (18, 18)       its covariance
     m (18,)          what else is known of it: LIES, AT (2), NOISE, COUNT, SINCE, MISS, ODD, ODDS (2 × 3), SIGHT (the sighting error's
                      variance, learnt), COV and PV (2): the last frame's innovation and its lag-1 covariance, by which SIGHT is learnt
     Z (FRAMES, 7)    its last frames, a ring: (t, x, y); the odd ones are not among them; and level, drag and gain as they were told before each
@@ -20,7 +21,7 @@ from source.jitcache import fresh
 
 fresh(__file__)
 
-N = 15
+N = 18
 # m: 1 while it lies; where it does, or did last (mm); the frames' noise (mm²); how many; since when it lies; what the frames miss its forecast by, as a
 # share of the variance that is expected of it; how many odd ones came in a row (2 at most), and the last two of them: (t, x, y) each, the older first;
 # the sighting error's variance (mm², learnt); the lag-1 covariance of the innovations and the last innovation (2)
@@ -73,15 +74,25 @@ def ahead(x, a0, a1, dt, s):
     x[12] = keep * (x[12] - back * ey * vy)
     x[4] += (x[10] * vx + x[11] * vy) * dt
     x[5] += (x[11] * vx + x[12] * vy) * dt
-    keepb = 1 / (1 + math.sqrt(speed2) * dt / s.sight_len_mm)
-    x[13] *= keepb
-    x[14] *= keepb
+    keepb, backb = _keeps_len(speed2, dt, s.sight_len_mm), dt / (s.sight_len_mm * s.sight_len_mm)
+    bx, by = x[13], x[14]
+    x[15] = keepb * (x[15] - backb * bx * vx)
+    x[16] = keepb * (x[16] - backb * (bx * vy + by * vx) / 2)
+    x[17] = keepb * (x[17] - backb * by * vy)
+    x[13] += (x[15] * vx + x[16] * vy) * dt
+    x[14] += (x[16] * vx + x[17] * vy) * dt
 
 
 @numba.njit(cache=True)
 def _keeps(speed2, dt, s):
     """The share of the pull's slope that is left after dt s at that speed."""
-    u = 1 + math.sqrt(speed2) * dt / s.uneven_mm
+    return _keeps_len(speed2, dt, s.uneven_mm)
+
+
+@numba.njit(cache=True)
+def _keeps_len(speed2, dt, length_mm):
+    """The share of a slope's that is left after dt s at that speed, over `length_mm` of way."""
+    u = 1 + math.sqrt(speed2) * dt / length_mm
     return 1 / (u * u)
 
 
@@ -120,8 +131,22 @@ def slopes(x, a0, a1, dt, s):
     F[4, 3] += jxy * dt
     F[5, 2] += jxy * dt
     F[5, 3] += jyy * dt
-    keepb = 1 / (1 + math.sqrt(speed2) * dt / s.sight_len_mm)
-    F[13, 13] = F[14, 14] = keepb
+    keepb, backb = _keeps_len(speed2, dt, s.sight_len_mm), dt / (s.sight_len_mm * s.sight_len_mm)
+    bx, by, db = x[13], x[14], keepb * backb
+    F[15, 15] = F[16, 16] = F[17, 17] = keepb
+    F[15, 2], F[15, 13] = -db * bx, -db * vx
+    F[17, 3], F[17, 14] = -db * by, -db * vy
+    F[16, 2], F[16, 13] = -db * by / 2, -db * vy / 2
+    F[16, 3], F[16, 14] = -db * bx / 2, -db * vx / 2
+    bxx, byy = keepb * (x[15] - backb * bx * vx), keepb * (x[17] - backb * by * vy)
+    bxy = keepb * (x[16] - backb * (bx * vy + by * vx) / 2)
+    for j in range(2, N):
+        F[13, j] += (vx * F[15, j] + vy * F[16, j]) * dt
+        F[14, j] += (vx * F[16, j] + vy * F[17, j]) * dt
+    F[13, 2] += bxx * dt
+    F[13, 3] += bxy * dt
+    F[14, 2] += bxy * dt
+    F[14, 3] += byy * dt
     return F
 
 
@@ -152,11 +177,17 @@ def step(x, P, a0, a1, dt, s, sight2):
     for i in range(2):
         P[2 + i, 2 + i] += s.accel * s.accel * dt
         P[6 + i, 6 + i] += LEVEL_WALK * LEVEL_WALK * dt
-        P[13 + i, 13 + i] += sight2 * (1 - F[13 + i, 13 + i] * F[13 + i, 13 + i])
     P[8, 8] += DRAG_WALK * DRAG_WALK * dt
     pull2 = s.uneven * s.uneven
     slope2 = pull2 / (s.uneven_mm * s.uneven_mm)
     of, any_ = (4, 5, 10, 11, 12), (pull2, pull2, slope2, slope2 / 2, slope2)
+    for i in range(5):
+        P[of[i], of[i]] += any_[i]
+        for j in range(5):
+            for k in range(5):
+                P[of[i], of[j]] -= F[of[i], of[k]] * any_[k] * F[of[j], of[k]]
+    bslope2 = sight2 / (s.sight_len_mm * s.sight_len_mm)
+    of, any_ = (13, 14, 15, 16, 17), (sight2, sight2, bslope2, bslope2 / 2, bslope2)
     for i in range(5):
         P[of[i], of[i]] += any_[i]
         for j in range(5):
@@ -231,7 +262,13 @@ def _unsure(x, P, level2, s, sight2):
         P[4 + i, 6 + i] = P[6 + i, 4 + i] = level2
         P[10 + 2 * i, 10 + 2 * i] = uneven2 / (s.uneven_mm * s.uneven_mm)
         P[13 + i, 13 + i] = sight2
-    P[8, 8], P[9, 9], P[11, 11] = s.drag_sd * s.drag_sd, s.gain_sd * s.gain_sd, P[10, 10] / 2
+        P[15 + 2 * i, 15 + 2 * i] = sight2 / (s.sight_len_mm * s.sight_len_mm)
+    P[8, 8], P[9, 9], P[11, 11], P[16, 16] = (
+        s.drag_sd * s.drag_sd,
+        s.gain_sd * s.gain_sd,
+        P[10, 10] / 2,
+        P[15, 15] / 2,
+    )
     x[10:] = 0.0
 
 

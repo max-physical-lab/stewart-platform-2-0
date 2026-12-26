@@ -25,7 +25,7 @@ def test_the_golden_inputs_are_the_filters_defaults():
 @pytest.mark.parametrize("dt", [1 / 800, 0.03])
 def test_the_slopes_are_those_of_the_step(dt):
     """By central differences. Two of them leave out what the memory of the pull's slope owes to the speed (_keeps): those are looked at at rest."""
-    m, speed_moves_the_slope = Mix(3), np.s_[[4, 5, 10, 11, 12, 13, 14], 2:4]
+    m, speed_moves_the_slope = Mix(3), np.s_[[4, 5, 10, 11, 12, 13, 14, 15, 16, 17], 2:4]
     for n in range(200):
         x, _ = kf_state(m)
         if n % 4 == 0:
