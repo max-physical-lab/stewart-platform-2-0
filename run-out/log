@@ -1,0 +1,110 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected rha04 control/kfkernel.py 1
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..............F.......F.......................................F......... [ 34%]
+........................................................................ [ 68%]
+..................................................................       [100%]
+=================================== FAILURES ===================================
+_________________ test_the_frames_are_pinned_on_every_platform _________________
+
+golden = <function golden.<locals>.check at 0x7f3eab866a20>
+
+    def test_the_frames_are_pinned_on_every_platform(golden):
+        got = kf_frames()
+        assert 0.2 < got["lay"] / (got["n"] * 200) < 0.8  # (both kinds of ball are in the record)
+>       golden("kf_frames", got, shared=True)
+
+tests/test_kfkernel.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'kf_frames'
+got = {'digests': ['bce38766c0b3425f2ed5fadff2e714c63626b3f8d08d082d7be9cf45ebd407da', '693c8327996ad77483142f7acd064632cbc6...2c2e43c7151d43b6ae415dd096', '63da456e834016ebec8c1260025c6d22c408c2153e60f1e551dedf34af3613db'], 'n': 40, 'lay': 4728}
+shared = True
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the shared golden test_kfkernel.kf_frames.json
+E       assert {'digests': [..., 'lay': 4728} == {'digests': [...4728, 'n': 40}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Differing items:
+E         {'digests': ['bce38766c0b3425f2ed5fadff2e714c63626b3f8d08d082d7be9cf45ebd407da', '693c8327996ad77483142f7acd064632cbc6...2bc1b4503f353da1991f822c2e43c7151d43b6ae415dd096', '63da456e834016ebec8c1260025c6d22c408c2153e60f1e551dedf34af3613db']} != {'digests': ['f0bb2047862f387b37ead9f29308df7f81cad21222e828ac4449a718756f9169', 'bc7d3f0a94c5e156a319fadb68a4485efc82...a21d627aaf4cdb9af4a92aac3de420ea2ef48514a9bdc91d', '020282674a71590cfccb98e647eac2bb6116b46ccbc9bd519878f2dfd62a0e25']}
+E         Use -v to get more diff
+
+tests/goldens.py:80: AssertionError
+________ test_a_side_survives_rest_but_not_a_jump_a_gap_or_another_ball ________
+
+    def test_a_side_survives_rest_but_not_a_jump_a_gap_or_another_ball():
+        for event in ("jump", "gap", "swap"):
+            b = Ball(v=(60.0, 0.0), drag=DRAG, hold=400.0, heavy=(0.0, 0.0, 50.0), noise=0.0)
+            b.run(1.2)
+            side = b.kf.state()["heavy"]
+            assert b.kf.lies and np.linalg.norm(side) > 0
+            b.run(0.2)
+            assert np.array_equal(b.kf.state()["heavy"], side)
+            if event == "jump":
+                b.p[0] += 10.0
+                b.run(3 * FRAME * DT)
+            elif event == "gap":
+                b.run(0.1, blind=True)
+                b.seen()
+            else:
+                b.kf.correct(b.t, b.p, radius_mm=33.5)
+            assert not b.kf.state()["heavy"].any(), event
+            prior = np.eye(3) * b.kf.spec.heavy(b.kf.k, b.kf.state()["radius"]) ** 2
+            assert np.allclose(b.kf.P[13:, 13:], prior)
+>           assert np.allclose(b.kf.P[4:6, 13:], prior[:2])
+E           assert False
+E            +  where False = <function allclose at 0x7f3ec3f6d2f0>(array([[0., 0., 0.],\n       [0., 0., 0.]]), array([[4283.17925492,    0.        ,    0.        ],\n       [   0.        , 4283.17925492,    0.        ]]))
+E            +    where <function allclose at 0x7f3ec3f6d2f0> = np.allclose
+
+tests/test_ballfilter.py:186: AssertionError
+___________________ test_the_drag_is_open_again_after_a_hand ___________________
+
+    def test_the_drag_is_open_again_after_a_hand():
+        """#2086: when a hand shows itself the drag's certainty is opened again (P[8, 8] to drag_sd²): the ball taken up under a hard tilt
+        and put down with a drag of 250 is told by the way it slows after the hand, where a certainty kept from before it would leave the
+        drag where the first ball taught it."""
+        b = Ball(v=(100.0, 0.0), drag=DRAG, seed=2)
+        b.run(2.0)
+        learned = b.kf.state()["drag"]
+        b.hold = 1e9
+        for i in range(4):
+            b.p = b.p + np.array([2.0 if i % 2 else -2.0, 0.0])
+            b.run(0.5, lambda t: np.array([-1500.0, 0.0]))
+        b.hold, b.drag = 0.0, 250.0
+        for _ in range(3):
+            b.v = np.array([100.0, 0.0])
+            b.run(1.5)
+>       assert b.kf.state()["drag"] > learned + 5.0, (learned, b.kf.state())
+E       AssertionError: (140.7568476736455, {'ok': True, 'pos': array([1.03990951e+02, 1.78063441e-02]), 'vel': array([0., 0.]), 'lies': True, ...})
+E       assert 145.64775685196312 > (140.7568476736455 + 5.0)
+
+tests/test_ballfilter.py:387: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+FAILED tests/test_ballfilter.py::test_a_side_survives_rest_but_not_a_jump_a_gap_or_another_ball
+FAILED tests/test_ballfilter.py::test_the_drag_is_open_again_after_a_hand - A...
+3 failed, 207 passed in 107.01s (0:01:47)
