@@ -1,0 +1,45 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:00:29.081+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+RATE ('hold', 'loop', 5) 2.003 3.36 {'tape': 133441, 'imu': 22771, 'telem': 23293, 'motor_supply': 389, 'health': 6333, 'reply': 237} (17.367532217553144, 'on', 'Hold', False, None) on
+WAKE ('hold', 'loop', 5) 5.0 3.835 None 63 0.021 None
+the event loop was held 4985 ms (no request answered meanwhile)
+RESULT ('hold', 'loop', 5) fatal False failed None ipc True None last (22.454538924999877, 'on', 'Hold', False, None) mode Hold auxlost 0 lease 2 drops {} expiry []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+BOARD ('hold', 'loop', 5) [(0.001, ('on', ['on']))] through 3.835 quiet [(0, 0)] aux 767
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:00:56.741+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+RATE ('hold', 'loop', 10) 2.014 3.226 {'tape': 134184, 'imu': 22748, 'telem': 23411, 'reply': 235, 'motor_supply': 387, 'health': 6306} (14.279879258721481, 'on', 'Hold', False, None) on
+WAKE ('hold', 'loop', 10) 10.0 8.189 None 63 0.018 None
+the event loop was held 9963 ms (no request answered meanwhile)
+RESULT ('hold', 'loop', 10) fatal False failed None ipc True None last (24.053626969999623, 'on', 'Hold', False, None) mode Hold auxlost 0 lease 2 drops {} expiry []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+BOARD ('hold', 'loop', 10) [(0.0, ('on', ['on']))] through 8.188 quiet [(0, 0)] aux 1638
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:01:30.191+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+RATE ('hold', 'loop', 20) 2.003 3.175 {'tape': 135197, 'motor_supply': 409, 'health': 6652, 'imu': 22750, 'telem': 23535, 'reply': 237} (13.29687512494015, 'on', 'Hold', False, None) on
+WAKE ('hold', 'loop', 20) 20.0 18.682 None 63 0.021 None
+the event loop was held 19941 ms (no request answered meanwhile)
+RESULT ('hold', 'loop', 20) fatal False failed None ipc True None last (33.57295567999985, 'on', 'Hold', False, None) mode Hold auxlost 0 lease 2 drops {} expiry []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+BOARD ('hold', 'loop', 20) [(0.001, ('on', ['on']))] through 18.681 quiet [(0, 0)] aux 3737
