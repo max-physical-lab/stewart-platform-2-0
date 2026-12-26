@@ -1,0 +1,759 @@
+{
+ "base": "0bb98473c1160d512878c1944b2ae275e930f19c",
+ "by": "vm-f65180",
+ "commit": "bc3df12e50ffe5b9d96d47f9f86e92f33b70b44e",
+ "ended": 1798306359,
+ "parts": [
+  {
+   "all": "4e4c1bab7cb4ab70",
+   "file": "tests/test_realpowerup.py",
+   "peak": 343,
+   "rc": 0,
+   "red": [],
+   "s": 7.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realpowerup.py::test_a_leg_that_still_reads_nothing_after_its_reboot_keeps_waiting_and_says_which": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_look_at_a_g474_that_reports_the_returns_says_so_and_the_powerup_looks_often": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_look_at_drives_that_still_give_no_read_keeps_the_session_waiting": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_power_step_with_the_machine_on_every_leg_reading_and_the_turn_unconfirmed_stays_waiting_and_sends_nothing": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_reboot_of_a_leg_whose_drive_answers_is_let_through_while_waiting": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_reboot_that_is_answered_clears_the_count": [
+     0.73
+    ],
+    "tests/test_realpowerup.py::test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_enable_is": [
+     3.04
+    ],
+    "tests/test_realpowerup.py::test_a_release_during_the_wait_reaches_the_machine_and_the_wait_stays": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_release_in_the_dark_sends_nothing_and_one_with_a_tripped_drive_is_sent[False]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_release_in_the_dark_sends_nothing_and_one_with_a_tripped_drive_is_sent[True]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_release_is_let_through_while_waiting_and_enable_and_driving_are_not": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_release_with_the_link_down_is_answered_by_the_machine_not_by_the_last_switch_or_the_wait": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_a_session_that_is_not_waiting_is_ready_and_nothing_is_done": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_the_fault_the_silent_legs_left_is_settled_by_a_stop_and_another_fault_state_is_not_touched": [
+     0.01
+    ],
+    "tests/test_realpowerup.py::test_the_look_that_finds_every_leg_reading_finishes_the_open": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_the_powerup_looks_at_the_session_the_hub_has_now_and_says_a_failed_look_once": [
+     0.15
+    ],
+    "tests/test_realpowerup.py::test_the_powerup_thread_looks_each_period_and_ends_when_stopped": [
+     0.04
+    ],
+    "tests/test_realpowerup.py::test_the_wait_look_with_every_leg_reading_releases_and_reboots_nothing[fault]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_the_wait_look_with_every_leg_reading_releases_and_reboots_nothing[off]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_the_drives_give_no_read_only_stop_and_release_are_let_through": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_on_a_turn_the_camera_disagrees_with_and_every_leg_reading_enable_goes_and_a_move_is_refused": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_on_an_unconfirmed_turn_with_every_leg_reading_enable_goes_and_a_move_is_refused": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_with_a_silent_leg_enable_is_still_refused[unread0]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_with_a_silent_leg_enable_is_still_refused[unread1]": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_while_waiting_with_no_status_enable_is_refused_and_never_reaches_the_machine": [
+     0.0
+    ],
+    "tests/test_realpowerup.py::test_with_the_supply_switched_off_a_release_is_done_and_the_other_verbs_name_the_switch": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "9e803605acff40e4",
+   "file": "tests/test_rtclient_cone.py",
+   "peak": 319,
+   "rc": 0,
+   "red": [],
+   "s": 3.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtclient_cone.py::test_the_cone_is_told_as_it_is_certified": [
+     0.01
+    ],
+    "tests/test_rtclient_cone.py::test_the_daemon_takes_a_new_motion_s_cone_and_refuses_what_is_none": [
+     0.51
+    ]
+   }
+  },
+  {
+   "all": "0c85eab4169f4f49",
+   "file": "tests/test_camera_lost.py",
+   "peak": 335,
+   "rc": 0,
+   "red": [],
+   "s": 9.6,
+   "shared": {
+    "rig_json": 0.22
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_camera_lost.py::test_a_ball_taken_off_and_put_back_is_balanced_again": [
+     1.62,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_a_blind_balance_follows_the_estimate_to_lost[xy0-v0-5000.0]": [
+     0.17,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_a_blind_balance_follows_the_estimate_to_lost[xy1-v1-5000.0]": [
+     0.16,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_a_blind_balance_follows_the_estimate_to_lost[xy2-v2-0.0]": [
+     0.19,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_a_blind_balance_rests_at_the_tilt_that_held_the_ball": [
+     0.41,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_a_blind_balance_rests_level_against_the_true_vertical": [
+     0.18,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_a_broken_subscription_leaves_the_next_one_no_frame_and_no_spot": [
+     0.04
+    ],
+    "tests/test_camera_lost.py::test_a_camd_that_goes_before_a_frame_time_after_time_is_in_the_log_once_and_each_asker_is_told": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_camd_timeout_tolerates_one_missed_heartbeat_and_reports_a_dead_link_promptly": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_breaks_before_its_first_frame_says_why_at_once[False]": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_breaks_before_its_first_frame_says_why_at_once[True]": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_is_gone_says_why_at_each_try[False]": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_is_gone_says_why_at_each_try[True]": [
+     0.03
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[False]": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[True]": [
+     0.03
+    ],
+    "tests/test_camera_lost.py::test_a_guard_trip_is_the_reason_of_a_trial_that_lost_its_camera_in_the_same_pass": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_a_held_camera_that_breaks_during_the_ticks_read_is_whole_for_the_next_run": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_a_kept_look_lets_go_of_a_camera_that_broke_under_a_run": [
+     0.03
+    ],
+    "tests/test_camera_lost.py::test_a_pose_lost_with_the_ball_unseen_is_named_with_both": [
+     0.03,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one": [
+     0.27
+    ],
+    "tests/test_camera_lost.py::test_a_second_level_off_does_not_change_the_reason": [
+     0.03,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[False]": [
+     0.05
+    ],
+    "tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[True]": [
+     0.06
+    ],
+    "tests/test_camera_lost.py::test_only_a_balance_ends_for_a_lost_camera[mode0-gone-True]": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_only_a_balance_ends_for_a_lost_camera[mode1-gone-False]": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_only_a_balance_ends_for_a_lost_camera[mode2-None-False]": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_only_a_balance_ends_for_a_lost_camera[mode3--False]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_the_loss_stops_the_mode_with_a_second_run_waiting_for_the_camera": [
+     0.05
+    ],
+    "tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[late wake-beats3]": [
+     0.01,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[overload-beats2]": [
+     0.01,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[paused-beats4]": [
+     0.01,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[restart-beats6]": [
+     0.01,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[slow pose-beats1]": [
+     0.01,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[speed up-beats5]": [
+     0.01,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[uneven-beats0]": [
+     0.21,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[back]": [
+     0.8,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[back_late]": [
+     0.32,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[broken]": [
+     0.31,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[lease]": [
+     0.28,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[silent]": [
+     0.17,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[stop]": [
+     0.17,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[stop_late]": [
+     0.18,
+     "rig_json"
+    ],
+    "tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped0-dropped]": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped1-the camera stopped: gone]": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "dafadafd1b593a50",
+   "file": "tests/test_recovery_held_emu.py",
+   "peak": 318,
+   "rc": 0,
+   "red": [],
+   "s": 4.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recovery_held_emu.py::test_a_recovery_the_host_holds_stops_the_board_under_a_cause_of_its_own": [
+     0.54
+    ]
+   }
+  },
+  {
+   "all": "dab14d6fdb000123",
+   "file": "tests/test_emufix.py",
+   "peak": 307,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emufix.py::test_a_tick_before_the_board_is_on_is_not_kept_as_an_on_tick_when_the_newest_status_is_ahead_of_it": [
+     0.06
+    ]
+   }
+  },
+  {
+   "all": "983520868a5c25ae",
+   "file": "tests/test_emu_child_imports.py",
+   "peak": 387,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.46
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_child_imports.py::test_the_emulator_child_loads_no_space_module": [
+     0.95,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "eef2200d5e53212a",
+   "file": "tests/test_session_freed_emu.py",
+   "peak": 838,
+   "rc": 0,
+   "red": [],
+   "s": 31.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_freed_emu.py::test_a_closed_session_leaves_nothing_alive": [
+     4.01
+    ],
+    "tests/test_session_freed_emu.py::test_failed_opens_leave_nothing_alive": [
+     10.73
+    ],
+    "tests/test_session_freed_emu.py::test_failed_opens_on_the_hubs_twin_build_it_once_and_leave_nothing_else_alive": [
+     12.81
+    ]
+   }
+  },
+  {
+   "all": "3c5737336b1670a5",
+   "file": "tests/control_power.test.mjs",
+   "peak": 128,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_power.test.mjs::1 what may run is the host's: a code disables its button and titles it with the host's words": [
+     0.02
+    ],
+    "tests/control_power.test.mjs::10 silent-dead socket: a Stop on the script card is said after the ask wait (no busy label)": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::11 E-stop: a stopped frame cannot confirm it; its own board reply confirms it": [
+     0.02
+    ],
+    "tests/control_power.test.mjs::12 E-stop: the timeout cue stays through a stopped frame until its matching reply": [
+     0.03
+    ],
+    "tests/control_power.test.mjs::13 E-stop: a frame received before the press confirms nothing (its stamp is not after the press); the dead socket still shows the cue": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::14 Stop on the script card: a frame showing nothing running and nothing certifying confirms it (no cue); a dead socket is said in its own assertive node": [
+     0
+    ],
+    "tests/control_power.test.mjs::15 Stop during planning: a frame still showing the cancelled certification keeps the Stop waiting (no cue at the ask wait); the frame with the certification gone confirms it": [
+     0
+    ],
+    "tests/control_power.test.mjs::16 Stop during planning that never clears: the cue shows at the planning wait, not at the ask wait": [
+     0
+    ],
+    "tests/control_power.test.mjs::17 Calibrate is locked by the gate while another page has control, and sends nothing; the machine being on does not lock it (it recovers from any pose)": [
+     0
+    ],
+    "tests/control_power.test.mjs::18 Stop on the script card: the dead-socket cue clears when a frame shows the script gone after the lapse (a late confirmation)": [
+     0
+    ],
+    "tests/control_power.test.mjs::19 reconnect during an unanswered E-stop keeps the cue through a stopped frame": [
+     0.02
+    ],
+    "tests/control_power.test.mjs::2 Release: the first press arms, a second within ARM_MS sends once; a late second arms again": [
+     0.02
+    ],
+    "tests/control_power.test.mjs::20 E-stop: timeout then re-press keeps the cue until that press receives its board reply": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::21 B1 script card: a Stop unanswered past its wait, then a re-press: the cue stays; a shown Stop clears it": [
+     0
+    ],
+    "tests/control_power.test.mjs::22 stop cues: one store keyed by stop kind; a Script-mode Stop cue survives a mode switch and a confirmed answer clears it": [
+     0.02
+    ],
+    "tests/control_power.test.mjs::3 Release stays locked through the instants a routine rests as it turns round, and opens once the cranks have rested": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::4 no Force\u2026 on the card: a release has no pose guard to force": [
+     0
+    ],
+    "tests/control_power.test.mjs::5 E-stop with the link down: pressable, the refusal is shown where it is pressed, nothing is queued (DV8)": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::6 E-stop is never disabled: no frame, any state, any code, any gate": [
+     0.01
+    ],
+    "tests/control_power.test.mjs::7 the page's power, lease and script messages are the ones tests/test_playground_emu.py sends the emulated hub": [
+     0.03
+    ],
+    "tests/control_power.test.mjs::8 a lock is never an empty reason: a host word that is empty gives the fixed one (Enable, Release)": [
+     0.02
+    ],
+    "tests/control_power.test.mjs::9 silent-dead socket: the E-stop is sent (the send says true), nothing answers: the cue shows after the ask wait; a re-press after 250 ms is sent again": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "3c5aed830ab79d66",
+   "file": "tests/control_card_skeleton.test.mjs",
+   "peak": 119,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_card_skeleton.test.mjs::1 the two cards: the desk.add fields and the DOM after a fixed sequence match the record": [
+     0.04
+    ],
+    "tests/control_card_skeleton.test.mjs::2 a refused preview clears the arc (onPreview(null)); a refused command does not": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "afb5ede5c44a1cb8",
+   "file": "tests/control_every_periodic.test.mjs",
+   "peak": 101,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_every_periodic.test.mjs::1 policy.every repeats at its period and policy.clear stops it (the real every, under the fake clock)": [
+     0
+    ],
+    "tests/control_every_periodic.test.mjs::2 policy.after runs once (a one-shot wait is not a period)": [
+     0
+    ],
+    "tests/control_every_periodic.test.mjs::3 the hub poll: one poll at once, then one per policy.hub.poll (3000 ms)": [
+     0
+    ],
+    "tests/control_every_periodic.test.mjs::4 the loader redraw: one per policy.loader.poll (500 ms), started when the module loads": [
+     0.01
+    ],
+    "tests/control_every_periodic.test.mjs::5 the lease renewal tick: one per quarter of the renewal interval (2 s / 4 = 500 ms)": [
+     0
+    ],
+    "tests/control_every_periodic.test.mjs::6 the gesture beat: while a drag streams, one repeat per policy.gesture.beat (200 ms)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "5c3a3ed3f913fb1a",
+   "file": "tests/disturb_gesture_flow.test.mjs",
+   "peak": 101,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture_flow.test.mjs::1 a hit (no drag): one impulse, down onto the plate, its size the charge\u2019s impulse at the release; nothing streams": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::2 a hit on the ball: the impulse along the way the picker says (away from the hand), no plate point": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::3 a hit sent where the cap is 0 % sends nothing": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::4 a drag past the threshold: the stream starts at the press point, streams its level, its end is sent on release": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::5 a drag on the ball starts a ball stream with no point": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::6 a rotate: the stream starts with no point, its level is the torque about +z of the sweep, its end on release": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::7 a drag held still repeats its level on a beat; the release sends the end and the beat stops": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::8 a cancel in the middle of a drag ends the stream (its end is sent) and sends nothing else": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "fb410477af065f11",
+   "file": "tests/test_envelope_contract.py",
+   "peak": 1302,
+   "rc": 0,
+   "red": [],
+   "s": 33.4,
+   "shared": {
+    "hub": 13.59
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_envelope_contract.py::test_every_verb_is_accepted_in_its_envelope[cli]": [
+     6.28,
+     "hub"
+    ],
+    "tests/test_envelope_contract.py::test_every_verb_is_accepted_in_its_envelope[page]": [
+     9.92,
+     "hub"
+    ]
+   }
+  },
+  {
+   "all": "b048ca4e6facd602",
+   "file": "tests/control_inflight.test.mjs",
+   "peak": 93,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_inflight.test.mjs::1 every command the confirm table names has a case here, and the table names only real outcomes": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::10 the waits, pinned: 2 s for a command a frame shows (as the page always lapsed it); 120 s for a Go or a Run, which plan 5\u201327 s first": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::11 a burst of Stop presses (50 within 100 ms) sends once; a press at stopRepeat is sent again": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::12 stopRepeat is 250 ms: a Stop 300 ms after the sent one is sent; a Stop answered before the next press is sent at once": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::13 Stop and E-stop are independent: each repeat window is its own": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::14 a Stop is never blocked by another command asking (a Run, a move, a mode change)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::15 a refusal ends a Stop wait, so the next press sends at once (no collapse by a refused one)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::16 calrun.job.stop has a page sender (the Machine window's Stop) and its confirm entry: a Stop, shown by a frame whose job is no longer running": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::17 reconnect (clear) during an unanswered Stop keeps it as a timeout (its cue persists); another ask is dropped": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::18 a stopped or off frame cannot answer this E-stop, even after a timeout or reconnect": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::19 a Script Stop can still be shown by a late frame": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::2 asking \u2192 shown by the frame that shows it (frame) or by the host reply (reply); a frame that does not show it leaves it asking": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::20 a Stop whose certification the frame shows winding down waits up to the planning wait from its press, not the ask wait": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::21 E-stop matches only its own board reply and ignores older success and refusal": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::22 a delayed board refusal is reported after the wait, and does not become a success on an off frame": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::23 a late refusal for the previous Stop cannot replace the new Stop timeout": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::24 a success cannot overwrite the same Stop already refused": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::25 duplicate replies cannot change an already confirmed Stop": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::26 the stopped states are the host's enable guard, all firmware states": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::27 power.stop timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::28 power.stop refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::29 power.stop dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::3 a command with no observable confirmation is not confirmed by any frame or reply: it ends by a refusal or the lapse": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::30 stopScript timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::31 stopScript refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::32 stopScript dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::33 a refusal never clears a cue that already stands: a re-press refused after a lapse replaces the words, the cue stays": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::34 a Stop refused with no reason still says it is refused (no empty words)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::35 a stopScript frame without host says nothing about the script: the ask stays, no cue is cleared": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::36 endWord ignores a dropped Stop: nothing to say for it (the next outcome of the same control is the one said)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::37 link down: a non-Stop ask ends now as dropped with the reason (its busy control says \"not sent: link down\", no wait for the lapse)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::38 link down: a Stop asking ends as a timeout and its cue is not cleared by a stopped frame": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::4 asking \u2192 refused when the host refuses the command (refuse(type, action))": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::5 asking \u2192 timeout on the policy wait of its command (fake clock): the shown value reverts at the lapse": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::6 a re-press of a command still asking is a no-op (begin \u2192 false), unless the command declares rearm": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::7 subscribers hear each change of a command (begin, shown, refused, timeout, drop)": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::8 cmd.run: one press sends once; a second press while it asks is not sent; a send that throws leaves nothing asking": [
+     0
+    ],
+    "tests/control_inflight.test.mjs::9 the host's refusal ends the wait where its words are shown (refusals.js \u2192 inflight.refuse)": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "880593bc4d27cb8f",
+   "file": "tests/fetch_json.test.mjs",
+   "peak": 107,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/fetch_json.test.mjs::1 an ok answer is the parsed body": [
+     0
+    ],
+    "tests/fetch_json.test.mjs::2 a refusal throws the host words, {error} or {message} alike": [
+     0
+    ],
+    "tests/fetch_json.test.mjs::3 when both are sent, the sentence wins over the machine code (playframe sends both)": [
+     0
+    ],
+    "tests/fetch_json.test.mjs::4 a refusal with no words (or no JSON body) throws HTTP <status>, plus the hint when given": [
+     0
+    ],
+    "tests/fetch_json.test.mjs::5 an ok answer that is not JSON is an error, never a silent null": [
+     0
+    ],
+    "tests/fetch_json.test.mjs::6 an ok JSON null is the value null, not \"not JSON\"": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "71a907925ce91ab6",
+   "file": "tests/disturb_card_refusal.test.mjs",
+   "peak": 91,
+   "rc": 0,
+   "red": [],
+   "s": 4.4,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_card_refusal.test.mjs::1 a hand's message that its row refuses goes to refused, and nothing is sent (the handler does not throw)": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::2 sendBuilt: a refusal is handed on and the message is not sent; a built message is sent once; a link that answers false is a refusal": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::3 a refused hand counts the failure and reports it to the card without sending": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::4 no disturb module sends a built message bare: a builder is always the argument of sendBuilt, and its refusal channel is wired": [
+     0
+    ],
+    "tests/disturb_card_refusal.test.mjs::5 a refusal says itself on the card status; a new hello clears it, so a restarted host shows no old error (#241)": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "d27959f21913f718",
+   "file": "tests/test_real_safety.py",
+   "peak": 1102,
+   "rc": 0,
+   "red": [],
+   "s": 110.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_safety.py::test_a_burst_of_stops_is_one_thread_and_two_sends_at_most": [
+     8.98
+    ],
+    "tests/test_real_safety.py::test_a_command_that_blows_up_is_refused_and_stop_and_the_hold_still_work": [
+     10.13
+    ],
+    "tests/test_real_safety.py::test_a_frame_made_past_its_slot_is_counted_and_told_not_made_up": [
+     7.75
+    ],
+    "tests/test_real_safety.py::test_a_queued_command_is_checked_against_the_lease_when_it_runs": [
+     9.15
+    ],
+    "tests/test_real_safety.py::test_a_stop_is_not_overtaken_by_an_enable_taken_off_the_queue_before_it": [
+     12.47
+    ],
+    "tests/test_real_safety.py::test_a_stop_that_waits_for_the_one_in_flight_still_gets_its_answer": [
+     8.41
+    ],
+    "tests/test_real_safety.py::test_a_stop_with_the_drives_off_still_leaves_the_host_holding": [
+     10.95
+    ],
+    "tests/test_real_safety.py::test_a_thread_that_dies_ends_the_session_at_once_with_the_drives_told_stop": [
+     8.85
+    ],
+    "tests/test_real_safety.py::test_frames_that_keep_failing_end_the_session_at_once": [
+     9.8
+    ],
+    "tests/test_real_safety.py::test_stop_does_not_wait_behind_an_enable_that_waits_for_its_reply": [
+     18.69
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
