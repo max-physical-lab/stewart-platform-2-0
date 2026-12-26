@@ -1,0 +1,37 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T06:22:47.686+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+{"ts": "2026-12-26T06:22:47.694+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+the lamp read 0 with 1 asked last: sent again
+the lamp read 0 with 1 asked last: sent again
+F3-pingpong-7-move a 47.56 [False, False, 69.0, 66.86, 0.9249] [None, None, False, 0.00244]
+F3-pingpong-17-move a 52.05 [False, False, 73.0, 62.69, None] [None, None, False, 0.00229]
+F3-pingpong-7-move b 76.71 [False, False, 64.5, 67.61, 0.8167] [None, None, True, 0.00163]
+F3-pingpong-17-move b 79.84 [False, False, 67.0, 61.93, 1.0167] [None, None, True, 0.00103]
+F3-pingpong-7-move l0 108.31 [False, False, 71.9, 65.36, 1.2165] [0.0317, 0.4717, True, 0.00163]
+F3-pingpong-17-move l0 111.24 [False, False, 69.1, 60.57, None] [0.032, 0.5358, True, 0.00102]
+F3-pingpong-7-move s14 140.77 [False, False, 73.0, 66.12, 0.9833] [0.4817, 0.7503, True, 0.00268]
+F3-pingpong-17-move s14 146.63 [False, False, 67.3, 61.34, 1.4335] [0.4774, 0.7824, True, 0.00167]
+F3-pingpong-7-move r.05 174.23 [False, False, 71.2, 66.71, None] [None, None, False, 0.0025]
+F3-pingpong-17-move r.05 181.28 [False, False, 64.3, 62.91, None] [None, None, False, 0.00166]
+F3-pingpong-7-move r.2 205.35 [False, False, 72.7, 66.27, None] [None, None, False, 0.00082]
+F3-pingpong-17-move r.2 209.27 [False, False, 68.7, 60.61, None] [None, None, False, 0.00166]
+F3-pingpong-7-move r.4 234.34 [False, False, 72.4, 66.52, None] [None, None, False, 0.00041]
+short batch
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F3-pingpong-17-move r.4 235.65 [False, False, 65.8, 62.01, None] [None, None, False, 0.00041]
+short batch
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
