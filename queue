@@ -674,3 +674,5 @@ hv3ghv4 cmd heavy-side hv3ghv4 uv run python -m evals.balltests F2 F4 --seeds 0-
 hv3ghv5 cmd heavy-side hv3ghv5 uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
 hv3ghv6 cmd heavy-side hv3ghv6 uv run python -m evals.balltests F5 F6 --seeds 0-4 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
 hv3ghv7 cmd heavy-side hv3ghv7 uv run python -m evals.balltests F5 F6 --seeds 5-9 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
+fsxlint2 cmd fine-sway fsxlint2 npm run lint -- --all
+fsxlint3 cmd fine-sway fsxlint3 BASE=8e592d7fd npm run lint
