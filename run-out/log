@@ -1,0 +1,81 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rvb7202 injected host/rtclient/machine.py 'self.rx = self.host_time(snap.link_s)' -> 'self.rx = now'
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....F................................................................    [100%]
+=================================== FAILURES ===================================
+_ test_a_daemon_that_says_nothing_is_a_lost_link_and_a_host_that_has_yet_to_read_it_is_not _
+
+    def test_a_daemon_that_says_nothing_is_a_lost_link_and_a_host_that_has_yet_to_read_it_is_not() -> None:
+        """Unread frames distinguish a stalled reader from a silent daemon. Only a current frame can restore the reads."""
+    
+        def pose(_t: float) -> list[float]:
+            return [0.0] * 6
+    
+        frame = proto.pack_frame(proto.KIND_BIN_TELEMETRY, bytes.fromhex(GOLDEN["hex"]))
+        with tempfile.TemporaryDirectory(prefix="sp2-", dir="/tmp") as d, socket.socket(socket.AF_UNIX) as listener:
+            listener.bind(f"{d}/s")
+            listener.listen(1)
+            m = _Connected(Path(d) / "s")
+            runner = RtRunner(host_stub(mode=Follow(pose)), m, m.clock)
+            m.telemetry_cb = runner.on_telemetry
+            assert m.client is not None
+            daemon, _ = listener.accept()
+            with daemon:
+                m.handle_event({"event": "link_state", "up": True, "reason": ""})
+                daemon.sendall(frame)
+                wait_until(lambda: m.frames == 1, what="the first frame")
+                quiet = silence_s(800.0)
+                m.clock.sleep(quiet)
+                said = m.status()
+                assert m.lost is None and said.state != "fault"
+                m.clock.sleep(0.001)
+                assert m.lost == "sp2-daemon has said nothing for over 0.27 s" and m.qok == 0
+                assert m.status().state == "fault"
+                assert m.status().fault == f"link lost: {m.lost} (the G474 last said {said.state})"
+                m.gate.clear()
+                daemon.sendall(frame + frame)
+                wait_until(m.client.unread, what="a frame the reader has not come to")
+                try:
+                    m.clock.sleep(5)
+                    assert m.silent is None and m.qok == 0 and m.status().state == "fault"
+                    runner.mirror_host()
+                    assert runner.host.power == "fault"
+                finally:
+                    m.gate.set()
+                wait_until(lambda: m.frames == 3, what="the frames that lay there")
+                assert not m.client.unread() and m.silent is None
+>               assert m.rx == 0 and m.qok == 0 and m.status().state == "fault"
+E               assert (5.271 == 0)
+E                +  where 5.271 = <test_rtclient_conn._Connected object at 0x7f4c61343a10>.rx
+
+tests/test_rtclient_conn.py:184: AssertionError
+=============================== warnings summary ===============================
+tests/test_rtclient_health.py::test_a_frame_of_the_last_versions_size_ahead_of_the_pong_refuses_the_daemon_and_is_never_read[130-5248]
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-1 (old_daemon)
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_rtclient_health.py", line 541, in old_daemon
+      read_frame(sock)  # until the host closes
+      ~~~~~~~~~~^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/protocol.py", line 304, in read_frame
+      if (hdr := recv_exact(sock, 4)) is None:
+                 ~~~~~~~~~~^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/protocol.py", line 295, in recv_exact
+      if (chunk := sock.recv_into(view[got:])) == 0:
+                   ~~~~~~~~~~~~~~^^^^^^^^^^^^
+  ConnectionResetError: [Errno 104] Connection reset by peer
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_conn.py::test_a_daemon_that_says_nothing_is_a_lost_link_and_a_host_that_has_yet_to_read_it_is_not
+1 failed, 68 passed, 1 warning in 1.27s
