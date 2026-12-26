@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.................................F...                                    [100%]
+=================================== FAILURES ===================================
+_ test_a_guard_trip_is_the_reason_of_a_trial_that_lost_its_camera_in_the_same_pass _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fce50354830>
+
+    def test_a_guard_trip_is_the_reason_of_a_trial_that_lost_its_camera_in_the_same_pass(monkeypatch):
+        live, ends = _lost(monkeypatch)
+        runner = live.session.runner
+        runner.trips, runner.tripped = runner.trips + 1, "leg 3 too fast"
+        realhold.watch(live)
+>       assert holds_within(lambda: bool(ends)) and ends == ["guard trip: leg 3 too fast"]
+E       AssertionError: assert (True and ['the camera stopped: gone'] == ['guard trip: leg 3 too fast']
+E        +  where True = holds_within(<function test_a_guard_trip_is_the_reason_of_a_trial_that_lost_its_camera_in_the_same_pass.<locals>.<lambda> at 0x7fce503af920>)
+E         
+E         At index 0 diff: 'the camera stopped: gone' != 'guard trip: leg 3 too fast'
+E         Use -v to get more diff)
+
+tests/test_camera_lost.py:585: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_a_guard_trip_is_the_reason_of_a_trial_that_lost_its_camera_in_the_same_pass
+1 failed, 36 passed in 2.34s
+RC:1
