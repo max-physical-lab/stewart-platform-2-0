@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_hold_hub.py 48.6 s 1301 MB
+ok  tests/test_fault_matrix_supply_emu.py 64.8 s 1083 MB
+ok  tests/test_balance_score_emu.py 65.2 s 1327 MB
+ok  tests/test_park_hub.py 67.9 s 1079 MB
+ok  tests/test_config_ref_reboot_emu.py 42.4 s 866 MB
+ok  tests/test_realdiag_emu.py 27.4 s 1164 MB
+ok  tests/test_ballthrow.py 40.1 s 818 MB
+ok  tests/test_balance_evals.py 17.0 s 823 MB
+ok  tests/test_balance_sensing.py 23.9 s 582 MB
+ok  tests/test_fan.py 10.3 s 591 MB
+ok  tests/test_real_stream.py 5.3 s 345 MB
+ok  tests/test_platform_stop_lock.py 5.1 s 307 MB
+ok  tests/test_zerofix.py 5.3 s 491 MB
+ok  tests/test_power_verb.py 3.9 s 282 MB
+ok  tests/control_notice.test.mjs 0.8 s 101 MB
+ok  tests/test_turns_proven_gate.py 3.3 s 307 MB
+ok  tests/test_modegate.py 3.1 s 307 MB
+ok  tests/control_readiness_fresh.test.mjs 0.6 s 62 MB
+ok  tests/test_reboot_refused.py 3.1 s 282 MB
+ok  tests/test_silence_hold_watchdog.py 3.3 s 301 MB
+ok  tests/test_machsel_serial.py 1.4 s 161 MB
+ok  tests/control_band_slider.test.mjs 0.8 s 98 MB
+ok  tests/test_recovery_replan.py 3.1 s 253 MB
+ok  tests/test_imurest.py 1.4 s 260 MB
+ok  tests/control_move.test.mjs 0.8 s 99 MB
+ok  tests/control_drives_meter.test.mjs 0.8 s 112 MB
+ok  tests/eyecam.test.mjs 0.6 s 100 MB
+ok  tests/control_rig_rows.test.mjs 0.6 s 100 MB
+ok  tests/test_park_fault.py 66.1 s 1096 MB
+cloudgreen: the cores were 92 % busy, memory peaked at 2.5 GB
+parts 29 passed 239 skipped 0 red 0 red_once []
