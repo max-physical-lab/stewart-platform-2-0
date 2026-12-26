@@ -381,13 +381,16 @@ impl ControlEngine {
             }
         }
 
-        self.trim.update(
+        let zero_step = self.trim.update(
             t,
             is_on && was_on,
             self.lost_pose,
             &self.setpoint,
             self.lash.as_ref(),
         );
+        if zero_step.iter().any(|&s| s != 0.0) {
+            self.shift_frame(&zero_step);
+        }
 
         if let Some(st) = input.status {
             if self.fed_seq != Some(st.seq) {

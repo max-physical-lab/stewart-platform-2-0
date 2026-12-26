@@ -117,65 +117,87 @@ impl ControlEngine {
     /// the trim is frozen at the dropped value instead. A stream whose sent cranks have no pose
     /// freezes the same way.
     ///
-    /// An arm that folds also shifts `last_raw_q` by the dropped offset (`shift_raw_tracker`):
-    /// the tracker was updated this tick, before the drop, in the pre-drop crank space, so a
-    /// Hold re-entering the brake from it in the next intake would brake from cranks `|cur|`
-    /// away from what was sent, and one tick later the velocity it averages reads a spike of
-    /// `cur/dt`. The freeze arms keep the pre-drop space (the trim stays subtracted), so they
-    /// do not shift it.
+    /// An arm that folds moves every kept trimmed-frame angle by the dropped offset
+    /// (`shift_frame`): they were stored this tick, before the drop, in the pre-drop frame, so
+    /// a Hold re-entering the brake from the tracker in the next intake would brake from cranks
+    /// `|cur|` away from what was sent, and the encoder's next rate would read a spike of
+    /// `cur/dt`. The freeze arms keep the pre-drop frame (the trim stays subtracted), so they
+    /// do not shift.
     pub(super) fn reseat_after_trim_drop(&mut self, t: f64, sent: [f64; LEGS], cur: [f64; LEGS]) {
+        let step: [f64; LEGS] = core::array::from_fn(|i| -cur[i]);
         match self.mode {
             ControlMode::CrankHold { .. } => {
-                self.mode = ControlMode::CrankHold { q: sent };
+                self.shift_frame(&step);
                 // The held cranks changed; nothing has judged their pose yet, and
                 // `setpoint` still describes the pre-drop cranks. Read as held without
                 // a pose until the next tick's FK judges honestly, or a pose target
                 // drained in this window is seeded from the stale setpoint.
                 self.unreachable = true;
-                self.shift_raw_tracker(cur);
             }
-            ControlMode::CrankBrake { q0, v0, t0, dur } => {
-                let q0: [f64; LEGS] = core::array::from_fn(|i| q0[i] - cur[i]);
-                self.mode = ControlMode::CrankBrake { q0, v0, t0, dur };
-                self.shift_raw_tracker(cur);
+            ControlMode::CrankBrake { .. } => {
+                self.shift_frame(&step);
             }
             ControlMode::Trajectory { .. } => self.freeze_trim_at(cur, sent),
             ControlMode::PoseStream { .. } | ControlMode::PoseBrake => {
                 match self.solve_fk(t, &sent) {
                     Some(p) => {
+                        self.shift_frame(&step);
                         self.setpoint = p;
                         // Keep the filter's velocity: re-seating x alone keeps the sent
                         // command's velocity, and the verified plan was made for the old x.
                         self.pose_filter.x = self.tube.coords(&p);
                         self.pose_filter.plan_tgt = None;
                         self.tube.reset(&p);
-                        self.shift_raw_tracker(cur);
                     }
                     None => self.freeze_trim_at(cur, sent),
                 }
             }
             ControlMode::Hold { .. } => match self.solve_fk(t, &sent) {
                 Some(p) => {
+                    self.shift_frame(&step);
                     self.setpoint = p;
                     self.mode = ControlMode::Hold { pose: p };
-                    self.shift_raw_tracker(cur);
                 }
                 None => {
+                    self.shift_frame(&step);
                     self.mode = ControlMode::CrankHold { q: sent };
                     // FK of the sent cranks just failed above, and `setpoint` still
                     // describes the pre-drop cranks: held without a pose from here.
                     self.unreachable = true;
-                    self.shift_raw_tracker(cur);
                 }
             },
         }
     }
 
-    /// Shifts the raw-velocity tracker's last cranks by a dropped trim (`reseat_after_trim_drop`):
-    /// the tracker stays in the space the mode now commands, so its next average is the commanded
-    /// velocity, not a spike of `cur/dt`. Its velocity needs no shift (a constant offset).
-    fn shift_raw_tracker(&mut self, cur: [f64; LEGS]) {
-        self.last_raw_q = core::array::from_fn(|i| self.last_raw_q[i] - cur[i]);
+    /// Moves every kept angle that stands in the trimmed frame by `step`: the encoder's last
+    /// read, the raw-velocity tracker's last cranks, the held cranks and a live brake's or
+    /// crank hold's cranks. Called the moment the trim jumps — taken whole in `step`, dropped
+    /// in `reseat_after_trim_drop` — so no kept angle is left standing in the old frame and no
+    /// rate formed later reads the jump as motion (#2048). Rates and poses need no shift: a
+    /// constant offset does not change them, and `setpoint` is a pose.
+    pub(super) fn shift_frame(&mut self, step: &[f64; LEGS]) {
+        if self.enc.initialized {
+            for i in 0..LEGS {
+                self.enc.q[i] += step[i];
+            }
+        }
+        for i in 0..LEGS {
+            self.last_raw_q[i] += step[i];
+            self.q[i] += step[i];
+        }
+        match &mut self.mode {
+            ControlMode::CrankBrake { q0, .. } => {
+                for i in 0..LEGS {
+                    q0[i] += step[i];
+                }
+            }
+            ControlMode::CrankHold { q } => {
+                for i in 0..LEGS {
+                    q[i] += step[i];
+                }
+            }
+            _ => {}
+        }
     }
 
     /// Freezes a dropped trim at the value it had instead of at none: the sent command keeps
