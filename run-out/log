@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /home/user/stewart-platform-2-0/.venv/bin/python
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 15 items
+
+tests/test_balance_control.py::test_the_tilt_map_inverts_ball_accel_and_caps_the_tilt PASSED [  6%]
+tests/test_balance_control.py::test_turning_about_the_pivot_does_not_throw_the_ball PASSED [ 13%]
+tests/test_balance_control.py::test_the_fitted_lag_is_a_few_milliseconds PASSED [ 20%]
+tests/test_balance_control.py::test_the_balancer_catches_the_ball[offset-1.0] PASSED [ 26%]
+tests/test_balance_control.py::test_the_balancer_catches_the_ball[flick-1.5] PASSED [ 33%]
+tests/test_balance_control.py::test_the_filter_follows_the_frames_while_the_machine_is_stopped PASSED [ 40%]
+tests/test_balance_control.py::test_the_fitted_lag_follows_the_build_products PASSED [ 46%]
+tests/test_ballenv.py::test_zero_action_is_the_law_bit_for_bit[40] PASSED [ 53%]
+tests/test_ballenv.py::test_zero_action_is_the_law_bit_for_bit[1] PASSED [ 60%]
+tests/test_ballenv.py::test_same_seed_same_episode_on_the_default_training_machine PASSED [ 66%]
+tests/test_ballenv.py::test_residual_is_clipped_and_the_cone_still_binds PASSED [ 73%]
+tests/test_ballenv.py::test_observation_holds_no_truth PASSED            [ 80%]
+tests/test_ballenv.py::test_off_and_rail_from_sightings PASSED           [ 86%]
+tests/test_ballenv.py::test_goal_preview_is_the_paths_course_and_tells_no_untold_step PASSED [ 93%]
+tests/test_ballenv.py::test_misuse_is_refused_before_anything_runs PASSED [100%]
+
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798255111-6720.xml -
+======================== 15 passed in 112.33s (0:01:52) ========================
