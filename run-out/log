@@ -1,0 +1,23 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......F.......................                                          [100%]
+=================================== FAILURES ===================================
+________ test_a_long_tick_steps_the_shaper_by_the_exact_held_input_step ________
+
+    def test_a_long_tick_steps_the_shaper_by_the_exact_held_input_step() -> None:
+        """From rest on a held estimate, one long tick moves the plate by the exact steps of the stages (x0, then the shaper's two), not by the explicit
+        factors: at 40 ms the explicit step reaches about 0.39 of the wanted tilt, the exact one about 0.18 (#2020)."""
+        law = law_at()
+        law.shape(18.5, 1e9)  # (no rate clip: the step factors alone are read)
+        est = ball_at((-60.0, 0.0))  # at rest, pulled by nothing: the wanted tilt is -K0*e along x, the stages at rest
+        want = -law.K[0] * -60.0
+        assert want > 0 and law.K is not None
+        for t in (0.0, 0.04, 0.08):
+            law(t, est)
+>       assert 0 < law.a[0] < 0.25 * want, (law.a, want)
+E       AssertionError: (array([712.33268711,   0.        ]), np.float64(1822.2222222220669))
+E       assert np.float64(712.3326871115387) < (0.25 * np.float64(1822.2222222220669))
+
+tests/test_balancer.py:106: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balancer.py::test_a_long_tick_steps_the_shaper_by_the_exact_held_input_step
+1 failed, 30 passed in 7.26s
