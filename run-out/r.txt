@@ -1,0 +1,59 @@
+resting radius check: ball r=20.0 lifted 80mm -> rest computed in situ above; cam plate_top=43.0 eye=[ 0.   0.  42.9]
+cell cfg=33.5 ball=20.0 swap=None H=30.0 v=0.0 hold=0.3 taken_air=-1.000 radius_air=-1.0 other=19.8 tilt_air=3.16 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=30.0 v=0.0 hold=1.0 taken_air=-1.000 radius_air=-1.0 other=19.8 tilt_air=3.16 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=30.0 v=50.0 hold=0.3 taken_air=0.424 radius_air=17.2 other=17.2 tilt_air=3.27 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=30.0 v=50.0 hold=1.0 taken_air=0.424 radius_air=17.1 other=17.1 tilt_air=4.59 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=30.0 v=300.0 hold=0.3 taken_air=0.424 radius_air=17.2 other=17.2 tilt_air=3.16 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=30.0 v=300.0 hold=1.0 taken_air=0.424 radius_air=17.1 other=17.1 tilt_air=4.64 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=80.0 v=0.0 hold=0.3 taken_air=0.432 radius_air=13.9 other=13.9 tilt_air=3.16 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=80.0 v=0.0 hold=1.0 taken_air=0.432 radius_air=13.8 other=13.8 tilt_air=3.16 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=80.0 v=50.0 hold=0.3 taken_air=0.432 radius_air=13.9 other=13.9 tilt_air=3.16 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=80.0 v=50.0 hold=1.0 taken_air=0.432 radius_air=13.8 other=13.8 tilt_air=3.59 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=80.0 v=300.0 hold=0.3 taken_air=0.432 radius_air=13.9 other=13.9 tilt_air=3.16 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=80.0 v=300.0 hold=1.0 taken_air=0.432 radius_air=13.8 other=13.8 tilt_air=3.64 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=150.0 v=0.0 hold=0.3 taken_air=-1.000 radius_air=-1.0 other=19.9 tilt_air=3.11 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=150.0 v=0.0 hold=1.0 taken_air=-1.000 radius_air=-1.0 other=19.9 tilt_air=3.11 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=150.0 v=50.0 hold=0.3 taken_air=-1.000 radius_air=-1.0 other=19.9 tilt_air=3.11 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=150.0 v=50.0 hold=1.0 taken_air=-1.000 radius_air=-1.0 other=19.9 tilt_air=3.11 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=150.0 v=300.0 hold=0.3 taken_air=-1.000 radius_air=-1.0 other=19.9 tilt_air=3.11 recover=0.008
+cell cfg=33.5 ball=20.0 swap=None H=150.0 v=300.0 hold=1.0 taken_air=-1.000 radius_air=-1.0 other=19.9 tilt_air=3.11 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=30.0 v=0.0 hold=0.3 taken_air=-1.000 radius_air=-1.0 other=20.0 tilt_air=3.16 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=30.0 v=0.0 hold=1.0 taken_air=0.592 radius_air=17.1 other=17.1 tilt_air=3.16 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=30.0 v=50.0 hold=0.3 taken_air=0.424 radius_air=17.2 other=17.2 tilt_air=3.25 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=30.0 v=50.0 hold=1.0 taken_air=0.424 radius_air=17.1 other=17.1 tilt_air=4.59 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=30.0 v=300.0 hold=0.3 taken_air=0.424 radius_air=17.2 other=17.2 tilt_air=3.16 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=30.0 v=300.0 hold=1.0 taken_air=0.424 radius_air=17.1 other=17.1 tilt_air=4.64 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=80.0 v=0.0 hold=0.3 taken_air=0.432 radius_air=13.9 other=13.9 tilt_air=3.16 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=80.0 v=0.0 hold=1.0 taken_air=0.432 radius_air=13.8 other=13.8 tilt_air=3.16 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=80.0 v=50.0 hold=0.3 taken_air=0.432 radius_air=13.9 other=13.9 tilt_air=3.16 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=80.0 v=50.0 hold=1.0 taken_air=0.432 radius_air=13.8 other=13.8 tilt_air=3.60 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=80.0 v=300.0 hold=0.3 taken_air=0.432 radius_air=13.9 other=13.9 tilt_air=3.16 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=80.0 v=300.0 hold=1.0 taken_air=0.432 radius_air=13.8 other=13.8 tilt_air=3.64 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=150.0 v=0.0 hold=0.3 taken_air=-1.000 radius_air=-1.0 other=20.0 tilt_air=3.11 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=150.0 v=0.0 hold=1.0 taken_air=-1.000 radius_air=-1.0 other=20.0 tilt_air=3.11 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=150.0 v=50.0 hold=0.3 taken_air=-1.000 radius_air=-1.0 other=20.0 tilt_air=3.11 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=150.0 v=50.0 hold=1.0 taken_air=-1.000 radius_air=-1.0 other=20.0 tilt_air=3.11 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=150.0 v=300.0 hold=0.3 taken_air=-1.000 radius_air=-1.0 other=20.0 tilt_air=3.11 recover=0.008
+cell cfg=20.0 ball=20.0 swap=None H=150.0 v=300.0 hold=1.0 taken_air=-1.000 radius_air=-1.0 other=20.0 tilt_air=3.11 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=30.0 v=0.0 hold=0.3 taken_air=-1.000 radius_air=-1.0 other=33.5 tilt_air=3.16 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=30.0 v=0.0 hold=1.0 taken_air=0.616 radius_air=28.7 other=28.7 tilt_air=3.16 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=30.0 v=50.0 hold=0.3 taken_air=0.424 radius_air=28.8 other=28.8 tilt_air=3.27 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=30.0 v=50.0 hold=1.0 taken_air=0.424 radius_air=28.7 other=28.7 tilt_air=4.59 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=30.0 v=300.0 hold=0.3 taken_air=0.424 radius_air=28.8 other=28.8 tilt_air=3.16 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=30.0 v=300.0 hold=1.0 taken_air=0.424 radius_air=28.7 other=28.7 tilt_air=4.64 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=80.0 v=0.0 hold=0.3 taken_air=0.432 radius_air=23.3 other=23.3 tilt_air=3.16 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=80.0 v=0.0 hold=1.0 taken_air=0.432 radius_air=23.1 other=23.1 tilt_air=3.16 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=80.0 v=50.0 hold=0.3 taken_air=0.432 radius_air=23.3 other=23.3 tilt_air=3.16 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=80.0 v=50.0 hold=1.0 taken_air=0.432 radius_air=23.1 other=23.1 tilt_air=3.61 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=80.0 v=300.0 hold=0.3 taken_air=0.432 radius_air=23.3 other=23.3 tilt_air=3.16 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=80.0 v=300.0 hold=1.0 taken_air=0.432 radius_air=23.1 other=23.1 tilt_air=3.65 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=150.0 v=0.0 hold=0.3 taken_air=0.472 radius_air=18.2 other=18.2 tilt_air=3.11 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=150.0 v=0.0 hold=1.0 taken_air=0.472 radius_air=18.1 other=18.1 tilt_air=3.11 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=150.0 v=50.0 hold=0.3 taken_air=0.472 radius_air=18.2 other=18.2 tilt_air=3.11 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=150.0 v=50.0 hold=1.0 taken_air=0.472 radius_air=18.1 other=18.1 tilt_air=3.11 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=150.0 v=300.0 hold=0.3 taken_air=0.472 radius_air=18.2 other=18.2 tilt_air=3.11 recover=0.008
+cell cfg=33.5 ball=33.5 swap=None H=150.0 v=300.0 hold=1.0 taken_air=0.472 radius_air=18.1 other=18.1 tilt_air=3.11 recover=0.008
+baseline unknown-on-plate cfg=33.5 ball=20.0 followed_at=0.320 read_mm=19.999999999999027
+baseline unknown-on-plate cfg=20.0 ball=33.5 followed_at=0.320 read_mm=33.49999999999688
+baseline unknown-on-plate cfg=33.5 ball=21.336000000000002 followed_at=0.320 read_mm=21.335999999998837
+DONE
