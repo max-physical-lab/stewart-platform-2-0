@@ -1,0 +1,35 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_config_ref_reboot_emu.py 37.3 s 872 MB
+ok  tests/test_balance_crank.py 39.1 s 806 MB
+ok  tests/test_real_modes_emu.py 51.5 s 1101 MB
+ok  tests/test_balance_ending_emu.py 67.9 s 1092 MB
+ok  tests/test_follow_diag_record.py 33.6 s 631 MB
+ok  tests/test_stop_rule.py 23.7 s 388 MB
+ok  tests/test_follow_diag_record.py 46.0 s 631 MB
+ok  tests/test_report_next.py 11.4 s 786 MB
+ok  tests/test_jitcache_guard.py 2.6 s 243 MB
+ok  tests/test_write_path_guard.py 11.3 s 501 MB
+ok  tests/test_rtclient_config_ref.py 3.6 s 341 MB
+ok  tests/test_verbs_parity.py 3.0 s 330 MB
+ok  tests/test_rtclient_link_counts.py 4.1 s 343 MB
+ok  tests/test_rtrun_trip_doubt.py 3.5 s 309 MB
+ok  tests/test_cal_sync.py 24.3 s 1090 MB
+ok  tests/test_command_age.py 2.8 s 323 MB
+ok  tests/test_inbox_age.py 2.8 s 312 MB
+ok  tests/playout.test.mjs 0.6 s 114 MB
+ok  tests/control_readiness_fresh.test.mjs 0.4 s 113 MB
+ok  tests/control_ask_hub.test.mjs 0.4 s 113 MB
+ok  tests/test_gate_rows.py 2.7 s 309 MB
+ok  tests/control_reason_line.test.mjs 0.8 s 113 MB
+ok  tests/test_machine_link_states.py 2.7 s 308 MB
+ok  tests/control_console.test.mjs 0.8 s 109 MB
+ok  tests/test_vision_still.py 1.6 s 172 MB
+ok  tests/disturb_gpacer.test.mjs 1.2 s 108 MB
+ok  tests/control_playback.test.mjs 0.8 s 111 MB
+ok  tests/script_rundata.test.mjs 0.8 s 100 MB
+ok  tests/control_modebar.test.mjs 0.8 s 114 MB
+ok  tests/disturb_card_refusal.test.mjs 0.8 s 107 MB
+ok  tests/control_link.test.mjs 0.6 s 110 MB
+ok  tests/script_editor_draft.test.mjs 0.8 s 112 MB
+ok  tests/control_target_stream.test.mjs 0.6 s 113 MB
+cloudgreen: the cores were 96 % busy, memory peaked at 2.4 GB
