@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+["old", "tennis", "F1", 2, true, null, 0.79, 0, 8.0, [8.380714038730726, 4.910959313588355, 0.5943066990681953]]
+["old", "tennis", "F1", 5, true, null, 0.46, 0, 10.2, [8.457294351237646, 3.204042435113961, 0.5193856173184116]]
