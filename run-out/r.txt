@@ -1,0 +1,34 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RUN 0
+{"ts": "2026-12-26T10:56:48.540+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+PROBE {"hold_type": "Brake", "target_off": 0.03120275321478837, "setpoint_off_now": 0.03118519543257044, "brake_T": 0.00011883951374827239, "brake_t0": 25.39482257499873, "u0": [-0.8462377830713905, 6.4093834375950735e-12, -0.0002831411431230198, 0.0, 0.510780681049829, 0.0], "x0_off": 0.03125303645811618, "setpoint_off_after_brake": 0.03118519543257044, "lvl": [25.376322574998735, [0.032657662087061334, 0.0, 32.50000561771358, 0.0, -0.019711838222416258, 0.0], 0.032657662087061334, [0.0, 0.0, 32.5, 0.0, 0.0, 0.0]], "mode_levelled": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+RUN 1
+{"ts": "2026-12-26T10:57:19.709+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+PROBE {"hold_type": "Brake", "target_off": 0.04118541817530911, "setpoint_off_now": 0.03865581874068549, "brake_T": 0.00015148951263040542, "brake_t0": 21.087349916000488, "u0": [-1.0786978838537453, -1.4023907421475294e-11, -0.0004756695528613811, 0.0, 0.6510913049656597, 0.0], "x0_off": 0.041267123883659336, "setpoint_off_after_brake": 0.03865581874068549, "lvl": [21.080049916000487, [0.032543721613635945, 0.0, 32.50000557858229, 0.0, -0.01964306488949034, 0.0], 0.032543721613635945, [0.0, 0.0, 32.5, 0.0, 0.0, 0.0]], "mode_levelled": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+RUN 2
+{"ts": "2026-12-26T10:57:50.569+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+PROBE {"hold_type": "Brake", "target_off": 0.033619537286042035, "setpoint_off_now": 0.04502384658716631, "brake_T": 0.00012759180645407803, "brake_t0": 17.711456930000576, "u0": [-0.9085540823195253, -1.5857260168980285e-12, -0.00032798933620339324, 0.0, 0.5483941824452367, 0.0], "x0_off": 0.03367749931435422, "setpoint_off_after_brake": 0.03150234353754114, "lvl": [17.697456930000577, [0.03163389215181724, 0.0, 32.50000527102007, 0.0, -0.0190939009051077, 0.0], 0.03163389215181724, [0.0, 0.0, 32.5, 0.0, 0.0, 0.0]], "mode_levelled": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
