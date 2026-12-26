@@ -433,7 +433,7 @@ def _interrupt(case, bench, live, runner, h, mode, i):
     """A Stop, or the lease going, while the plate levels: on a non-watch tick, still levelling."""
     if not mode.levelling or not i % (HOST_HZ // WATCH_HZ):
         return
-    if case == "stop_late" and h.t - bench.t < 0.6:  # (the trial's 0.6 s is up: a Stop now must not read as done)
+    if case == "stop_late" and h.t - bench.t < 0.55:  # (levelling began at LOST, past the 0.45 s deadline)
         return
     if case not in ("stop", "stop_late", "lease"):
         return
@@ -493,7 +493,7 @@ def test_what_is_sent_after_the_last_picture(rig_json, case):
         rig_json,
         case,
         xy=(10.0, 0.0) if near_centre else (65.0, 0.0),
-        secs=0.6 if case == "stop_late" else 1.0,
+        secs=0.45 if case == "stop_late" else 1.0,
     )
     levelling_at = drive_until_hold(bench, live, runner, clock, case)
     h, client = bench.host, runner.machine.client
