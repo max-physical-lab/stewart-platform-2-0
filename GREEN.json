@@ -1,0 +1,436 @@
+{
+ "base": "0bb98473c1160d512878c1944b2ae275e930f19c",
+ "by": "vm-35d97d",
+ "commit": "bc3df12e50ffe5b9d96d47f9f86e92f33b70b44e",
+ "ended": 1798306437,
+ "parts": [
+  {
+   "all": "dfda5a6a6532489d",
+   "file": "tests/test_rtrun_host_died.py",
+   "part": true,
+   "peak": 569,
+   "rc": 0,
+   "red": [],
+   "s": 59.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtrun_host_died.py::test_a_guard_trip_is_the_trip_s_fault_state_not_a_host_death": [
+     22.19
+    ],
+    "tests/test_rtrun_host_died.py::test_an_rt_error_in_the_sync_loop_logs_host_died_and_stops_the_drives": [
+     16.31
+    ],
+    "tests/test_rtrun_host_died.py::test_an_unexpected_error_from_the_host_death_stop_still_ends_with_a_stop_failed_row": [
+     17.47
+    ]
+   }
+  },
+  {
+   "all": "afd3a893696c1b54",
+   "file": "tests/test_gyro_alarm_emu.py",
+   "peak": 576,
+   "rc": 0,
+   "red": [],
+   "s": 77.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_gyro_alarm_emu.py::test_a_driven_hold_and_a_driven_move_with_a_turn_do_not_trip_the_gyro_alarm": [
+     42.11
+    ],
+    "tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking": [
+     21.51
+    ],
+    "tests/test_gyro_alarm_emu.py::test_with_no_esp_the_daemons_asks_write_no_row_in_the_hubs_log": [
+     10.07
+    ]
+   }
+  },
+  {
+   "all": "b66f32945733b6ca",
+   "file": "tests/test_real_emu.py",
+   "peak": 1183,
+   "rc": 0,
+   "red": [],
+   "s": 90.6,
+   "shared": {
+    "booted": 32.12,
+    "cold": 7.45
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_real_emu.py::test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes": [
+     9.04,
+     "cold"
+    ],
+    "tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash": [
+     37.86,
+     "booted"
+    ]
+   }
+  },
+  {
+   "all": "462efb5fd8ef646a",
+   "file": "tests/test_emureset.py",
+   "peak": 1074,
+   "rc": 0,
+   "red": [],
+   "s": 21.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emureset.py::test_a_new_ball_comes_back_as_a_new_emulator_adopted_and_the_old_one_is_gone": [
+     16.14
+    ],
+    "tests/test_emureset.py::test_an_unknown_ball_or_an_emulator_still_starting_is_refused_and_nothing_is_opened": [
+     0.0
+    ],
+    "tests/test_emureset.py::test_kind_opens_a_new_emulator_with_the_ball_booted_as_the_machine_was_at_the_pages_speed": [
+     0.0
+    ],
+    "tests/test_emureset.py::test_reset_is_power_cycled_cold_with_the_same_ball": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "1f13a51a2d57d6f9",
+   "file": "tests/test_relabel_origin.py",
+   "peak": 326,
+   "rc": 0,
+   "red": [],
+   "s": 5.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relabel_origin.py::test_a_fractional_zero_change_keeps_turns_without_sending_an_origin": [
+     0.17
+    ],
+    "tests/test_relabel_origin.py::test_a_lost_origin_reply_does_not_publish_or_reissue_the_calibration": [
+     0.66
+    ],
+    "tests/test_relabel_origin.py::test_a_restored_calibration_relabels_turns_by_origin": [
+     0.47
+    ],
+    "tests/test_relabel_origin.py::test_enable_is_refused_before_crossing_the_wire_with_unexpected_turns": [
+     0.2
+    ]
+   }
+  },
+  {
+   "all": "25dc6979f40483cf",
+   "file": "tests/test_real_stop_batch.py",
+   "peak": 298,
+   "rc": 0,
+   "red": [],
+   "s": 7.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_stop_batch.py::test_a_flood_of_stops_on_a_silent_link_is_answered_within_two_reply_timeouts": [
+     1.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_flood_then_an_e_stop_is_answered_within_the_flood_bound": [
+     1.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_power_stop_behind_a_script_stop_runs_too": [
+     0.02
+    ],
+    "tests/test_real_stop_batch.py::test_a_refusal_of_a_power_stop_is_said_to_every_page_that_sent_one": [
+     0.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_script_stop_behind_a_power_stop_runs_too": [
+     0.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_start_admitted_after_a_power_stop_is_held_by_its_trailing_hold": [
+     0.26
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_commanded_while_a_call_runs_waits_for_it_and_both_run": [
+     0.21
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_does_not_wait_behind_a_motor_off_that_is_writing_the_last_pose": [
+     0.02
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_now_message_in_the_urgent_queue_runs_exactly_once": [
+     0.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_that_lands_while_a_stop_of_its_kind_runs_gets_a_call_of_its_own": [
+     0.31
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_the_inbox_drops_at_its_cap_is_answered_once_by_its_own_call": [
+     0.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_whose_run_raises_is_answered_and_the_queue_goes_on": [
+     0.0
+    ],
+    "tests/test_real_stop_batch.py::test_a_submit_racing_a_returning_loop_never_runs_a_second_loop_beside_the_first": [
+     0.4
+    ]
+   }
+  },
+  {
+   "all": "231e7b0d79609f2a",
+   "file": "tests/test_recdrive.py",
+   "peak": 298,
+   "rc": 0,
+   "red": [],
+   "s": 3.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recdrive.py::test_a_move_a_stop_ended_is_not_asked_again": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_a_move_refused_for_the_moment_is_asked_again_and_ends_at_the_pose": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_a_move_that_ends_short_stops_the_recorder": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_a_move_the_hub_refused_for_its_setpoint_is_asked_again_whatever_the_words": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_a_retry_surfaces_on_stderr_when_no_log_is_given": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_busy_is_waited_out": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_busy_past_the_bound_raises": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_each_retry_is_said_once_with_its_refusal_and_try_count": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_other_refusal_raises": [
+     0.0
+    ],
+    "tests/test_recdrive.py::test_state_is_none_when_the_frame_has_no_power_state": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "a66aef71df67cb89",
+   "file": "tests/viewcube_geom.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/viewcube_geom.test.mjs::1 a pole click and the last keyboard step reach the same camera limit": [
+     0
+    ],
+    "tests/viewcube_geom.test.mjs::2 the CSS matrices are homogeneous: the last column is (0, 0, 0, 1), so a point keeps its w": [
+     0
+    ],
+    "tests/viewcube_geom.test.mjs::3 the arrow keys are the four unit steps: Left and Right turn in az, Up and Down go a ring": [
+     0
+    ],
+    "tests/viewcube_geom.test.mjs::4 a cell is named for the faces it leans to: the centre of a face is its name, an edge two, a corner three": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b86b71aec797df80",
+   "file": "tests/test_rtclient_config_ref.py",
+   "peak": 327,
+   "rc": 0,
+   "red": [],
+   "s": 5.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtclient_config_ref.py::test_the_config_after_a_reboot_names_the_pose_the_keeper_last_wrote": [
+     1.13
+    ]
+   }
+  },
+  {
+   "all": "7faf2356ec9643b8",
+   "file": "tests/test_sim_enable_gate_emu.py",
+   "part": true,
+   "peak": 845,
+   "rc": 0,
+   "red": [],
+   "s": 41.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_enable_gate_emu.py::test_sim_enable_refused_by_a_set_hold": [
+     21.43
+    ],
+    "tests/test_sim_enable_gate_emu.py::test_sim_hub_keeper_lives_in_its_own_state_dir": [
+     15.55
+    ]
+   }
+  },
+  {
+   "all": "ae27484e114bdefc",
+   "file": "tests/test_trial_finish.py",
+   "peak": 302,
+   "rc": 0,
+   "red": [],
+   "s": 4.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_trial_finish.py::test_a_ball_tests_verdict_is_the_trials": [
+     0.02
+    ],
+    "tests/test_trial_finish.py::test_an_error_while_the_trial_is_judged_is_said_to_the_page_and_the_trial_still_ends": [
+     0.01
+    ],
+    "tests/test_trial_finish.py::test_the_ball_size_seen_is_there_for_the_next_trial": [
+     0.0
+    ],
+    "tests/test_trial_finish.py::test_the_machines_kind_is_read_under_the_lock": [
+     0.01
+    ],
+    "tests/test_trial_finish.py::test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "87aa045cc872e003",
+   "file": "tests/control_notice_live.test.mjs",
+   "peak": 131,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_notice_live.test.mjs::1 a Script card: a refusal of its Run is a live alert line until the next press": [
+     0.01
+    ],
+    "tests/control_notice_live.test.mjs::2 a Move card: a refused Go is a live alert line; its progress row is a live status region": [
+     0
+    ],
+    "tests/control_notice_live.test.mjs::3 a Power card: a refused command (not sent, the link is down) is a live alert line": [
+     0
+    ],
+    "tests/control_notice_live.test.mjs::4 a Power card: a command the link refuses (send answers false) is a live alert line, through the real send path": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "2ffcc266a4c857d3",
+   "file": "tests/control_pose_collapsed.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_pose_collapsed.test.mjs::1 a zero-width axis builds without a throw and shows its value": [
+     0.02
+    ],
+    "tests/control_pose_collapsed.test.mjs::2 re-homing with a flat and with an open reach keeps the zero-width axis without a throw": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "ef9476f8b7b4a759",
+   "file": "tests/control_machinepill.test.mjs",
+   "peak": 106,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_machinepill.test.mjs::1 the pill says the kind and, off the sim, the link": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ada6b13fd462d24d",
+   "file": "tests/test_balance_stamp.py",
+   "peak": 233,
+   "rc": 0,
+   "red": [],
+   "s": 4.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_stamp.py::test_a_frame_exposed_after_the_ticks_time_leaves_the_filter_ahead_of_it": [
+     0.07
+    ],
+    "tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it": [
+     0.24
+    ]
+   }
+  },
+  {
+   "all": "3d9d4b2562197b54",
+   "file": "tests/replay_compare.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 2.5,
+   "skipped": [],
+   "tests": {
+    "tests/replay_compare.test.mjs::1 ?vs= is the second run, a plain name; anything else is no comparison": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::2 B is sampled at the time shown: linear between its samples, held at both ends, nested rows too": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::3 the statistics differ as B less A; a run too slow for a delay has no difference": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::4 a run whose stat failed has no difference, on either side": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::5 two runs of one command root are the same command; different roots warn; a sim run has no identity to compare": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::6 B is read and checked: a read failure or an unplayable file is reported, not played": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::7 without an injected reader, B is read through the one HTTP wrapper (fetch.js), so its refusal is quoted the host way": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "7b4850e61f19e3db",
+   "file": "tests/control_number_text.test.mjs",
+   "peak": 91,
+   "rc": 0,
+   "red": [],
+   "s": 2.1,
+   "skipped": [],
+   "tests": {
+    "tests/control_number_text.test.mjs::1 sigValue is the number the old toPrecision text read back to, for every finite value": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::2 sigText: the text of sigValue; a non-finite value is the dash, never NaN or Infinity": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::3 the text sites: a non-finite value shows the dash (the chart tick, the HUD live line)": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::4 a non-finite value never reaches the Balance status: the words are the phase's, never NaN": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::5 rateText and spanText: a non-finite value is the dash; a negative zero prints as zero": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::6 the pitcher readout: a non-finite distance is the dash; a tie rounds toward +infinity (Math.round)": [
+     0
+    ],
+    "tests/control_number_text.test.mjs::7 the Calibrate and Stop buttons carry their titles": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
