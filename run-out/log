@@ -1,0 +1,185 @@
+93f0a3914a3cedb2a0600071b99494935426b60e
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+INJECTED rbb93m6 age host/served/cmdage.py
+ host/served/cmdage.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................................ [ 39%]
+..............................................................FF....F... [ 78%]
+..FF..FF.FFF...........................                                  [100%]
+=================================== FAILURES ===================================
+_ test_a_balance_that_lost_the_ball_on_old_commands_is_ended_well_before_the_ball_reached_the_rim[real_a] _
+
+tape = 'real_a'
+
+    @pytest.mark.parametrize("tape", ["real_a", "real_b"])
+    def test_a_balance_that_lost_the_ball_on_old_commands_is_ended_well_before_the_ball_reached_the_rim(tape: str):
+        run = REPLAYED[tape]
+        at, why = ended(balance(), run["age_ms"])
+>       assert at is not None and why is not None and at < run["rim_s"] - 0.5, (at, run["rim_s"])
+E       AssertionError: (None, 5.58)
+E       assert (None is not None)
+
+tests/test_command_age.py:74: AssertionError
+_ test_a_balance_that_lost_the_ball_on_old_commands_is_ended_well_before_the_ball_reached_the_rim[real_b] _
+
+tape = 'real_b'
+
+    @pytest.mark.parametrize("tape", ["real_a", "real_b"])
+    def test_a_balance_that_lost_the_ball_on_old_commands_is_ended_well_before_the_ball_reached_the_rim(tape: str):
+        run = REPLAYED[tape]
+        at, why = ended(balance(), run["age_ms"])
+>       assert at is not None and why is not None and at < run["rim_s"] - 0.5, (at, run["rim_s"])
+E       AssertionError: (None, 6.47)
+E       assert (None is not None)
+
+tests/test_command_age.py:74: AssertionError
+_ test_the_span_past_the_margin_is_half_a_turn_and_one_frame_inside_the_margin_starts_it_again _
+
+    def test_the_span_past_the_margin_is_half_a_turn_and_one_frame_inside_the_margin_starts_it_again():
+        margin = balance().loop_margin()
+        assert margin is not None
+        bound, half = margin.max_command_age_s * 1e3, SWING * margin.period_s
+        n = math.ceil(half * HZ) + 1  # frames to be more than half a turn past it, the first one starting the span
+>       assert ended(balance(), [bound + 1.0] * n)[0] == pytest.approx((n - 1) / HZ)
+E       assert None == 0.6 ± 6.0e-07
+E         
+E         comparison failed
+E         Obtained: None
+E         Expected: 0.6 ± 6.0e-07
+
+tests/test_command_age.py:96: AssertionError
+_ test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_same_mode_balances _
+
+    def test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_same_mode_balances():
+        """One and the same mode goes to base and then balances (host/session/modes.py Balance.pose), so the span has to start with the balancing: a
+        plate that ends its way behind has half a turn to catch up, and the balance is ended only if it does not."""
+    
+        def ended_after_the_way(behind_s: float) -> float | None:
+            """s from the end of the way to the rule's end of the balance, the plate behind on all its way and `behind_s` longer."""
+            mode, host, rule = balance(approach=(_Way(), 0.0)), host_stub(), CommandAge()
+            for i in range(int(2 * _Way.T * HZ)):
+                t = i / HZ
+                mode.pose(t, host)
+                rule.judge(mode, telemetry(link_s=t, aim_age_ms=812.0 if t < _Way.T + behind_s else 9.0))
+                if rule.take(mode) is not None:
+                    return t - _Way.T
+            return None
+    
+        margin = balance().loop_margin()
+        assert margin is not None
+        half = SWING * margin.period_s
+        assert ended_after_the_way(0.9 * half) is None
+>       assert ended_after_the_way(math.inf) == pytest.approx(half, abs=2 / HZ)
+E       assert None == 0.5817795310383139 ± 0.04
+E         
+E         comparison failed
+E         Obtained: None
+E         Expected: 0.5817795310383139 ± 0.04
+
+tests/test_command_age.py:145: AssertionError
+_____ test_the_ball_is_put_down_on_commands_as_fresh_as_it_was_balanced_on _____
+
+    def test_the_ball_is_put_down_on_commands_as_fresh_as_it_was_balanced_on():
+        """At its end the law still takes the ball to the centre (host/session/modes.py `end`): late, it would throw it off as it would before."""
+        mode = balance()
+        margin = mode.loop_margin()
+        mode.end()
+        assert margin is not None and mode.loop_margin() == margin
+        at, why = ended(mode, [500.0] * 60)
+>       assert at is not None and why is not None
+E       assert (None is not None)
+
+tests/test_command_age.py:155: AssertionError
+_ test_no_stream_followed_starts_the_span_again_and_a_frame_of_unknown_time_neither_ends_nor_lengthens_it _
+
+    def test_no_stream_followed_starts_the_span_again_and_a_frame_of_unknown_time_neither_ends_nor_lengthens_it():
+        late = [500.0] * 20
+        assert ended(balance(), (late + [None]) * 5) == (None, None)
+        rule, mode = CommandAge(), balance()
+        assert ended(mode, late, rule) == (None, None)
+        for _ in range(200):
+            rule.judge(mode, telemetry(link_s=float("nan"), aim_age_ms=500.0))
+            assert rule.take(mode) is None
+        at, _ = ended(mode, late, rule, t0=20 / HZ)
+>       assert at is not None and at < 15 / HZ  # (the 0.4 s before the gap still count)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert (None is not None)
+
+tests/test_command_age.py:181: AssertionError
+_ test_a_span_that_would_start_on_a_frame_of_unknown_time_starts_on_the_next_known_one _
+
+    def test_a_span_that_would_start_on_a_frame_of_unknown_time_starts_on_the_next_known_one():
+        rule, mode = CommandAge(), balance()
+        rule.judge(mode, telemetry(link_s=float("nan"), aim_age_ms=500.0))
+>       assert ended(mode, [500.0] * 60, rule)[0] is not None
+E       assert None is not None
+
+tests/test_command_age.py:187: AssertionError
+_ test_the_cause_names_the_age_the_bound_and_what_to_do_and_tells_no_command_from_a_plate_behind _
+
+    def test_the_cause_names_the_age_the_bound_and_what_to_do_and_tells_no_command_from_a_plate_behind():
+        _, behind = ended(balance(), [812.0] * 60)
+        margin = balance().loop_margin()
+        assert margin is not None
+        allows = f"{1e3 * margin.max_command_age_s:.0f} ms"
+>       assert behind is not None and "812 ms old" in behind and allows in behind and "0.6 s" in behind, behind
+E       AssertionError: None
+E       assert (None is not None)
+
+tests/test_command_age.py:204: AssertionError
+_ test_the_watchdog_ends_the_balance_once_in_the_hold_with_power_and_a_hand_stream_never _
+
+    def test_the_watchdog_ends_the_balance_once_in_the_hold_with_power_and_a_hand_stream_never():
+        """The pass itself (host/served/realhold.py watch): the runner judged the frames, the watchdog holds with the cause, once."""
+    
+        def held(mode: object) -> list[str]:
+            runner = rt_runner_stub()
+            s = session_stub(
+                host=host_stub(power="on", mode=mode, t=0.1, lost=None),
+                runner=runner,
+                machine=resting_machine(log=EventLog()),
+            )
+            why: list[str] = []
+            live = live_stub(
+                session=s, started_by=None, lease=LeaseStub(holder=None), hold=lambda cause, ends: why.append(cause)
+            )
+            for i in range(60):
+                runner.command_age.judge(mode, telemetry(link_s=i / HZ, aim_age_ms=812.0))
+            realhold.watch(live)
+            realhold.watch(live)
+            return why
+    
+>       (cause,) = held(balance())
+        ^^^^^^^^
+E       ValueError: not enough values to unpack (expected 1, got 0)
+
+tests/test_command_age.py:233: ValueError
+______ test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives ______
+
+    def test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives():
+        """RtRunner.on_telemetry, the reader's call, not only the rule on its own."""
+        mode, runner = balance(), rt_runner_stub()
+        runner.host = host_stub(mode=mode)
+        for i in range(60):
+            runner.on_telemetry(telemetry(link_s=i / HZ, aim_age_ms=812.0))
+>       assert "812 ms old" in str(runner.command_age.take(mode))
+E       AssertionError: assert '812 ms old' in 'None'
+E        +  where 'None' = str(None)
+E        +    where None = take(<host.session.modes.Balance object at 0x7f1f6010e710>)
+E        +      where take = <host.served.cmdage.CommandAge object at 0x7f1fdc1c1430>.take
+E        +        where <host.served.cmdage.CommandAge object at 0x7f1fdc1c1430> = <host.served.rtrun.RtRunner object at 0x7f1ffdcafad0>.command_age
+
+tests/test_command_age.py:244: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_command_age.py::test_a_balance_that_lost_the_ball_on_old_commands_is_ended_well_before_the_ball_reached_the_rim[real_a]
+FAILED tests/test_command_age.py::test_a_balance_that_lost_the_ball_on_old_commands_is_ended_well_before_the_ball_reached_the_rim[real_b]
+FAILED tests/test_command_age.py::test_the_span_past_the_margin_is_half_a_turn_and_one_frame_inside_the_margin_starts_it_again
+FAILED tests/test_command_age.py::test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_same_mode_balances
+FAILED tests/test_command_age.py::test_the_ball_is_put_down_on_commands_as_fresh_as_it_was_balanced_on
+FAILED tests/test_command_age.py::test_no_stream_followed_starts_the_span_again_and_a_frame_of_unknown_time_neither_ends_nor_lengthens_it
+FAILED tests/test_command_age.py::test_a_span_that_would_start_on_a_frame_of_unknown_time_starts_on_the_next_known_one
+FAILED tests/test_command_age.py::test_the_cause_names_the_age_the_bound_and_what_to_do_and_tells_no_command_from_a_plate_behind
+FAILED tests/test_command_age.py::test_the_watchdog_ends_the_balance_once_in_the_hold_with_power_and_a_hand_stream_never
+FAILED tests/test_command_age.py::test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives
+10 failed, 173 passed in 83.44s (0:01:23)
