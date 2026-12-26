@@ -1,0 +1,45 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+applied rva72b rtcore/crates/sp2-daemon/src/client_out.rs
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.230
+   Compiling crc32fast v1.5.3
+   Compiling zmij v1.0.23
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.5
+   Compiling serde v1.0.230
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling serde_json v1.0.157
+   Compiling syn v3.0.10
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+   Compiling miniz_oxide v0.9.1
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+   Compiling flate2 v1.1.10
+   Compiling rtrb v0.3.6
+   Compiling serde_derive v1.0.230
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.31s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 3 tests
+test client_out::tests::rva_mixed_samples_partial ... 
+thread 'client_out::tests::rva_mixed_samples_partial' (14488) panicked at crates/sp2-daemon/src/client_out.rs:400:9:
+assertion `left == right` failed
+  left: [9, 0, 0, 0, 129, 1, 1, 1, 1, 1, 1, 1, 1, 6, 0, 0, 0, 131, 114, 101, 112, 108, 121, 9, 0, 0, 0, 129, 3, 3, 3, 3, 3, 3, 3, 3]
+ right: [9, 0, 0, 0, 129, 1, 1, 1, 1, 1, 1, 1, 1, 6, 0, 0, 0, 131, 114, 101, 112, 108, 121, 5, 0, 0, 0, 131, 105, 109, 117, 50, 9, 0, 0, 0, 129, 3, 3, 3, 3, 3, 3, 3, 3]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ipc::flush::tests::rva_faults_and_reconnect ... ok
+test ipc::flush::tests::rva_stop_congested ... ok
+
+failures:
+
+failures:
+    client_out::tests::rva_mixed_samples_partial
+
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`
