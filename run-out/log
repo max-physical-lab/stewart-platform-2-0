@@ -1,0 +1,36 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_sim_restart_enable_emu.py 48.4 s 711 MB
+ok  tests/test_balance_target.py 49.3 s 826 MB
+ok  tests/test_balance_ending_emu.py 60.2 s 946 MB
+ok  tests/test_motor_supply_emu.py 62.8 s 559 MB
+ok  tests/test_zeros_frame_log.py 23.3 s 661 MB
+ok  tests/test_session_freed_emu.py 27.8 s 701 MB
+ok  tests/test_rtrun_host_died.py 39.7 s 530 MB
+ok  tests/test_kernwarm.py 2.6 s 211 MB
+ok  tests/test_balance_ending_emu.py 42.1 s 942 MB
+ok  tests/test_livestate.py 4.3 s 272 MB
+ok  tests/test_rtclient_stop_rows.py 6.3 s 299 MB
+ok  tests/test_verbs.py 3.6 s 271 MB
+ok  tests/test_assets_pair.py 8.1 s 284 MB
+ok  tests/test_paths.py 3.2 s 271 MB
+ok  tests/test_readiness_push.py 4.0 s 277 MB
+ok  tests/test_stop_sends_trim_freeze.py 3.8 s 272 MB
+ok  tests/test_release_patience.py 2.6 s 266 MB
+ok  tests/test_realbuild_notready.py 3.2 s 250 MB
+ok  tests/test_emu_child_imports.py 2.4 s 355 MB
+ok  tests/test_silence_hold_watchdog.py 3.6 s 292 MB
+ok  tests/control_machinepill.test.mjs 0.8 s 90 MB
+ok  tests/test_relink_rtcore_gate.py 3.5 s 270 MB
+ok  tests/test_rtrun_traj_refused.py 3.7 s 295 MB
+ok  tests/control_eyeview.test.mjs 0.8 s 83 MB
+ok  tests/control_pose_collapsed.test.mjs 0.8 s 107 MB
+ok  tests/catch_pitcher_kit.test.mjs 1.0 s 83 MB
+ok  tests/control_eyeproj.test.mjs 0.6 s 95 MB
+ok  tests/viewcube.test.mjs 0.8 s 76 MB
+ok  tests/control_pose.test.mjs 1.0 s 84 MB
+ok  tests/control_power_motor.test.mjs 0.8 s 94 MB
+ok  tests/dom.test.mjs 0.8 s 95 MB
+ok  tests/agent_pose_error.test.mjs 0.6 s 90 MB
+ok  tests/control_mode_controller.test.mjs 0.6 s 74 MB
+ok  tests/control_verbmsg.test.mjs 0.6 s 89 MB
+cloudgreen: the cores were 94 % busy, memory peaked at 2.1 GB
