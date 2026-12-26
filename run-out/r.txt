@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"level": "G1", "ball": "tennis", "seed": 100, "rule": "a", "cut_off": 17.651, "reached_rail": false, "lost": false, "max_r": 75.0, "levelled": true, "wall_s": 49.7}
+{"level": "G1", "ball": "tennis", "seed": 100, "rule": "b", "cut_off": 17.651, "reached_rail": false, "lost": false, "max_r": 75.0, "levelled": true, "wall_s": 38.0}
+{"level": "G1", "ball": "tennis", "seed": 100, "rule": "c", "cut_off": 17.651, "reached_rail": false, "lost": false, "max_r": 75.0, "levelled": true, "wall_s": 38.9}
+rc=0
