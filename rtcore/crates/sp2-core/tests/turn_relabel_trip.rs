@@ -398,7 +398,14 @@ fn a_fast_move_with_one_answer_missing_for_150_ms_trips_nothing() {
     let poses: Vec<[f64; LEGS]> = (0..=60)
         .map(|k| {
             let u = k as f64 / 60.0;
-            [0.0, 0.0, 30.0 * (3.0 * u * u - 2.0 * u * u * u), 0.0, 0.0, 0.0]
+            [
+                0.0,
+                0.0,
+                30.0 * (3.0 * u * u - 2.0 * u * u * u),
+                0.0,
+                0.0,
+                0.0,
+            ]
         })
         .collect();
     assert!(r.eng.traj.load(7, 0.005, &poses, &spline_curvature(&poses)));
@@ -408,7 +415,11 @@ fn a_fast_move_with_one_answer_missing_for_150_ms_trips_nothing() {
     }));
     for _ in 0..60 {
         let out = r.frame(BoardState::On);
-        assert_eq!(out.tripped, None, "the move itself tripped: {:?}", out.tripped);
+        assert_eq!(
+            out.tripped, None,
+            "the move itself tripped: {:?}",
+            out.tripped
+        );
     }
     r.hold_leg(2);
     let frozen = r.plant[2];
@@ -423,7 +434,11 @@ fn a_fast_move_with_one_answer_missing_for_150_ms_trips_nothing() {
     );
     r.release_leg();
     let out = r.frame(BoardState::On);
-    assert_eq!(out.tripped, None, "the returning read tripped: {:?}", out.tripped);
+    assert_eq!(
+        out.tripped, None,
+        "the returning read tripped: {:?}",
+        out.tripped
+    );
     assert!(!out.power_stop);
     assert_eq!(out.relabels, [0; LEGS]);
     assert!(out.send_q.is_some());

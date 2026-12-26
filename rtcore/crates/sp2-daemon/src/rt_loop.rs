@@ -1672,12 +1672,12 @@ mod tests {
             bench.tick(t, Some(status(seq, BoardState::On, t, q0)));
             seq += 1;
         }
-        // Two frames drained by one tick: the first reads leg 2 a whole turn on, 20 ms after the last judged frame; the
-        // second, 1.25 ms later, reads the same. Judging the second alone spans 21.25 ms from the last judged read, which
+        // Two frames drained by one tick: the first reads leg 2 a whole turn on, 10 ms after the last judged frame; the
+        // second, 1.25 ms later, reads the same. Judging the second alone spans 11.25 ms from the last judged read, which
         // the crank can cover at its top speed, so only the first frame's judgement trips.
         let mut turned = q0;
         turned[2] += TURN_RAD;
-        let (a, b) = (t + 0.020, t + 0.020 + DT);
+        let (a, b) = (t + 0.010, t + 0.010 + DT);
         let frames = [
             status(seq, BoardState::On, a, turned),
             status(seq + 1, BoardState::On, b, turned),
