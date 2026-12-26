@@ -1,0 +1,39 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+   --> tests/test_real_modes_emu.py:244:29
+    |
+243 |         if self.levelled and not levelled:
+    -             levelled.append(pose.copy())  # (the pose the watchdog holds from: judged there, not at the braked Hold after it)
+244 +             levelled.append(
+245 +                 pose.copy()
+246 +             )  # (the pose the watchdog holds from: judged there, not at the braked Hold after it)
+247 |         return pose
+--------------------------------------------------------------------------------
+278 |             assert levelled, "the Balance was held without levelling"
+    -             assert np.abs(levelled[0][3:5] - mode.base[3:5]).max() < 0.05, levelled[0]  # (level is tilt: at rest it is within 0.02 deg)
+279 +             assert np.abs(levelled[0][3:5] - mode.base[3:5]).max() < 0.05, levelled[
+280 +                 0
+281 +             ]  # (level is tilt: at rest it is within 0.02 deg)
+282 |             assert s.runner.tripped is None and live.trials.trial is None and s.status().state == "on"
+    |
+
+1 file would be reformatted, 1596 files already formatted
+lint: ruff-format FAILED (1 s)
+lint: baseline ok (1 s)
+lint: complexity ok (13 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (1 s)
+lint: suppression ok (2 s)
+lint: regen ok (3 s)
+lint: imports ok (2 s)
+lint: lizard ok (2 s)
+lint: failed: ruff-format (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 12s  (01-sh-tools-lint-sh.log)
+lint_rc=1
