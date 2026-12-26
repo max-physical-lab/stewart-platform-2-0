@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+margin LoopMargin(max_command_age_s=0.11054909592455271, period_s=1.0547134622626657)
+0 tennis G1 0 T80 None True None None [26.84, 33.5, 69.34, 105.59, 112.25] 3.1
+20 pingpong G1 2 T80 None False None late [25.69, 32.35, 68.19, 104.44, 111.1] 8.75
+40 tennis G1 5 T100 None False None late [26.62, 31.55, 75.99, 120.43, 125.37] 14.66
+60 pingpong G1 7 T80 None False None late [28.3, 34.97, 70.8, 107.05, 113.72] 20.48
+80 pingpong H1 9 T100 None False None away [26.31, 31.25, 75.68, 120.12, 125.06] 26.51
+100 pingpong G1 12 T80 None False None late [26.44, 33.11, 68.94, 105.19, 111.86] 31.53
+120 tennis G1 15 T100 None False None late [24.91, 33.64, 78.45, 123.26, 131.99] 37.81
+140 pingpong G1 17 T80 11.32 False None rail [27.16, 33.83, 69.66, 105.91, 112.58] 43.66
+160 tennis G1 20 T100 None False None late [24.74, 33.47, 78.29, 123.1, 131.83] 49.74
+180 pingpong G1 22 T80 None False None late [25.84, 32.51, 68.34, 104.59, 111.26] 55.77
+done 200 62.023444647998986
