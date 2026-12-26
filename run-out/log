@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_move_job_emu.py 39.1 s 1564 MB
+ok  tests/test_hold_takeover.py 51.5 s 1284 MB
+ok  tests/test_balance_ending_emu.py 70.1 s 1093 MB
+ok  tests/test_run_replaced_emu.py 55.9 s 1344 MB
+ok  tests/test_wiring_motion_emu.py 102.5 s 1514 MB
+ok  tests/test_playground_emu.py 35.4 s 1083 MB
+ok  tests/test_read_path_emu.py 15.0 s 1073 MB
+ok  tests/test_emuworld.py 23.1 s 602 MB
+ok  tests/test_real_fatal_exit.py 13.2 s 1286 MB
+ok  tests/test_balance_ending_emu.py 67.4 s 1093 MB
+ok  tests/test_clearstamp.py 3.6 s 310 MB
+ok  tests/test_rezero_settle.py 4.5 s 495 MB
+ok  tests/control_phone_tools.test.mjs 0.6 s 104 MB
+ok  tests/test_emu_parent_gone.py 7.5 s 522 MB
+ok  tests/test_command_age.py 2.6 s 322 MB
+ok  tests/test_camera_replaced.py 3.6 s 338 MB
+ok  tests/test_write_path_guard.py 10.7 s 500 MB
+ok  tests/test_rtclient_telemetry_golden.py 2.6 s 311 MB
+ok  tests/test_stop_admission_commit.py 2.6 s 248 MB
+ok  tests/control_ask_hub.test.mjs 0.6 s 101 MB
+ok  tests/script_plan.test.mjs 0.6 s 111 MB
+ok  tests/test_relink_freeze.py 2.6 s 267 MB
+ok  tests/control_eyeproj.test.mjs 0.6 s 96 MB
+ok  tests/kin_plate.test.mjs 0.6 s 113 MB
+ok  tests/test_page_schema_driver.py 1.4 s 236 MB
+ok  tests/css_tokens.test.mjs 0.6 s 113 MB
+ok  tests/test_session_calib_one_store.py 2.2 s 263 MB
+ok  tests/control_bus.test.mjs 0.6 s 112 MB
+ok  tests/control_ranges_ask.test.mjs 0.4 s 114 MB
+cloudgreen: the cores were 95 % busy, memory peaked at 2.7 GB
+parts 29 passed 131 skipped 0 red 0 red_once []
