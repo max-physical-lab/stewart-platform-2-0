@@ -297,7 +297,8 @@ def _cut_short(live, s, mode) -> str | None:
     """Why `mode` ends early, under the runner's lock. The daemon's verdict is told once."""
     dropped = daemon_dropped(s.machine, s.runner, mode)
     slow = mode.too_slow if isinstance(mode, ScriptRun) else None
-    return dropped or slow or camera_lost(live, s)
+    expired = "mutant: ended on stream expiry" if s.machine.stats["stream_expired"] else None
+    return dropped or expired or slow or camera_lost(live, s)
 
 
 def go_over(live, s, go: realmove.Go, by, lost: bool) -> None:
