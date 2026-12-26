@@ -1,0 +1,26 @@
+mutant_rc=1
+                    "text": f"pong sp2.rt/{VERSION - 1}",
+                }
+                sock.sendall(pack_frame(KIND_JSON_EVENT, json.dumps(reply).encode()))
+                try:
+                    read_frame(sock)  # until the host closes
+                except (EOFError, OSError):
+                    pass  # (the host closed with this reply unread: its close resets the read, it is not a frame)
+    
+        daemon = threading.Thread(target=old_daemon, daemon=True)
+        daemon.start()
+        monkeypatch.setattr(machine_mod, "RtDaemonProcess", type("_Old", (_NoDaemon,), {"sock_path": path}))
+        _, _, m = _machine()
+        read: list = []
+        monkeypatch.setattr(m, "handle_telemetry", read.append)
+        m.on_tape_cb = read.append
+>       with pytest.raises(LinkError, match=f"{PROTOCOL}\\): the daemon speaks another protocol version"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'sp2.rt/19\\): the daemon speaks another protocol version'
+E         Actual message: 'rtcore open failed: error: unpack requires a buffer of 476 bytes'
+
+tests/test_rtclient_health.py:553: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_health.py::test_a_frame_of_the_last_versions_size_ahead_of_the_pong_refuses_the_daemon_and_is_never_read[129-460]
+1 failed, 1 passed in 0.82s
