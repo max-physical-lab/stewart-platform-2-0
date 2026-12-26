@@ -1,0 +1,74 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /home/user/stewart-platform-2-0/.venv/bin/python
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 70 items / 69 deselected / 1 selected
+
+tests/test_recalibrate.py::test_through_the_hub_the_level_step_stores_the_level FAILED [100%]
+
+=================================== FAILURES ===================================
+_____________ test_through_the_hub_the_level_step_stores_the_level _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f87a63b1480>
+
+    def test_through_the_hub_the_level_step_stores_the_level(monkeypatch):
+        async def go():
+            out = await _level_run(monkeypatch)
+            got = out["result"]
+            assert got["ok"] and "level not measured" not in got["why"], got
+            assert out["level_source"] and max(abs(x) for x in out["level_deg"]) < 0.5, out["level_deg"]
+            assert out["state"] == "on"  # (holding at home: never released)
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:873: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        out = await _level_run(monkeypatch)
+        got = out["result"]
+>       assert got["ok"] and "level not measured" not in got["why"], got
+E       AssertionError: {'ok': False, 'code': 'failed', 'at': 1798251264.6252646, 'why': 'the level motion ended stood still for 0.06 s in all', ...}
+E       assert (False)
+
+tests/test_recalibrate.py:869: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T02:13:25.609+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: failed: the level motion ended stood still for 0.06 s in all
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798251197-20837.xml -
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_through_the_hub_the_level_step_stores_the_level
+================= 1 failed, 69 deselected in 68.85s (0:01:08) ==================
