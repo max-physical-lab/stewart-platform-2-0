@@ -1,0 +1,28 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T04:16:28.998+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+SCRIPT normal ended done made 199 sent 199 final-asks [(0.5, 1.3, 0.0), (0.5, 1.3, 0.0), (0.5, 1.3, 0.0), (0.5, 1.3, 0.0), (0.5, 1.3, 0.0)] last-sent-z 1.3 actual-setpoint-z 1.2995 measured-z 1.2959 lost None
+INTERVAL normal peak-sent-ms 5.28 max-pass-ms 5.227 delay-requested [0] rx-delays [] max-work-ms 1.3 max-attempt-ms 5.23
+REASON normal Hold [] done
+SCRIPT jitter1 ended script stopped because no target was sent for over 50 ms made 15 sent 15 final-asks [(0.2295, 0.5702, 0.0), (0.2743, 0.7444, 0.0), (0.2881, 0.7974, 0.0), (0.2967, 0.8299, 0.0), (0.3212, 0.9201, 0.0)] last-sent-z 0.9201 actual-setpoint-z 0.8865 measured-z 0.8829 lost None
+INTERVAL jitter1 peak-sent-ms 44.7 max-pass-ms 44.8 delay-requested [5, 10, 12, 20, 35, 40] rx-delays [] max-work-ms 41.0 max-attempt-ms 44.7
+REASON jitter1 Brake [{'t': 16.812713, 'kind': 'watchdog_hold', 'why': 'script stopped because no target was sent for over 50 ms'}] script stopped because no target was sent for over 50 ms
+SCRIPT jitter2 ended done made 23 sent 23 final-asks [(0.4273, 1.2256, 0.0), (0.4349, 1.2395, 0.0), (0.4575, 1.2734, 0.0), (0.4963, 1.2998, 0.0), (0.5, 1.3, 0.0)] last-sent-z 1.3 actual-setpoint-z 1.2984 measured-z 1.2947 lost None
+INTERVAL jitter2 peak-sent-ms 45.3 max-pass-ms 43.3 delay-requested [5, 10, 12, 20, 35, 40] rx-delays [] max-work-ms 40.8 max-attempt-ms 45.3
+REASON jitter2 Brake [{'t': 16.812713, 'kind': 'watchdog_hold', 'why': 'script stopped because no target was sent for over 50 ms'}] done
+SCRIPT jitter3 ended done made 23 sent 23 final-asks [(0.4304, 1.2314, 0.0), (0.4383, 1.2455, 0.0), (0.4621, 1.2787, 0.0), (0.4995, 1.3, 0.0), (0.5, 1.3, 0.0)] last-sent-z 1.3 actual-setpoint-z 1.2989 measured-z 1.2953 lost None
+INTERVAL jitter3 peak-sent-ms 44.063 max-pass-ms 45.211 delay-requested [5, 10, 12, 20, 35, 40] rx-delays [] max-work-ms 41.411 max-attempt-ms 44.063
+REASON jitter3 Brake [{'t': 16.812713, 'kind': 'watchdog_hold', 'why': 'script stopped because no target was sent for over 50 ms'}] done
+SCRIPT rx ended done made 172 sent 172 final-asks [(0.4895, 1.2983, 0.0), (0.4922, 1.2991, 0.0), (0.4951, 1.2996, 0.0), (0.4978, 1.2999, 0.0), (0.5, 1.3, 0.0)] last-sent-z 1.3 actual-setpoint-z 1.2953 measured-z 1.2917 lost None
+INTERVAL rx peak-sent-ms 4.342 max-pass-ms 4.144 delay-requested [0] rx-delays [5, 10, 12, 20, 35, 40] max-work-ms 1.3 max-attempt-ms 4.299
+REASON rx Brake [{'t': 16.812713, 'kind': 'watchdog_hold', 'why': 'script stopped because no target was sent for over 50 ms'}] done
+SCRIPT skip ended script stopped because no target was sent for over 50 ms made 2 sent 0 final-asks [(0.0006, 0.0, 0.0), (0.0502, 0.0367, 0.0)] last-sent-z None actual-setpoint-z 0.0 measured-z -0.0037 lost None
+INTERVAL skip peak-sent-ms 0.0 max-pass-ms 49.611 delay-requested [46] rx-delays [] max-work-ms 46.311 max-attempt-ms 96.316
+REASON skip Hold [{'t': 23.039615, 'kind': 'watchdog_hold', 'why': 'script stopped because no target was sent for over 50 ms'}] script stopped because no target was sent for over 50 ms
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
