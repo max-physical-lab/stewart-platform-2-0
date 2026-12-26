@@ -1,0 +1,25 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.55s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/fc1d7d68edf0662c/out/sp2_core-fc1d7d68edf0662c)
+
+running 1 test
+test safety::turnjump::tests::the_drives_of_the_previous_frame_count_as_driven ... FAILED
+
+failures:
+
+---- safety::turnjump::tests::the_drives_of_the_previous_frame_count_as_driven stdout ----
+
+thread 'safety::turnjump::tests::the_drives_of_the_previous_frame_count_as_driven' (11833) panicked at crates/sp2-core/src/safety/turnjump.rs:267:9:
+assertion `left == right` failed
+  left: None
+ right: Some((1, true))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    safety::turnjump::tests::the_drives_of_the_previous_frame_count_as_driven
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 130 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
