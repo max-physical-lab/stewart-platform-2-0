@@ -1,0 +1,29 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (1 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (0 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 271B  cpu 10s  writing  (idle 0s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 174 of 188 listed paths unchanged since their pass, not checked
+strict: vision/ellipse.py passes strict with 0 diagnostics: add it to [tool.basedpyright] strict
+strict: 188 listed paths, 1 of 3 candidates checked (failed)
+lint: basedpyright FAILED (12 s)
+lint: vulture ok (6 s)
+lint: rules ok (24 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (4 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 38s  (01-sh-tools-lint-sh.log)
