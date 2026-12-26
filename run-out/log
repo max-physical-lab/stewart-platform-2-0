@@ -1,0 +1,15 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-a732f659f2f7
+Traceback (most recent call last):
+  File "/tmp/run/sbg1o05a/measure.py", line 222, in <module>
+    trial(int(sys.argv[1]),int(sys.argv[2]),sys.argv[3],sys.argv[4])
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/run/sbg1o05a/measure.py", line 180, in trial
+    with h:
+         ^
+  File "/home/user/stewart-platform-2-0/evals/agentbench/hub.py", line 119, in __enter__
+    self.until("the hub's first answer", up, START_S)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/agentbench/hub.py", line 71, in until
+    raise RuntimeError(f"not within {secs:g} s: {what}; state {self.state()}")
+RuntimeError: not within 120 s: the hub's first answer; state {'t': 13.425, 'state': 'stopped', 'power': 'stopped', 'mode': 'idle', 'busy': False, 'pose': [0.008, -0.007, -0.067, -0.001, -0.004, -0.0], 'driver': None, 'home': [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], 'level': [0.0, 0.0], 'motor': 'on', 'fault': None, 'next': ['power enable'], 'park': {'why_not': 'stopped with the drives on: they hold where the Stop braked; `power enable` takes the machine again'}, 'stopped': {'cause': 'connect', 'why': 'stopped by sp2-daemon (connect: the board accepted it: found On at connect; ) at t=13.0 s'}}
