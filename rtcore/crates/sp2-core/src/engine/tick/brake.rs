@@ -178,7 +178,7 @@ impl ControlEngine {
     pub(super) fn shift_frame(&mut self, step: &[f64; LEGS]) {
         if self.enc.initialized {
             for i in 0..LEGS {
-                self.enc.q[i] += step[i];
+                self.enc.q[i] -= step[i];
             }
         }
         for i in 0..LEGS {
