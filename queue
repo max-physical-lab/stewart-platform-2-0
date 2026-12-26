@@ -1107,3 +1107,5 @@ hv3jte0 cmd heavy-side hv3jte0 uv run python -m evals.balltests G2 --seeds 0-9 -
 hv3jte1 cmd heavy-side hv3jte1 uv run python -m evals.balltests G4 --seeds 0-9 --truth tennis -j 4 > $OUT/r.jsonl
 hv3jte2 cmd heavy-side hv3jte2 uv run python -m evals.balltests H3 --seeds 0-9 --truth tennis -j 4 > $OUT/r.jsonl
 hv3jte3 cmd heavy-side hv3jte3 uv run python -m evals.balltests H6 --seeds 0-9 --truth tennis -j 4 > $OUT/r.jsonl
+hh72jobs-pair cmd host-hold hh72jobs-pair OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1 CARGO_BUILD_JOBS=4 timeout -k 4 275 sh tools/test-one.sh tests/test_move_job_emu.py -n 2 --dist load --maxschedchunk=1 --durations=9
+hh72jobs-path cmd host-hold hh72jobs-path OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1 CARGO_BUILD_JOBS=4 timeout -k 4 275 sh tools/test-one.sh tests/test_move_job_emu.py -k 'test_1_a_move_from_x or test_6_an_unknown_id' --durations=2
