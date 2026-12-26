@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+G1-pingpong-4-move 11.5
+G3-pingpong-8-move 12.18
+G3-pingpong-7-move 15.43
+G3-pingpong-0-move 15.8
+G3-pingpong-11-move 21.67
+G3-tennis-0-move 24.76
+G3-tennis-24-move 26.11
+G3-pingpong-21-move 27.45
