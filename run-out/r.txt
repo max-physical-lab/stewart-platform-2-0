@@ -1,0 +1,15 @@
+
+running 2 tests
+test engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it ... ok
+test engine::tube::age_tests::the_age_of_the_aim_counts_from_when_its_vertex_was_received ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 127 filtered out; finished in 0.01s
+
+
+running 3 tests
+test a_machine_off_and_on_again_holds_no_expired_stream ... ok
+test the_followed_commands_age_counts_on_past_the_streams_ttl_until_another_command ... ok
+test a_balance_follows_the_newest_command_in_its_cone_and_an_older_one_only_off_it ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+
