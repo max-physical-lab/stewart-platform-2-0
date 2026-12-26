@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+G3-tennis-0-move 12.26
+G1-tennis-0-move 13.06
+G1-tennis-0-lie 15.2
+G3-tennis-0-lie 18.57
+H3-tennis-0-move 26.57
+H3-tennis-0-lie 28.2
+F3-tennis-0-lie 29.98
+F3-tennis-0-move 33.39
+G3-pingpong-0-move 40.97
+G1-pingpong-0-move 44.44
+H3-pingpong-0-move 50.18
+F3-pingpong-0-move 53.9
