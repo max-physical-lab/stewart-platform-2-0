@@ -1,0 +1,25 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..................................F..........                            [100%]
+=================================== FAILURES ===================================
+______________ test_a_second_level_off_does_not_change_the_reason ______________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_a_second_level_off_does_not_change_the_reason(rig_json):
+        bench = Bench(rig_json)
+        bench.run(0.4)
+        bench.blind = True
+        bench.bal.level_off("first reason")
+        lean = bench.bal.lean.copy()
+        bench.bal.level_off("second reason")
+>       assert bench.bal.level_reason == "first reason" and np.allclose(bench.bal.lean, lean)
+E       AssertionError: assert ('second reason' == 'first reason'
+E         
+E         - first reason
+E         + second reason)
+
+tests/test_camera_lost.py:582: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_a_second_level_off_does_not_change_the_reason
+1 failed, 44 passed in 4.52s
+rc=1
