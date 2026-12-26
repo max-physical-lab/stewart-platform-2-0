@@ -1,0 +1,28 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...................F...                                                  [100%]
+=================================== FAILURES ===================================
+_ test_the_cause_names_the_mean_the_bound_and_what_to_do_and_distinguishes_silence_from_late_feedback _
+
+    def test_the_cause_names_the_mean_the_bound_and_what_to_do_and_distinguishes_silence_from_late_feedback():
+        _, behind = reported(balance(), [812.0] * 100)
+        margin = balance().loop_margin()
+        assert margin is not None
+        allows = f"{1e3 * margin.max_command_age_s:.0f} ms"
+        assert behind is not None and "averaging 812 ms old" in behind and allows in behind and "1.8 s" in behind, behind
+        assert "bench.ballrun" in behind
+        rule, mode = CommandAge(), balance()
+        for i in range(100):
+            rule.judge(mode, telemetry(link_s=i / HZ, aim_age_ms=100.0 + 20 * i, flags=FLAG_STREAM_EXPIRED))
+        silent = rule.take(mode)
+>       assert (
+            silent is not None
+            and "no newer command reached the plate" in silent
+            and "Late commands" in silent
+            and "check the log" in silent
+        )
+E       AssertionError: assert ('the plate followed commands averaging 1000 ms old over 1.8 s, over the 80 ms balancing allows: no newer command reached the plate. The log around this time shows what held the host up' is not None and 'no newer command reached the plate' in 'the plate followed commands averaging 1000 ms old over 1.8 s, over the 80 ms balancing allows: no newer command reached the plate. The log around this time shows what held the host up' and 'Late commands' in 'the plate followed commands averaging 1000 ms old over 1.8 s, over the 80 ms balancing allows: no newer command reached the plate. The log around this time shows what held the host up')
+
+tests/test_command_age.py:203: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_command_age.py::test_the_cause_names_the_mean_the_bound_and_what_to_do_and_distinguishes_silence_from_late_feedback
+1 failed, 22 passed in 1.12s
