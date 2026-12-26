@@ -2811,3 +2811,6 @@ agfW1 cmd target-age agfW1 sh tools/test-one.sh tests/test_command_age.py
 agfW3 cmd target-age agfW3 sh tools/test-one.sh tests/test_command_age_emu.py
 agfW7 cmd target-age agfW7 uv run python -I tools/test_weaken_check.py origin/main HEAD
 rhbplainpfin cmd heavy-side rhbplainpfin test "$(git rev-parse HEAD)" = 928a9a8f0546452a15f32c9d025ff7038c38c346 && echo ZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCnA9UGF0aCgnY29udHJvbC9iYWxhbmNlci5weScpCnM9cC5yZWFkX3RleHQoKQphc3NlcnQgcy5jb3VudCgnaWYgZXN0WyJmcmVlIl06Jyk9PTEKcC53cml0ZV90ZXh0KHMucmVwbGFjZSgnaWYgZXN0WyJmcmVlIl06JywnaWYgRmFsc2U6JykpCg== | base64 -d | uv run python - && timeout 280s uv run python -m evals.simgap sim F1 F5 --truth pingpong --draws 6-7 -j 4 > "$OUT/r.jsonl"
+agfY0 cmd target-age agfY0 npm run lint
+agfY3 cmd target-age agfY3 sh tools/test-one.sh tests/test_command_age_emu.py
+agfY1 cmd target-age agfY1 sh tools/test-one.sh tests/test_command_age.py
