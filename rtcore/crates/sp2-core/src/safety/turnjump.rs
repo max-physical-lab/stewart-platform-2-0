@@ -161,6 +161,7 @@ impl TurnJudge {
 
         let mut legs = 0u8;
         let mut was_rad = [0.0; LEGS];
+        let leg0_prev_th = self.legs[0].last.map(|l| l.2);
         for (i, leg) in self.legs.iter_mut().enumerate() {
             if (qok >> i) & 1 == 0 || !q[i].is_finite() || !t[i].is_finite() || !th[i].is_finite() {
                 leg.gap = leg.last.is_some();
@@ -179,7 +180,7 @@ impl TurnJudge {
                         || ti < leg.until
                         || if driven {
                             // The command over the span is known only where sent entries cover both ends.
-                            match self.sent.cmd_delta(i, th_prev, th[i]) {
+                            match self.sent.cmd_delta(i, leg0_prev_th.unwrap_or(th_prev), th[0]) {
                                 Some(cmd) => (step - cmd).abs() >= TURN_RAD / 2.0,
                                 None => true,
                             }
