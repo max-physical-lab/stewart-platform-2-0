@@ -186,6 +186,7 @@ fn with_link_time_equal_to_tick_time_the_engine_gives_what_it_gave_before() {
     }
     // A pose stream into its TTL expiry (40 ticks) and the brake after it.
     assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        exposure_s: None,
         pose: [0.0, 0.0, 3.0, 0.0, 0.0, 0.0],
         expires_at: t + 0.05,
     }));

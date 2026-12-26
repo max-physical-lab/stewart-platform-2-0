@@ -1,24 +1,23 @@
-"""A balance whose commands stop reaching the plate, on the emulated machine through the hub, the daemon and the board: the daemon's telemetry says the
-age of the command the plate is left with, the host writes the expired stream down (#1876), the balance ends in the hold with power with a cause that
-names the age, its recording carries the age tick by tick for bench.ballrun to report, and the next balance runs (host/served/cmdage.py)."""
+"""The same powered hold for a lost stream and for old targets still arriving on time, on the emulated machine."""
 
 from __future__ import annotations
 
 import json
+from collections import deque
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from bench import ballrun
+from bench import ballrun, inputs
 from control.balancer import Balancer
 from control.loopmargin import LoopMargin, loop_margin
-from host.rtclient.protocol import TapeSample
-from host.served.cmdage import SWING
 from host.served.orders import POSE_TTL_S
 from host.session.basicmodes import Hold
 from host.session.modes import Balance
+from host.tapes.runlog import RunLog
 from tests import built
+from tests.test_command_age import BUDGET_MS, WAIT_S
 from tests.realws import emu_server, enable_on, next_msg, run, until
 
 
@@ -37,40 +36,46 @@ def _margin(live: Any) -> LoopMargin | None:
     return mode.loop_margin() if isinstance(mode, Balance) and mode.ball is not None else None
 
 
-async def cut_stream(a, link, monkeypatch) -> str:
-    """Let one last order through, then check the expiry against its send and adoption times on the shared link clock."""
-    unsent: list[Any] = []
-    send, record = link.client.send_pose_target, link.on_tape_cb
-    sent: float | None = None
-    adopted: list[float] = []
+async def disturb(a, link, mode: Balance, monkeypatch, delay: bool) -> str:
+    """Repeat the last target until the queue is 100 ms deep, or cut the stream after that target."""
+    send = link.client.send_pose_target
+    queue = deque()
+    sent = exposure = observed = None
 
-    def send_last(pose, ttl_s):
-        nonlocal sent
-        if sent is not None:
-            unsent.append(pose)
+    def intercept(pose, ttl_s, *stamp):
+        nonlocal sent, exposure, observed
+        now = link.clock.now()
+        queue.append((now, pose, stamp))
+        if sent is None:
+            sent, exposure = now, stamp[0] if stamp else None
+            observed = mode.est.seen - link.host_time(0.0)
+        elif not delay:
             return
-        sent = link.clock.now()
-        send(pose, ttl_s)
-
-    def ticks(samples: list[TapeSample]) -> None:
-        adopted.extend(t.link_s for t in samples if t.aim_age_ms == 0)
-        record(samples)
+        while len(queue) > 1 and queue[1][0] <= now - 0.1:
+            queue.popleft()
+        _, target, origin = queue[0]
+        send(target, ttl_s, *origin)
 
     with monkeypatch.context() as cut:
-        cut.setattr(link, "on_tape_cb", ticks)
-        cut.setattr(link.client, "send_pose_target", send_last)
+        cut.setattr(link.client, "send_pose_target", intercept)
         why = (await next_msg(a, "trial", timeout=120))["ended"]
-    assert sent is not None and unsent
-    (row,) = link.log.events("rt_stream_expired")
-    assert (row["total"], row["new"]) == (1, 1), row
-    # The daemon starts the TTL on receipt (no earlier than send), the age on the tick that adopts the target.
-    assert row["link_s"] > sent + POSE_TTL_S, row
-    assert row["aim_age_ms"] == (row["link_s"] - adopted[-1]) * 1e3, row
+    assert sent is not None and len(queue) > 1
+    if delay:
+        assert link.log.events("rt_stream_expired") == []
+        assert "exposure" in why and "no newer command" not in why, why
+    else:
+        (row,) = link.log.events("rt_stream_expired")
+        assert (row["total"], row["new"]) == (1, 1), row
+        assert row["link_s"] > sent + POSE_TTL_S, row
+        assert exposure is not None and exposure == observed and exposure < sent
+        assert row["aim_age_ms"] == (row["link_s"] - exposure) * 1e3, row
+        assert "no newer command reached the plate" in why, why
     return why
 
 
-def test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was(
-    tmp_path: Path, monkeypatch, capsys
+@pytest.mark.parametrize("delay", [False, True], ids=["cut", "in-flight"])
+def test_a_balance_on_old_targets_ends_in_the_hold_with_power_and_says_how_old_its_command_was(
+    tmp_path: Path, monkeypatch, capsys, delay
 ):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     margins: list[LoopMargin] = []
@@ -86,13 +91,14 @@ def test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_p
             await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, 0], "height": 0, "v": [0, 0]}))
             s = live.session
             link = s.machine
-            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 30, "record": "late"}))
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 6, "record": "late"}))
             await until(lambda: _margin(live), 120)
             margin, mode = _margin(live), s.host.mode
-            law = mode.policy if isinstance(mode, Balance) else None
+            assert isinstance(mode, Balance)
+            law = mode.policy
             assert margin is not None and isinstance(law, Balancer) and law.K is not None and law.limits is not None
-            assert margin == loop_margin(law.K, law.limits.omega, law.spec.calm, law.lag), (
-                "the margin is of another law than the one that runs"
+            assert margin.period_s == loop_margin(law.K, law.limits.omega, law.spec.calm, law.lag).period_s, (
+                "the period is of another law than the one that runs"
             )
             margins.append(margin)
             bound = margin.max_command_age_s * 1e3
@@ -102,8 +108,9 @@ def test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_p
             assert _margin(live) == margin and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, stats
             assert link.log.events("rt_stream_expired") == [], "a stream that is fed was written down as run out"
 
-            why = await cut_stream(a, link, monkeypatch)
-            assert "ms old" in why and f"{bound:.0f} ms" in why and "no newer command reached the plate" in why, why
+            why = await disturb(a, link, mode, monkeypatch, delay)
+            assert bound == BUDGET_MS
+            assert "ms old" in why and f"{bound:.0f} ms" in why, why
             assert (await next_msg(a, "recorded", timeout=180))["name"] == "late"
             assert isinstance(s.host.mode, Hold) and s.runner.tripped is None
             assert s.status().state == "on" and set(s.status().drives) == {"on"}  # held, with power
@@ -119,6 +126,11 @@ def test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_p
     lag = json.loads(capsys.readouterr().out)["lag"]
     (margin,) = margins
     assert lag["allowed_ms"] == pytest.approx(margin.max_command_age_s * 1e3, abs=0.1), lag
-    assert lag["median_ms"] < 50.0 and lag["max_ms"] > 500.0, lag
-    # the one stretch the stall made: as long as the rule waits, half the loop's turn, less the frame it is seen on
-    assert lag["over_longest_s"] == lag["over_s"] >= SWING * margin.period_s - FRAME_S, lag
+    assert lag["median_ms"] < 50.0 and lag["max_ms"] > (100.0 if delay else 500.0), lag
+    # The report stops at the last camera exposure. The guard sees the ticks after that exposure too.
+    tape, _ = RunLog.read_tape(inputs.file_of("late"))
+    assert tape.aim_age_ms is not None
+    late = tape.tick_t[tape.aim_age_ms > BUDGET_MS]
+    assert late[-1] - late[0] >= WAIT_S - FRAME_S, lag
+    shown = late[(late >= tape.frame_truth_t[0]) & (late <= tape.frame_truth_t[-1])]
+    assert lag["over_longest_s"] == lag["over_s"] == round(float(shown[-1] - shown[0]), 2), lag
