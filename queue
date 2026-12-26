@@ -3309,3 +3309,5 @@ nocam2145aa cmd sight-turns-with-the-ball nocam2145-a210 PYTHONPATH=. uv run --f
 nocam2145ab cmd sight-turns-with-the-ball nocam2145-a215 PYTHONPATH=. uv run --frozen python -m evals.balltests F3 G1 G2 --seeds 15-19 -j 4 > $OUT/r.txt 2>&1
 nocam2145ac cmd sight-turns-with-the-ball-b nocam2145-b10 PYTHONPATH=. uv run --frozen python -m evals.balltests F3 G1 G2 --seeds 10-14 -j 4 > $OUT/r.txt 2>&1
 nocam2145ad cmd sight-turns-with-the-ball-b nocam2145-b15 PYTHONPATH=. uv run --frozen python -m evals.balltests F3 G1 G2 --seeds 15-19 -j 4 > $OUT/r.txt 2>&1
+nocam2145ae cmd sight-turns-with-the-ball nocam2145-bf-a2t sh tools/test-one.sh tests/test_ballfilter.py > $OUT/r.txt 2>&1
+nocam2145af cmd sight-turns-with-the-ball nocam2145-redmain git show e2f8e8d3eb:control/estimator.py > control/estimator.py && git show e2f8e8d3eb:control/kfkernel.py > control/kfkernel.py && sh tools/test-one.sh tests/test_ballfilter.py > $OUT/r.txt 2>&1
