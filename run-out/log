@@ -1,0 +1,61 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T07:15:55.631+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+{"ts": "2026-12-26T07:15:56.111+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+the lamp read 0 with 1 asked last: sent again
+the lamp read 0 with 1 asked last: sent again
+F3-pingpong-11-move v.08 38.17 [False, False, 59.3, 63.72, None] [None, None, False, 0.00431, None]
+F3-pingpong-1-move v.08 38.87 [False, False, 58.8, 59.84, None] [None, None, False, 0.00332, None]
+H3-pingpong-1-move v.1 57.61 [False, False, 108.3, 25.3, None] [None, None, False, 0.00084, None]
+H3-pingpong-11-move v.1 57.76 [False, False, 88.0, 31.9, None] [None, None, False, 0.00027, None]
+G1-pingpong-11-move v.125 66.58 [False, False, 31.0, 3.55, None] [None, None, False, 0.00362, None]
+G1-pingpong-1-move v.125 67.56 [False, False, 30.3, 3.26, None] [None, None, False, 0.00237, None]
+G3-pingpong-11-move v.15 75.83 [False, False, 30.4, 3.61, None] [None, None, False, 0.00178, None]
+G3-pingpong-1-move v.15 76.73 [False, False, 87.9, 8.75, None] [None, None, False, 0.00361, None]
+G1-pingpong-11-move v.05 85.21 [False, False, 30.4, 3.78, None] [None, None, False, 0.00232, None]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+G1-pingpong-1-move v.05 86.87 [False, False, 30.3, 3.25, None] [None, None, False, 0.00056, None]
+{"ts": "2026-12-26T07:17:17.488+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T07:17:19.088+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+F3-tennis-11-move v.08 106.65 [False, False, 69.9, 57.2, None] [None, None, False, 0.00368, None]
+F3-tennis-1-move v.08 108.79 [False, True, 84.9, 64.42, None] [None, None, False, 0.00161, None]
+H3-tennis-11-move v.1 118.72 [False, False, 79.3, 26.25, None] [None, None, False, 0.00501, None]
+H3-tennis-1-move v.1 122.25 [False, True, 146.9, 9.13, None] [None, None, False, 0.0, None]
+G1-tennis-11-move v.125 125.1 [False, False, 49.6, 4.53, None] [None, None, False, 0.00117, None]
+G1-tennis-1-move v.125 128.88 [False, False, 80.8, 8.21, None] [None, None, False, 0.00059, None]
+G3-tennis-11-move v.15 131.68 [False, False, 72.9, 7.78, None] [None, None, False, 0.00172, None]
+G3-tennis-1-move v.15 135.62 [False, False, 117.7, 13.72, None] [None, None, False, 0.0, None]
+G1-tennis-11-move v.05 138.27 [False, False, 55.7, 4.83, None] [None, None, False, 0.00113, None]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+G1-tennis-1-move v.05 142.02 [False, False, 84.4, 8.32, None] [None, None, False, 0.0, None]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
