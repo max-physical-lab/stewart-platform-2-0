@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+margin LoopMargin(max_command_age_s=0.11054909592455271, period_s=1.0547134622626657)
+0 tennis G1 0 T50 None False None shakes [21.84, 30.17, 52.67, 76.42, 78.92] 4.1
+20 pingpong G1 2 T60 None False None late [20.69, 28.19, 55.69, 83.21, 91.1] 15.37
+40 tennis G1 5 T60 None True None None [21.62, 29.12, 56.62, 84.14, 92.03] 25.32
+60 pingpong G1 7 T50 None False None late [24.97, 29.9, 53.51, 77.11, 82.05] 33.98
+80 pingpong H1 9 T60 None False None shakes [22.98, 30.06, 57.14, 84.64, 91.73] 43.04
+100 tennis H1 12 T60 None True None None [21.35, 28.44, 55.52, 83.02, 90.1] 51.36
+120 tennis G1 15 T50 None True None None [24.91, 29.84, 53.45, 77.05, 81.99] 60.73
+140 tennis H1 17 T60 None False None shakes [22.18, 29.27, 56.35, 83.85, 90.93] 69.05
+160 pingpong H1 19 T50 None False push 1 gave the ball 31 mm/s of the 50 asked: too slow None [23.52, 31.86, 54.36, 78.11, 80.61] 78.04
+180 tennis H1 22 T60 None False None shakes [22.65, 29.74, 56.82, 84.32, 91.4] 87.43
+done 200 95.65631509499963
