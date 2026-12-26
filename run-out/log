@@ -1,0 +1,58 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.84s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 21 tests
+test ipc::dispatch::tests::confirmed_stop_coalescing_never_answers_a_different_request ... ok
+test ipc::dispatch::tests::full_confirmation_table_does_not_prevent_an_urgent_stop ... ok
+test ipc::dispatch::tests::resume_motion_tells_the_engine_the_cone_before_it_asks_the_board ... ok
+test ipc::flush::tests::a_report_is_at_most_once_a_second_and_the_next_one_carries_every_rise_in_between ... ok
+test ipc::flush::tests::a_health_frame_sent_carries_the_daemons_drop_counts ... ok
+test ipc::flush::tests::a_rising_count_of_refused_events_is_told_to_the_client_as_a_running_total_since_it_connected ... ok
+test ipc::flush::tests::a_snapshot_a_newer_one_replaces_before_it_is_sent_is_counted_and_told ... ok
+test ipc::flush::tests::an_anchor_whose_link_clock_was_unreadable_is_sent_with_null_time_and_scale ... ok
+test ipc::flush::tests::a_count_that_rises_while_the_queue_has_no_room_is_told_when_room_returns ... ok
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+test ipc::tests::a_binary_target_whose_link_clock_is_unreadable_is_counted_for_the_client ... ok
+test ipc::flush::tests::an_imu_query_and_the_stream_have_indistinguishable_answers ... FAILED
+sp2-daemon ipc: a board state held for the next client was replaced by a newer one; dropped: BoardState { state: "off", drives: ["on", "on", "on", "on", "on", "on"], fault: None }
+sp2-daemon ipc: a board state held for the next client was replaced by a newer one; dropped: BoardState { state: "enabling", drives: ["on", "on", "on", "on", "on", "on"], fault: None }
+test ipc::tests::a_fast_target_the_command_ring_refuses_is_counted_for_the_client ... ok
+test ipc::tests::binary_targets_expire_on_the_link_clock ... ok
+sp2-daemon ipc: 64 stop outcomes held for the next client; dropped the oldest: StopOutcome { cause: "client_eof", ok: true, refused: false, text: "0", token: None }
+sp2-daemon ipc: 64 stop outcomes held for the next client; dropped the oldest: StopOutcome { cause: "client_eof", ok: true, refused: false, text: "1", token: None }
+test ipc::tests::a_held_board_state_never_takes_the_place_of_a_stop_outcome ... ok
+sp2-daemon ipc: a board state held for the next client was replaced by a newer one; dropped: BoardState { state: "off", drives: ["off", "off", "off", "off", "off", "off"], fault: None }
+test ipc::tests::the_newest_board_state_no_client_heard_is_told_to_the_next_one ... ok
+test ipc::tests::stop_outcomes_no_client_heard_are_told_to_the_next_one_in_order ... ok
+test ipc::upload::tests::a_path_that_begins_takes_the_place_of_the_one_under_way ... ok
+test ipc::upload::tests::a_trajectory_that_leaves_reach_between_its_samples_is_refused_and_nothing_is_staged ... ok
+test ipc::upload::tests::a_path_is_staged_whole_after_its_last_slice_and_no_other_piece_gets_into_it ... ok
+test ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply ... FAILED
+test ipc::dispatch::tests::old_session_stop_outcome_cannot_answer_reused_ipc_id ... ok
+
+failures:
+
+---- ipc::flush::tests::an_imu_query_and_the_stream_have_indistinguishable_answers stdout ----
+
+thread 'ipc::flush::tests::an_imu_query_and_the_stream_have_indistinguishable_answers' (23300) panicked at crates/sp2-daemon/src/ipc/flush.rs:414:9:
+assertion `left == right` failed
+  left: [7, 8, 9, 10, 11]
+ right: [7, 8, 9, 11]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply stdout ----
+
+thread 'ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply' (23298) panicked at crates/sp2-daemon/src/ipc/flush.rs:257:9:
+assertion failed: flush_to_client(ch, &mut tape_buf, &mut anchors, drops, out,
+    &mut Held::default(), &mut StopWaiters::default())
+
+
+failures:
+    ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply
+    ipc::flush::tests::an_imu_query_and_the_stream_have_indistinguishable_answers
+
+test result: FAILED. 19 passed; 2 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`
