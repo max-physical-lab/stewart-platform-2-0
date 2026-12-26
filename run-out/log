@@ -1,0 +1,104 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /home/user/stewart-platform-2-0/.venv/bin/python
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 15 items / 12 deselected / 3 selected
+
+tests/test_balance_control.py::test_the_filter_follows_the_frames_while_the_machine_is_stopped FAILED [ 33%]
+tests/test_ballenv.py::test_zero_action_is_the_law_bit_for_bit[40] PASSED [ 66%]
+tests/test_ballenv.py::test_zero_action_is_the_law_bit_for_bit[1] FAILED [100%]
+
+=================================== FAILURES ===================================
+_______ test_the_filter_follows_the_frames_while_the_machine_is_stopped ________
+
+    def test_the_filter_follows_the_frames_while_the_machine_is_stopped():
+        # stopped (or faulted) the host asks no poses, but frames still come: the filter goes on to them
+        p = Plant("golf")
+        assert p.ball is not None and p.tilt_cap is not None
+        trial = Trial(p, Balancer(p.ball.k, pivot(p), p.tilt_cap))
+        start = p.t
+        ticks = trial.run(0.2)["crank_t"]
+        expected = start + np.arange(round(0.2 * HOST_HZ)) / HOST_HZ
+>       np.testing.assert_allclose(ticks, expected, rtol=0, atol=p.m.opt.timestep)
+E       AssertionError: 
+E       Not equal to tolerance rtol=0, atol=0.0001
+E       
+E       (shapes (2000,), (160,) mismatch)
+E        ACTUAL: array([6.2806, 6.2807, 6.2808, ..., 6.4803, 6.4804, 6.4805], shape=(2000,))
+E        DESIRED: array([6.2806 , 6.28185, 6.2831 , 6.28435, 6.2856 , 6.28685, 6.2881 ,
+E              6.28935, 6.2906 , 6.29185, 6.2931 , 6.29435, 6.2956 , 6.29685,
+E              6.2981 , 6.29935, 6.3006 , 6.30185, 6.3031 , 6.30435, 6.3056 ,...
+
+tests/test_balance_control.py:105: AssertionError
+__________________ test_zero_action_is_the_law_bit_for_bit[1] __________________
+
+dec_ticks = 1
+
+    @pytest.mark.parametrize("dec_ticks", [round(DECISION_S * HOST_HZ), 1])
+    def test_zero_action_is_the_law_bit_for_bit(dec_ticks):
+        """The sightings of a zero-action episode are Machine.play's (evals/balltests.py), exactly, over the same window."""
+        drawn = machines.measured("tennis", 3)
+        _p, log, _how = bt.Machine("tennis", "tennis", "", "").play("G1", 3, drawn=drawn)
+        env = BallEnv(
+            "G1", ball="tennis", truth="tennis", draw=machines.measured, episode_s=3.0, decision_s=dec_ticks / HOST_HZ
+        )
+>       _seen, infos = _run(env, 3, np.zeros(2))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballenv.py:46: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_ballenv.py:28: in _run
+    obs, info = env.reset(seed=seed)
+                ^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <evals.ballenv.BallEnv object at 0x7fd4ec13cf50>, seed = 3
+options = None
+
+    def reset(self, *, seed: int, options=None) -> tuple[np.ndarray, dict]:
+        """A new episode: the machine, ball and program `seed` names, run to the program's start. (options: accepted, as gymnasium's, and unused.)"""
+        if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+            raise ValueError(f"seed {seed!r}: a whole number from 0")
+        program = balltests.program(self.test, seed)
+        limit = program.secs if self.episode_s is None else self.episode_s
+        if not (math.isfinite(limit) and 0 < limit <= program.secs):
+            raise ValueError(f"episode_s {self.episode_s!r}: between 0 and the program's {program.secs:g} s")
+        self.close()
+        drawn = self.draw(self.truth, seed)
+        self._program, self._limit, self._drawn, self._seed = program, limit, drawn, seed
+        self._scale = (
+            program.off_mm[0]
+            if program.path is not None
+            else balltests.BACK_MM
+            if program.pushes
+            else program.arrive_mm
+        )
+        self._machine = _machine_vec(drawn)
+        self._tilts: list[tuple[float, float]] = []
+        self._prev_action = np.zeros(2)
+        self._prev_rel = 0.0
+        chan = _Chan()
+        self._chan = chan
+        self._thread = threading.Thread(
+            target=self._worker, args=(chan, drawn, program), name="be-ballenv", daemon=True
+        )
+        self._thread.start()
+        snap = chan.take()
+        if snap is None:
+            self._active = False
+            if chan.error is not None:
+                raise chan.error
+>           raise RuntimeError(f"{self.test} seed {seed}: the ball did not come to rest at the start")
+E           RuntimeError: G1 seed 3: the ball did not come to rest at the start
+
+evals/ballenv.py:377: RuntimeError
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798255109-11321.xml -
+=========================== short test summary info ============================
+FAILED tests/test_balance_control.py::test_the_filter_follows_the_frames_while_the_machine_is_stopped
+FAILED tests/test_ballenv.py::test_zero_action_is_the_law_bit_for_bit[1] - Ru...
+============ 2 failed, 1 passed, 12 deselected in 103.22s (0:01:43) ============
