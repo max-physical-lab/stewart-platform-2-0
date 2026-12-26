@@ -1,0 +1,12 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== synthetic straight, sd .21 L1 v50 drag113 compensated
+t=2.50 sig=0.000 P88=24726 drag=897.0 vel=46.5 Pvv=90
+== drag after hand (test_ballfilter replica)
+phase1 end: sig=0.000 P88=20909 drag=139.3
+hand 0: sig=0.000 P88=58551 drag=139.3 lies=True
+hand 1: sig=0.000 P88=62470 drag=139.3 lies=True
+hand 2: sig=0.000 P88=58899 drag=139.3 lies=True
+hand 3: sig=0.000 P88=62116 drag=139.3 lies=True
+phase3 run0: sig=0.000 P88=20427 drag=201.5 lies=True
+phase3 run1: sig=0.009 P88=14371 drag=139.9 lies=True
+phase3 run2: sig=0.000 P88=12613 drag=149.7 lies=True
