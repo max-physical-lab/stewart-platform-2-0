@@ -70,6 +70,9 @@ struct Rig {
     plant: [f64; LEGS],
     /// Added to the G474 stamps: a jump in them with the loop clock steady is a stretch the engine did not see.
     stamp_skew: f64,
+    /// A leg whose answer stopped coming: the board reports its last read (angle and stamp) while the
+    /// plant keeps following the commands.
+    held: Option<(usize, f64, f64)>,
 }
 
 impl Rig {
@@ -83,6 +86,7 @@ impl Rig {
             seq: 0,
             plant: q0,
             stamp_skew: 0.0,
+            held: None,
         }
     }
 
@@ -94,7 +98,7 @@ impl Rig {
     fn frame_with(&mut self, state: BoardState, emergency_stop: bool) -> TickOutput {
         self.t += DT;
         self.seq = self.seq.wrapping_add(1);
-        let st = StatusSnapshot {
+        let mut st = StatusSnapshot {
             seq: self.seq,
             board_state: state,
             drives: [if state == BoardState::On {
@@ -114,6 +118,10 @@ impl Rig {
             fw: 1,
             back_mask: None,
         };
+        if let Some((leg, q, stamp)) = self.held {
+            st.q_rad[leg] = q;
+            st.t_s[leg] = stamp;
+        }
         let out = self.eng.step(TickInput {
             t: self.t,
             link_t: self.t,
@@ -125,6 +133,15 @@ impl Rig {
             self.plant = q;
         }
         out
+    }
+
+    /// Leg `leg` stops answering: the board keeps reporting its last read while the plant moves on.
+    fn hold_leg(&mut self, leg: usize) {
+        self.held = Some((leg, self.plant[leg], self.t));
+    }
+
+    fn release_leg(&mut self) {
+        self.held = None;
     }
 
     /// Two Off frames, then On: the engine is On, and `SETTLE_TICKS` steady frames have passed.
@@ -351,11 +368,11 @@ fn two_frames_drained_in_one_tick_are_judged_in_arrival_order() {
     r.bring_on();
     let mut turned = r.plant;
     turned[2] += TURN_RAD;
-    // After the last judged read (at `r.t`): frame A reads a whole turn on leg 2 20 ms on, and frame B 1.25 ms after A
-    // reads the same. Frame B alone spans 21.25 ms from the last judged read, a span in which the crank can make a whole
+    // After the last judged read (at `r.t`): frame A reads a whole turn on leg 2 10 ms on, and frame B 1.25 ms after A
+    // reads the same. Frame B alone spans 11.25 ms from the last judged read, a span in which the crank can make a whole
     // turn at its top speed, so only A's own judgement trips.
-    let a = on_frame(r.seq.wrapping_add(1), r.t + 0.020, turned);
-    let b = on_frame(r.seq.wrapping_add(2), r.t + 0.020 + DT, turned);
+    let a = on_frame(r.seq.wrapping_add(1), r.t + 0.010, turned);
+    let b = on_frame(r.seq.wrapping_add(2), r.t + 0.010 + DT, turned);
     r.eng.judge_arrival(&a);
     r.eng.judge_arrival(&b);
     let out = r.eng.step(TickInput {
@@ -369,4 +386,49 @@ fn two_frames_drained_in_one_tick_are_judged_in_arrival_order() {
     assert_eq!(out.trips, 1);
     assert!(out.power_stop);
     assert_eq!(out.send_q, None);
+}
+
+#[test]
+fn a_fast_move_with_one_answer_missing_for_150_ms_trips_nothing() {
+    // #1985: a 30 mm rise in 0.3 s; leg 2's answer is missing for 150 ms around the fastest of the move, so
+    // its next read stands a half turn or more from its last, made by the crank moving on. No STATUS is lost
+    // and the drives are on: the step is judged by what the crank could make in the gap between its reads.
+    let mut r = Rig::new();
+    r.bring_on();
+    let poses: Vec<[f64; LEGS]> = (0..=60)
+        .map(|k| {
+            let u = k as f64 / 60.0;
+            [0.0, 0.0, 30.0 * (3.0 * u * u - 2.0 * u * u * u), 0.0, 0.0, 0.0]
+        })
+        .collect();
+    assert!(r.eng.traj.load(7, 0.005, &poses, &spline_curvature(&poses)));
+    assert!(r.eng.apply_cmd(EngineCmd::StartTrajectory {
+        id: 7,
+        start_t: r.t,
+    }));
+    for _ in 0..60 {
+        let out = r.frame(BoardState::On);
+        assert_eq!(out.tripped, None, "the move itself tripped: {:?}", out.tripped);
+    }
+    r.hold_leg(2);
+    let frozen = r.plant[2];
+    for _ in 0..120 {
+        let out = r.frame(BoardState::On);
+        assert_eq!(out.tripped, None, "the silence tripped: {:?}", out.tripped);
+    }
+    let travelled = (r.plant[2] - frozen).abs();
+    assert!(
+        travelled >= TURN_RAD / 2.0,
+        "premise: leg 2 travelled {travelled} rad in the silence, under half a turn"
+    );
+    r.release_leg();
+    let out = r.frame(BoardState::On);
+    assert_eq!(out.tripped, None, "the returning read tripped: {:?}", out.tripped);
+    assert!(!out.power_stop);
+    assert_eq!(out.relabels, [0; LEGS]);
+    assert!(out.send_q.is_some());
+    for _ in 0..120 {
+        let out = r.frame(BoardState::On);
+        assert_eq!(out.tripped, None, "after the silence: {:?}", out.tripped);
+    }
 }

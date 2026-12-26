@@ -1,9 +1,10 @@
 //! Whole-turn relabels in the G474's reads: the rtcore port of `host/link/turnjump.py` `TurnJumps.judge` (#1282).
 //!
 //! Per leg, every read is judged against the leg's last usable read and the G474's own stamps. A step of half a turn
-//! or more is a relabel when the crank could not have made it: with the drives on, however long the gap, unless STATUS
-//! frames were lost (the step then spans reads the engine never saw, and is judged at the drive's fastest); otherwise
-//! across a gap, a stamp that went back, or the settle after a leg's first read. The engine trips on a relabel with the
+//! or more is a relabel when the crank could not have made it in the time between the two reads (the crank's fastest
+//! times the gap), or across a gap, a stamp that went back, or the settle after a leg's first read. How the gap came
+//! does not matter: the stamps span it either way, so a step made by the crank moving on while one answer was missing
+//! is motion, not a relabel (#1985). The engine trips on a relabel with the
 //! drives on (`engine/tick.rs`), and the host doubts the pose on that trip (`host/served/rtrun.py`).
 
 use std::f64::consts::PI;
@@ -43,7 +44,6 @@ struct Leg {
 #[derive(Debug, Clone)]
 pub struct TurnJudge {
     legs: [Leg; LEGS],
-    prev_seq: Option<u16>,
     prev_on: bool,
 }
 
@@ -61,7 +61,6 @@ impl TurnJudge {
                 gap: false,
                 until: f64::NEG_INFINITY,
             }; LEGS],
-            prev_seq: None,
             prev_on: false,
         }
     }
@@ -70,18 +69,13 @@ impl TurnJudge {
     /// reads (rad) and their G474 stamps (s). `Some` when at least one leg was relabelled.
     pub fn frame(
         &mut self,
-        seq: u16,
+        _seq: u16,
         on: bool,
         qok: u8,
         q: &[f64; LEGS],
         t: &[f64; LEGS],
     ) -> Option<Relabel> {
-        // Frames went missing between this one and the last: the step may span reads the engine never saw.
-        let lost = self
-            .prev_seq
-            .is_some_and(|prev| seq.wrapping_sub(prev).wrapping_sub(1) != 0);
         let driven = self.prev_on || on;
-        self.prev_seq = Some(seq);
         self.prev_on = on;
 
         let mut legs = 0u8;
@@ -101,7 +95,7 @@ impl TurnJudge {
                 let step = (q[i] - q_prev).abs();
                 let dt = ti - t_prev;
                 if step >= TURN_RAD / 2.0
-                    && ((driven && !lost) || fresh || ti < leg.until || step > V_MAX_RAD_S * dt)
+                    && (fresh || ti < leg.until || step > V_MAX_RAD_S * dt)
                 {
                     legs |= 1 << i;
                     was_rad[i] = q_prev;
@@ -222,19 +216,29 @@ mod tests {
     }
 
     #[test]
-    fn a_driven_step_across_lost_status_is_motion_when_the_crank_could_make_it() {
-        // #1109: 72 % of the STATUS were lost; a step of half a turn between two received reads 215 ms apart is motion.
-        for (lost, want) in [(false, 0b1), (true, 0)] {
+    fn a_step_is_a_relabel_only_when_the_crank_could_not_make_it_in_the_gap() {
+        // #1985: the gap between two reads is judged by the crank's fastest (`V_MAX_RAD_S` x dt), however the
+        // reads came: on time, after STATUS frames were lost, or after one answer of the leg went missing for
+        // 150 ms in a fast move (a step of 80 deg/s x 160 ms). A whole turn in 10 ms, or a step past what the
+        // fastest makes in a long gap, is a relabel the moment the read arrives.
+        let cases: [(f64, f64, u8); 8] = [
+            (11.25, 0.030, 0),
+            (22.5, 0.010, 0b1),
+            (22.5, 0.015, 0b1),
+            (22.5, 0.025, 0),
+            (12.8, 0.160, 0),
+            (22.5, 0.160, 0),
+            (200.0, 0.160, 0b1),
+            (22.5, 2.0, 0),
+        ];
+        for (step_deg, gap_s, want) in cases {
             let mut f = Feed::new();
             f.leg0(0.0, 1.0, true);
             f.leg0(0.0, 1.0 + SETTLE_S + 0.1, true);
-            if lost {
-                f.lost(3);
-            }
             assert_eq!(
-                f.leg0(TURN_RAD / 2.0, 1.0 + SETTLE_S + 0.215, true),
+                f.leg0(step_deg.to_radians(), 1.0 + SETTLE_S + 0.1 + gap_s, true),
                 want,
-                "lost {lost}"
+                "step {step_deg} deg in {gap_s} s"
             );
         }
     }
@@ -250,35 +254,24 @@ mod tests {
     }
 
     #[test]
-    fn a_half_turn_under_drive_is_a_relabel_however_long_the_gap() {
-        // #934: a driven leg is read at most 30 ms apart, so a half-turn step with the drives on is a relabel at any
-        // gap. With the drives off the same 2 s gap is motion the crank could make.
-        for (on, want) in [(true, 0b1), (false, 0)] {
-            let mut f = Feed::new();
-            f.leg0(0.0, 1.0, on);
-            f.leg0(0.0, 2.1, on);
-            assert_eq!(f.leg0(TURN_RAD / 2.0, 4.1, on), want, "on {on}");
-        }
-    }
-
-    #[test]
     fn the_drives_of_the_previous_frame_count_as_driven() {
-        // linkcore.py: "on" in either the previous STATUS or this one. Off after on, the step is still under drive.
+        // linkcore.py: "on" in either the previous STATUS or this one. Off after on, a step the crank could
+        // not make in its gap is still a relabel under drive.
         let mut f = Feed::new();
         f.leg0(0.0, 1.0, true);
         f.leg0(0.0, 2.1, true);
         let r = f.frame(
             QOK_ALL,
             [TURN_RAD / 2.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [4.1; LEGS],
+            [2.101; LEGS],
             false,
         );
         assert_eq!(r.map(|r| (r.legs, r.driven)), Some((0b1, true)));
     }
 
     #[test]
-    fn a_wrapped_sequence_number_is_no_loss_and_a_skip_across_the_wrap_is() {
-        for (skip, want) in [(0u16, 0b1), (1u16, 0)] {
+    fn a_step_too_fast_for_its_gap_is_a_relabel_across_a_sequence_wrap_and_a_skip() {
+        for skip in [0u16, 1] {
             let mut f = Feed {
                 j: TurnJudge::new(),
                 seq: 0xFFFF,
@@ -287,8 +280,8 @@ mod tests {
             f.leg0(0.0, 1.0 + SETTLE_S + 0.1, true); // seq 0x0001
             f.lost(skip);
             assert_eq!(
-                f.leg0(TURN_RAD / 2.0, 1.0 + SETTLE_S + 0.215, true),
-                want,
+                f.leg0(TURN_RAD / 2.0, 1.0 + SETTLE_S + 0.101, true),
+                0b1,
                 "skip {skip}"
             );
         }
