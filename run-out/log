@@ -1,0 +1,64 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f516970f490>
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it(monkeypatch, rig_json):
+        """Observe the daemon's targets. The law reports a count and the newest exposure, including two frames arriving together and one missing."""
+        period = 1 / HOST_HZ
+        arrivals = [1.25, 7.2, 15.4, 15.8, 27.3, 32.1]
+        exposures = [i / 120 - 0.035 for i in (0, 1, 2, 3, 5, 6)]
+        frames = [SimpleNamespace(t=t, ready=k * period) for t, k in zip(exposures, arrivals, strict=True)]
+        sent: list[float] = []
+        seen: list[float] = []
+    
+        class Time(ManualClock):
+            def wall(self, dt: float) -> float:
+                assert dt > 0
+                self.sleep(dt)
+                return 0.0
+    
+        clock = Time()
+    
+        class Law(Balancing):
+            def frame(self, f, host):
+                seen.append(f.t)
+    
+            def pose(self, t, host):
+                return np.array([len(seen), seen[-1] if seen else -1, 0, 0, 0, 0])
+    
+        camera = RealSensor(UnevenPictures(clock, frames), cast(Any, None), clock)
+        host = Host(rig_json)
+        runner = rt_runner_stub(host=host, sensor=camera, clock=clock, rate=HOST_HZ)
+    
+        def heard(cmd):
+            if cmd == "target":
+                sent.append(clock.t / period)
+                clock.sleep((2.25 if len(sent) == 10 else 0.1) * period)
+    
+        client = runner.machine.client
+        client.on = heard
+        monkeypatch.setattr(rtrun, "SYNC_HZ", 1 / (10 * WAIT_S))
+        try:
+            with runner.lock:
+                runner.start()
+                started(runner, Law())
+            assert until(lambda: isinstance(host.mode, HoldMode)), runner.failed
+            with runner.lock:
+                assert client.sent[-1] == "hold" and camera.fault == "gone"
+                at = runner.beat_at
+            time.sleep(0.2)
+            assert runner.beat_at == at
+>           assert sent == pytest.approx([*range(10), *range(12, 36)])
+E           assert [0.0, 1.25, 7....4, 15.8, ...] == approx([0 ± 1...35 ± 3.5e-05])
+E             
+E             Impossible to compare lists with different sizes.
+E             Lengths: 34 and 9
+
+tests/test_camera_lost.py:301: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it
+1 failed, 26 deselected in 1.33s
