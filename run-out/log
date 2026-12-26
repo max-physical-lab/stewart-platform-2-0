@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F3-tennis-0-lie 35.01
+F3-tennis-1-lie 35.05
+F3-tennis-2-lie 35.61
+F3-tennis-3-lie 36.62
+F3-tennis-4-lie 65.81
+F3-tennis-5-lie 67.69
+F3-tennis-6-lie 68.27
+F3-tennis-7-lie 69.45
+F3-tennis-8-lie 98.44
+F3-tennis-10-lie 100.54
+F3-tennis-11-lie 100.64
+F3-tennis-9-lie 101.66
+F3-tennis-12-lie 130.31
+F3-tennis-14-lie 133.03
+F3-tennis-13-lie 133.21
+F3-tennis-15-lie 134.44
+F3-tennis-16-lie 164.57
+F3-tennis-17-lie 165.17
+F3-tennis-18-lie 165.9
+F3-tennis-19-lie 168.25
