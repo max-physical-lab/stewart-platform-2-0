@@ -1,0 +1,658 @@
+{
+ "base": "0bb98473c1160d512878c1944b2ae275e930f19c",
+ "by": "vm-5fcf1b",
+ "commit": "bc3df12e50ffe5b9d96d47f9f86e92f33b70b44e",
+ "ended": 1798306339,
+ "parts": [
+  {
+   "all": "4cc10a82fb7a2871",
+   "file": "tests/test_sim_restart_enable_emu.py",
+   "part": true,
+   "peak": 835,
+   "rc": 0,
+   "red": [],
+   "s": 21.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_restart_enable_emu.py::test_brand_new_state_dir_allows_the_first_enable_without_a_landing": [
+     19.45
+    ]
+   }
+  },
+  {
+   "all": "7faf2356ec9643b8",
+   "file": "tests/test_sim_enable_gate_emu.py",
+   "part": true,
+   "peak": 871,
+   "rc": 0,
+   "red": [],
+   "s": 35.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_enable_gate_emu.py::test_enable_refuses_an_unreadable_leg": [
+     12.2
+    ],
+    "tests/test_sim_enable_gate_emu.py::test_sim_enable_after_a_one_turn_relabel_enables_but_refuses_motion_as_real_does": [
+     20.89
+    ]
+   }
+  },
+  {
+   "all": "79c5de448898033f",
+   "file": "tests/test_rtclient_e2e.py",
+   "peak": 340,
+   "rc": 0,
+   "red": [],
+   "s": 16.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtclient_e2e.py::test_120hz_pose_stream_tracks_without_tripping_accel_guard": [
+     0.51
+    ],
+    "tests/test_rtclient_e2e.py::test_a_changed_fault_text_under_the_same_state_is_logged_as_a_fault_text_row": [
+     0.46
+    ],
+    "tests/test_rtclient_e2e.py::test_a_fresh_health_reads_fresh_on_the_host_when_the_link_clock_is_not_the_wall_clock": [
+     0.25
+    ],
+    "tests/test_rtclient_e2e.py::test_a_frozen_daemon_logs_its_run_gap_as_a_process_stall_and_a_running_one_logs_none": [
+     0.69
+    ],
+    "tests/test_rtclient_e2e.py::test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never_resumes": [
+     1.05
+    ],
+    "tests/test_rtclient_e2e.py::test_a_lost_links_fault_says_link_lost_and_what_the_g474_last_said": [
+     0.0
+    ],
+    "tests/test_rtclient_e2e.py::test_a_motion_the_board_refuses_never_begins_and_is_asked_once[stream]": [
+     0.35
+    ],
+    "tests/test_rtclient_e2e.py::test_a_motion_the_board_refuses_never_begins_and_is_asked_once[trajectory]": [
+     0.35
+    ],
+    "tests/test_rtclient_e2e.py::test_a_named_leg_reaches_the_g474_through_the_daemon_only_while_its_health_is_fresh": [
+     0.56
+    ],
+    "tests/test_rtclient_e2e.py::test_a_session_on_the_daemon_logs_that_its_stall_watch_runs": [
+     0.17
+    ],
+    "tests/test_rtclient_e2e.py::test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes_the_budget": [
+     4.46
+    ],
+    "tests/test_rtclient_e2e.py::test_a_stop_with_the_drives_off_is_answered_and_the_boards_refusal_is_logged": [
+     0.16
+    ],
+    "tests/test_rtclient_e2e.py::test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move_dropped_with_its_reason": [
+     0.27
+    ],
+    "tests/test_rtclient_e2e.py::test_abrupt_python_disconnect_triggers_daemon_brake": [
+     0.16
+    ],
+    "tests/test_rtclient_e2e.py::test_an_enable_re_aims_the_hold_where_the_machine_is_and_the_host_counts_it_as_resynced": [
+     0.23
+    ],
+    "tests/test_rtclient_e2e.py::test_aux_sensor_timing_does_not_move_command_replies_before_the_send": [
+     0.0
+    ],
+    "tests/test_rtclient_e2e.py::test_decode_telemetry_preserves_dark_boot_back_mask": [
+     0.0
+    ],
+    "tests/test_rtclient_e2e.py::test_each_change_of_the_boards_state_is_logged_once_as_the_python_links_state_row": [
+     0.5
+    ],
+    "tests/test_rtclient_e2e.py::test_follow_mode_forwarding_and_lock_held_power": [
+     0.42
+    ],
+    "tests/test_rtclient_e2e.py::test_only_the_report_that_ends_a_connection_is_logged_lost_with_what_the_board_last_said": [
+     0.0
+    ],
+    "tests/test_rtclient_e2e.py::test_protocol_constants_match_rust_layout": [
+     0.01
+    ],
+    "tests/test_rtclient_e2e.py::test_recovery_camera_deadline_holds_at_the_fake_boards_measured_pose": [
+     0.5
+    ],
+    "tests/test_rtclient_e2e.py::test_rtmachine_and_rtrunner_drive_trajectory_and_tape": [
+     0.52
+    ],
+    "tests/test_rtclient_e2e.py::test_rtmachine_aux_link_supports_realesp_and_esp_lines_age": [
+     0.0
+    ],
+    "tests/test_rtclient_e2e.py::test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault": [
+     0.01
+    ],
+    "tests/test_rtclient_e2e.py::test_tape_ticks_before_the_first_link_time_are_counted_not_kept_unseen": [
+     0.0
+    ],
+    "tests/test_rtclient_e2e.py::test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what_it_names[health_stays_fresh]": [
+     0.8
+    ],
+    "tests/test_rtclient_e2e.py::test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what_it_names[health_stops_with_the_release]": [
+     0.8
+    ],
+    "tests/test_rtclient_e2e.py::test_the_g474_health_frames_reach_the_host_through_the_daemon": [
+     0.24
+    ],
+    "tests/test_rtclient_e2e.py::test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion": [
+     0.33
+    ]
+   }
+  },
+  {
+   "all": "f12a993c6bd2cdc5",
+   "file": "tests/test_sim_stack_parity.py",
+   "part": true,
+   "peak": 910,
+   "rc": 0,
+   "red": [],
+   "s": 39.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_stack_parity.py::test_a_drive_trip_faults_both_stacks_the_same_way": [
+     13.27
+    ],
+    "tests/test_sim_stack_parity.py::test_the_same_cold_boot_move_and_hold_agree_on_both_stacks": [
+     23.97
+    ]
+   }
+  },
+  {
+   "all": "55c8fa24c736d2d1",
+   "file": "tests/test_one_implementation.py",
+   "peak": 171,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.25
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_one_implementation.py::test_one_power_handler": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_pose_control_enters_only_by_stream_balance_move_and_script": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "ca15c86008430d3b",
+   "file": "tests/test_camera_replaced.py",
+   "peak": 337,
+   "rc": 0,
+   "red": [],
+   "s": 3.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camera_replaced.py::test_a_camera_that_breaks_while_the_next_trial_is_certified_costs_that_start_and_no_later_one": [
+     0.12
+    ],
+    "tests/test_camera_replaced.py::test_a_trial_that_replaces_one_whose_camera_broke_gets_a_camera_the_old_ones_end_leaves_open": [
+     0.36
+    ],
+    "tests/test_camera_replaced.py::test_a_trial_that_replaces_one_whose_camera_is_well_goes_on_with_the_same_one": [
+     0.3
+    ]
+   }
+  },
+  {
+   "all": "c4c5f1a7071b5ff1",
+   "file": "tests/test_camera_hold.py",
+   "peak": 312,
+   "rc": 0,
+   "red": [],
+   "s": 6.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camera_hold.py::test_a_camd_that_goes_while_held_is_the_cameras_fault": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_camera_that_is_always_open_is_held_for_nothing": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_a_closed_session_keeps_no_look_and_no_subscription": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_hold_is_released_once_however_many_ends_say_so": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_hold_that_ends_the_trial_releases_the_camera": [
+     0.51
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[None]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first1]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first2]": [
+     0.81
+    ],
+    "tests/test_camera_hold.py::test_a_holder_that_comes_as_the_last_one_lets_go_gets_a_camera": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_a_lazy_sensor_holds_no_subscription_at_rest": [
+     0.21
+    ],
+    "tests/test_camera_hold.py::test_a_release_while_it_opens_leaves_nothing_open": [
+     0.42
+    ],
+    "tests/test_camera_hold.py::test_a_stopped_sensor_is_not_opened_again": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_acquire_does_not_wait_for_camd": [
+     0.4
+    ],
+    "tests/test_camera_hold.py::test_acquire_opens_it_and_release_closes_it_and_again": [
+     0.03
+    ],
+    "tests/test_camera_hold.py::test_an_open_that_fails_says_why_and_is_no_fault": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_camd_sees_a_subscriber_leave_at_once_with_nothing_on_the_line": [
+     0.01
+    ],
+    "tests/test_camera_hold.py::test_the_readiness_sees_idle_opening_and_live": [
+     0.41
+    ],
+    "tests/test_camera_hold.py::test_the_ready_wait_covers_camds_answer_and_a_first_frame": [
+     0.0
+    ],
+    "tests/test_camera_hold.py::test_the_subscription_lasts_until_the_last_holder_lets_go": [
+     0.12
+    ],
+    "tests/test_camera_hold.py::test_wait_ready_says_why_it_is_not": [
+     0.11
+    ]
+   }
+  },
+  {
+   "all": "dcb60047a78248bf",
+   "file": "tests/test_daemon_dropped.py",
+   "peak": 336,
+   "rc": 0,
+   "red": [],
+   "s": 2.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_daemon_dropped.py::test_a_dropped_trajectory_ends_its_move_dropped_with_the_daemons_reason": [
+     0.01
+    ],
+    "tests/test_daemon_dropped.py::test_no_run_ends_for_an_abandon_that_is_not_its_trajectory[None-None-go]": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_no_run_ends_for_an_abandon_that_is_not_its_trajectory[PoseStream-None-go]": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_no_run_ends_for_an_abandon_that_is_not_its_trajectory[PoseStream-None-unloaded]": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_no_run_ends_for_an_abandon_that_is_not_its_trajectory[Trajectory-1-go]": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_no_run_ends_for_an_abandon_that_is_not_its_trajectory[Trajectory-2-mode3]": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_one_abandon_is_read_once": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_only_the_run_in_hand_has_a_path_and_its_id_is_the_one_the_daemon_was_given": [
+     0.01
+    ],
+    "tests/test_daemon_dropped.py::test_the_watchdog_ends_a_move_the_daemon_dropped_once_with_its_reason[another move takes its place]": [
+     0.0
+    ],
+    "tests/test_daemon_dropped.py::test_the_watchdog_ends_a_move_the_daemon_dropped_once_with_its_reason[nothing else comes]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "240b82acb49cb7ae",
+   "file": "tests/fresh.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/fresh.test.mjs::1 the same build stays; a restart that does not answer is asked again; the new build is loaded, once": [
+     0
+    ],
+    "tests/fresh.test.mjs::2 a host older than this page (it names no build) is another build": [
+     0
+    ],
+    "tests/fresh.test.mjs::3 a page with no stamp asks nothing": [
+     0
+    ],
+    "tests/fresh.test.mjs::4 the build that counts is that of the hub the line is on; an answer from the hub it just left is dropped": [
+     0
+    ],
+    "tests/fresh.test.mjs::5 the other hub's page is this address there, without ?hub=, the rest kept": [
+     0
+    ],
+    "tests/fresh.test.mjs::6 the stamp is read off the page": [
+     0
+    ],
+    "tests/fresh.test.mjs::7 every page follows, by a script of its own ahead of its code": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "1c967cb84494f90e",
+   "file": "tests/control_cards.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_cards.test.mjs::1 a run this page asked says how it ended, as it ends, and Watch comes once its recording is written; a loop runs it again at its end, and only if it finished": [
+     0.01
+    ],
+    "tests/control_cards.test.mjs::10 the Power card's refusal stays while the state stays, and goes when the state moves on": [
+     0.01
+    ],
+    "tests/control_cards.test.mjs::11 a refusal on the Power card is not overwritten when the gate's reason changes: the lock has its own line": [
+     0
+    ],
+    "tests/control_cards.test.mjs::12 pauseControl: the button asks for the opposite of what is shown, frames and hello set the state, Resume asks to go on": [
+     0.01
+    ],
+    "tests/control_cards.test.mjs::2 a run that is stopped is not looped, and still says so with Watch; one with no recording of its own is not looped and says why": [
+     0
+    ],
+    "tests/control_cards.test.mjs::3 a Stop between two passes of a loop ends the loop, and the pass that ended is told": [
+     0
+    ],
+    "tests/control_cards.test.mjs::4 a Run this page stopped while the host still judged it says Stopped; one the host refuses says so": [
+     0
+    ],
+    "tests/control_cards.test.mjs::5 a line lost during a looped run: how it ended is still told, and nothing runs again by itself": [
+     0
+    ],
+    "tests/control_cards.test.mjs::6 a loop waits when its recordings are written more slowly than it runs, and goes on as one is written, or cannot be": [
+     0.01
+    ],
+    "tests/control_cards.test.mjs::7 a Stop, a mode change or a lost line ends a loop that waits for a recording": [
+     0
+    ],
+    "tests/control_cards.test.mjs::8 the script loop stops with the gate's reason, and sends no Run, while the gate holds the Run (paused)": [
+     0
+    ],
+    "tests/control_cards.test.mjs::9 a script run by another page is not looped by this one": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b05eb37912434e24",
+   "file": "tests/test_stop_never_lost.py",
+   "peak": 313,
+   "rc": 0,
+   "red": [],
+   "s": 3.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_never_lost.py::test_a_stop_fallback_submits_the_stop_before_it_answers_the_page": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_token": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_admission_raises_still_stops_and_is_reported": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_returns": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_inbox_put_raises_still_stops_and_is_reported": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_back": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_thread_cannot_start_still_stops": [
+     0.0
+    ],
+    "tests/test_stop_never_lost.py::test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told_stop": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "aa739349482e7f8a",
+   "file": "tests/test_relink_rtcore_gate.py",
+   "peak": 313,
+   "rc": 0,
+   "red": [],
+   "s": 2.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relink_rtcore_gate.py::test_a_relink_on_real_without_the_daemon_is_refused_and_builds_no_machine": [
+     0.17
+    ]
+   }
+  },
+  {
+   "all": "b92b800ab810b4f3",
+   "file": "tests/control_lease.test.mjs",
+   "peak": 81,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_lease.test.mjs::1 the chip: nobody, you, an agent live (its lead names it), a lapsed holder reads nobody": [
+     0
+    ],
+    "tests/control_lease.test.mjs::2 a hold on the bench: an agent has the machine whoever leads, this page too, and two presses take it (#1886)": [
+     0.01
+    ],
+    "tests/control_lease.test.mjs::3 Take control: two presses within ARM_MS hand it over; one press claims a lapsed lease": [
+     0
+    ],
+    "tests/control_lease.test.mjs::4 the renewal: a claim each leaseRenewS while this page drives and is visible; none hidden, free, another's or down": [
+     0
+    ],
+    "tests/control_lease.test.mjs::5 no arming: the chip has no Arm agents button, whatever a hello says (user 11-30: agents drive under the lease, the user is told aloud)": [
+     0
+    ],
+    "tests/control_lease.test.mjs::6 the renewal is due each leaseRenewS and at most a quarter late: a claim just before its due time does not wait a whole interval": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e8eb4cd75445d2d9",
+   "file": "tests/control_bus.test.mjs",
+   "peak": 80,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_bus.test.mjs::1 a frame runs its stages in order, and a stage in registration order": [
+     0
+    ],
+    "tests/control_bus.test.mjs::10 the main page registers its windows on the bus (no hand fan-out)": [
+     0
+    ],
+    "tests/control_bus.test.mjs::11 the registry declares the 24 bus registrations in the page's old order and stages": [
+     0
+    ],
+    "tests/control_bus.test.mjs::12 busFrom runs the hellos and frames in the old order (the stage, then the registration)": [
+     0
+    ],
+    "tests/control_bus.test.mjs::13 busFrom throws on a missing step, an undeclared step, an unknown stage, no stage, or a duplicate": [
+     0
+    ],
+    "tests/control_bus.test.mjs::14 a recording plays through the same steps: its frames go to the view steps only, and the live frames skip them meanwhile": [
+     0
+    ],
+    "tests/control_bus.test.mjs::2 hello and frame are two lists: a hello step never runs on a frame, and the other way round": [
+     0
+    ],
+    "tests/control_bus.test.mjs::3 the frame stages are the page order: power, lease, mode, pause, gate, refusals, world, sim, pose, ball, instruments": [
+     0
+    ],
+    "tests/control_bus.test.mjs::4 the gate runs before the refusals and the adoption, which read what it set": [
+     0
+    ],
+    "tests/control_bus.test.mjs::5 arming: the first press arms; a second of the same thing within ARM_MS completes it; a later one arms again": [
+     0
+    ],
+    "tests/control_bus.test.mjs::6 policy.notice.arm is the kit's ARM_MS (the two-press window), so a press arms for the same time on the page and in the kit": [
+     0
+    ],
+    "tests/control_bus.test.mjs::7 arming is per thing: a press of another thing arms that one instead": [
+     0
+    ],
+    "tests/control_bus.test.mjs::8 put writes a node text only when it changes": [
+     0
+    ],
+    "tests/control_bus.test.mjs::9 has is the verb lookup the page uses everywhere": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f87551923ad1ed92",
+   "file": "tests/control_powerstate.test.mjs",
+   "peak": 73,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_powerstate.test.mjs::1 the page's copy is the host's: its states in the firmware order, its Stop set is the enable guard": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::10 the machine is on only when the frame says on: no power block, or a state the page does not know, is not on": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::11 status: a frame with no power state says unknown, never the mode driving": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::12 the open gate has no default power state: unknown": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::2 stateValue: a host state is itself; garbage and a missing value are unknown, never stopped": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::3 stateOf(frame): the frame's host.power.state through the same vocabulary; a frame with no power is unknown": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::4 needKnown: any and the four needs the host names; a need the page does not know is not known (fail closed)": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::5 the gate, every host state x every need: the need admits the states it names; unknown, garbage and missing admit only any": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::6 an unknown state locks off-or-stopped and on-or-stopped (it is never read as stopped)": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::7 no power state, garbage or missing frame can confirm a power.stop": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::8 the page reads the power state from the frame and the hello, never a default of on (wiring pin)": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::9 a gate whose facts carry no power state at all locks a constrained need (no default of on)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f4d76945aad50582",
+   "file": "tests/web_imports.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 3.8,
+   "skipped": [],
+   "tests": {
+    "tests/web_imports.test.mjs::1 every web module imports": [
+     0.29
+    ]
+   }
+  },
+  {
+   "all": "62493917d0f79720",
+   "file": "tests/control_gate_absent.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 3.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_gate_absent.test.mjs::1 non-stop, row present, paused: Paused": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::10 stop, row absent: never locked (the stop keys: power.stop, calrun.job.stop, stopScript)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::11 the absent reason is the page's words, not the host's refusal": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::12 a stop with no row, in either spelling: never locked (the object form is the same control as the string)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::2 non-stop, row absent, paused: not here (WHY.absent)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::3 non-stop, row present, leased: Someone else has control": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::4 non-stop, row absent, leased: not here (WHY.absent)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::5 non-stop, row present, paused and leased: Someone else has control": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::6 non-stop, row absent, paused and leased: not here (WHY.absent)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::7 non-stop, row present, free: open": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::8 non-stop, row absent, free: not here (WHY.absent)": [
+     0
+    ],
+    "tests/control_gate_absent.test.mjs::9 stop, row present: never locked, whatever the facts": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a1c34e4393f367f4",
+   "file": "tests/test_balance_ending_emu.py",
+   "part": true,
+   "peak": 1088,
+   "rc": 0,
+   "red": [],
+   "s": 56.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_ending_emu.py::test_a_target_told_in_the_ending_does_not_send_the_ball_away_again": [
+     53.64
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
