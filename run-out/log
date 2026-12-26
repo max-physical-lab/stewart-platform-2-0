@@ -1,0 +1,72 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (0 s)
+lint: complexity ok (9 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+Diff in /home/user/stewart-platform-2-0/rtcore/crates/sp2-core/src/safety/turnjump.rs:94:
+             if let Some((q_prev, t_prev)) = leg.last {
+                 let step = (q[i] - q_prev).abs();
+                 let dt = ti - t_prev;
+[31m-                if step >= TURN_RAD / 2.0
+[m[31m-                    && (fresh || ti < leg.until || step > V_MAX_RAD_S * dt)
+[m[31m-                {
+[m[32m+                if step >= TURN_RAD / 2.0 && (fresh || ti < leg.until || step > V_MAX_RAD_S * dt) {
+[m                     legs |= 1 << i;
+                     was_rad[i] = q_prev;
+                 }
+Diff in /home/user/stewart-platform-2-0/rtcore/crates/sp2-core/tests/turn_relabel_trip.rs:398:
+     let poses: Vec<[f64; LEGS]> = (0..=60)
+         .map(|k| {
+             let u = k as f64 / 60.0;
+[31m-            [0.0, 0.0, 30.0 * (3.0 * u * u - 2.0 * u * u * u), 0.0, 0.0, 0.0]
+[m[32m+            [
+[m[32m+                0.0,
+[m[32m+                0.0,
+[m[32m+                30.0 * (3.0 * u * u - 2.0 * u * u * u),
+[m[32m+                0.0,
+[m[32m+                0.0,
+[m[32m+                0.0,
+[m[32m+            ]
+[m         })
+         .collect();
+     assert!(r.eng.traj.load(7, 0.005, &poses, &spline_curvature(&poses)));
+Diff in /home/user/stewart-platform-2-0/rtcore/crates/sp2-core/tests/turn_relabel_trip.rs:408:
+     }));
+     for _ in 0..60 {
+         let out = r.frame(BoardState::On);
+[31m-        assert_eq!(out.tripped, None, "the move itself tripped: {:?}", out.tripped);
+[m[32m+        assert_eq!(
+[m[32m+            out.tripped, None,
+[m[32m+            "the move itself tripped: {:?}",
+[m[32m+            out.tripped
+[m[32m+        );
+[m     }
+     r.hold_leg(2);
+     let frozen = r.plant[2];
+Diff in /home/user/stewart-platform-2-0/rtcore/crates/sp2-core/tests/turn_relabel_trip.rs:423:
+     );
+     r.release_leg();
+     let out = r.frame(BoardState::On);
+[31m-    assert_eq!(out.tripped, None, "the returning read tripped: {:?}", out.tripped);
+[m[32m+    assert_eq!(
+[m[32m+        out.tripped, None,
+[m[32m+        "the returning read tripped: {:?}",
+[m[32m+        out.tripped
+[m[32m+    );
+[m     assert!(!out.power_stop);
+     assert_eq!(out.relabels, [0; LEGS]);
+     assert!(out.send_q.is_some());
+lint: rust FAILED (0 s)
+lint: failed: rust (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 10s  (01-sh-tools-lint-sh.log)
