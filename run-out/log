@@ -1,0 +1,57 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T06:50:26.969+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+{"ts": "2026-12-26T06:50:27.100+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+the lamp read 0 with 1 asked last: sent again
+F3-pingpong-13-move q 46.8 [False, True, 53.0, 52.47, None] [0.2017, 0.6801, True, 0.00416, 'the camera sent no picture for 0.2 s: levelling the plate']
+F3-pingpong-3-move q 53.13 [False, True, 63.6, 63.44, None] [0.2042, 0.7579, True, 0.00114, 'the camera sent no picture for 0.2 s: levelling the plate']
+H3-pingpong-13-move q 76.83 [False, True, 55.7, 23.58, None] [0.4671, 0.591, True, 0.00255, 'the camera sent no picture for 0.4 s: levelling the plate']
+H3-pingpong-3-move q 83.8 [False, False, 94.0, 28.46, None] [0.501, 0.7372, True, 0.00257, 'the camera sent no picture for 0.5 s: levelling the plate']
+G1-pingpong-13-move q 93.93 [False, False, 56.5, 11.21, None] [0.4641, 0.6053, True, 0.00084, 'the camera sent no picture for 0.4 s: levelling the plate']
+G1-pingpong-3-move q 101.53 [False, False, 59.4, 5.38, None] [0.4825, 0.6224, True, 0.00212, 'the camera sent no picture for 0.5 s: levelling the plate']
+G3-pingpong-13-move q 110.71 [False, False, 87.6, 6.23, None] [0.4464, 0.8752, True, 0.00291, 'the camera sent no picture for 0.4 s: levelling the plate']
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T06:52:15.240+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+G3-pingpong-3-move q 119.72 [False, True, 55.7, 7.39, 0.7584] [0.4501, 0.5889, True, 0.00207, 'the camera sent no picture for 0.4 s: levelling the plate']
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+the lamp read 0 with 1 asked last: sent again
+{"ts": "2026-12-26T06:52:22.522+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+F3-tennis-13-move q 137.99 [False, False, 74.9, 59.56, None] [0.2171, 0.7546, True, 0.00479, 'the camera sent no picture for 0.2 s: levelling the plate']
+F3-tennis-3-move q 145.19 [False, True, 96.8, 51.4, None] [0.2043, 0.7576, True, 0.00646, 'the camera sent no picture for 0.2 s: levelling the plate']
+H3-tennis-13-move q 154.41 [False, False, 132.3, 10.27, None] [0.5146, 0.9897, True, 0.00203, 'the camera sent no picture for 0.5 s: levelling the plate']
+H3-tennis-3-move q 163.19 [False, True, 138.6, 8.27, 1.4917] [0.5137, 1.2737, True, 0.00205, 'the camera sent no picture for 0.5 s: levelling the plate']
+G1-tennis-13-move q 163.7 [False, False, 67.5, 8.65, None] [0.4535, 0.7301, True, 0.0, 'the camera sent no picture for 0.4 s: levelling the plate']
+G1-tennis-3-move q 172.4 [False, False, 77.0, 8.79, None] [0.4955, 0.649, True, 0.00125, 'the camera sent no picture for 0.5 s: levelling the plate']
+G3-tennis-13-move q 173.66 [False, False, 64.2, 8.51, None] [0.4496, 0.8308, True, 0.00079, 'the camera sent no picture for 0.4 s: levelling the plate']
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+G3-tennis-3-move q 181.18 [False, False, 97.1, 15.84, None] [0.4657, 0.6056, True, 0.0, 'the camera sent no picture for 0.4 s: levelling the plate']
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
