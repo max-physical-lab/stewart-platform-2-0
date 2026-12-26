@@ -1,0 +1,60 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bringing up nodes...
+bringing up nodes...
+
+.........................F.............................................. [ 32%]
+........................................................................ [ 65%]
+........................................................................ [ 98%]
+....                                                                     [100%]
+=================================== FAILURES ===================================
+_ test_a_stop_past_emu_hang_loses_the_link_within_a_bound_and_the_hub_reconnects _
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python
+
+booted = <host.served.realsession.Session object at 0x7f45f5216350>
+
+    def test_a_stop_past_emu_hang_loses_the_link_within_a_bound_and_the_hub_reconnects(booted):
+        s = booted
+        _enabled(s)
+        pid = s.emulator.proc.pid
+        t0 = time.monotonic()
+        os.kill(pid, signal.SIGSTOP)
+        try:
+            end = t0 + EMU_HANG + 20
+            while s.machine.stats["losses"] == 0 and time.monotonic() < end:
+                time.sleep(0.05)
+            lost_after = time.monotonic() - t0
+        finally:
+            os.kill(pid, signal.SIGCONT)
+        loaded = time.monotonic()
+        while time.monotonic() - loaded < 4.0:  # a loaded machine from here on: the emulator runs a twentieth of the time
+            os.kill(pid, signal.SIGSTOP)
+            time.sleep(0.095)
+            os.kill(pid, signal.SIGCONT)
+            time.sleep(0.005)
+        # caught up with the link at least once since: the stop's time is not simulated, repaid at this pace it never would be (#930)
+>       assert s.clock.world_behind() < time.monotonic() - loaded
+E       assert 12.13067189100002 < (13207.988737046 - 13203.96486834)
+E        +  where 12.13067189100002 = world_behind()
+E        +    where world_behind = <host.base.clock.Clock object at 0x7f460ffbd6d0>.world_behind
+E        +      where <host.base.clock.Clock object at 0x7f460ffbd6d0> = <host.served.realsession.Session object at 0x7f45f5216350>.clock
+E        +  and   13207.988737046 = <built-in function monotonic>()
+E        +    where <built-in function monotonic> = time.monotonic
+
+tests/test_emu_stall.py:170: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+{"ts": "2026-12-26T00:57:21.988+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+----------------------------- Captured stderr call -----------------------------
+sp2-daemon serial: 164 bytes held from before the open: in the raw log, not decoded
+--------------------------- Captured stderr teardown ---------------------------
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+---------------------------- Captured log teardown -----------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+FAILED tests/test_emu_stall.py::test_a_stop_past_emu_hang_loses_the_link_within_a_bound_and_the_hub_reconnects
+1 failed, 219 passed in 171.66s (0:02:51)
