@@ -1,0 +1,37 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T06:26:18.254+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+{"ts": "2026-12-26T06:26:18.361+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+H3-pingpong-18-move a 50.82 [False, False, 141.5, 28.32, 1.8915] [None, None, False, 0.00141]
+H3-pingpong-8-move a 52.39 [False, False, 62.2, 30.0, None] [None, None, False, 0.0014]
+H3-pingpong-8-move b 83.16 [False, False, 55.8, 28.37, 0.825] [None, None, True, 0.00138]
+H3-pingpong-18-move b 83.2 [False, False, 140.4, 28.4, 0.7916] [None, None, True, 0.0014]
+H3-pingpong-8-move l0 115.14 [False, False, 60.9, 28.21, 1.2084] [0.0275, 0.8875, True, 0.00312]
+H3-pingpong-18-move l0 115.18 [False, False, 144.0, 27.82, 0.7751] [0.0374, 0.3939, True, 0.00093]
+H3-pingpong-18-move s14 144.8 [False, False, 143.7, 28.08, None] [0.4939, 0.6376, True, 0.00091]
+H3-pingpong-8-move s14 145.02 [False, False, 51.7, 28.57, None] [0.4866, 0.7441, True, 0.00116]
+H3-pingpong-8-move r.05 173.93 [False, False, 60.2, 27.0, None] [None, None, False, 0.00278]
+H3-pingpong-18-move r.05 175.82 [False, False, 142.8, 28.18, None] [None, None, False, 0.00162]
+H3-pingpong-8-move r.2 202.05 [False, False, 63.3, 28.03, None] [None, None, False, 0.00115]
+H3-pingpong-18-move r.2 203.81 [False, False, 143.4, 27.3, None] [None, None, False, 0.0016]
+H3-pingpong-8-move r.4 231.08 [False, False, 56.8, 28.52, None] [None, None, False, 0.0021]
+short batch
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+H3-pingpong-18-move r.4 234.9 [False, False, 142.8, 27.05, None] [None, None, False, 0.00069]
+short batch
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
