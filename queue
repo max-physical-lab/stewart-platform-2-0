@@ -1884,3 +1884,15 @@ sbfv13 cmd steady-beat sbfv13 timeout 291s sh -c 'sh tools/test-one.sh tests/tes
 sbfv14 cmd steady-beat sbfv14 timeout 291s sh -c 'sh tools/test-one.sh tests/test_session_rec.py tests/test_emuworld.py tests/test_waiting_report.py tests/test_affected.py tests/test_stop_admission_commit.py tests/test_recovery_held_emu.py tests/test_command_age.py tests/test_inbox_age.py tests/test_emurate.py tests/test_camera_owner.py -vv'
 sbfv15 cmd steady-beat sbfv15 timeout 291s sh -c 'sh tools/test-one.sh tests/test_real_modes_emu.py::test_a_trial_in_the_dark_is_refused_saying_how_to_light_it_and_nothing_moves tests/test_real_modes_emu.py::test_a_stop_while_the_balance_trial_is_built_installs_no_trial tests/test_real_modes_emu.py::test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out_of_reach_is_refused_first tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does tests/test_brake_emu.py tests/test_fw_flash_settle.py tests/test_judge_lazy.py tests/test_stop_zero_consistency.py tests/test_real_companions.py tests/test_move_end_verdict.py tests/test_realmodes_plan.py tests/test_ball_score.py tests/test_balance_stamp.py -vv'
 sbfv16 cmd steady-beat sbfv16 timeout 291s sh -c 'sh tools/test-one.sh tests/test_hold_takeover.py tests/test_stop_rule.py tests/test_delivery_version.py tests/test_rtclient_board_fw.py tests/test_relink_swap.py tests/test_power_verb.py tests/test_watch_session_swap.py tests/test_host_switch.py tests/test_envvars.py tests/test_ci_products.py -vv'
+hv3fnpp4 cmd heavy-side hv3fnpp4 uv run python -m evals.balltests F2 --seeds 0-9 --truth pingpong -j 4 > $OUT/r.jsonl
+hv3fnpp5 cmd heavy-side hv3fnpp5 uv run python -m evals.balltests F4 --seeds 0-9 --truth pingpong -j 4 > $OUT/r.jsonl
+hv3fnpp6 cmd heavy-side hv3fnpp6 uv run python -m evals.balltests F5 --seeds 0-9 --truth pingpong -j 4 > $OUT/r.jsonl
+hv3fnpp7 cmd heavy-side hv3fnpp7 uv run python -m evals.balltests F6 --seeds 0-9 --truth pingpong -j 4 > $OUT/r.jsonl
+hv3fngo0 cmd heavy-side hv3fngo0 uv run python -m evals.balltests G2 --seeds 0-9 --truth golf -j 4 > $OUT/r.jsonl
+hv3fngo1 cmd heavy-side hv3fngo1 uv run python -m evals.balltests G4 --seeds 0-9 --truth golf -j 4 > $OUT/r.jsonl
+hv3fngo2 cmd heavy-side hv3fngo2 uv run python -m evals.balltests H3 --seeds 0-9 --truth golf -j 4 > $OUT/r.jsonl
+hv3fngo3 cmd heavy-side hv3fngo3 uv run python -m evals.balltests H6 --seeds 0-9 --truth golf -j 4 > $OUT/r.jsonl
+hv3fngo4 cmd heavy-side hv3fngo4 uv run python -m evals.balltests F2 --seeds 0-9 --truth golf -j 4 > $OUT/r.jsonl
+hv3fngo5 cmd heavy-side hv3fngo5 uv run python -m evals.balltests F4 --seeds 0-9 --truth golf -j 4 > $OUT/r.jsonl
+hv3fngo6 cmd heavy-side hv3fngo6 uv run python -m evals.balltests F5 --seeds 0-9 --truth golf -j 4 > $OUT/r.jsonl
+hv3fngo7 cmd heavy-side hv3fngo7 uv run python -m evals.balltests F6 --seeds 0-9 --truth golf -j 4 > $OUT/r.jsonl
