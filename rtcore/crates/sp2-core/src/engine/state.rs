@@ -57,9 +57,6 @@ pub const AGE_MAX_S: f64 = 0.1;
 /// (`TickInput::t`: seconds since the daemon origin) is a host stall (`ControlEngine::observe_clock`).
 pub const FW_USB_QUIET_S: f64 = crate::fw_cfg::USB_QUIET;
 
-/// Fixed ring-buffer length for setpoint history (512 ticks = 0.64 s at 800 Hz).
-pub const HISTORY_LEN: usize = 512;
-
 /// Why the engine abandoned the motion in hand (`ControlEngine::invalidate_motion`, #1525). The daemon tells the host, so the host's move
 /// ends `dropped` with this reason instead of running out its time and reading `short`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -238,57 +235,6 @@ impl EncoderReading {
     /// The last measured crank angles, unextrapolated (the re-seat after a host stall).
     pub fn last_measured(&self) -> [f64; LEGS] {
         self.q
-    }
-}
-
-/// Fixed-capacity ring buffer of `(t, pose)` setpoints (zero heap allocation).
-#[derive(Debug, Clone)]
-pub struct SetpointHistory {
-    entries: [(f64, [f64; LEGS]); HISTORY_LEN],
-    head: usize,
-    len: usize,
-}
-
-impl Default for SetpointHistory {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl SetpointHistory {
-    pub fn new() -> Self {
-        Self {
-            entries: [(0.0, [0.0; LEGS]); HISTORY_LEN],
-            head: 0,
-            len: 0,
-        }
-    }
-
-    pub fn push(&mut self, t: f64, pose: [f64; LEGS]) {
-        let idx = (self.head + self.len) % HISTORY_LEN;
-        self.entries[idx] = (t, pose);
-        if self.len < HISTORY_LEN {
-            self.len += 1;
-        } else {
-            self.head = (self.head + 1) % HISTORY_LEN;
-        }
-    }
-
-    /// Latest recorded setpoint at or before `t` (falls back to oldest if `t` predates buffer).
-    pub fn at(&self, t: f64) -> Option<[f64; LEGS]> {
-        if self.len == 0 {
-            return None;
-        }
-        let mut best = self.entries[self.head].1;
-        for offset in 0..self.len {
-            let (ts, pose) = self.entries[(self.head + offset) % HISTORY_LEN];
-            if ts <= t {
-                best = pose;
-            } else {
-                break;
-            }
-        }
-        Some(best)
     }
 }
 
