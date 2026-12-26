@@ -1,0 +1,136 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFFFFF                                                                   [100%]
+=================================== FAILURES ===================================
+_______________ test_what_is_sent_after_the_last_picture[broken] _______________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'broken'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        bench, live, runner, clock, told = blind_trial(rig_json, case)
+        drive_until_hold(bench, live, runner, clock, case)
+        h, client = bench.host, runner.machine.client
+        assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+        assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
+        (result,) = [m for m in told if m["type"] == "trial"]
+        assert not result["ok"]
+        if case == "stop":
+            assert result["ended"] == "stopped"
+        elif case == "lease":
+            assert "page #17 no longer leads" in result["ended"]
+        else:
+>           check_level_return(case, result["ended"], client.of("target"), bench)
+
+tests/test_camera_lost.py:481: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+case = 'broken', why = 'the camera stopped: OSError: unplugged', targets = []
+bench = <tests.ballbench.Bench object at 0x7f999fbc0980>
+
+    def check_level_return(case, why, targets, bench):
+        if case == "broken":
+            assert "unplugged" in why
+        elif case == "unseen":
+            assert "ball" in why
+        else:
+            assert "no picture" in why and " s" in why
+>       assert len(targets) > 1 and np.abs(targets[-1][3:5]).max() < 1.0
+E       assert (0 > 1)
+E        +  where 0 = len([])
+
+tests/test_camera_lost.py:461: AssertionError
+_______________ test_what_is_sent_after_the_last_picture[silent] _______________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'silent'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        bench, live, runner, clock, told = blind_trial(rig_json, case)
+        drive_until_hold(bench, live, runner, clock, case)
+        h, client = bench.host, runner.machine.client
+>       assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+E       assert (False)
+E        +  where False = isinstance(<host.session.modes.Balance object at 0x7f999d798a50>, HoldMode)
+E        +    where <host.session.modes.Balance object at 0x7f999d798a50> = <tests.livestub.host_stub.<locals>.Still object at 0x7f999d7fb620>.mode
+
+tests/test_camera_lost.py:472: AssertionError
+________________ test_what_is_sent_after_the_last_picture[back] ________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'back'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        bench, live, runner, clock, told = blind_trial(rig_json, case)
+        drive_until_hold(bench, live, runner, clock, case)
+        h, client = bench.host, runner.machine.client
+>       assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+E       assert (False)
+E        +  where False = isinstance(<host.session.modes.Balance object at 0x7f999d705450>, HoldMode)
+E        +    where <host.session.modes.Balance object at 0x7f999d705450> = <tests.livestub.host_stub.<locals>.Still object at 0x7f999d7081a0>.mode
+
+tests/test_camera_lost.py:472: AssertionError
+_______________ test_what_is_sent_after_the_last_picture[unseen] _______________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'unseen'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        bench, live, runner, clock, told = blind_trial(rig_json, case)
+        drive_until_hold(bench, live, runner, clock, case)
+        h, client = bench.host, runner.machine.client
+>       assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+E       assert (False)
+E        +  where False = isinstance(<host.session.modes.Balance object at 0x7f999d704a50>, HoldMode)
+E        +    where <host.session.modes.Balance object at 0x7f999d704a50> = <tests.livestub.host_stub.<locals>.Still object at 0x7f999d7fb620>.mode
+
+tests/test_camera_lost.py:472: AssertionError
+________________ test_what_is_sent_after_the_last_picture[stop] ________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'stop'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        bench, live, runner, clock, told = blind_trial(rig_json, case)
+        drive_until_hold(bench, live, runner, clock, case)
+        h, client = bench.host, runner.machine.client
+>       assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+E       assert (False)
+E        +  where False = isinstance(<host.session.modes.Balance object at 0x7f999d798a50>, HoldMode)
+E        +    where <host.session.modes.Balance object at 0x7f999d798a50> = <tests.livestub.host_stub.<locals>.Still object at 0x7f999d7f92b0>.mode
+
+tests/test_camera_lost.py:472: AssertionError
+_______________ test_what_is_sent_after_the_last_picture[lease] ________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'lease'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        bench, live, runner, clock, told = blind_trial(rig_json, case)
+        drive_until_hold(bench, live, runner, clock, case)
+        h, client = bench.host, runner.machine.client
+>       assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+E       assert (False)
+E        +  where False = isinstance(<host.session.modes.Balance object at 0x7f999d79bed0>, HoldMode)
+E        +    where <host.session.modes.Balance object at 0x7f999d79bed0> = <tests.livestub.host_stub.<locals>.Still object at 0x7f999d7f9160>.mode
+
+tests/test_camera_lost.py:472: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[broken]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[silent]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[back]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[unseen]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[stop]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[lease]
+6 failed, 31 deselected in 3.84s
