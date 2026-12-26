@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T04:41:02.894+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+SCRIPT normal ended 'done' made 257 sent 257 at 0.5 stood 0.0 last-z 1.3 drives on lost None
+TIME normal max-sent-gap 0.003805 first-to-last-decision 0.50498 max-path-step 0.003712 delays-ms [0] host Brake
+SCRIPT jitter1 ended 'done' made 25 sent 25 at 0.5 stood 0.0 last-z 1.3 drives on lost None
+TIME jitter1 max-sent-gap 0.042592 first-to-last-decision 0.54263 max-path-step 0.042988 delays-ms [5, 10, 12, 20, 35, 40] host Brake
+SCRIPT jitter2 ended 'done' made 25 sent 25 at 0.5 stood 0.0 last-z 1.3 drives on lost None
+TIME jitter2 max-sent-gap 0.044129 first-to-last-decision 0.54454 max-path-step 0.042764 delays-ms [5, 10, 12, 20, 35, 40] host Brake
+SCRIPT jitter3 ended 'done' made 25 sent 25 at 0.5 stood 0.0 last-z 1.3 drives on lost None
+TIME jitter3 max-sent-gap 0.042757 first-to-last-decision 0.5491 max-path-step 0.042757 delays-ms [5, 10, 12, 20, 35, 40] host Brake
+SCRIPT jitter4 ended 'done' made 25 sent 25 at 0.5 stood 0.0 last-z 1.3 drives on lost None
+TIME jitter4 max-sent-gap 0.042168 first-to-last-decision 0.54453 max-path-step 0.04291 delays-ms [5, 10, 12, 20, 35, 40] host Brake
+SCRIPT jitter5 ended 'done' made 25 sent 25 at 0.5 stood 0.0 last-z 1.3 drives on lost None
+TIME jitter5 max-sent-gap 0.042792 first-to-last-decision 0.55372 max-path-step 0.043825 delays-ms [5, 10, 12, 20, 35, 40] host Brake
+SCRIPT jitter6 ended 'done' made 25 sent 25 at 0.5 stood 0.0 last-z 1.3 drives on lost None
+TIME jitter6 max-sent-gap 0.042249 first-to-last-decision 0.5485 max-path-step 0.043344 delays-ms [5, 10, 12, 20, 35, 40] host Brake
+STALL 0.400053 62 pre (26.07454138022106, 0.23336942592045062, 0.05, 0.1350765478054079)
+the event loop was held 959 ms (no request answered meanwhile)
+SCRIPT stall ended 'stood still for 0.35 s in all' made 211 sent 211 at 0.5 stood 0.35357 last-z 1.3 drives on lost None
+TIME stall max-sent-gap 0.403508 first-to-last-decision 0.86775 max-path-step 0.05 delays-ms [0] host Brake
+RESUME (26.47804950277019, 0.40249039688612953, 0.05, 0.1850765478054079)
+SCRIPT slow ended 'done' made 12 sent 12 at 0.5 stood 0.0 last-z 1.3 drives on lost None
+TIME slow max-sent-gap 0.049519 first-to-last-decision 0.53187 max-path-step 0.0491 delays-ms [46] host Brake
+REASON []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (7 telemetry frames were dropped for it)
