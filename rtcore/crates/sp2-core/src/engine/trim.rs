@@ -39,6 +39,9 @@ impl TrimState {
         }
     }
 
+    /// Advances the trim one tick and returns the step taken whole this tick (the effective
+    /// `cur` change, zero on a ramp or settle tick): a step of the zero is not motion, so the
+    /// caller takes it out where a rate is formed (#2048).
     pub fn update(
         &mut self,
         t: f64,
@@ -46,7 +49,7 @@ impl TrimState {
         lost_pose: bool,
         setpoint: &[f64; LEGS],
         lash: Option<&LashIK>,
-    ) {
+    ) -> [f64; LEGS] {
         let dt = if !t.is_finite() {
             0.0
         } else {
@@ -89,20 +92,23 @@ impl TrimState {
             let (nt, nv) = settle(self.cur, dt, self.vel);
             self.cur = nt;
             self.vel = nv;
-            return;
+            return [0.0; LEGS];
         }
         if self.cur.is_none() && want.is_none() {
             self.vel = None;
-            return;
+            return [0.0; LEGS];
         }
         if !is_on || lost_pose {
+            let before = self.cur.unwrap_or([0.0; LEGS]);
+            let after = want.unwrap_or([0.0; LEGS]);
             self.cur = want;
             self.vel = None;
-            return;
+            return core::array::from_fn(|i| after[i] - before[i]);
         }
         let (nt, nv) = ramp(self.cur, want, dt, self.vel);
         self.cur = nt;
         self.vel = nv;
+        [0.0; LEGS]
     }
 
     /// Freeze the trim where it is (a Stop's freeze, or a drop's: `apply`): it settles to rest under

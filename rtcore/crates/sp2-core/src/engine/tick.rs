@@ -381,13 +381,16 @@ impl ControlEngine {
             }
         }
 
-        self.trim.update(
+        let zero_step = self.trim.update(
             t,
             is_on && was_on,
             self.lost_pose,
             &self.setpoint,
             self.lash.as_ref(),
         );
+        if zero_step.iter().any(|&s| s != 0.0) {
+            self.last_raw_q = core::array::from_fn(|i| self.last_raw_q[i] + zero_step[i]);
+        }
 
         if let Some(st) = input.status {
             if self.fed_seq != Some(st.seq) {
@@ -404,7 +407,7 @@ impl ControlEngine {
                     q_host[i] += trim[i];
                 }
             }
-            self.enc.update(&st.t_s, &q_host);
+            self.enc.update(&st.t_s, &q_host, &zero_step);
             if !stalled {
                 let read_t = st.t_s.map(|t| self.clock.host(t));
                 let frame = self.trim.frame();

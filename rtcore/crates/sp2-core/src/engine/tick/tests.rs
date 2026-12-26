@@ -6,4 +6,5 @@ mod common;
 mod during_brake;
 mod starts_a;
 mod starts_b;
+mod trim_snap;
 mod trimdrop_b;
