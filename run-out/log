@@ -1,0 +1,31 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T07:22:14.020+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+{"ts": "2026-12-26T07:22:14.114+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+the lamp read 0 with 1 asked last: sent again
+the lamp read 0 with 1 asked last: sent again
+F3-tennis-5-move v.05 21.16 [False, True, 53.1, 57.4, None] [None, None, False, 0.00157, None]
+F3-tennis-15-move v.05 22.01 [False, True, 112.9, 58.5, None] [None, None, False, 0.00091, None]
+H3-tennis-5-move v.08 30.84 [False, True, 114.1, 34.61, None] [None, None, False, 0.0008, None]
+H3-tennis-15-move v.08 32.58 [False, True, 142.4, 16.56, None] [None, None, False, 0.00027, None]
+G1-tennis-5-move v.1 35.93 [False, False, 30.9, 2.14, None] [None, None, False, 0.00054, None]
+G1-tennis-15-move v.1 37.95 [False, False, 46.7, 3.13, None] [None, None, False, 0.00057, None]
+G3-tennis-5-move v.125 41.01 [False, True, 60.2, 6.99, None] [None, None, False, 0.00108, None]
+G3-tennis-15-move v.125 43.43 [False, False, 76.0, 8.16, None] [None, None, False, 0.00055, None]
+G1-tennis-5-move v.15 46.14 [False, False, 30.4, 2.06, None] [None, None, False, 0.0, None]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+G1-tennis-15-move v.15 48.88 [False, False, 45.6, 3.18, None] [None, None, False, 0.0, None]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
