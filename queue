@@ -662,3 +662,15 @@ hv3gt02 cmd heavy-side hv3gt02 echo c2V0IC1ldQpydW5maWxlKCkgewogICAgZj0kMQogICAg
 fsxd5 cmd fine-sway fsxd5 set -e; d=$(mktemp -d); for n in fsx53 fsx55 fsx57; do git fetch -q --no-tags origin "refs/heads/review/run-$n"; git show FETCH_HEAD:run-out/trace.npz > "$d/$n.npz"; done; uv run python -m evals.finesway trace "$d"/fsx*.npz
 fsxlint1 cmd fine-sway fsxlint1 npm run lint
 fsxweak1 cmd fine-sway fsxweak1 uv run python tools/test_weaken_check.py 33816446b HEAD
+hv3gte0 cmd heavy-side hv3gte0 uv run python -m evals.balltests G2 G4 --seeds 0-4 --truth tennis -j 4 > $OUT/r.jsonl
+hv3gte1 cmd heavy-side hv3gte1 uv run python -m evals.balltests G2 G4 --seeds 5-9 --truth tennis -j 4 > $OUT/r.jsonl
+hv3gte2 cmd heavy-side hv3gte2 uv run python -m evals.balltests H3 H6 --seeds 0-4 --truth tennis -j 4 > $OUT/r.jsonl
+hv3gte3 cmd heavy-side hv3gte3 uv run python -m evals.balltests H3 H6 --seeds 5-9 --truth tennis -j 4 > $OUT/r.jsonl
+hv3gte4 cmd heavy-side hv3gte4 uv run python -m evals.balltests F2 F4 --seeds 0-4 --truth tennis -j 4 > $OUT/r.jsonl
+hv3gte5 cmd heavy-side hv3gte5 uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth tennis -j 4 > $OUT/r.jsonl
+hv3gte6 cmd heavy-side hv3gte6 uv run python -m evals.balltests F5 F6 --seeds 0-4 --truth tennis -j 4 > $OUT/r.jsonl
+hv3gte7 cmd heavy-side hv3gte7 uv run python -m evals.balltests F5 F6 --seeds 5-9 --truth tennis -j 4 > $OUT/r.jsonl
+hv3ghv4 cmd heavy-side hv3ghv4 uv run python -m evals.balltests F2 F4 --seeds 0-4 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
+hv3ghv5 cmd heavy-side hv3ghv5 uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
+hv3ghv6 cmd heavy-side hv3ghv6 uv run python -m evals.balltests F5 F6 --seeds 0-4 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
+hv3ghv7 cmd heavy-side hv3ghv7 uv run python -m evals.balltests F5 F6 --seeds 5-9 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
