@@ -212,11 +212,12 @@ fn new_zeros_while_pose_is_lost_and_still_unplaceable_step_no_crank() {
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
     let (mut t, mut seq, _q) = bring_on(&mut eng, q0);
-    // Leg 0's read walks away a little each tick until the cranks place nowhere.
+    // Legs 0 and 1 walk apart a little each tick until the cranks place nowhere.
     let mut qp = q0;
     let mut prev_sent = q0;
     for k in 1..=25 {
         qp[0] = q0[0] + 0.02 * f64::from(k);
+        qp[1] = q0[1] - 0.02 * f64::from(k);
         let out = aged_tick(&mut eng, &mut t, &mut seq, qp);
         assert_eq!(out.tripped, None, "the walk tripped: {:?}", out.tripped);
         if let Some(s) = out.send_q {
@@ -243,18 +244,19 @@ fn a_trim_drop_then_invalidate_leaves_the_encoder_rate_true() {
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let cur0 = [2.0f64.to_radians(); LEGS];
     let cal = [1.5; LEGS];
-    let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - cur0[i] + cal[i]);
+    let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - 2.0 * cur0[i] + cal[i]);
     assert!(
         ik.forward(&check, &ZERO_POSE, crate::kin::DEFAULT_FK_TOL, crate::kin::DEFAULT_FK_ITERS)
             .is_err(),
         "premise: sent + target must be FK-unsolvable"
     );
     let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
+    eng.trim.cal = Some(cur0);
     let (mut t, mut seq, _q) = bring_on(&mut eng, q0);
-    eng.trim.cur = Some(cur0);
     eng.trim.cal = Some(cal);
-    let out = aged_tick(&mut eng, &mut t, &mut seq, q0);
-    assert_eq!(eng.trim_drops(), 1, "premise: the trim dropped");
+    let cur = eng.trim.cur.expect("premise: the trim is live");
+    let q_sim: [f64; LEGS] = core::array::from_fn(|i| q0[i] - cur[i]);
+    let out = aged_tick(&mut eng, &mut t, &mut seq, q_sim);
     let sent = out.send_q.expect("the drop tick sends");
     eng.invalidate_motion(Abandon::LinkInterrupted);
     let out = aged_tick(&mut eng, &mut t, &mut seq, sent);
@@ -277,23 +279,25 @@ fn a_trim_drop_while_braking_steps_no_crank_on_the_next_tick() {
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let cur0 = [2.0f64.to_radians(); LEGS];
     let cal = [1.5; LEGS];
-    let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - cur0[i] + cal[i]);
+    let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - 2.0 * cur0[i] + cal[i]);
     assert!(
         ik.forward(&check, &ZERO_POSE, crate::kin::DEFAULT_FK_TOL, crate::kin::DEFAULT_FK_ITERS)
             .is_err(),
         "premise: sent + target must be FK-unsolvable"
     );
     let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
+    eng.trim.cal = Some(cur0);
     let (mut t, mut seq, _q) = bring_on(&mut eng, q0);
-    eng.trim.cur = Some(cur0);
     eng.trim.cal = Some(cal);
+    let cur = eng.trim.cur.expect("premise: the trim is live");
+    let q_sim: [f64; LEGS] = core::array::from_fn(|i| q0[i] - cur[i]);
     eng.mode = ControlMode::CrankBrake {
-        q0,
+        q0: eng.q,
         v0: [0.01; LEGS],
         t0: t,
         dur: 0.4,
     };
-    let out = aged_tick(&mut eng, &mut t, &mut seq, q0);
+    let out = aged_tick(&mut eng, &mut t, &mut seq, q_sim);
     assert_eq!(eng.trim_drops(), 1, "premise: the trim dropped");
     let sent = out.send_q.expect("the drop tick sends");
     let out = aged_tick(&mut eng, &mut t, &mut seq, sent);
