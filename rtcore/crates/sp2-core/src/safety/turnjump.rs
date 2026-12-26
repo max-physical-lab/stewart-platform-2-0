@@ -243,7 +243,6 @@ mod tests {
             q[0] = q0;
             self.frame(qok, q, [t; LEGS], on).map_or(0, |r| r.legs)
         }
-
     }
 
     #[test]

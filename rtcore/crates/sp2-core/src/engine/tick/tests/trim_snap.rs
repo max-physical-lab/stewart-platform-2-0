@@ -119,7 +119,10 @@ fn a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read
         raw_vel_deg < 1.0,
         "the snap tick read a crank speed of {raw_vel_deg} deg/s"
     );
-    assert!(eng.commanded_at_rest(), "the snap tick left the command moving");
+    assert!(
+        eng.commanded_at_rest(),
+        "the snap tick left the command moving"
+    );
     let out = aged_tick(&mut eng, &mut t, &mut seq, q_sim);
     let raw_vel_deg = eng
         .raw_vel
@@ -166,7 +169,11 @@ fn two_snaps_before_the_next_read_step_no_crank_and_read_no_speed() {
             emergency_stop: false,
         });
         assert_eq!(out.send_q, None);
-        assert_eq!(eng.trim.cur, Some(zeros), "premise: the trim was taken whole");
+        assert_eq!(
+            eng.trim.cur,
+            Some(zeros),
+            "premise: the trim was taken whole"
+        );
     }
     let out = aged_tick(&mut eng, &mut t, &mut seq, q_sim);
     let sent = out.send_q.expect("the next read sends");
@@ -272,8 +279,13 @@ fn a_trim_drop_then_invalidate_leaves_the_encoder_rate_true() {
     let cal = [1.5; LEGS];
     let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - 2.0 * cur0[i] + cal[i]);
     assert!(
-        ik.forward(&check, &ZERO_POSE, crate::kin::DEFAULT_FK_TOL, crate::kin::DEFAULT_FK_ITERS)
-            .is_err(),
+        ik.forward(
+            &check,
+            &ZERO_POSE,
+            crate::kin::DEFAULT_FK_TOL,
+            crate::kin::DEFAULT_FK_ITERS
+        )
+        .is_err(),
         "premise: sent + target must be FK-unsolvable"
     );
     let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
@@ -305,8 +317,13 @@ fn a_trim_drop_while_braking_steps_no_crank_on_the_next_tick() {
     let cal = [1.5; LEGS];
     let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - 2.0 * cur0[i] + cal[i]);
     assert!(
-        ik.forward(&check, &ZERO_POSE, crate::kin::DEFAULT_FK_TOL, crate::kin::DEFAULT_FK_ITERS)
-            .is_err(),
+        ik.forward(
+            &check,
+            &ZERO_POSE,
+            crate::kin::DEFAULT_FK_TOL,
+            crate::kin::DEFAULT_FK_ITERS
+        )
+        .is_err(),
         "premise: sent + target must be FK-unsolvable"
     );
     let mut eng = ControlEngine::new(ik, None, 800.0, 4096);

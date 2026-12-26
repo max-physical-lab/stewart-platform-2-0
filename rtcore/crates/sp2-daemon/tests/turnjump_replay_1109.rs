@@ -54,7 +54,10 @@ fn judge(frames: &[StatusMsg]) -> Vec<(u16, Option<Relabel>)> {
         .iter()
         .map(|m| {
             let on = m.status.state == BoardState::On;
-            (m.seq, j.frame(on, m.qok, &m.status.q, &m.status.t, &m.status.t))
+            (
+                m.seq,
+                j.frame(on, m.qok, &m.status.q, &m.status.t, &m.status.t),
+            )
         })
         .collect()
 }

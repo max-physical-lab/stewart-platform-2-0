@@ -500,7 +500,8 @@ fn silence_cell(silence_ms: f64, turns: f64, kind: &str) {
         assert!(out.power_stop);
     } else {
         assert_eq!(
-            out.tripped, None,
+            out.tripped,
+            None,
             "{kind} {silence_ms} ms, {turns} turns: net step {} deg",
             net.to_degrees()
         );

@@ -64,7 +64,7 @@ def test_a_leg_back_a_turn_off_after_its_silence_is_told_at_the_returning_read(
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     sp2_daemon_binary()
     s = Session.open(
-        machsel.parse("emu"), scale=SCALE, emu=powered({\"booted\": True, \"seed\": 3}), prepare=False, continuity=True
+        machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False, continuity=True
     )
     try:
         keeper = s.keeper
