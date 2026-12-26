@@ -224,6 +224,7 @@ impl Bench {
 
     pub fn send(&mut self, pose: P) {
         assert!(self.eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose,
             expires_at: self.t + 0.1,
         }));

@@ -13,8 +13,12 @@ pub enum EngineCmd {
     Hold,
     /// Start playing the trajectory `id`: refused unless it is the one staged in `TrajectoryStore`.
     StartTrajectory { id: u64, start_t: f64 },
-    /// Update pose-stream target (from Python 120 Hz Balance or Stream).
-    SetPoseTarget { pose: [f64; LEGS], expires_at: f64 },
+    /// Pose, receipt-based expiry and the exposure it answers (link s, None without feedback).
+    SetPoseTarget {
+        pose: [f64; LEGS],
+        expires_at: f64,
+        exposure_s: Option<f64>,
+    },
     /// The host's next stream is a new one, and the tilt cone it is certified for (`None`: its targets' chords alone). Said once, before its targets;
     /// it ends whatever the stream before was certified for.
     StreamRegion(Option<TiltRegion>),

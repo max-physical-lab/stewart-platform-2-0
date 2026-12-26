@@ -121,6 +121,7 @@ fn hold_during_pose_stream_brakes_smoothly_without_tripping() {
     for k in 0..40u16 {
         t += dt;
         assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose: [0.0, 0.0, 15.0, 0.0, 0.0, 0.0],
             expires_at: t + 0.1,
         }));
@@ -192,6 +193,7 @@ fn target_across_the_edge(short: f64) {
         let u = ((k as f64) / 1800.0).min(1.0);
         let x_cmd = (u * u * (3.0 - 2.0 * u)) * x_near;
         assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose: [x_cmd, 0.0, 0.0, 0.0, 0.0, 0.0],
             expires_at: t + 0.1,
         }));
@@ -219,6 +221,7 @@ fn target_across_the_edge(short: f64) {
     for k in 0..200u16 {
         t += dt;
         assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose: [hi + 50.0, 0.0, 0.0, 0.0, 0.0, 0.0],
             expires_at: t + 0.1,
         }));
@@ -252,6 +255,7 @@ fn target_across_the_edge(short: f64) {
         let u = f64::from(k + 1) / f64::from(recovery);
         let x_back = x_at_boundary - 2.0 * u * u * u;
         assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose: [x_back, 0.0, 0.0, 0.0, 0.0, 0.0],
             expires_at: t + 0.1,
         }));
@@ -303,6 +307,7 @@ fn fast_step_and_wave_converge_with_zero_overshoot_and_zero_trips() {
         t += dt;
         let z_cmd = (15.0 * (f64::from(k) / 80.0)).min(15.0);
         assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose: [0.0, 0.0, z_cmd, 0.0, 0.0, 0.0],
             expires_at: t + 0.1,
         }));
@@ -354,6 +359,7 @@ fn six_dof_combo_200hz_staircase_never_trips_accel_guard() {
                 pose[i] = start[i] + (target[i] - start[i]) * u;
             }
             assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+                exposure_s: None,
                 pose,
                 expires_at: t + 0.1,
             }));

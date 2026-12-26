@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from host.base.linkvocab import LinkError, board_refusal
-from host.base.policyhooks import Coned
+from host.base.policyhooks import ClosesLoop, Coned
 from host.base.refused import CAL_LATE, Reason, Refused, refused_for
 from host.link.calmodel import same_zeros
 from host.rtclient.conn import RpcTicket, RtClient, RtError, RtRpcRefused
@@ -282,7 +282,10 @@ class Orders:
             return ttl if ttl >= 0.005 and r.fresh(now) and not r.stop_pending() else None
 
         now = made
-        sent = client.send_pose_target(pose, remaining)
+        exposure = mode.exposure_s if isinstance(mode, ClosesLoop) else None
+        sent = client.send_pose_target(
+            pose, remaining, None if exposure is None else exposure - r.machine.host_time(0.0)
+        )
         if isinstance(mode, ScriptRun):
             mode.delivery(sent, now)
         if sent:

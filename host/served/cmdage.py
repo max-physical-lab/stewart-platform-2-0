@@ -1,65 +1,66 @@
-"""The age of the command the plate is following, judged while a loop is closed through it (host/session/modes.py Balance).
+"""Say afterwards when a balance was run on late commands (judged here on the link reader, logged by the watchdog).
 
-The age is the daemon's (rtcore sp2-core `TickOutput::aim_age_s`, the telemetry's `aim_age_ms`): the time since the target the plate is moving to
-came in. In a balance's certified cone that is the newest target (rtcore sp2-core engine/region.rs), at most 9 ms old at 120 Hz. The age grows where
-the plate cannot keep up with the targets off the cone, and when no new target comes. What it means depends on who sends them:
-
-- A Balance answers what the ball did with its last commands. Past the loop's delay margin it answers too late and feeds the swing it should stop
-  (REAL 2026-12-24: commands up to 2 s old, the ball lost twice, and nothing said so). It is ended here, once the age has stayed past the margin for
-  SWING of the loop's turn (control/loopmargin.py).
-- A hand's stream, a script or a move is the same path however late the plate is in it: the age says how far behind it is, and is no fault.
-
-The age is judged on every telemetry frame, by the link's reader, so it is judged too while the host's own loop is held up."""
+The age is the daemon's `aim_age_ms`: link time since the exposure the target the plate follows answers (its adoption
+without a fresh sighting). Ending the balance for it never saves a ball (#2020): every measure that fires under
+sustained lateness also fires on balances that kept the ball — on a loaded host the mean age reaches 80 ms and the
+plate still answers — and a plate stopped mid-balance only lets the ball roll off. So the rule reports, and does not
+end: when the mean age over the last `WIN_S` passes the law's bound (control/loopmargin.py), it says so once. A hand
+stream, a script or a move follows the same path however late it is; only a closed loop can be run late."""
 
 from __future__ import annotations
 
 import math
+from collections import deque
 
 from host.base.policyhooks import ClosesLoop
 from host.rtclient.protocol import Telemetry
 
-# Half a turn is the ball's way from one end of its swing to the other: one whole answer that came too late. For the law of 2026-12-24 it is
-# 0.56 s, for one that tilts as fast as a crank may turn 0.50 s.
-# The balances that lost the ball that day were past the margin for 1.3 s and more before it reached the rim. Those that go well are past it for
-# 0.32 s at most where the plate follows its targets one by one, and for 0.17 s while it is nudged off the cone (tests/fixtures/command_age_1224.json).
-SWING = 0.5
+WIN_S = 2.0  # s the mean age is read over: healthy and REAL-like runs stay under the bound over it (docs/pitfalls.md)
 
 
 class CommandAge:
-    """The rule over the modes a runner drives: `judge` on the link's reader, `take` on the watchdog (host/served/realhold.py)."""
+    """The verdict over the modes a runner drives: `judge` on the link reader, `take` on the watchdog (host/served/realhold.py)."""
 
     def __init__(self) -> None:
-        self._mode: object = None  # the mode the age is past the margin under
-        self._since: float | None = None  # and since when, link s (None: it is not)
-        self._late: tuple[object, str] | None = None  # the mode to be ended, and why, until the watchdog takes it
+        self._mode: object = None
+        self._win: deque[tuple[float, float]] = deque()  # (link s, aim age ms) of the last WIN_S of reports
+        self._sum = 0.0
+        self._said = False  # the verdict for `_mode` is taken: say it once
+        self._late: tuple[object, str] | None = None  # the mode spoken of, and why, until the watchdog takes it
 
     def judge(self, mode: object, snap: Telemetry) -> None:
+        if not math.isfinite(t := snap.link_s):
+            return
+        if mode is not self._mode:  # a new mode starts its own mean
+            self._mode, self._win, self._sum, self._said = mode, deque(), 0.0, False
         margin = mode.loop_margin() if isinstance(mode, ClosesLoop) else None
-        if margin is None or snap.aim_age_ms is None or snap.aim_age_ms <= margin.max_command_age_s * 1e3:
-            self._since = None
+        if margin is None or snap.aim_age_ms is None:
             return
-        # a frame of unknown time (the daemon's clock file unreadable) neither ends the span nor lengthens it
-        if not math.isfinite(snap.link_s):
+        self._win.append((t, snap.aim_age_ms))
+        self._sum += snap.aim_age_ms
+        while self._win[0][0] < t - WIN_S:
+            self._sum -= self._win.popleft()[1]
+        if self._said or t - self._win[0][0] < 0.9 * WIN_S:
             return
-        if self._since is None or mode is not self._mode:
-            self._mode, self._since = mode, snap.link_s
-        elif (span := snap.link_s - self._since) > SWING * margin.period_s:
-            self._late = (mode, _why(snap, margin.max_command_age_s * 1e3, span))
+        mean, bound = self._sum / len(self._win), margin.max_command_age_s * 1e3
+        if mean > bound:
+            self._said = True
+            self._late = (mode, _why(mean, bound, t - self._win[0][0], snap.stream_expired))
 
     def take(self, mode: object) -> str | None:
-        """Why `mode`, the one now running, is to end, once; None: it is not. What was found under a mode that has ended since is dropped."""
+        """The cause to log for `mode`, the one now running, once; None: none. What was found under a mode that has ended since is dropped."""
         late, self._late = self._late, None
         return late[1] if late is not None and late[0] is mode else None
 
 
-def _why(snap: Telemetry, bound_ms: float, span_s: float) -> str:
-    age = f"the plate was following a command {snap.aim_age_ms:.0f} ms old, and for {span_s:.1f} s more than the {bound_ms:.0f} ms balancing allows"
-    if snap.stream_expired:
+def _why(mean_ms: float, bound_ms: float, span_s: float, expired: bool) -> str:
+    age = f"the plate followed commands averaging {mean_ms:.0f} ms old over {span_s:.1f} s, over the {bound_ms:.0f} ms balancing allows"
+    if expired:
         return (
-            f"{age}: no newer command reached the plate. Put the ball back and balance again; if it ends like this again, the log around this "
-            "time shows what held the host up"
+            f"{age}: no newer command reached the plate. Late commands are why this balance failed. If it ends like this again, "
+            "check the log for what held the host up"
         )
     return (
-        f"{age}: newer commands had come and the plate had not caught up with them. Put the ball back and balance again; if it ends like this "
-        "again, record it and run bench.ballrun on the recording: its lag line shows when the plate fell behind"
+        f"{age}: the commands were late. If it ends like this again, record it and run bench.ballrun on the recording "
+        "to see when the delay grew"
     )
