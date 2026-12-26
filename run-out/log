@@ -1,0 +1,27 @@
+93f0a3914a3cedb2a0600071b99494935426b60e
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T02:44:51.042+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+SUMMARY normal wall 8.9088 targets 2959 passes 4507 scale 0.449 nonpos 37 rt-sync CPU share % 11.07
+TIMES min p50 p99 max ms normal loop wall [0.0336, 0.2144, 1.161, 96.4689] loop cpu [0.0336, 0.212, 0.6258, 1.2772] intertarget link [0.1279, 1.2563, 2.5, 8.9] <.625ms 4 max-CPU-path-share-at800% 17.51
+LOCK normal rt-sync samples 10463 hold [0.0015, 0.007, 0.4558, 1.4582] wait [0.0002, 0.0006, 0.0023, 0.8849] share % 7.98
+LOCK normal real-frames samples 265 hold [0.3213, 0.4664, 1.3473, 1.5227] wait [0.0008, 0.0016, 0.0977, 0.2403] share % 1.64
+LOCK normal real-watch samples 350 hold [0.032, 0.0669, 0.2056, 0.6711] wait [0.0005, 0.0011, 0.2677, 0.7471] share % 0.29
+LOCK normal real-powerup samples 18 hold [0.0296, 0.0519, 0.4285, 0.4968] wait [0.0011, 0.0022, 0.0033, 0.0033] share % 0.02
+LIVE normal True None None
+SUMMARY pre-2-20 wall 5.0499 targets 580 passes 736 scale 0.397 nonpos 51 rt-sync CPU share % 5.26
+TIMES min p50 p99 max ms pre-2-20 loop wall [0.0505, 2.145, 22.5068, 23.1136] loop cpu [0.0506, 0.3511, 0.8643, 1.4053] intertarget link [0.1164, 2.3, 10.3763, 10.749] <.625ms 103 max-CPU-path-share-at800% 28.9
+LOCK pre-2-20 rt-sync samples 2024 hold [0.0016, 0.1354, 20.1161, 20.4861] wait [0.0002, 0.0007, 1.0056, 1.7385] share % 72.36
+LOCK pre-2-20 real-frames samples 152 hold [0.3236, 0.5207, 1.156, 1.6868] wait [0.001, 3.2378, 18.6698, 19.2378] share % 1.75
+LOCK pre-2-20 real-watch samples 184 hold [0.0414, 0.081, 0.5933, 0.8288] wait [0.0006, 0.683, 9.4475, 11.5008] share % 0.44
+LOCK pre-2-20 real-powerup samples 10 hold [0.0478, 0.0635, 0.258, 0.2737] wait [0.0023, 6.5072, 13.4944, 13.627] share % 0.02
+LIVE pre-2-20 True None None
+STOP stopped Hold
+sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
