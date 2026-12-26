@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-a732f659f2f7
+Traceback (most recent call last):
+  File "/tmp/run/sbtbase4/measure.py", line 206, in <module>
+    trial(int(sys.argv[1]),int(sys.argv[2]),sys.argv[3],sys.argv[4])
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/run/sbtbase4/measure.py", line 185, in trial
+    if not file.is_file():raise RuntimeError((result.get('error'),h._said()))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: (None, '~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/usr/local/lib/python3.13/multiprocessing/spawn.py", line 297, in _fixup_main_from_path\n    main_content = runpy.run_path(main_path,\n                                  run_name="__mp_main__")\n  File "<frozen runpy>", line 294, in run_path\n  File "<frozen runpy>", line 98, in _run_module_code\n  File "<frozen runpy>", line 88, in _run_code\n  File "/tmp/run/sbtbase4/measure.py", line 206, in <module>\n    trial(int(sys.argv[1]),int(sys.argv[2]),sys.argv[3],sys.argv[4])\n          ~~~^^^^^^^^^^^^^\nValueError: invalid literal for int() with base 10: \'--booted\'\n')
