@@ -107,6 +107,27 @@ def test_the_configured_ball_is_read_as_itself_after_another():
     assert size.radius(2.02, (600.0, 400.0), None) == 33.5  # no diameter: the configured one
 
 
+def test_a_ball_lifted_off_the_plate_teaches_no_new_size():
+    size = BallSize(33.5)
+    seen(size, 20.0, 1.0, 200.0)  # a ping-pong ball, learnt
+    t, r = 2.0, 20.0  # lifted by hand: its resting radius walks 20 -> 13.8, moving all the while
+    while r > 13.8:
+        r = max(13.8, 0.98 * r)
+        t += DT
+        size.radius(t, (600.0 + 200.0 * t, 400.0), r)
+    for _ in range(int(0.5 / DT) + 1):
+        t += DT
+        got = size.radius(t, (600.0 + 200.0 * t, 400.0), 13.8)
+    assert abs(got - 20.0) < 0.1  # held at 13.8 alike and moving, and still read as the ping-pong ball
+
+
+@pytest.mark.parametrize("gap", [DT, 1.0], ids=["in the stream", "after a gap"])
+def test_a_ball_that_appears_at_another_size_is_learnt_as_fast_as_before(gap):
+    size = BallSize(33.5)
+    seen(size, 20.0, 1.0, 200.0)  # a ping-pong ball, learnt
+    assert abs(seen(size, 30.0, HOLD_S + 0.1, 200.0, t0=1.0 + gap) - 30.0) < 0.1  # another ball appears at 30 mm
+
+
 def test_the_resting_radius_read_from_a_sighting_is_the_balls_own_whatever_is_configured(rig_json):
     cam, tennis = Camera(rig_json), BALLS["tennis"]
     bal = Balance(lambda t, est: np.zeros(6), tennis.k, tennis.radius_mm, cam)
@@ -130,6 +151,44 @@ def test_a_balance_set_for_tennis_follows_a_rolling_ping_pong_ball(rig_json):
         p = x + np.array([20.0 + 0.8 * i, -10.0, cam.plate_top + r])  # 100 mm/s
         bal.frame(Frame(i * DT, i * DT, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)
     assert bal.est.x is not None and np.hypot(*(bal.est.x[:2] - [100.0, -10.0])) < 2.0
+
+
+@pytest.mark.parametrize("height", [30.0, 80.0], ids=["30 mm up", "80 mm up"])
+def test_a_ball_lifted_and_moved_in_the_air_is_not_taken_until_it_is_put_back(rig_json, height):
+    cam, tennis, r = Camera(rig_json), BALLS["tennis"], BALLS["pingpong"].radius_mm
+    R, x = np.eye(3), cam.center + np.array([0.0, 0, 30.0])
+    bal = Balance(lambda t, est: np.zeros(6), tennis.k, tennis.radius_mm, cam, base=np.array([0.0, 0, 30, 0, 0, 0]))
+    host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), ticks=deque(), belief=lambda t: (R, x, 0.0))
+    bal.pose(0.0, host)
+    t = 0.0
+
+    def frame(xy, h):
+        nonlocal t
+        t += DT
+        p = x + np.array([xy[0], xy[1], cam.plate_top + r + h])
+        bal.frame(Frame(t, t, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)
+
+    for i in range(1, 113):  # the ping-pong ball rolling on the plate, learnt and followed
+        frame((-40.0 + 0.8 * i, -10.0), 0.0)
+    assert bal.est.x is not None and np.hypot(*(bal.est.x[:2] - [49.6, -10.0])) < 2.0
+    assert bal.ball is not None and bal.read_mm == pytest.approx(r, abs=0.5)
+    taken_to = bal.ball[0]
+    at = np.array([49.6, -10.0])  # lifted by hand and moved at 100 mm/s, in the air 0.6 s
+    for i in range(1, 26):
+        s = i / 25
+        frame(at, height * s * s * (3 - 2 * s))
+    for i in range(1, 76):
+        frame(at + [0.8 * i, 0.0], height)
+    assert bal.ball[0] == taken_to and bal.read_mm == pytest.approx(r, abs=0.5)  # nothing taken in the air
+    at = at + [0.8 * 75, 0.0]
+    for i in range(1, 26):  # put back down where it was let go of
+        s = i / 25
+        frame(at, height * (1 - s * s * (3 - 2 * s)))
+    for _ in range(5):
+        frame(at, 0.0)
+        if bal.est.x is not None and np.hypot(*(bal.est.x[:2] - at)) < 2.0:
+            break
+    assert bal.est.x is not None and np.hypot(*(bal.est.x[:2] - at)) < 2.0  # followed again within 5 frames of lying on the plate
 
 
 def test_the_plate_goes_out_and_back_once_for_a_still_outline():
