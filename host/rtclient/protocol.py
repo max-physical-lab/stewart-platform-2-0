@@ -1,4 +1,4 @@
-"""`sp2.rt/19` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
+"""`sp2.rt/20` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
 reply, and host/rtclient/machine.py refuses a daemon that speaks another)."""
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from typing import Any, NamedTuple
 
 from kin.tilt import TiltCone
 
-PROTOCOL = "sp2.rt/19"  # what each version added: rtcore/crates/sp2-daemon/src/protocol.rs PROTOCOL
+PROTOCOL = "sp2.rt/20"  # what each version added: rtcore/crates/sp2-daemon/src/protocol.rs PROTOCOL
 MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE = 0x01, 0x02
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83
@@ -101,7 +101,7 @@ class Telemetry(NamedTuple):
     # the moving-gyro alarm (#1617): the plate IMU's rotation less the encoders' over its window, degrees (None: not watching), and its state
     gyro_resid_deg: float | None = None
     gyro_state: str | None = None
-    # ms of link time since the daemon received the command the plate is following (sp2-core `TickOutput::aim_age_s`); None: no pose stream is
+    # ms since the exposure the target answers, or adoption for a target without feedback (link time). None: no pose stream is
     # followed (a hold, a planned move, a machine that is not on)
     aim_age_ms: float | None = None
     # how many times the daemon's engine dropped its trim since it was made (#1995): a count nothing takes back
@@ -184,10 +184,18 @@ def resume_params(cone: TiltCone | None) -> dict[str, Any] | None:
     }
 
 
-def pack_fast_target(kind: int, values: tuple[float, ...] | list[float], ttl_s: float) -> bytes:
+def pack_fast_target(
+    kind: int, values: tuple[float, ...] | list[float], ttl_s: float, exposure_s: float | None = None
+) -> bytes:
+    """Pose and receipt TTL, with the exposure in daemon link seconds for a feedback target."""
     if len(values) != 6:
         raise ValueError(f"expected 6 values, got {len(values)}")
-    return pack_frame(kind, _FAST_TARGET.pack(*values, float(ttl_s)))
+    payload = _FAST_TARGET.pack(*values, float(ttl_s))
+    if exposure_s is not None:
+        if not math.isfinite(exposure_s):
+            raise ValueError("cannot time a balance target: restore the daemon link clock before balancing")
+        payload += struct.pack("<d", exposure_s)
+    return pack_frame(kind, payload)
 
 
 def _measured(x: float) -> float | None:
