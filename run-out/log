@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:15:10.179+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+waiting for the motor power: a look failed (LinkError: IPC RPC 'light' (id=33) timed out before its reply); it is tried again
+waiting for the motor power: a look failed (LinkError: IPC RPC 'light' (id=34) timed out before its reply); it is tried again
+SCRIPT tape ended stood still for 4.79 s in all made 1270 sent 1270 final-asks [(6.3956, 0.7, 4.7943), (6.4, 0.7, 4.7943), (6.4, 0.7, 4.7943), (6.4, 0.7, 4.7943), (6.4, 0.7, 4.7943)] last-sent-z 0.7 actual-setpoint-z 0.7 measured-z 0.6966 lost None
+EVENTS tape Counter({'sent': 7745, 'aux': 1438, 'health': 112}) ticks -
+TAPE tape imu 1438 seq-gap 807 max-gap-s 4.036 aux_lost 806 aux_dropped None end {'kind': 'end', 'ended': 'stood still for 4.79 s in all', 'trim': [0.10295086018647426, 0.017173808866028484, -0.11160553602185913, 0.13801518904020454, 0.11929569914239213, -0.1149511693313664], 'loop': {'ticks': 8922, 'overruns': 12, 'mean_ms': 0.028365999460220337, 'max_ms': 0 tape-lost 1177 log [] machine-log [{'t': 25.368916, 'kind': 'rt_telemetry_dropped', 'dropped': 1044}, {'t': 26.34142, 'kind': 'rt_telemetry_dropped', 'dropped': 1046}]
+SCRIPT skip ended done made 12 sent 0 final-asks [(0.3509, 1.0221, 0.0009), (0.4002, 1.1654, 0.0009), (0.4495, 1.2629, 0.0009), (0.4987, 1.3, 0.0009), (0.5, 1.3, 0.0009)] last-sent-z None actual-setpoint-z 0.0 measured-z -0.0037 lost None
+EVENTS skip Counter({'sent': 453, 'aux': 119, 'health': 6}) ticks -
+TAPE skip imu 119 seq-gap 1 max-gap-s 0.006 aux_lost 0 aux_dropped None end {'kind': 'end', 'ended': 'done', 'trim': [0.10295086018647426, 0.017173808866028484, -0.11160553602185913, 0.13801518904020454, 0.11929569914239213, -0.1149511693313664], 'loop': {'ticks': 453, 'overruns': 2, 'mean_ms': 0.038769640028476715, 'max_ms': 1.25, 'load1': 1.08}, 'ticks tape-lost 0 log [] machine-log [{'t': 25.368916, 'kind': 'rt_telemetry_dropped', 'dropped': 1044}, {'t': 26.34142, 'kind': 'rt_telemetry_dropped', 'dropped': 1046}]
+SCRIPT tail ended done made 105 sent 101 final-asks [(0.3685, 9.9455, 0.0), (0.3716, 10.0318, 0.0), (0.4211, 11.1975, 0.0), (0.4707, 11.881, 0.0), (0.5, 12.0, 0.0002)] last-sent-z 9.9455 actual-setpoint-z 9.9421 measured-z 9.9396 lost None
+EVENTS tail Counter({'sent': 407, 'aux': 113, 'health': 6}) ticks -
+TAPE tail imu 113 seq-gap 1 max-gap-s 0.006 aux_lost 0 aux_dropped None end {'kind': 'end', 'ended': 'done', 'trim': [0.10295086018647426, 0.017173808866028484, -0.11160553602185913, 0.13801518904020454, 0.11929569914239213, -0.1149511693313664], 'loop': {'ticks': 407, 'overruns': 6, 'mean_ms': 0.048341888934373856, 'max_ms': 1.707440972328186, 'load1':  tape-lost 0 log [] machine-log [{'t': 25.368916, 'kind': 'rt_telemetry_dropped', 'dropped': 1044}, {'t': 26.34142, 'kind': 'rt_telemetry_dropped', 'dropped': 1046}]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1046 telemetry frames were dropped for it)
