@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== tennis pull, no sight
+t=0.5 sig=0.000 drag=137 P88=35226 P44=75556 Pvv=188 lies=False
+t=1.0 sig=0.000 drag=129 P88=14129 P44=40773 Pvv=152 lies=False
+t=1.5 sig=0.000 drag=118 P88=8836 P44=102649 Pvv=215 lies=False
+t=2.0 sig=0.000 drag=121 P88=7393 P44=49755 Pvv=156 lies=False
+t=2.5 sig=0.011 drag=83 P88=5057 P44=93700 Pvv=207 lies=False
+t=3.0 sig=0.000 drag=93 P88=4272 P44=77823 Pvv=205 lies=False
+t=3.5 sig=0.000 drag=89 P88=3922 P44=85453 Pvv=199 lies=False
+t=4.0 sig=0.000 drag=98 P88=3562 P44=78462 Pvv=201 lies=False
+t=4.5 sig=0.000 drag=100 P88=3245 P44=86609 Pvv=210 lies=False
+t=5.0 sig=0.000 drag=101 P88=2969 P44=86312 Pvv=199 lies=False
+t=5.5 sig=0.000 drag=88 P88=2641 P44=76489 Pvv=189 lies=False
+t=6.0 sig=0.000 drag=89 P88=2458 P44=91859 Pvv=214 lies=False
+end sig=0.000 drag=89.1
+== tennis pull + sight .21 L1
+t=0.5 sig=0.200 drag=230 P88=34579 P44=75361 Pvv=225 lies=False
+t=1.0 sig=0.308 drag=192 P88=19503 P44=37576 Pvv=193 lies=False
+t=1.5 sig=0.446 drag=147 P88=10325 P44=112046 Pvv=428 lies=False
+t=2.0 sig=0.450 drag=149 P88=8293 P44=55547 Pvv=268 lies=False
+t=2.5 sig=0.450 drag=115 P88=5914 P44=105224 Pvv=431 lies=False
+t=3.0 sig=0.450 drag=122 P88=4826 P44=91729 Pvv=419 lies=False
+t=3.5 sig=0.438 drag=118 P88=4373 P44=95771 Pvv=402 lies=False
+t=4.0 sig=0.429 drag=119 P88=3925 P44=92890 Pvv=377 lies=False
+t=4.5 sig=0.438 drag=124 P88=3534 P44=97124 Pvv=418 lies=False
+t=5.0 sig=0.375 drag=126 P88=3194 P44=99654 Pvv=389 lies=False
+t=5.5 sig=0.351 drag=109 P88=2886 P44=83405 Pvv=321 lies=False
+t=6.0 sig=0.292 drag=109 P88=2661 P44=100702 Pvv=368 lies=False
+end sig=0.292 drag=109.3
