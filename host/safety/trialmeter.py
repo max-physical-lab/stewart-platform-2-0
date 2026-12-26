@@ -26,9 +26,7 @@ from host.cal.calfile import Check
 from .ladder import BALL_MM, Summary, checks
 
 TRIAL_MAX_S = 120.0
-TILT_HZ = (
-    450.0  # the tilt asked is kept no closer than this (a balance asks at each camera frame, 120 Hz, or at each tick)
-)
+TILT_HZ = 450.0  # A sampling ceiling for the steadiness score, which reads a 200 Hz grid.
 
 
 @dataclass(frozen=True)

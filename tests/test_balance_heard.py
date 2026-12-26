@@ -18,7 +18,7 @@ from control.balancer import Balancer, ControlSpec
 from control.estimator import ball_accel
 from host.session import heard
 from host.session.host import LAG
-from host.session.modes import Balance
+from host.session.modes import LOST, Balance
 from hw.ball import BALLS
 from hw.camera import Camera, Frame
 from kin.crank import pose_rotation
@@ -196,8 +196,12 @@ def test_a_frame_from_before_the_first_tick_is_not_read_and_the_filter_goes_on_w
     s.read.clear()
     last, unposed = s.bal.ball, s.d.host.unposed
     s.run(0.2)
-    assert s.d.host.unposed > unposed + 15 and not s.read and s.bal.ball is last is not None
+    assert last is not None and s.d.host.unposed > unposed + 15 and not s.read and s.bal.ball is last
     assert s.bal.est.x is not None and s.bal.est.t > s.d.clock.now() - 6 * P
+    s.run(last[0] + LOST - s.d.clock.now() - P)
+    assert s.bal.est.x is not None
+    s.run(8 * P)  # the first pass after the last usable exposure expires
+    assert s.bal.est.x is None
     s.run(0.6)
     assert s.bal.est.x is None  # (LOST: forgotten)
 
@@ -212,9 +216,7 @@ def test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_wa
         s.run(0.1)
     seen, age = s.frame(s.d.clock.now()), s.d.clock.now() - LAG - host.ticks[-1][0] if ticks else None
     host.mode, host.unposed, host.unposed_s = s.bal, 0, 1.0  # (the age is another frame's)
-    runner.sensor = SimpleNamespace(
-        poll=lambda: [seen], look=lambda frames, plate: None, fault=None, wait_frame=lambda timeout: False
-    )
+    runner.sensor = SimpleNamespace(poll=lambda: [seen], look=lambda frames, plate: None, fault=None)
     # the loop here only mirrors and reads frames: a start's Hold would take the balance's place, and a target sent would be a pose to read one against
     for order in ("hold", "step"):
         monkeypatch.setattr(runner.orders, order, lambda *_: None)

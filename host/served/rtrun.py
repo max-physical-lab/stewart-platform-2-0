@@ -29,7 +29,6 @@ from .orders import Orders
 from .realsensor import poll_sensor
 
 SYNC_HZ = 200.0
-FRAME_S = 0.010  # s: the loop's longest wait for a camera's next frame (they come every 8.3 ms)
 Counters = tuple[int, int]  # RtRunner.mark: ticks, overruns
 
 
@@ -238,6 +237,8 @@ class RtRunner:
                 heard.hear(self.host.ticks, new, 1 / self.rate)
 
     def _loop(self) -> None:
+        due: float | None = None
+        period = 1 / self.rate
         while not self._stop.is_set():
             self.beat_at = time.perf_counter()
             # Every end of this loop but a stop is the host's death: it raises into `_died` (the thread guard), which logs `host_died` and tells
@@ -245,6 +246,7 @@ class RtRunner:
             # that (reallive.py reads it as "the host died, its drives were told stop").
             if (err := self.machine.reader_failed) is not None:
                 raise RuntimeError(err)
+            start = self.clock.now()
             self.mirror_host()
             if (sensor := self.sensor) is not None:
                 with self.lock:
@@ -253,10 +255,20 @@ class RtRunner:
                     age = self.host.unposed_s
                     row = {"age_ms": None if age is None else round(age * 1e3, 1)}
                     self._rises.say(self.log, "frames_unposed", self.host.unposed, self.clock.now(), **row)
-            self.orders.step()
-            # A frame starts the pass that answers it. It waited for the pass before: 4 ms on average, on felix (#2041).
-            if self.sensor is None or not self.sensor.wait_frame(FRAME_S):
+            mode = self.host.mode
+            if mode is None or mode.frame is None:
+                due = None
+                self.orders.step()
                 self._stop.wait(1.0 / SYNC_HZ)
+                continue
+            if due is None:
+                due = start
+            if start >= due:
+                self.orders.step()
+                # Keep the phase across overruns. A late wake counts for the nearest beat, never two.
+                now = self.clock.now()
+                due += (1 + math.floor((max(now, start + period / 2) - due) / period)) * period
+            self._stop.wait(self.clock.wall(due - self.clock.now()))
 
     def mark(self) -> Counters:
         """The counters a run's `since` takes its share from. Its ticks are the tape's (#1528), not the telemetry snapshot's: the
