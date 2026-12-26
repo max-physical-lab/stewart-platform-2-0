@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"level": "H3", "ball": "pingpong", "seed": 100, "rule": "a", "cut_off": 17.651, "reached_rail": false, "lost": false, "max_r": 100.5, "levelled": true, "wall_s": 68.6}
+{"level": "H3", "ball": "pingpong", "seed": 100, "rule": "b", "cut_off": 17.651, "reached_rail": false, "lost": false, "max_r": 100.5, "levelled": true, "wall_s": 66.5}
+{"level": "H3", "ball": "pingpong", "seed": 100, "rule": "c", "cut_off": 17.651, "reached_rail": false, "lost": false, "max_r": 100.5, "levelled": true, "wall_s": 62.3}
+{"level": "H3", "ball": "pingpong", "seed": 101, "rule": "a", "cut_off": 19.108, "reached_rail": false, "lost": false, "max_r": 101.2, "levelled": true, "wall_s": 71.2}
+{"level": "H3", "ball": "pingpong", "seed": 101, "rule": "b", "cut_off": 19.108, "reached_rail": false, "lost": false, "max_r": 101.2, "levelled": true, "wall_s": 61.6}
+{"level": "H3", "ball": "pingpong", "seed": 101, "rule": "c", "cut_off": 19.108, "reached_rail": false, "lost": false, "max_r": 101.2, "levelled": true, "wall_s": 60.6}
+{"level": "H3", "ball": "pingpong", "seed": 102, "rule": "a", "cut_off": 10.037, "reached_rail": false, "lost": false, "max_r": 98.2, "levelled": true, "wall_s": 37.5}
+{"level": "H3", "ball": "pingpong", "seed": 102, "rule": "b", "cut_off": 10.037, "reached_rail": false, "lost": false, "max_r": 98.2, "levelled": true, "wall_s": 34.7}
+{"level": "H3", "ball": "pingpong", "seed": 102, "rule": "c", "cut_off": 10.037, "reached_rail": false, "lost": false, "max_r": 98.2, "levelled": true, "wall_s": 35.6}
+{"level": "H3", "ball": "pingpong", "seed": 103, "rule": "a", "cut_off": 14.339, "reached_rail": true, "lost": true, "max_r": 494.7, "levelled": true, "wall_s": 50.4}
+{"level": "H3", "ball": "pingpong", "seed": 103, "rule": "b", "cut_off": 14.339, "reached_rail": true, "lost": true, "max_r": 494.7, "levelled": true, "wall_s": 47.4}
+{"level": "H3", "ball": "pingpong", "seed": 103, "rule": "c", "cut_off": 14.339, "reached_rail": true, "lost": true, "max_r": 494.7, "levelled": true, "wall_s": 49.5}
+{"level": "H3", "ball": "pingpong", "seed": 104, "rule": "a", "cut_off": 22.358, "reached_rail": false, "lost": false, "max_r": 90.6, "levelled": true, "wall_s": 71.2}
+{"level": "H3", "ball": "pingpong", "seed": 104, "rule": "b", "cut_off": 22.358, "reached_rail": false, "lost": false, "max_r": 90.6, "levelled": true, "wall_s": 73.0}
+{"level": "H3", "ball": "pingpong", "seed": 104, "rule": "c", "cut_off": 22.358, "reached_rail": false, "lost": false, "max_r": 90.6, "levelled": true, "wall_s": 71.0}
+{"level": "H3", "ball": "pingpong", "seed": 105, "rule": "a", "cut_off": 1.53, "reached_rail": true, "lost": true, "max_r": 346.0, "levelled": true, "wall_s": 18.3}
+{"level": "H3", "ball": "pingpong", "seed": 105, "rule": "b", "cut_off": 1.53, "reached_rail": false, "lost": false, "max_r": 98.2, "levelled": true, "wall_s": 11.7}
+{"level": "H3", "ball": "pingpong", "seed": 105, "rule": "c", "cut_off": 1.53, "reached_rail": false, "lost": false, "max_r": 98.2, "levelled": true, "wall_s": 11.9}
+rc=0
