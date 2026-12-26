@@ -1,0 +1,85 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+M4 applied: cfg wait bound 0.05 s instead of FRESH_WAIT
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...............F...................................                      [100%]
+=================================== FAILURES ===================================
+__ test_a_backlogged_pre_origin_reading_is_not_judged_even_with_a_later_stamp __
+
+s = <host.served.realsession.Session object at 0x7f0de6000050>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_backlogged_pre_origin_r0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f0de69bf960>
+
+    def test_a_backlogged_pre_origin_reading_is_not_judged_even_with_a_later_stamp(s, tmp_path, monkeypatch):
+        """#1976: a STATUS generated before the ORIGIN applied can reach the host after the reply, stamped after the newest STATUS the
+        reply found (telemetry backlog under load). Its stamp passes the freshness check, so judging it reads the relabelled legs a whole
+        turn off: a camera-still write (one round) is refused, a direct one retried with a second ORIGIN. The cfg the board reports
+        changes only when fw_origin relabels, so the read is dated from the first STATUS carrying the new cfg, not from receipt order."""
+        path = tmp_path / "cal.json"
+        monkeypatch.setenv("SP2_CALIBRATION", str(path))
+        wait_booted(s)
+        m = s.machine
+        before, old_cfg = m.status(), m.msg.cfg
+        truth = before.q + np.array([2, -1, 0, 0, 3, 0]) * TURN + np.radians([3.0, -2.0, 0, 0, 1.0, 0])
+        calls, until = [], []
+        real_origin, real_status, real_msg = m.origin, m.status, type(m).msg.fget
+    
+        def origin(turns, origin=None):
+            calls.append(dict(turns))
+            real_origin(turns, origin=origin)
+            if len(calls) == 1:
+                until.append(s.clock.now() + 0.2)
+    
+        def status():
+            if len(calls) == 1 and until and s.clock.now() < until[0]:
+                return replace(before, now=before.now + 0.01 + (s.clock.now() - (until[0] - 0.2)))
+            return real_status()
+    
+        def msg(self):
+            cur = real_msg(self)
+            if cur is not None and len(calls) == 1 and until and s.clock.now() < until[0]:
+                return replace(cur, cfg=old_cfg)
+            return cur
+    
+        monkeypatch.setattr(m, "origin", origin)
+        monkeypatch.setattr(m, "status", status)
+        monkeypatch.setattr(type(m), "msg", property(msg))
+>       out = rezero.rezero(s, truth, [0, 1, 4])
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_rezero.py:504: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/calrun/rezero.py:432: in rezero
+    result, miss = zero_round(
+host/calrun/rezero.py:568: in zero_round
+    mark = _applied_stamp(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = <host.served.realsession.Session object at 0x7f0de6000050>
+m = <host.rtclient.machine.RtMachine object at 0x7f0de1acb620>
+
+    def _applied_stamp(session, m) -> float:
+        """The board's clock in a STATUS it made after the ORIGIN just applied: the first whose cfg is the new config's CRC (fw_origin relabels the angles and
+        computes the CRC in one step). The newest STATUS here when the reply comes does not do: on a busy host one made before the ORIGIN can still be on its
+        way, with a later stamp and the old turns. A machine that tells no cfg answers in step, with nothing on its way. ValueError when the new cfg does not
+        come within FRESH_WAIT link s: nothing is judged from its reads."""
+        if getattr(m, "msg", None) is None or (expect := getattr(m, "expect", None)) is None:
+            return m.status().now
+        clock = session.clock
+        end = clock.now() + 0.05
+        while True:
+            cur = m.msg
+            if cur is not None and cur.cfg == expect:
+                return m.status().now
+            if clock.now() >= end:
+                got = "none" if cur is None else f"{cur.cfg:#x}"
+>               raise ValueError(
+                    f"rezero: the G474 reports cfg {got} not the ORIGIN's {expect:#x} within {FRESH_WAIT:g} s: "
+                    "the relabel is not confirmed, nothing is judged from its reads"
+                )
+E               ValueError: rezero: the G474 reports cfg 0xba62cde6 not the ORIGIN's 0xc8e9c662 within 0.5 s: the relabel is not confirmed, nothing is judged from its reads
+
+host/calrun/rezero.py:129: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_rezero.py::test_a_backlogged_pre_origin_reading_is_not_judged_even_with_a_later_stamp
+1 failed, 50 passed in 93.48s (0:01:33)
+exit=1
