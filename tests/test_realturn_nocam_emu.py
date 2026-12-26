@@ -41,12 +41,10 @@ def _unconfirmed_named(why: str, leg: int) -> bool:
 
 
 def test_a_silent_leg_that_reads_a_whole_turn_off_with_no_camera_is_named_and_not_drivable(tmp_path):
-    """#514: the G474 takes a silent leg's residue as its own turn when the plate moved about a whole turn (1.1 turns aliases to 0.1, inside the
-    window: the read is one turn off, unnamed; 1.6 aliases to 0.6, outside it: the leg is named ambiguous, the test above it). The move is the exact
-    crank angle (`move_plate`, #555): the helper that moved one qpos realised -0.84 for 1.6 asked, which aliased inside the window by accident. With no fresh camera pose the host cannot confirm that turn, so the wait names the leg."""
+    """The G474 sees -1.1 turns as -0.1, inside its window. Only a fresh camera pose can expose the missing turn."""
     m = boot_machine(tmp_path)
     rig = Rig(m, str(tmp_path / "last_pose.json"), PlantCamera(m, SEED, on=False))
-    power_gap(m, {LEG: 1.1 * TURN})
+    power_gap(m, {LEG: -1.1 * TURN})
     power_back(rig)
     ready = any(look_once(rig) for _ in range(LOOKS))
     off = float(m.status().q[LEG] - m.truth()[LEG]) / TURN
@@ -77,12 +75,13 @@ def test_the_named_legs_take_the_camera_whole_turn_at_the_first_fresh_pose_and_a
     m = boot_machine(tmp_path)
     cam = PlantCamera(m, SEED, on=False)
     rig = Rig(m, str(tmp_path / "last_pose.json"), cam)
-    power_gap(m, {LEG: 1.6 * TURN})
+    opposite = (LEG + 3) % 6
+    power_gap(m, {LEG: -TURN, opposite: 1.6 * TURN})
     power_back(rig)
     assert not any(look_once(rig) for _ in range(5))
     assert _unconfirmed_named(rig.s.waiting.why, LEG), rig.s.waiting.why
     named = sorted(realturn.named_legs(m))
-    assert named, "the G474 names no leg: nothing to relabel from the camera"
+    assert opposite in named, f"the G474 did not flag the 1.6-turn move on leg {opposite}: {named}"
     cam.on = True
     for _ in range(LOOKS):
         look_once(rig)
