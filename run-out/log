@@ -1,0 +1,33 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_wiring_emu.py 50.9 s 1209 MB
+ok  tests/test_fault_matrix_emu.py 59.0 s 1090 MB
+ok  tests/test_recalibrate.py 61.1 s 1085 MB
+ok  tests/test_fault_pairs_emu.py 73.4 s 1092 MB
+ok  tests/test_stopnote.py 21.1 s 1077 MB
+ok  tests/test_turn_recovery_emu.py 34.5 s 628 MB
+ok  tests/test_stop_rests.py 45.9 s 1092 MB
+ok  tests/test_recalibrate_boot.py 4.5 s 317 MB
+ok  tests/test_turns_away_from_home_emu.py 43.0 s 1083 MB
+ok  tests/test_replug.py 5.3 s 465 MB
+ok  tests/test_espaux.py 10.4 s 594 MB
+ok  tests/test_leasing.py 3.9 s 317 MB
+ok  tests/test_calgeom_gate.py 9.3 s 517 MB
+ok  tests/test_verbs.py 2.8 s 422 MB
+ok  tests/control_ghost_power_on.test.mjs 1.2 s 128 MB
+ok  tests/test_real_start_runner.py 2.9 s 308 MB
+ok  tests/test_tape_route.py 2.9 s 330 MB
+ok  tests/test_realmodes.py 2.2 s 256 MB
+ok  tests/test_current_trial.py 2.7 s 315 MB
+ok  tests/band.test.mjs 0.4 s 115 MB
+ok  tests/wall.test.mjs 0.6 s 107 MB
+ok  tests/control_pose_extent.test.mjs 0.8 s 101 MB
+ok  tests/catch_pitcher_select.test.mjs 0.8 s 101 MB
+ok  tests/test_real_companions.py 2.7 s 277 MB
+ok  tests/control_hubswitch.test.mjs 0.8 s 109 MB
+ok  tests/test_relink_rtcore_gate.py 2.9 s 315 MB
+ok  tests/catch_pad.test.mjs 0.8 s 111 MB
+ok  tests/disturb_gesture.test.mjs 0.6 s 100 MB
+ok  tests/control_layout.test.mjs 0.6 s 101 MB
+ok  tests/viewcube_geom.test.mjs 0.4 s 111 MB
+cloudgreen: the cores were 95 % busy, memory peaked at 2.6 GB
+parts 30 passed 245 skipped 0 red 0 red_once []
