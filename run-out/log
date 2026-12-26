@@ -1,0 +1,38 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [ 40%]
+........................................................................ [ 80%]
+...F.F............................                                       [100%]
+=================================== FAILURES ===================================
+_____________________ test_a_link_state_up_clears_the_loss _____________________
+[gw2] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python
+
+    def test_a_link_state_up_clears_the_loss():
+        m = _Linked()
+        m.handle_event({"event": "link_state", "up": False, "lost": True, "reason": "STATUS silence > 300 ms"})
+        m.handle_event({"event": "link_state", "up": True, "reason": "connected"})
+>       assert m.lost is None
+E       AssertionError: assert 'stale daemon telemetry' is None
+E        +  where 'stale daemon telemetry' = <test_rtclient_events._Linked object at 0x7fb585945400>.lost
+
+tests/test_rtclient_events.py:209: AssertionError
+____________ test_dropped_events_hand_the_link_back_to_the_snapshot ____________
+[gw1] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python
+
+    def test_dropped_events_hand_the_link_back_to_the_snapshot():
+        """The dropped event may be the link_state up that ended the loss (#1568): with the reason kept, a healthy link would read lost until
+        the next reconnect."""
+        m = _Linked()
+        m.handle_event({"event": "link_state", "up": False, "lost": True, "reason": "STATUS silence > 300 ms"})
+        m.handle_event({"event": "events_dropped", "dropped": 1})
+>       assert m.lost is None
+E       AssertionError: assert 'stale daemon telemetry' is None
+E        +  where 'stale daemon telemetry' = <test_rtclient_events._Linked object at 0x7f5cddb8bc50>.lost
+
+tests/test_rtclient_events.py:218: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_events.py::test_a_link_state_up_clears_the_loss - ...
+FAILED tests/test_rtclient_events.py::test_dropped_events_hand_the_link_back_to_the_snapshot
+2 failed, 176 passed in 111.15s (0:01:51)
