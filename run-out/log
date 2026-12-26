@@ -1,0 +1,35 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tests/test_command_age_emu.py:63:15: F821 Undefined name `asyncio`
+Found 1 error.
+lint: ruff FAILED (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+  --> tests/test_command_age_emu.py:63:29
+   |
+62 |         await until(lambda: link.log.events("command_age"), 120)
+   -         await asyncio.sleep(1.5)  # (the lateness goes on past the word: the recording shows a sustained stretch over the bound)
+63 +         await asyncio.sleep(
+64 +             1.5
+65 +         )  # (the lateness goes on past the word: the recording shows a sustained stretch over the bound)
+66 |     ended = (await next_msg(a, "trial", timeout=180))["ended"]
+   |
+
+1 file would be reformatted, 1596 files already formatted
+lint: ruff-format FAILED (1 s)
+lint: baseline ok (0 s)
+lint: complexity ok (1 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+lint: rust ok (4 s)
+lint: failed: ruff ruff-format (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 6s  (01-sh-tools-lint-sh.log)
