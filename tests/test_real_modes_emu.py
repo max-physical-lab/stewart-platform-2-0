@@ -274,7 +274,9 @@ def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_star
             )
             await until(lambda: isinstance(s.host.mode, Hold), 60)
             assert levelled, "the Balance was held without levelling"
-            assert np.abs(levelled[0][3:5] - mode.base[3:5]).max() < 0.05, levelled[0]  # (level is tilt: at rest it is within 0.02 deg)
+            assert np.abs(levelled[0][3:5] - mode.base[3:5]).max() < 0.05, levelled[
+                0
+            ]  # (level is tilt: at rest it is within 0.02 deg)
             assert s.runner.tripped is None and live.trials.trial is None and s.status().state == "on"
             await a.close()
 
