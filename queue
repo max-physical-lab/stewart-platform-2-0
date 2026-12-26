@@ -3270,3 +3270,4 @@ hball cmd g1-rest-diag hball git checkout -q -- control/balancer.py; sed -i -e '
 hfmain cmd g1-rest-diag hfmain PYTHONPATH=. uv run --frozen python -m evals.balltests F3 H3 --seeds 0-39 -j 4  > $OUT/r.txt
 hfcalm cmd g1-rest-diag hfcalm PYTHONPATH=. uv run --frozen python -m evals.balltests F3 H3 --seeds 0-39 -j 4 --ctl calm=30 > $OUT/r.txt
 hfd921 cmd cloud/g1-at-d921413973 hfd921 PYTHONPATH=. uv run --frozen python -m evals.balltests F3 H3 --seeds 0-39 -j 4  > $OUT/r.txt
+hfold cmd cloud/g1-at-f337a1b913 hfold PYTHONPATH=. uv run --frozen python -m evals.balltests F3 H3 --seeds 0-39 -j 4  > $OUT/r.txt
