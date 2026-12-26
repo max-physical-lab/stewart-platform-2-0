@@ -1,0 +1,91 @@
+93f0a3914a3cedb2a0600071b99494935426b60e
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RBB real-time max mm 0.08396810348567707
+.RBB real-time rms speed mm/s 1.6044106102208313
+.....F.F.......RBB inputs 40 Hz 0.01 deg to Balance (2000, 1.5188557148469606) (599, 1.2787863650629876)
+.RBB 100 calls different host clock / telemetry stamps 100 7 max repeats 16
+.
+=================================== FAILURES ===================================
+_ test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-one tick] _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+follows = True, known = 'one tick'
+
+    @pytest.mark.parametrize("known", ["both streams", "one tick"])
+    @pytest.mark.parametrize("follows", [True, False], ids=["the plate goes as asked", "the plate stands"])
+    def test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose(rig_json, follows, known):
+        s = Rolling(rig_json)
+        if known == "one tick":
+            s.d.tape = False
+            s.run(18 * P)
+            s.silent()
+            s.run(LATE + LAG)  # (those on their way are of times before that tick)
+            assert len(s.d.host.ticks) == 1
+        else:
+            s.run(0.5)
+            assert max(s.blur) == 0.0
+        unposed = s.d.host.unposed
+        s.silent()
+        if not follows:
+            s.stands = s.d.clock.now()
+        s.run(0.3)
+        off, blur = np.array(s.read), np.array(s.blur)
+        # (0.1 mm: the filter and the way it was worked out; a plate that stands while what is asked comes back is a little farther off than what is asked)
+        assert len(off) == len(blur) > 30 and (off <= blur + (0.2 if follows else 0.5)).all(), (off - blur).max()
+        of_ticks = int((blur == 0).sum())
+        assert of_ticks <= 5 and (blur[:of_ticks] == 0).all()  # (those on their way were of times that are known)
+        # (with one tick the first frame that is read is among them, and the gate takes no ball from the first it is in)
+>       assert s.d.host.unposed - unposed == (known == "one tick") + len(blur) - of_ticks
+E       AssertionError: assert (38 - 4) == (('one tick' == 'one tick'
+E        +  where 38 = <host.session.host.Host object at 0x7ff63c0ed590>.unposed
+E        +    where <host.session.host.Host object at 0x7ff63c0ed590> = <tests.test_plate_pose_history.Daemon object at 0x7ff63c0fd8c0>.host) - 0)
+E        +      where <tests.test_plate_pose_history.Daemon object at 0x7ff63c0fd8c0> = <test_rbbroll.Rolling object at 0x7ff642a7d150>.d
+E         
+E           one tick + 34
+E        +  and   34 = len(array([ 0.74593618,  1.33517163,  1.90962853,  2.46879333,  3.01534949,\n        3.55039068,  4.07378527,  4.58485204, ...511328, 10.71423024, 10.76950973, 10.79023476, 10.77589067,\n       10.72617426, 10.64099625, 10.52047763, 10.36494095]))
+
+tests/test_rbbroll.py:174: AssertionError
+_ test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate stands-one tick] _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+follows = False, known = 'one tick'
+
+    @pytest.mark.parametrize("known", ["both streams", "one tick"])
+    @pytest.mark.parametrize("follows", [True, False], ids=["the plate goes as asked", "the plate stands"])
+    def test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose(rig_json, follows, known):
+        s = Rolling(rig_json)
+        if known == "one tick":
+            s.d.tape = False
+            s.run(18 * P)
+            s.silent()
+            s.run(LATE + LAG)  # (those on their way are of times before that tick)
+            assert len(s.d.host.ticks) == 1
+        else:
+            s.run(0.5)
+            assert max(s.blur) == 0.0
+        unposed = s.d.host.unposed
+        s.silent()
+        if not follows:
+            s.stands = s.d.clock.now()
+        s.run(0.3)
+        off, blur = np.array(s.read), np.array(s.blur)
+        # (0.1 mm: the filter and the way it was worked out; a plate that stands while what is asked comes back is a little farther off than what is asked)
+        assert len(off) == len(blur) > 30 and (off <= blur + (0.2 if follows else 0.5)).all(), (off - blur).max()
+        of_ticks = int((blur == 0).sum())
+        assert of_ticks <= 5 and (blur[:of_ticks] == 0).all()  # (those on their way were of times that are known)
+        # (with one tick the first frame that is read is among them, and the gate takes no ball from the first it is in)
+>       assert s.d.host.unposed - unposed == (known == "one tick") + len(blur) - of_ticks
+E       AssertionError: assert (38 - 4) == (('one tick' == 'one tick'
+E        +  where 38 = <host.session.host.Host object at 0x7ff63bf79450>.unposed
+E        +    where <host.session.host.Host object at 0x7ff63bf79450> = <tests.test_plate_pose_history.Daemon object at 0x7ff63c0c6e50>.host) - 0)
+E        +      where <tests.test_plate_pose_history.Daemon object at 0x7ff63c0c6e50> = <test_rbbroll.Rolling object at 0x7ff63c0c7050>.d
+E         
+E           one tick + 34
+E        +  and   34 = len(array([ 0.74593618,  1.33517163,  1.90962853,  2.46873143,  3.01560092,\n        3.5517121 ,  4.07725243,  4.59187228, ...860154, 11.43490702, 11.55651446, 11.64145953, 11.68794029,\n       11.69435993, 11.65936387, 11.58187059, 11.46109638]))
+
+tests/test_rbbroll.py:174: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rbbroll.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-one tick]
+FAILED tests/test_rbbroll.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate stands-one tick]
+2 failed, 16 passed in 3.64s
