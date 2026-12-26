@@ -9,6 +9,7 @@ from control.estimator import ball_accel
 
 from plant.ballbody import pivot
 from kin.crank import pose_rotation
+from host.base.rate import HOST_HZ
 from host.session.simtrial import Trial, fit_lag
 from plant.plant import Plant
 from evals.scenarios import NAMED, run
@@ -98,7 +99,10 @@ def test_the_filter_follows_the_frames_while_the_machine_is_stopped():
     p = Plant("golf")
     assert p.ball is not None and p.tilt_cap is not None
     trial = Trial(p, Balancer(p.ball.k, pivot(p), p.tilt_cap))
-    trial.run(0.2)
+    start = p.t
+    ticks = trial.run(0.2)["crank_t"]
+    expected = start + np.arange(round(0.2 * HOST_HZ)) / HOST_HZ
+    np.testing.assert_allclose(ticks, expected, rtol=0, atol=p.m.opt.timestep)
     p.place_ball((10, 0))
     trial.run(0.3)
     trial.machine.power("stop")
