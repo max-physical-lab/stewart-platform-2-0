@@ -1,0 +1,15 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /home/user/stewart-platform-2-0/.venv/bin/python
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 1 item
+
+tests/test_command_age_emu.py::test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was PASSED [100%]
+
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798255149-30213.xml -
+============================== 1 passed in 36.25s ==============================
