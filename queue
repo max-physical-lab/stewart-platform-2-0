@@ -3269,3 +3269,4 @@ hbrock cmd g1-rest-diag hbrock git checkout -q -- control/balancer.py; sed -i -e
 hball cmd g1-rest-diag hball git checkout -q -- control/balancer.py; sed -i -e 's/far = est.*_late$/far = 0.0/;s/STOP_V = 7.5/STOP_V = 5.0/;s/since > PIT_S$/since > 1e9/' control/balancer.py; git diff --stat; PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 --ctl calm=30 > $OUT/r.txt; git checkout -q -- control/balancer.py
 hfmain cmd g1-rest-diag hfmain PYTHONPATH=. uv run --frozen python -m evals.balltests F3 H3 --seeds 0-39 -j 4  > $OUT/r.txt
 hfcalm cmd g1-rest-diag hfcalm PYTHONPATH=. uv run --frozen python -m evals.balltests F3 H3 --seeds 0-39 -j 4 --ctl calm=30 > $OUT/r.txt
+hfd921 cmd cloud/g1-at-d921413973 hfd921 PYTHONPATH=. uv run --frozen python -m evals.balltests F3 H3 --seeds 0-39 -j 4  > $OUT/r.txt
