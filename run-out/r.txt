@@ -1,0 +1,11 @@
+tag=probe6 N=6 P=6 wall_s=42
+exit0=6 nonzero=0
+--- refused answers (ok False):
+--- assertion lines on failure:
+--- pytest summaries:
+      1 1 passed, 26 deselected in 10.96s
+      1 1 passed, 26 deselected in 12.87s
+      1 1 passed, 26 deselected in 13.25s
+      1 1 passed, 26 deselected in 14.07s
+      1 1 passed, 26 deselected in 14.76s
+      1 1 passed, 26 deselected in 9.82s
