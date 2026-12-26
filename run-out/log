@@ -1,0 +1,31 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_fault_matrix_supply_emu.py 105.1 s 1093 MB
+ok  tests/test_move_job_emu.py 113.8 s 1578 MB
+ok  tests/test_command_age_emu.py 125.5 s 1347 MB
+RED tests/test_move_job_emu.py 39.8 s 1570 MB
+ok  tests/test_hold_takeover.py 52.2 s 1290 MB
+RED tests/test_emu_stall.py 182.7 s 1117 MB
+ok  tests/test_run_fault_emu.py 61.9 s 1584 MB
+ok  tests/test_stop_rule.py 37.0 s 392 MB
+ok  tests/test_g474c_scenarios.py 33.7 s 322 MB
+ok  tests/test_recalibrate.py 5.7 s 321 MB
+ok  tests/test_real_live.py 15.0 s 1072 MB
+ok  tests/test_ball_legs.py 10.5 s 696 MB
+ok  tests/test_server_check.py 8.9 s 582 MB
+ok  tests/test_slipguard.py 3.7 s 317 MB
+ok  tests/test_verbs_parity.py 3.7 s 332 MB
+ok  tests/test_certify_watch.py 3.9 s 317 MB
+ok  tests/control_stop_set.test.mjs 1.0 s 79 MB
+ok  tests/test_recdrive.py 3.5 s 316 MB
+ok  tests/test_emurate.py 3.7 s 316 MB
+ok  tests/test_stop_admission_latency.py 3.5 s 268 MB
+ok  tests/control_props.test.mjs 1.4 s 101 MB
+ok  tests/test_boardstate.py 3.1 s 276 MB
+ok  tests/test_emu_child_imports.py 3.1 s 413 MB
+ok  tests/test_refusal_fixture.py 1.8 s 230 MB
+ok  tests/control_busy_outcome.test.mjs 1.2 s 110 MB
+ok  tests/control_playback.test.mjs 1.2 s 125 MB
+ok  tests/control_fan_card.test.mjs 1.0 s 116 MB
+ok  tests/format_widths.test.mjs 0.6 s 88 MB
+ok  tests/control_sync.test.mjs 0.6 s 98 MB
+RED tests/test_move_job_emu.py 30.9 s 1569 MB (again)
