@@ -1,0 +1,90 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended _____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-1/test_a_camera_lost_while_the_b0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1a60dfc770>
+
+    def test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended(tmp_path, monkeypatch):
+        """The trial's time was up, so it was told as done, with the plate held where the camera had left it: tilted."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        _ball_off(monkeypatch)
+    
+        async def go():
+            async with emu_server(booted=True, camera="emu") as (c, hub, live):
+                a = await _enabled(c, hub, live)
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 4}))
+                await until(lambda: live.trials.trial is not None, 120)
+                s, trial = live.session, live.trials.trial
+                mode = cast(Balance, s.host.mode)
+                await until(lambda: mode.ending, 60)
+                assert np.abs(s.host.setpoint - mode.base)[3:5].max() > 1.0
+                s.runner.sensor.sensor.update = _unplugged
+                t = await next_msg(a, "trial", timeout=60)
+                assert trial.over(s.host.t) and np.abs(s.host.setpoint - mode.base)[3:5].max() < 0.1, s.host.setpoint
+                assert t["ended"] == "the camera stopped: OSError: camera unplugged" and not t["ok"], t
+                assert live.trials.trial is None
+                await a.close()
+    
+>       run(go(), 400)
+
+tests/test_real_modes_emu.py:143: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+            a = await _enabled(c, hub, live)
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 4}))
+            await until(lambda: live.trials.trial is not None, 120)
+            s, trial = live.session, live.trials.trial
+            mode = cast(Balance, s.host.mode)
+            await until(lambda: mode.ending, 60)
+            assert np.abs(s.host.setpoint - mode.base)[3:5].max() > 1.0
+            s.runner.sensor.sensor.update = _unplugged
+            t = await next_msg(a, "trial", timeout=60)
+>           assert trial.over(s.host.t) and np.abs(s.host.setpoint - mode.base)[3:5].max() < 0.1, s.host.setpoint
+E           AssertionError: array([ 1.79980128e+00, -5.22419199e-11,  3.25170639e+01, -9.44398250e-11,
+E                    -1.08640713e+00,  5.27770114e-10])
+E           assert (True and np.float64(1.0864071288631911) < 0.1)
+E            +  where True = over(17.521846181711986)
+E            +    where over = Trial(mode='balance', scale=1.0, t0=13.45804289, secs=4.0, record=None, ctl='', test=None, start_s=None, asked=None).over
+E            +    and   17.521846181711986 = <host.session.host.Host object at 0x7f1a601c5940>.t
+E            +      where <host.session.host.Host object at 0x7f1a601c5940> = <host.served.realsession.Session object at 0x7f1a601c57f0>.host
+E            +  and   np.float64(1.0864071288631911) = <built-in method max of numpy.ndarray object at 0x7f1a5a7f6970>()
+E            +    where <built-in method max of numpy.ndarray object at 0x7f1a5a7f6970> = array([9.44398250e-11, 1.08640713e+00]).max
+
+tests/test_real_modes_emu.py:138: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T05:58:36.461+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_real_modes_emu.py::test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended
+1 failed, 7 deselected in 28.65s
