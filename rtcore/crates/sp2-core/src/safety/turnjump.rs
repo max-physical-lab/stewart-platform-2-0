@@ -105,7 +105,7 @@ impl TurnJudge {
                 let step = (q[i] - q_prev).abs();
                 let dt = ti - t_prev;
                 if step >= TURN_RAD / 2.0
-                    && ((driven && !lost && dt <= STALL_READ_S)
+                    && ((driven && !lost && dt <= 2.0 * STALL_READ_S)
                         || fresh
                         || ti < leg.until
                         || step > V_MAX_RAD_S * dt)
