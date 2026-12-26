@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T06:57:08.760+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+{"ts": "2026-12-26T06:57:08.767+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+the lamp read 0 with 1 asked last: sent again
+F3-tennis-10-move q 25.29 [False, False, 80.9, 53.91, None] [0.2201, 0.7419, True, 0.00393, 'the camera sent no picture for 0.2 s: levelling the plate']
+F3-tennis-0-move q 26.19 [False, True, 53.6, 59.09, None] [0.2119, 0.6982, True, 0.00214, 'the camera sent no picture for 0.2 s: levelling the plate']
+H3-tennis-10-move q 38.91 [False, True, 178.2, 26.02, None] [0.5197, 0.6763, True, 0.00112, 'the camera sent no picture for 0.5 s: levelling the plate']
+H3-tennis-0-move q 40.59 [False, True, 30.5, 41.76, None] [0.5161, 0.7222, True, 0.00089, 'the camera sent no picture for 0.5 s: levelling the plate']
+G1-tennis-0-move q 50.18 [True, False, 0.0, 1.16, None] [0.2182, 0.4407, True, 0.00101, 'the camera sent no picture for 0.2 s: levelling the plate']
+G1-tennis-10-move q 50.73 [False, False, 30.1, 3.65, 1.525] [0.4309, 0.5945, True, 0.00108, 'the camera sent no picture for 0.4 s: levelling the plate']
+G3-tennis-0-move q 58.26 [False, False, 30.8, 3.42, None] [0.5018, 0.6726, True, 0.00078, 'the camera sent no picture for 0.5 s: levelling the plate']
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+G3-tennis-10-move q 64.1 [False, False, 69.7, 6.29, 0.8418] [0.5156, 0.7697, True, 0.00121, 'the camera sent no picture for 0.5 s: levelling the plate']
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
