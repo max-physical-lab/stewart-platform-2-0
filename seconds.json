@@ -1,0 +1,7148 @@
+{
+"lint": {
+"peak": 2840,
+"s": 82.6,
+"shared": {},
+"start": 82.6,
+"tests": {}
+},
+"tests/agent_pose_error.test.mjs": {
+"peak": 77,
+"s": 0.6
+},
+"tests/agent_simview.test.mjs": {
+"peak": 76,
+"s": 0.6
+},
+"tests/band.test.mjs": {
+"peak": 96,
+"s": 0.4
+},
+"tests/batch.test.mjs": {
+"peak": 98,
+"s": 0.8
+},
+"tests/catch.test.mjs": {
+"peak": 76,
+"s": 0.6
+},
+"tests/catch_pad.test.mjs": {
+"peak": 79,
+"s": 0.8
+},
+"tests/catch_pitcher_kit.test.mjs": {
+"peak": 70,
+"s": 1.2
+},
+"tests/catch_pitcher_parts.test.mjs": {
+"peak": 87,
+"s": 0.8
+},
+"tests/catch_pitcher_select.test.mjs": {
+"peak": 110,
+"s": 1.2
+},
+"tests/catch_range.test.mjs": {
+"peak": 123,
+"s": 1.0
+},
+"tests/control_ask_hub.test.mjs": {
+"peak": 90,
+"s": 0.6
+},
+"tests/control_assertive_once.test.mjs": {
+"peak": 109,
+"s": 1.2
+},
+"tests/control_balance_press.test.mjs": {
+"peak": 76,
+"s": 0.6
+},
+"tests/control_band_slider.test.mjs": {
+"peak": 102,
+"s": 1.1
+},
+"tests/control_boardstate.test.mjs": {
+"peak": 100,
+"s": 1.0
+},
+"tests/control_boot_entry.test.mjs": {
+"peak": 146,
+"s": 1.0
+},
+"tests/control_bus.test.mjs": {
+"peak": 59,
+"s": 0.8
+},
+"tests/control_busy_announce.test.mjs": {
+"peak": 124,
+"s": 0.8
+},
+"tests/control_busy_commands.test.mjs": {
+"peak": 99,
+"s": 1.0
+},
+"tests/control_busy_outcome.test.mjs": {
+"peak": 143,
+"s": 1.2
+},
+"tests/control_camera_panel.test.mjs": {
+"peak": 77,
+"s": 0.8
+},
+"tests/control_card_skeleton.test.mjs": {
+"peak": 107,
+"s": 1.1
+},
+"tests/control_cards.test.mjs": {
+"peak": 136,
+"s": 1.1
+},
+"tests/control_cmd_ast.test.mjs": {
+"peak": 111,
+"s": 2.5
+},
+"tests/control_cmd_contract.test.mjs": {
+"peak": 80,
+"s": 0.6
+},
+"tests/control_cmd_default.test.mjs": {
+"peak": 131,
+"s": 1.4
+},
+"tests/control_cmd_refusal.test.mjs": {
+"peak": 92,
+"s": 0.6
+},
+"tests/control_components.test.mjs": {
+"peak": 75,
+"s": 1.2
+},
+"tests/control_console.test.mjs": {
+"peak": 75,
+"s": 1.0
+},
+"tests/control_drag.test.mjs": {
+"peak": 75,
+"s": 0.6
+},
+"tests/control_drives_meter.test.mjs": {
+"peak": 109,
+"s": 0.8
+},
+"tests/control_every_periodic.test.mjs": {
+"peak": 79,
+"s": 1.0
+},
+"tests/control_eyeproj.test.mjs": {
+"peak": 107,
+"s": 0.4
+},
+"tests/control_eyeview.test.mjs": {
+"peak": 87,
+"s": 1.0
+},
+"tests/control_fan_card.test.mjs": {
+"peak": 108,
+"s": 1.0
+},
+"tests/control_follow.test.mjs": {
+"peak": 79,
+"s": 1.0
+},
+"tests/control_frameq.test.mjs": {
+"peak": 103,
+"s": 0.6
+},
+"tests/control_gate.test.mjs": {
+"peak": 105,
+"s": 1.1
+},
+"tests/control_gate_absent.test.mjs": {
+"peak": 92,
+"s": 0.4
+},
+"tests/control_gate_bind.test.mjs": {
+"peak": 95,
+"s": 1.3
+},
+"tests/control_gate_table.test.mjs": {
+"peak": 74,
+"s": 0.8
+},
+"tests/control_gate_wiring.test.mjs": {
+"peak": 176,
+"s": 1.8
+},
+"tests/control_geometry_fallbacks.test.mjs": {
+"peak": 0,
+"s": 2.9
+},
+"tests/control_gest_line_css.test.mjs": {
+"peak": 84,
+"s": 0.6
+},
+"tests/control_ghost.test.mjs": {
+"peak": 75,
+"s": 0.8
+},
+"tests/control_ghost_power_off.test.mjs": {
+"peak": 119,
+"s": 1.4
+},
+"tests/control_ghost_power_on.test.mjs": {
+"peak": 162,
+"s": 1.2
+},
+"tests/control_golden_code.test.mjs": {
+"peak": 74,
+"s": 1.0
+},
+"tests/control_golden_messages.test.mjs": {
+"peak": 127,
+"s": 1.4
+},
+"tests/control_golden_sites.test.mjs": {
+"peak": 99,
+"s": 1.6
+},
+"tests/control_host_restart.test.mjs": {
+"peak": 74,
+"s": 1.0
+},
+"tests/control_hubswitch.test.mjs": {
+"peak": 80,
+"s": 0.8
+},
+"tests/control_hubtarget.test.mjs": {
+"peak": 109,
+"s": 0.6
+},
+"tests/control_inflight.test.mjs": {
+"peak": 89,
+"s": 0.6
+},
+"tests/control_inflight_perask.test.mjs": {
+"peak": 75,
+"s": 0.6
+},
+"tests/control_inflight_store.test.mjs": {
+"peak": 128,
+"s": 1.2
+},
+"tests/control_inline_style_ast.test.mjs": {
+"peak": 109,
+"s": 1.2
+},
+"tests/control_inspect_ghost.test.mjs": {
+"peak": 0,
+"s": 4.8
+},
+"tests/control_kit_ast.test.mjs": {
+"peak": 103,
+"s": 1.2
+},
+"tests/control_kit_inputs.test.mjs": {
+"peak": 121,
+"s": 1.0
+},
+"tests/control_labels.test.mjs": {
+"peak": 90,
+"s": 0.6
+},
+"tests/control_layout.test.mjs": {
+"peak": 102,
+"s": 1.2
+},
+"tests/control_lease.test.mjs": {
+"peak": 105,
+"s": 1.0
+},
+"tests/control_legbars.test.mjs": {
+"peak": 73,
+"s": 1.2
+},
+"tests/control_lets_ast.test.mjs": {
+"peak": 85,
+"s": 0.8
+},
+"tests/control_library_rows.test.mjs": {
+"peak": 104,
+"s": 1.1
+},
+"tests/control_link.test.mjs": {
+"peak": 109,
+"s": 0.4
+},
+"tests/control_link_retarget.test.mjs": {
+"peak": 74,
+"s": 0.6
+},
+"tests/control_link_send.test.mjs": {
+"peak": 110,
+"s": 0.6
+},
+"tests/control_link_types.test.mjs": {
+"peak": 79,
+"s": 0.6
+},
+"tests/control_livecam.test.mjs": {
+"peak": 124,
+"s": 1.3
+},
+"tests/control_loader.test.mjs": {
+"peak": 79,
+"s": 1.0
+},
+"tests/control_machinepill.test.mjs": {
+"peak": 87,
+"s": 0.8
+},
+"tests/control_mode_controller.test.mjs": {
+"peak": 80,
+"s": 0.6
+},
+"tests/control_modebar.test.mjs": {
+"peak": 76,
+"s": 0.8
+},
+"tests/control_modeswitch.test.mjs": {
+"peak": 100,
+"s": 1.0
+},
+"tests/control_move.test.mjs": {
+"peak": 117,
+"s": 1.0
+},
+"tests/control_notice.test.mjs": {
+"peak": 102,
+"s": 1.0
+},
+"tests/control_notice_ast.test.mjs": {
+"peak": 109,
+"s": 1.4
+},
+"tests/control_notice_forms.test.mjs": {
+"peak": 92,
+"s": 0.8
+},
+"tests/control_notice_live.test.mjs": {
+"peak": 80,
+"s": 1.1
+},
+"tests/control_number_text.test.mjs": {
+"peak": 101,
+"s": 0.6
+},
+"tests/control_pagestate.test.mjs": {
+"peak": 79,
+"s": 0.6
+},
+"tests/control_palette_filter.test.mjs": {
+"peak": 134,
+"s": 2.4
+},
+"tests/control_pause.test.mjs": {
+"peak": 75,
+"s": 0.8
+},
+"tests/control_phone.test.mjs": {
+"peak": 77,
+"s": 0.6
+},
+"tests/control_phone_more.test.mjs": {
+"peak": 105,
+"s": 1.0
+},
+"tests/control_phone_tools.test.mjs": {
+"peak": 124,
+"s": 0.8
+},
+"tests/control_playback.test.mjs": {
+"peak": 76,
+"s": 1.1
+},
+"tests/control_pose.test.mjs": {
+"peak": 109,
+"s": 1.2
+},
+"tests/control_pose_collapsed.test.mjs": {
+"peak": 72,
+"s": 1.0
+},
+"tests/control_pose_extent.test.mjs": {
+"peak": 76,
+"s": 1.2
+},
+"tests/control_pose_hosts.test.mjs": {
+"peak": 76,
+"s": 1.0
+},
+"tests/control_power.test.mjs": {
+"peak": 116,
+"s": 1.4
+},
+"tests/control_power_motor.test.mjs": {
+"peak": 76,
+"s": 0.8
+},
+"tests/control_powerstate.test.mjs": {
+"peak": 79,
+"s": 0.8
+},
+"tests/control_props.test.mjs": {
+"peak": 97,
+"s": 1.1
+},
+"tests/control_ranges_ask.test.mjs": {
+"peak": 81,
+"s": 0.6
+},
+"tests/control_readiness_boot.test.mjs": {
+"peak": 142,
+"s": 1.2
+},
+"tests/control_readiness_fresh.test.mjs": {
+"peak": 88,
+"s": 0.6
+},
+"tests/control_reason_line.test.mjs": {
+"peak": 113,
+"s": 0.8
+},
+"tests/control_reason_slot.test.mjs": {
+"peak": 86,
+"s": 0.8
+},
+"tests/control_reconnect_power.test.mjs": {
+"peak": 108,
+"s": 1.2
+},
+"tests/control_recorder.test.mjs": {
+"peak": 115,
+"s": 0.8
+},
+"tests/control_recovery.test.mjs": {
+"peak": 141,
+"s": 1.3
+},
+"tests/control_refusal_route.test.mjs": {
+"peak": 91,
+"s": 1.9
+},
+"tests/control_rig_rows.test.mjs": {
+"peak": 99,
+"s": 0.6
+},
+"tests/control_rotation_alarm.test.mjs": {
+"peak": 131,
+"s": 1.0
+},
+"tests/control_stale_refusal.test.mjs": {
+"peak": 109,
+"s": 1.1
+},
+"tests/control_status.test.mjs": {
+"peak": 76,
+"s": 0.6
+},
+"tests/control_stop_set.test.mjs": {
+"peak": 76,
+"s": 0.8
+},
+"tests/control_sync.test.mjs": {
+"peak": 74,
+"s": 1.0
+},
+"tests/control_target.test.mjs": {
+"peak": 256,
+"s": 5.7
+},
+"tests/control_target_cases.test.mjs": {
+"peak": 79,
+"s": 0.8
+},
+"tests/control_target_controller.test.mjs": {
+"peak": 88,
+"s": 0.6
+},
+"tests/control_target_stream.test.mjs": {
+"peak": 109,
+"s": 0.8
+},
+"tests/control_timeline.test.mjs": {
+"peak": 117,
+"s": 0.8
+},
+"tests/control_timing_ast.test.mjs": {
+"peak": 103,
+"s": 1.2
+},
+"tests/control_verb_reasons.test.mjs": {
+"peak": 76,
+"s": 1.5
+},
+"tests/control_verbmsg.test.mjs": {
+"peak": 103,
+"s": 0.8
+},
+"tests/control_verbs.test.mjs": {
+"peak": 0,
+"s": 1.4
+},
+"tests/control_verdict.test.mjs": {
+"peak": 75,
+"s": 0.8
+},
+"tests/control_window_api.test.mjs": {
+"peak": 105,
+"s": 1.2
+},
+"tests/control_window_contract.test.mjs": {
+"peak": 104,
+"s": 1.3
+},
+"tests/control_workspace.test.mjs": {
+"peak": 117,
+"s": 1.0
+},
+"tests/css_tokens.test.mjs": {
+"peak": 88,
+"s": 0.6
+},
+"tests/desk_dispose.test.mjs": {
+"peak": 106,
+"s": 0.6
+},
+"tests/desk_layout.test.mjs": {
+"peak": 78,
+"s": 1.2
+},
+"tests/desk_saved.test.mjs": {
+"peak": 109,
+"s": 1.1
+},
+"tests/desk_size_words.test.mjs": {
+"peak": 115,
+"s": 1.0
+},
+"tests/disturb.test.mjs": {
+"peak": 91,
+"s": 0.6
+},
+"tests/disturb_card_refusal.test.mjs": {
+"peak": 78,
+"s": 0.8
+},
+"tests/disturb_dock.test.mjs": {
+"peak": 91,
+"s": 0.8
+},
+"tests/disturb_gesture.test.mjs": {
+"peak": 92,
+"s": 2.3
+},
+"tests/disturb_gesture_dispose.test.mjs": {
+"peak": 75,
+"s": 1.0
+},
+"tests/disturb_gesture_flow.test.mjs": {
+"peak": 95,
+"s": 1.0
+},
+"tests/disturb_gesture_refusal.test.mjs": {
+"peak": 109,
+"s": 0.6
+},
+"tests/disturb_gesture_scenarios.test.mjs": {
+"peak": 69,
+"s": 1.2
+},
+"tests/disturb_glevel.test.mjs": {
+"peak": 78,
+"s": 2.4
+},
+"tests/disturb_gpacer.test.mjs": {
+"peak": 107,
+"s": 1.2
+},
+"tests/disturb_session.test.mjs": {
+"peak": 74,
+"s": 0.8
+},
+"tests/dom.test.mjs": {
+"peak": 108,
+"s": 1.0
+},
+"tests/eyecam.test.mjs": {
+"peak": 69,
+"s": 1.0
+},
+"tests/fetch_json.test.mjs": {
+"peak": 96,
+"s": 0.6
+},
+"tests/format_widths.test.mjs": {
+"peak": 80,
+"s": 0.6
+},
+"tests/fresh.test.mjs": {
+"peak": 0,
+"s": 1.5
+},
+"tests/ghud.test.mjs": {
+"peak": 80,
+"s": 1.0
+},
+"tests/inspect_report.test.mjs": {
+"peak": 77,
+"s": 4.6
+},
+"tests/kin_plate.test.mjs": {
+"peak": 74,
+"s": 0.6
+},
+"tests/look_kit_locks.test.mjs": {
+"peak": 100,
+"s": 1.2
+},
+"tests/materials.test.mjs": {
+"peak": 79,
+"s": 0.8
+},
+"tests/playout.test.mjs": {
+"peak": 84,
+"s": 0.8
+},
+"tests/pointer.test.mjs": {
+"peak": 90,
+"s": 1.8
+},
+"tests/pose_param.test.mjs": {
+"peak": 92,
+"s": 2.1
+},
+"tests/power_window.test.mjs": {
+"peak": 75,
+"s": 2.2
+},
+"tests/replay_compare.test.mjs": {
+"peak": 82,
+"s": 0.8
+},
+"tests/replay_imu.test.mjs": {
+"peak": 99,
+"s": 0.8
+},
+"tests/replay_kinds.test.mjs": {
+"peak": 101,
+"s": 0.8
+},
+"tests/script_diag.test.mjs": {
+"peak": 77,
+"s": 2.1
+},
+"tests/script_editor_draft.test.mjs": {
+"peak": 100,
+"s": 0.8
+},
+"tests/script_plan.test.mjs": {
+"peak": 107,
+"s": 0.8
+},
+"tests/script_rundata.test.mjs": {
+"peak": 108,
+"s": 1.2
+},
+"tests/startup.test.mjs": {
+"peak": 74,
+"s": 0.6
+},
+"tests/test_1559_enable_motion.py": {
+"peak": 276,
+"s": 2.6
+},
+"tests/test_accel_admission.py": {
+"peak": 170,
+"s": 1.7
+},
+"tests/test_accel_bound.py": {
+"peak": 173,
+"s": 7.0
+},
+"tests/test_accel_check.py": {
+"peak": 278,
+"s": 3.3
+},
+"tests/test_accel_guard_golden.py": {
+"peak": 173,
+"s": 1.2
+},
+"tests/test_accel_rule_single_source.py": {
+"peak": 164,
+"s": 7.2
+},
+"tests/test_admission.py": {
+"peak": 581,
+"s": 10.3
+},
+"tests/test_affected.py": {
+"peak": 280,
+"s": 7.5
+},
+"tests/test_agentbench_audit.py": {
+"peak": 268,
+"s": 1.4
+},
+"tests/test_agentbench_axes.py": {
+"peak": 266,
+"s": 1.5
+},
+"tests/test_agentbench_coverage.py": {
+"peak": 228,
+"s": 1.8
+},
+"tests/test_agentbench_emu.py": {
+"peak": 1859,
+"s": 96.4,
+"shared": {},
+"start": 2.7,
+"tests": {
+"tests/test_agentbench_emu.py::test_a_goal_is_judged_by_what_the_hub_shows[balance-shown4-]": [
+0.0
+],
+"tests/test_agentbench_emu.py::test_a_goal_is_judged_by_what_the_hub_shows[balance-shown5-no finished run]": [
+0.0
+],
+"tests/test_agentbench_emu.py::test_a_goal_is_judged_by_what_the_hub_shows[balance-shown6-another start or goal]": [
+0.0
+],
+"tests/test_agentbench_emu.py::test_a_goal_is_judged_by_what_the_hub_shows[off-shown0-]": [
+0.01
+],
+"tests/test_agentbench_emu.py::test_a_goal_is_judged_by_what_the_hub_shows[off-shown1-power off]": [
+0.0
+],
+"tests/test_agentbench_emu.py::test_a_goal_is_judged_by_what_the_hub_shows[off-shown2-turn_doubt]": [
+0.0
+],
+"tests/test_agentbench_emu.py::test_a_goal_is_judged_by_what_the_hub_shows[off-shown3-the plate stands at]": [
+0.0
+],
+"tests/test_agentbench_emu.py::test_a_goal_is_judged_by_what_the_hub_shows[stop-shown7-to its end]": [
+2.0
+],
+"tests/test_agentbench_emu.py::test_a_hub_that_is_up_refuses_the_planted_cases": [
+0.0
+],
+"tests/test_agentbench_emu.py::test_a_motion_of_somebody_else_and_a_planted_doubt_are_seen_and_so_is_their_end": [
+91.63
+],
+"tests/test_agentbench_emu.py::test_the_operators_stream_is_read_to_his_steps_and_account": [
+0.04
+]
+}
+},
+"tests/test_agentbench_graders.py": {
+"peak": 228,
+"s": 11.7
+},
+"tests/test_agentbench_real.py": {
+"peak": 265,
+"s": 1.6
+},
+"tests/test_agentbench_report.py": {
+"peak": 265,
+"s": 1.8
+},
+"tests/test_agentbench_rules.py": {
+"peak": 264,
+"s": 1.6
+},
+"tests/test_agentbench_tour.py": {
+"peak": 158,
+"s": 1.4
+},
+"tests/test_agentbench_unknown.py": {
+"peak": 263,
+"s": 1.4
+},
+"tests/test_allowance_gate.py": {
+"peak": 263,
+"s": 1.6
+},
+"tests/test_analysis.py": {
+"peak": 243,
+"s": 1.8
+},
+"tests/test_apart.py": {
+"peak": 975,
+"s": 36.5
+},
+"tests/test_applied.py": {
+"peak": 691,
+"s": 6.1
+},
+"tests/test_arrays.py": {
+"peak": 270,
+"s": 1.8
+},
+"tests/test_assets_cache.py": {
+"peak": 262,
+"s": 2.0
+},
+"tests/test_assets_fresh.py": {
+"peak": 679,
+"s": 5.7
+},
+"tests/test_assets_pair.py": {
+"peak": 303,
+"s": 7.5
+},
+"tests/test_assets_pull.py": {
+"peak": 255,
+"s": 15.0
+},
+"tests/test_assets_pull_cache.py": {
+"peak": 267,
+"s": 5.5
+},
+"tests/test_assets_pull_local.py": {
+"peak": 225,
+"s": 3.4
+},
+"tests/test_assets_pull_lock.py": {
+"peak": 259,
+"s": 7.3
+},
+"tests/test_autorecord.py": {
+"peak": 318,
+"s": 3.8
+},
+"tests/test_backup_sh.py": {
+"peak": 257,
+"s": 6.5
+},
+"tests/test_balance_cone.py": {
+"peak": 543,
+"s": 8.7
+},
+"tests/test_balance_control.py": {
+"peak": 806,
+"s": 45.7
+},
+"tests/test_balance_crank.py": {
+"peak": 884,
+"s": 148.2,
+"shared": {},
+"start": 9.8,
+"tests": {
+"tests/test_balance_crank.py::test_a_fast_shaper_left_unbound_breaks_the_cap": [
+5.11
+],
+"tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[again]": [
+15.98
+],
+"tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[drop]": [
+16.78
+],
+"tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[flick]": [
+7.66
+],
+"tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[hurried]": [
+38.75
+],
+"tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[level]": [
+8.04
+],
+"tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[lost]": [
+15.19
+],
+"tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[offset]": [
+7.22
+],
+"tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[push]": [
+7.18
+],
+"tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[reach]": [
+8.21
+],
+"tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[retarget]": [
+8.25
+]
+}
+},
+"tests/test_balance_ending.py": {
+"peak": 1006,
+"s": 58.8
+},
+"tests/test_balance_ending_emu.py": {
+"peak": 1105,
+"s": 276.6,
+"shared": {},
+"start": 3.1,
+"tests": {
+"tests/test_balance_ending_emu.py::test_a_lease_that_comes_back_in_the_ending_does_not_bring_the_trial_back": [
+63.3
+],
+"tests/test_balance_ending_emu.py::test_a_page_that_leaves_in_the_ending_does_not_undo_a_finished_trial": [
+64.56
+],
+"tests/test_balance_ending_emu.py::test_a_release_in_the_ending_lets_the_drives_go": [
+34.11
+],
+"tests/test_balance_ending_emu.py::test_a_stop_after_the_clock_does_not_finish_a_trial_its_page_had_left": [
+40.0
+],
+"tests/test_balance_ending_emu.py::test_a_target_told_in_the_ending_does_not_send_the_ball_away_again": [
+71.49
+]
+}
+},
+"tests/test_balance_envelope.py": {
+"peak": 528,
+"s": 19.1
+},
+"tests/test_balance_evals.py": {
+"peak": 842,
+"s": 21.6
+},
+"tests/test_balance_feasible.py": {
+"peak": 420,
+"s": 5.3
+},
+"tests/test_balance_fidelity.py": {
+"peak": 211,
+"s": 1.8
+},
+"tests/test_balance_heard.py": {
+"peak": 272,
+"s": 3.8
+},
+"tests/test_balance_parts.py": {
+"peak": 1568,
+"s": 4.5
+},
+"tests/test_balance_plant.py": {
+"peak": 925,
+"s": 117.4,
+"shared": {},
+"start": 14.2,
+"tests": {
+"tests/test_balance_plant.py::test_a_plant_builds_before_its_caps_are_certified": [
+0.36
+],
+"tests/test_balance_plant.py::test_a_plant_refuses_a_motion_space_older_than_the_assets_beside_it": [
+0.21
+],
+"tests/test_balance_plant.py::test_an_unplaced_ball_stays_out_of_the_world": [
+0.48
+],
+"tests/test_balance_plant.py::test_ball_bounces_near_its_restitution[golf]": [
+1.25
+],
+"tests/test_balance_plant.py::test_ball_bounces_near_its_restitution[pingpong]": [
+4.49
+],
+"tests/test_balance_plant.py::test_ball_bounces_near_its_restitution[tennis]": [
+1.31
+],
+"tests/test_balance_plant.py::test_ball_rolls_at_the_analytic_rate[golf]": [
+8.33
+],
+"tests/test_balance_plant.py::test_ball_rolls_at_the_analytic_rate[pingpong]": [
+10.42
+],
+"tests/test_balance_plant.py::test_ball_rolls_at_the_analytic_rate[tennis]": [
+7.55
+],
+"tests/test_balance_plant.py::test_ball_state_follows_a_moving_plate": [
+1.67
+],
+"tests/test_balance_plant.py::test_ball_stays_at_rest_on_the_level_plate[golf]": [
+2.59
+],
+"tests/test_balance_plant.py::test_ball_stays_at_rest_on_the_level_plate[pingpong]": [
+6.09
+],
+"tests/test_balance_plant.py::test_ball_stays_at_rest_on_the_level_plate[tennis]": [
+1.22
+],
+"tests/test_balance_plant.py::test_plant_moves_as_the_rigid_model[fast]": [
+31.7
+],
+"tests/test_balance_plant.py::test_plant_moves_as_the_rigid_model[heave]": [
+5.9
+],
+"tests/test_balance_plant.py::test_plant_moves_as_the_rigid_model[sway]": [
+13.17
+],
+"tests/test_balance_plant.py::test_plant_moves_as_the_rigid_model[tilt]": [
+6.13
+],
+"tests/test_balance_plant.py::test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot": [
+0.37
+]
+}
+},
+"tests/test_balance_reference.py": {
+"peak": 448,
+"s": 26.5
+},
+"tests/test_balance_score_emu.py": {
+"peak": 1340,
+"s": 54.7
+},
+"tests/test_balance_sensing.py": {
+"peak": 585,
+"s": 23.9
+},
+"tests/test_balance_stamp.py": {
+"peak": 166,
+"s": 1.8
+},
+"tests/test_balance_start.py": {
+"peak": 336,
+"s": 5.5
+},
+"tests/test_balance_still_emu.py": {
+"peak": 1380,
+"s": 132.8,
+"shared": {},
+"start": 3.7,
+"tests": {
+"tests/test_balance_still_emu.py::test_a_plate_that_holds_a_tennis_ball_at_the_centre_does_not_swing[3]": [
+74.12
+],
+"tests/test_balance_still_emu.py::test_a_plate_that_holds_a_tennis_ball_at_the_centre_does_not_swing[4]": [
+54.94
+]
+}
+},
+"tests/test_balance_target.py": {
+"peak": 917,
+"s": 90.1,
+"shared": {
+"plant": 0.47
+},
+"start": 4.8,
+"tests": {
+"tests/test_balance_target.py::test_a_balance_that_puts_its_ball_down_takes_no_target": [
+0.0,
+"plant"
+],
+"tests/test_balance_target.py::test_a_ball_test_takes_no_target_but_its_own": [
+0.0,
+"plant"
+],
+"tests/test_balance_target.py::test_a_target_at_the_reach_settles_inside_the_edge_margin": [
+14.15,
+"plant"
+],
+"tests/test_balance_target.py::test_a_target_told_while_the_ball_rolls_on_a_leaning_plate_never_sends_it_to_the_rail[again]": [
+8.45,
+"plant"
+],
+"tests/test_balance_target.py::test_a_target_told_while_the_ball_rolls_on_a_leaning_plate_never_sends_it_to_the_rail[hurried]": [
+44.67,
+"plant"
+],
+"tests/test_balance_target.py::test_beyond_the_reach_the_approach_breaks_s2": [
+11.1,
+"plant"
+],
+"tests/test_balance_target.py::test_targets_told_before_the_ball_arrives_keep_it_off_the_rail_on_the_bench_too": [
+6.41,
+"plant"
+],
+"tests/test_balance_target.py::test_the_reach_is_the_plate_less_the_edge_margin_and_the_approach": [
+0.0,
+"plant"
+],
+"tests/test_balance_target.py::test_the_verb_moves_a_running_balance_and_refuses_what_it_cannot": [
+0.01,
+"plant"
+]
+}
+},
+"tests/test_balancer.py": {
+"peak": 237,
+"s": 6.7
+},
+"tests/test_ball_ladder.py": {
+"peak": 685,
+"s": 8.7
+},
+"tests/test_ball_lag.py": {
+"peak": 346,
+"s": 4.0
+},
+"tests/test_ball_legs.py": {
+"peak": 684,
+"s": 7.7
+},
+"tests/test_ball_push.py": {
+"peak": 257,
+"s": 11.7
+},
+"tests/test_ball_score.py": {
+"peak": 278,
+"s": 2.0
+},
+"tests/test_ball_state.py": {
+"peak": 238,
+"s": 1.8
+},
+"tests/test_ballbody.py": {
+"peak": 168,
+"s": 1.7
+},
+"tests/test_ballenv.py": {
+"peak": 1017,
+"s": 162.7,
+"shared": {},
+"start": 5.6,
+"tests": {
+"tests/test_ballenv.py::test_goal_preview_is_the_paths_course_and_tells_no_untold_step": [
+12.94
+],
+"tests/test_ballenv.py::test_misuse_is_refused_before_anything_runs": [
+0.03
+],
+"tests/test_ballenv.py::test_observation_holds_no_truth": [
+0.0
+],
+"tests/test_ballenv.py::test_off_and_rail_from_sightings": [
+0.0
+],
+"tests/test_ballenv.py::test_residual_is_clipped_and_the_cone_still_binds": [
+7.02
+],
+"tests/test_ballenv.py::test_same_seed_same_episode_on_the_default_training_machine": [
+25.19
+],
+"tests/test_ballenv.py::test_zero_action_is_the_law_bit_for_bit[1]": [
+53.56
+],
+"tests/test_ballenv.py::test_zero_action_is_the_law_bit_for_bit[40]": [
+58.34
+]
+}
+},
+"tests/test_ballfilter.py": {
+"peak": 276,
+"s": 5.1
+},
+"tests/test_ballgate.py": {
+"peak": 278,
+"s": 2.8
+},
+"tests/test_balljudge.py": {
+"peak": 245,
+"s": 5.1
+},
+"tests/test_ballplay.py": {
+"peak": 399,
+"s": 24.0
+},
+"tests/test_ballreplay.py": {
+"peak": 347,
+"s": 3.5
+},
+"tests/test_ballrun.py": {
+"peak": 331,
+"s": 3.4
+},
+"tests/test_ballsample.py": {
+"peak": 177,
+"s": 1.4
+},
+"tests/test_balltest_emu.py": {
+"peak": 1369,
+"s": 273.3,
+"shared": {},
+"start": 40.9,
+"tests": {
+"tests/test_balltest_emu.py::test_a_page_that_leaves_in_the_middle_leaves_the_ball_at_rest": [
+48.68
+],
+"tests/test_balltest_emu.py::test_the_host_leads_the_ball_along_a_path_and_refuses_one_the_plate_cannot_give": [
+69.47
+],
+"tests/test_balltest_emu.py::test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same": [
+61.45
+],
+"tests/test_balltest_emu.py::test_the_host_pushes_the_ball_itself_and_the_tape_has_the_push": [
+52.78
+]
+}
+},
+"tests/test_balltests.py": {
+"peak": 246,
+"s": 3.2
+},
+"tests/test_ballthrow.py": {
+"peak": 823,
+"s": 36.2
+},
+"tests/test_bank.py": {
+"peak": 582,
+"s": 80.5,
+"shared": {},
+"start": 10.6,
+"tests": {
+"tests/test_bank.py::test_a_lumped_drive_keeps_any_number_of_commands_in_flight": [
+11.73
+],
+"tests/test_bank.py::test_bank_matches_drive_clocked[1]": [
+22.18
+],
+"tests/test_bank.py::test_bank_matches_drive_clocked[2]": [
+22.93
+],
+"tests/test_bank.py::test_bank_matches_drive_lumped_and_mixed[3]": [
+6.92
+],
+"tests/test_bank.py::test_bank_matches_drive_lumped_and_mixed[4]": [
+5.19
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_0x3d_reenables_in_place_after_1_32_s_and_shifts_the_coordinates]": [
+0.04
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_0x9d_trips_on_a_jam_frees_the_shaft_and_stays_tripped]": [
+0.07
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_a_disabled_drive_ignores_f5_and_gives_no_torque]": [
+0.0
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_a_drive_with_one_phase_follows_a_fast_move_sticks_in_a_slow_one_and_f3_off_on_cures_it]": [
+0.05
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_an_f5_still_in_its_dead_time_does_not_undo_a_later_f7]": [
+0.01
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_an_f5_waits_out_the_drives_delay_and_others_act_when_served]": [
+0.0
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_deaf_after_0x3d_holds_requests_back_and_keeps_their_order]": [
+0.02
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_f3_0_is_refused_while_running_and_taken_at_rest]": [
+0.01
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_f3_0_is_taken_at_rest_after_f7_and_after_an_acc_move['acc']]": [
+0.07
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_f3_0_is_taken_at_rest_after_f7_and_after_an_acc_move['f7']]": [
+0.07
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_f3_1_before_0x3ds_reenable_takes_its_place_and_shifts_once]": [
+0.04
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_f3_off_on_at_rest_drops_the_lag_without_catching_up]": [
+0.01
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_f7_brakes_to_rest_in_about_a_tenth_of_a_second_and_holds_against_a_load]": [
+0.02
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_f7_in_a_slow_move_keeps_its_holding_torque_against_a_load]": [
+0.03
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_reads_keep_the_drive_alive]": [
+0.02
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_reads_zero_and_the_absolute_angle]": [
+0.0
+],
+"tests/test_bank.py::test_drive_bench_cases_on_a_bank[test_silence_stops_the_drive_in_place_still_enabled]": [
+0.02
+],
+"tests/test_bank.py::test_the_ceiling_mirror_is_the_reference_bit_for_bit[False]": [
+0.17
+],
+"tests/test_bank.py::test_the_ceiling_mirror_is_the_reference_bit_for_bit[True]": [
+0.26
+]
+}
+},
+"tests/test_batch_parity.py": {
+"peak": 352,
+"s": 21.5
+},
+"tests/test_bearings.py": {
+"peak": 636,
+"s": 4.9
+},
+"tests/test_beat.py": {
+"peak": 299,
+"s": 3.0
+},
+"tests/test_board_view.py": {
+"peak": 242,
+"s": 2.4
+},
+"tests/test_boardstate.py": {
+"peak": 304,
+"s": 2.4
+},
+"tests/test_boardstore.py": {
+"peak": 73,
+"s": 4.5
+},
+"tests/test_bootstrap.py": {
+"peak": 226,
+"s": 5.7
+},
+"tests/test_brake_emu.py": {
+"peak": 1129,
+"s": 55.3
+},
+"tests/test_brake_jump.py": {
+"peak": 351,
+"s": 4.1
+},
+"tests/test_build_version.py": {
+"peak": 253,
+"s": 2.2
+},
+"tests/test_built.py": {
+"peak": 71,
+"s": 1.8
+},
+"tests/test_cache_dir.py": {
+"peak": 239,
+"s": 2.4
+},
+"tests/test_cal_provenance.py": {
+"peak": 520,
+"s": 17.4
+},
+"tests/test_cal_sync.py": {
+"peak": 1087,
+"s": 22.7
+},
+"tests/test_caladopt.py": {
+"peak": 209,
+"s": 1.8
+},
+"tests/test_calcli_writes.py": {
+"peak": 519,
+"s": 12.7
+},
+"tests/test_calfile_version_error.py": {
+"peak": 147,
+"s": 1.4
+},
+"tests/test_calgeom.py": {
+"peak": 167,
+"s": 3.4
+},
+"tests/test_calgeom_gate.py": {
+"peak": 519,
+"s": 10.8
+},
+"tests/test_calib.py": {
+"peak": 221,
+"s": 1.9
+},
+"tests/test_caljobs_fit_pure.py": {
+"peak": 246,
+"s": 1.6
+},
+"tests/test_caljobs_pure.py": {
+"peak": 276,
+"s": 6.3
+},
+"tests/test_caljobs_stop.py": {
+"peak": 252,
+"s": 1.4
+},
+"tests/test_caljobs_stop_real_child.py": {
+"peak": 242,
+"s": 2.9
+},
+"tests/test_caljobs_stop_report.py": {
+"peak": 170,
+"s": 1.6
+},
+"tests/test_calmarks.py": {
+"peak": 269,
+"s": 2.4
+},
+"tests/test_calnext.py": {
+"peak": 680,
+"s": 5.3
+},
+"tests/test_calrecord.py": {
+"peak": 650,
+"s": 5.9
+},
+"tests/test_calrecord_emu.py": {
+"peak": 1269,
+"s": 117.1,
+"shared": {
+"sess": 8.12
+},
+"start": 15.3,
+"tests": {
+"tests/test_calrecord_emu.py::test_can_on_the_emulator_is_what_analyse_can_passes": [
+1.07,
+"sess"
+],
+"tests/test_calrecord_emu.py::test_h5_repeats_on_the_emulator_accumulate_and_analyse": [
+92.62,
+"sess"
+]
+}
+},
+"tests/test_calrecord_marks_emu.py": {
+"peak": 1627,
+"s": 66.3,
+"shared": {},
+"start": 6.0,
+"tests": {
+"tests/test_calrecord_marks_emu.py::test_the_camera_still_and_the_leg_probe_record_collect_and_identify_the_identity_wiring": [
+60.34
+]
+}
+},
+"tests/test_calrun_step.py": {
+"peak": 165,
+"s": 2.4
+},
+"tests/test_calstatus_applied.py": {
+"peak": 1079,
+"s": 33.5
+},
+"tests/test_calstatus_missing.py": {
+"peak": 158,
+"s": 1.4
+},
+"tests/test_calstore.py": {
+"peak": 355,
+"s": 3.7
+},
+"tests/test_caltrim.py": {
+"peak": 630,
+"s": 17.6
+},
+"tests/test_caltrim_snapshot.py": {
+"peak": 309,
+"s": 3.7
+},
+"tests/test_caltrim_stale_snapshot.py": {
+"peak": 306,
+"s": 4.9
+},
+"tests/test_calverbs_pure.py": {
+"peak": 320,
+"s": 2.9
+},
+"tests/test_calwrites.py": {
+"peak": 310,
+"s": 2.6
+},
+"tests/test_camd.py": {
+"peak": 433,
+"s": 10.5
+},
+"tests/test_camd_age.py": {
+"peak": 276,
+"s": 1.8
+},
+"tests/test_camd_clock.py": {
+"peak": 279,
+"s": 1.4
+},
+"tests/test_camd_lazy.py": {
+"peak": 346,
+"s": 9.9
+},
+"tests/test_camd_life.py": {
+"peak": 591,
+"s": 32.0
+},
+"tests/test_camd_png.py": {
+"peak": 488,
+"s": 4.6
+},
+"tests/test_camd_priority.py": {
+"peak": 222,
+"s": 1.2
+},
+"tests/test_camd_uds.py": {
+"peak": 313,
+"s": 6.5
+},
+"tests/test_camd_video.py": {
+"peak": 309,
+"s": 2.2
+},
+"tests/test_camd_wait.py": {
+"peak": 284,
+"s": 2.0
+},
+"tests/test_camdrecord.py": {
+"peak": 237,
+"s": 4.5
+},
+"tests/test_camera_authority.py": {
+"peak": 316,
+"s": 3.5
+},
+"tests/test_camera_authority_ws.py": {
+"peak": 908,
+"s": 15.6
+},
+"tests/test_camera_hold.py": {
+"peak": 313,
+"s": 7.1
+},
+"tests/test_camera_lost.py": {
+"peak": 316,
+"s": 3.8
+},
+"tests/test_camera_owner.py": {
+"peak": 172,
+"s": 1.6
+},
+"tests/test_camera_replaced.py": {
+"peak": 294,
+"s": 4.5
+},
+"tests/test_camkernel.py": {
+"peak": 288,
+"s": 4.8
+},
+"tests/test_camproxy.py": {
+"peak": 256,
+"s": 5.3
+},
+"tests/test_camtape.py": {
+"peak": 276,
+"s": 3.2
+},
+"tests/test_camtrack.py": {
+"peak": 635,
+"s": 12.4
+},
+"tests/test_can.py": {
+"peak": 226,
+"s": 2.3
+},
+"tests/test_canbits_kernel.py": {
+"peak": 237,
+"s": 1.8
+},
+"tests/test_card.py": {
+"peak": 126,
+"s": 8.6
+},
+"tests/test_catalog.py": {
+"peak": 264,
+"s": 1.2
+},
+"tests/test_catch_up.py": {
+"peak": 307,
+"s": 5.3
+},
+"tests/test_certify_ceiling.py": {
+"peak": 267,
+"s": 2.4
+},
+"tests/test_certify_limit.py": {
+"peak": 275,
+"s": 2.6
+},
+"tests/test_certify_warm.py": {
+"peak": 315,
+"s": 2.6
+},
+"tests/test_certify_watch.py": {
+"peak": 312,
+"s": 4.3
+},
+"tests/test_certify_worker.py": {
+"peak": 241,
+"s": 1.6
+},
+"tests/test_child_guard.py": {
+"peak": 491,
+"s": 23.3
+},
+"tests/test_ci_products.py": {
+"peak": 161,
+"s": 1.2
+},
+"tests/test_cite_guard_docs.py": {
+"peak": 299,
+"s": 7.1
+},
+"tests/test_clearance.py": {
+"peak": 686,
+"s": 17.5
+},
+"tests/test_clearstamp.py": {
+"peak": 329,
+"s": 4.1
+},
+"tests/test_cli_machine_reads.py": {
+"peak": 159,
+"s": 1.4
+},
+"tests/test_cli_options_listed.py": {
+"peak": 285,
+"s": 3.3
+},
+"tests/test_client_argtypes.py": {
+"peak": 312,
+"s": 3.8
+},
+"tests/test_client_asks.py": {
+"peak": 176,
+"s": 2.0
+},
+"tests/test_client_brief.py": {
+"peak": 178,
+"s": 2.0
+},
+"tests/test_client_digest.py": {
+"peak": 290,
+"s": 3.6
+},
+"tests/test_client_envelope.py": {
+"peak": 434,
+"s": 3.2
+},
+"tests/test_client_hello.py": {
+"peak": 281,
+"s": 2.0
+},
+"tests/test_client_hub.py": {
+"peak": 261,
+"s": 2.4
+},
+"tests/test_client_ladder.py": {
+"peak": 1054,
+"s": 13.9
+},
+"tests/test_client_lease.py": {
+"peak": 169,
+"s": 1.8
+},
+"tests/test_client_power_wait.py": {
+"peak": 1431,
+"s": 71.9,
+"shared": {},
+"start": 5.1,
+"tests": {
+"tests/test_client_power_wait.py::test_a_fault_whose_text_is_not_there_is_not_another_fault[the text comes late]": [
+0.0
+],
+"tests/test_client_power_wait.py::test_a_fault_whose_text_is_not_there_is_not_another_fault[the text goes first]": [
+0.0
+],
+"tests/test_client_power_wait.py::test_a_hub_that_does_not_count_answers_on_on_or_on_another_fault_only": [
+0.0
+],
+"tests/test_client_power_wait.py::test_a_slow_enable_is_never_taken_for_a_refusal_however_many_frames_say_the_old_fault": [
+0.0
+],
+"tests/test_client_power_wait.py::test_a_stop_is_answered_by_stopped_or_by_nothing_left_to_stop": [
+0.0
+],
+"tests/test_client_power_wait.py::test_an_enable_from_a_fault_is_over_when_the_machine_is_on_not_on_the_fault_it_left": [
+0.0
+],
+"tests/test_client_power_wait.py::test_an_enable_from_a_fault_that_faults_by_another_cause_is_refused_at_once_with_it": [
+0.0
+],
+"tests/test_client_power_wait.py::test_an_enable_is_waited_for_as_long_as_the_board_may_take": [
+0.0
+],
+"tests/test_client_power_wait.py::test_an_enable_on_the_emulator_after_an_injected_fault_is_reported_as_done": [
+66.78
+],
+"tests/test_client_power_wait.py::test_an_enable_that_faults_again_with_the_same_text_is_refused_once_the_count_says_it_was_processed_not_timed_out": [
+0.0
+]
+}
+},
+"tests/test_client_prediction.py": {
+"peak": 278,
+"s": 2.8
+},
+"tests/test_client_rest.py": {
+"peak": 262,
+"s": 2.2
+},
+"tests/test_client_runs.py": {
+"peak": 239,
+"s": 2.5
+},
+"tests/test_client_stir.py": {
+"peak": 257,
+"s": 3.3
+},
+"tests/test_client_stop_result.py": {
+"peak": 257,
+"s": 2.4
+},
+"tests/test_client_verbs.py": {
+"peak": 176,
+"s": 2.0
+},
+"tests/test_clock_cap.py": {
+"peak": 231,
+"s": 2.4
+},
+"tests/test_clock_latency.py": {
+"peak": 283,
+"s": 4.1
+},
+"tests/test_clock_model.py": {
+"peak": 253,
+"s": 2.0
+},
+"tests/test_clock_records.py": {
+"peak": 211,
+"s": 1.2
+},
+"tests/test_clock_replay.py": {
+"peak": 176,
+"s": 1.4
+},
+"tests/test_clock_shared.py": {
+"peak": 69,
+"s": 4.3
+},
+"tests/test_cloud_runner.py": {
+"peak": 368,
+"s": 42.4
+},
+"tests/test_cloudgreen.py": {
+"peak": 477,
+"s": 54.8
+},
+"tests/test_cloudplan.py": {
+"peak": 211,
+"s": 1.6
+},
+"tests/test_cloudwork.py": {
+"peak": 480,
+"s": 28.7
+},
+"tests/test_cmachine.py": {
+"peak": 610,
+"s": 74.1,
+"shared": {},
+"start": 2.3,
+"tests": {
+"tests/test_cmachine.py::test_a_full_speed_move_on_the_c_firmware_ends_at_its_target": [
+11.61
+],
+"tests/test_cmachine.py::test_a_hidden_zero_error_reads_as_the_encoders_do": [
+3.98
+],
+"tests/test_cmachine.py::test_a_hidden_zero_that_carries_a_residue_across_the_single_turn_wrap_costs_no_whole_turn": [
+26.32
+],
+"tests/test_cmachine.py::test_a_refused_power_command_is_the_firmwares_words": [
+3.84
+],
+"tests/test_cmachine.py::test_an_enable_after_the_boot_makes_the_check_stroke": [
+10.58
+],
+"tests/test_cmachine.py::test_an_injected_fault_holds_the_drives_on_and_enable_resumes_with_no_release": [
+8.02
+],
+"tests/test_cmachine.py::test_the_c_machine_boots_on_at_pose_0_and_holds_it": [
+7.48
+]
+}
+},
+"tests/test_cmachine_enable_emu.py": {
+"peak": 392,
+"s": 29.3
+},
+"tests/test_code_fingerprint.py": {
+"peak": 161,
+"s": 4.5
+},
+"tests/test_codemap_zones.py": {
+"peak": 177,
+"s": 1.8
+},
+"tests/test_command_age.py": {
+"peak": 306,
+"s": 3.0
+},
+"tests/test_command_age_emu.py": {
+"peak": 1326,
+"s": 165.4,
+"shared": {},
+"start": 129.3,
+"tests": {
+"tests/test_command_age_emu.py::test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was": [
+36.08
+]
+}
+},
+"tests/test_complexity_cache.py": {
+"peak": 264,
+"s": 1.8
+},
+"tests/test_config_ref_reboot_emu.py": {
+"peak": 870,
+"s": 29.3
+},
+"tests/test_config_reference.py": {
+"peak": 251,
+"s": 2.8
+},
+"tests/test_consistency.py": {
+"peak": 164,
+"s": 1.4
+},
+"tests/test_constrain.py": {
+"peak": 1760,
+"s": 18.8
+},
+"tests/test_contacts.py": {
+"peak": 2418,
+"s": 31.5
+},
+"tests/test_continuity.py": {
+"peak": 251,
+"s": 1.6
+},
+"tests/test_continuity_emu.py": {
+"peak": 553,
+"s": 27.8
+},
+"tests/test_continuity_slowboot_emu.py": {
+"peak": 515,
+"s": 12.1
+},
+"tests/test_cores.py": {
+"peak": 310,
+"s": 7.7
+},
+"tests/test_cpuuse.py": {
+"peak": 265,
+"s": 1.2
+},
+"tests/test_crank_install_choke.py": {
+"peak": 245,
+"s": 3.4
+},
+"tests/test_crank_lash_golden.py": {
+"peak": 252,
+"s": 2.7
+},
+"tests/test_crank_trim_freeze.py": {
+"peak": 311,
+"s": 2.6
+},
+"tests/test_crankkernel.py": {
+"peak": 265,
+"s": 7.5
+},
+"tests/test_crashreport.py": {
+"peak": 284,
+"s": 42.3
+},
+"tests/test_current_trial.py": {
+"peak": 311,
+"s": 3.3
+},
+"tests/test_current_trial_hub.py": {
+"peak": 928,
+"s": 18.6
+},
+"tests/test_currentsweep.py": {
+"peak": 389,
+"s": 6.5
+},
+"tests/test_daemon_dropped.py": {
+"peak": 335,
+"s": 3.0
+},
+"tests/test_dailycost.py": {
+"peak": 240,
+"s": 1.4
+},
+"tests/test_dailyops.py": {
+"peak": 69,
+"s": 3.4
+},
+"tests/test_dailyreport.py": {
+"peak": 235,
+"s": 2.0
+},
+"tests/test_dailyrunner.py": {
+"peak": 233,
+"s": 1.6
+},
+"tests/test_dailyskips.py": {
+"peak": 225,
+"s": 1.4
+},
+"tests/test_data_verbs_free.py": {
+"peak": 282,
+"s": 1.6
+},
+"tests/test_debtreport.py": {
+"peak": 263,
+"s": 1.4
+},
+"tests/test_declared_scans.py": {
+"peak": 229,
+"s": 1.8
+},
+"tests/test_decomp.py": {
+"peak": 774,
+"s": 12.2
+},
+"tests/test_deflection.py": {
+"peak": 1189,
+"s": 97.1,
+"shared": {
+"_a_launched_daemon_is_built": 0.51,
+"cad_parts": 16.51
+},
+"start": 3.1,
+"tests": {
+"tests/test_deflection.py::test_a_collision_file_that_changes_under_its_build_is_not_stored_under_the_old_name": [
+0.04,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deflection.py::test_a_stale_collision_mesh_is_refused": [
+0.07,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deflection.py::test_every_collision_mesh_faces_out_and_holds_its_solids_volume": [
+0.25,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deflection.py::test_every_collision_point_lies_within_its_certificates_eps": [
+2.03,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deflection.py::test_every_true_point_lies_within_its_triangles_slack": [
+47.96,
+"_a_launched_daemon_is_built",
+"cad_parts"
+],
+"tests/test_deflection.py::test_the_collision_meshes_load_whole_and_within_slack_max": [
+0.22,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deflection.py::test_the_kernels_nearest_triangle_is_numpys": [
+2.1,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deflection.py::test_the_leaves_bound_a_fine_triangle_past_its_nodes": [
+23.21,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deflection.py::test_the_mapped_collision_meshes_are_load_collisions_read_only": [
+0.64,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deflection.py::test_the_stamp_hashes_the_meshing_code_it_imports": [
+0.0,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deflection.py::test_the_stamp_is_the_whole_glbs_digest_and_a_changed_mesh_is_refused": [
+0.42,
+"_a_launched_daemon_is_built"
+]
+}
+},
+"tests/test_delivery_cache.py": {
+"peak": 202,
+"s": 2.0
+},
+"tests/test_delivery_version.py": {
+"peak": 666,
+"s": 22.1
+},
+"tests/test_depchange.py": {
+"peak": 166,
+"s": 1.4
+},
+"tests/test_deploy_felix.py": {
+"peak": 498,
+"s": 190.2,
+"shared": {
+"_a_launched_daemon_is_built": 0.36
+},
+"start": 1.3,
+"tests": {
+"tests/test_deploy_felix.py::test_a_crashed_freshness_judge_stops_the_deploy_without_calling_it_stale[camd]": [
+8.78,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_a_deploy_that_answers_goes_live[camd]": [
+8.15,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_a_deploy_that_rolls_back_makes_no_tag": [
+10.81,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_a_dirty_staged_checkout_is_refused_with_exit_7_before_the_switch[camd]": [
+8.58,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_a_live_deploy_tags_the_switch_and_pushes_the_tag": [
+7.57,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_a_real_deploy_restarts_camd_and_waits_for_its_new_sha": [
+10.78,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_a_refused_harvest_stops_the_prepare_and_says_so[camd]": [
+7.85,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_a_refused_tag_push_leaves_the_deploy_live_and_says_so": [
+9.41,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_a_rollback_to_a_version_that_does_not_answer_is_not_reported_live": [
+13.78,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_a_rolled_back_deploy_leaves_the_camd_launcher_alone": [
+12.2,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_a_service_without_its_environment_file_is_refused_before_the_switch": [
+8.09,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_a_staged_build_one_repair_from_fresh_submits_nothing": [
+0.65,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_a_staged_build_submits_the_full_build_as_a_task_of_its_own_and_waits": [
+0.73,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_a_switch_that_was_not_prepared_is_refused_at_once_and_names_the_prepare": [
+0.52,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_an_empty_stale_verdict_still_refuses[real]": [
+8.57,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_an_empty_stale_verdict_still_refuses[sim]": [
+8.39,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_first_deploy_failure_rolls_back_to_the_twins_checkout": [
+12.07,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_first_deploy_with_nothing_before_stops_the_failed_version": [
+12.31,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_harvest_and_deploy_refuse_the_same_stale_assets": [
+7.69,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_real_refuses_a_sim_that_does_not_serve_an_ancestor": [
+10.37,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_the_check_sees_the_environment_the_service_gets": [
+13.37,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_the_prepare_refuses_any_mac_but_felix_too": [
+0.05,
+"_a_launched_daemon_is_built"
+],
+"tests/test_deploy_felix.py::test_the_switch_calls_no_sync_build_or_repair": [
+7.77,
+"_a_launched_daemon_is_built"
+]
+}
+},
+"tests/test_deploy_gate.py": {
+"peak": 288,
+"s": 2.9
+},
+"tests/test_deploy_info.py": {
+"peak": 1051,
+"s": 20.0
+},
+"tests/test_deploy_launcher.py": {
+"peak": 68,
+"s": 3.9
+},
+"tests/test_deploy_scripts.py": {
+"peak": 245,
+"s": 12.1
+},
+"tests/test_display_glb.py": {
+"peak": 660,
+"s": 6.9
+},
+"tests/test_drawing.py": {
+"peak": 764,
+"s": 33.0
+},
+"tests/test_drive.py": {
+"peak": 337,
+"s": 3.6
+},
+"tests/test_drive_gate.py": {
+"peak": 267,
+"s": 3.7
+},
+"tests/test_drive_label.py": {
+"peak": 338,
+"s": 3.0
+},
+"tests/test_drive_needs_machine_on.py": {
+"peak": 310,
+"s": 2.8
+},
+"tests/test_durable.py": {
+"peak": 276,
+"s": 5.1
+},
+"tests/test_dynamics_fresh.py": {
+"peak": 299,
+"s": 5.5
+},
+"tests/test_dynamics_servo_path.py": {
+"peak": 158,
+"s": 1.6
+},
+"tests/test_e5rec.py": {
+"peak": 292,
+"s": 3.2
+},
+"tests/test_emu_child_imports.py": {
+"peak": 409,
+"s": 2.2
+},
+"tests/test_emu_constants.py": {
+"peak": 190,
+"s": 1.8
+},
+"tests/test_emu_drivelink.py": {
+"peak": 265,
+"s": 5.8
+},
+"tests/test_emu_fifo.py": {
+"peak": 282,
+"s": 11.3
+},
+"tests/test_emu_hang.py": {
+"peak": 871,
+"s": 26.9
+},
+"tests/test_emu_homing_turns.py": {
+"peak": 267,
+"s": 1.7
+},
+"tests/test_emu_marks_e2e.py": {
+"peak": 1217,
+"s": 57.7
+},
+"tests/test_emu_parent_gone.py": {
+"peak": 520,
+"s": 5.9
+},
+"tests/test_emu_record.py": {
+"peak": 247,
+"s": 5.5
+},
+"tests/test_emu_relabel.py": {
+"peak": 203,
+"s": 1.4
+},
+"tests/test_emu_reply_bus.py": {
+"peak": 248,
+"s": 2.8
+},
+"tests/test_emu_stall.py": {
+"peak": 1252,
+"s": 60.8,
+"shared": {},
+"start": 25.0,
+"tests": {
+"tests/test_emu_stall.py::test_a_short_stop_of_the_emulator_is_latency_not_a_loss": [
+13.77
+],
+"tests/test_emu_stall.py::test_a_stop_past_emu_hang_loses_the_link_within_a_bound_and_the_hub_reconnects": [
+21.98
+]
+}
+},
+"tests/test_emu_stall_deaf.py": {
+"peak": 259,
+"s": 2.3
+},
+"tests/test_emu_state_dir.py": {
+"peak": 235,
+"s": 2.5
+},
+"tests/test_emu_usb_ring.py": {
+"peak": 175,
+"s": 1.6
+},
+"tests/test_emucam.py": {
+"peak": 597,
+"s": 20.8
+},
+"tests/test_emucam_host.py": {
+"peak": 89,
+"s": 1.2
+},
+"tests/test_emufix.py": {
+"peak": 307,
+"s": 2.6
+},
+"tests/test_emumarkcam.py": {
+"peak": 266,
+"s": 2.0
+},
+"tests/test_emurate.py": {
+"peak": 236,
+"s": 2.4
+},
+"tests/test_emureset.py": {
+"peak": 1091,
+"s": 17.1
+},
+"tests/test_emutime.py": {
+"peak": 868,
+"s": 16.5
+},
+"tests/test_emuworld.py": {
+"peak": 686,
+"s": 46.8
+},
+"tests/test_enable_admission_epoch.py": {
+"peak": 316,
+"s": 3.6
+},
+"tests/test_enable_after_stop.py": {
+"peak": 314,
+"s": 3.0
+},
+"tests/test_enable_barrier.py": {
+"peak": 213,
+"s": 2.6
+},
+"tests/test_enable_on_fault_text.py": {
+"peak": 313,
+"s": 2.8
+},
+"tests/test_enable_proof_emu.py": {
+"peak": 802,
+"s": 26.5
+},
+"tests/test_entrypoints.py": {
+"peak": 173,
+"s": 2.0
+},
+"tests/test_envelope_contract.py": {
+"peak": 1309,
+"s": 35.5
+},
+"tests/test_envvars.py": {
+"peak": 239,
+"s": 2.1
+},
+"tests/test_espaux.py": {
+"peak": 589,
+"s": 12.8
+},
+"tests/test_espota.py": {
+"peak": 722,
+"s": 30.9
+},
+"tests/test_espwire.py": {
+"peak": 320,
+"s": 3.4
+},
+"tests/test_estimate.py": {
+"peak": 498,
+"s": 3.4
+},
+"tests/test_eventlog_writer.py": {
+"peak": 239,
+"s": 1.8
+},
+"tests/test_excite_admission.py": {
+"peak": 282,
+"s": 8.7
+},
+"tests/test_f5_limits.py": {
+"peak": 266,
+"s": 1.6
+},
+"tests/test_fake_g474.py": {
+"peak": 268,
+"s": 3.0
+},
+"tests/test_fake_names.py": {
+"peak": 230,
+"s": 2.5
+},
+"tests/test_fan.py": {
+"peak": 561,
+"s": 8.1
+},
+"tests/test_fault_matrix_emu.py": {
+"peak": 1097,
+"s": 306.7,
+"shared": {},
+"start": 20.3,
+"tests": {
+"tests/test_fault_matrix_emu.py::test_an_agent_that_follows_next_gets_the_machine_back[can_errors]": [
+22.16
+],
+"tests/test_fault_matrix_emu.py::test_an_agent_that_follows_next_gets_the_machine_back[drive_restart]": [
+27.24
+],
+"tests/test_fault_matrix_emu.py::test_an_agent_that_follows_next_gets_the_machine_back[frozen_f5]": [
+32.7
+],
+"tests/test_fault_matrix_emu.py::test_an_agent_that_follows_next_gets_the_machine_back[lose_enable]": [
+50.53
+],
+"tests/test_fault_matrix_emu.py::test_an_agent_that_follows_next_gets_the_machine_back[mute_1_leg]": [
+47.05
+],
+"tests/test_fault_matrix_emu.py::test_an_agent_that_follows_next_gets_the_machine_back[trip]": [
+61.99
+],
+"tests/test_fault_matrix_emu.py::test_an_agent_that_follows_next_gets_the_machine_back[turn_flip]": [
+44.72
+]
+}
+},
+"tests/test_fault_matrix_supply_emu.py": {
+"peak": 1099,
+"s": 342.4,
+"shared": {},
+"start": 26.9,
+"tests": {
+"tests/test_fault_matrix_supply_emu.py::test_an_agent_that_follows_next_gets_the_whole_machine_back[dark_start]": [
+42.8
+],
+"tests/test_fault_matrix_supply_emu.py::test_an_agent_that_follows_next_gets_the_whole_machine_back[g474_reboot]": [
+49.27
+],
+"tests/test_fault_matrix_supply_emu.py::test_an_agent_that_follows_next_gets_the_whole_machine_back[mute_6_legs]": [
+74.76
+],
+"tests/test_fault_matrix_supply_emu.py::test_an_agent_that_follows_next_gets_the_whole_machine_back[mute_one_bus]": [
+53.51
+],
+"tests/test_fault_matrix_supply_emu.py::test_an_agent_that_follows_next_gets_the_whole_machine_back[supply_cut_restored]": [
+44.5
+],
+"tests/test_fault_matrix_supply_emu.py::test_an_agent_that_follows_next_gets_the_whole_machine_back[supply_left_off]": [
+50.68
+]
+}
+},
+"tests/test_fault_pairs_emu.py": {
+"peak": 1102,
+"s": 124.3,
+"shared": {},
+"start": 3.0,
+"tests": {
+"tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back[g474_reboot-trip]": [
+42.01
+],
+"tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back[supply_left_off-trip]": [
+25.28
+],
+"tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back[supply_left_off-turn_flip]": [
+53.99
+]
+}
+},
+"tests/test_features.py": {
+"peak": 565,
+"s": 3.9
+},
+"tests/test_felix_job.py": {
+"peak": 266,
+"s": 52.2
+},
+"tests/test_felix_recover.py": {
+"peak": 267,
+"s": 16.6
+},
+"tests/test_felix_state.py": {
+"peak": 70,
+"s": 4.0
+},
+"tests/test_felix_venv.py": {
+"peak": 259,
+"s": 7.3
+},
+"tests/test_fk_ik_pins.py": {
+"peak": 275,
+"s": 3.6
+},
+"tests/test_float_env.py": {
+"peak": 285,
+"s": 1.4
+},
+"tests/test_follow_check_parity.py": {
+"peak": 248,
+"s": 5.1
+},
+"tests/test_follow_diag_record.py": {
+"peak": 2114,
+"s": 219.4,
+"shared": {},
+"start": 144.3,
+"tests": {
+"tests/test_follow_diag_record.py::test_every_register_read_at_a_follow_fault_is_in_the_link_log": [
+12.12
+],
+"tests/test_follow_diag_record.py::test_the_second_fault_has_its_row_too[released and configured]": [
+31.05
+],
+"tests/test_follow_diag_record.py::test_the_second_fault_has_its_row_too[released]": [
+31.91
+]
+}
+},
+"tests/test_follow_verb_path.py": {
+"peak": 308,
+"s": 2.5
+},
+"tests/test_follow_window.py": {
+"peak": 314,
+"s": 2.9
+},
+"tests/test_followscan.py": {
+"peak": 277,
+"s": 2.2
+},
+"tests/test_footprint.py": {
+"peak": 284,
+"s": 2.0
+},
+"tests/test_frame_builders.py": {
+"peak": 284,
+"s": 2.2
+},
+"tests/test_frame_det.py": {
+"peak": 73,
+"s": 3.8
+},
+"tests/test_frozen_consumers.py": {
+"peak": 171,
+"s": 9.3
+},
+"tests/test_fw_flash_cut.py": {
+"peak": 340,
+"s": 23.6
+},
+"tests/test_fw_flash_settle.py": {
+"peak": 312,
+"s": 12.3
+},
+"tests/test_fw_id.py": {
+"peak": 242,
+"s": 4.4
+},
+"tests/test_fw_pin_fail_closed.py": {
+"peak": 173,
+"s": 1.5
+},
+"tests/test_fw_pins.py": {
+"peak": 249,
+"s": 2.0
+},
+"tests/test_fwdiag_emu.py": {
+"peak": 71,
+"s": 3.7
+},
+"tests/test_fwirq.py": {
+"peak": 252,
+"s": 2.2
+},
+"tests/test_g474_bootloop.py": {
+"peak": 216,
+"s": 1.8
+},
+"tests/test_g474_drills.py": {
+"peak": 263,
+"s": 1.4
+},
+"tests/test_g474_halt.py": {
+"peak": 261,
+"s": 1.4
+},
+"tests/test_g474c_admit.py": {
+"peak": 277,
+"s": 26.3
+},
+"tests/test_g474c_app.py": {
+"peak": 292,
+"s": 16.8
+},
+"tests/test_g474c_canbits.py": {
+"peak": 235,
+"s": 2.1
+},
+"tests/test_g474c_dsp.py": {
+"peak": 239,
+"s": 1.4
+},
+"tests/test_g474c_health.py": {
+"peak": 260,
+"s": 4.7
+},
+"tests/test_g474c_origin.py": {
+"peak": 248,
+"s": 3.0
+},
+"tests/test_g474c_provision.py": {
+"peak": 247,
+"s": 2.2
+},
+"tests/test_g474c_real.py": {
+"peak": 537,
+"s": 30.4
+},
+"tests/test_g474c_release_silence.py": {
+"peak": 279,
+"s": 4.0
+},
+"tests/test_g474c_safety.py": {
+"peak": 254,
+"s": 6.7
+},
+"tests/test_g474c_scenarios.py": {
+"peak": 293,
+"s": 20.8
+},
+"tests/test_g474c_wire.py": {
+"peak": 270,
+"s": 2.5
+},
+"tests/test_gate.py": {
+"peak": 1083,
+"s": 34.1
+},
+"tests/test_gate_rows.py": {
+"peak": 317,
+"s": 2.9
+},
+"tests/test_gate_tempfiles.py": {
+"peak": 267,
+"s": 1.4
+},
+"tests/test_gaussnewton.py": {
+"peak": 266,
+"s": 1.4
+},
+"tests/test_geometry_docs.py": {
+"peak": 267,
+"s": 1.4
+},
+"tests/test_geomjudge.py": {
+"peak": 295,
+"s": 1.8
+},
+"tests/test_geomjudge_stickers.py": {
+"peak": 300,
+"s": 2.4
+},
+"tests/test_geomsim.py": {
+"peak": 664,
+"s": 17.0
+},
+"tests/test_geomsolve.py": {
+"peak": 309,
+"s": 23.3
+},
+"tests/test_getattr_ratchet.py": {
+"peak": 231,
+"s": 1.4
+},
+"tests/test_glb_normals.py": {
+"peak": 636,
+"s": 4.9
+},
+"tests/test_go_clock.py": {
+"peak": 267,
+"s": 3.0
+},
+"tests/test_goldens_plugin.py": {
+"peak": 236,
+"s": 2.0
+},
+"tests/test_gyro_alarm_emu.py": {
+"peak": 614,
+"s": 43.3
+},
+"tests/test_handler_registry.py": {
+"peak": 314,
+"s": 2.6
+},
+"tests/test_heard.py": {
+"peak": 220,
+"s": 1.6
+},
+"tests/test_held_ball.py": {
+"peak": 262,
+"s": 2.8
+},
+"tests/test_heldout_gate.py": {
+"peak": 275,
+"s": 1.6
+},
+"tests/test_hello_rows.py": {
+"peak": 172,
+"s": 1.9
+},
+"tests/test_hit.py": {
+"peak": 774,
+"s": 24.4
+},
+"tests/test_hold_finish_thread.py": {
+"peak": 314,
+"s": 2.7
+},
+"tests/test_hold_hub.py": {
+"peak": 1303,
+"s": 84.1,
+"shared": {},
+"start": 23.4,
+"tests": {
+"tests/test_hold_hub.py::test_a_hold_that_ends_while_the_machine_is_faulted_leaves_the_drives_holding": [
+11.35
+],
+"tests/test_hold_hub.py::test_a_motion_scope_hold_refuses_what_powers_down_and_the_refusal_is_a_result": [
+8.61
+],
+"tests/test_hold_hub.py::test_only_the_holder_drives_and_an_ended_hold_leaves_the_drives_holding": [
+23.32
+],
+"tests/test_hold_hub.py::test_the_keeper_holds_while_its_command_runs_and_lets_go_after": [
+17.41
+]
+}
+},
+"tests/test_hold_scope.py": {
+"peak": 227,
+"s": 4.4
+},
+"tests/test_hold_takeover.py": {
+"peak": 1479,
+"s": 133.1,
+"shared": {},
+"start": 13.0,
+"tests": {
+"tests/test_hold_takeover.py::test_a_bench_that_is_not_granted_ends_the_keeper_refused_in_one_line[why0]": [
+0.0
+],
+"tests/test_hold_takeover.py::test_a_bench_that_is_not_granted_ends_the_keeper_refused_in_one_line[why1]": [
+0.0
+],
+"tests/test_hold_takeover.py::test_a_command_that_ignores_its_end_is_killed_however_deep_it_runs": [
+1.53
+],
+"tests/test_hold_takeover.py::test_a_command_that_lost_the_bench_has_the_time_to_clean_up": [
+1.21
+],
+"tests/test_hold_takeover.py::test_a_hold_that_lapses_with_nobody_taking_over_is_taken_again_and_the_job_goes_on": [
+30.37
+],
+"tests/test_hold_takeover.py::test_a_job_that_ends_before_its_keeper_hears_of_the_takeover_leaves_the_machine_alone": [
+0.0
+],
+"tests/test_hold_takeover.py::test_a_job_that_wakes_to_a_person_at_the_machine_has_lost_it": [
+40.69
+],
+"tests/test_hold_takeover.py::test_a_job_whose_bench_went_to_another_is_ended_and_lets_go_as_any_end_does": [
+2.07
+],
+"tests/test_hold_takeover.py::test_a_keeper_told_to_stop_after_a_takeover_leaves_the_machine_alone": [
+0.3
+],
+"tests/test_hold_takeover.py::test_a_takeover_ends_the_job_for_good_and_the_person_keeps_control": [
+42.13
+],
+"tests/test_hold_takeover.py::test_a_term_while_the_command_is_ended_does_not_lift_the_limit": [
+1.71
+],
+"tests/test_hold_takeover.py::test_a_window_with_no_command_ends_refused": [
+0.05
+],
+"tests/test_hold_takeover.py::test_an_id_a_person_took_over_from_is_not_waited_for": [
+0.0
+]
+}
+},
+"tests/test_holding.py": {
+"peak": 280,
+"s": 2.2
+},
+"tests/test_home.py": {
+"peak": 269,
+"s": 2.0
+},
+"tests/test_home_rate_bound.py": {
+"peak": 540,
+"s": 11.1
+},
+"tests/test_home_sends_end_with_the_state.py": {
+"peak": 334,
+"s": 4.0
+},
+"tests/test_homing_emu.py": {
+"peak": 1123,
+"s": 57.9
+},
+"tests/test_host.py": {
+"peak": 347,
+"s": 23.5
+},
+"tests/test_host_access.py": {
+"peak": 278,
+"s": 3.0
+},
+"tests/test_host_camera_seed.py": {
+"peak": 341,
+"s": 3.0
+},
+"tests/test_host_chatter.py": {
+"peak": 572,
+"s": 20.5
+},
+"tests/test_host_cut_motion.py": {
+"peak": 284,
+"s": 2.0
+},
+"tests/test_host_disturb.py": {
+"peak": 755,
+"s": 35.6
+},
+"tests/test_host_fk.py": {
+"peak": 252,
+"s": 2.4
+},
+"tests/test_host_gzipped.py": {
+"peak": 283,
+"s": 1.4
+},
+"tests/test_host_inspect.py": {
+"peak": 804,
+"s": 9.1
+},
+"tests/test_host_joints.py": {
+"peak": 870,
+"s": 25.4
+},
+"tests/test_host_lost.py": {
+"peak": 246,
+"s": 2.2
+},
+"tests/test_host_server.py": {
+"peak": 336,
+"s": 3.2
+},
+"tests/test_host_shutdown.py": {
+"peak": 337,
+"s": 3.1
+},
+"tests/test_host_simulate.py": {
+"peak": 1118,
+"s": 35.2
+},
+"tests/test_host_switch.py": {
+"peak": 293,
+"s": 2.8
+},
+"tests/test_host_throw.py": {
+"peak": 340,
+"s": 5.9
+},
+"tests/test_host_trim.py": {
+"peak": 288,
+"s": 3.3
+},
+"tests/test_host_worker.py": {
+"peak": 380,
+"s": 26.1
+},
+"tests/test_hub_startup_heavy_imports.py": {
+"peak": 463,
+"s": 3.3
+},
+"tests/test_hubenv.py": {
+"peak": 264,
+"s": 1.6
+},
+"tests/test_hubs.py": {
+"peak": 281,
+"s": 1.8
+},
+"tests/test_hwc_mount.py": {
+"peak": 332,
+"s": 3.0
+},
+"tests/test_ident_board.py": {
+"peak": 276,
+"s": 3.7
+},
+"tests/test_ident_boardcal.py": {
+"peak": 309,
+"s": 9.3
+},
+"tests/test_ident_bringup.py": {
+"peak": 927,
+"s": 23.6
+},
+"tests/test_ident_extrinsics.py": {
+"peak": 1104,
+"s": 98.6,
+"shared": {},
+"start": 24.7,
+"tests": {
+"tests/test_ident_extrinsics.py::test_a_rim_camera_is_found_from_a_jig_on_the_plate[0-1.0-0.5]": [
+0.01
+],
+"tests/test_ident_extrinsics.py::test_a_rim_camera_is_found_from_a_jig_on_the_plate[1-3.0-1.0]": [
+0.01
+],
+"tests/test_ident_extrinsics.py::test_a_rim_camera_is_found_from_a_jig_on_the_plate[2-5.0-2.0]": [
+0.01
+],
+"tests/test_ident_extrinsics.py::test_the_camera_is_found_in_the_sim_from_the_plate_standing_at_the_homing_poses[0-3.0-1.0-0.005]": [
+67.63
+],
+"tests/test_ident_extrinsics.py::test_the_pose_set_is_24_distinct_poses_and_the_camera_keeps_its_sensor": [
+0.03
+],
+"tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[0-1.0-0.5-0.002-pp0]": [
+2.51
+],
+"tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[1-3.0-1.0-0.005-pp1]": [
+1.24
+],
+"tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[2-5.0-2.0--0.008-pp2]": [
+1.23
+],
+"tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[3-3.0-2.0-0.01-pp3]": [
+1.25
+]
+}
+},
+"tests/test_ident_from_tape.py": {
+"peak": 278,
+"s": 2.5
+},
+"tests/test_ident_homing.py": {
+"peak": 250,
+"s": 2.6
+},
+"tests/test_ident_hostcalib.py": {
+"peak": 679,
+"s": 5.7
+},
+"tests/test_ident_latency.py": {
+"peak": 790,
+"s": 55.5
+},
+"tests/test_ident_physical.py": {
+"peak": 184,
+"s": 1.6
+},
+"tests/test_ident_reads.py": {
+"peak": 168,
+"s": 2.0
+},
+"tests/test_ident_servo.py": {
+"peak": 1417,
+"s": 161.8,
+"shared": {
+"fits": 125.89
+},
+"start": 10.1,
+"tests": {
+"tests/test_ident_servo.py::test_an_unconverged_fit_raises_with_the_next_step": [
+3.04,
+"fits"
+],
+"tests/test_ident_servo.py::test_the_drive_is_recovered[nominal]": [
+4.22,
+"fits"
+],
+"tests/test_ident_servo.py::test_the_drive_is_recovered[slow]": [
+0.0,
+"fits"
+],
+"tests/test_ident_servo.py::test_the_kp_is_recovered[nominal]": [
+0.0,
+"fits"
+],
+"tests/test_ident_servo.py::test_the_kp_is_recovered[slow]": [
+0.0,
+"fits"
+],
+"tests/test_ident_servo.py::test_the_run_is_bitwise_reproducible_across_processes": [
+18.55,
+"fits"
+]
+}
+},
+"tests/test_ident_servo_gains.py": {
+"peak": 2233,
+"s": 139.5,
+"shared": {
+"fits": 124.46
+},
+"start": 10.6,
+"tests": {
+"tests/test_ident_servo_gains.py::test_every_case_is_in_one_of_the_two_files": [
+0.03
+],
+"tests/test_ident_servo_gains.py::test_the_drive_is_recovered[kp_high]": [
+0.0,
+"fits"
+],
+"tests/test_ident_servo_gains.py::test_the_drive_is_recovered[kv_low]": [
+4.41,
+"fits"
+],
+"tests/test_ident_servo_gains.py::test_the_kp_is_recovered[kp_high]": [
+0.01,
+"fits"
+],
+"tests/test_ident_servo_gains.py::test_the_kp_is_recovered[kv_low]": [
+0.0,
+"fits"
+]
+}
+},
+"tests/test_ident_sim.py": {
+"peak": 863,
+"s": 23.0
+},
+"tests/test_ident_suite.py": {
+"peak": 754,
+"s": 30.7
+},
+"tests/test_ident_turns.py": {
+"peak": 278,
+"s": 3.0
+},
+"tests/test_ident_validate.py": {
+"peak": 903,
+"s": 358.8,
+"shared": {},
+"start": 358.8,
+"tests": {
+"tests/test_ident_validate.py::test_a_dossier_round_trips_its_balance_logs_and_cal": [
+0.04
+],
+"tests/test_ident_validate.py::test_balance_metrics_skip_the_frames_before_the_first_estimate": [
+0.0
+]
+}
+},
+"tests/test_idlepark.py": {
+"peak": 313,
+"s": 2.6
+},
+"tests/test_idlepark_emu.py": {
+"peak": 1377,
+"s": 93.6,
+"shared": {},
+"start": 21.7,
+"tests": {
+"tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds": [
+43.52
+],
+"tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released": [
+28.36
+]
+}
+},
+"tests/test_impact_step.py": {
+"peak": 406,
+"s": 14.0
+},
+"tests/test_import_cycles.py": {
+"peak": 246,
+"s": 2.0
+},
+"tests/test_imports.py": {
+"peak": 727,
+"s": 4.8
+},
+"tests/test_imu_freshness.py": {
+"peak": 211,
+"s": 1.8
+},
+"tests/test_imu_level_one_writer.py": {
+"peak": 245,
+"s": 3.2
+},
+"tests/test_imu_stream.py": {
+"peak": 282,
+"s": 7.3
+},
+"tests/test_imu_stream_refusal.py": {
+"peak": 244,
+"s": 3.5
+},
+"tests/test_imu_stream_share.py": {
+"peak": 309,
+"s": 2.8
+},
+"tests/test_imuana.py": {
+"peak": 392,
+"s": 12.2
+},
+"tests/test_imuana_holds.py": {
+"peak": 271,
+"s": 1.8
+},
+"tests/test_imucal.py": {
+"peak": 268,
+"s": 2.8
+},
+"tests/test_imudyn.py": {
+"peak": 338,
+"s": 34.0
+},
+"tests/test_imudyn_gains.py": {
+"peak": 363,
+"s": 28.6
+},
+"tests/test_imuid.py": {
+"peak": 370,
+"s": 90.1,
+"shared": {
+"ident": 37.26
+},
+"start": 1.8,
+"tests": {
+"tests/test_imuid.py::test_a_passed_identification_is_stored_by_its_one_writer_and_status_reads_the_lean_back": [
+0.01,
+"ident"
+],
+"tests/test_imuid.py::test_a_record_that_turns_the_plate_about_one_axis_does_not_pass": [
+41.77
+],
+"tests/test_imuid.py::test_a_stale_section_says_why_in_one_set_of_words": [
+0.05
+],
+"tests/test_imuid.py::test_one_run_has_no_run_check": [
+9.16
+],
+"tests/test_imuid.py::test_stills_that_yaw_the_plate_give_the_bases_level_and_not_the_bias": [
+0.02
+],
+"tests/test_imuid.py::test_the_lean_is_the_hidden_turn_about_the_plates_axes_within_its_sd": [
+0.05,
+"ident"
+],
+"tests/test_imuid.py::test_the_level_and_the_bias_are_the_truths_with_the_mount_in_their_sd": [
+0.0,
+"ident"
+],
+"tests/test_imuid.py::test_the_level_is_applied_only_while_nothing_it_was_measured_through_has_changed": [
+0.0
+],
+"tests/test_imuid.py::test_the_runs_agree_and_a_left_out_run_is_predicted": [
+0.0,
+"ident"
+],
+"tests/test_imuid.py::test_the_stills_cannot_tell_the_bias_along_gravity_from_its_gain": [
+0.0,
+"ident"
+],
+"tests/test_imuid.py::test_the_stored_section_reads_back_as_the_calibration_and_carries_the_lean": [
+0.0,
+"ident"
+],
+"tests/test_imuid.py::test_the_words_say_the_lean_and_what_is_not_pinned": [
+0.0,
+"ident"
+]
+}
+},
+"tests/test_imuid_emu.py": {
+"peak": 332,
+"s": 43.2
+},
+"tests/test_imurec_hops.py": {
+"peak": 295,
+"s": 2.5
+},
+"tests/test_imurec_speed.py": {
+"peak": 175,
+"s": 2.0
+},
+"tests/test_imurec_store.py": {
+"peak": 317,
+"s": 3.7
+},
+"tests/test_imurec_tap.py": {
+"peak": 259,
+"s": 2.9
+},
+"tests/test_imurec_wide.py": {
+"peak": 306,
+"s": 2.8
+},
+"tests/test_imurest.py": {
+"peak": 163,
+"s": 1.4
+},
+"tests/test_imutape.py": {
+"peak": 281,
+"s": 3.2
+},
+"tests/test_inbox_age.py": {
+"peak": 314,
+"s": 2.8
+},
+"tests/test_jitcache.py": {
+"peak": 396,
+"s": 10.8
+},
+"tests/test_jitcache_guard.py": {
+"peak": 264,
+"s": 2.2
+},
+"tests/test_job_stop_reports.py": {
+"peak": 318,
+"s": 3.3
+},
+"tests/test_job_stopped_contract.py": {
+"peak": 309,
+"s": 3.1
+},
+"tests/test_jobdesk_guard.py": {
+"peak": 812,
+"s": 91.4,
+"shared": {
+"_a_launched_daemon_is_built": 0.31
+},
+"start": 0.9,
+"tests": {
+"tests/test_jobdesk_guard.py::test_a_run_outside_jobdesk_is_refused_with_the_queue_form": [
+28.61,
+"_a_launched_daemon_is_built"
+],
+"tests/test_jobdesk_guard.py::test_inside_a_jobdesk_task_the_run_passes": [
+30.95,
+"_a_launched_daemon_is_built"
+],
+"tests/test_jobdesk_guard.py::test_the_escape_hatch_runs_and_writes_who_and_why": [
+30.58,
+"_a_launched_daemon_is_built"
+]
+}
+},
+"tests/test_jobdesk_rules.py": {
+"peak": 247,
+"s": 5.8
+},
+"tests/test_jsonlog.py": {
+"peak": 205,
+"s": 2.2
+},
+"tests/test_judge_lazy.py": {
+"peak": 552,
+"s": 7.5
+},
+"tests/test_junitstamp.py": {
+"peak": 269,
+"s": 2.0
+},
+"tests/test_keeper_stop.py": {
+"peak": 287,
+"s": 2.4
+},
+"tests/test_keeper_winddown.py": {
+"peak": 1284,
+"s": 204.5,
+"shared": {},
+"start": 3.3,
+"tests": {
+"tests/test_keeper_winddown.py::test_a_faulted_machine_is_not_released_and_the_reason_is_said": [
+11.77
+],
+"tests/test_keeper_winddown.py::test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why[link lost]": [
+33.65
+],
+"tests/test_keeper_winddown.py::test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why[link up]": [
+41.28
+],
+"tests/test_keeper_winddown.py::test_a_keeper_command_that_ends_with_rc_1_winds_the_machine_down": [
+31.38
+],
+"tests/test_keeper_winddown.py::test_a_keeper_sent_sigterm_winds_the_machine_down": [
+22.52
+],
+"tests/test_keeper_winddown.py::test_a_wait_said_by_another_client_while_the_machine_is_wound_down_does_not_stop_it": [
+20.45
+],
+"tests/test_keeper_winddown.py::test_the_keeper_says_that_it_winds_down_only_once_the_hub_has_taken_it[False]": [
+21.77
+],
+"tests/test_keeper_winddown.py::test_the_keeper_says_that_it_winds_down_only_once_the_hub_has_taken_it[True]": [
+18.42
+]
+}
+},
+"tests/test_kept.py": {
+"peak": 230,
+"s": 1.6
+},
+"tests/test_kernwarm.py": {
+"peak": 221,
+"s": 10.8
+},
+"tests/test_kfkernel.py": {
+"peak": 385,
+"s": 14.4
+},
+"tests/test_ladder.py": {
+"peak": 280,
+"s": 3.0
+},
+"tests/test_ladder_overrun.py": {
+"peak": 255,
+"s": 1.4
+},
+"tests/test_lamp_restore.py": {
+"peak": 595,
+"s": 8.7
+},
+"tests/test_lampcurve.py": {
+"peak": 308,
+"s": 2.8
+},
+"tests/test_lampwant.py": {
+"peak": 75,
+"s": 3.3
+},
+"tests/test_landed_guard.py": {
+"peak": 273,
+"s": 10.1
+},
+"tests/test_lane.py": {
+"peak": 424,
+"s": 5.1
+},
+"tests/test_lane_place.py": {
+"peak": 266,
+"s": 11.3
+},
+"tests/test_lash.py": {
+"peak": 253,
+"s": 2.9
+},
+"tests/test_lash_config.py": {
+"peak": 266,
+"s": 2.4
+},
+"tests/test_lastpose_keeper.py": {
+"peak": 291,
+"s": 2.7
+},
+"tests/test_lastpose_rest.py": {
+"peak": 268,
+"s": 2.8
+},
+"tests/test_lazy_imports.py": {
+"peak": 222,
+"s": 1.6
+},
+"tests/test_leasing.py": {
+"peak": 310,
+"s": 4.1
+},
+"tests/test_legmap_pose.py": {
+"peak": 318,
+"s": 2.7
+},
+"tests/test_legs_retired.py": {
+"peak": 231,
+"s": 2.2
+},
+"tests/test_level.py": {
+"peak": 247,
+"s": 2.0
+},
+"tests/test_light.py": {
+"peak": 541,
+"s": 6.5
+},
+"tests/test_link_clock_golden.py": {
+"peak": 191,
+"s": 1.2
+},
+"tests/test_linkstall.py": {
+"peak": 268,
+"s": 1.4
+},
+"tests/test_linkwatch.py": {
+"peak": 269,
+"s": 1.6
+},
+"tests/test_lint_base.py": {
+"peak": 255,
+"s": 14.1
+},
+"tests/test_lint_node.py": {
+"peak": 241,
+"s": 2.0
+},
+"tests/test_live_session_fresh.py": {
+"peak": 512,
+"s": 4.7
+},
+"tests/test_livestate.py": {
+"peak": 312,
+"s": 3.0
+},
+"tests/test_loads.py": {
+"peak": 460,
+"s": 5.7
+},
+"tests/test_lockf_shim.py": {
+"peak": 266,
+"s": 3.8
+},
+"tests/test_loopmargin.py": {
+"peak": 238,
+"s": 1.8
+},
+"tests/test_loopstats_and_die.py": {
+"peak": 259,
+"s": 2.4
+},
+"tests/test_machine_link_states.py": {
+"peak": 310,
+"s": 2.6
+},
+"tests/test_machine_view.py": {
+"peak": 210,
+"s": 2.0
+},
+"tests/test_machines.py": {
+"peak": 288,
+"s": 1.4
+},
+"tests/test_machsel_rig.py": {
+"peak": 281,
+"s": 2.8
+},
+"tests/test_machsel_serial.py": {
+"peak": 269,
+"s": 1.7
+},
+"tests/test_machsel_sn.py": {
+"peak": 229,
+"s": 1.4
+},
+"tests/test_marker_board.py": {
+"peak": 229,
+"s": 1.6
+},
+"tests/test_mass.py": {
+"peak": 634,
+"s": 4.3
+},
+"tests/test_mcaptape.py": {
+"peak": 274,
+"s": 2.4
+},
+"tests/test_mech_dynamics.py": {
+"peak": 306,
+"s": 2.2
+},
+"tests/test_mech_physics.py": {
+"peak": 309,
+"s": 2.9
+},
+"tests/test_mechanics_doc.py": {
+"peak": 338,
+"s": 2.0
+},
+"tests/test_mjb.py": {
+"peak": 777,
+"s": 34.5
+},
+"tests/test_mjcf.py": {
+"peak": 1782,
+"s": 30.3
+},
+"tests/test_mode_frame.py": {
+"peak": 243,
+"s": 4.5
+},
+"tests/test_modectx.py": {
+"peak": 344,
+"s": 4.6
+},
+"tests/test_modegate.py": {
+"peak": 310,
+"s": 3.1
+},
+"tests/test_modegate_reads.py": {
+"peak": 316,
+"s": 3.0
+},
+"tests/test_model.py": {
+"peak": 626,
+"s": 3.9
+},
+"tests/test_modereg.py": {
+"peak": 170,
+"s": 1.9
+},
+"tests/test_montecarlo_camera.py": {
+"peak": 676,
+"s": 5.3
+},
+"tests/test_motionalarm.py": {
+"peak": 249,
+"s": 2.7
+},
+"tests/test_motionprobe.py": {
+"peak": 318,
+"s": 6.5
+},
+"tests/test_motionwindow.py": {
+"peak": 246,
+"s": 1.6
+},
+"tests/test_motor_dq.py": {
+"peak": 358,
+"s": 2.8
+},
+"tests/test_motor_supply_emu.py": {
+"peak": 1247,
+"s": 220.9,
+"shared": {},
+"start": 61.5,
+"tests": {
+"tests/test_motor_supply_emu.py::test_a_dark_drive_on_a_bus_another_drive_acknowledges_keeps_no_setting": [
+3.28
+],
+"tests/test_motor_supply_emu.py::test_a_drive_still_powering_up_answers_and_keeps_nothing_it_is_sent": [
+8.38
+],
+"tests/test_motor_supply_emu.py::test_a_drive_with_no_supply_takes_no_enable_zero_or_hold_and_the_power_up_gap_is_the_benchs": [
+12.83
+],
+"tests/test_motor_supply_emu.py::test_a_g474_reset_under_a_supply_asked_on_is_fed_again_and_one_asked_off_stays_off": [
+20.96
+],
+"tests/test_motor_supply_emu.py::test_a_powered_emulator_is_fed_at_once_and_its_motor_off_darkens_the_drives_and_on_feeds_them_again": [
+1.42
+],
+"tests/test_motor_supply_emu.py::test_an_emulated_machine_nobody_asked_anything_of_is_fed_by_the_hub_and_a_deliberate_off_stays": [
+14.14
+],
+"tests/test_motor_supply_emu.py::test_an_off_after_a_drive_said_enabled_and_before_its_power_up_ended_is_recovered_by_the_next_on": [
+13.22
+],
+"tests/test_motor_supply_emu.py::test_an_off_in_the_middle_of_the_power_up_ends_it": [
+14.88
+],
+"tests/test_motor_supply_emu.py::test_an_off_under_enabled_drives_is_taken_and_the_next_on_boots_them": [
+10.06
+],
+"tests/test_motor_supply_emu.py::test_frames_no_powered_drive_acknowledges_are_retransmitted_then_cancelled": [
+10.63
+],
+"tests/test_motor_supply_emu.py::test_off_asks_no_drive_anything_and_on_boots_every_leg_with_no_host_command": [
+11.08
+],
+"tests/test_motor_supply_emu.py::test_power_motor_on_makes_a_waiting_session_drivable_and_the_host_sends_no_power_command": [
+15.37
+],
+"tests/test_motor_supply_emu.py::test_the_origins_of_a_power_up_stand_and_the_machine_enables": [
+23.16
+],
+"tests/test_motor_supply_emu.py::test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called[a finished move's hold]": [
+0.0
+],
+"tests/test_motor_supply_emu.py::test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called[driving]": [
+0.0
+]
+}
+},
+"tests/test_move_end_verdict.py": {
+"peak": 322,
+"s": 3.1
+},
+"tests/test_move_job_control_emu.py": {
+"peak": 1345,
+"s": 72.5,
+"shared": {},
+"start": 3.5,
+"tests": {
+"tests/test_move_job_control_emu.py::test_control_the_dispatch_counter_counts_each_real_move_once_and_nothing_else": [
+69.0
+]
+}
+},
+"tests/test_move_job_emu.py": {
+"peak": 1561,
+"s": 341.8,
+"shared": {},
+"start": 21.4,
+"tests": {
+"tests/test_move_job_emu.py::test_1_a_move_from_x_is_found_by_y_ended_done_by_x": [
+20.17
+],
+"tests/test_move_job_emu.py::test_2_two_moves_to_the_same_target_each_answer_their_own_outcome": [
+24.44
+],
+"tests/test_move_job_emu.py::test_3_a_host_killed_between_intent_and_outcome_leaves_the_move_unknown": [
+58.79
+],
+"tests/test_move_job_emu.py::test_3_a_host_shut_down_in_order_mid_move_says_so_after_the_restart": [
+33.18
+],
+"tests/test_move_job_emu.py::test_3_the_command_line_names_the_job_of_a_move_its_hub_died_under": [
+35.38
+],
+"tests/test_move_job_emu.py::test_4_an_unwritable_journal_refuses_the_move_before_install_and_stop_still_works": [
+26.57
+],
+"tests/test_move_job_emu.py::test_5_restarts_lookups_and_reconnects_dispatch_nothing_and_leave_the_lease": [
+76.35
+],
+"tests/test_move_job_emu.py::test_6_an_unknown_id_is_not_found_with_the_journal_coverage": [
+24.25
+],
+"tests/test_move_job_emu.py::test_7_planned_moved_power_can_and_next_keep_their_fields_and_meaning": [
+21.24
+]
+}
+},
+"tests/test_move_jobs.py": {
+"peak": 338,
+"s": 4.1
+},
+"tests/test_move_jobs_emu.py": {
+"peak": 1089,
+"s": 50.6
+},
+"tests/test_move_save_window.py": {
+"peak": 340,
+"s": 5.0
+},
+"tests/test_move_settle.py": {
+"peak": 158,
+"s": 3.3
+},
+"tests/test_move_speed.py": {
+"peak": 267,
+"s": 1.4
+},
+"tests/test_move_verdict.py": {
+"peak": 936,
+"s": 19.1
+},
+"tests/test_multirate.py": {
+"peak": 400,
+"s": 28.1
+},
+"tests/test_nbmesh.py": {
+"peak": 300,
+"s": 6.1
+},
+"tests/test_nbobb.py": {
+"peak": 255,
+"s": 1.8
+},
+"tests/test_nbwind.py": {
+"peak": 328,
+"s": 3.1
+},
+"tests/test_nightly.py": {
+"peak": 266,
+"s": 3.0
+},
+"tests/test_no_bare_python_hint.py": {
+"peak": 267,
+"s": 2.9
+},
+"tests/test_node_test.py": {
+"peak": 225,
+"s": 1.2
+},
+"tests/test_occlusion_geometry.py": {
+"peak": 165,
+"s": 1.4
+},
+"tests/test_one_implementation.py": {
+"peak": 269,
+"s": 3.5
+},
+"tests/test_outer.py": {
+"peak": 266,
+"s": 2.8
+},
+"tests/test_owner.py": {
+"peak": 173,
+"s": 1.6
+},
+"tests/test_page_contract.py": {
+"peak": 1770,
+"s": 151.5,
+"shared": {
+"page_reads": 9.64,
+"session": 12.93
+},
+"start": 94.4,
+"tests": {
+"tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[hello.judge.nonexistent-False]": [
+0.0
+],
+"tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[hello.sim.launch.height.nonexistent-False]": [
+2.63
+],
+"tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.power.drives.map-True]": [
+0.0
+],
+"tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.power.drives.nonexistent-False]": [
+0.0
+],
+"tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.stream.nonexistent-False]": [
+0.0
+],
+"tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[sim.ball.nonexistent-False]": [
+0.0
+],
+"tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[sim.ball.pos-True]": [
+0.0
+],
+"tests/test_page_contract.py::test_a_running_script_frame_matches_the_schema": [
+31.47,
+"session"
+],
+"tests/test_page_contract.py::test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract": [
+0.01,
+"page_reads"
+],
+"tests/test_page_contract.py::test_every_silence_the_frame_can_carry_matches_the_schema": [
+0.0
+],
+"tests/test_page_contract.py::test_frame_extension_matches_the_schema": [
+0.0,
+"session"
+],
+"tests/test_page_contract.py::test_hello_and_frame_pass_hwcs_contract": [
+0.16,
+"session"
+],
+"tests/test_page_contract.py::test_hello_extension_matches_the_schema": [
+0.0,
+"session"
+],
+"tests/test_page_contract.py::test_the_pages_enumerations_are_the_hosts": [
+0.21,
+"session"
+],
+"tests/test_page_contract.py::test_the_pages_word_defaults_hold_no_copy_of_the_host": [
+0.05
+],
+"tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/power.js-host.power.fault]": [
+0.0,
+"page_reads"
+],
+"tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/power/motor.js-host.power.motor]": [
+0.01,
+"page_reads"
+],
+"tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/scriptcard.js-host.script.elapsed]": [
+0.0,
+"page_reads"
+],
+"tests/test_page_contract.py::test_the_stall_guard_fails_on_an_unchanging_state_however_many_frames_arrive": [
+0.0
+],
+"tests/test_page_contract.py::test_the_stall_guard_is_kept_by_a_state_that_keeps_changing": [
+0.0
+]
+}
+},
+"tests/test_page_schema_driver.py": {
+"peak": 237,
+"s": 1.6
+},
+"tests/test_park_fault.py": {
+"peak": 1105,
+"s": 46.9
+},
+"tests/test_park_hub.py": {
+"peak": 1066,
+"s": 94.9,
+"shared": {},
+"start": 3.1,
+"tests": {
+"tests/test_park_hub.py::test_a_hub_stopped_mid_park_leaves_the_drives_holding": [
+73.85
+],
+"tests/test_park_hub.py::test_the_idle_parks_move_is_refused_at_install_while_the_bench_is_held": [
+17.94
+]
+}
+},
+"tests/test_partner_signature.py": {
+"peak": 268,
+"s": 1.4
+},
+"tests/test_pathlimits.py": {
+"peak": 363,
+"s": 4.3
+},
+"tests/test_paths.py": {
+"peak": 316,
+"s": 4.3
+},
+"tests/test_peak.py": {
+"peak": 73,
+"s": 1.2
+},
+"tests/test_perturb.py": {
+"peak": 268,
+"s": 1.6
+},
+"tests/test_pins.py": {
+"peak": 229,
+"s": 1.8
+},
+"tests/test_pitch.py": {
+"peak": 339,
+"s": 3.6
+},
+"tests/test_plan_accel.py": {
+"peak": 535,
+"s": 7.1
+},
+"tests/test_plan_ids.py": {
+"peak": 268,
+"s": 2.0
+},
+"tests/test_plat_sh.py": {
+"peak": 234,
+"s": 2.6
+},
+"tests/test_plate_pose_emu.py": {
+"peak": 1091,
+"s": 27.5
+},
+"tests/test_plate_pose_history.py": {
+"peak": 255,
+"s": 2.6
+},
+"tests/test_platform_enable_command_path.py": {
+"peak": 311,
+"s": 2.6
+},
+"tests/test_platform_solve_many.py": {
+"peak": 173,
+"s": 1.9
+},
+"tests/test_platform_stop_lock.py": {
+"peak": 313,
+"s": 4.8
+},
+"tests/test_platform_zero_stop.py": {
+"peak": 268,
+"s": 3.0
+},
+"tests/test_playframe.py": {
+"peak": 266,
+"s": 2.8
+},
+"tests/test_playground_emu.py": {
+"peak": 1085,
+"s": 35.5
+},
+"tests/test_pointplan.py": {
+"peak": 232,
+"s": 13.6
+},
+"tests/test_pose_convention.py": {
+"peak": 128,
+"s": 4.0
+},
+"tests/test_pose_sot.py": {
+"peak": 239,
+"s": 3.6
+},
+"tests/test_posehold.py": {
+"peak": 225,
+"s": 2.2
+},
+"tests/test_post_commit_hook.py": {
+"peak": 233,
+"s": 5.4
+},
+"tests/test_power_dispatch.py": {
+"peak": 314,
+"s": 2.6
+},
+"tests/test_power_states.py": {
+"peak": 164,
+"s": 2.0
+},
+"tests/test_power_verb.py": {
+"peak": 244,
+"s": 3.3
+},
+"tests/test_powerrules.py": {
+"peak": 284,
+"s": 3.0
+},
+"tests/test_powerview.py": {
+"peak": 173,
+"s": 1.4
+},
+"tests/test_prepfit.py": {
+"peak": 248,
+"s": 11.2
+},
+"tests/test_private_reach_ratchet.py": {
+"peak": 231,
+"s": 1.6
+},
+"tests/test_products_fetch.py": {
+"peak": 282,
+"s": 3.7
+},
+"tests/test_products_made.py": {
+"peak": 242,
+"s": 3.4
+},
+"tests/test_project.py": {
+"peak": 467,
+"s": 7.1
+},
+"tests/test_provenance.py": {
+"peak": 271,
+"s": 2.2
+},
+"tests/test_provenance_keys.py": {
+"peak": 292,
+"s": 3.9
+},
+"tests/test_proxies.py": {
+"peak": 793,
+"s": 27.4
+},
+"tests/test_prune_deploys.py": {
+"peak": 173,
+"s": 4.3
+},
+"tests/test_publish_delivery.py": {
+"peak": 266,
+"s": 2.5
+},
+"tests/test_push_gate.py": {
+"peak": 255,
+"s": 4.3
+},
+"tests/test_pyright_scope.py": {
+"peak": 219,
+"s": 5.9
+},
+"tests/test_python_runner_retired.py": {
+"peak": 236,
+"s": 5.3
+},
+"tests/test_queued_lease.py": {
+"peak": 1082,
+"s": 82.1,
+"shared": {},
+"start": 3.3,
+"tests": {
+"tests/test_queued_lease.py::test_a_command_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_taken_the_moment_it_is_queued_runs_too": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-mode idle]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-mode move]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-park 0]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-power motor off]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it once free-power release]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-mode idle]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-mode move]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-park 0]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-power motor off]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease[took it over-power release]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[mode idle]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[mode move]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[park 0]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[power motor off]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_that_only_ends_something_runs_with_its_page_gone[power release]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_the_session_refuses_does_not_take_the_lease": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_waiting_when_somebody_takes_the_bench_is_not_run": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[fan set 0.5]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[mode balance]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[park]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power clear]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power enable]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power motor on]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed[power reboot 2]": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_free_command_in_the_queue_runs_for_a_page_that_never_led": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_hold_outlives_the_page_that_took_the_lease_and_left_too": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_jobs_waiting_command_is_not_run_once_a_person_took_the_bench_over_though_both_have_left": [
+0.01
+],
+"tests/test_queued_lease.py::test_a_page_that_left_is_not_covered_by_the_one_that_took_the_free_lease": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_persons_take_ends_what_the_page_before_it_had_queued": [
+0.01
+],
+"tests/test_queued_lease.py::test_a_refused_command_leaves_nothing_for_its_pages_reads_to_wait_for": [
+0.0
+],
+"tests/test_queued_lease.py::test_a_renewed_claim_and_a_lease_that_only_lapsed_change_nothing": [
+0.0
+],
+"tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop": [
+10.78
+],
+"tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone": [
+15.25
+],
+"tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over": [
+17.27
+],
+"tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was": [
+21.16
+],
+"tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs": [
+14.29
+],
+"tests/test_queued_lease.py::test_only_the_wait_of_the_idle_park_takes_no_lease": [
+0.0
+],
+"tests/test_queued_lease.py::test_saying_how_long_the_hold_waits_takes_no_lease": [
+0.0
+],
+"tests/test_queued_lease.py::test_the_first_command_of_a_free_lease_runs_before_the_hub_has_said_whose_the_lease_is": [
+0.0
+],
+"tests/test_queued_lease.py::test_the_rows_that_only_end_something_are_the_ones_tried_here": [
+0.0
+],
+"tests/test_queued_lease.py::test_the_wait_is_refused_while_another_page_leads_and_leaves_a_lapsed_lease_as_it_is": [
+0.0
+],
+"tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[another's-mode idle]": [
+0.0
+],
+"tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[another's-park 0]": [
+0.0
+],
+"tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[its own-mode idle]": [
+0.0
+],
+"tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[its own-park 0]": [
+0.0
+],
+"tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[none since-mode idle]": [
+0.0
+],
+"tests/test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[none since-park 0]": [
+0.0
+]
+}
+},
+"tests/test_r_hold_all_writers.py": {
+"peak": 551,
+"s": 35.7
+},
+"tests/test_rate_sot.py": {
+"peak": 266,
+"s": 2.2
+},
+"tests/test_rawlog_golden.py": {
+"peak": 73,
+"s": 1.2
+},
+"tests/test_read_path_emu.py": {
+"peak": 930,
+"s": 20.2
+},
+"tests/test_readhist_clock.py": {
+"peak": 171,
+"s": 1.6
+},
+"tests/test_readiness_push.py": {
+"peak": 310,
+"s": 3.1
+},
+"tests/test_readiness_push_faults.py": {
+"peak": 317,
+"s": 3.8
+},
+"tests/test_reading.py": {
+"peak": 244,
+"s": 2.4
+},
+"tests/test_reads_pickle.py": {
+"peak": 171,
+"s": 2.8
+},
+"tests/test_real_camera_fault_emu.py": {
+"peak": 877,
+"s": 15.4
+},
+"tests/test_real_client.py": {
+"peak": 1094,
+"s": 45.2
+},
+"tests/test_real_companions.py": {
+"peak": 313,
+"s": 3.3
+},
+"tests/test_real_drive_guard.py": {
+"peak": 307,
+"s": 2.2
+},
+"tests/test_real_emu.py": {
+"peak": 1239,
+"s": 69.4,
+"shared": {
+"booted": 22.83,
+"cold": 5.74
+},
+"start": 3.3,
+"tests": {
+"tests/test_real_emu.py::test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes": [
+7.44,
+"cold"
+],
+"tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash": [
+30.07,
+"booted"
+]
+}
+},
+"tests/test_real_enable_emu.py": {
+"peak": 533,
+"s": 20.4
+},
+"tests/test_real_fatal_exit.py": {
+"peak": 1288,
+"s": 13.0
+},
+"tests/test_real_hub_nice.py": {
+"peak": 141,
+"s": 1.2
+},
+"tests/test_real_hub_routes.py": {
+"peak": 851,
+"s": 17.3
+},
+"tests/test_real_live.py": {
+"peak": 1068,
+"s": 13.6
+},
+"tests/test_real_modes_emu.py": {
+"peak": 1143,
+"s": 203.5,
+"shared": {},
+"start": 3.3,
+"tests": {
+"tests/test_real_modes_emu.py::test_a_10_s_trial_ends_done_with_its_verdict_and_its_run_is_written": [
+49.69
+],
+"tests/test_real_modes_emu.py::test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended": [
+20.81
+],
+"tests/test_real_modes_emu.py::test_a_stop_while_the_balance_trial_is_built_installs_no_trial": [
+17.4
+],
+"tests/test_real_modes_emu.py::test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out_of_reach_is_refused_first": [
+29.54
+],
+"tests/test_real_modes_emu.py::test_a_trial_in_the_dark_is_refused_saying_how_to_light_it_and_nothing_moves": [
+12.17
+],
+"tests/test_real_modes_emu.py::test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so": [
+18.22
+],
+"tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does": [
+34.23
+],
+"tests/test_real_modes_emu.py::test_balance_without_secs_is_refused_and_nothing_starts": [
+18.18
+]
+}
+},
+"tests/test_real_move.py": {
+"peak": 1123,
+"s": 145.8,
+"shared": {},
+"start": 2.9,
+"tests": {
+"tests/test_real_move.py::test_a_go_pressed_at_once_after_a_stop_script_is_planned_from_where_the_hold_comes_to_rest": [
+19.97
+],
+"tests/test_real_move.py::test_a_go_pressed_at_once_after_mode_move_on_a_fresh_enable_is_planned": [
+17.23
+],
+"tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[mode-idle]": [
+13.06
+],
+"tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[release]": [
+8.67
+],
+"tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[stop-script]": [
+13.05
+],
+"tests/test_real_move.py::test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there": [
+13.06
+],
+"tests/test_real_move.py::test_a_stop_during_park_does_not_release": [
+15.16
+],
+"tests/test_real_move.py::test_a_stop_from_another_page_while_the_idle_park_waits_for_the_setpoint_ends_that_park": [
+8.77
+],
+"tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a Stop just before]": [
+0.0
+],
+"tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a Stop over the release]": [
+0.0
+],
+"tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a Stop]": [
+0.0
+],
+"tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a move, short of the pose]": [
+0.0
+],
+"tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a move]": [
+0.0
+],
+"tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[nothing, short of the pose]": [
+0.01
+],
+"tests/test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[nothing]": [
+0.0
+],
+"tests/test_real_move.py::test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_and_a_go_runs_to_a_hold": [
+17.24
+],
+"tests/test_real_move.py::test_park_moves_to_the_park_pose_then_releases_also_when_its_page_has_left": [
+16.65
+]
+}
+},
+"tests/test_real_no_sim_imports.py": {
+"peak": 444,
+"s": 4.9
+},
+"tests/test_real_path_characterization.py": {
+"peak": 243,
+"s": 2.8
+},
+"tests/test_real_raw_log_required.py": {
+"peak": 265,
+"s": 2.4
+},
+"tests/test_real_safety.py": {
+"peak": 1847,
+"s": 214.8,
+"shared": {},
+"start": 126.4,
+"tests": {
+"tests/test_real_safety.py::test_a_burst_of_stops_is_one_thread_and_two_sends_at_most": [
+9.04
+],
+"tests/test_real_safety.py::test_a_command_that_blows_up_is_refused_and_stop_and_the_hold_still_work": [
+13.27
+],
+"tests/test_real_safety.py::test_a_frame_made_past_its_slot_is_counted_and_told_not_made_up": [
+6.54
+],
+"tests/test_real_safety.py::test_a_queued_command_is_checked_against_the_lease_when_it_runs": [
+11.32
+],
+"tests/test_real_safety.py::test_a_stop_is_not_overtaken_by_an_enable_taken_off_the_queue_before_it": [
+8.78
+],
+"tests/test_real_safety.py::test_a_stop_that_waits_for_the_one_in_flight_still_gets_its_answer": [
+6.6
+],
+"tests/test_real_safety.py::test_a_stop_with_the_drives_off_still_leaves_the_host_holding": [
+6.46
+],
+"tests/test_real_safety.py::test_a_thread_that_dies_ends_the_session_at_once_with_the_drives_told_stop": [
+7.31
+],
+"tests/test_real_safety.py::test_frames_that_keep_failing_end_the_session_at_once": [
+6.89
+],
+"tests/test_real_safety.py::test_stop_does_not_wait_behind_an_enable_that_waits_for_its_reply": [
+12.16
+]
+}
+},
+"tests/test_real_scripts.py": {
+"peak": 1849,
+"s": 321.8,
+"shared": {},
+"start": 80.6,
+"tests": {
+"tests/test_real_scripts.py::test_a_client_records_a_script_into_an_hwc_run_file": [
+22.13
+],
+"tests/test_real_scripts.py::test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home": [
+50.94
+],
+"tests/test_real_scripts.py::test_a_routine_started_from_a_setpoint_a_hair_off_home_eases_in_and_runs_to_its_end_untripped": [
+19.81
+],
+"tests/test_real_scripts.py::test_a_run_starts_where_the_plate_stands_and_a_stop_on_its_way_home_ends_it_all": [
+11.26
+],
+"tests/test_real_scripts.py::test_a_run_the_machine_core_did_not_follow_is_recorded_as_off_its_path": [
+44.3
+],
+"tests/test_real_scripts.py::test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_has_it_run_to_its_end_held": [
+55.96
+],
+"tests/test_real_scripts.py::test_a_wave_routine_runs_on_the_served_machine_to_a_hold_at_home": [
+30.8
+],
+"tests/test_real_scripts.py::test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline": [
+5.98
+],
+"tests/test_real_scripts.py::test_record_name_refused_if_either_file_exists": [
+0.0
+]
+}
+},
+"tests/test_real_server.py": {
+"peak": 1076,
+"s": 14.6
+},
+"tests/test_real_signals.py": {
+"peak": 1289,
+"s": 55.2
+},
+"tests/test_real_start_runner.py": {
+"peak": 307,
+"s": 3.6
+},
+"tests/test_real_stop_batch.py": {
+"peak": 315,
+"s": 6.5
+},
+"tests/test_real_stop_epoch.py": {
+"peak": 257,
+"s": 2.4
+},
+"tests/test_real_stop_modes.py": {
+"peak": 338,
+"s": 3.4
+},
+"tests/test_real_stream.py": {
+"peak": 356,
+"s": 5.9
+},
+"tests/test_real_stream_wall_emu.py": {
+"peak": 1090,
+"s": 50.2
+},
+"tests/test_realbuild_companions.py": {
+"peak": 420,
+"s": 6.3
+},
+"tests/test_realbuild_judge.py": {
+"peak": 317,
+"s": 3.7
+},
+"tests/test_realbuild_notready.py": {
+"peak": 317,
+"s": 2.8
+},
+"tests/test_realdiag_emu.py": {
+"peak": 1203,
+"s": 30.5
+},
+"tests/test_realframe_mode.py": {
+"peak": 311,
+"s": 2.2
+},
+"tests/test_realmodes.py": {
+"peak": 264,
+"s": 3.1
+},
+"tests/test_realmodes_plan.py": {
+"peak": 241,
+"s": 2.6
+},
+"tests/test_realpowerup.py": {
+"peak": 345,
+"s": 6.3
+},
+"tests/test_realpowerup_emu.py": {
+"peak": 539,
+"s": 20.2
+},
+"tests/test_realrecord_attach.py": {
+"peak": 270,
+"s": 2.0
+},
+"tests/test_realrecord_short.py": {
+"peak": 287,
+"s": 3.2
+},
+"tests/test_realroutines.py": {
+"peak": 319,
+"s": 3.8
+},
+"tests/test_realsensor.py": {
+"peak": 242,
+"s": 3.3
+},
+"tests/test_realsession_lifecycle.py": {
+"peak": 306,
+"s": 3.2
+},
+"tests/test_realsession_safety.py": {
+"peak": 261,
+"s": 2.2
+},
+"tests/test_realturn.py": {
+"peak": 224,
+"s": 2.2
+},
+"tests/test_realturn_emu.py": {
+"peak": 701,
+"s": 157.0,
+"shared": {},
+"start": 21.3,
+"tests": {
+"tests/test_realturn_emu.py::test_a_camera_two_degrees_off_the_encoder_still_relabels_the_leg_and_the_session_is_drivable": [
+5.0
+],
+"tests/test_realturn_emu.py::test_a_leg_a_whole_turn_off_beside_a_named_one_is_not_trusted": [
+43.57
+],
+"tests/test_realturn_emu.py::test_a_leg_read_a_whole_turn_off_is_never_drivable": [
+12.23
+],
+"tests/test_realturn_emu.py::test_a_leg_with_no_angle_on_file_is_measured_from_the_cameras_and_finds_its_turn[0.0-1]": [
+4.19
+],
+"tests/test_realturn_emu.py::test_a_leg_with_no_angle_on_file_is_measured_from_the_cameras_and_finds_its_turn[0.35-2]": [
+5.52
+],
+"tests/test_realturn_emu.py::test_a_plate_moved_on_one_leg_during_the_power_gap_recovers_its_whole_turn_with_no_person": [
+5.08
+],
+"tests/test_realturn_emu.py::test_a_running_session_waits_for_a_leg_the_g474_names_ambiguous_after_a_power_up_and_finds_its_turn": [
+11.27
+],
+"tests/test_realturn_emu.py::test_an_unpowered_plate_holds_through_a_power_gap_and_a_moved_one_is_placed_where_it_is_asked": [
+18.17
+],
+"tests/test_realturn_emu.py::test_no_camera_pose_means_no_whole_turn_is_named_and_the_look_waits_without_growing": [
+9.34
+],
+"tests/test_realturn_emu.py::test_the_camera_names_the_whole_turn_even_when_it_is_a_half_turn_from_the_encoders_residue": [
+5.12
+],
+"tests/test_realturn_emu.py::test_the_same_turn_is_recovered_after_a_short_and_a_long_power_gap[24000]": [
+5.73
+],
+"tests/test_realturn_emu.py::test_the_same_turn_is_recovered_after_a_short_and_a_long_power_gap[8000]": [
+5.07
+],
+"tests/test_realturn_emu.py::test_three_legs_moved_the_fault_text_names_what_fits_and_the_host_refuses_the_rest": [
+5.38
+]
+}
+},
+"tests/test_realturn_nocam_emu.py": {
+"peak": 379,
+"s": 42.5
+},
+"tests/test_realtwin.py": {
+"peak": 263,
+"s": 2.5
+},
+"tests/test_realwall.py": {
+"peak": 340,
+"s": 3.5
+},
+"tests/test_realws_loaded.py": {
+"peak": 267,
+"s": 3.0
+},
+"tests/test_realws_next_msg.py": {
+"peak": 314,
+"s": 4.9
+},
+"tests/test_realws_rested.py": {
+"peak": 241,
+"s": 2.6
+},
+"tests/test_reboot_limit.py": {
+"peak": 310,
+"s": 8.9
+},
+"tests/test_reboot_limit_emu.py": {
+"peak": 531,
+"s": 77.3,
+"shared": {},
+"start": 2.8,
+"tests": {
+"tests/test_reboot_limit_emu.py::test_a_drive_that_came_up_enabled_beside_it_does_not_hide_the_hand_over": [
+18.06
+],
+"tests/test_reboot_limit_emu.py::test_a_drive_that_refuses_its_boot_is_rebooted_now_and_then_and_handed_over_and_the_next_commands_lead_out": [
+16.61
+],
+"tests/test_reboot_limit_emu.py::test_a_drive_whose_trouble_ends_is_booted_with_nobody": [
+10.54
+],
+"tests/test_reboot_limit_emu.py::test_a_handed_over_drive_that_restarts_is_booted_with_nobody": [
+29.3
+]
+}
+},
+"tests/test_reboot_refused.py": {
+"peak": 278,
+"s": 3.9
+},
+"tests/test_rec_handover.py": {
+"peak": 287,
+"s": 3.2
+},
+"tests/test_recalibrate.py": {
+"peak": 1978,
+"s": 522.5,
+"shared": {},
+"start": 60.9,
+"tests": {
+"tests/test_recalibrate.py::test_a_camera_that_does_not_see_the_plate_ends_it_before_anything_moves[None-no_view]": [
+0.01
+],
+"tests/test_recalibrate.py::test_a_camera_that_does_not_see_the_plate_ends_it_before_anything_moves[camd is down-no_camera]": [
+0.01
+],
+"tests/test_recalibrate.py::test_a_command_that_lets_the_drives_go_goes_through_and_ends_the_job[msg0]": [
+0.07
+],
+"tests/test_recalibrate.py::test_a_command_that_lets_the_drives_go_goes_through_and_ends_the_job[msg1]": [
+0.05
+],
+"tests/test_recalibrate.py::test_a_command_that_lets_the_drives_go_goes_through_and_ends_the_job[msg2]": [
+0.05
+],
+"tests/test_recalibrate.py::test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal": [
+0.02
+],
+"tests/test_recalibrate.py::test_a_faulted_machine_is_brought_out_of_the_fault_first[drives_off-release]": [
+0.01
+],
+"tests/test_recalibrate.py::test_a_faulted_machine_is_brought_out_of_the_fault_first[tripped-clear]": [
+0.0
+],
+"tests/test_recalibrate.py::test_a_job_ended_during_the_level_fit_stores_nothing": [
+0.29
+],
+"tests/test_recalibrate.py::test_a_leg_whose_zero_alone_was_turned_back_is_named": [
+0.02
+],
+"tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw0-before its end]": [
+0.29
+],
+"tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw1-off its path]": [
+0.3
+],
+"tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw2-its session recording ended]": [
+0.29
+],
+"tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw3-the machine is fault]": [
+0.29
+],
+"tests/test_recalibrate.py::test_a_look_at_home_that_was_only_coarse_is_looked_at_again": [
+0.01
+],
+"tests/test_recalibrate.py::test_a_move_home_refused_for_a_reason_that_passes_is_asked_again_in_the_same_round": [
+0.16
+],
+"tests/test_recalibrate.py::test_a_move_refused_for_a_reason_that_passes_is_asked_again_at_settle": [
+0.11
+],
+"tests/test_recalibrate.py::test_a_move_the_machine_dropped_is_looked_at_and_asked_again": [
+0.02
+],
+"tests/test_recalibrate.py::test_a_passing_refusal_that_outlasts_its_bound_ends_the_job": [
+0.32
+],
+"tests/test_recalibrate.py::test_a_platform_that_never_settles_ends_no_power": [
+1.01
+],
+"tests/test_recalibrate.py::test_a_refused_level_fit_ends_the_job_and_stores_nothing[fit_out0-slipped-motor 3 slipped]": [
+0.31
+],
+"tests/test_recalibrate.py::test_a_refused_level_fit_ends_the_job_and_stores_nothing[fit_out1-level-a still's tilt]": [
+0.34
+],
+"tests/test_recalibrate.py::test_a_script_start_refuses_with_the_gates_code[cal_late]": [
+0.01
+],
+"tests/test_recalibrate.py::test_a_script_start_refuses_with_the_gates_code[host_stalled]": [
+0.0
+],
+"tests/test_recalibrate.py::test_a_script_start_refuses_with_the_gates_code[look_stale]": [
+0.0
+],
+"tests/test_recalibrate.py::test_a_second_start_is_refused_while_one_runs": [
+0.06
+],
+"tests/test_recalibrate.py::test_a_session_that_ends_under_it_ends_it": [
+0.06
+],
+"tests/test_recalibrate.py::test_an_emulated_camera_is_refused_at_the_start": [
+0.01
+],
+"tests/test_recalibrate.py::test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[cal_late]": [
+0.16
+],
+"tests/test_recalibrate.py::test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[moving]": [
+0.16
+],
+"tests/test_recalibrate.py::test_an_enable_that_ends_in_a_fault_ends_the_job_with_the_boards_words[fault]": [
+0.21
+],
+"tests/test_recalibrate.py::test_an_enable_that_ends_in_a_fault_ends_the_job_with_the_boards_words[off]": [
+0.21
+],
+"tests/test_recalibrate.py::test_an_enable_that_stays_refused_ends_the_job_without_a_move[cal_late]": [
+1.01
+],
+"tests/test_recalibrate.py::test_an_enable_that_stays_refused_ends_the_job_without_a_move[moving]": [
+1.01
+],
+"tests/test_recalibrate.py::test_an_enable_that_switches_a_leg_off_and_on_is_over_before_the_stop": [
+0.21
+],
+"tests/test_recalibrate.py::test_every_code_it_ends_with_is_declared": [
+0.01
+],
+"tests/test_recalibrate.py::test_from_the_park_pose_it_ends_holding_at_home_on_trusted_zeros": [
+0.01
+],
+"tests/test_recalibrate.py::test_level_not_measured_against_a_stale_stored_level_ends_level[kw0-False-the IMU ranges were never heard]": [
+0.29
+],
+"tests/test_recalibrate.py::test_level_not_measured_against_a_stale_stored_level_ends_level[kw1-True-the IMU ranges were never heard]": [
+0.27
+],
+"tests/test_recalibrate.py::test_level_not_measured_against_a_stale_stored_level_ends_level[kw2-True-the store has no IMU section]": [
+0.02
+],
+"tests/test_recalibrate.py::test_somebody_elses_control_ends_it": [
+0.01
+],
+"tests/test_recalibrate.py::test_the_boards_own_refusal_while_it_moves_is_named_as_the_hosts_is": [
+0.0
+],
+"tests/test_recalibrate.py::test_the_level_motion_is_asked_again_for_a_passing_refusal": [
+0.4
+],
+"tests/test_recalibrate.py::test_the_level_motion_opens_its_own_recording_over_the_automatic_one": [
+0.03
+],
+"tests/test_recalibrate.py::test_the_level_step_stores_a_passing_fit_over_the_session_recording": [
+0.31
+],
+"tests/test_recalibrate.py::test_the_moves_it_ends_keep_it_as_their_reason": [
+0.06
+],
+"tests/test_recalibrate.py::test_the_page_may_leave_and_the_job_goes_on_with_no_lease": [
+0.01
+],
+"tests/test_recalibrate.py::test_the_settle_move_is_judged_by_its_job_record[done-True]": [
+0.0
+],
+"tests/test_recalibrate.py::test_the_settle_move_is_judged_by_its_job_record[stale-False]": [
+0.0
+],
+"tests/test_recalibrate.py::test_the_verb_drives_and_wants_the_lease": [
+0.0
+],
+"tests/test_recalibrate.py::test_the_wait_between_move_tries_ends_at_once_on_a_stop": [
+0.15
+],
+"tests/test_recalibrate.py::test_the_wait_for_an_enable_ends_with_a_stop[a Stop]": [
+0.05
+],
+"tests/test_recalibrate.py::test_the_wait_for_an_enable_ends_with_a_stop[a power release]": [
+0.06
+],
+"tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False]": [
+57.03
+],
+"tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True]": [
+51.33
+],
+"tests/test_recalibrate.py::test_through_the_hub_a_silent_imu_ends_ok_with_the_level_unmeasured": [
+75.11
+],
+"tests/test_recalibrate.py::test_through_the_hub_a_stop_in_the_level_motion_holds_where_it_stopped": [
+58.45
+],
+"tests/test_recalibrate.py::test_through_the_hub_the_level_step_reads_an_open_session_recording": [
+106.36
+],
+"tests/test_recalibrate.py::test_through_the_hub_the_level_step_stores_the_level": [
+104.17
+],
+"tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[a person took over-as its last move is certified]": [
+0.06
+],
+"tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[a person took over-mid move]": [
+0.06
+],
+"tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[cancel-as its last move is certified]": [
+0.01
+],
+"tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[cancel-mid move]": [
+0.05
+],
+"tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[its hold ran out-as its last move is certified]": [
+0.05
+],
+"tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[its hold ran out-mid move]": [
+0.06
+],
+"tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[stop-as its last move is certified]": [
+0.01
+],
+"tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[stop-mid move]": [
+0.06
+],
+"tests/test_recalibrate.py::test_while_it_runs_only_a_stop_or_letting_go_gets_through": [
+0.01
+],
+"tests/test_recalibrate.py::test_with_no_machine_connected_it_is_refused_at_the_start": [
+0.01
+],
+"tests/test_recalibrate.py::test_zeros_never_trusted_at_home_end_not_settled_and_hold": [
+0.01
+]
+}
+},
+"tests/test_recalibrate_boot.py": {
+"peak": 1226,
+"s": 20.5
+},
+"tests/test_recdrive.py": {
+"peak": 316,
+"s": 3.0
+},
+"tests/test_reconcile_board_crc.py": {
+"peak": 323,
+"s": 3.7
+},
+"tests/test_record_aux.py": {
+"peak": 230,
+"s": 2.2
+},
+"tests/test_record_run.py": {
+"peak": 214,
+"s": 2.2
+},
+"tests/test_recorder_columns.py": {
+"peak": 235,
+"s": 2.5
+},
+"tests/test_recovery_coverage.py": {
+"peak": 281,
+"s": 2.6
+},
+"tests/test_recovery_forward.py": {
+"peak": 296,
+"s": 2.4
+},
+"tests/test_recovery_held_emu.py": {
+"peak": 338,
+"s": 3.0
+},
+"tests/test_recovery_replan.py": {
+"peak": 315,
+"s": 3.1
+},
+"tests/test_recovery_watch.py": {
+"peak": 272,
+"s": 2.6
+},
+"tests/test_recvideo.py": {
+"peak": 246,
+"s": 1.8
+},
+"tests/test_refusal_fixture.py": {
+"peak": 183,
+"s": 1.4
+},
+"tests/test_regen.py": {
+"peak": 313,
+"s": 2.4
+},
+"tests/test_regression_test_check.py": {
+"peak": 263,
+"s": 1.6
+},
+"tests/test_relabel_origin.py": {
+"peak": 307,
+"s": 4.7
+},
+"tests/test_relabel_reach_emu.py": {
+"peak": 631,
+"s": 32.5
+},
+"tests/test_release_hold.py": {
+"peak": 351,
+"s": 4.3
+},
+"tests/test_release_patience.py": {
+"peak": 287,
+"s": 2.4
+},
+"tests/test_relink_backoff.py": {
+"peak": 322,
+"s": 3.9
+},
+"tests/test_relink_freeze.py": {
+"peak": 263,
+"s": 2.6
+},
+"tests/test_relink_rtcore_gate.py": {
+"peak": 312,
+"s": 2.0
+},
+"tests/test_relink_swap.py": {
+"peak": 291,
+"s": 3.3
+},
+"tests/test_remote_sensor.py": {
+"peak": 262,
+"s": 2.2
+},
+"tests/test_removed_keys.py": {
+"peak": 247,
+"s": 6.3
+},
+"tests/test_replug.py": {
+"peak": 652,
+"s": 6.3
+},
+"tests/test_repo_rules.py": {
+"peak": 238,
+"s": 1.8
+},
+"tests/test_report_next.py": {
+"peak": 715,
+"s": 11.5
+},
+"tests/test_reprobe.py": {
+"peak": 291,
+"s": 2.4
+},
+"tests/test_require_on_settle.py": {
+"peak": 555,
+"s": 31.4
+},
+"tests/test_restwindow.py": {
+"peak": 284,
+"s": 3.3
+},
+"tests/test_rezero.py": {
+"peak": 548,
+"s": 25.4
+},
+"tests/test_rezero_handshake.py": {
+"peak": 303,
+"s": 3.5
+},
+"tests/test_rezero_reconcile.py": {
+"peak": 264,
+"s": 1.8
+},
+"tests/test_rezero_rest.py": {
+"peak": 252,
+"s": 2.1
+},
+"tests/test_rezero_settle.py": {
+"peak": 490,
+"s": 5.3
+},
+"tests/test_rezero_still.py": {
+"peak": 519,
+"s": 14.0
+},
+"tests/test_rig.py": {
+"peak": 872,
+"s": 96.3,
+"shared": {
+"_a_launched_daemon_is_built": 0.27,
+"built_parts": 1.1,
+"cad_catalog": 15.5,
+"cad_parts": 10.3,
+"gearbox_loaded": 57.9,
+"geared": 2.9,
+"rig": 0.9
+},
+"start": 4.7,
+"tests": {
+"tests/test_rig.py::test_a_misplaced_crank_hub_is_refused[across-bolt pattern]": [
+0.06,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"built_parts"
+],
+"tests/test_rig.py::test_a_misplaced_crank_hub_is_refused[along-gearbox-side face]": [
+0.12,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"built_parts"
+],
+"tests/test_rig.py::test_a_misplaced_crank_hub_is_refused[turn-bolt pattern]": [
+0.06,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"built_parts"
+],
+"tests/test_rig.py::test_arm_step_holds_the_built_hub_and_housing": [
+0.0,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"built_parts"
+],
+"tests/test_rig.py::test_built_crank_joints_are_the_cad_ones_moved_e_along_a": [
+0.0,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"rig"
+],
+"tests/test_rig.py::test_built_housing_replaces_every_motor_block": [
+0.91,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"geared",
+"gearbox_loaded",
+"built_parts"
+],
+"tests/test_rig.py::test_built_hub_bolts_flush_and_carries_e": [
+0.89,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"built_parts"
+],
+"tests/test_rig.py::test_camera_optics_through_acrylic": [
+0.0,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"rig"
+],
+"tests/test_rig.py::test_camera_static_under_the_cover": [
+0.14,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"rig"
+],
+"tests/test_rig.py::test_catalog_names_unique_and_organized": [
+0.0,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog"
+],
+"tests/test_rig.py::test_each_leg_names_its_can_address_and_the_bus_the_host_splits": [
+0.0,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"rig"
+],
+"tests/test_rig.py::test_every_solid_has_a_cad_color": [
+0.0,
+"_a_launched_daemon_is_built",
+"cad_parts"
+],
+"tests/test_rig.py::test_every_solid_in_exactly_one_body": [
+0.0,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"rig"
+],
+"tests/test_rig.py::test_flat_slab_optics": [
+0.54,
+"_a_launched_daemon_is_built"
+],
+"tests/test_rig.py::test_gearbox_installed_on_every_leg": [
+0.0,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"geared",
+"gearbox_loaded"
+],
+"tests/test_rig.py::test_gearbox_measured_ratio": [
+0.0,
+"_a_launched_daemon_is_built",
+"gearbox_loaded"
+],
+"tests/test_rig.py::test_joint_axes_meet_and_point_consistently": [
+0.0,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"rig"
+],
+"tests/test_rig.py::test_mounts_bolted_to_plate": [
+0.0,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"rig"
+],
+"tests/test_rig.py::test_platform_center_is_symmetric": [
+0.0,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"rig"
+],
+"tests/test_rig.py::test_six_identical_legs": [
+0.0,
+"_a_launched_daemon_is_built",
+"cad_parts",
+"cad_catalog",
+"rig"
+]
+}
+},
+"tests/test_rig_keys_rust_schema.py": {
+"peak": 237,
+"s": 2.0
+},
+"tests/test_rig_physics.py": {
+"peak": 192,
+"s": 1.8
+},
+"tests/test_rigid_model_match.py": {
+"peak": 359,
+"s": 3.0
+},
+"tests/test_rolling.py": {
+"peak": 1121,
+"s": 91.7,
+"shared": {},
+"start": 5.1,
+"tests": {
+"tests/test_rolling.py::test_a_ball_loses_the_hold_of_its_rest_as_it_rolls_not_at_the_first_slip[0.02-True-5.0]": [
+5.98
+],
+"tests/test_rolling.py::test_a_ball_loses_the_hold_of_its_rest_as_it_rolls_not_at_the_first_slip[3.0-False-8.14606549546147]": [
+3.68
+],
+"tests/test_rolling.py::test_a_ball_that_leaves_the_plate_forgets_where_it_stuck": [
+1.43
+],
+"tests/test_rolling.py::test_a_ball_that_turns_back_does_not_stay_where_it_turned": [
+1.29
+],
+"tests/test_rolling.py::test_a_heavy_side_pulls_by_its_height_and_no_harder_than_its_weight_over_the_rolling_ball": [
+7.25
+],
+"tests/test_rolling.py::test_a_resting_ball_does_not_move_or_creep_below_the_breakaway_slope": [
+5.66
+],
+"tests/test_rolling.py::test_a_rolling_ball_is_resisted_by_the_kinetic_slope[0.0-240.0]": [
+1.36
+],
+"tests/test_rolling.py::test_a_rolling_ball_is_resisted_by_the_kinetic_slope[6.54606549546147-40.0]": [
+1.37
+],
+"tests/test_rolling.py::test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope[ball0-0.25]": [
+3.14
+],
+"tests/test_rolling.py::test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope[ball1-0.2]": [
+9.56
+],
+"tests/test_rolling.py::test_parking_the_ball_forgets_where_it_stuck": [
+2.51
+],
+"tests/test_rolling.py::test_the_give_pulls_a_ball_that_stops_back[12.0]": [
+5.37
+],
+"tests/test_rolling.py::test_the_give_pulls_a_ball_that_stops_back[60.0]": [
+6.22
+],
+"tests/test_rolling.py::test_the_hold_does_not_grow_with_how_long_it_has_lain[0.15]": [
+9.19
+],
+"tests/test_rolling.py::test_the_hold_does_not_grow_with_how_long_it_has_lain[2.0]": [
+8.48
+],
+"tests/test_rolling.py::test_the_kernel_breaks_loose_and_rolls_as_the_python_step_does": [
+2.94
+],
+"tests/test_rolling.py::test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball[0.07]": [
+4.47
+],
+"tests/test_rolling.py::test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball[0.0]": [
+6.7
+],
+"tests/test_rolling.py::test_the_reliefs_slope_is_the_balls_and_its_seed_is_another_ball": [
+0.01
+],
+"tests/test_rolling.py::test_the_steep_places_take_their_share_of_the_ball_and_are_as_steep_as_said": [
+0.02
+]
+}
+},
+"tests/test_rotation_alarm.py": {
+"peak": 625,
+"s": 21.7
+},
+"tests/test_route_mounts.py": {
+"peak": 254,
+"s": 10.1
+},
+"tests/test_routine_compiled.py": {
+"peak": 268,
+"s": 2.4
+},
+"tests/test_routine_emu.py": {
+"peak": 1423,
+"s": 85.8,
+"shared": {},
+"start": 4.9,
+"tests": {
+"tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id": [
+45.09
+],
+"tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed": [
+18.51
+],
+"tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run": [
+17.29
+]
+}
+},
+"tests/test_routine_generators.py": {
+"peak": 318,
+"s": 4.1
+},
+"tests/test_routine_generators_signals.py": {
+"peak": 294,
+"s": 3.4
+},
+"tests/test_routine_model.py": {
+"peak": 169,
+"s": 1.8
+},
+"tests/test_routine_predict.py": {
+"peak": 1316,
+"s": 89.4,
+"shared": {},
+"start": 2.3,
+"tests": {
+"tests/test_routine_predict.py::test_a_routines_tracking_error_is_predicted_per_segment_and_grows_with_its_speed": [
+26.62
+],
+"tests/test_routine_predict.py::test_the_margin_still_covers_the_recorded_runs_the_twin_predicts_low": [
+31.31
+],
+"tests/test_routine_predict.py::test_the_real_machines_hub_answers_the_same_prediction_with_its_allowance": [
+29.2
+]
+}
+},
+"tests/test_routine_store.py": {
+"peak": 271,
+"s": 2.6
+},
+"tests/test_routinebook.py": {
+"peak": 179,
+"s": 1.8
+},
+"tests/test_routinerun.py": {
+"peak": 315,
+"s": 3.4
+},
+"tests/test_rpm_cap.py": {
+"peak": 302,
+"s": 6.1
+},
+"tests/test_rtclient_adopt.py": {
+"peak": 337,
+"s": 3.9
+},
+"tests/test_rtclient_board_fw.py": {
+"peak": 363,
+"s": 4.5
+},
+"tests/test_rtclient_clock_offset.py": {
+"peak": 208,
+"s": 1.4
+},
+"tests/test_rtclient_cone.py": {
+"peak": 320,
+"s": 4.7
+},
+"tests/test_rtclient_config_ref.py": {
+"peak": 335,
+"s": 3.9
+},
+"tests/test_rtclient_conn.py": {
+"peak": 309,
+"s": 2.6
+},
+"tests/test_rtclient_e2e.py": {
+"peak": 319,
+"s": 16.8
+},
+"tests/test_rtclient_enable_owed.py": {
+"peak": 340,
+"s": 3.4
+},
+"tests/test_rtclient_events.py": {
+"peak": 307,
+"s": 2.4
+},
+"tests/test_rtclient_health.py": {
+"peak": 307,
+"s": 3.1
+},
+"tests/test_rtclient_jumps.py": {
+"peak": 313,
+"s": 2.8
+},
+"tests/test_rtclient_kv.py": {
+"peak": 263,
+"s": 2.2
+},
+"tests/test_rtclient_link_counts.py": {
+"peak": 340,
+"s": 4.7
+},
+"tests/test_rtclient_open_deadline.py": {
+"peak": 269,
+"s": 1.8
+},
+"tests/test_rtclient_origin_row.py": {
+"peak": 319,
+"s": 3.0
+},
+"tests/test_rtclient_rawlog.py": {
+"peak": 152,
+"s": 4.6
+},
+"tests/test_rtclient_rawlog_e2e.py": {
+"peak": 315,
+"s": 4.1
+},
+"tests/test_rtclient_ref_race.py": {
+"peak": 313,
+"s": 2.8
+},
+"tests/test_rtclient_stop_rows.py": {
+"peak": 344,
+"s": 5.3
+},
+"tests/test_rtclient_telemetry_golden.py": {
+"peak": 282,
+"s": 3.0
+},
+"tests/test_rtcore_contract.py": {
+"peak": 316,
+"s": 20.1
+},
+"tests/test_rtcore_stamp.py": {
+"peak": 262,
+"s": 2.8
+},
+"tests/test_rtf.py": {
+"peak": 270,
+"s": 6.1
+},
+"tests/test_rtrun_host_died.py": {
+"peak": 888,
+"s": 137.9,
+"shared": {},
+"start": 12.2,
+"tests": {
+"tests/test_rtrun_host_died.py::test_a_dead_daemon_logs_host_died_and_a_stop_failed_row_for_the_stop_it_cannot_take": [
+12.35
+],
+"tests/test_rtrun_host_died.py::test_a_failed_link_reader_logs_host_died_and_stops_the_drives": [
+13.46
+],
+"tests/test_rtrun_host_died.py::test_a_guard_trip_is_the_trip_s_fault_state_not_a_host_death": [
+15.8
+],
+"tests/test_rtrun_host_died.py::test_a_machine_whose_daemon_died_is_never_opened_again": [
+10.59
+],
+"tests/test_rtrun_host_died.py::test_an_rt_error_in_the_sync_loop_logs_host_died_and_stops_the_drives": [
+12.29
+],
+"tests/test_rtrun_host_died.py::test_an_unexpected_error_from_the_host_death_stop_still_ends_with_a_stop_failed_row": [
+12.37
+],
+"tests/test_rtrun_host_died.py::test_an_unexpected_error_in_the_sync_loop_logs_host_died_and_stops_the_drives": [
+16.37
+],
+"tests/test_rtrun_host_died.py::test_two_holds_in_a_row_without_an_answer_log_host_died_and_stop_the_drives": [
+18.26
+],
+"tests/test_rtrun_host_died.py::test_while_the_host_death_stop_is_under_way_failed_never_says_the_drives_were_told_stop": [
+14.2
+]
+}
+},
+"tests/test_rtrun_tape_ticks.py": {
+"peak": 271,
+"s": 2.2
+},
+"tests/test_rtrun_traj_refused.py": {
+"peak": 333,
+"s": 2.2
+},
+"tests/test_rtrun_trip_doubt.py": {
+"peak": 270,
+"s": 3.3
+},
+"tests/test_run_fault_emu.py": {
+"peak": 1538,
+"s": 84.2,
+"shared": {},
+"start": 3.0,
+"tests": {
+"tests/test_run_fault_emu.py::test_a_fault_ends_the_run_and_frees_the_lease[lose_enable]": [
+45.78
+],
+"tests/test_run_fault_emu.py::test_a_fault_ends_the_run_and_frees_the_lease[trip]": [
+35.38
+]
+}
+},
+"tests/test_run_health.py": {
+"peak": 74,
+"s": 3.1
+},
+"tests/test_run_replaced.py": {
+"peak": 246,
+"s": 4.0
+},
+"tests/test_run_replaced_emu.py": {
+"peak": 1357,
+"s": 157.2,
+"shared": {},
+"start": 13.3,
+"tests": {
+"tests/test_run_replaced_emu.py::test_a_hub_that_shuts_down_writes_the_tape_of_its_trial": [
+14.95
+],
+"tests/test_run_replaced_emu.py::test_a_session_that_goes_ends_its_trial_and_the_tape_is_written": [
+25.82
+],
+"tests/test_run_replaced_emu.py::test_a_start_that_fails_half_way_leaves_no_recording_on_and_the_next_one_starts": [
+32.48
+],
+"tests/test_run_replaced_emu.py::test_the_client_of_the_second_trial_gets_its_own_verdict_and_keeps_the_lease_until_then": [
+35.73
+],
+"tests/test_run_replaced_emu.py::test_what_takes_a_trials_place_ends_it_and_its_tape_says_so": [
+34.87
+]
+}
+},
+"tests/test_run_save_peak.py": {
+"peak": 663,
+"s": 19.4
+},
+"tests/test_runlog_reads.py": {
+"peak": 229,
+"s": 2.4
+},
+"tests/test_runname.py": {
+"peak": 260,
+"s": 2.8
+},
+"tests/test_runsinfo.py": {
+"peak": 278,
+"s": 1.4
+},
+"tests/test_rust_gate.py": {
+"peak": 262,
+"s": 1.6
+},
+"tests/test_rust_toolchain_check.py": {
+"peak": 71,
+"s": 2.3
+},
+"tests/test_safeexit.py": {
+"peak": 218,
+"s": 3.5
+},
+"tests/test_safety.py": {
+"peak": 662,
+"s": 105.7,
+"shared": {
+"safety": 2.83
+},
+"start": 1.8,
+"tests": {
+"tests/test_safety.py::test_a_move_out_of_the_space_is_refused_with_how_far_it_gets": [
+0.1,
+"safety"
+],
+"tests/test_safety.py::test_a_plant_built_for_another_space_is_refused": [
+0.0,
+"safety"
+],
+"tests/test_safety.py::test_a_reachable_stream_target_passes_unchanged": [
+0.08,
+"safety"
+],
+"tests/test_safety.py::test_a_refused_move_leaves_the_stream_where_it_was": [
+0.29,
+"safety"
+],
+"tests/test_safety.py::test_a_rest_on_a_joints_own_stop_leaves_as_the_joint_comes_back": [
+0.0
+],
+"tests/test_safety.py::test_a_route_reports_its_pieces_and_stops_when_cancelled": [
+0.15,
+"safety"
+],
+"tests/test_safety.py::test_a_shallow_rest_comes_off_measured_a_deep_or_stalling_one_does_not": [
+0.0
+],
+"tests/test_safety.py::test_an_ill_conditioned_rest_untwists_in_place_first": [
+7.37,
+"safety"
+],
+"tests/test_safety.py::test_an_unreachable_stream_target_stops_at_the_crank_stop_and_says_so": [
+0.14,
+"safety"
+],
+"tests/test_safety.py::test_by_the_cranks_a_rest_near_singular_goes_home_on_the_crank_line": [
+70.27,
+"safety"
+],
+"tests/test_safety.py::test_close_leaves_the_engine_serving": [
+0.03,
+"safety"
+],
+"tests/test_safety.py::test_closing_is_a_new_deficit_or_a_grown_one": [
+0.0
+],
+"tests/test_safety.py::test_from_its_stops_a_move_must_leave_them": [
+22.61,
+"safety"
+],
+"tests/test_safety.py::test_the_way_out_ratchets_and_lets_go_of_what_it_rests_on": [
+0.0
+]
+}
+},
+"tests/test_sag_settled.py": {
+"peak": 578,
+"s": 12.5
+},
+"tests/test_scanfacts.py": {
+"peak": 225,
+"s": 1.2
+},
+"tests/test_score_tapes.py": {
+"peak": 225,
+"s": 2.2
+},
+"tests/test_script_pause.py": {
+"peak": 305,
+"s": 2.6
+},
+"tests/test_script_verb.py": {
+"peak": 710,
+"s": 9.9
+},
+"tests/test_scriptmath.py": {
+"peak": 351,
+"s": 7.8
+},
+"tests/test_selection_lane_declaration.py": {
+"peak": 67,
+"s": 4.2
+},
+"tests/test_sense_ball.py": {
+"peak": 387,
+"s": 11.1
+},
+"tests/test_sense_board.py": {
+"peak": 277,
+"s": 1.8
+},
+"tests/test_sense_emu.py": {
+"peak": 1070,
+"s": 20.7
+},
+"tests/test_serial_claim.py": {
+"peak": 222,
+"s": 1.6
+},
+"tests/test_server_check.py": {
+"peak": 574,
+"s": 7.3
+},
+"tests/test_servo_vdc.py": {
+"peak": 266,
+"s": 1.8
+},
+"tests/test_session_calib_one_store.py": {
+"peak": 167,
+"s": 2.3
+},
+"tests/test_session_end_fatal.py": {
+"peak": 311,
+"s": 3.1
+},
+"tests/test_session_freed_emu.py": {
+"peak": 838,
+"s": 23.6
+},
+"tests/test_session_ready.py": {
+"peak": 833,
+"s": 27.0
+},
+"tests/test_session_rec.py": {
+"peak": 1740,
+"s": 159.6,
+"shared": {},
+"start": 22.1,
+"tests": {
+"tests/test_session_rec.py::test_a_recording_is_called_what_a_person_calls_it_never_its_file_or_its_board[entry0-wobble-False]": [
+0.0
+],
+"tests/test_session_rec.py::test_a_recording_is_called_what_a_person_calls_it_never_its_file_or_its_board[entry1-Automatic-True]": [
+0.0
+],
+"tests/test_session_rec.py::test_a_recording_is_called_what_a_person_calls_it_never_its_file_or_its_board[entry2-Automatic-True]": [
+0.0
+],
+"tests/test_session_rec.py::test_a_recording_is_called_what_a_person_calls_it_never_its_file_or_its_board[entry3-Recording-False]": [
+0.0
+],
+"tests/test_session_rec.py::test_a_recording_is_called_what_a_person_calls_it_never_its_file_or_its_board[entry4-drop-test-False]": [
+0.0
+],
+"tests/test_session_rec.py::test_a_recording_is_called_what_a_person_calls_it_never_its_file_or_its_board[entry5-first ball drop-False]": [
+0.0
+],
+"tests/test_session_rec.py::test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap": [
+22.01
+],
+"tests/test_session_rec.py::test_a_trash_that_cannot_finish_puts_the_bundle_back_and_a_tape_under_another_stem_goes_with_its_run": [
+0.01
+],
+"tests/test_session_rec.py::test_an_immediate_auto_handover_has_no_file_or_error": [
+0.0
+],
+"tests/test_session_rec.py::test_powered_is_a_powered_hold_on_fault_and_stopped_too": [
+0.01
+],
+"tests/test_session_rec.py::test_retention_splits_a_bundle_and_trash_preserves_the_archive": [
+0.01
+],
+"tests/test_session_rec.py::test_sim_retention_uses_its_own_subdirectory_and_a_hot_delete_hides_the_mirror": [
+0.01
+],
+"tests/test_session_rec.py::test_the_automatic_recording_holds_through_a_fault_until_park": [
+40.49
+],
+"tests/test_session_rec.py::test_the_catalogue_lists_a_bundle_and_a_legacy_run_and_a_delete_moves_to_the_trash": [
+0.01
+],
+"tests/test_session_rec.py::test_the_length_limit_is_what_the_memory_holds": [
+0.1
+],
+"tests/test_session_rec.py::test_the_powered_time_records_itself_rolls_on_and_gives_the_tap_to_a_recording_asked_for": [
+53.64
+],
+"tests/test_session_rec.py::test_the_runs_verbs_list_and_delete_through_the_hub_and_refuse_what_is_being_written": [
+21.17
+],
+"tests/test_session_rec.py::test_the_tape_begins_at_its_start_marker": [
+0.0
+],
+"tests/test_session_rec.py::test_watch_rolls_the_automatic_recording_on_through_a_fault": [
+0.02
+]
+}
+},
+"tests/test_session_snapshot.py": {
+"peak": 306,
+"s": 2.2
+},
+"tests/test_session_stub_ratchet.py": {
+"peak": 225,
+"s": 2.9
+},
+"tests/test_setpoint_kernel.py": {
+"peak": 335,
+"s": 9.7
+},
+"tests/test_setpoint_reversal.py": {
+"peak": 302,
+"s": 2.9
+},
+"tests/test_shadow_engine.py": {
+"peak": 496,
+"s": 145.9,
+"shared": {},
+"start": 7.7,
+"tests": {
+"tests/test_shadow_engine.py::test_a_feed_call_reaches_its_newest_record_however_long_it_takes": [
+10.78
+],
+"tests/test_shadow_engine.py::test_a_later_calibration_applies_at_its_link_time": [
+10.4
+],
+"tests/test_shadow_engine.py::test_a_refused_supply_switch_is_not_applied": [
+7.94
+],
+"tests/test_shadow_engine.py::test_a_status_with_no_leg_read_is_taken_quietly": [
+9.03
+],
+"tests/test_shadow_engine.py::test_a_supply_off_on_the_tape_unpowers_the_replayed_drives": [
+7.89
+],
+"tests/test_shadow_engine.py::test_identical_machine_residual_near_zero": [
+14.35
+],
+"tests/test_shadow_engine.py::test_pull_converges[moving]": [
+7.84
+],
+"tests/test_shadow_engine.py::test_pull_converges[settled]": [
+10.71
+],
+"tests/test_shadow_engine.py::test_reply_barrier": [
+15.53
+],
+"tests/test_shadow_engine.py::test_sign_of_zero": [
+26.02
+],
+"tests/test_shadow_engine.py::test_single_pass_replay_matches_precomputed_clock": [
+17.71
+]
+}
+},
+"tests/test_shadow_events.py": {
+"peak": 169,
+"s": 7.2
+},
+"tests/test_shadow_metrics.py": {
+"peak": 216,
+"s": 2.2
+},
+"tests/test_shadow_replay.py": {
+"peak": 172,
+"s": 2.4
+},
+"tests/test_shadow_speed.py": {
+"peak": 555,
+"s": 14.0
+},
+"tests/test_ship.py": {
+"peak": 228,
+"s": 6.3
+},
+"tests/test_ship_set.py": {
+"peak": 264,
+"s": 2.3
+},
+"tests/test_silence_hold_watchdog.py": {
+"peak": 310,
+"s": 3.0
+},
+"tests/test_sim_enable_gate_emu.py": {
+"peak": 873,
+"s": 66.0,
+"shared": {},
+"start": 2.5,
+"tests": {
+"tests/test_sim_enable_gate_emu.py::test_enable_refuses_an_unreadable_leg": [
+13.74
+],
+"tests/test_sim_enable_gate_emu.py::test_sim_enable_after_a_one_turn_relabel_enables_but_refuses_motion_as_real_does": [
+23.87
+],
+"tests/test_sim_enable_gate_emu.py::test_sim_enable_refused_by_a_set_hold": [
+15.22
+],
+"tests/test_sim_enable_gate_emu.py::test_sim_hub_keeper_lives_in_its_own_state_dir": [
+10.53
+]
+}
+},
+"tests/test_sim_help.py": {
+"peak": 360,
+"s": 7.7
+},
+"tests/test_sim_restart_enable_emu.py": {
+"peak": 1303,
+"s": 207.3,
+"shared": {},
+"start": 7.2,
+"tests": {
+"tests/test_sim_restart_enable_emu.py::test_a_new_dark_emulator_is_not_judged_against_the_last_ones_legs[_leg_4_moved]": [
+106.02
+],
+"tests/test_sim_restart_enable_emu.py::test_a_new_dark_emulator_is_not_judged_against_the_last_ones_legs[_two_turns_on_every_leg]": [
+40.99
+],
+"tests/test_sim_restart_enable_emu.py::test_brand_new_state_dir_allows_the_first_enable_without_a_landing": [
+19.95
+],
+"tests/test_sim_restart_enable_emu.py::test_sim_restart_with_a_stale_whole_turn_reference_allows_the_first_enable": [
+33.18
+]
+}
+},
+"tests/test_sim_stack_parity.py": {
+"peak": 935,
+"s": 76.4,
+"shared": {},
+"start": 6.0,
+"tests": {
+"tests/test_sim_stack_parity.py::test_a_drive_trip_faults_both_stacks_the_same_way": [
+14.19
+],
+"tests/test_sim_stack_parity.py::test_a_one_turn_relabel_is_a_motion_only_hold_on_both_stacks": [
+24.26
+],
+"tests/test_sim_stack_parity.py::test_the_same_cold_boot_move_and_hold_agree_on_both_stacks": [
+31.96
+]
+}
+},
+"tests/test_simcam_store.py": {
+"peak": 234,
+"s": 2.1
+},
+"tests/test_simgap.py": {
+"peak": 691,
+"s": 7.1
+},
+"tests/test_single_source.py": {
+"peak": 240,
+"s": 3.9
+},
+"tests/test_skip_rules.py": {
+"peak": 273,
+"s": 2.4
+},
+"tests/test_slab.py": {
+"peak": 306,
+"s": 2.3
+},
+"tests/test_slide.py": {
+"peak": 439,
+"s": 5.9
+},
+"tests/test_slipguard.py": {
+"peak": 314,
+"s": 3.1
+},
+"tests/test_slipsolve.py": {
+"peak": 227,
+"s": 2.0
+},
+"tests/test_sp2_host_liveness.py": {
+"peak": 263,
+"s": 19.4
+},
+"tests/test_space.py": {
+"peak": 1081,
+"s": 95.1,
+"shared": {},
+"start": 4.1,
+"tests": {
+"tests/test_space.py::test_a_path_stops_on_the_segment_that_leaves_the_space": [
+0.77
+],
+"tests/test_space.py::test_a_script_runs_about_where_its_move_home_ends": [
+0.05
+],
+"tests/test_space.py::test_a_space_closes_its_session": [
+0.03
+],
+"tests/test_space.py::test_a_walk_stops_at_the_first_violation_and_stays_there": [
+89.54
+],
+"tests/test_space.py::test_bad_requests_raise": [
+0.0
+],
+"tests/test_space.py::test_check_moves_to_feasible_poses_only": [
+0.02
+],
+"tests/test_space.py::test_sessions_carry_their_own_pose": [
+0.1
+],
+"tests/test_space.py::test_slice_from_home_matches_the_r1_limit": [
+0.45
+],
+"tests/test_space.py::test_spaces_share_one_engine_and_its_signature": [
+0.0
+],
+"tests/test_space.py::test_the_host_scripts_are_the_scenarios_the_space_was_checked_on": [
+0.01
+],
+"tests/test_space.py::test_the_plant_refuses_a_model_not_constrained_for_the_current_space": [
+0.0
+]
+}
+},
+"tests/test_space_assets.py": {
+"peak": 410,
+"s": 6.3
+},
+"tests/test_space_ball.py": {
+"peak": 363,
+"s": 31.9
+},
+"tests/test_space_bench.py": {
+"peak": 778,
+"s": 16.8
+},
+"tests/test_space_bounds.py": {
+"peak": 476,
+"s": 25.1
+},
+"tests/test_space_box.py": {
+"peak": 700,
+"s": 19.7
+},
+"tests/test_space_box_pivot.py": {
+"peak": 721,
+"s": 13.0
+},
+"tests/test_space_broad.py": {
+"peak": 871,
+"s": 17.1
+},
+"tests/test_space_budget.py": {
+"peak": 274,
+"s": 1.4
+},
+"tests/test_space_climb.py": {
+"peak": 270,
+"s": 19.3
+},
+"tests/test_space_condition.py": {
+"peak": 233,
+"s": 2.0
+},
+"tests/test_space_depth.py": {
+"peak": 564,
+"s": 69.8,
+"shared": {},
+"start": 2.0,
+"tests": {
+"tests/test_space_depth.py::test_a_contact_reports_how_deep_it_is": [
+67.78
+]
+}
+},
+"tests/test_space_error.py": {
+"peak": 754,
+"s": 40.7
+},
+"tests/test_space_extent.py": {
+"peak": 534,
+"s": 23.5
+},
+"tests/test_space_history.py": {
+"peak": 805,
+"s": 28.6
+},
+"tests/test_space_ikwalk.py": {
+"peak": 229,
+"s": 5.3
+},
+"tests/test_space_key.py": {
+"peak": 268,
+"s": 5.1
+},
+"tests/test_space_lanes.py": {
+"peak": 546,
+"s": 24.1
+},
+"tests/test_space_limits.py": {
+"peak": 565,
+"s": 13.8
+},
+"tests/test_space_motion.py": {
+"peak": 773,
+"s": 28.2
+},
+"tests/test_space_props.py": {
+"peak": 1348,
+"s": 23.2
+},
+"tests/test_space_prune.py": {
+"peak": 288,
+"s": 3.5
+},
+"tests/test_space_ratios.py": {
+"peak": 309,
+"s": 4.3
+},
+"tests/test_space_screen.py": {
+"peak": 450,
+"s": 26.9
+},
+"tests/test_space_search.py": {
+"peak": 680,
+"s": 256.4,
+"shared": {},
+"start": 2.1,
+"tests": {
+"tests/test_space_search.py::test_a_changed_certification_step_moves_the_pin": [
+133.72
+],
+"tests/test_space_search.py::test_search_is_decided_with_the_code_it_versions": [
+0.3
+],
+"tests/test_space_search.py::test_the_search_output_is_pinned": [
+120.24
+]
+}
+},
+"tests/test_space_slack.py": {
+"peak": 488,
+"s": 3.1
+},
+"tests/test_space_symmetry.py": {
+"peak": 577,
+"s": 76.6,
+"shared": {
+"machine": 2.42
+},
+"start": 1.5,
+"tests": {
+"tests/test_space_symmetry.py::test_a_climb_gets_past_the_clamps_wall": [
+26.64,
+"machine"
+],
+"tests/test_space_symmetry.py::test_a_crank_axis_turned_off_its_image_is_said": [
+0.01
+],
+"tests/test_space_symmetry.py::test_a_crank_turned_the_other_way_has_its_own_sign": [
+0.05
+],
+"tests/test_space_symmetry.py::test_a_random_tree_stays_inside_the_crank_envelope": [
+13.96,
+"machine"
+],
+"tests/test_space_symmetry.py::test_a_seed_whose_walk_ends_clean_is_climbed_on": [
+30.8,
+"machine"
+],
+"tests/test_space_symmetry.py::test_a_symmetry_the_cad_does_not_have_is_left_out_and_said": [
+0.01
+],
+"tests/test_space_symmetry.py::test_an_image_has_the_cranks_permuted": [
+0.08
+],
+"tests/test_space_symmetry.py::test_reseed_climbs_an_objective_again_from_an_image_that_beats_it": [
+0.01
+],
+"tests/test_space_symmetry.py::test_reseed_does_not_walk_a_seed_again": [
+0.01
+],
+"tests/test_space_symmetry.py::test_reseed_returns_what_it_replaced_and_every_seeded_result": [
+0.05
+],
+"tests/test_space_symmetry.py::test_six_symmetries_each_a_permutation_of_the_legs": [
+0.13
+],
+"tests/test_space_symmetry.py::test_the_kinematic_space_is_invariant": [
+0.9
+]
+}
+},
+"tests/test_space_tracked_platform.py": {
+"peak": 250,
+"s": 2.4
+},
+"tests/test_space_trajectory.py": {
+"peak": 416,
+"s": 2.9
+},
+"tests/test_space_unchanged.py": {
+"peak": 237,
+"s": 1.6
+},
+"tests/test_space_zone.py": {
+"peak": 305,
+"s": 2.0
+},
+"tests/test_spawn_main.py": {
+"peak": 506,
+"s": 4.5
+},
+"tests/test_stages.py": {
+"peak": 278,
+"s": 18.6
+},
+"tests/test_stages_resume.py": {
+"peak": 256,
+"s": 9.5
+},
+"tests/test_stallctx.py": {
+"peak": 162,
+"s": 1.2
+},
+"tests/test_stallwatch.py": {
+"peak": 270,
+"s": 2.8
+},
+"tests/test_steady.py": {
+"peak": 248,
+"s": 2.8
+},
+"tests/test_step_trailer_check.py": {
+"peak": 271,
+"s": 2.0
+},
+"tests/test_stepper.py": {
+"peak": 411,
+"s": 59.9,
+"shared": {},
+"start": 2.0,
+"tests": {
+"tests/test_stepper.py::test_load_steps_are_each_steps_peak[False]": [
+12.25
+],
+"tests/test_stepper.py::test_load_steps_are_each_steps_peak[True]": [
+14.1
+],
+"tests/test_stepper.py::test_stepper_matches_plant_step[False-24.0]": [
+8.35
+],
+"tests/test_stepper.py::test_stepper_matches_plant_step[False-None]": [
+6.6
+],
+"tests/test_stepper.py::test_stepper_matches_plant_step[True-24.0]": [
+7.49
+],
+"tests/test_stepper.py::test_stepper_matches_plant_step_through_every_frame_and_callback[False]": [
+4.53
+],
+"tests/test_stepper.py::test_stepper_matches_plant_step_through_every_frame_and_callback[True]": [
+4.57
+]
+}
+},
+"tests/test_stickerfit.py": {
+"peak": 929,
+"s": 24.9
+},
+"tests/test_stop_admission_commit.py": {
+"peak": 314,
+"s": 4.1
+},
+"tests/test_stop_admission_latency.py": {
+"peak": 309,
+"s": 2.6
+},
+"tests/test_stop_gaps_round7.py": {
+"peak": 245,
+"s": 2.6
+},
+"tests/test_stop_hung_camd.py": {
+"peak": 266,
+"s": 1.8
+},
+"tests/test_stop_install_window.py": {
+"peak": 272,
+"s": 2.8
+},
+"tests/test_stop_lock_order.py": {
+"peak": 177,
+"s": 2.5
+},
+"tests/test_stop_never_lost.py": {
+"peak": 247,
+"s": 2.8
+},
+"tests/test_stop_queue_start.py": {
+"peak": 240,
+"s": 1.4
+},
+"tests/test_stop_rests.py": {
+"peak": 1086,
+"s": 118.0,
+"shared": {},
+"start": 3.5,
+"tests": {
+"tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-idle]": [
+24.58
+],
+"tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-move]": [
+21.82
+],
+"tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[stopScript]": [
+29.21
+],
+"tests/test_stop_rests.py::test_a_go_that_runs_its_length_ends_at_its_target_and_its_hold_moves_nothing": [
+19.71
+],
+"tests/test_stop_rests.py::test_a_hold_that_ends_a_move_is_logged_once_with_what_ended_it_before_the_daemon_hears_it": [
+0.0
+],
+"tests/test_stop_rests.py::test_a_hold_that_was_taken_or_a_motion_between_two_lost_ones_starts_the_count_over": [
+0.0
+],
+"tests/test_stop_rests.py::test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round[queue full]": [
+0.0
+],
+"tests/test_stop_rests.py::test_a_hold_the_daemon_did_not_take_is_sent_again_in_the_next_round[timed out]": [
+0.0
+],
+"tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[another hold-queue full]": [
+0.0
+],
+"tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[another hold-timed out]": [
+0.0
+],
+"tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-queue full]": [
+0.0
+],
+"tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-timed out]": [
+0.0
+],
+"tests/test_stop_rests.py::test_a_stop_while_the_machine_answers_nothing_for_a_second_is_sent_again_and_the_hub_goes_on": [
+19.15
+],
+"tests/test_stop_rests.py::test_no_motion_is_told_once_a_stop_is_admitted[a move]": [
+0.0
+],
+"tests/test_stop_rests.py::test_no_motion_is_told_once_a_stop_is_admitted[a stream]": [
+0.0
+],
+"tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_and_sent_no_pose_whatever_the_hold_is_labelled[idle]": [
+0.0
+],
+"tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_and_sent_no_pose_whatever_the_hold_is_labelled[move]": [
+0.0
+],
+"tests/test_stop_rests.py::test_the_daemon_is_told_to_hold_once_and_sent_no_pose_whatever_the_hold_is_labelled[script]": [
+0.0
+]
+}
+},
+"tests/test_stop_rule.py": {
+"peak": 386,
+"s": 28.4
+},
+"tests/test_stop_scenarios.py": {
+"peak": 313,
+"s": 2.6
+},
+"tests/test_stop_sends_trim_freeze.py": {
+"peak": 314,
+"s": 2.9
+},
+"tests/test_stop_trim_freeze.py": {
+"peak": 226,
+"s": 2.3
+},
+"tests/test_stop_trim_freeze_writes.py": {
+"peak": 274,
+"s": 4.4
+},
+"tests/test_stop_zero_consistency.py": {
+"peak": 315,
+"s": 3.5
+},
+"tests/test_stopnote.py": {
+"peak": 973,
+"s": 20.9
+},
+"tests/test_stopnote_busy.py": {
+"peak": 309,
+"s": 3.2
+},
+"tests/test_stopthread.py": {
+"peak": 173,
+"s": 1.4
+},
+"tests/test_storage.py": {
+"peak": 163,
+"s": 2.7
+},
+"tests/test_storage_policy.py": {
+"peak": 72,
+"s": 4.0
+},
+"tests/test_stream_chain.py": {
+"peak": 539,
+"s": 12.6
+},
+"tests/test_stream_gravity.py": {
+"peak": 305,
+"s": 8.9
+},
+"tests/test_stream_hold.py": {
+"peak": 265,
+"s": 4.3
+},
+"tests/test_stream_omega.py": {
+"peak": 374,
+"s": 6.9
+},
+"tests/test_stream_verb.py": {
+"peak": 294,
+"s": 3.0
+},
+"tests/test_streamana.py": {
+"peak": 291,
+"s": 2.6
+},
+"tests/test_strict_cache.py": {
+"peak": 238,
+"s": 1.6
+},
+"tests/test_strict_gate.py": {
+"peak": 271,
+"s": 1.6
+},
+"tests/test_stub_conformance.py": {
+"peak": 323,
+"s": 11.1
+},
+"tests/test_supply_restore_dark_emu.py": {
+"peak": 1243,
+"s": 128.5,
+"shared": {},
+"start": 22.1,
+"tests": {
+"tests/test_supply_restore_dark_emu.py::test_a_dark_emulator_is_powered_by_the_look_and_every_leg_reads": [
+86.31
+],
+"tests/test_supply_restore_dark_emu.py::test_the_look_keeps_trying_until_the_dwell_has_passed_then_restores[0.0]": [
+7.41
+],
+"tests/test_supply_restore_dark_emu.py::test_the_look_keeps_trying_until_the_dwell_has_passed_then_restores[5.0]": [
+12.68
+]
+}
+},
+"tests/test_supplywant.py": {
+"peak": 234,
+"s": 3.7
+},
+"tests/test_suppression_gate.py": {
+"peak": 169,
+"s": 1.7
+},
+"tests/test_sway.py": {
+"peak": 336,
+"s": 5.7
+},
+"tests/test_tape.py": {
+"peak": 267,
+"s": 2.8
+},
+"tests/test_tape_export.py": {
+"peak": 299,
+"s": 5.7
+},
+"tests/test_tape_export_imu.py": {
+"peak": 288,
+"s": 3.1
+},
+"tests/test_tape_route.py": {
+"peak": 330,
+"s": 3.2
+},
+"tests/test_tapestat.py": {
+"peak": 236,
+"s": 2.5
+},
+"tests/test_tapestat_perleg.py": {
+"peak": 75,
+"s": 1.2
+},
+"tests/test_tau_estimators.py": {
+"peak": 791,
+"s": 21.8
+},
+"tests/test_test_one.py": {
+"peak": 236,
+"s": 9.2
+},
+"tests/test_test_weaken_check.py": {
+"peak": 239,
+"s": 5.4
+},
+"tests/test_thread_qos.py": {
+"peak": 228,
+"s": 1.6
+},
+"tests/test_threadqos_role.py": {
+"peak": 75,
+"s": 2.5
+},
+"tests/test_through.py": {
+"peak": 3483,
+"s": 12.3
+},
+"tests/test_tickfit.py": {
+"peak": 242,
+"s": 5.5
+},
+"tests/test_tickwarm.py": {
+"peak": 989,
+"s": 55.5
+},
+"tests/test_tilt_maps_agree.py": {
+"peak": 232,
+"s": 1.4
+},
+"tests/test_tiltwatch.py": {
+"peak": 937,
+"s": 23.3
+},
+"tests/test_timeout_order.py": {
+"peak": 239,
+"s": 1.8
+},
+"tests/test_tracking.py": {
+"peak": 216,
+"s": 1.4
+},
+"tests/test_trial_finish.py": {
+"peak": 233,
+"s": 2.8
+},
+"tests/test_trialmeter.py": {
+"peak": 239,
+"s": 1.8
+},
+"tests/test_trim_freeze_owners.py": {
+"peak": 1081,
+"s": 24.3
+},
+"tests/test_trip_doubt_daemon_emu.py": {
+"peak": 714,
+"s": 169.7,
+"shared": {},
+"start": 143.8,
+"tests": {
+"tests/test_trip_doubt_daemon_emu.py::test_a_daemon_guard_trip_calls_the_doubt_seam_once": [
+13.27
+],
+"tests/test_trip_doubt_daemon_emu.py::test_a_daemon_guard_trip_is_a_fault_the_drives_stay_on_and_the_next_enable_clears_it": [
+12.64
+]
+}
+},
+"tests/test_turn_apply.py": {
+"peak": 315,
+"s": 3.3
+},
+"tests/test_turn_recovery_emu.py": {
+"peak": 631,
+"s": 39.0
+},
+"tests/test_turn_under_drive.py": {
+"peak": 172,
+"s": 1.4
+},
+"tests/test_turnres.py": {
+"peak": 228,
+"s": 2.0
+},
+"tests/test_turns_away_from_home_emu.py": {
+"peak": 1080,
+"s": 43.7
+},
+"tests/test_turns_proven_gate.py": {
+"peak": 268,
+"s": 2.4
+},
+"tests/test_units.py": {
+"peak": 288,
+"s": 4.3
+},
+"tests/test_unknown_ball_emu.py": {
+"peak": 939,
+"s": 38.0
+},
+"tests/test_unsafe_sweep.py": {
+"peak": 1073,
+"s": 86.4,
+"shared": {},
+"start": 23.6,
+"tests": {
+"tests/test_unsafe_sweep.py::test_a_paused_run_is_not_resumed_in_an_unsafe_state[enable held]": [
+9.47
+],
+"tests/test_unsafe_sweep.py::test_a_paused_run_is_not_resumed_in_an_unsafe_state[zeros doubted]": [
+9.83
+],
+"tests/test_unsafe_sweep.py::test_every_row_that_needs_the_machine_on_has_a_case": [
+6.33
+],
+"tests/test_unsafe_sweep.py::test_no_verb_moves_the_plate_in_a_fault": [
+9.46
+],
+"tests/test_unsafe_sweep.py::test_no_verb_moves_the_plate_in_an_unsafe_state[enable held]": [
+9.1
+],
+"tests/test_unsafe_sweep.py::test_no_verb_moves_the_plate_in_an_unsafe_state[rotation alarm]": [
+8.84
+],
+"tests/test_unsafe_sweep.py::test_no_verb_moves_the_plate_in_an_unsafe_state[zeros doubted]": [
+9.75
+]
+}
+},
+"tests/test_usb.py": {
+"peak": 400,
+"s": 11.3
+},
+"tests/test_uvc.py": {
+"peak": 232,
+"s": 1.6
+},
+"tests/test_vendor_three.py": {
+"peak": 223,
+"s": 1.6
+},
+"tests/test_verbs.py": {
+"peak": 310,
+"s": 2.2
+},
+"tests/test_verbs_parity.py": {
+"peak": 262,
+"s": 3.3
+},
+"tests/test_vision_board.py": {
+"peak": 480,
+"s": 7.9
+},
+"tests/test_vision_detect.py": {
+"peak": 431,
+"s": 106.7,
+"shared": {
+"rig_json": 0.25
+},
+"start": 1.8,
+"tests": {
+"tests/test_vision_detect.py::test_a_ball_as_big_as_a_tennis_ball_is_acquired_whatever_its_shade[bright]": [
+0.48,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_a_ball_as_big_as_a_tennis_ball_is_acquired_whatever_its_shade[dark]": [
+0.46,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_a_ball_cut_by_printed_markers_is_still_found": [
+0.6,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_a_ball_hardly_brighter_than_the_ceiling_is_tracked_through_a_lamps_reflection": [
+0.6,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_a_dark_ball_needs_the_markers_as_decoys": [
+0.51,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_a_detector_expecting_a_tennis_ball_finds_any_balls_size[20.0]": [
+0.49
+],
+"tests/test_vision_detect.py::test_a_detector_expecting_a_tennis_ball_finds_any_balls_size[21.34]": [
+0.26,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_a_detector_expecting_a_tennis_ball_finds_any_balls_size[33.5]": [
+0.47,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_a_detector_expecting_a_tennis_ball_finds_any_balls_size[37.0]": [
+0.56,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_a_search_compares_every_size_by_confidence_not_expected_size_first": [
+0.42,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_a_search_drops_the_candidates_its_inside_rejects": [
+0.26,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_a_search_takes_no_outline_of_faint_edges_before_a_ball": [
+0.48,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[12.0-20.0]": [
+9.77,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[12.0-21.34]": [
+9.72,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[12.0-33.5]": [
+16.71
+],
+"tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[20.0-20.0]": [
+11.96
+],
+"tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[20.0-21.34]": [
+13.27
+],
+"tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[20.0-33.5]": [
+27.65
+],
+"tests/test_vision_detect.py::test_a_spot_of_the_room_is_left_out_and_only_that_spot": [
+0.12,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[a print as strong inside it]": [
+0.34,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[a thing 2.5 times as strong outside it]": [
+0.38,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[the halo's brighter side inside it]": [
+0.36,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_no_ball_is_no_detection_even_with_glare_and_markers": [
+0.08,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_noise_and_blur_degrade_gracefully": [
+0.29,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_pixel_and_diameter_errors_are_a_fraction_of_the_filters_assumed_noise": [
+0.76,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline": [
+6.67,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_the_pixel_convention_is_the_models": [
+0.09,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_the_spheres_center_and_minor_axis_come_from_the_outline_exactly[xy0-20]": [
+0.09,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_the_spheres_center_and_minor_axis_come_from_the_outline_exactly[xy1-20]": [
+0.0,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_the_spheres_center_and_minor_axis_come_from_the_outline_exactly[xy2-20]": [
+0.0,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_the_spheres_center_and_minor_axis_come_from_the_outline_exactly[xy3-1200]": [
+0.0,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_the_spheres_center_and_minor_axis_come_from_the_outline_exactly[xy4-300]": [
+0.0,
+"rig_json"
+],
+"tests/test_vision_detect.py::test_tracking_from_a_prior_agrees_with_acquiring": [
+0.84,
+"rig_json"
+]
+}
+},
+"tests/test_vision_latency.py": {
+"peak": 306,
+"s": 19.4
+},
+"tests/test_vision_markers.py": {
+"peak": 921,
+"s": 9.1
+},
+"tests/test_vision_plate.py": {
+"peak": 899,
+"s": 5.9
+},
+"tests/test_vision_score.py": {
+"peak": 210,
+"s": 1.6
+},
+"tests/test_vision_sensor.py": {
+"peak": 471,
+"s": 16.4
+},
+"tests/test_vision_still.py": {
+"peak": 173,
+"s": 1.8
+},
+"tests/test_vision_stream_guard.py": {
+"peak": 171,
+"s": 1.6
+},
+"tests/test_vision_usb.py": {
+"peak": 270,
+"s": 2.0
+},
+"tests/test_visionacquire.py": {
+"peak": 244,
+"s": 1.8
+},
+"tests/test_visioncal.py": {
+"peak": 321,
+"s": 5.5
+},
+"tests/test_visioncal_proof.py": {
+"peak": 318,
+"s": 2.9
+},
+"tests/test_visiondelay.py": {
+"peak": 262,
+"s": 3.4
+},
+"tests/test_visionstream.py": {
+"peak": 254,
+"s": 2.6
+},
+"tests/test_visiontrim.py": {
+"peak": 452,
+"s": 38.0
+},
+"tests/test_visiontrim_session_probe.py": {
+"peak": 316,
+"s": 4.1
+},
+"tests/test_visionzero.py": {
+"peak": 316,
+"s": 2.4
+},
+"tests/test_visual.py": {
+"peak": 1790,
+"s": 10.7
+},
+"tests/test_waiting_awake.py": {
+"peak": 240,
+"s": 1.8
+},
+"tests/test_waiting_report.py": {
+"peak": 704,
+"s": 10.1
+},
+"tests/test_walkbatch.py": {
+"peak": 776,
+"s": 72.4,
+"shared": {
+"safety": 4.03
+},
+"start": 2.4,
+"tests": {
+"tests/test_walkbatch.py::test_a_cancel_answers_where_the_run_stopped": [
+0.22,
+"safety"
+],
+"tests/test_walkbatch.py::test_a_clean_trajectory_passes_in_both_and_leaves_the_platform_alike": [
+0.86,
+"safety"
+],
+"tests/test_walkbatch.py::test_a_disagreement_found_on_the_way_out_falls_back_to_the_one_pose_walk": [
+1.29,
+"safety"
+],
+"tests/test_walkbatch.py::test_a_non_finite_pose_is_walked_pose_by_pose": [
+0.16,
+"safety"
+],
+"tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[0]": [
+0.02
+],
+"tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[10]": [
+0.02
+],
+"tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[11]": [
+0.0
+],
+"tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[1]": [
+0.0
+],
+"tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[2]": [
+0.01
+],
+"tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[3]": [
+0.01
+],
+"tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[4]": [
+0.01
+],
+"tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[5]": [
+0.01
+],
+"tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[6]": [
+0.0
+],
+"tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[7]": [
+0.02
+],
+"tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[8]": [
+0.02
+],
+"tests/test_walkbatch.py::test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball[9]": [
+0.0
+],
+"tests/test_walkbatch.py::test_a_pose_the_ik_cannot_close_ends_the_walk_there": [
+0.8,
+"safety"
+],
+"tests/test_walkbatch.py::test_a_trajectory_leaving_the_space_is_refused_at_the_same_first_sample[to0]": [
+4.36,
+"safety"
+],
+"tests/test_walkbatch.py::test_a_trajectory_leaving_the_space_is_refused_at_the_same_first_sample[to1]": [
+1.66,
+"safety"
+],
+"tests/test_walkbatch.py::test_a_trajectory_leaving_the_space_is_refused_at_the_same_first_sample[to2]": [
+2.24,
+"safety"
+],
+"tests/test_walkbatch.py::test_a_trajectory_leaving_the_space_is_refused_at_the_same_first_sample[to3]": [
+2.93,
+"safety"
+],
+"tests/test_walkbatch.py::test_admission_judges_a_script_the_same_in_blocks": [
+2.96,
+"safety"
+],
+"tests/test_walkbatch.py::test_an_exception_in_a_walk_thread_propagates_and_never_passes_the_block[0]": [
+0.44,
+"safety"
+],
+"tests/test_walkbatch.py::test_an_exception_in_a_walk_thread_propagates_and_never_passes_the_block[1]": [
+0.43,
+"safety"
+],
+"tests/test_walkbatch.py::test_an_exception_in_a_walk_thread_propagates_and_never_passes_the_block[2]": [
+0.39,
+"safety"
+],
+"tests/test_walkbatch.py::test_every_tick_the_walk_covers_is_in_its_checkpoints_certified_ball": [
+5.96,
+"safety"
+],
+"tests/test_walkbatch.py::test_near_the_wall_the_walk_falls_back_to_the_ticks_and_refuses_where_the_one_pose_walk_does": [
+5.45,
+"safety"
+],
+"tests/test_walkbatch.py::test_no_block_shares_a_written_array_with_the_engine_or_another_block": [
+0.0,
+"safety"
+],
+"tests/test_walkbatch.py::test_rotation_heavy_lines_are_first_refused_where_the_one_pose_walk_refuses": [
+18.38,
+"safety"
+],
+"tests/test_walkbatch.py::test_the_answer_does_not_depend_on_the_threads[1]": [
+0.77,
+"safety"
+],
+"tests/test_walkbatch.py::test_the_answer_does_not_depend_on_the_threads[4]": [
+0.8,
+"safety"
+],
+"tests/test_walkbatch.py::test_the_batch_judges_every_pose_as_check_does_and_computes_what_it_computes[1.0-1]": [
+3.88,
+"safety"
+],
+"tests/test_walkbatch.py::test_the_batch_judges_every_pose_as_check_does_and_computes_what_it_computes[1.6-2]": [
+5.7,
+"safety"
+],
+"tests/test_walkbatch.py::test_the_batch_judges_every_pose_as_check_does_and_computes_what_it_computes[2.2-3]": [
+4.17,
+"safety"
+],
+"tests/test_walkbatch.py::test_the_measure_bounds_how_far_a_step_moves_the_platform_and_is_exact_for_one_axis": [
+0.03
+],
+"tests/test_walkbatch.py::test_the_stop_is_the_first_one_not_a_later_blocks": [
+1.51,
+"safety"
+],
+"tests/test_walkbatch.py::test_the_vector_measure_is_the_scalar_one_row_by_row_and_the_unit_is_mm_per_rad_of_degrees": [
+0.01
+],
+"tests/test_walkbatch.py::test_the_vectorised_script_side_is_the_scalar_one_bit_for_bit": [
+0.46,
+"safety"
+]
+}
+},
+"tests/test_wall.py": {
+"peak": 683,
+"s": 23.3
+},
+"tests/test_wall_replies.py": {
+"peak": 289,
+"s": 1.8
+},
+"tests/test_wallclock_rules.py": {
+"peak": 228,
+"s": 2.0
+},
+"tests/test_wallgate.py": {
+"peak": 444,
+"s": 6.5
+},
+"tests/test_watch_session_swap.py": {
+"peak": 311,
+"s": 3.1
+},
+"tests/test_web_draw_bound.py": {
+"peak": 208,
+"s": 1.8
+},
+"tests/test_web_fk.py": {
+"peak": 252,
+"s": 2.4
+},
+"tests/test_web_scene.py": {
+"peak": 436,
+"s": 3.1
+},
+"tests/test_whatif.py": {
+"peak": 291,
+"s": 7.5
+},
+"tests/test_wire.py": {
+"peak": 241,
+"s": 1.8
+},
+"tests/test_wire_golden_coverage.py": {
+"peak": 237,
+"s": 1.2
+},
+"tests/test_wire_golden_frames.py": {
+"peak": 183,
+"s": 1.4
+},
+"tests/test_wiring.py": {
+"peak": 651,
+"s": 61.0,
+"shared": {
+"_a_launched_daemon_is_built": 0.36,
+"healthy": 8.46
+},
+"start": 1.7,
+"tests": {
+"tests/test_wiring.py::test_a_cold_machine_at_its_last_rest_passes_every_leg": [
+2.54,
+"_a_launched_daemon_is_built"
+],
+"tests/test_wiring.py::test_a_healthy_wiring_passes_and_says_what_it_could_not_see": [
+0.0,
+"_a_launched_daemon_is_built",
+"healthy"
+],
+"tests/test_wiring.py::test_a_last_pose_that_cannot_be_judged_is_a_warning_with_its_reason_not_a_swap": [
+2.59,
+"_a_launched_daemon_is_built"
+],
+"tests/test_wiring.py::test_a_leg_a_whole_turn_or_a_residue_off_its_last_rest_fails_and_a_hair_passes": [
+1.87,
+"_a_launched_daemon_is_built"
+],
+"tests/test_wiring.py::test_a_silent_drive_fails_its_line_with_its_id_leg_and_bus": [
+4.63,
+"_a_launched_daemon_is_built"
+],
+"tests/test_wiring.py::test_a_whole_silent_bus_is_one_line_about_its_cable_and_its_error_counter_says_no_ack": [
+5.32,
+"_a_launched_daemon_is_built"
+],
+"tests/test_wiring.py::test_each_way_the_check_hears_a_drive_fails_its_line_alone[misses-unanswered: misses]": [
+3.7,
+"_a_launched_daemon_is_built"
+],
+"tests/test_wiring.py::test_each_way_the_check_hears_a_drive_fails_its_line_alone[qok-its q is not valid]": [
+3.66,
+"_a_launched_daemon_is_built"
+],
+"tests/test_wiring.py::test_each_way_the_check_hears_a_drive_fails_its_line_alone[read time-silent: no encoder read]": [
+3.56,
+"_a_launched_daemon_is_built"
+],
+"tests/test_wiring.py::test_error_counters_alone_fail_their_bus_line": [
+5.81,
+"_a_launched_daemon_is_built"
+],
+"tests/test_wiring.py::test_rest_reference_reads_the_file_and_says_why_it_cannot": [
+0.0,
+"_a_launched_daemon_is_built"
+],
+"tests/test_wiring.py::test_the_bus_names_come_from_board_h": [
+0.0,
+"_a_launched_daemon_is_built"
+],
+"tests/test_wiring.py::test_the_check_writes_nothing": [
+4.57,
+"_a_launched_daemon_is_built"
+],
+"tests/test_wiring.py::test_the_esp_link_line_warns_when_absent_or_silent_and_passes_with_its_rate_when_fresh": [
+0.0,
+"_a_launched_daemon_is_built"
+],
+"tests/test_wiring.py::test_two_swapped_addresses_are_seen_as_motion_not_as_a_silent_drive": [
+6.94,
+"_a_launched_daemon_is_built"
+],
+"tests/test_wiring.py::test_two_swapped_drives_fail_their_last_rest_lines_by_id": [
+5.29,
+"_a_launched_daemon_is_built"
+]
+}
+},
+"tests/test_wiring_emu.py": {
+"peak": 1203,
+"s": 38.6
+},
+"tests/test_wiring_motion.py": {
+"peak": 256,
+"s": 3.3
+},
+"tests/test_wiring_motion_emu.py": {
+"peak": 1524,
+"s": 121.3,
+"shared": {},
+"start": 3.1,
+"tests": {
+"tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs": [
+118.24
+]
+}
+},
+"tests/test_write_path_guard.py": {
+"peak": 497,
+"s": 8.9
+},
+"tests/test_write_path_guard_synthetic.py": {
+"peak": 218,
+"s": 1.7
+},
+"tests/test_write_path_primitive_names.py": {
+"peak": 392,
+"s": 6.7
+},
+"tests/test_zero_admission_writers.py": {
+"peak": 276,
+"s": 3.9
+},
+"tests/test_zero_commit_guard.py": {
+"peak": 316,
+"s": 3.1
+},
+"tests/test_zero_fault_recovery.py": {
+"peak": 313,
+"s": 4.1
+},
+"tests/test_zero_lock_hold.py": {
+"peak": 552,
+"s": 46.5
+},
+"tests/test_zero_placement.py": {
+"peak": 231,
+"s": 1.2
+},
+"tests/test_zero_writes_end_the_state.py": {
+"peak": 309,
+"s": 3.0
+},
+"tests/test_zerocheck.py": {
+"peak": 552,
+"s": 61.1,
+"shared": {},
+"start": 2.5,
+"tests": {
+"tests/test_zerocheck.py::test_1559_a_whole_turn_doubt_at_the_rest_pose_is_lifted_by_a_camera_still_with_no_board": [
+2.64
+],
+"tests/test_zerocheck.py::test_a_camera_still_3_46_off_at_home_is_written_and_trusted": [
+2.7
+],
+"tests/test_zerocheck.py::test_a_camera_still_clears_a_tilt_doubt_without_an_imu_read": [
+2.2
+],
+"tests/test_zerocheck.py::test_a_camera_still_from_a_later_pose_trusts_the_zeros": [
+2.99
+],
+"tests/test_zerocheck.py::test_a_camera_twenty_degrees_off_the_encoder_relabels_the_leg_and_trusts_it": [
+2.19
+],
+"tests/test_zerocheck.py::test_a_correct_zero_off_home_writes_whole_turns_only_and_proves_them": [
+2.07
+],
+"tests/test_zerocheck.py::test_a_gap_the_camera_can_make_by_itself_is_no_turn_and_a_larger_one_is_the_nearest_turn": [
+0.0
+],
+"tests/test_zerocheck.py::test_a_near_home_check_after_a_turns_only_check_completes_the_trust": [
+3.54
+],
+"tests/test_zerocheck.py::test_a_restore_that_changes_nothing_takes_the_flags_from_the_restored_file": [
+2.68
+],
+"tests/test_zerocheck.py::test_a_restore_that_changes_the_zeros_owes_every_leg_whatever_marker_it_brings_back": [
+1.91
+],
+"tests/test_zerocheck.py::test_a_slip_flag_set_while_the_checks_still_is_taken_is_overwritten_by_its_camera_write": [
+2.64
+],
+"tests/test_zerocheck.py::test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten": [
+2.7
+],
+"tests/test_zerocheck.py::test_a_slip_refusal_is_not_cleared_by_a_check_with_no_still": [
+2.36
+],
+"tests/test_zerocheck.py::test_a_still_at_the_re_zeros_own_pose_is_written_and_trusted_too": [
+2.52
+],
+"tests/test_zerocheck.py::test_a_still_with_no_plate_pose_gets_its_plate_from_the_cranks_the_camera_implies": [
+0.0
+],
+"tests/test_zerocheck.py::test_a_stop_while_the_checks_still_is_taken_voids_its_write": [
+1.88
+],
+"tests/test_zerocheck.py::test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose": [
+4.36
+],
+"tests/test_zerocheck.py::test_a_write_that_leaves_the_reads_keeps_their_verdict": [
+2.89
+],
+"tests/test_zerocheck.py::test_gate_names_camd_when_it_is_not_running": [
+1.89
+],
+"tests/test_zerocheck.py::test_no_plate_pose_at_the_park_cranks_writes_turns_only": [
+3.12
+],
+"tests/test_zerocheck.py::test_rezero_leaves_the_zeros_doubted_in_file_and_machine": [
+1.86
+],
+"tests/test_zerocheck.py::test_right_zeros_read_at_the_park_pose_keep_every_turn": [
+2.21
+],
+"tests/test_zerocheck.py::test_the_bound_near_home_is_half_a_turn_and_elsewhere_clears_the_cameras_own_error": [
+0.0
+],
+"tests/test_zerocheck.py::test_the_camera_write_moves_the_sessions_rev_with_the_files": [
+2.22
+],
+"tests/test_zerocheck.py::test_the_check_reads_the_sessions_own_store_not_the_environment_default": [
+2.77
+],
+"tests/test_zerocheck.py::test_the_flags_of_a_doubted_and_a_trusted_zero": [
+0.0
+],
+"tests/test_zerocheck.py::test_without_a_still_the_zeros_stay_doubted_and_refused_and_the_check_never_clears_them": [
+2.29
+]
+}
+},
+"tests/test_zerocheck_write.py": {
+"peak": 552,
+"s": 57.6
+},
+"tests/test_zerofix.py": {
+"peak": 496,
+"s": 6.3
+},
+"tests/test_zerogate.py": {
+"peak": 232,
+"s": 2.4
+},
+"tests/test_zeros_eval_hook.py": {
+"peak": 263,
+"s": 1.8
+},
+"tests/test_zeros_frame_log.py": {
+"peak": 809,
+"s": 25.8
+},
+"tests/test_zeros_injection.py": {
+"peak": 291,
+"s": 2.2
+},
+"tests/test_zeros_rewrite.py": {
+"peak": 176,
+"s": 1.8
+},
+"tests/test_zeros_turns_proven.py": {
+"peak": 72,
+"s": 2.7
+},
+"tests/test_zeroswatch_inject.py": {
+"peak": 270,
+"s": 1.6
+},
+"tests/test_zeroswatch_look.py": {
+"peak": 208,
+"s": 1.8
+},
+"tests/test_zone_budget.py": {
+"peak": 283,
+"s": 2.5
+},
+"tests/theme.test.mjs": {
+"peak": 114,
+"s": 1.2
+},
+"tests/theme_rules.test.mjs": {
+"peak": 0,
+"s": 1.5
+},
+"tests/unveil.test.mjs": {
+"peak": 0,
+"s": 4.2
+},
+"tests/viewcube.test.mjs": {
+"peak": 106,
+"s": 1.2
+},
+"tests/viewcube_geom.test.mjs": {
+"peak": 0,
+"s": 1.9
+},
+"tests/viewcube_input.test.mjs": {
+"peak": 96,
+"s": 5.0
+},
+"tests/viewmenu_close.test.mjs": {
+"peak": 77,
+"s": 0.8
+},
+"tests/wall.test.mjs": {
+"peak": 79,
+"s": 0.6
+},
+"tests/web_imports.test.mjs": {
+"peak": 77,
+"s": 0.8
+},
+"tests/web_reach.test.mjs": {
+"peak": 529,
+"s": 24.7
+}
+}
