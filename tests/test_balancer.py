@@ -212,17 +212,17 @@ def test_a_push_that_is_held_back_does_not_grow_behind_it() -> None:
     assert law.push == pytest.approx(first, abs=20.0)
 
 
-def test_a_ball_that_is_held_is_pushed_no_farther_off_the_plates_level_whatever_its_pull_is_taken_for() -> None:
+def test_a_ball_that_is_held_is_pushed_no_harder_than_the_plate_can_take_back_whatever_its_pull_is_taken_for() -> None:
     level = np.array([80.0, 30.0])
     most, wrong = (
         np.hypot(
-            *(streamed(law_at((60.0, 0.0)), ball_at(drag=113.0, lies=True, pull=pull, level=level), 3.0)[-1] + level)
+            *(streamed(law_at((60.0, 0.0)), ball_at(drag=113.0, lies=True, pull=pull, level=level), 3.0)[-1] + pull)
         )
         for pull in (level, (-900.0, 0.0))
     )
     assert wrong == pytest.approx(most, abs=1.0)
     flat = streamed(law_at((60.0, 0.0)), ball_at(drag=113.0, lies=True), 3.0)[-1]
-    assert most == pytest.approx(np.hypot(*flat), abs=1.0), "and that is as far as on a level plate"
+    assert most == pytest.approx(np.hypot(*flat), abs=1.0), "and that is as far as where nothing pulls the ball"
 
 
 def test_the_push_grows_by_the_time_not_by_the_ticks() -> None:

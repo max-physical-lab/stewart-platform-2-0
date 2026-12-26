@@ -44,8 +44,9 @@ Without a ball (none yet, or a lost one forgotten) the plate goes to where a bal
 - where it is to rest (`_stays`: it lies within NEAR_MM of there, or rolls so slowly that its drag stops it there) it is left to its friction: u = −pull, the
   tilt under which nothing pulls it. The plate stands still, and what is not known of the pull is held by the friction as long as it is less;
 - anywhere else it is pushed toward where it is to be, by the feedback and PUSH mm/s³ more, until it comes loose. Never so hard that the plate, once the
-  camera shows the ball roll, could not take it back before it is PAST_MM past (`most`): a push against a hand that holds the ball stays within that too, so
-  it counts from the plate's level, not from what the ball's place is taken to pull. Loose, the ball has the speed of a tilt that has just sufficed;
+  camera shows the ball roll, could not take it back before it is PAST_MM past (`most`): the cap counts the ball's own acceleration, from the pull of the
+  place it lies in, so a place whose slope runs against the push is climbed at the same net pull as any other. Loose, the ball has the speed of a tilt that
+  has just sufficed;
 - one that rocks in the pit it is in (`_rocks`: more than NEAR_MM off its place, and not PIT_MM from where it was PIT_S ago) is held as well, though it does not
   lie still: it is pushed in the same way, beside the feedback;
 - while no camera frame shows it (BLIND_S) it is left alone wherever it is: a push would go on growing on a ball long loose.
@@ -453,10 +454,10 @@ class Balancer:
         # (a way waits for the ball: this is as far as it has to go, not as far as it is behind)
         far = d if isinstance(self.way, Path) else math.dist(est["pos"], self.r)
         most, push = self.most(far, age, est), self.push + PUSH * _between(d, *BEHIND_MM) * dt
-        net = u - push * e / d + est["level"]
+        net = u - push * e / d + est["pull"]
         if math.hypot(net[0], net[1]) <= most:
             self.push = push
-        return _clip(net, most) - est["level"]
+        return _clip(net, most) - est["pull"]
 
     def _rocks(self, t: float, pos: NDArray[np.float64], off: float, lies: bool) -> bool:
         """Whether the ball at `pos`, `off` mm from where it is to be, moves and has not got out of the place it is in (from when it last lay on: one just loose is on its way)."""
