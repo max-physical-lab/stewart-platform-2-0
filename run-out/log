@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+["noClamp", "pingpong", "F1", 0, true, null, 0.48, 0, 1.4, [0.8652726992031823, 1.1280426573458442, 0.1650584304500539]]
+["noClamp", "pingpong", "F5", 0, true, null, 0.05, 0, 1.9, [0.6433585478205502, 0.869193253986533, 0.13995903503607066]]
+["noClamp", "pingpong", "F1", 1, true, null, 0.12, 0, 0.3, [0.4247158704757433, 0.4121729571289027, 0.06259573946995105]]
+["noClamp", "pingpong", "F5", 1, true, null, 0.01, 0, 1.3, [0.3194357231754814, 0.3185857551228239, 0.053663316630306934]]
+["noClamp", "pingpong", "F1", 2, true, null, 0.58, 0, 1.5, [0.9628183313655114, 1.2794124711331492, 0.16796887343912997]]
+["noClamp", "pingpong", "F5", 2, true, null, 0.06, 0, 2.0, [0.7329899519617088, 0.8854790633370052, 0.14323686317244877]]
+["noClamp", "pingpong", "F1", 3, true, null, 0.23, 0, 0.3, [0.5673403222644381, 0.6366998904202827, 0.09492915117101997]]
+["noClamp", "pingpong", "F5", 3, true, null, 0.01, 0, 1.4, [0.4085197939928245, 0.5093675965954652, 0.08311978644595]]
+["noClamp", "pingpong", "F1", 4, true, null, 0.08, 0, 1.4, [0.3496410327802443, 0.3198014334424975, 0.04982397690480527]]
+["noClamp", "pingpong", "F5", 4, true, null, 0.0, 0, 2.0, [0.2583827013584259, 0.2527322464398318, 0.04342134591394341]]
+["noClamp", "pingpong", "F1", 5, true, null, 0.38, 0, 1.1, [0.867436337008108, 0.964825405865072, 0.15468371272945508]]
+["noClamp", "pingpong", "F5", 5, true, null, 0.03, 0, 1.8, [0.6533754293482867, 0.761828058299832, 0.13245564322070322]]
+/usr/local/lib/python3.13/multiprocessing/resource_tracker.py:479: UserWarning: resource_tracker: There appear to be 5 leaked semaphore objects to clean up at shutdown: {'/loky-14102-zv5qmsqb', '/loky-14102-atvl28zz', '/loky-14102-4yzlw_rt', '/loky-14102-p_p9n2sx', '/loky-14102-od8vbh2h'}
+  warnings.warn(
