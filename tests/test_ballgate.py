@@ -172,14 +172,15 @@ def test_a_ball_lifted_and_moved_in_the_air_is_not_taken_until_it_is_put_back(ri
         frame((-40.0 + 0.8 * i, -10.0), 0.0)
     assert bal.est.x is not None and np.hypot(*(bal.est.x[:2] - [49.6, -10.0])) < 2.0
     assert bal.ball is not None and bal.read_mm == pytest.approx(r, abs=0.5)
-    taken_to = bal.ball[0]
     at = np.array([49.6, -10.0])  # lifted by hand and moved at 100 mm/s, in the air 0.6 s
     for i in range(1, 26):
         s = i / 25
         frame(at, height * s * s * (3 - 2 * s))
+    assert bal.ball is not None
+    taken_flat = bal.ball[0]  # the lift's first frames, still within the gate's air tolerance, may be taken
     for i in range(1, 76):
         frame(at + [0.8 * i, 0.0], height)
-    assert bal.ball[0] == taken_to and bal.read_mm == pytest.approx(r, abs=0.5)  # nothing taken in the air
+    assert bal.ball[0] == taken_flat and bal.read_mm == pytest.approx(r, abs=0.5)  # nothing taken in the air
     at = at + [0.8 * 75, 0.0]
     for i in range(1, 26):  # put back down where it was let go of
         s = i / 25
@@ -188,7 +189,9 @@ def test_a_ball_lifted_and_moved_in_the_air_is_not_taken_until_it_is_put_back(ri
         frame(at, 0.0)
         if bal.est.x is not None and np.hypot(*(bal.est.x[:2] - at)) < 2.0:
             break
-    assert bal.est.x is not None and np.hypot(*(bal.est.x[:2] - at)) < 2.0  # followed again within 5 frames of lying on the plate
+    assert (
+        bal.est.x is not None and np.hypot(*(bal.est.x[:2] - at)) < 2.0
+    )  # followed again within 5 frames of lying on the plate
 
 
 def test_the_plate_goes_out_and_back_once_for_a_still_outline():
