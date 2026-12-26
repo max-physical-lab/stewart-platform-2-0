@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T00:46:00.775+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial: 488 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the motor supply is wanted on and is not switched on yet: the supply reads 'off', want 'off'
+the lamp read 0 with 1 asked last: sent again
+RATE ('off', 'link', 20) 2.008 2.008 {'imu': 22662, 'tape': 135853, 'telem': 23956, 'reply': 567, 'motor_supply': 398, 'health': 6157} (6.043071654999949, 'fault', 'Hold', False, None) off
+WAKE ('off', 'link', 20) 20.005 20.0 stale daemon telemetry 0 20.004 None
+the event loop was held 19918 ms (no request answered meanwhile)
+the motor supply is wanted on and is not switched on yet: the link is lost, so the supply is not read: stale daemon telemetry
+waiting for the motor power: a look failed (ValueError: reboot: the motor supply is off (switch it on: MPWR)); it is tried again
+the motor supply is wanted on and is not switched on yet: the supply reads 'off', want 'off'
+RESULT ('off', 'link', 20) fatal False failed None ipc True None last (27.589891520301084, 'fault', 'Hold', False, None) mode Hold auxlost 3785 lease 2 drops {'telemetry_dropped': 983, 'tape_dropped': 13062, 'events_dropped': 4099} expiry []
+CHECK ('off', 'link', 20) qok 0 lost None stale 1 silent 0 sent_after [] prehold 0 target_during 0
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (983 telemetry frames were dropped for it)
+BOARD ('off', 'link', 20) [(0.0, ('fault', ['off']))] through 20.0 quiet [(0, 0)] aux 4000
