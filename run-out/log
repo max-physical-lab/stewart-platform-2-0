@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+M4 applied
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F...                                                                    [100%]
+=================================== FAILURES ===================================
+_ test_a_balance_on_fresh_commands_and_one_with_short_late_stretches_is_never_spoken_of[real_steps] _
+
+tape = 'real_steps'
+
+    @pytest.mark.parametrize("tape", ["sim", "real_steps", "nudge"])
+    def test_a_balance_on_fresh_commands_and_one_with_short_late_stretches_is_never_spoken_of(tape: str):
+        ages = REPLAYED[tape]["age_ms"]
+>       assert reported(balance(), ages) == (None, None)
+E       AssertionError: assert (1.8, 'the pl...e delay grew') == (None, None)
+E         
+E         At index 0 diff: 1.8 != None
+E         Use -v to get more diff
+
+tests/test_command_age.py:79: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_command_age.py::test_a_balance_on_fresh_commands_and_one_with_short_late_stretches_is_never_spoken_of[real_steps]
+1 failed, 4 passed, 18 deselected in 0.92s
