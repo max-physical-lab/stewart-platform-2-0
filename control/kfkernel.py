@@ -440,8 +440,8 @@ def _not_its_own(x, a0, a1, was, s):
 def _learn_sight(x, P, m, Z, t, z0, z1, R, s):
     """The sighting error's variance learnt from the innovations: a filter that has it right has white ones, so what is too small in it leaves the
     innovations correlated from one frame to the next by the share of it that survives a frame (`keepb`), and what is too large anticorrelated. Only
-    while the speed is known closer than STOPS_V: before that the innovations are the speed's own error, not the sighting's. A covariance under a quarter
-    of the scatter this very average has of white innovations (`dead`, from their variance) is not learnt from: the plate's own belief leaves a little
+    while the speed is known closer than STOPS_V: before that the innovations are the speed's own error, not the sighting's. A covariance under half
+    the scatter this very average has of white innovations (`dead`, from their variance) is not learnt from: the plate's own belief leaves a little
     correlation in every frame, and a round ball must not be taught one. Capped at sight_max_mm².
     A hand forgets it with the rest (_unsure): the ball it puts down may not be the one it took up."""
     n = int(m[COUNT])
@@ -452,7 +452,7 @@ def _learn_sight(x, P, m, Z, t, z0, z1, R, s):
     if 0 < dt <= NOISE_GAP and P[2, 2] + P[3, 3] < 2 * STOPS_V * STOPS_V:
         m[COV] += s.adapt * ((vx * m[PV] + vy * m[PV + 1]) / 2 - m[COV])
         keepb = 1 / (1 + math.sqrt(x[2] * x[2] + x[3] * x[3]) * dt / s.sight_len_mm)
-        dead = 0.25 * math.sqrt(s.adapt / (2 - s.adapt)) * ((_sighting_var(P, 0) + _sighting_var(P, 1)) / 2 + R)
+        dead = 0.5 * math.sqrt(s.adapt / (2 - s.adapt)) * ((_sighting_var(P, 0) + _sighting_var(P, 1)) / 2 + R)
         m[SIGHT] = min(max(m[SIGHT] + s.adapt * (m[COV] - dead) / max(keepb, 0.25), 0.0), s.sight_max_mm * s.sight_max_mm)
     m[PV], m[PV + 1] = vx, vy
 
