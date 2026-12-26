@@ -410,8 +410,8 @@ def blind_trial(rig_json, case, xy=(65.0, 0.0), v=(0.0, 0.0), hold=5000.0, secs=
         t = clock()
         if case == "broken":
             raise OSError("unplugged")
-        if case == "unseen":
-            return [replace(frame, t=t, ready=t, px=None, xy=None)]
+        if case == "taken off":  # (for 2 s)
+            return [replace(frame, t=t, ready=t, xy=None, px=None if t - bench.t < 2.0 else frame.px)]
         if case == "back" and 0.15 <= t - bench.t <= 0.7:
             return [replace(frame, t=t, ready=t, xy=None)]
         if case == "back_late" and t - bench.t >= 0.6:
@@ -570,14 +570,13 @@ def test_a_blind_balance_rests_at_the_tilt_that_held_the_ball(rig_json):
 
 
 def test_a_ball_taken_off_and_put_back_is_balanced_again(rig_json):
-    """Pictures without a ball for longer than the estimate lives: the plate rests, the balance waits, and goes on with the ball that is back."""
-    bench, live, runner, clock, told = blind_trial(rig_json, "unseen")
-    mode, sighting = bench.bal, bench.bal.seen
-    assert drive_until_hold(bench, live, runner, clock, "unseen") is None
-    assert bench.host.mode is mode and not mode.ending and mode.est.x is None and not told
-    assert np.abs(runner.machine.client.of("target")[-1][3:5]).max() < 1.0
-    mode.frame(replace(sighting, t=clock(), ready=clock(), xy=None), bench.host)
-    assert mode.est.x is not None
+    """Pictures without a ball for longer than the estimate lives: the plate rests, and the same balance goes on with the ball that is back."""
+    bench, live, runner, clock, told = blind_trial(rig_json, "taken off")
+    mode = bench.bal
+    assert drive_until_hold(bench, live, runner, clock, "taken off") is None
+    assert bench.host.mode is mode and not mode.ending and not told
+    assert min(np.abs(p[3:5]).max() for p in runner.machine.client.of("target")) < 0.1, "at rest without it"
+    assert mode.est.x is not None and clock() - mode.est.seen < LOST
 
 
 def test_a_second_level_off_does_not_change_the_reason(rig_json):
