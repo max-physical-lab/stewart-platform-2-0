@@ -1,0 +1,9 @@
+93f0a3914a3cedb2a0600071b99494935426b60e
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RBB real-time max mm 0.08396810348567707
+.RBB real-time rms speed mm/s 1.6044106102208313
+...............RBB inputs 40 Hz 0.007 deg to Balance (2000, 1.0631990003928724) (599, 0.8951504555440911)
+.RBB 100 calls different host clock / telemetry stamps 100 7 max repeats 16
+.
+18 passed in 4.51s
