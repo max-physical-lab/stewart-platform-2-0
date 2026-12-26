@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rvb7206 injected host/rtclient/machine.py 'self.tape_dropped = dropped' -> 'self.tape_dropped += dropped'
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....................................................                    [100%]
+53 passed in 134.60s (0:02:14)
