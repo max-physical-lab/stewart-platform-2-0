@@ -5,6 +5,8 @@ Mutants: count on the snapshot's ticks; leave the daemon's drops out."""
 
 from typing import Any, cast
 
+import pytest
+
 from host.rtclient.protocol import FLAG_LINK_UP, TapeSample, Telemetry
 from host.served.rtrun import RtRunner
 from tests.livestub import host_stub
@@ -83,7 +85,8 @@ def _recorded(machine: _Machine, drop: int) -> tuple[_Tape, dict[str, Any]]:
     mark = runner.set_recording([], tape)
     runner.on_tape(_batch(4, 8))
     if drop:
-        machine.handle_event({"event": "tape_dropped", "dropped": drop})
+        for total in (2, drop) if drop > 2 else (drop,):
+            machine.handle_event({"event": "tape_dropped", "dropped": total})
     runner.on_telemetry(_snap(112))
     runner.on_tape(_batch(12 + drop, 5))
     loop = runner.since(mark, runner.set_recording(None, None))
@@ -106,6 +109,7 @@ def test_each_tape_tick_keeps_its_own_pose_and_command_age_not_the_latest_teleme
     assert tape.poses == [(4.0,) * 6, (5.0,) * 6, (6.0,) * 6] and tape.ages == [10.0, 12.5, 15.0]
 
 
-def test_a_tick_the_daemon_dropped_from_the_tape_is_one_the_recording_lacks():
-    tape, loop = _recorded(_Machine(), drop=2)
-    assert len(tape.rows) == 13 and loop["ticks"] == 15, (len(tape.rows), loop)
+@pytest.mark.parametrize(("drop", "ticks"), [(2, 15), (5, 18)])
+def test_a_tick_the_daemon_dropped_from_the_tape_is_one_the_recording_lacks(drop: int, ticks: int) -> None:
+    tape, loop = _recorded(_Machine(), drop=drop)
+    assert len(tape.rows) == 13 and loop["ticks"] == ticks, (len(tape.rows), loop)

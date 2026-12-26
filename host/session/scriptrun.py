@@ -90,6 +90,14 @@ class ScriptRun:
     def rebase(self, t0: float) -> None:
         """The run starts at `t0` (the real machine installs it under its lock, after it was built: host/served/reallive.py drive)."""
         self.t0 = self.progress.last = t0
+        self.missed: str | None = None
+
+    def target_gap(self, now: float, host) -> str | None:
+        """The served run cannot resume after the daemon has had to brake."""
+        last = host.asked[-1][0] if host.asked else self.t0
+        if now - last > POSE_TTL_S:
+            self.missed = f"script stopped because no target was sent for over {POSE_TTL_S * 1000:g} ms"
+        return self.missed
 
     def elapsed(self, t: float) -> float:
         """s into the script itself (negative on the way home)."""
@@ -110,6 +118,8 @@ class ScriptRun:
     def outcome(self) -> str:
         """How a run that reached its end is recorded: `done`; that the machine left the path it was given, by how much and when; or that the run stood
         still, so its recording's windows, cut from its start (`script_t0`), are late by that much at its end."""
+        if self.missed:
+            return self.missed
         f = self.followed
         if f.since is None:
             stood = self.progress.stood

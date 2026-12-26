@@ -199,6 +199,7 @@ def test_a_stale_telemetry_frame_that_still_says_up_keeps_the_losss_reason():
     m = _Linked()  # its latest frame still says up
     m.handle_event({"event": "link_state", "up": False, "lost": True, "reason": "STATUS silence > 300 ms"})
     m.handle_telemetry(_up_frame())
+    m.handle_event({"event": "telemetry_dropped", "dropped": 1})
     assert m.lost == "STATUS silence > 300 ms"
 
 

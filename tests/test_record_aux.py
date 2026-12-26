@@ -128,7 +128,7 @@ def test_a_second_recording_is_refused_the_lines_and_never_unhooks_the_first(mon
     assert [x[1] for x in first.aux] == [
         2
     ]  # (the tap is still the first's: it took the line the second's refusal left it)
-    heard.tap = lambda now, m: None  # (a hook that is not this recording's: its detach leaves it)
+    heard.tap = lambda now, m, lost: None  # (a hook that is not this recording's: its detach leaves it)
     other = heard.tap
     first.detach()
     assert heard.tap is other

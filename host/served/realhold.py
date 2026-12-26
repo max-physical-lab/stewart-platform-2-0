@@ -297,7 +297,8 @@ def _cut_short(live, s, mode) -> str | None:
     """Why what runs in `mode` ends in this pass, and not as it was to: the daemon dropped it, its commands came late, its camera stopped. All three are
     asked in every pass: the first two are told once. None: none. Under the runner's lock."""
     dropped, late = daemon_dropped(s.machine, s.runner, mode), s.runner.command_age.take(mode)
-    return dropped or late or camera_lost(live, s)
+    gap = mode.target_gap(s.runner.clock.now(), s.host) if isinstance(mode, ScriptRun) else None
+    return dropped or late or gap or camera_lost(live, s)
 
 
 def go_over(live, s, go: realmove.Go, by, lost: bool) -> None:

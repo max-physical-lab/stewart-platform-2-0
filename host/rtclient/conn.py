@@ -231,14 +231,18 @@ class RtClient:
             return False
         return bool(looked.poll(0))
 
-    def _send_raw(self, data: bytes) -> None:
+    def _send_raw(self, data: bytes | Callable[[], bytes | None]) -> bool:
         """Never waits, so a caller may hold a lock a Stop needs. A full buffer means one thing, that the daemon does not read: the connection ends
         with it (part of a message may be in), at which a daemon that comes back stops the drives, and the host's loop reads `rx_error`."""
         if self._closed.is_set():
             raise RtError("IPC client is closed")
         try:
             with self._tx_lock:
-                self._sock.sendall(data)
+                frame = data() if callable(data) else data
+                if frame is None:
+                    return False
+                self._sock.sendall(frame)
+                return True
         except OSError as e:
             full = isinstance(e, BlockingIOError)
             why = "sp2-daemon does not read what the host sends it" if full else f"IPC send failed: {e}"
@@ -246,8 +250,15 @@ class RtClient:
             self._teardown(why)
             raise RtError(why) from e
 
-    def send_pose_target(self, pose: Sequence[float], ttl_s: float) -> None:
-        self._send_raw(proto.pack_fast_target(proto.KIND_BIN_POSE, tuple(map(float, pose)), ttl_s))
+    def send_pose_target(self, pose: Sequence[float], ttl_s: float | Callable[[], float | None]) -> bool:
+        """A computed lifetime is read under the send lock. None withdraws the target."""
+        values = tuple(map(float, pose))
+
+        def packet() -> bytes | None:
+            ttl = ttl_s() if callable(ttl_s) else ttl_s
+            return None if ttl is None else proto.pack_fast_target(proto.KIND_BIN_POSE, values, ttl)
+
+        return self._send_raw(packet)
 
     def begin_rpc(self, cmd: str, params: dict[str, Any] | None = None, timeout_s: float = 2.0) -> RpcTicket:
         """Send now; let the caller wait after its safety handover, without delaying the request."""
