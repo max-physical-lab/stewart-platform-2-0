@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [ 61%]
+....................................ssssssss..                           [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_thread_qos.py:59: QoS classes are macOS's
+SKIPPED [3] tests/test_thread_qos.py:111: QoS classes are macOS's
+SKIPPED [1] tests/test_thread_qos.py:134: QoS classes are macOS's
+SKIPPED [2] tests/test_thread_qos.py:228: QoS classes are macOS's
+SKIPPED [1] tests/test_thread_qos.py:252: QoS classes are macOS's
+110 passed, 8 skipped in 116.68s (0:01:56)
