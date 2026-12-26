@@ -1,0 +1,135 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-10/test_a_trials_end_brings_the_p0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f29353f7a80>
+
+    def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does(tmp_path, monkeypatch):
+        """#947: the trial held the last commanded tilt, and the ball rolled off. A ball the estimate says is 60 mm off keeps the
+        plate tilted to the end; the Balance is levelled (its tilt at rest) before the Hold that follows, with no guard trip. Another
+        balance asked for while it goes level was planned from a tilted pose: refused."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        _ball_off(monkeypatch)
+        levelled: list[np.ndarray] = []
+    
+        real_pose = Balance.pose
+    
+        def recording_pose(self: Balance, t: float, host: Any) -> np.ndarray:
+            pose = np.asarray(real_pose(self, t, host), float)
+            if self.levelled and not levelled:
+                levelled.append(pose.copy())  # (the pose the watchdog holds from: judged there, not at the braked Hold after it)
+            return pose
+    
+        monkeypatch.setattr(Balance, "pose", recording_pose)
+    
+        async def go():
+            async with emu_server(booted=True, camera="emu") as (c, hub, live):
+                a = await _enabled(c, hub, live)
+                start = json.dumps({"type": "mode", "mode": "balance", "secs": 4})
+                await a.send_str(start)
+                await until(lambda: live.trials.trial is not None, 120)
+                s, trial = live.session, live.trials.trial
+                mode = cast(Balance, s.host.mode)
+                await until(lambda: s.host.t >= trial.t0 + trial.secs - 0.2, 60)
+                assert np.abs(s.host.setpoint - mode.base).max() > 1.0, s.host.setpoint  # tilted while it balances
+                await until(lambda: mode.ending, 60)
+                tilted, moved, ask = s.host.setpoint.copy(), threading.Event(), realmodes.ask
+    
+                def planned_meanwhile(*args, **kw):  # (a plan made before the plate moves is a good one: it would start)
+                    way = ask(*args, **kw)
+                    assert moved.wait(60)
+                    return way
+    
+                monkeypatch.setattr(realmodes, "ask", planned_meanwhile)
+                await a.send_str(start)
+                await until(lambda: not np.allclose(s.host.setpoint, tilted), 60)
+                moved.set()
+                assert (
+                    "the machine moved while it was certified"
+                    in (await next_msg(a, "refused", re="mode", timeout=120))["message"]
+                )
+                await until(lambda: isinstance(s.host.mode, Hold), 60)
+                assert levelled, "the Balance was held without levelling"
+                assert np.abs(levelled[0][3:5] - mode.base[3:5]).max() < 0.05, levelled[0]  # (level is tilt: at rest it is within 0.02 deg)
+                assert s.runner.tripped is None and live.trials.trial is None and s.status().state == "on"
+                await a.close()
+    
+>       run(go(), 400)
+
+tests/test_real_modes_emu.py:281: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+            a = await _enabled(c, hub, live)
+            start = json.dumps({"type": "mode", "mode": "balance", "secs": 4})
+            await a.send_str(start)
+            await until(lambda: live.trials.trial is not None, 120)
+            s, trial = live.session, live.trials.trial
+            mode = cast(Balance, s.host.mode)
+            await until(lambda: s.host.t >= trial.t0 + trial.secs - 0.2, 60)
+            assert np.abs(s.host.setpoint - mode.base).max() > 1.0, s.host.setpoint  # tilted while it balances
+            await until(lambda: mode.ending, 60)
+            tilted, moved, ask = s.host.setpoint.copy(), threading.Event(), realmodes.ask
+    
+            def planned_meanwhile(*args, **kw):  # (a plan made before the plate moves is a good one: it would start)
+                way = ask(*args, **kw)
+                assert moved.wait(60)
+                return way
+    
+            monkeypatch.setattr(realmodes, "ask", planned_meanwhile)
+            await a.send_str(start)
+            await until(lambda: not np.allclose(s.host.setpoint, tilted), 60)
+            moved.set()
+            assert (
+                "the machine moved while it was certified"
+                in (await next_msg(a, "refused", re="mode", timeout=120))["message"]
+            )
+            await until(lambda: isinstance(s.host.mode, Hold), 60)
+            assert levelled, "the Balance was held without levelling"
+>           assert np.abs(levelled[0][3:5] - mode.base[3:5]).max() < 0.05, levelled[0]  # (level is tilt: at rest it is within 0.02 deg)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           AssertionError: array([ 1.79898665,  0.        , 32.51704843,  0.        , -1.08591534,
+E                     0.        ])
+E           assert np.float64(1.0859153403030628) < 0.05
+E            +  where np.float64(1.0859153403030628) = <built-in method max of numpy.ndarray object at 0x7f29219fc030>()
+E            +    where <built-in method max of numpy.ndarray object at 0x7f29219fc030> = array([0.        , 1.08591534]).max
+E            +      where array([0.        , 1.08591534]) = <ufunc 'absolute'>((array([ 0.        , -1.08591534]) - array([0., 0.])))
+E            +        where <ufunc 'absolute'> = np.abs
+
+tests/test_real_modes_emu.py:277: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T15:51:55.571+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does
+1 failed in 35.92s
