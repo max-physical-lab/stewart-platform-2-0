@@ -1,0 +1,144 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................FF.......F...........                            [100%]
+=================================== FAILURES ===================================
+________________ test_what_is_sent_after_the_last_picture[stop] ________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'stop'
+
+    @pytest.mark.parametrize(
+        "case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"]
+    )
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        near_centre = case in ("back_late", "stop_late")  # (its return to level takes longer: the Stop/pictures land inside it)
+        bench, live, runner, clock, told = blind_trial(
+            rig_json,
+            case,
+            xy=(10.0, 0.0) if near_centre else (65.0, 0.0),
+            secs=0.6 if case == "stop_late" else 1.0,
+        )
+>       levelling_at = drive_until_hold(bench, live, runner, clock, case)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_camera_lost.py:495: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+bench = <tests.ballbench.Bench object at 0x7f560a359220>
+live = <host.served.reallive.RealLive object at 0x7f560a26e350>
+runner = <host.served.rtrun.RtRunner object at 0x7f560a20b020>
+clock = <tests.manualclock.ManualClock object at 0x7f560a2c7110>, case = 'stop'
+
+    def drive_until_hold(bench, live, runner, clock, case):
+        """Drive until the watchdog holds; returns when (s from the cut) the plate first levelled."""
+        h, mode = bench.host, bench.bal
+        levelling_at = None
+        for i in range(1, int(3 * HOST_HZ) + 1):
+            clock.sleep(1 / HOST_HZ)
+            h.t = clock()
+            realsensor.poll_sensor(runner, runner.sensor)
+            runner.orders.step()
+            if i % (HOST_HZ // WATCH_HZ) == 0:
+                realhold.watch(live)
+            if mode.levelling and levelling_at is None:
+                levelling_at = h.t - bench.t
+            if case == "back" and h.t - bench.t <= 0.7:
+                assert h.mode is mode and not mode.ending
+            if case == "stop" and mode.levelling and i % (HOST_HZ // WATCH_HZ):
+>               assert not mode.levelled
+E               assert not True
+E                +  where True = <host.session.modes.Balance object at 0x7f560a26e850>.levelled
+
+tests/test_camera_lost.py:448: AssertionError
+_______________ test_what_is_sent_after_the_last_picture[lease] ________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'lease'
+
+    @pytest.mark.parametrize(
+        "case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"]
+    )
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        near_centre = case in ("back_late", "stop_late")  # (its return to level takes longer: the Stop/pictures land inside it)
+        bench, live, runner, clock, told = blind_trial(
+            rig_json,
+            case,
+            xy=(10.0, 0.0) if near_centre else (65.0, 0.0),
+            secs=0.6 if case == "stop_late" else 1.0,
+        )
+>       levelling_at = drive_until_hold(bench, live, runner, clock, case)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_camera_lost.py:495: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+bench = <tests.ballbench.Bench object at 0x7f560a368dd0>
+live = <host.served.reallive.RealLive object at 0x7f560a26e710>
+runner = <host.served.rtrun.RtRunner object at 0x7f560a20b130>
+clock = <tests.manualclock.ManualClock object at 0x7f560a2d58d0>, case = 'lease'
+
+    def drive_until_hold(bench, live, runner, clock, case):
+        """Drive until the watchdog holds; returns when (s from the cut) the plate first levelled."""
+        h, mode = bench.host, bench.bal
+        levelling_at = None
+        for i in range(1, int(3 * HOST_HZ) + 1):
+            clock.sleep(1 / HOST_HZ)
+            h.t = clock()
+            realsensor.poll_sensor(runner, runner.sensor)
+            runner.orders.step()
+            if i % (HOST_HZ // WATCH_HZ) == 0:
+                realhold.watch(live)
+            if mode.levelling and levelling_at is None:
+                levelling_at = h.t - bench.t
+            if case == "back" and h.t - bench.t <= 0.7:
+                assert h.mode is mode and not mode.ending
+            if case == "stop" and mode.levelling and i % (HOST_HZ // WATCH_HZ):
+                assert not mode.levelled
+                live.hold(stopped=True)
+                assert runner.machine.client.sent[-1] == "hold"
+            if (
+                case == "stop_late"  # (the trial's 0.6 s is up, still levelling: a Stop now must not read as done)
+                and mode.levelling
+                and not mode.levelled
+                and h.t - bench.t >= 0.6
+                and i % (HOST_HZ // WATCH_HZ)
+            ):
+                live.hold(stopped=True)
+                assert runner.machine.client.sent[-1] == "hold"
+            elif case == "lease" and mode.levelling and i % (HOST_HZ // WATCH_HZ):
+>               assert not mode.levelled
+E               assert not True
+E                +  where True = <host.session.modes.Balance object at 0x7f560a26c550>.levelled
+
+tests/test_camera_lost.py:461: AssertionError
+__________ test_a_blind_balance_rests_at_the_tilt_that_held_the_ball ___________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_a_blind_balance_rests_at_the_tilt_that_held_the_ball(rig_json):
+        """The ball rolled on the level plate, so the put-down rested it at its pull (74 mm/s² from the level
+        estimate). Going blind there must keep that tilt: at the level estimate the ball rolls away."""
+        bench = Bench(rig_json, xy=(30.0, 0.0), lean=(237.0, 178.0))
+        bench.run(0.4)
+        bench.bal.end()
+        bench.run(9.0, lambda: bench.bal.rest is not None)
+        assert bench.bal.rest is not None
+        state = bench.bal.est.state()
+        level = state["level"] / (1 + state["gain"]) if state["ok"] else state["level"]
+>       assert np.hypot(*(bench.bal.rest - level)) > 30.0, (bench.bal.rest, level)  # (the case separates them)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: (array([144.69171947, 103.92120783]), array([144.70625273, 103.92867615]))
+E       assert np.float64(0.01633987492202196) > 30.0
+E        +  where np.float64(0.01633987492202196) = <ufunc 'hypot'>(*(array([144.69171947, 103.92120783]) - array([144.70625273, 103.92867615])))
+E        +    where <ufunc 'hypot'> = np.hypot
+E        +    and   array([144.69171947, 103.92120783]) = <host.session.modes.Balance object at 0x7f560a33ad50>.rest
+E        +      where <host.session.modes.Balance object at 0x7f560a33ad50> = <tests.ballbench.Bench object at 0x7f55f8746eb0>.bal
+
+tests/test_camera_lost.py:563: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[stop]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[lease]
+FAILED tests/test_camera_lost.py::test_a_blind_balance_rests_at_the_tilt_that_held_the_ball
+3 failed, 42 passed in 4.02s
+rc=1
