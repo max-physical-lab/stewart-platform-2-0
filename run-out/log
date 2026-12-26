@@ -1,0 +1,3 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: nothing differs from BASE a3ab7ce3, so the changed-file checks would judge nothing. Set BASE=<commit>, or --all.
+[lint] 1/1 sh tools/lint.sh: failed rc=2 in 0s  (01-sh-tools-lint-sh.log)
