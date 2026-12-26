@@ -31,7 +31,7 @@ from control.estimator import BallKF
 warm()
 late, compile_ = [], Dispatcher.compile
 Dispatcher.compile = lambda self, sig: (late.append(self.py_func.__qualname__), compile_(self, sig))[1]
-kf, still = BallKF(0.4), np.zeros(2)
+kf, still = BallKF(0.4, radius_mm=20.0), np.zeros(2)
 for i in range(400):  # it rolls, is out of sight for 0.4 s, is seen again, lies and is hit
     kf.predict(i / 200, still)
     if not 100 <= i < 180:

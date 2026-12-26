@@ -13,6 +13,7 @@ import pytest
 from control.balancer import Balancer
 from control.estimator import BallKF
 from core.angle import DEG
+from hw.ball import BALLS
 from core.units import G_MM
 
 K = 0.55  # I/(m r²) of the bench's tennis ball
@@ -41,7 +42,7 @@ def _run(
 ):
     """The ball's path (n, 2), the pull the filter has at its place (n, 2) and the tilt (n, 2) a tick, the ball at rest at `start`, told each
     target (s, (x, y)) in turn: the centre until the first. While it is `held` it stands, or goes as fast (mm/s) as `held` says."""
-    kf, law = BallKF(K), Balancer(K, (0.0, 0.0, 60.0), 19.5)
+    kf, law = BallKF(K, radius_mm=BALLS["tennis"].radius_mm), Balancer(K, (0.0, 0.0, 60.0), 19.5)
     law.shape(OMEGA, RATE)
     p, v, rng = np.array(start, float), np.zeros(2), np.random.default_rng(0)
     plate = deque([np.zeros(2)] * (1 + round(late / DT)), maxlen=1 + round(late / DT))
@@ -129,7 +130,7 @@ def test_a_ball_pushed_during_a_move_stays_off_the_rail(out, mm_s, deg, at):
 
 @pytest.mark.parametrize("deg", [0, 45, 200])
 def test_a_push_reads_as_speed_and_leaves_no_bias_behind(deg):
-    kf, p, v = BallKF(K), np.zeros(2), np.array([20.0, 0.0])
+    kf, p, v = BallKF(K, radius_mm=BALLS["tennis"].radius_mm), np.zeros(2), np.array([20.0, 0.0])
     for i in range(720):
         t = i * DT
         kf.predict(t, np.zeros(2))
