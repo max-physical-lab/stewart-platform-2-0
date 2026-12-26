@@ -3001,3 +3001,4 @@ agc4 cmd late-commands-do-not-end agcbase-feasible sh tools/test-one.sh tests/te
 agc5 cmd late-commands-do-not-end agcbase-ballrun sh tools/test-one.sh tests/test_ballrun.py
 agc6 cmd late-commands-do-not-end agcbase-camera sh tools/test-one.sh tests/test_camera_lost.py
 agc7 cmd late-commands-do-not-end agcbase-tapeticks sh tools/test-one.sh tests/test_rtrun_tape_ticks.py
+agc11 cmd late-commands-do-not-end agcbase2-lint npm run lint
