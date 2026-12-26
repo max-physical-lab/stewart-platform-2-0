@@ -1,0 +1,43 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+complexity: new offender host/served/orders.py::Orders.step: cc 16, statements <=50
+complexity: 78 offenders (failed)
+lint: complexity FAILED (9 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+lint: rust ok (6 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 549B  cpu 19s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 549B  cpu 12s  silent, idle  (idle 30s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 188 listed paths unchanged since their pass, not checked
+strict: tests/test_rtrun_tape_ticks.py is listed but not strict-clean (5):
+  113: Type of parameter "drop" is unknown (reportUnknownParameterType)
+  113: Type annotation is missing for parameter "drop" (reportMissingParameterType)
+  113: Type of parameter "ticks" is unknown (reportUnknownParameterType)
+  113: Type annotation is missing for parameter "ticks" (reportMissingParameterType)
+  114: Argument type is unknown (reportUnknownArgumentType)
+strict: tests/test_plate_pose_history.py has type errors (2):
+  220: Cannot access attribute "target" for class "Follow" (reportAttributeAccessIssue)
+  220: Cannot access attribute "target" for class "Follow" (reportAttributeAccessIssue)
+strict: 188 listed paths, 2 of 5 candidates checked (failed)
+lint: basedpyright FAILED (29 s)
+lint: vulture ok (7 s)
+lint: rules ok (29 s)
+lint: write-guard ok (10 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (3 s)
+lint: failed: complexity basedpyright
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 73s  (01-sh-tools-lint-sh.log)
