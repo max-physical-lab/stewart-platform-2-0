@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_espota.py 33.1 s 717 MB
+ok  tests/test_ballthrow.py 36.8 s 844 MB
+ok  tests/test_real_camera_fault_emu.py 19.7 s 870 MB
+ok  tests/test_supply_restore_dark_emu.py 30.6 s 841 MB
+ok  tests/test_balance_crank.py 65.2 s 823 MB
+ok  tests/test_calgeom_gate.py 10.1 s 515 MB
+ok  tests/test_spawn_main.py 4.3 s 501 MB
+ok  tests/test_realpowerup.py 6.9 s 344 MB
+ok  tests/test_clearstamp.py 4.5 s 331 MB
+ok  tests/test_rtclient_origin_row.py 5.1 s 341 MB
+ok  tests/test_readiness_push_faults.py 3.8 s 316 MB
+ok  tests/test_certify_watch.py 4.0 s 315 MB
+ok  tests/control_notice.test.mjs 1.0 s 99 MB
+ok  tests/test_hub_startup_heavy_imports.py 3.5 s 430 MB
+ok  tests/test_tape.py 3.3 s 268 MB
+ok  tests/test_trial_finish.py 2.9 s 318 MB
+ok  tests/wall.test.mjs 0.6 s 89 MB
+ok  tests/test_session_calib_one_store.py 2.9 s 308 MB
+ok  tests/test_jobdesk_rules.py 2.0 s 235 MB
+ok  tests/test_realmodes_plan.py 3.3 s 313 MB
+ok  tests/desk_size_words.test.mjs 1.0 s 100 MB
+ok  tests/control_cards.test.mjs 0.8 s 95 MB
+ok  tests/kin_plate.test.mjs 0.6 s 91 MB
+ok  tests/control_ghost.test.mjs 0.6 s 92 MB
+ok  tests/control_number_text.test.mjs 1.0 s 109 MB
+ok  tests/desk_saved.test.mjs 0.8 s 104 MB
+ok  tests/pose_param.test.mjs 0.8 s 100 MB
+ok  tests/control_layout.test.mjs 0.6 s 86 MB
+ok  tests/control_target_cases.test.mjs 0.6 s 101 MB
+ok  tests/test_real_safety.py 92.3 s 1090 MB
+cloudgreen: the cores were 90 % busy, memory peaked at 3.4 GB
