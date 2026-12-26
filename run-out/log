@@ -1,0 +1,23 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.10s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/fc1d7d68edf0662c/out/sp2_core-fc1d7d68edf0662c)
+
+running 1 test
+test engine::tick::tests::trim_snap::a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read ... FAILED
+
+failures:
+
+---- engine::tick::tests::trim_snap::a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read stdout ----
+
+thread 'engine::tick::tests::trim_snap::a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read' (4060) panicked at crates/sp2-core/src/engine/tick/tests/trim_snap.rs:118:5:
+the snap tick read a crank speed of 1370.630670664252 deg/s
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    engine::tick::tests::trim_snap::a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 137 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
