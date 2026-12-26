@@ -1,0 +1,132 @@
+tag=l0 workers=6 per=25 wall_s=246
+ZCKDONE w=0 n=25 fails=0
+ZCKDONE w=1 n=25 fails=0
+ZCKDONE w=2 n=25 fails=1
+ZCKDONE w=3 n=25 fails=0
+ZCKDONE w=4 n=25 fails=0
+ZCKDONE w=5 n=25 fails=1
+ZCKITER w=2 i=10 rc=1 dt=8.5
+ZCKITER w=5 i=3 rc=1 dt=12.4
+--- refused:
+      2 ZCK_OUT {'ok': False, 'rev': 3, 'msg': 'zero check: rezero: legs read [0.0, 0.0, 0.0, 0.0, 0.0, 22.5]° off after one try: not saved'}
+--- iter dt sample:
+ZCKITER w=0 i=0 rc=0 dt=13.2
+ZCKITER w=0 i=1 rc=0 dt=11.0
+ZCKITER w=0 i=2 rc=0 dt=12.8
+ZCKITER w=0 i=3 rc=0 dt=11.7
+ZCKITER w=0 i=4 rc=0 dt=8.1
+ZCKITER w=0 i=5 rc=0 dt=8.8
+ZCKITER w=0 i=6 rc=0 dt=10.4
+ZCKITER w=0 i=7 rc=0 dt=12.3
+FAILLOG /tmp/zckcal-l0/2.log
+    run_check(monkeypatch, s, row)
+tests/zerofix.py:67: in run_check
+    assert out["ok"] is ok, out["msg"]
+           ^^^^^^^^^^^^^^^
+E   AssertionError: zero check: rezero: legs read [0.0, 0.0, 0.0, 0.0, 0.0, 22.5]° off after one try: not saved
+----------------------------- Captured stdout call -----------------------------
+ZCK_OUT {'ok': True, 'rev': 5, 'e_deg': [0.0, 0.0, 0.0, 0.0, 0.0, 18.1], 'near': True, 'msg': 'zeros written from the camera and trusted (rev 5)'}
+ZCK_OUT {'ok': False, 'rev': 3, 'msg': 'zero check: rezero: legs read [0.0, 0.0, 0.0, 0.0, 0.0, 22.5]° off after one try: not saved'}
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T16:22:26.232+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+{"ts": "2026-12-26T16:22:30.421+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+=========================== short test summary info ============================
+FAILED tests/test_zerocheck.py::test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose
+1 failed, 26 deselected in 8.10s
+ZCKITER w=2 i=10 rc=1 dt=8.5
+.                                                                        [100%]
+1 passed, 26 deselected in 10.36s
+ZCKITER w=2 i=11 rc=0 dt=10.7
+.                                                                        [100%]
+1 passed, 26 deselected in 9.11s
+ZCKITER w=2 i=12 rc=0 dt=9.5
+.                                                                        [100%]
+1 passed, 26 deselected in 8.08s
+ZCKITER w=2 i=13 rc=0 dt=8.4
+.                                                                        [100%]
+1 passed, 26 deselected in 7.31s
+ZCKITER w=2 i=14 rc=0 dt=7.6
+.                                                                        [100%]
+1 passed, 26 deselected in 7.44s
+ZCKITER w=2 i=15 rc=0 dt=7.8
+.                                                                        [100%]
+1 passed, 26 deselected in 8.25s
+ZCKITER w=2 i=16 rc=0 dt=8.7
+.                                                                        [100%]
+1 passed, 26 deselected in 7.52s
+ZCKITER w=2 i=17 rc=0 dt=7.9
+.                                                                        [100%]
+1 passed, 26 deselected in 7.85s
+FAILLOG /tmp/zckcal-l0/5.log
+    run_check(monkeypatch, s, row)
+tests/zerofix.py:67: in run_check
+    assert out["ok"] is ok, out["msg"]
+           ^^^^^^^^^^^^^^^
+E   AssertionError: zero check: rezero: legs read [0.0, 0.0, 0.0, 0.0, 0.0, 22.5]° off after one try: not saved
+----------------------------- Captured stdout call -----------------------------
+ZCK_OUT {'ok': True, 'rev': 5, 'e_deg': [0.0, 0.0, 0.0, 0.0, 0.0, 18.1], 'near': True, 'msg': 'zeros written from the camera and trusted (rev 5)'}
+ZCK_OUT {'ok': False, 'rev': 3, 'msg': 'zero check: rezero: legs read [0.0, 0.0, 0.0, 0.0, 0.0, 22.5]° off after one try: not saved'}
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T16:21:09.102+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+{"ts": "2026-12-26T16:21:15.449+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+=========================== short test summary info ============================
+FAILED tests/test_zerocheck.py::test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose
+1 failed, 26 deselected in 11.92s
+ZCKITER w=5 i=3 rc=1 dt=12.4
+.                                                                        [100%]
+1 passed, 26 deselected in 8.12s
+ZCKITER w=5 i=4 rc=0 dt=8.5
+.                                                                        [100%]
+1 passed, 26 deselected in 8.02s
+ZCKITER w=5 i=5 rc=0 dt=8.6
+.                                                                        [100%]
+1 passed, 26 deselected in 11.49s
+ZCKITER w=5 i=6 rc=0 dt=11.9
+.                                                                        [100%]
+1 passed, 26 deselected in 11.66s
+ZCKITER w=5 i=7 rc=0 dt=12.0
+.                                                                        [100%]
+1 passed, 26 deselected in 12.21s
+ZCKITER w=5 i=8 rc=0 dt=12.8
+.                                                                        [100%]
+1 passed, 26 deselected in 8.80s
+ZCKITER w=5 i=9 rc=0 dt=9.3
+.                                                                        [100%]
+1 passed, 26 deselected in 9.63s
+ZCKITER w=5 i=10 rc=0 dt=10.0
+.                                                                        [100%]
+1 passed, 26 deselected in 9.14s
