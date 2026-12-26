@@ -1,0 +1,26 @@
+mutant_rc=1
+        home, up, y = hub.home(), hub.above_home(5.0), who("y")
+        with page(hub, who("x")) as x:
+            go(x, home)
+            go(x, up)
+        newest = listed(hub, y)[0]["job"]
+        parts = re.fullmatch(r"(.*)-(\d+)", newest)
+        assert parts, f"a job id is not <boot_id>-<n>: {newest!r}"
+        boot, n = parts.groups()
+        journal = [r for r in hub.journal() if r.get("job")]
+        assert journal, f"no job rows in {hub.state / JOURNAL}"
+        first = min(journal, key=lambda r: r["t"])
+        for missing in (f"{boot}-{int(n) + 1}", "acc-no-such-job-1"):
+            doc = hub.cli("job", missing, who=y)
+            err = doc.get("error") or {}
+            assert doc["ok"] is False and "not_found" in (err.get("code"), err.get("cause")), doc
+            assert "status" not in json.dumps(doc.get("result") or {}), f"a guess was answered for {missing}: {doc}"
+>           assert coverage_said(doc, first), f"`job {missing}` does not say how far back the journal goes ({first}): {doc}"
+E           AssertionError: `job 6b2fe280cd3f89-3` does not say how far back the journal goes ({'boot': '6b2fe280cd3f89', 'by': {'page': 4, 'role': 'agent', 'who': 'acc-x-8f75edcb'}, 'digest': 'df136dc3c0e544af6cb5cb94a9463a32ab39b1512134007d2d9380bb2c9d3bbe', 'event': 'intent', 'git': '5f51dd91d038a7bcbc900839f59c3d1a2ed171b9', 'job': '6b2fe280cd3f89-1', 'kind': 'move', 't': 1798300292.013, 'target': [0.0, 0.0, 32.5, 0.0, 0.0, 0.0]}): {'ok': False, 'verb': 'job', 'error': {'code': 'refused', 'message': "no job '6b2fe280cd3f89-3' in the job journal /tmp/pytest-of-root/pytest-10/test_6_an_unknown_id_is_not_fo0/state/jobs.jsonl, which holds 2 jobs since 2026-12-26T16:51:32Z", 're': 'job', 'cause': 'not_found'}, 'rc': 2}
+E           assert False
+E            +  where False = coverage_said({'ok': False, 'verb': 'job', 'error': {'code': 'refused', 'message': "no job '6b2fe280cd3f89-3' in the job journal /tm..._not_fo0/state/jobs.jsonl, which holds 2 jobs since 2026-12-26T16:51:32Z", 're': 'job', 'cause': 'not_found'}, 'rc': 2}, {'boot': '6b2fe280cd3f89', 'by': {'page': 4, 'role': 'agent', 'who': 'acc-x-8f75edcb'}, 'digest': 'df136dc3c0e544af6cb5cb94a9463a32ab39b1512134007d2d9380bb2c9d3bbe', 'event': 'intent', ...})
+
+tests/test_move_job_emu.py:387: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_move_job_emu.py::test_6_an_unknown_id_is_not_found_with_the_journal_coverage
+1 failed in 19.46s
