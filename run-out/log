@@ -1,0 +1,25 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.10s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/fc1d7d68edf0662c/out/sp2_core-fc1d7d68edf0662c)
+
+running 1 test
+test safety::turnjump::tests::a_turn_off_at_the_first_read_back_after_a_long_gap_is_a_relabel ... FAILED
+
+failures:
+
+---- safety::turnjump::tests::a_turn_off_at_the_first_read_back_after_a_long_gap_is_a_relabel stdout ----
+
+thread 'safety::turnjump::tests::a_turn_off_at_the_first_read_back_after_a_long_gap_is_a_relabel' (6424) panicked at crates/sp2-core/src/safety/turnjump.rs:356:9:
+assertion `left == right` failed
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    safety::turnjump::tests::a_turn_off_at_the_first_read_back_after_a_long_gap_is_a_relabel
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 137 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
