@@ -1,0 +1,160 @@
+9b5b90216edbbd0bdead768f43e8267046d6d2cf
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:11:04.838+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+RXA_MOVE 23 2 0 on {'outcome': 'done', 't': 6.203367, 'job': '6b2f3050e83993-2'} {'stream_expiries': 0, 'losses': 0, 'trips': 0, 'abandons': 0, 'bad': 0, 'missed': 0, 'tube_overflow': 0, 'telem_dropped': 0} {'stream_expiries': 0, 'losses': 0, 'trips': 0, 'abandons': 0, 'bad': 0, 'missed': 0, 'tube_overflow': 0, 'telem_dropped': 0}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-26T03:11:18.293+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+RXA_BEGIN Balance 0.4 9b5b90216edbbd0bdead768f43e8267046d6d2cf {'stream_expiries': 0, 'losses': 0, 'trips': 0, 'abandons': 0, 'bad': 0, 'missed': 0, 'tube_overflow': 0, 'telem_dropped': 0}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F
+=================================== FAILURES ===================================
+_________________________________ test_balance _________________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f6d2ebd9fd0>
+
+    def test_balance(monkeypatch):
+        async def body():
+            async with balancing(60.0) as (live,a,b,mode):
+                s=live.session
+                t0=s.clock.now()
+                await until(lambda: s.host.mode is mode and mode.seen is not None and s.clock.now()>t0+2,70)
+                r=s.runner
+                cl=s.machine.client
+                clock=s.clock
+                print("RXA_BEGIN",type(mode).__name__,clock.k,s.machine.binary.sha,reads(s),flush=True)
+                for name,n,work,gap in [("ordinary",500,0,0),("rxjitter",500,0,0),("pair",400,0.015,0.042),("work46",200,0.046,0)]:
+                    with monkeypatch.context() as mp:
+                        rows=[]
+                        mailed=[]
+                        age=[]
+                        forced=[]
+                        delayed=[]
+                        planned=[0.0]
+                        before=reads(s)
+                        if name=="rxjitter":
+                            delayed=delay_input(s,mp)
+                        pose=mode.pose
+                        step=r.orders.step
+                        send=cl.send_pose_target
+                        def made(t,h):
+                            y=pose(t,h)
+                            if len(rows)<n and work and len(rows)%20==10:
+                                clock.sleep(work)
+                                forced.append((len(rows),clock.now()-t))
+                            return y
+                        def tx(p,t):
+                            send(p,t)
+                            mailed.append((clock.now(),float(t)))
+                        def one():
+                            if len(rows)>=n or s.host.mode is not mode:
+                                return step()
+                            if planned[0]:
+                                clock.sleep(max(0,planned[0]-clock.now()))
+                                planned[0]=0.0
+                            a=len(mailed)
+                            age.append(clock.now()-s.machine.rx)
+                            step()
+                            if gap and len(rows)%20==10 and len(mailed)>a:
+                                planned[0]=mailed[-1][0]+gap
+                            rows.append(len(mailed)-a)
+                        with r.lock:
+                            mp.setattr(mode,"pose",made)
+                            mp.setattr(cl,"send_pose_target",tx)
+                            mp.setattr(r.orders,"step",one)
+                        await until(lambda: len(rows)>=n or s.host.mode is not mode,80)
+                        await until(lambda: clock.now()>mailed[-1][0]+0.085,8)
+                        after=reads(s)
+                        intervals=np.diff([v[0] for v in mailed])*1000
+                        ttls=np.array([v[1] for v in mailed])*1000
+                        print("RXA_BAL",name,json.dumps(dict(turns=len(rows),sent=sum(rows),skips=rows.count(0),delays=len(delayed),work=len(forced),ttl_min_p50=np.percentile(ttls,[0,50]).round(3).tolist(),gap_p95_max=np.percentile(intervals,[95,100]).round(3).tolist(),over_ttl=int(sum(intervals>ttls[:-1])),over50=int(sum(intervals>50)),rx_max=round(max(age)*1000,3),delta={k:after[k]-v for k,v in before.items()},on=s.status().state,same_mode=s.host.mode is mode,failed=r.failed)),flush=True)
+                        assert s.host.mode is mode and s.status().state=="on"
+                import threading
+                first=threading.Event()
+                done=threading.Event()
+                post=threading.Event()
+                result={}
+                normal=cl.send_pose_target
+                def queued(p,ttl):
+                    if first.is_set():
+                        return normal(p,ttl)
+                    result.update(made=clock.now(),ttl=ttl,original_expiries=reads(s)["stream_expiries"])
+                    first.set()
+                    normal(p,ttl)
+                    result.update(delivered=clock.now(),fresh_after=getattr(r,"fresh",lambda _:None)(clock.now()))
+                    done.set()
+                    post.wait(1.0)
+                with monkeypatch.context() as mp:
+                    with r.lock:
+                        cl._tx_lock.acquire()
+                        mp.setattr(cl,"send_pose_target",queued)
+                    try:
+                        await until(first.is_set,3)
+                        await until(lambda: clock.now()-result["made"]>=0.36,6)
+                        z=cl.latest_telemetry()
+                        result.update(before=(z.mode_kind,z.stream_expired,z.engine["stream_expiries"],z.board_state))
+                    finally:
+                        cl._tx_lock.release()
+                    try:
+                        await until(done.is_set,3)
+                        await until(lambda:clock.now()-result["delivered"]>0.12,3)
+                        z=cl.latest_telemetry()
+                        result.update(after=(z.mode_kind,z.stream_expired,z.engine["stream_expiries"],z.board_state),losses=s.machine.stats["losses"],trips=r.trips)
+                        print("RXA_TX_LOCK",result,flush=True)
+                    finally:
+                        post.set()
+>       run(body(),180)
+
+tests/test_rxa74.py:155: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_rxa74.py:115: in body
+    await until(lambda: clock.now()>mailed[-1][0]+0.085,8)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_balance.<locals>.body.<locals>.<lambda> at 0x7f6d2e82aa20>
+timeout = 8, say = None
+
+    async def until(pred, timeout=10.0, say: Callable[[], object] | None = None):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it), with what `say`
+        answers then: how things stand instead."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out" if say is None else f"timed out after {timeout:g} s: {say()}"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:163: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_rxa74.py::test_balance - AssertionError: timed out
+1 failed, 1 passed in 44.49s
