@@ -1,0 +1,25 @@
+34c7f7722e6e67f56118a57f73c63c8747308553
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rtcore/crates/sp2-daemon/src/ipc.rs Some(link.tick_s() + 5.0) -> Some(link.tick_s() + 0.5)
+rtcore/crates/sp2-daemon/src/ipc/flush.rs (8, 0.02), (9, 0.025) -> (8, 4.90), (9, 4.99)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.75s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 1 test
+
+thread 'ipc::flush::tests::an_imu_query_and_the_stream_have_indistinguishable_answers' (17538) panicked at crates/sp2-daemon/src/ipc/flush.rs:449:9:
+assertion `left == right` failed
+  left: [7, 11]
+ right: [7, 8, 9, 11]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ipc::flush::tests::an_imu_query_and_the_stream_have_indistinguishable_answers ... FAILED
+
+failures:
+
+failures:
+    ipc::flush::tests::an_imu_query_and_the_stream_have_indistinguishable_answers
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`
