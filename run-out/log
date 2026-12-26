@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected 06 self.tape_dropped = dropped -> self.tape_dropped += dropped
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...F                                                                     [100%]
+=================================== FAILURES ===================================
+_ test_a_tick_the_daemon_dropped_from_the_tape_is_one_the_recording_lacks[5-18] _
+
+drop = 5, ticks = 18
+
+    @pytest.mark.parametrize(("drop", "ticks"), [(2, 15), (5, 18)])
+    def test_a_tick_the_daemon_dropped_from_the_tape_is_one_the_recording_lacks(drop: int, ticks: int) -> None:
+        tape, loop = _recorded(_Machine(), drop=drop)
+>       assert len(tape.rows) == 13 and loop["ticks"] == ticks, (len(tape.rows), loop)
+E       AssertionError: (13, {'ticks': 20, 'overruns': 0, 'mean_ms': 0.0, 'max_ms': 0.0})
+E       assert (13 == 13 and 20 == 18)
+E        +  where 13 = len([0.005, 0.00625, 0.0075, 0.00875, 0.01, 0.01125, ...])
+E        +    where [0.005, 0.00625, 0.0075, 0.00875, 0.01, 0.01125, ...] = <test_rtrun_tape_ticks._Tape object at 0x7f4d46495e00>.rows
+
+tests/test_rtrun_tape_ticks.py:115: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rtrun_tape_ticks.py::test_a_tick_the_daemon_dropped_from_the_tape_is_one_the_recording_lacks[5-18]
+1 failed, 3 passed in 0.55s
