@@ -5,7 +5,7 @@ model is one more branch here and one entry in host/contract/modereg.py MODES.""
 from __future__ import annotations
 
 from control.balancer import Balancer
-from control.loopmargin import loop_margin
+from control.loopmargin import balance_margin
 
 from host.safety.accel import A_PLAN
 from host.session.modectx import ModeContext
@@ -44,7 +44,7 @@ def limits(mode) -> dict:
     law = mode.policy if isinstance(mode, Balance) else None
     if not isinstance(law, Balancer) or law.limits is None or law.K is None:
         return {}
-    lim, margin = law.limits, loop_margin(law.K, law.omega, law.calm, law.lag)
+    lim, margin = law.limits, balance_margin(law.K, law.omega, law.calm)
     return {
         "cone_deg": round(law.cone, 3),
         "omega": round(law.omega, 3),

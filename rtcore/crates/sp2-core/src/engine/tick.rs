@@ -225,7 +225,11 @@ impl ControlEngine {
                 };
                 true
             }
-            EngineCmd::SetPoseTarget { pose, expires_at } => {
+            EngineCmd::SetPoseTarget {
+                pose,
+                expires_at,
+                exposure_s,
+            } => {
                 // The filter and tube seed from `setpoint`, which is stale while the held
                 // cranks have no pose: the first command would step by the difference. A
                 // takeover mid-trajectory reseeds the filter at rest below, discarding the
@@ -234,6 +238,7 @@ impl ControlEngine {
                 if !self.state.allows_motion_command()
                     || self.lost_pose
                     || !expires_at.is_finite()
+                    || exposure_s.is_some_and(|s| !s.is_finite())
                     || !pose.iter().all(|v| v.is_finite())
                     || matches!(self.mode, ControlMode::CrankBrake { .. })
                     || matches!(self.mode, ControlMode::Trajectory { .. })
@@ -242,7 +247,7 @@ impl ControlEngine {
                     return false;
                 }
                 self.trim.frozen = false;
-                self.take_stream();
+                self.take_stream(exposure_s);
                 self.mode = ControlMode::PoseStream {
                     target: pose,
                     expires_at,

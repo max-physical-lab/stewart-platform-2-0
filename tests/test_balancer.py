@@ -93,6 +93,20 @@ def test_whatever_the_estimate_does_the_command_stays_within_its_bounds(cone: fl
         assert acc.max() > law.omega * law.w_cap  # the walk gets near the bound: a test that can fail
 
 
+def test_a_long_tick_steps_the_shaper_by_the_exact_held_input_step() -> None:
+    """From rest on a held estimate, one long tick moves the plate by the exact steps of the stages (x0, then the shaper's two), not by the explicit
+    factors: at 40 ms the explicit step reaches about 0.39 of the wanted tilt, the exact one about 0.18 (#2020)."""
+    law = law_at()
+    law.shape(18.5, 1e9)  # (no rate clip: the step factors alone are read)
+    est = ball_at((-60.0, 0.0))  # at rest, pulled by nothing: the wanted tilt is -K0*e along x, the stages at rest
+    assert law.K is not None
+    want = -float(law.K[0]) * -60.0
+    assert want > 0
+    for t in (0.0, 0.04, 0.08):
+        law(t, est)
+    assert 0 < law.a[0] < 0.25 * want, (law.a, want)
+
+
 def law_at(target: ArrayLike = (0.0, 0.0), tilt: ArrayLike = (0.0, 0.0)) -> Balancer:
     """The bench's law, its plate at rest under the `tilt` (mm/s²), told `target`; no way is planned to it."""
     law = Balancer(0.55, PIVOT, 19.5, ControlSpec(plan=0.0))
