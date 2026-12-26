@@ -1,9 +1,10 @@
 """The steps of the ball's filter, compiled; the model they stand for is control/estimator.py's. No call here is answered by the platform's math
 library (`math.sqrt` is IEEE's), so their results are the same bits on every platform (tests/test_kfkernel.py).
 
-    x (13,)          the ball: place 0:2, speed 2:4, pull 4:6, level 6:8, drag 8, gain 9, slope of the pull 10:13 (xx, xy, yy)
-    P (13, 13)       its covariance
-    m (14,)          what else is known of it: LIES, AT (2), NOISE, COUNT, SINCE, MISS, ODD, ODDS (2 × 3)
+    x (15,)          the ball: place 0:2, speed 2:4, pull 4:6, level 6:8, drag 8, gain 9, slope of the pull 10:13 (xx, xy, yy), sighting error 13:15
+    P (15, 15)       its covariance
+    m (18,)          what else is known of it: LIES, AT (2), NOISE, COUNT, SINCE, MISS, ODD, ODDS (2 × 3), SIGHT (the sighting error's
+                     variance, learnt), COV and PV (2): the last frame's innovation and its lag-1 covariance, by which SIGHT is learnt
     Z (FRAMES, 7)    its last frames, a ring: (t, x, y); the odd ones are not among them; and level, drag and gain as they were told before each
     s                KFSpec's numbers by name
 """
@@ -19,10 +20,11 @@ from source.jitcache import fresh
 
 fresh(__file__)
 
-N = 13
+N = 15
 # m: 1 while it lies; where it does, or did last (mm); the frames' noise (mm²); how many; since when it lies; what the frames miss its forecast by, as a
-# share of the variance that is expected of it; how many odd ones came in a row (2 at most), and the last two of them: (t, x, y) each, the older first
-LIES, AT, NOISE, COUNT, SINCE, MISS, ODD, ODDS, M = 0, 1, 3, 4, 5, 6, 7, 8, 14
+# share of the variance that is expected of it; how many odd ones came in a row (2 at most), and the last two of them: (t, x, y) each, the older first;
+# the sighting error's variance (mm², learnt); the lag-1 covariance of the innovations and the last innovation (2)
+LIES, AT, NOISE, COUNT, SINCE, MISS, ODD, ODDS, SIGHT, COV, PV, M = 0, 1, 3, 4, 5, 6, 7, 8, 14, 15, 16, 18
 NOWHERE = 1e6  # mm, for a ball that did not lie yet
 FRAMES = 64  # kept: CREEP_S of them at 200 a second
 
@@ -71,6 +73,9 @@ def ahead(x, a0, a1, dt, s):
     x[12] = keep * (x[12] - back * ey * vy)
     x[4] += (x[10] * vx + x[11] * vy) * dt
     x[5] += (x[11] * vx + x[12] * vy) * dt
+    keepb = 1 / (1 + math.sqrt(speed2) * dt / s.sight_len_mm)
+    x[13] *= keepb
+    x[14] *= keepb
 
 
 @numba.njit(cache=True)
@@ -115,6 +120,8 @@ def slopes(x, a0, a1, dt, s):
     F[4, 3] += jxy * dt
     F[5, 2] += jxy * dt
     F[5, 3] += jyy * dt
+    keepb = 1 / (1 + math.sqrt(speed2) * dt / s.sight_len_mm)
+    F[13, 13] = F[14, 14] = keepb
     return F
 
 
@@ -136,14 +143,16 @@ def through(F, P):
 
 
 @numba.njit(cache=True)
-def step(x, P, a0, a1, dt, s):
+def step(x, P, a0, a1, dt, s, sight2):
     """x and P of a ball that rolls, dt s on. What each step forgets of the pull and of its slope is made up for, so that over a long way they are known as
-    those of any place are: `uneven`² and what that is to a slope."""
+    those of any place are: `uneven`² and what that is to a slope. Of the sighting error (variance `sight2`, learnt) likewise: what the way rolled
+    forgets of it is made up, so far rolled it is known as those of any side are."""
     F = slopes(x, a0, a1, dt, s)
     through(F, P)
     for i in range(2):
         P[2 + i, 2 + i] += s.accel * s.accel * dt
         P[6 + i, 6 + i] += LEVEL_WALK * LEVEL_WALK * dt
+        P[13 + i, 13 + i] += sight2 * (1 - F[13 + i, 13 + i] * F[13 + i, 13 + i])
     P[8, 8] += DRAG_WALK * DRAG_WALK * dt
     pull2 = s.uneven * s.uneven
     slope2 = pull2 / (s.uneven_mm * s.uneven_mm)
@@ -162,6 +171,20 @@ def told(x, P, i, z, R):
     K = P[:, i] / (P[i, i] + R)
     x += K * (z - x[i])
     P -= np.outer(K, P[i].copy())
+
+
+@numba.njit(cache=True)
+def _sighting_var(P, i):
+    """The variance of what a frame sees along axis i: the place and the sighting error together."""
+    return P[i, i] + P[13 + i, 13 + i] + 2 * P[i, 13 + i]
+
+
+@numba.njit(cache=True)
+def told_both(x, P, i, z, R):
+    """Every number of x learns from a reading z of the place and its sighting error along axis i together, with the variance R beyond them."""
+    K = (P[:, i] + P[:, 13 + i]) / (_sighting_var(P, i) + R)
+    x += K * (z - x[i] - x[13 + i])
+    P -= np.outer(K, (P[i] + P[13 + i]).copy())
 
 
 @numba.njit(cache=True)
@@ -196,8 +219,9 @@ def line(Z, n, t0, t1):
 
 
 @numba.njit(cache=True)
-def _unsure(x, P, level2, s):
-    """What x has of the level (with the variance level2), the drag and the gain may be wrong by as much as any ball's, and nothing is known of its place."""
+def _unsure(x, P, level2, s, sight2):
+    """What x has of the level (with the variance level2), the drag and the gain may be wrong by as much as any ball's, and nothing is known of its place.
+    Of the sighting error nothing is known either, beyond the variance `sight2` learnt of this ball."""
     P[4:] = 0.0
     P[:, 4:] = 0.0
     uneven2 = s.uneven * s.uneven
@@ -206,6 +230,7 @@ def _unsure(x, P, level2, s):
         P[4 + i, 4 + i], P[6 + i, 6 + i] = level2 + uneven2, level2
         P[4 + i, 6 + i] = P[6 + i, 4 + i] = level2
         P[10 + 2 * i, 10 + 2 * i] = uneven2 / (s.uneven_mm * s.uneven_mm)
+        P[13 + i, 13 + i] = sight2
     P[8, 8], P[9, 9], P[11, 11] = s.drag_sd * s.drag_sd, s.gain_sd * s.gain_sd, P[10, 10] / 2
     x[10:] = 0.0
 
@@ -219,8 +244,9 @@ def begin(x, P, m, Z, t, z0, z1, blur, level, s):
     P[:, :4] = 0.0
     for i in range(2):
         P[i, i], P[2 + i, 2 + i] = s.meas_mm * s.meas_mm + blur, s.v0 * s.v0
-    _unsure(x, P, level[2], s)
+    _unsure(x, P, level[2], s, 0.0)
     m[LIES], m[AT], m[COUNT], m[MISS], m[ODD] = 0.0, NOWHERE, 0.0, 1.0, 0.0
+    m[SIGHT], m[COV], m[PV], m[PV + 1] = 0.0, 0.0, 0.0, 0.0
     _keep(x, m, Z, t, z0, z1)
 
 
@@ -256,9 +282,9 @@ def _noise(m, Z, t, z0, z1, s):
 
 @numba.njit(cache=True)
 def _rolls(x, P, m, on, R, sv):
-    """The ball that lay rolls: where the line `on` says and as fast, to within sv mm/s."""
+    """The ball that lay rolls: where the line `on` (of sightings) says and as fast, to within sv mm/s."""
     m[LIES] = 0.0
-    x[0], x[1], x[2], x[3] = on[0], on[1], on[2], on[3]
+    x[0], x[1], x[2], x[3] = on[0] - x[13], on[1] - x[14], on[2], on[3]
     P[:4] = 0.0
     P[:, :4] = 0.0
     for i in range(2):
@@ -289,7 +315,7 @@ def _lay(x, P, m, Z, t, z0, z1, blur, a0, a1, R, s):
             return
     m[AT] += 0.05 * (z0 - m[AT])
     m[AT + 1] += 0.05 * (z1 - m[AT + 1])
-    x[0], x[1] = m[AT], m[AT + 1]
+    x[0], x[1] = m[AT] - x[13], m[AT + 1] - x[14]
 
 
 @numba.njit(cache=True)
@@ -299,9 +325,9 @@ def _odd(x, P, m, Z, t, z0, z1, R, s):
     the ball can have brought it there (`far`; for a ball that lay the one way to be odd) that one is not believed either, but where the three lie on one line,
     as two always do: then the ball was hit. It is where they say, and as fast as the time they span can tell, against `v0`. Three that agree with nothing, not
     with each other either, and the last of them within BESIDE, are a camera that has got worse: the noise is taken for twice as much, until they agree again."""
-    dx, dy, n = z0 - x[0], z1 - x[1], m[ODD]
+    dx, dy, n = z0 - x[0] - x[13], z1 - x[1] - x[14], m[ODD]
     off = dx * dx + dy * dy
-    miss = off / ((P[0, 0] + P[1, 1]) / 2 + R)
+    miss = off / ((_sighting_var(P, 0) + _sighting_var(P, 1)) / 2 + R)
     far = miss > ODD_SD * ODD_SD
     if not far:
         m[MISS] = max(m[MISS] * (1 - s.adapt if miss < 2 * HALF * m[MISS] else 1 + s.adapt), MISS_MIN)
@@ -336,13 +362,13 @@ def _hit(x, P, m, Z, said, z0, z1, R, now, s):
     (BESIDE). `now` is then the ball there, as fast as it must have gone since the last frame that was kept (as far as they can tell, against `v0`; the frame
     is no younger than it is `said` to be), until the next frame. The third one decides what is remembered; a plate that waits for it lets the ball go on for
     as long. A frame that is taken for a hit by mistake turns the plate for one frame's time, at no more than its rate bound."""
-    dx, dy = z0 - x[0], z1 - x[1]
+    dx, dy = z0 - x[0] - x[13], z1 - x[1] - x[14]
     off = dx * dx + dy * dy
-    if not ODD_SD * ODD_SD * ((P[0, 0] + P[1, 1]) / 2 + R) < off < BESIDE * BESIDE:
+    if not ODD_SD * ODD_SD * ((_sighting_var(P, 0) + _sighting_var(P, 1)) / 2 + R) < off < BESIDE * BESIDE:
         return False
     gap = said - Z[(int(m[COUNT]) - 1) % FRAMES, 0]
     w = s.v0 * s.v0 / (s.v0 * s.v0 + 2 * R / (gap * gap))
-    now[0], now[1], now[2], now[3] = z0, z1, x[2] + w * dx / gap, x[3] + w * dy / gap
+    now[0], now[1], now[2], now[3] = z0 - x[13], z1 - x[14], x[2] + w * dx / gap, x[3] + w * dy / gap
     return True
 
 
@@ -389,23 +415,44 @@ def _not_its_own(x, a0, a1, was, s):
 
 
 @numba.njit(cache=True)
+def _learn_sight(x, P, m, Z, t, z0, z1, s):
+    """The sighting error's variance learnt from the innovations: a filter that has it right has white ones, so what is too small in it leaves the
+    innovations correlated from one frame to the next by the share of it that survives a frame (`keepb`), and what is too large anticorrelated. Only
+    while the speed is known closer than STOPS_V: before that the innovations are the speed's own error, not the sighting's. Capped at meas_mm², the
+    least a frame is taken to miss by."""
+    n = int(m[COUNT])
+    if n < 2:
+        return
+    dt = t - Z[(n - 2) % FRAMES, 0]
+    vx, vy = z0 - x[0] - x[13], z1 - x[1] - x[14]
+    if 0 < dt <= NOISE_GAP and P[2, 2] + P[3, 3] < 2 * STOPS_V * STOPS_V:
+        m[COV] += s.adapt * ((vx * m[PV] + vy * m[PV + 1]) / 2 - m[COV])
+        keepb = 1 / (1 + math.sqrt(x[2] * x[2] + x[3] * x[3]) * dt / s.sight_len_mm)
+        m[SIGHT] = min(max(m[SIGHT] + s.adapt * m[COV] / max(keepb, 0.25), 0.0), s.meas_mm * s.meas_mm)
+    m[PV], m[PV + 1] = vx, vy
+
+
+@numba.njit(cache=True)
 def frame(x, P, m, Z, t, z0, z1, R, blur, a0, a1, s):
     """A frame exposed at t, the instant x is at, saw the ball at z, with the variance R, of which `blur` (mm²) is beyond every frame's; a: the tilt's pull then."""
     _noise(m, Z, t, z0, z1, s)  # (of an odd one too: where most are odd, the camera has got worse)
     if _odd(x, P, m, Z, t, z0, z1, R, s):
+        m[PV], m[PV + 1] = 0.0, 0.0
         return
     _keep(x, m, Z, t, z0, z1)
     if m[LIES] > 0:
+        m[PV], m[PV + 1] = 0.0, 0.0
         _lay(x, P, m, Z, t, z0, z1, blur, a0, a1, R, s)
         return
-    told(x, P, 0, z0, R)
-    told(x, P, 1, z1, R)
+    _learn_sight(x, P, m, Z, t, z0, z1, s)
+    told_both(x, P, 0, z0, R)
+    told_both(x, P, 1, z1, R)
     x[8] = min(max(x[8], 0.0), DRAG_MAX)
     x[9] = min(max(x[9], -GAIN_MAX), GAIN_MAX)
     was = Z[max(0, int(m[COUNT]) - FRAMES) % FRAMES]
     if _not_its_own(x, a0, a1, was, s):
         _unlearns(x, m, Z, was[0])
-        _unsure(x, P, s.level0 * s.level0, s)
+        _unsure(x, P, s.level0 * s.level0, s, m[SIGHT])
     lean = math.sqrt(x[6] * x[6] + x[7] * x[7])
     if lean > s.level0:  # (more than any base leans)
         x[6], x[7] = x[6] * s.level0 / lean, x[7] * s.level0 / lean
@@ -415,7 +462,7 @@ def frame(x, P, m, Z, t, z0, z1, R, blur, a0, a1, s):
     if yes:
         elsewhere = math.hypot(px - m[AT], py - m[AT + 1]) > 2 * s.uneven_mm
         m[LIES], m[AT], m[AT + 1], m[SINCE] = 1.0, px, py, t
-        x[0], x[1], x[2], x[3] = px, py, 0.0, 0.0
+        x[0], x[1], x[2], x[3] = px - x[13], py - x[14], 0.0, 0.0
         _unlearns(x, m, Z, t - STILL_S)  # (it stood all that time)
         zx, zy, most = -(1 + x[9]) * a0, -(1 + x[9]) * a1, PULL_SD * s.uneven
         if (zx - x[6]) ** 2 + (zy - x[7]) ** 2 > most * most:  # (held by something else, it says nothing)
@@ -449,7 +496,7 @@ def seen(x, P, m, Z, A, at, t, said, z0, z1, blur, now, s):
         a0, a1 = A[i, 2], A[i, 3]
         dt = min(A[i, 1], t) - max(A[i, 0], at)
         if dt > 0 and m[LIES] == 0:
-            step(x, P, a0, a1, dt, s)
+            step(x, P, a0, a1, dt, s, m[SIGHT])
     R, kept = max(s.meas_mm * s.meas_mm, s.adapt_scale * s.adapt_scale * m[NOISE]) + blur, m[COUNT]
     frame(x, P, m, Z, t, z0, z1, R, blur, a0, a1, s)
     now[:] = x

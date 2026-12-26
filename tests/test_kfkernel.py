@@ -25,7 +25,7 @@ def test_the_golden_inputs_are_the_filters_defaults():
 @pytest.mark.parametrize("dt", [1 / 800, 0.03])
 def test_the_slopes_are_those_of_the_step(dt):
     """By central differences. Two of them leave out what the memory of the pull's slope owes to the speed (_keeps): those are looked at at rest."""
-    m, speed_moves_the_slope = Mix(3), np.s_[[4, 5, 10, 11, 12], 2:4]
+    m, speed_moves_the_slope = Mix(3), np.s_[[4, 5, 10, 11, 12, 13, 14], 2:4]
     for n in range(200):
         x, _ = kf_state(m)
         if n % 4 == 0:
@@ -52,7 +52,7 @@ def test_a_step_carries_the_covariance_and_only_ever_adds_to_it():
         a, dt = (m.span(-1500, 1500), m.span(-1500, 1500)), m.span(1e-4, LONG)
         F = kfkernel.slopes(x, *a, dt, S)
         got = P.copy()
-        kfkernel.step(x, got, *a, dt, S)
+        kfkernel.step(x, got, *a, dt, S, 0.02)
         size = np.sqrt(np.diag(got))
         Q = (got - F @ P @ F.T) / np.outer(size, size)
         assert np.allclose(Q, Q.T, atol=1e-10) and np.linalg.eigvalsh(Q)[0] > -1e-9
@@ -68,7 +68,7 @@ def test_what_is_not_known_of_the_pull_stays_what_an_uneven_ball_can_have(speed,
     for _ in range(round(max(100.0 / (speed * dt), 20))):
         x[2], x[3], x[8] = speed, 0.0, 0.0
         P[:4], P[:, :4] = 0.0, 0.0
-        kfkernel.step(x, P, 0.0, 0.0, dt, S)
+        kfkernel.step(x, P, 0.0, 0.0, dt, S, 0.0)
     assert np.abs(x[4:6]).max() < 1.0
     off_level = P[[4, 5], [4, 5]] + P[[6, 7], [6, 7]] - 2 * P[[4, 5], [6, 7]]
     assert np.sqrt(off_level) == pytest.approx([S.uneven, S.uneven], rel=0.05)
