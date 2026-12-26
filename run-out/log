@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.06s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 2 tests
+test ipc::flush::tests::rvb72_held ... ORDER {"event":"link_state","up":false,"reason":"read failed","lost":true}
+ORDER telemetry flags=1
+refused/coalesced=0
+ok
+test ipc::flush::tests::rvb72_sustained ... SUSTAIN B/s=16000 received=160000 telemetry=0/500 last_s=0 tape=748 last_tape_start_s=0.93125 imu_seq=323 omitted_events=0 stop=0 reply=0 cut_i=0 end=None
+SUSTAIN B/s=25000 received=250000 telemetry=0/500 last_s=0 tape=900 last_tape_start_s=1.08625 imu_seq=944 omitted_events=0 stop=0 reply=9.405 cut_i=0 end=None
+SUSTAIN B/s=50000 received=500000 telemetry=0/500 last_s=0 tape=2048 last_tape_start_s=2.52125 imu_seq=1472 omitted_events=0 stop=0 reply=6.63 cut_i=0 end=None
+SUSTAIN B/s=100000 received=1000000 telemetry=1/500 last_s=0.02 tape=4844 last_tape_start_s=6.01625 imu_seq=1735 omitted_events=0 stop=0 reply=5.34 cut_i=0 end=None
+SUSTAIN B/s=170000 received=1699780 telemetry=293/500 last_s=9.96 tape=7984 last_tape_start_s=9.97625 imu_seq=1997 omitted_events=0 stop=0 reply=4.02 cut_i=0 end=None
+SUSTAIN B/s=240000 received=1802244 telemetry=500/500 last_s=10 tape=7996 last_tape_start_s=9.99125 imu_seq=2000 omitted_events=0 stop=0 reply=4 cut_i=0 end=None
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 209 filtered out; finished in 0.24s
+
