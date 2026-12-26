@@ -1,0 +1,525 @@
+{
+ "base": "0bb98473c1160d512878c1944b2ae275e930f19c",
+ "by": "vm-91c257",
+ "commit": "bc3df12e50ffe5b9d96d47f9f86e92f33b70b44e",
+ "ended": 1798306299,
+ "parts": [
+  {
+   "all": "d6f0d147ba8ace4f",
+   "file": "tests/test_trip_doubt_daemon_emu.py",
+   "peak": 623,
+   "rc": 0,
+   "red": [],
+   "s": 22.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_trip_doubt_daemon_emu.py::test_a_daemon_guard_trip_calls_the_doubt_seam_once": [
+     10.65
+    ],
+    "tests/test_trip_doubt_daemon_emu.py::test_a_daemon_guard_trip_is_a_fault_the_drives_stay_on_and_the_next_enable_clears_it": [
+     10.01
+    ]
+   }
+  },
+  {
+   "all": "8b5d4a3471b4d7d6",
+   "file": "tests/test_continuity_emu.py",
+   "peak": 544,
+   "rc": 0,
+   "red": [],
+   "s": 25.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_continuity_emu.py::test_a_rezero_transaction_seeds_the_reference_and_enable_runs": [
+     4.17
+    ],
+    "tests/test_continuity_emu.py::test_ambiguous_reference_holds_without_a_suggestion": [
+     3.47
+    ],
+    "tests/test_continuity_emu.py::test_mcu_reset_off_landing_flips_and_zero_apply_fixes": [
+     5.82
+    ],
+    "tests/test_continuity_emu.py::test_no_last_q_fails_closed_then_seeds": [
+     4.88
+    ],
+    "tests/test_continuity_emu.py::test_silence_restart_forgets_qok_and_reboot_recovers": [
+     5.34
+    ]
+   }
+  },
+  {
+   "all": "4cc10a82fb7a2871",
+   "file": "tests/test_sim_restart_enable_emu.py",
+   "part": true,
+   "peak": 835,
+   "rc": 0,
+   "red": [],
+   "s": 27.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_restart_enable_emu.py::test_sim_restart_with_a_stale_whole_turn_reference_allows_the_first_enable": [
+     25.33
+    ]
+   }
+  },
+  {
+   "all": "0ed2ab79c3f4a1b7",
+   "file": "tests/test_server_check.py",
+   "peak": 311,
+   "rc": 0,
+   "red": [],
+   "s": 5.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_server_check.py::test_check_emu_ok_without_serial": [
+     0.69
+    ],
+    "tests/test_server_check.py::test_check_real_gates_the_geometry_stamp_against_the_rig": [
+     0.21
+    ],
+    "tests/test_server_check.py::test_check_real_refuses_missing_calibration": [
+     0.13
+    ],
+    "tests/test_server_check.py::test_check_refuses_a_camera_the_machine_cannot_have": [
+     0.26
+    ],
+    "tests/test_server_check.py::test_check_refuses_a_state_folder_of_a_newer_format": [
+     0.33
+    ],
+    "tests/test_server_check.py::test_check_refuses_an_unknown_rig": [
+     0.12
+    ],
+    "tests/test_server_check.py::test_check_reports_an_unwritable_state_dir": [
+     0.13
+    ],
+    "tests/test_server_check.py::test_check_reports_stale_assets": [
+     0.12
+    ],
+    "tests/test_server_check.py::test_cli_exit_status": [
+     1.5
+    ]
+   }
+  },
+  {
+   "all": "7773944208ecd917",
+   "file": "tests/test_modectx.py",
+   "peak": 89,
+   "rc": 0,
+   "red": [],
+   "s": 3.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_modectx.py::test_a_balance_keeps_its_filters_settings_and_the_level_after_the_ball_was_lost": [
+     0.03
+    ],
+    "tests/test_modectx.py::test_a_cone_is_about_a_level_home": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_a_frame_ahead_of_the_filter_takes_it_on_by_the_setpoint_of_the_frames_time": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_a_frame_ahead_of_the_filter_takes_the_level_off_its_input_too": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_a_level_balance_is_posed_as_before": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_a_levelled_balance_stays_in_the_certified_cone": [
+     0.36
+    ],
+    "tests/test_modectx.py::test_balance_takes_the_level_off_the_filters_input": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_from_real_reads_the_session_and_scales_the_certified_cap": [
+     0.41
+    ],
+    "tests/test_modectx.py::test_hello_s_level_is_read_again_only_when_the_calibration_file_changes_and_never_fails_the_hello": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_level_pose_is_the_stored_base_level_while_fresh_and_base_adds_it": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_the_balance_is_built_on_the_certified_cone": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint[on its way to base]": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint[plate with no lag]": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_tilt_cap_is_the_certified_cone_alone_and_swallows_runtimeerror_with_reason": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "e21134d98607250e",
+   "file": "tests/test_watch_session_swap.py",
+   "peak": 310,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_watch_session_swap.py::test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why": [
+     0.0
+    ],
+    "tests/test_watch_session_swap.py::test_no_full_collection_starts_while_the_session_is_powered_and_a_lost_device_gives_the_collector_back": [
+     0.0
+    ],
+    "tests/test_watch_session_swap.py::test_the_watchdog_holds_a_finished_move_on_the_session_swapped_in_after_it_started": [
+     0.1
+    ]
+   }
+  },
+  {
+   "all": "4ad7d3baecf153ab",
+   "file": "tests/test_rtclient_enable_owed.py",
+   "peak": 337,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtclient_enable_owed.py::test_clearing_adoptable_after_open_reaches_the_daemon_and_the_board_is_configured_back": [
+     0.15
+    ],
+    "tests/test_rtclient_enable_owed.py::test_clearing_adoptable_while_the_link_is_down_is_taken_by_the_daemon": [
+     0.46
+    ],
+    "tests/test_rtclient_enable_owed.py::test_enable_is_refused_while_the_board_holds_an_unadopted_origin_and_allowed_once_adopted": [
+     0.35
+    ],
+    "tests/test_rtclient_enable_owed.py::test_the_daemon_refuses_a_direct_enable_while_the_board_holds_a_config_it_does_not_expect": [
+     0.15
+    ]
+   }
+  },
+  {
+   "all": "c7b3754cfbe7d750",
+   "file": "tests/test_plate_pose_history.py",
+   "peak": 245,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_plate_pose_history.py::test_a_frame_is_read_against_the_setpoint_of_its_own_time": [
+     0.02
+    ],
+    "tests/test_plate_pose_history.py::test_a_stop_brakes_at_the_speed_of_the_last_two_ticks_whichever_stream_brought_them": [
+     0.0
+    ],
+    "tests/test_plate_pose_history.py::test_a_stop_of_a_move_that_speeds_up_brakes_from_the_speed_it_had_last": [
+     0.0
+    ],
+    "tests/test_plate_pose_history.py::test_a_stop_with_one_tick_known_holds_the_setpoint": [
+     0.0
+    ],
+    "tests/test_plate_pose_history.py::test_a_tape_from_before_the_link_time_was_lost_is_not_read_as_now": [
+     0.01
+    ],
+    "tests/test_plate_pose_history.py::test_a_tape_that_comes_late_goes_to_the_place_of_its_time[64]": [
+     0.02
+    ],
+    "tests/test_plate_pose_history.py::test_a_tape_that_comes_late_goes_to_the_place_of_its_time[8]": [
+     0.02
+    ],
+    "tests/test_plate_pose_history.py::test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from[held]": [
+     0.0
+    ],
+    "tests/test_plate_pose_history.py::test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from[untimed]": [
+     0.0
+    ],
+    "tests/test_plate_pose_history.py::test_after_the_runner_was_held_up_the_history_is_the_last_of_what_it_missed": [
+     0.01
+    ],
+    "tests/test_plate_pose_history.py::test_once_the_link_time_is_back_the_tape_is_heard_again_and_nothing_from_before_it_was_lost": [
+     0.0
+    ],
+    "tests/test_plate_pose_history.py::test_the_ticks_change_hands_under_the_locks_and_the_link_never_waits_for_the_runners_loop": [
+     0.41
+    ],
+    "tests/test_plate_pose_history.py::test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not": [
+     0.0
+    ],
+    "tests/test_plate_pose_history.py::test_what_was_asked_changes_hands_under_the_lock_too": [
+     0.23
+    ],
+    "tests/test_plate_pose_history.py::test_with_no_tick_the_pose_is_not_known": [
+     0.0
+    ],
+    "tests/test_plate_pose_history.py::test_with_no_word_of_the_ticks_the_pose_goes_as_what_was_asked_and_its_age_is_said_until_they_come_back": [
+     0.01
+    ],
+    "tests/test_plate_pose_history.py::test_with_the_tape_stalled_the_pose_is_on_the_way_between_two_telemetry_ticks": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "8b94437137472ba6",
+   "file": "tests/disturb_gesture_scenarios.test.mjs",
+   "peak": 99,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture_scenarios.test.mjs::1 30 scripted presses send and show what the golden records": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "574eb09b5a8587ee",
+   "file": "tests/control_recovery.test.mjs",
+   "peak": 102,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_recovery.test.mjs::1 an unverified zero says the leg it lost in the alarm line and marks that leg cell lost": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::10 a press the machine never answers says so on the window (Enable, past the ask wait)": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::11 the keyboard stays on the calibration: the button it pressed gives its focus to the one that takes its place": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::12 with the line down the window says it once: the word is offline, no reason line repeats it, and the buttons still say why": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::13 Calibrate is not offered where no camera sees the machine (a simulated one): the host says null": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::2 a lost position is no alarm while the motor supply is off: motors with no power give no angles": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::3 Calibrate is one press and sends calrun recalibrate; while it runs Stop takes its place and sends calrun job.stop": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::4 the running calibration says its step in words: Taking photo, Going home, Finishing": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::5 a failed run says its plain words and its button says Try again; a stopped run shows no failure; a finished run says Calibrated": [
+     0.01
+    ],
+    "tests/control_recovery.test.mjs::6 no text of the host reaches the window: a refused command and a failed run show the page's words, the host's reason stays out": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::7 a leg folded past its toggle, and a tilt the camera disputes, are alarms that Calibrate answers": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::8 the window is pinned: it holds the page's one E-stop and hears every refusal no window owns": [
+     0
+    ],
+    "tests/control_recovery.test.mjs::9 why Enable waits is on the window, not only in its title; a reason another line gives already is not said twice": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "4bd9d44d183aa41f",
+   "file": "tests/test_realsession_safety.py",
+   "peak": 174,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realsession_safety.py::test_a_leg_reaches_the_machine": [
+     0.0
+    ],
+    "tests/test_realsession_safety.py::test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing[None-sent3]": [
+     0.03
+    ],
+    "tests/test_realsession_safety.py::test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing[back0-sent0]": [
+     0.0
+    ],
+    "tests/test_realsession_safety.py::test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing[back1-sent1]": [
+     0.0
+    ],
+    "tests/test_realsession_safety.py::test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing[back2-sent2]": [
+     0.0
+    ],
+    "tests/test_realsession_safety.py::test_release_is_taken_whatever_the_pose": [
+     0.05
+    ]
+   }
+  },
+  {
+   "all": "e0b0a6bb7d7976e3",
+   "file": "tests/control_follow.test.mjs",
+   "peak": 101,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_follow.test.mjs::1 before the hello there is no knob and no omega: the row default fills the message": [
+     0
+    ],
+    "tests/control_follow.test.mjs::2 the hello builds the knob on the row's range at its default, and its value rides on the stream message": [
+     0
+    ],
+    "tests/control_follow.test.mjs::3 Stream shows it, other modes hide it; letting it go at a new value calls changed": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "695cb7bfde06e7f2",
+   "file": "tests/ghud.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/ghud.test.mjs::1 the lit target: the plate (and a rotate, which turns it) lights its disc and rim, the ball its orb (sized to the ball), and off the target all is hidden": [
+     0.02
+    ],
+    "tests/ghud.test.mjs::10 the marks start hidden and at render order 5 (ghud-base\u2019s hide): every mesh of the group, the arrow and the arc groups included": [
+     0
+    ],
+    "tests/ghud.test.mjs::2 the charge ring: shown at the press, its sweep as a share of the turn (at least 2 %), red when full; null hides it": [
+     0
+    ],
+    "tests/ghud.test.mjs::3 the drag arrow: from P to Q, pointing along it, its head as long as 0.4 of the arrow up to 18 mm; a zero length hides it": [
+     0
+    ],
+    "tests/ghud.test.mjs::4 the twist arc: its geometry is rebuilt only when its sweep moves by half a degree; its position follows at once; null hides it": [
+     0
+    ],
+    "tests/ghud.test.mjs::5 the line: a live reading shows with its meter; a result shows in plain words; clearSay hides the line": [
+     0
+    ],
+    "tests/ghud.test.mjs::6 plainWords: the engine\u2019s words become plain English (not settled \u2192 not at rest; settled X s \u2192 at rest after X s; \u00b7 \u2192 ,)": [
+     0
+    ],
+    "tests/ghud.test.mjs::7 dispose: the group leaves the scene and the line leaves the page": [
+     0
+    ],
+    "tests/ghud.test.mjs::8 a lit-target change repaints once, and the same target again does not": [
+     0
+    ],
+    "tests/ghud.test.mjs::9 every other mark call repaints as the file before the split did: ring, arrow, twist and their clears once; the line none": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "844860551ae635b0",
+   "file": "tests/test_emutime.py",
+   "peak": 1351,
+   "rc": 0,
+   "red": [],
+   "s": 12.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emutime.py::test_a_pause_is_acted_on_at_admission_and_a_paused_machine_takes_only_what_a_paused_sim_does": [
+     0.11
+    ],
+    "tests/test_emutime.py::test_the_emulators_world_stops_with_the_hosts_clock": [
+     10.47
+    ],
+    "tests/test_emutime.py::test_the_row_is_on_the_emulator_and_not_on_the_real_machine": [
+     0.0
+    ],
+    "tests/test_emutime.py::test_the_timescale_is_bounded_like_the_sims": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "2f3466cf48307eb7",
+   "file": "tests/materials.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/materials.test.mjs::1 part names map to their material category": [
+     0
+    ],
+    "tests/materials.test.mjs::2 lookOf: a category replaces the finish values, a miss keeps them": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "64b6552974e5f1b1",
+   "file": "tests/control_link_send.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_link_send.test.mjs::1 the public Stop waits for its matching board success on the real link dispatch": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::2 each message of the host reaches its handler; a throw and a preview hand on the throw itself": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::3 send goes out on a line that is up; down, it is refused to the page that sent it, not queued": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::4 a command refused while down routes to its own card (action and widget from its verb row)": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::5 an offline press is refused once, on the card it came from; the link does not report it too": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::6 an offline press with no card handler goes to the page sink once, and the link not at all": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "611fd2060a15a0cb",
+   "file": "tests/startup.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/startup.test.mjs::1 the total is the stages weighted, moves only with their signals, and never goes back": [
+     0
+    ],
+    "tests/startup.test.mjs::2 times per stage; a stall is no progress for stallMs, a word without progress does not count": [
+     0
+    ],
+    "tests/startup.test.mjs::3 a failure stops the startup at the stage under way, with its message": [
+     0
+    ],
+    "tests/startup.test.mjs::4 a gzipped file counts its decoded bytes against X-Decoded-Length; else Content-Length, if not encoded": [
+     0.02
+    ],
+    "tests/startup.test.mjs::5 several downloads as one: no total until every size is known": [
+     0
+    ],
+    "tests/startup.test.mjs::6 the line asks for the build steps and hands them on before the hello": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
