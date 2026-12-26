@@ -1,0 +1,35 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bringing up nodes...
+bringing up nodes...
+
+...................................................................F.... [ 63%]
+.........................................                                [100%]
+=================================== FAILURES ===================================
+_ test_a_brake_that_cannot_be_written_as_the_link_goes_down_is_logged_as_stop_failed _
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python
+
+    def test_a_brake_that_cannot_be_written_as_the_link_goes_down_is_logged_as_stop_failed() -> None:
+        """The Python link logged `stop_failed` with the error when its loss brake could not be written. The board's end of the serial line
+        closes: the daemon's reads and its brake write fail."""
+        board = _board()
+        try:
+            m: RtMachine = _machine(board).open()
+            try:
+                assert wait_until(lambda: m.qok == wire.QOK_ALL, 3.0), "no valid STATUS (#1443)"
+                board.close()
+>               assert wait_until(lambda: _rows(m, "stop_failed", "link_loss"), 3.0), _stop_rows(m)
+E               AssertionError: [('stop', 'link_loss', 'written as the link went down (poll: serial hangup); no reply can come')]
+E               assert False
+E                +  where False = wait_until(<function test_a_brake_that_cannot_be_written_as_the_link_goes_down_is_logged_as_stop_failed.<locals>.<lambda> at 0x7f85684ed440>, 3.0)
+
+tests/test_rtclient_stop_rows.py:191: AssertionError
+----------------------------- Captured stderr call -----------------------------
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: TIOCNXCL at close: Input/output error (os error 5)
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+1 failed, 112 passed in 112.84s (0:01:52)
