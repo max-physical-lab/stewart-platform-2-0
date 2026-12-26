@@ -1,0 +1,151 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..............F.......F................................................. [ 92%]
+......                                                                   [100%]
+=================================== FAILURES ===================================
+_ test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[overload-beats2] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fde29ee5370>
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'overload', beats = range(4, 41, 5)
+
+    @pytest.mark.parametrize(
+        ("case", "beats"),
+        [
+            ("uneven", [*range(10), *range(12, 37)]),
+            ("slow pose", [0, 2.95, *range(4, 37)]),
+            ("overload", range(4, 41, 5)),
+            ("late wake", [0, 1.8, *range(3, 37)]),
+            ("paused", range(37)),
+            ("speed up", range(37)),
+            ("restart", [0, *np.arange(5.3, 36.5)]),
+        ],
+    )
+    def test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it(
+        monkeypatch, rig_json, case, beats
+    ):
+        """Observe order times and which exposures the law has heard, including a pair arriving together and one missing."""
+        period = 1 / HOST_HZ
+        arrivals = [1.25, 7.2, 15.4, 15.8, 27.3, 32.1]
+        exposures = [i / 120 - 0.035 for i in (0, 1, 2, 3, 5, 6)]
+        frames = [SimpleNamespace(t=t, ready=k * period) for t, k in zip(exposures, arrivals, strict=True)]
+        sent: list[float] = []
+        seen: list[float] = []
+        clock = ManualClock()
+    
+        class Law(Balancing):
+            def frame(self, f, host):
+                seen.append(f.t)
+    
+            def pose(self, t, host):
+                if case == "slow pose" and len(sent) == 1:
+                    clock.sleep(1.95 * period)
+                if case == "overload":
+                    clock.sleep(4 * period)
+                return np.array([len(seen), seen[-1] if seen else -1, t, 0, 0, 0])
+    
+        camera = RealSensor(UnevenPictures(clock, frames), cast(Any, None), clock)
+        host = Host(rig_json)
+        runner = rt_runner_stub(host=host, sensor=camera, clock=clock, rate=HOST_HZ)
+    
+        def heard(cmd):
+            if cmd == "target":
+                sent.append(clock.now() / period)
+                if case == "uneven":
+                    clock.sleep((2.25 if len(sent) == 10 else 0.1) * period)
+    
+        client = runner.machine.client
+        client.on = heard
+        run_until_camera_breaks(monkeypatch, runner, camera, clock, case, Law())
+>       assert sent == pytest.approx(list(beats))
+E       assert [4.0, 9.0, 14...99999996, ...] == approx([4 ± 4...39 ± 3.9e-05])
+E         
+E         Impossible to compare lists with different sizes.
+E         Lengths: 8 and 9
+
+tests/test_camera_lost.py:387: AssertionError
+________________ test_what_is_sent_after_the_last_picture[back] ________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'back'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        bench = Bench(rig_json, xy=(65, 0), hold=5000)
+        bench.run(0.4)
+        h, mode, clock = bench.host, bench.bal, ManualClock(bench.t)
+        frame = mode.seen
+        assert frame is not None and abs(h.setpoint[3:5]).max() > 1
+    
+        def pictures():
+            t = clock()
+            if case == "broken":
+                raise OSError("unplugged")
+            if case == "unseen":
+                return [replace(frame, t=t, ready=t, px=None, xy=None)]
+            if case == "back" and 0.15 <= t - bench.t <= 0.7:
+                return [replace(frame, t=t, ready=t, xy=None)]
+            return []
+    
+        sensor = RealSensor(SimpleNamespace(update=pictures), bench.cam, clock)
+        runner = rt_runner_stub(host=h, clock=clock, sensor=sensor, rate=HOST_HZ)
+        h.frame = lambda f: h.mode.frame and h.mode.frame(f, h)
+        h.power = "on"
+        started(runner, mode)
+        told: list[dict] = []
+        live: Any = real_live(None, told.append)
+        live.session = session_stub(host=h, runner=runner)
+        live.spec = SimpleNamespace(kind="emu")
+        trial = live.trials.trial = Trial("balance", 1.0, bench.t, 10)
+        live.trials.mark, live.trials.meter = runner.mark(), Meter(trial, mode.base)
+        client = runner.machine.client
+        for i in range(1, int(3 * HOST_HZ) + 1):
+            clock.sleep(1 / HOST_HZ)
+            h.t = clock()
+            realsensor.poll_sensor(runner, sensor)
+            runner.orders.step()
+            if i % (HOST_HZ // WATCH_HZ) == 0:
+                realhold.watch(live)
+            if case == "back" and h.t - bench.t <= 0.7:
+                assert h.mode is mode and not mode.ending
+            if case == "stop" and mode.levelling:
+                assert not mode.levelled
+                live.hold(stopped=True)
+                assert client.sent[-1] == "hold"
+            if isinstance(h.mode, HoldMode):
+                realhold.watch(live)
+                break
+        assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+        assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
+        (result,) = [m for m in told if m["type"] == "trial"]
+        assert not result["ok"]
+        if case == "stop":
+            assert result["ended"] == "stopped"
+        else:
+            why = result["ended"]
+            if case == "broken":
+                assert "unplugged" in why
+            elif case == "unseen":
+                assert "ball" in why
+            else:
+                assert "no picture" in why and " s" in why
+            assert len(client.of("target")) > 1
+            tilt = np.asarray(client.of("target"))[:, 3:5]
+>           assert np.abs(tilt[-1]).max() < 1.0 and np.abs(np.diff(tilt, axis=0)).max() < 0.1
+E           AssertionError: assert (np.float64(0.06429374838479393) < 1.0 and np.float64(0.1020410476682505) < 0.1)
+E            +  where np.float64(0.06429374838479393) = <built-in method max of numpy.ndarray object at 0x7fde285e8c90>()
+E            +    where <built-in method max of numpy.ndarray object at 0x7fde285e8c90> = array([3.81674753e-18, 6.42937484e-02]).max
+E            +      where array([3.81674753e-18, 6.42937484e-02]) = <ufunc 'absolute'>(array([ 3.81674753e-18, -6.42937484e-02]))
+E            +        where <ufunc 'absolute'> = np.abs
+E            +  and   np.float64(0.1020410476682505) = <built-in method max of numpy.ndarray object at 0x7fde285e81b0>()
+E            +    where <built-in method max of numpy.ndarray object at 0x7fde285e81b0> = array([[2.99283516e-19, 5.00294285e-03],\n       [4.10995329e-19, 6.87023712e-03],\n       [5.45988895e-19, 9.12657835e-...20, 5.85898162e-04],\n       [3.25089432e-20, 5.47618091e-04],\n       [3.03816992e-20, 5.11784353e-04]], shape=(839, 2)).max
+E            +      where array([[2.99283516e-19, 5.00294285e-03],\n       [4.10995329e-19, 6.87023712e-03],\n       [5.45988895e-19, 9.12657835e-...20, 5.85898162e-04],\n       [3.25089432e-20, 5.47618091e-04],\n       [3.03816992e-20, 5.11784353e-04]], shape=(839, 2)) = <ufunc 'absolute'>(array([[ 2.99283516e-19, -5.00294285e-03],\n       [ 4.10995329e-19, -6.87023712e-03],\n       [ 5.45988895e-19, -9.1265...5.85898162e-04],\n       [-3.25089432e-20,  5.47618091e-04],\n       [-3.03816992e-20,  5.11784353e-04]], shape=(839, 2)))
+E            +        where <ufunc 'absolute'> = np.abs
+E            +        and   array([[ 2.99283516e-19, -5.00294285e-03],\n       [ 4.10995329e-19, -6.87023712e-03],\n       [ 5.45988895e-19, -9.1265...5.85898162e-04],\n       [-3.25089432e-20,  5.47618091e-04],\n       [-3.03816992e-20,  5.11784353e-04]], shape=(839, 2)) = <function diff at 0x7fde71795770>(array([[ 2.98381814e-16, -5.01345904e+00],\n       [ 2.98681098e-16, -5.01846198e+00],\n       [ 2.99092093e-16, -5.0253...6.53531508e-02],\n       [ 3.84712923e-18, -6.48055327e-02],\n       [ 3.81674753e-18, -6.42937484e-02]], shape=(840, 2)), axis=0)
+E            +          where <function diff at 0x7fde71795770> = np.diff
+
+tests/test_camera_lost.py:466: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[overload-beats2]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[back]
+2 failed, 76 passed in 48.37s
