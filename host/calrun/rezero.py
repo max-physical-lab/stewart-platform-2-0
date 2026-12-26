@@ -567,7 +567,9 @@ def zero_round(
         op.moved = True
         raise
     op.moved = True
-    mark = _applied_stamp(session, m)  # (a STATUS generated after the ORIGIN applied, not merely received after its reply: #1976)
+    mark = _applied_stamp(
+        session, m
+    )  # (a STATUS generated after the ORIGIN applied, not merely received after its reply: #1976)
     read = read_after(session, mark if math.isfinite(mark) else -math.inf) + new.zero_error
     miss = np.abs(read - want)[legs]
     if not np.all(miss < TOLERANCE):
