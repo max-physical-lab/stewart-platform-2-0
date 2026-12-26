@@ -1,0 +1,26 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.00s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/fc1d7d68edf0662c/out/sp2_core-fc1d7d68edf0662c)
+
+running 11 tests
+test safety::turnjump::tests::a_step_past_the_sent_history_is_a_relabel_at_any_span ... ok
+test safety::turnjump::tests::a_step_the_command_explains_is_motion_and_one_it_does_not_is_a_relabel ... ok
+test safety::turnjump::tests::a_stamp_that_went_back_opens_a_new_settle ... ok
+test safety::turnjump::tests::a_repeated_stamp_is_no_going_back_so_it_does_not_reopen_the_settle ... ok
+test safety::turnjump::tests::a_turn_off_at_the_first_read_back_after_a_long_gap_is_a_relabel ... ok
+test safety::turnjump::tests::the_drives_of_the_previous_frame_count_as_driven ... ok
+test safety::turnjump::tests::a_step_with_no_known_command_is_a_relabel ... ok
+test safety::turnjump::tests::a_turn_one_status_after_a_gap_is_a_relabel_though_the_crank_could_move_it ... ok
+test safety::turnjump::tests::the_first_read_of_a_session_opens_the_settle_too ... ok
+test safety::turnjump::tests::the_same_step_after_the_settle_is_motion_when_the_crank_could_make_it ... ok
+test safety::turnjump::tests::v_max_is_the_shared_f5_ceiling_through_the_gearbox ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 127 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 211 filtered out; finished in 0.00s
+
