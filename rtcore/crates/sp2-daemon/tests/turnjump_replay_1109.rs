@@ -92,17 +92,13 @@ fn rtcore_judges_the_1109_step_across_lost_status_as_motion_and_relabels_nothing
     assert!(relabels.is_empty(), "{relabels:?}");
 }
 
-/// The control: the same reads with no STATUS lost are what a relabel under drive looks like, and the judge names that
-/// frame and those legs, driven, and nothing before it.
+/// The control flipped (#1985): the same reads with no STATUS lost are judged by their stamps either way, and the
+/// half-turn step's span is one the crank could make, so nothing is a relabel.
 #[test]
-fn the_same_reads_with_no_status_lost_are_a_driven_relabel_of_legs_0_3_4_at_that_frame() {
-    let verdicts = judge(&recorded(), true);
-    let (seq, r) = verdicts
+fn the_same_reads_with_no_status_lost_are_still_motion_by_their_stamps() {
+    let relabels: Vec<_> = judge(&recorded(), true)
         .into_iter()
-        .find(|(_, r)| r.is_some())
-        .expect("a relabel");
-    let r = r.unwrap();
-    assert_eq!(seq, STEP_SEQ);
-    assert_eq!(r.legs, STEP_LEGS);
-    assert!(r.driven);
+        .filter(|(_, r)| r.is_some())
+        .collect();
+    assert!(relabels.is_empty(), "{relabels:?}");
 }
