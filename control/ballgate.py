@@ -4,6 +4,8 @@ Balance.frame asks); vision/ only finds sphere-like outlines of any ball's size 
 The size (BallSize): the configured ball, or another that shows itself. One view cannot tell a small near ball from a big
 far disc, so a sighting is read as the radius a ball resting on the plate would need to look so; another radius than the
 configured is a ball's once such sightings stay alike and move — a round thing of the room does not (the camera is fixed).
+Sightings continuous with a known ball whose resting radius walks gradually away are that ball leaving the plate (lifted
+by hand): they teach no size, for a new ball appears at its size, not by walking from the known one's.
 A ball at rest does not move by itself, and with no ball tracked nothing moves the plate (REAL and SIM: it was never seen), so
 (Nudge) the plate goes sideways and back under an outline that stays still: a ball rides along, a thing of the room does not.
 The other ball an earlier trial saw is read with from the first sighting (recall).
@@ -54,6 +56,9 @@ class BallSize:
     def __init__(self, radius_mm: float):
         self.prior = self.other = float(radius_mm)  # the configured ball, and the last other one that showed itself
         self._run: list | None = None  # sightings alike: [first t, last t, first u, v, mean radius, count, moved]
+        self._prev: tuple[float, float] | None = None  # (t, resting radius) of the last sighting with a diameter
+        self._home: float | None = None  # a known radius this sighting stream stands at (None: at no known ball)
+        self._away = False  # the stream walked gradually from _home: that ball is off the plate, teaching no size
 
     def recall(self, radius_mm: float | None) -> None:
         """The other ball an earlier trial saw (host/served/seenball.py): known from the first sighting, learned over as any other."""
@@ -65,15 +70,39 @@ class BallSize:
         `rest`: the radius a ball resting on the plate would need to look so (None: no apparent diameter to tell)."""
         if rest is None:
             return self.prior
+        self._stream(t, float(rest))
         if R_MM[0] <= rest <= R_MM[1]:
             self._learn(t, float(px[0]), float(px[1]), rest)
         return min((self.prior, self.other), key=lambda r: abs(r - rest))
+
+    def _stream(self, t: float, rest: float) -> None:
+        """Where this sighting stream stands: at a known ball (`_home`), walked away from it (`_away`), or at
+        neither. A stream starts where it stands; after a gap it is the same stream only at the same resting
+        radius (a ball the detector blinked on), else another thing has taken the camera."""
+        known = min((self.prior, self.other), key=lambda r: abs(r - rest))
+        near = abs(rest - known) <= SAME * known
+        prev = self._prev
+        if prev is None or (t - prev[0] > GAP_S and abs(rest - prev[1]) > SAME * prev[1]):
+            self._home, self._away = (known if near else None), False
+        elif self._home is None:
+            self._home = known if near else None
+        elif abs(rest - self._home) <= SAME * self._home:
+            self._away = False
+        elif self._away:
+            if abs(rest - prev[1]) > SAME * prev[1]:  # jumped: another thing appeared
+                self._home, self._away = (known if near else None), False
+        elif abs(rest - prev[1]) <= SAME * prev[1]:
+            self._away = True
+        else:
+            self._home, self._away = (known if near else None), False
+        self._prev = (t, rest)
 
     def still(self, t: float) -> Outline | None:
         """The outline of another size that is in view at host time `t` and has not moved for STILL_S (None: none)."""
         run = self._run
         if (
             run is None
+            or self._away
             or run[6]
             or t - run[1] > STILL_S / 4
             or run[1] - run[0] < STILL_S
@@ -83,6 +112,9 @@ class BallSize:
         return run[2], run[3], run[4]
 
     def _learn(self, t: float, u: float, v: float, rest: float) -> None:
+        if self._away:  # the known ball off the plate: its resting radius is its height, not its size
+            self._run = None
+            return
         run = self._run
         if run is None or t - run[1] > GAP_S or abs(rest - run[4]) > SAME * run[4]:
             self._run = [t, t, u, v, rest, 1, False]
