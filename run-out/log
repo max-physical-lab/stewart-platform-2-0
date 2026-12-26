@@ -1,0 +1,265 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /home/user/stewart-platform-2-0/.venv/bin/python
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 126 items
+
+tests/test_balance_ending_emu.py::test_a_target_told_in_the_ending_does_not_send_the_ball_away_again PASSED [  0%]
+tests/test_balance_ending_emu.py::test_a_release_in_the_ending_lets_the_drives_go PASSED [  1%]
+tests/test_cal_sync.py::test_a_wave_whose_zeros_answer_is_held_keeps_its_command_on_the_path PASSED [  2%]
+tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a move-timed out] PASSED [  3%]
+tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a move-queue full] PASSED [  3%]
+tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-timed out] PASSED [  4%]
+tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a recovery home-queue full] PASSED [  5%]
+tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-timed out] PASSED [  6%]
+tests/test_cal_sync.py::test_no_motion_begins_before_the_daemon_took_the_zeros[a stream-queue full] PASSED [  7%]
+tests/test_cal_sync.py::test_a_move_under_way_when_an_answer_is_lost_is_not_started_again PASSED [  7%]
+tests/test_cal_sync.py::test_a_stream_under_way_pauses_when_an_answer_is_lost_until_the_daemon_took_the_zeros PASSED [  8%]
+tests/test_cal_sync.py::test_a_lost_hold_and_lost_zeros_are_two_first_ones_and_neither_waits_for_the_other PASSED [  9%]
+tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host PASSED    [ 10%]
+tests/test_cal_sync.py::test_a_zero_that_was_taken_between_two_lost_ones_starts_the_count_over PASSED [ 11%]
+tests/test_cal_sync.py::test_the_fifth_late_answer_within_the_window_ends_the_host_even_if_none_were_in_a_row PASSED [ 11%]
+tests/test_cal_sync.py::test_a_trim_the_daemon_dropped_is_logged_once_and_shown PASSED [ 12%]
+tests/test_cal_sync.py::test_a_zero_back_at_what_the_daemon_last_took_is_sent_after_a_lost_one PASSED [ 13%]
+tests/test_cal_sync.py::test_nothing_starts_and_no_drive_is_enabled_while_the_zeros_are_not_confirmed PASSED [ 14%]
+tests/test_cal_sync.py::test_no_drive_is_enabled_on_a_calibration_that_is_still_on_its_way PASSED [ 15%]
+tests/test_cal_sync.py::test_an_enable_does_not_wait_for_the_trim_of_the_backlash PASSED [ 15%]
+tests/test_cal_sync.py::test_a_calibration_that_leaves_the_zeros_as_they_were_told_is_the_daemons PASSED [ 16%]
+tests/test_cal_sync.py::test_a_plate_in_motion_does_not_tell_the_daemon_its_zeros_again PASSED [ 17%]
+tests/test_cal_sync.py::test_zeros_that_creep_are_told_before_they_are_a_count_off PASSED [ 18%]
+tests/test_cal_sync.py::test_a_calibration_a_single_count_away_is_told_and_an_enable_waits_for_it PASSED [ 19%]
+tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[None-None-True] PASSED [ 19%]
+tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[None-b1-False] PASSED [ 20%]
+tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a2-None-False] PASSED [ 21%]
+tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a3-b3-True] PASSED [ 22%]
+tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a4-b4-False] PASSED [ 23%]
+tests/test_cal_sync.py::test_zeros_are_the_same_within_half_a_count_of_every_leg[a5-b5-False] PASSED [ 23%]
+tests/test_cal_sync.py::test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub PASSED [ 24%]
+tests/test_kfkernel.py::test_the_golden_inputs_are_the_filters_defaults PASSED [ 25%]
+tests/test_kfkernel.py::test_the_slopes_are_those_of_the_step[0.00125] PASSED [ 26%]
+tests/test_kfkernel.py::test_the_slopes_are_those_of_the_step[0.03] PASSED [ 26%]
+tests/test_kfkernel.py::test_a_step_carries_the_covariance_and_only_ever_adds_to_it PASSED [ 27%]
+tests/test_kfkernel.py::test_what_is_not_known_of_the_pull_stays_what_an_uneven_ball_can_have[0.00125-5.0] PASSED [ 28%]
+tests/test_kfkernel.py::test_what_is_not_known_of_the_pull_stays_what_an_uneven_ball_can_have[0.00125-200.0] PASSED [ 29%]
+tests/test_kfkernel.py::test_what_is_not_known_of_the_pull_stays_what_an_uneven_ball_can_have[0.00125-2000.0] PASSED [ 30%]
+tests/test_kfkernel.py::test_what_is_not_known_of_the_pull_stays_what_an_uneven_ball_can_have[0.01-5.0] PASSED [ 30%]
+tests/test_kfkernel.py::test_what_is_not_known_of_the_pull_stays_what_an_uneven_ball_can_have[0.01-200.0] PASSED [ 31%]
+tests/test_kfkernel.py::test_what_is_not_known_of_the_pull_stays_what_an_uneven_ball_can_have[0.01-2000.0] PASSED [ 32%]
+tests/test_kfkernel.py::test_what_is_not_known_of_the_pull_stays_what_an_uneven_ball_can_have[0.12-5.0] PASSED [ 33%]
+tests/test_kfkernel.py::test_what_is_not_known_of_the_pull_stays_what_an_uneven_ball_can_have[0.12-200.0] PASSED [ 34%]
+tests/test_kfkernel.py::test_what_is_not_known_of_the_pull_stays_what_an_uneven_ball_can_have[0.12-2000.0] PASSED [ 34%]
+tests/test_kfkernel.py::test_the_step_is_pinned_on_every_platform PASSED [ 35%]
+tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform PASSED [ 36%]
+tests/test_kfkernel.py::test_ball_accel_is_numpys PASSED                 [ 37%]
+tests/test_visioncal.py::test_a_judged_row PASSED                        [ 38%]
+tests/test_visioncal.py::test_no_still_says_why[still0-neither the board nor the plate's stickers detected] PASSED [ 38%]
+tests/test_visioncal.py::test_no_still_says_why[still1-too few corners for a still (peak 0 board corners, 8 sticker corners; need 12 from one target). Check lighting and visibility.] PASSED [ 39%]
+tests/test_visioncal.py::test_no_still_says_why[still2-no stable sequence of paired frames (peak 0 board corners, 36 sticker corners). Retry with the plate still and the same corners visible.] PASSED [ 40%]
+tests/test_visioncal.py::test_no_still_says_why[still3-no encoder reads to pair the still's frames with (the machine sent none)] PASSED [ 41%]
+tests/test_visioncal.py::test_no_board_model_and_camd_down PASSED        [ 42%]
+tests/test_visioncal.py::test_untrusted_still PASSED                     [ 42%]
+tests/test_visioncal.py::test_live_streams_rows_and_the_verb PASSED      [ 43%]
+tests/test_visioncal.py::test_a_machine_without_one_refuses PASSED       [ 44%]
+tests/test_visioncal.py::test_the_hub_opens_on_the_stores_camera_latency_and_says_when_none_is_measured PASSED [ 45%]
+tests/test_visioncal.py::test_calibrate_arms_the_issuer_and_epoch_before_the_thread_is_woken PASSED [ 46%]
+tests/test_visioncal.py::test_a_calibrate_proves_the_zeros_only_when_it_passed_near_home[out0-None] PASSED [ 46%]
+tests/test_visioncal.py::test_a_calibrate_proves_the_zeros_only_when_it_passed_near_home[out1-None] PASSED [ 47%]
+tests/test_visioncal.py::test_a_calibrate_proves_the_zeros_only_when_it_passed_near_home[out2-None] PASSED [ 48%]
+tests/test_visioncal.py::test_a_calibrate_proves_the_zeros_only_when_it_passed_near_home[out3-check] PASSED [ 49%]
+tests/test_visioncal.py::test_stop_joins_the_thread_before_its_own_judge_closes PASSED [ 50%]
+tests/test_visioncal.py::test_a_stop_that_times_out_keeps_the_stream_and_the_judge_open PASSED [ 50%]
+tests/test_visioncal.py::test_an_injected_judge_is_not_closed_by_stop PASSED [ 51%]
+tests/test_visioncal.py::test_a_stop_during_the_stills_writes_no_re_zero PASSED [ 52%]
+tests/test_visioncal.py::test_live_off_still_guards_a_slipped_leg_holds_and_logs_only_the_trip PASSED [ 53%]
+tests/test_visioncal.py::test_after_a_trip_a_failed_sticker_calibrate_leaves_enable_refused PASSED [ 53%]
+tests/test_visioncal.py::test_with_live_on_a_trip_row_is_logged_once_and_live_after_stop_makes_no_stream PASSED [ 54%]
+tests/test_visioncal.py::test_a_job_that_raises_leaves_the_thread_running PASSED [ 55%]
+tests/test_visioncal.py::test_calibration_lights_the_plate_and_restores_its_setting[completed] PASSED [ 56%]
+tests/test_visioncal.py::test_calibration_lights_the_plate_and_restores_its_setting[capture_failed] PASSED [ 57%]
+tests/test_visioncal.py::test_calibration_lights_the_plate_and_restores_its_setting[manual_change] PASSED [ 57%]
+tests/test_visioncal.py::test_calibration_lights_the_plate_and_restores_its_setting[profile_busy] PASSED [ 58%]
+tests/test_visioncal.py::test_recovery_lighting_follows_the_whole_turn_proof[home] PASSED [ 59%]
+tests/test_visioncal.py::test_recovery_lighting_follows_the_whole_turn_proof[proof_lost] PASSED [ 60%]
+tests/test_visioncal.py::test_recovery_lighting_follows_the_whole_turn_proof[session_swap] PASSED [ 61%]
+tests/test_visioncal.py::test_recovery_lighting_follows_the_whole_turn_proof[shutdown] PASSED [ 61%]
+tests/test_visioncal.py::test_vision_check_reserves_the_job_without_moving_or_rezeroing PASSED [ 62%]
+tests/test_drive_label.py::test_the_modes_that_run_carry_their_own_label PASSED [ 63%]
+tests/test_drive_label.py::test_move_installs_a_mode_that_says_move_and_writes_no_label_after_the_drive PASSED [ 64%]
+tests/test_drive_label.py::test_a_stop_keeps_the_label_of_the_mode_it_replaces_and_takes_another_when_asked PASSED [ 65%]
+tests/test_job_stop_reports.py::test_a_job_stop_verb_sends_exactly_one_job_stopped_with_its_fields PASSED [ 65%]
+tests/test_job_stop_reports.py::test_a_job_stop_then_the_stops_cancel_sends_one_report_not_two PASSED [ 66%]
+tests/test_job_stop_reports.py::test_an_e_stop_that_cancels_a_running_job_sends_its_report PASSED [ 67%]
+tests/test_job_stop_reports.py::test_every_host_builds_its_stop_admission_with_the_same_collaborators PASSED [ 68%]
+tests/test_verbs.py::test_derived_policy_equals_previous_except_listed PASSED [ 69%]
+tests/test_verbs.py::test_rows_unique_and_type_level_flags_are_uniform PASSED [ 69%]
+tests/test_verbs.py::test_every_verb_has_a_handler_on_its_kind PASSED    [ 70%]
+tests/test_verbs.py::test_allowed_names_where_a_verb_is PASSED           [ 71%]
+tests/test_verbs.py::test_hello_verbs_filtered_by_kind PASSED            [ 72%]
+tests/test_verbs.py::test_verbs_imports_nothing_heavy PASSED             [ 73%]
+tests/test_verbs.py::test_real_dispatch_has_no_shadowed_branch PASSED    [ 73%]
+tests/test_verbs.py::test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host_bound PASSED [ 74%]
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.5-True-balance] PASSED [ 75%]
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.5-True-stream] PASSED [ 76%]
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.0-True-balance] PASSED [ 76%]
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.0-True-stream] PASSED [ 77%]
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.0-False-balance] PASSED [ 78%]
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.0-False-stream] PASSED [ 79%]
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[-1.0-False-balance] PASSED [ 80%]
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[-1.0-False-stream] PASSED [ 80%]
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.5-False-balance] PASSED [ 81%]
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.5-False-stream] PASSED [ 82%]
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[nan-False-balance] PASSED [ 83%]
+tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[nan-False-stream] PASSED [ 84%]
+tests/test_verbs.py::test_the_balance_message_the_row_fills_plans_on_the_real_machine PASSED [ 84%]
+tests/test_verbs.py::test_the_cli_fills_the_balance_trial_the_page_fills_and_leaves_other_modes_alone PASSED [ 85%]
+tests/test_verbs.py::test_the_cli_message_fills_the_balance_trial_and_leaves_a_stream_message_alone PASSED [ 86%]
+tests/test_stop_never_lost.py::test_a_stop_whose_admission_raises_still_stops_and_is_reported PASSED [ 87%]
+tests/test_stop_never_lost.py::test_a_stop_whose_inbox_put_raises_still_stops_and_is_reported PASSED [ 88%]
+tests/test_stop_never_lost.py::test_a_stop_whose_thread_cannot_start_still_stops PASSED [ 88%]
+tests/test_stop_never_lost.py::test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_back PASSED [ 89%]
+tests/test_stop_never_lost.py::test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_returns PASSED [ 90%]
+tests/test_stop_never_lost.py::test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told_stop PASSED [ 91%]
+tests/test_stop_never_lost.py::test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_token PASSED [ 92%]
+tests/test_stop_never_lost.py::test_a_stop_fallback_submits_the_stop_before_it_answers_the_page PASSED [ 92%]
+tests/test_record_aux.py::test_the_lines_while_tapped_are_kept_with_the_ranges_in_force_and_none_after PASSED [ 93%]
+tests/test_record_aux.py::test_the_tape_carries_them_as_aux_events_and_counts_them PASSED [ 94%]
+tests/test_record_aux.py::test_past_aux_max_the_lines_are_counted_not_kept PASSED [ 95%]
+tests/test_record_aux.py::test_a_kept_line_costs_what_aux_bytes_says PASSED [ 96%]
+tests/test_record_aux.py::test_a_second_recording_is_refused_the_lines_and_never_unhooks_the_first PASSED [ 96%]
+tests/test_record_aux.py::test_the_heartbeat_is_not_kept_and_130_s_of_imu_fits_aux_max PASSED [ 97%]
+tests/test_imu_freshness.py::test_malformed_sample_does_not_refresh[imu 1 2 3 4 5 6 7 broken!] PASSED [ 98%]
+tests/test_imu_freshness.py::test_malformed_sample_does_not_refresh[imu 1 2 nope 4 5 6 7 0000100] PASSED [ 99%]
+tests/test_imu_freshness.py::test_valid_samples_are_accepted_across_clock_wrap_and_reboot PASSED [100%]
+
+=============================== warnings summary ===============================
+tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 266, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 256, in step
+      self._tell_zeros(client)
+      ~~~~~~~~~~~~~~~~^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 313, in _tell_zeros
+      if self._zeros.taken(r.log):
+         ~~~~~~~~~~~~~~~~~^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 170, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 170, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 170, in ready
+      on_their_way.wait()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+  host.rtclient.conn.RtError: IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798257867-2348.xml -
+================== 126 passed, 1 warning in 108.51s (0:01:48) ==================
