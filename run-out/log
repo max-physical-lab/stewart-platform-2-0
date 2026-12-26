@@ -1,0 +1,90 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_fault_matrix_emu.py 31.2 s 1079 MB
+ok  tests/test_run_replaced_emu.py 43.3 s 1351 MB
+ok  tests/test_real_scripts.py 73.3 s 1738 MB
+ok  tests/test_espota.py 30.0 s 714 MB
+ok  tests/test_follow_diag_record.py 44.8 s 627 MB
+ok  tests/test_kernwarm.py 2.0 s 177 MB
+ok  tests/disturb.test.mjs 0.4 s 114 MB
+ok  tests/test_jitcache_guard.py 3.0 s 264 MB
+ok  tests/test_rtclient_rawlog.py 1.6 s 177 MB
+ok  tests/test_rtclient_link_counts.py 4.0 s 339 MB
+ok  tests/control_kit_inputs.test.mjs 0.8 s 97 MB
+ok  tests/test_relabel_reach_emu.py 15.4 s 623 MB
+ok  tests/test_ball_lag.py 3.0 s 339 MB
+ok  tests/test_realbuild_notready.py 2.6 s 322 MB
+ok  tests/test_gate_rows.py 2.6 s 312 MB
+ok  tests/test_drive_needs_machine_on.py 2.6 s 266 MB
+ok  tests/control_notice_forms.test.mjs 0.4 s 113 MB
+ok  tests/control_cmd_contract.test.mjs 0.4 s 110 MB
+ok  tests/control_golden_messages.test.mjs 1.2 s 162 MB
+ok  tests/test_calwrites.py 2.6 s 307 MB
+ok  tests/control_readiness_boot.test.mjs 1.0 s 137 MB
+ok  tests/test_fw_flash_cut.py 23.7 s 326 MB
+ok  tests/control_gate.test.mjs 0.8 s 122 MB
+ok  tests/viewcube.test.mjs 0.8 s 111 MB
+ok  tests/desk_saved.test.mjs 0.8 s 113 MB
+ok  tests/control_hubtarget.test.mjs 0.4 s 112 MB
+ok  tests/script_diag.test.mjs 0.6 s 100 MB
+RED tests/test_real_modes_emu.py 99.2 s 1107 MB
+RED tests/test_real_modes_emu.py 95.7 s 1109 MB (again)
+cloudgreen: the cores were 61 % busy, memory peaked at 2.7 GB
+tests/test_real_modes_emu.py 1 ['tests/test_real_modes_emu.py::test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended'] ["ended"] == "the camera stopped: OSError: camera unplugged" and not t["ok"], t
+                assert live.trials.trial is None
+                await a.close()
+    
+>       run(go(), 400)
+
+tests/test_real_modes_emu.py:142: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_real_modes_emu.py:134: in go
+    await until(lambda: mode.ending, 60)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended.<locals>.go.<locals>.<lambda> at 0x7f33ca3a8900>
+timeout = 60, say = None
+
+    async def until(pred, timeout=10.0, say: Callable[[], object] | None = None):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it), with what `say`
+        answers then: how things stand instead."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out" if say is None else f"timed out after {timeout:g} s: {say()}"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:163: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T05:30:28.915+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_real_modes_emu.py::test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended
+1 failed, 2 passed, 5 deselected in 93.67s (0:01:33)
+
+parts 28 passed 211 skipped 1 red 1 red_once []
