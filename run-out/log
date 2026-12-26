@@ -1,0 +1,23 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+M5 applied
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________ test_what_one_balance_did_is_not_held_against_the_next ____________
+
+    def test_what_one_balance_did_is_not_held_against_the_next():
+        """A verdict on a balance that has ended since is dropped, and the next starts its own mean."""
+        rule, first, second = CommandAge(), balance(), balance()
+        for i in range(100):
+            rule.judge(first, telemetry(link_s=i / HZ, aim_age_ms=500.0))
+        assert rule.take(second) is None and rule.take(first) is None  # (taken once, for whichever mode runs)
+>       assert reported(second, [500.0] * 20, rule, t0=100 / HZ) == (None, None)
+E       AssertionError: assert (0.0, 'the pl...e delay grew') == (None, None)
+E         
+E         At index 0 diff: 0.0 != None
+E         Use -v to get more diff
+
+tests/test_command_age.py:188: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_command_age.py::test_what_one_balance_did_is_not_held_against_the_next
+1 failed, 22 deselected in 1.06s
