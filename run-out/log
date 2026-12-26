@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_sim_enable_gate_emu.py 22.0 s 870 MB
+ok  tests/test_motor_supply_emu.py 56.3 s 637 MB
+ok  tests/test_move_job_emu.py 57.0 s 1568 MB
+ok  tests/test_routine_emu.py 51.6 s 1377 MB
+ok  tests/test_session_rec.py 75.6 s 1691 MB
+ok  tests/test_zero_lock_hold.py 36.3 s 551 MB
+ok  tests/test_park_hub.py 23.1 s 1077 MB
+ok  tests/test_continuity_emu.py 30.6 s 551 MB
+ok  tests/test_stub_conformance.py 8.9 s 323 MB
+ok  tests/test_balance_feasible.py 6.3 s 394 MB
+ok  tests/test_client_power_wait.py 3.7 s 316 MB
+ok  tests/control_components.test.mjs 0.8 s 99 MB
+ok  tests/test_cal_provenance.py 19.3 s 518 MB
+ok  tests/test_balance_crank.py 58.1 s 811 MB
+ok  tests/test_agentbench_emu.py 4.9 s 260 MB
+ok  tests/test_modegate_reads.py 2.8 s 316 MB
+ok  tests/test_readiness_push.py 3.9 s 321 MB
+ok  tests/test_release_patience.py 2.9 s 309 MB
+ok  tests/test_realrecord_attach.py 2.5 s 171 MB
+ok  tests/test_visionzero.py 3.1 s 318 MB
+ok  tests/control_reason_line.test.mjs 0.8 s 112 MB
+ok  tests/test_emufix.py 2.9 s 255 MB
+ok  tests/control_camera_panel.test.mjs 0.8 s 111 MB
+ok  tests/control_pose.test.mjs 1.0 s 92 MB
+ok  tests/control_ghost.test.mjs 0.6 s 109 MB
+ok  tests/test_rtclient_clock_offset.py 1.9 s 268 MB
+ok  tests/fresh.test.mjs 0.6 s 99 MB
+ok  tests/control_target_cases.test.mjs 0.6 s 95 MB
+ok  tests/test_g474c_provision.py 3.7 s 250 MB
+cloudgreen: the cores were 93 % busy, memory peaked at 2.6 GB
+parts 29 passed 179 skipped 0 red 0 red_once []
