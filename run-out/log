@@ -1,0 +1,31 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_real_signals.py 26.4 s 1303 MB
+ok  tests/test_page_contract.py 40.6 s 1619 MB
+ok  tests/test_real_move.py 51.0 s 1091 MB
+ok  tests/test_fault_matrix_emu.py 37.3 s 1084 MB
+ok  tests/test_fault_matrix_emu.py 64.1 s 1085 MB
+ok  tests/test_balance_ending.py 25.6 s 857 MB
+ok  tests/test_affected.py 8.3 s 280 MB
+ok  tests/test_real_hub_routes.py 14.6 s 841 MB
+ok  tests/test_light.py 8.1 s 569 MB
+ok  tests/test_g474c_real.py 32.0 s 545 MB
+ok  tests/test_realws_next_msg.py 4.2 s 316 MB
+ok  tests/control_link_retarget.test.mjs 0.6 s 107 MB
+ok  tests/replay_kinds.test.mjs 0.8 s 91 MB
+ok  tests/test_relink_swap.py 2.7 s 245 MB
+ok  tests/test_realpowerup_emu.py 22.3 s 551 MB
+ok  tests/test_emu_reply_bus.py 2.2 s 238 MB
+ok  tests/test_zero_writes_end_the_state.py 3.9 s 312 MB
+ok  tests/test_realturn.py 2.2 s 292 MB
+ok  tests/control_frameq.test.mjs 0.6 s 82 MB
+ok  tests/test_rtclient_events.py 2.2 s 215 MB
+ok  tests/control_modeswitch.test.mjs 0.8 s 109 MB
+ok  tests/test_realws_rested.py 2.9 s 310 MB
+ok  tests/control_console.test.mjs 0.8 s 101 MB
+ok  tests/ghud.test.mjs 1.0 s 101 MB
+ok  tests/test_jobdesk_rules.py 1.6 s 272 MB
+ok  tests/control_timeline.test.mjs 0.8 s 79 MB
+ok  tests/control_balance_press.test.mjs 0.6 s 111 MB
+ok  tests/control_powerstate.test.mjs 0.6 s 110 MB
+cloudgreen: the cores were 92 % busy, memory peaked at 3.8 GB
+parts 28 passed 348 skipped 0 red 0 red_once []
