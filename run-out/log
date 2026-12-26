@@ -1,0 +1,45 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T02:59:45.131+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+RATE ('balance', 'loop', 5) 2.01 3.09 {'tape': 135176, 'imu': 23486, 'telem': 23687, 'motor_supply': 388, 'health': 6319, 'reply': 211} (12.896975823067027, 'on', 'PoseStream', False, 2.5011893821833553) on
+WAKE ('balance', 'loop', 5) 5.0 3.365 None 63 0.021 None
+the event loop was held 4996 ms (no request answered meanwhile)
+RESULT ('balance', 'loop', 5) fatal False failed None ipc True None last (17.531437681518028, 'on', 'PoseStream', False, 2.1189005180524134) mode Balance auxlost 0 lease 2 drops {} expiry []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+BOARD ('balance', 'loop', 5) [(0.001, ('on', ['on']))] through 3.365 quiet [(0, 0)] aux 673
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:00:06.929+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+RATE ('balance', 'loop', 10) 2.001 3.032 {'tape': 135179, 'imu': 23419, 'telem': 23552, 'motor_supply': 390, 'health': 6336, 'reply': 212} (10.514046263922907, 'on', 'PoseStream', False, 1.2541527518887818) on
+WAKE ('balance', 'loop', 10) 10.0 7.086 None 63 0.011 None
+the event loop was held 9959 ms (no request answered meanwhile)
+RESULT ('balance', 'loop', 10) fatal False failed None ipc True None last (18.753233290025012, 'on', 'PoseStream', False, 2.498899369992813) mode Balance auxlost 0 lease 2 drops {} expiry []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+BOARD ('balance', 'loop', 10) [(0.001, ('on', ['on']))] through 7.085 quiet [(0, 0)] aux 1417
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:00:33.682+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+RATE ('balance', 'loop', 20) 2.01 3.098 {'tape': 135590, 'imu': 23330, 'telem': 23457, 'motor_supply': 388, 'health': 6305, 'reply': 211} (10.401257731044911, 'on', 'PoseStream', False, 2.497082380699567) on
+WAKE ('balance', 'loop', 20) 20.0 12.645 None 63 0.001 None
+the event loop was held 19930 ms (no request answered meanwhile)
+RESULT ('balance', 'loop', 20) fatal False failed None ipc True None last (24.062186339242523, 'on', 'PoseStream', False, 2.50669470251097) mode Balance auxlost 0 lease 2 drops {} expiry []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+BOARD ('balance', 'loop', 20) [(0.002, ('on', ['on']))] through 12.643 quiet [(0, 0)] aux 2529
