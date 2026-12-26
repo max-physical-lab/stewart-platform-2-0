@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+M2 applied
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F.....................                                                   [100%]
+=================================== FAILURES ===================================
+_ test_a_balance_that_lost_the_ball_on_old_commands_is_spoken_of_well_before_the_ball_reached_the_rim[real_a] _
+
+tape = 'real_a'
+
+    @pytest.mark.parametrize("tape", ["real_a", "real_b"])
+    def test_a_balance_that_lost_the_ball_on_old_commands_is_spoken_of_well_before_the_ball_reached_the_rim(tape: str):
+        run = REPLAYED[tape]
+        at, why = reported(balance(), run["age_ms"])
+>       assert at is not None and why is not None and at < run["rim_s"] - 0.5, (at, run["rim_s"])
+E       AssertionError: (5.68, 5.58)
+E       assert (5.68 is not None and 'the plate followed commands averaging 80 ms old over 5.7 s, over the 80 ms balancing allows. bench.ballrun on the recording shows when the delay grew' is not None and 5.68 < (5.58 - 0.5))
+
+tests/test_command_age.py:73: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_command_age.py::test_a_balance_that_lost_the_ball_on_old_commands_is_spoken_of_well_before_the_ball_reached_the_rim[real_a]
+1 failed, 21 passed, 1 deselected in 1.09s
