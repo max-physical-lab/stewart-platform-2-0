@@ -3272,3 +3272,4 @@ hfcalm cmd g1-rest-diag hfcalm PYTHONPATH=. uv run --frozen python -m evals.ball
 hfd921 cmd cloud/g1-at-d921413973 hfd921 PYTHONPATH=. uv run --frozen python -m evals.balltests F3 H3 --seeds 0-39 -j 4  > $OUT/r.txt
 hfold cmd cloud/g1-at-f337a1b913 hfold PYTHONPATH=. uv run --frozen python -m evals.balltests F3 H3 --seeds 0-39 -j 4  > $OUT/r.txt
 hsnosight cmd g1-rest-diag hsnosight git checkout -q -- control hw; sed -i -e 's/sight=r.*,$/sight=0.0,/' hw/ballsample.py; sed -i -e 's/zzzz/z/' control/balancer.py; git diff --stat; PYTHONPATH=. uv run --frozen python -m evals.balltests F3 G1 G2 --seeds 0-39 -j 4  > $OUT/r.txt; git checkout -q -- control hw
+hsnoheavy cmd g1-rest-diag hsnoheavy git checkout -q -- control hw; sed -i -e 's/heavy=r.*,$/heavy=0.0,/' hw/ballsample.py; sed -i -e 's/zzzz/z/' control/balancer.py; git diff --stat; PYTHONPATH=. uv run --frozen python -m evals.balltests F3 G1 G2 --seeds 0-39 -j 4  > $OUT/r.txt; git checkout -q -- control hw
