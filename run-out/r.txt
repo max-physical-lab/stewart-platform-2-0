@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sd len speed vel_rms_norm_after1s
+0.00   1    30 3.78
+0.00   1    50 4.39
+0.00   1   100 4.80
+0.21   1    30 9.13
+0.21   1    50 10.74
+0.21   1   100 9.15
+0.21   3    30 6.20
+0.21   3    50 9.33
+0.21   3   100 11.63
+0.21   8    30 4.34
+0.21   8    50 5.60
+0.21   8   100 7.85
