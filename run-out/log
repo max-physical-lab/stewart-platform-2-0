@@ -1,0 +1,36 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_sim_stack_parity.py 49.5 s 932 MB
+ok  tests/test_real_move.py 52.7 s 1082 MB
+ok  tests/test_command_age_emu.py 53.3 s 1315 MB
+ok  tests/test_real_move.py 65.7 s 1112 MB
+ok  tests/test_rtclient_e2e.py 17.4 s 346 MB
+ok  tests/test_apart.py 33.1 s 807 MB
+ok  tests/test_require_on_settle.py 32.4 s 550 MB
+ok  tests/test_emu_hang.py 37.1 s 876 MB
+ok  tests/test_rtclient_adopt.py 5.1 s 341 MB
+ok  tests/test_real_stop_batch.py 7.3 s 314 MB
+ok  tests/control_loader.test.mjs 1.0 s 99 MB
+ok  tests/test_stub_conformance.py 9.2 s 322 MB
+ok  tests/test_real_no_sim_imports.py 5.7 s 497 MB
+ok  tests/test_real_stop_epoch.py 4.3 s 340 MB
+ok  tests/test_zero_writes_end_the_state.py 3.5 s 287 MB
+ok  tests/test_recovery_held_emu.py 3.5 s 321 MB
+ok  tests/test_certify_warm.py 3.3 s 276 MB
+ok  tests/test_job_stopped_contract.py 3.3 s 267 MB
+ok  tests/control_notice_forms.test.mjs 0.8 s 79 MB
+ok  tests/test_emutime.py 18.7 s 889 MB
+ok  tests/control_gate_absent.test.mjs 0.6 s 112 MB
+ok  tests/control_modeswitch.test.mjs 1.0 s 96 MB
+ok  tests/control_inflight_store.test.mjs 1.0 s 126 MB
+ok  tests/control_power.test.mjs 1.0 s 79 MB
+ok  tests/test_entrypoints.py 2.1 s 209 MB
+ok  tests/catch_range.test.mjs 1.0 s 100 MB
+ok  tests/control_gate.test.mjs 0.8 s 99 MB
+ok  tests/control_target_controller.test.mjs 0.6 s 75 MB
+ok  tests/catch.test.mjs 0.6 s 104 MB
+ok  tests/disturb_gesture.test.mjs 0.6 s 79 MB
+ok  tests/startup.test.mjs 0.6 s 86 MB
+ok  tests/control_notice_live.test.mjs 1.0 s 79 MB
+ok  tests/control_phone.test.mjs 0.6 s 92 MB
+ok  tests/inspect_report.test.mjs 0.6 s 75 MB
+cloudgreen: the cores were 94 % busy, memory peaked at 3.5 GB
