@@ -1,0 +1,66 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.83s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/fc1d7d68edf0662c/out/sp2_core-fc1d7d68edf0662c)
+
+running 38 tests
+test engine::tick::tests::brake_tests::a_brake_at_a_wide_spacing_window_plans_at_the_spacing_ratio_cap ... ok
+test engine::tick::tests::brake_tests::a_non_finite_link_time_resets_the_raw_velocity_tracker_before_abandoning ... ok
+test engine::tick::tests::brake_tests::a_non_finite_tick_resets_the_raw_velocity_tracker ... ok
+test engine::tick::tests::brake_tests::a_relabel_resets_the_raw_velocity_tracker ... ok
+test engine::tick::tests::brake_tests::brake_end_holds_the_final_crank_bits ... ok
+test engine::tick::tests::brake_tests::an_emergency_stop_resets_the_raw_velocity_tracker ... ok
+test engine::tick::tests::clocks::the_gyro_alarms_clock_takes_the_link_clocks_rise_and_rebase ... ok
+test engine::tick::tests::brake_tests::brake_velocity_from_a_jumped_reading_is_clamped ... ok
+test engine::tick::tests::during_brake::a_second_hold_during_crank_brake_reenters_the_brake ... ok
+test engine::tick::tests::starts_a::a_trajectory_must_start_at_the_commanded_cranks ... ok
+test engine::tick::tests::during_brake::a_pose_stream_during_crank_brake_is_refused ... ok
+test engine::tick::tests::starts_a::a_trajectory_must_start_at_the_sent_cranks_when_the_trim_is_live ... ok
+test engine::tick::tests::during_brake::a_trajectory_start_during_the_brake_tail_is_refused ... ok
+test engine::tick::tests::starts_a::a_trajectory_starting_at_the_held_crank_pose_is_accepted_without_a_seeded_pose ... ok
+test engine::tick::tests::brake_tests::brake_past_the_fk_edge_keeps_commanding_the_brake_curve ... ok
+test engine::tick::tests::starts_b::a_trajectory_may_start_while_the_trim_is_mid_ramp ... ok
+test engine::tick::tests::starts_b::a_pose_stream_mid_trajectory_is_refused_until_rest ... ok
+test engine::tick::tests::starts_b::a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks ... ok
+test engine::tick::tests::starts_b::a_trajectory_start_from_moving_cranks_is_refused_on_velocity_alone ... ok
+test engine::tick::tests::starts_b::trim_drop_in_crank_hold_keeps_the_sent_command ... ok
+test engine::tick::tests::trim_snap::a_trim_drop_then_invalidate_leaves_the_encoder_rate_true ... FAILED
+test engine::tick::tests::trim_snap::a_trim_drop_while_braking_steps_no_crank_on_the_next_tick ... ok
+test engine::tick::tests::starts_a::pose_targets_are_refused_while_the_held_crank_has_no_pose ... ok
+test engine::tick::tests::trim_snap::a_crank_that_moved_before_the_snap_is_carried_by_its_own_rate ... ok
+test engine::tick::tests::starts_a::trajectories_are_refused_from_held_crank_without_pose_on_a_far_first_point ... ok
+test engine::tick::tests::trim_snap::new_zeros_while_pose_is_lost_and_still_unplaceable_step_no_crank ... FAILED
+test engine::tick::tests::trim_snap::a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read ... ok
+test engine::tick::tests::trim_snap::two_reads_after_a_snap_keep_the_true_rate_and_step_no_crank ... ok
+test engine::tick::tests::trim_snap::two_snaps_before_the_next_read_step_no_crank_and_read_no_speed ... ok
+test engine::tick::tests::trimdrop_b::a_hold_reentering_right_after_a_trim_drop_brake_does_not_step ... ok
+test engine::tick::tests::trimdrop_b::a_region_is_not_taken_with_corners_ahead ... ok
+test engine::tick::tests::trimdrop_b::a_trim_drop_in_hold_past_the_fk_edge_reseats_to_crank_hold_without_a_pose ... ok
+test engine::tick::tests::trimdrop_b::a_trim_drop_during_crank_brake_folds_into_q0_and_keeps_the_raw_velocity ... ok
+test engine::tick::tests::trimdrop_b::a_trim_drop_in_pose_stream_reseats_the_filter_at_the_sent_pose ... ok
+test engine::tick::tests::trimdrop_b::the_filter_is_seated_in_the_coordinates_of_its_region ... ok
+test engine::tick::tests::trim_snap::a_trim_taken_whole_on_the_snap_tick_steps_no_sent_crank ... ok
+test engine::tick::tests::trimdrop_b::the_filter_s_steps_are_checked_in_the_coordinates_of_its_region ... ok
+test engine::tick::tests::trimdrop_b::a_dropped_trim_is_back_after_the_motion_that_leaves_the_edge ... ok
+
+failures:
+
+---- engine::tick::tests::trim_snap::a_trim_drop_then_invalidate_leaves_the_encoder_rate_true stdout ----
+
+thread 'engine::tick::tests::trim_snap::a_trim_drop_then_invalidate_leaves_the_encoder_rate_true' (3275) panicked at crates/sp2-core/src/engine/tick/tests/trim_snap.rs:263:5:
+after the drop the encoder rate read 1599.9283802756172 deg/s
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- engine::tick::tests::trim_snap::new_zeros_while_pose_is_lost_and_still_unplaceable_step_no_crank stdout ----
+
+thread 'engine::tick::tests::trim_snap::new_zeros_while_pose_is_lost_and_still_unplaceable_step_no_crank' (3279) panicked at crates/sp2-core/src/engine/tick/tests/trim_snap.rs:227:5:
+premise: the pose is lost
+
+
+failures:
+    engine::tick::tests::trim_snap::a_trim_drop_then_invalidate_leaves_the_encoder_rate_true
+    engine::tick::tests::trim_snap::new_zeros_while_pose_is_lost_and_still_unplaceable_step_no_crank
+
+test result: FAILED. 36 passed; 2 failed; 0 ignored; 0 measured; 99 filtered out; finished in 0.76s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
