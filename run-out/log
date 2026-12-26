@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+G40 spare 1.01 friction deg 2.3749645110011954 sight 0.16243836607472753 heavy 0.5179073534099319 t*d>v 0.3345299636224392 6-12Hz b place side brake smooth total_smooth old_drag [18.46, 18.55, 3.63, 20.65, 17.51, 15.26, 31.62]
+G49 spare 1.07 friction deg 2.9506247685987255 sight 0.21160011137683613 heavy 0.18936209398696388 t*d>v 0.28426566705113415 6-12Hz b place side brake smooth total_smooth old_drag [22.57, 19.74, 3.82, 28.08, 24.8, 19.18, 49.81]
+H69 spare 1.24 friction deg 2.9506247685987255 sight 0.21160011137683613 heavy 0.18936209398696388 t*d>v 0.5716 6-12Hz b place side brake smooth total_smooth old_drag [14.49, 15.87, 2.55, 18.35, 15.7, 12.57, 24.24]
+F45 spare 1.28 friction deg 0.2880893414024578 sight 0.14790690561952277 heavy 0.2354427986008669 t*d>v 0.09555084745762712 6-12Hz b place side brake smooth total_smooth old_drag [17.66, 4.17, 2.97, 14.25, 14.12, 17.54, 14.68]
+H65 spare 0.51 friction deg 0.2880893414024578 sight 0.14790690561952277 heavy 0.2354427986008669 t*d>v 0.36525 6-12Hz b place side brake smooth total_smooth old_drag [9.54, 9.88, 1.24, 3.65, 3.54, 9.52, 4.64]
