@@ -1,0 +1,10 @@
+93f0a3914a3cedb2a0600071b99494935426b60e
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RBB quick law dt_us [(1300, 11024), (1200, 11023), (100, 3030), (800, 1)] n 25079
+RBB reset 0.05 0.0
+RBB first decision 0.05 0.05000000000000071
+RBB training 0.05 law dt_us [(100, 3030), (1300, 232), (1200, 231), (800, 1)] n 3495
+RBB error 0.00125 G1 seed 3: the ball did not come to rest at the start
+RBB training 0.00125 law dt_us [(1300, 11024), (1200, 11023), (100, 3030), (800, 1)] n 25079
+.
+1 passed in 70.35s (0:01:10)
