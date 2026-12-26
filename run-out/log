@@ -1,0 +1,36 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+diff --git a/control/balancer.py b/control/balancer.py
+index 66802391d..74946a835 100644
+--- a/control/balancer.py
++++ b/control/balancer.py
+@@ -204,7 +204,10 @@ def _kept_up(way: PointPlan | RunUp | Path, tau: float, pos: NDArray[np.float64]
+ 
+ def bias_ahead(est: dict[str, Any], late: float) -> NDArray[np.float64]:
+     """Pull less drag in mm/s² when the plate answers, after late seconds at this velocity."""
+-    far = est["fades"] * late
++    speed = math.hypot(*est["vel"])
++    rolling = min(late,speed/est["drag"]) if est["drag"] else late
++    way = (speed - 0.5 * rolling * est["drag"]) * rolling
++    far = est["fades"] * way / speed if speed else 0.0
+     faded = (1 + far) * math.exp(-far)
+     base = est["pull"] - (1 - faded) * (est["pull"] - est["level"])
+     h, r, v = est["heavy"], est["radius"], est["vel"]
+@@ -219,7 +222,7 @@ def bias_ahead(est: dict[str, Any], late: float) -> NDArray[np.float64]:
+     brake = confidence
+     if late * est["drag"] > speed:
+         brake *= speed / (late * est["drag"])
+-    angle = speed * late / r
++    angle = way / r
+     # Only the change along travel needs its direction. The current side should not fade like
+     # a bump when that direction is uncertain. Even a 160 ms lead at 200 mm/s and r=20 mm loses 8% to phase error.
+     along = (v[0] * h[0] + v[1] * h[1]) / speed
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heavy 113.0 37.96041577844712 34.48616283326318
+heavy 0.0 14.511420124255416 3.2665392281412453
+circle 0 0 64.16376859184246 157.6147609534199 56.1153870641431 86.81750878674723
+circle -3 0 70.00404661947495 161.8602296521997 60.23578032711476 86.81750878674723
+circle 3 0 69.18259993826855 153.58031915101938 59.84138228164771 86.81750878674723
+circle -8 0 87.92717009058718 169.47733899174537 73.63798244286613 86.81750878674723
+circle 8 0 87.38208532960985 147.29538097695368 73.19262832236507 86.81750878674723
+circle 0 0.2 64.2900026897387 157.61090824552372 55.5042459226607 86.36876148833423
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
