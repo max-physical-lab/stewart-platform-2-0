@@ -1,0 +1,25 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.21s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/fc1d7d68edf0662c/out/sp2_core-fc1d7d68edf0662c)
+
+running 1 test
+test safety::turnjump::tests::a_step_is_a_relabel_only_when_the_crank_could_not_make_it_in_the_gap ... FAILED
+
+failures:
+
+---- safety::turnjump::tests::a_step_is_a_relabel_only_when_the_crank_could_not_make_it_in_the_gap stdout ----
+
+thread 'safety::turnjump::tests::a_step_is_a_relabel_only_when_the_crank_could_not_make_it_in_the_gap' (9311) panicked at crates/sp2-core/src/safety/turnjump.rs:236:13:
+assertion `left == right` failed: step 11.25 deg in 0.03 s
+  left: 1
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    safety::turnjump::tests::a_step_is_a_relabel_only_when_the_crank_could_not_make_it_in_the_gap
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 130 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
