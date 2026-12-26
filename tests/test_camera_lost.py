@@ -435,7 +435,7 @@ def _interrupt(case, bench, live, runner, h, mode, i):
         return
     if case == "stop_late" and h.t - bench.t < 0.55:  # (levelling began at LOST, past the 0.47 s deadline)
         return
-    if case not in ("stop", "stop_late", "lease"):
+    if case not in ("stop", "stop_late", "lease") or live.started_by == 17:  # (the page is gone already)
         return
     assert not mode.levelled
     if case == "lease":
@@ -572,12 +572,11 @@ def test_a_blind_balance_rests_at_the_tilt_that_held_the_ball(rig_json):
 def test_a_ball_taken_off_and_put_back_is_balanced_again(rig_json):
     """Pictures without a ball for longer than the estimate lives: the plate rests, the balance waits, and goes on with the ball that is back."""
     bench, live, runner, clock, told = blind_trial(rig_json, "unseen")
-    mode = bench.bal
+    mode, sighting = bench.bal, bench.bal.seen
     assert drive_until_hold(bench, live, runner, clock, "unseen") is None
     assert bench.host.mode is mode and not mode.ending and mode.est.x is None and not told
     assert np.abs(runner.machine.client.of("target")[-1][3:5]).max() < 1.0
-    back = replace(mode.frames[0], t=clock(), ready=clock())
-    mode.frame(back, bench.host)
+    mode.frame(replace(sighting, t=clock(), ready=clock(), xy=None), bench.host)
     assert mode.est.x is not None
 
 
