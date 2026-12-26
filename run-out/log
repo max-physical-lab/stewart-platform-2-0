@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T05:48:31.073+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+G1-pingpong-0-move a 29.81 [True, False, 0.0, 1.25, None] [None, None, False, 0.00267]
+G1-pingpong-0-move b 45.02 [True, False, 0.0, 1.25, 0.8417] [None, None, True, 0.00143]
+G1-pingpong-0-move l0 60.54 [True, False, 0.0, 1.03, 1.4584] [0.0296, 1.0309, True, 0.00228]
+G1-pingpong-0-move s14 74.38 [True, False, 0.0, 1.25, None] [0.2018, 0.4658, True, 0.00069]
+G1-pingpong-0-move r.05 90.35 [True, False, 0.0, 1.26, None] [None, None, False, 0.00172]
+G1-pingpong-0-move r.2 106.47 [True, False, 0.0, 1.26, None] [None, None, False, 0.00134]
+G1-pingpong-0-move r.4 120.91 [True, False, 0.0, 1.26, None] [None, None, False, 0.00174]
+G1-pingpong-0-move r1 136.12 [True, False, 0.0, 1.25, None] [None, None, False, 0.00139]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
