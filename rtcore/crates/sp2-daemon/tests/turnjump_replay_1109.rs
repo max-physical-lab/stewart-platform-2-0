@@ -92,8 +92,9 @@ fn rtcore_judges_the_1109_step_across_lost_status_as_motion_and_relabels_nothing
     assert!(relabels.is_empty(), "{relabels:?}");
 }
 
-/// The control flipped (#1985): the same reads with no STATUS lost are judged by their stamps either way, and the
-/// half-turn step's span is one the crank could make, so nothing is a relabel.
+/// The control flipped (#1985): the same reads with no STATUS lost are judged by their stamps either way. The
+/// stepped legs' own stamps stand 0.090-0.102 s apart (legs 4, 0, 3), past the board's stall gap, and the span is
+/// one the crank could make the half turn in, so nothing is a relabel.
 #[test]
 fn the_same_reads_with_no_status_lost_are_still_motion_by_their_stamps() {
     let relabels: Vec<_> = judge(&recorded(), true)
