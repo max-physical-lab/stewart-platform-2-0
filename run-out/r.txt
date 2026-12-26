@@ -1,0 +1,343 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....................FF.FFFFFFFF..............                            [100%]
+=================================== FAILURES ===================================
+_______________ test_what_is_sent_after_the_last_picture[broken] _______________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'broken'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        near_centre = case in (
+            "back_late",
+            "stop_late",
+            "stop",
+            "lease",
+        )  # (return to level takes longer: Stop/lease land inside it)
+        bench, live, runner, clock, told = blind_trial(
+            rig_json,
+            case,
+            xy=(10.0, 0.0) if near_centre else (65.0, 0.0),
+            secs=0.6 if case == "stop_late" else 1.0,
+        )
+        levelling_at = drive_until_hold(bench, live, runner, clock, case)
+        h, client = bench.host, runner.machine.client
+        assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+        assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
+        (result,) = [m for m in told if m["type"] == "trial"]
+        assert not result["ok"]
+        if case in ("stop", "stop_late"):
+            assert result["ended"] == "stopped", result
+        elif case == "lease":
+            assert "page #17 no longer leads" in result["ended"]
+        else:
+            check_level_return(case, result["ended"], client.of("target"), bench)
+        if case != "back":
+            # The estimate is followed to LOST (0.5 s), however far or still the ball: pictures or a Stop after that change nothing.
+>           assert levelling_at is not None and 0.35 < levelling_at < 0.7, (case, levelling_at)
+E           AssertionError: ('broken', 0.24999999999999467)
+E           assert (0.24999999999999467 is not None and 0.35 < 0.24999999999999467)
+
+tests/test_camera_lost.py:512: AssertionError
+_______________ test_what_is_sent_after_the_last_picture[silent] _______________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'silent'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        near_centre = case in (
+            "back_late",
+            "stop_late",
+            "stop",
+            "lease",
+        )  # (return to level takes longer: Stop/lease land inside it)
+        bench, live, runner, clock, told = blind_trial(
+            rig_json,
+            case,
+            xy=(10.0, 0.0) if near_centre else (65.0, 0.0),
+            secs=0.6 if case == "stop_late" else 1.0,
+        )
+        levelling_at = drive_until_hold(bench, live, runner, clock, case)
+        h, client = bench.host, runner.machine.client
+        assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+        assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
+        (result,) = [m for m in told if m["type"] == "trial"]
+        assert not result["ok"]
+        if case in ("stop", "stop_late"):
+            assert result["ended"] == "stopped", result
+        elif case == "lease":
+            assert "page #17 no longer leads" in result["ended"]
+        else:
+            check_level_return(case, result["ended"], client.of("target"), bench)
+        if case != "back":
+            # The estimate is followed to LOST (0.5 s), however far or still the ball: pictures or a Stop after that change nothing.
+>           assert levelling_at is not None and 0.35 < levelling_at < 0.7, (case, levelling_at)
+E           AssertionError: ('silent', 0.24999999999999467)
+E           assert (0.24999999999999467 is not None and 0.35 < 0.24999999999999467)
+
+tests/test_camera_lost.py:512: AssertionError
+_______________ test_what_is_sent_after_the_last_picture[unseen] _______________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'unseen'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        near_centre = case in (
+            "back_late",
+            "stop_late",
+            "stop",
+            "lease",
+        )  # (return to level takes longer: Stop/lease land inside it)
+        bench, live, runner, clock, told = blind_trial(
+            rig_json,
+            case,
+            xy=(10.0, 0.0) if near_centre else (65.0, 0.0),
+            secs=0.6 if case == "stop_late" else 1.0,
+        )
+        levelling_at = drive_until_hold(bench, live, runner, clock, case)
+        h, client = bench.host, runner.machine.client
+        assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+        assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
+        (result,) = [m for m in told if m["type"] == "trial"]
+        assert not result["ok"]
+        if case in ("stop", "stop_late"):
+            assert result["ended"] == "stopped", result
+        elif case == "lease":
+            assert "page #17 no longer leads" in result["ended"]
+        else:
+            check_level_return(case, result["ended"], client.of("target"), bench)
+        if case != "back":
+            # The estimate is followed to LOST (0.5 s), however far or still the ball: pictures or a Stop after that change nothing.
+>           assert levelling_at is not None and 0.35 < levelling_at < 0.7, (case, levelling_at)
+E           AssertionError: ('unseen', 0.24999999999999467)
+E           assert (0.24999999999999467 is not None and 0.35 < 0.24999999999999467)
+
+tests/test_camera_lost.py:512: AssertionError
+________________ test_what_is_sent_after_the_last_picture[stop] ________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'stop'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        near_centre = case in (
+            "back_late",
+            "stop_late",
+            "stop",
+            "lease",
+        )  # (return to level takes longer: Stop/lease land inside it)
+        bench, live, runner, clock, told = blind_trial(
+            rig_json,
+            case,
+            xy=(10.0, 0.0) if near_centre else (65.0, 0.0),
+            secs=0.6 if case == "stop_late" else 1.0,
+        )
+        levelling_at = drive_until_hold(bench, live, runner, clock, case)
+        h, client = bench.host, runner.machine.client
+        assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+        assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
+        (result,) = [m for m in told if m["type"] == "trial"]
+        assert not result["ok"]
+        if case in ("stop", "stop_late"):
+            assert result["ended"] == "stopped", result
+        elif case == "lease":
+            assert "page #17 no longer leads" in result["ended"]
+        else:
+            check_level_return(case, result["ended"], client.of("target"), bench)
+        if case != "back":
+            # The estimate is followed to LOST (0.5 s), however far or still the ball: pictures or a Stop after that change nothing.
+>           assert levelling_at is not None and 0.35 < levelling_at < 0.7, (case, levelling_at)
+E           AssertionError: ('stop', 0.24999999999999467)
+E           assert (0.24999999999999467 is not None and 0.35 < 0.24999999999999467)
+
+tests/test_camera_lost.py:512: AssertionError
+_______________ test_what_is_sent_after_the_last_picture[lease] ________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'lease'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        near_centre = case in (
+            "back_late",
+            "stop_late",
+            "stop",
+            "lease",
+        )  # (return to level takes longer: Stop/lease land inside it)
+        bench, live, runner, clock, told = blind_trial(
+            rig_json,
+            case,
+            xy=(10.0, 0.0) if near_centre else (65.0, 0.0),
+            secs=0.6 if case == "stop_late" else 1.0,
+        )
+        levelling_at = drive_until_hold(bench, live, runner, clock, case)
+        h, client = bench.host, runner.machine.client
+        assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+        assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
+        (result,) = [m for m in told if m["type"] == "trial"]
+        assert not result["ok"]
+        if case in ("stop", "stop_late"):
+            assert result["ended"] == "stopped", result
+        elif case == "lease":
+            assert "page #17 no longer leads" in result["ended"]
+        else:
+            check_level_return(case, result["ended"], client.of("target"), bench)
+        if case != "back":
+            # The estimate is followed to LOST (0.5 s), however far or still the ball: pictures or a Stop after that change nothing.
+>           assert levelling_at is not None and 0.35 < levelling_at < 0.7, (case, levelling_at)
+E           AssertionError: ('lease', 0.24999999999999467)
+E           assert (0.24999999999999467 is not None and 0.35 < 0.24999999999999467)
+
+tests/test_camera_lost.py:512: AssertionError
+_____________ test_what_is_sent_after_the_last_picture[back_late] ______________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'back_late'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        near_centre = case in (
+            "back_late",
+            "stop_late",
+            "stop",
+            "lease",
+        )  # (return to level takes longer: Stop/lease land inside it)
+        bench, live, runner, clock, told = blind_trial(
+            rig_json,
+            case,
+            xy=(10.0, 0.0) if near_centre else (65.0, 0.0),
+            secs=0.6 if case == "stop_late" else 1.0,
+        )
+        levelling_at = drive_until_hold(bench, live, runner, clock, case)
+        h, client = bench.host, runner.machine.client
+        assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+        assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
+        (result,) = [m for m in told if m["type"] == "trial"]
+        assert not result["ok"]
+        if case in ("stop", "stop_late"):
+            assert result["ended"] == "stopped", result
+        elif case == "lease":
+            assert "page #17 no longer leads" in result["ended"]
+        else:
+            check_level_return(case, result["ended"], client.of("target"), bench)
+        if case != "back":
+            # The estimate is followed to LOST (0.5 s), however far or still the ball: pictures or a Stop after that change nothing.
+>           assert levelling_at is not None and 0.35 < levelling_at < 0.7, (case, levelling_at)
+E           AssertionError: ('back_late', 0.24999999999999467)
+E           assert (0.24999999999999467 is not None and 0.35 < 0.24999999999999467)
+
+tests/test_camera_lost.py:512: AssertionError
+_____________ test_what_is_sent_after_the_last_picture[stop_late] ______________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'stop_late'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        near_centre = case in (
+            "back_late",
+            "stop_late",
+            "stop",
+            "lease",
+        )  # (return to level takes longer: Stop/lease land inside it)
+        bench, live, runner, clock, told = blind_trial(
+            rig_json,
+            case,
+            xy=(10.0, 0.0) if near_centre else (65.0, 0.0),
+            secs=0.6 if case == "stop_late" else 1.0,
+        )
+        levelling_at = drive_until_hold(bench, live, runner, clock, case)
+        h, client = bench.host, runner.machine.client
+        assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+        assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
+        (result,) = [m for m in told if m["type"] == "trial"]
+        assert not result["ok"]
+        if case in ("stop", "stop_late"):
+            assert result["ended"] == "stopped", result
+        elif case == "lease":
+            assert "page #17 no longer leads" in result["ended"]
+        else:
+            check_level_return(case, result["ended"], client.of("target"), bench)
+        if case != "back":
+            # The estimate is followed to LOST (0.5 s), however far or still the ball: pictures or a Stop after that change nothing.
+>           assert levelling_at is not None and 0.35 < levelling_at < 0.7, (case, levelling_at)
+E           AssertionError: ('stop_late', 0.24999999999999467)
+E           assert (0.24999999999999467 is not None and 0.35 < 0.24999999999999467)
+
+tests/test_camera_lost.py:512: AssertionError
+_______ test_a_blind_balance_follows_the_estimate_to_lost[xy0-v0-5000.0] _______
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+xy = (65.0, 0.0), v = (0.0, 0.0), hold = 5000.0
+
+    @pytest.mark.parametrize(
+        "xy,v,hold",
+        [((65.0, 0.0), (0.0, 0.0), 5000.0), ((30.0, 0.0), (0.0, 0.0), 5000.0), ((30.0, 0.0), (200.0, 0.0), 0.0)],
+    )
+    def test_a_blind_balance_follows_the_estimate_to_lost(rig_json, xy, v, hold):
+        """Far or near, still or rolling: the estimate is spent at LOST (0.5 s), not earlier."""
+        bench, live, runner, clock, told = blind_trial(rig_json, "silent", xy=xy, v=v, hold=hold)
+        at = drive_until_hold(bench, live, runner, clock, "silent")
+>       assert at is not None and 0.4 <= at <= 0.65, at
+E       AssertionError: 0.24999999999999467
+E       assert (0.24999999999999467 is not None and 0.4 <= 0.24999999999999467)
+
+tests/test_camera_lost.py:525: AssertionError
+_______ test_a_blind_balance_follows_the_estimate_to_lost[xy1-v1-5000.0] _______
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+xy = (30.0, 0.0), v = (0.0, 0.0), hold = 5000.0
+
+    @pytest.mark.parametrize(
+        "xy,v,hold",
+        [((65.0, 0.0), (0.0, 0.0), 5000.0), ((30.0, 0.0), (0.0, 0.0), 5000.0), ((30.0, 0.0), (200.0, 0.0), 0.0)],
+    )
+    def test_a_blind_balance_follows_the_estimate_to_lost(rig_json, xy, v, hold):
+        """Far or near, still or rolling: the estimate is spent at LOST (0.5 s), not earlier."""
+        bench, live, runner, clock, told = blind_trial(rig_json, "silent", xy=xy, v=v, hold=hold)
+        at = drive_until_hold(bench, live, runner, clock, "silent")
+>       assert at is not None and 0.4 <= at <= 0.65, at
+E       AssertionError: 0.24999999999999467
+E       assert (0.24999999999999467 is not None and 0.4 <= 0.24999999999999467)
+
+tests/test_camera_lost.py:525: AssertionError
+________ test_a_blind_balance_follows_the_estimate_to_lost[xy2-v2-0.0] _________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+xy = (30.0, 0.0), v = (200.0, 0.0), hold = 0.0
+
+    @pytest.mark.parametrize(
+        "xy,v,hold",
+        [((65.0, 0.0), (0.0, 0.0), 5000.0), ((30.0, 0.0), (0.0, 0.0), 5000.0), ((30.0, 0.0), (200.0, 0.0), 0.0)],
+    )
+    def test_a_blind_balance_follows_the_estimate_to_lost(rig_json, xy, v, hold):
+        """Far or near, still or rolling: the estimate is spent at LOST (0.5 s), not earlier."""
+        bench, live, runner, clock, told = blind_trial(rig_json, "silent", xy=xy, v=v, hold=hold)
+        at = drive_until_hold(bench, live, runner, clock, "silent")
+>       assert at is not None and 0.4 <= at <= 0.65, at
+E       AssertionError: 0.24999999999999467
+E       assert (0.24999999999999467 is not None and 0.4 <= 0.24999999999999467)
+
+tests/test_camera_lost.py:525: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[broken]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[silent]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[unseen]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[stop]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[lease]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[back_late]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[stop_late]
+FAILED tests/test_camera_lost.py::test_a_blind_balance_follows_the_estimate_to_lost[xy0-v0-5000.0]
+FAILED tests/test_camera_lost.py::test_a_blind_balance_follows_the_estimate_to_lost[xy1-v1-5000.0]
+FAILED tests/test_camera_lost.py::test_a_blind_balance_follows_the_estimate_to_lost[xy2-v2-0.0]
+10 failed, 35 passed in 2.84s
+rc=1
