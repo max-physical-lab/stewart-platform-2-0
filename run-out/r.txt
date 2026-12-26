@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "/tmp/probe.py", line 8, in <module>
+    assert realhold._trial_done(tr, None, b, 0.0, None) is False, "done-guard: blind counted done"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: done-guard: blind counted done
+RC:1
