@@ -8,7 +8,7 @@ TAPE: a tape file, a record name of this state dir, or a pattern of record names
 sightings by the one judge (host/base/balljudge.py), `hub_said` what the hub had said of it. Distances are from the target in force (the centre until the
 tape's first `target` line, and from its `put_down` on, when the ball is taken home and left), or from where the path a test follows had the ball be.
 Outside force: the ball's velocity changed by more than the plate's tilt and motion could (`outside_force`).
-Lag: how old the command the plate was following was (the tape's `aim_age_ms`), against the most the law allows (the tape's `law`).
+Lag: how old the command the plate was following was (the tape's `aim_age_ms`: link time since the daemon received that target).
 Stalls and faults come from the link log of the hub that ran the tape. Figures: bench/ballplots.py. The video's frames are joined to the tape's
 by the one constant between camd's `mono` and the tape's `t_exp`."""
 
@@ -243,28 +243,22 @@ def placed(t: np.ndarray, xy: np.ndarray) -> np.ndarray:
     return out
 
 
-def lag(run: RunLog, law: dict[str, Any], t0: float, t1: float) -> tuple[ballplots.Lag | None, dict[str, Any] | None]:
-    """The age of the command the plate was following between host times t0 and t1: the line of the figure, and its numbers (ms): median, p95, max,
-    and against the law's bound (`allowed`; None: a tape whose law kept none) the whole time over it and its longest stretch (s). (None, None): the
-    tape kept no age, or no pose stream was followed."""
+def lag(run: RunLog, t0: float, t1: float) -> tuple[ballplots.Lag | None, dict[str, Any] | None]:
+    """The age of the command the plate was following between host times t0 and t1: the line of the figure, and its numbers (ms): median, p95, max.
+    The age counts from the daemon's receipt of the target, not from any camera exposure. (None, None): the tape kept no age, or no pose stream
+    was followed."""
     if run.aim_age_ms is None:
         return None, None
     k = (run.tick_t >= t0) & (run.tick_t <= t1) & np.isfinite(run.aim_age_ms)
     if not k.any():
         return None, None
-    t, ms, allowed = run.tick_t[k] - t0, run.aim_age_ms[k], law.get("max_command_age_ms")
+    t, ms = run.tick_t[k] - t0, run.aim_age_ms[k]
     numbers: dict[str, Any] = {
         "median_ms": round(float(np.median(ms)), 1),
         "p95_ms": round(float(np.percentile(ms, 95)), 1),
         "max_ms": round(float(ms.max()), 1),
-        "allowed_ms": allowed,
     }
-    if allowed is not None:
-        over = np.r_[False, ms > allowed, False]
-        first, last = np.flatnonzero(over[1:] & ~over[:-1]), np.flatnonzero(over[:-1] & ~over[1:]) - 1
-        spans = t[last] - t[first]
-        numbers |= {"over_s": round(float(spans.sum()), 2), "over_longest_s": round(float(spans.max(initial=0.0)), 2)}
-    return ballplots.Lag(t, ms, allowed), numbers
+    return ballplots.Lag(t, ms), numbers
 
 
 def _every(docs: list[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
@@ -364,7 +358,7 @@ def analyse(name: str, cam: Camera, rig: dict[str, Any], radius_mm: float) -> tu
     if kept is not None:
         doc["test"] = judged(kept, t, xy, camera_fps(rig), np.column_stack([run.tick_t, run.setpoint[:, 3:5]]))
     doc["rail"] = tracking.rail_score(t[ok], xy[ok])
-    line, late = lag(run, tape.run_meta(read.document.header).get("law") or {}, float(t[0]), float(t[-1]))
+    line, late = lag(run, float(t[0]), float(t[-1]))
     doc |= {**summary(t, off, pose, [m[0] - t[0] for m in moves]), "lag": late}
     kicks = outside_force(t, xy, pose, rig["platform"]["radius"] - radius_mm) - t[0]
     kicks = kicks[kicks >= 0.5]  # (at the start the ball may be rolling in and the plate leaving home)

@@ -267,3 +267,69 @@ def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_star
             await a.close()
 
     run(go(), 400)
+
+
+def test_a_balance_whose_commands_stop_reaching_the_plate_rests_there_and_goes_on_by_itself(tmp_path, monkeypatch):
+    """The host is held up mid-balance: the daemon's 50 ms expiry brakes the plate to rest at once and logs it
+    (`rt_stream_expired`); no age ends the balance (#2020), and when commands come back the same balance goes on by
+    itself to its own end. The expiry's timing on the daemon clock is rtcore/crates/sp2-core/tests/command_age.rs's
+    and its logging tests/test_rtclient_clock_offset.py's; this holds only the plate at rest and the balance un-ended,
+    asked from outside (the setpoint, the trial, the log)."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+
+    async def go():
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+            a = await _enabled(c, hub, live)
+            s, link = live.session, live.session.machine
+            await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, 0], "height": 0, "v": [0, 0]}))
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 30, "record": "held"}))
+            await until(lambda: live.trials.trial is not None, 120)
+            await until(
+                lambda: (
+                    isinstance(s.host.mode, Balance) and s.host.mode.approach is None and s.host.mode.ball is not None
+                ),
+                120,
+            )
+            mode = s.host.mode
+            t0 = s.host.t
+            await until(lambda: s.host.t > t0 + 1.0, 60)
+            holds0 = len(link.log.events("watchdog_hold"))
+
+            real_send, held = link.client.send_pose_target, {"drop": False}
+
+            def send(pose, ttl_s):
+                return True if held["drop"] else real_send(pose, ttl_s)
+
+            monkeypatch.setattr(link.client, "send_pose_target", send)
+
+            async def held_up(expiries: int) -> None:
+                """Commands stop reaching the plate: the stream expires at once, the plate comes to rest and stays
+                there, and the balance is not ended."""
+                stopped = s.host.t
+                await until(lambda: len(link.log.events("rt_stream_expired")) >= expiries, 60)
+                assert s.host.t - stopped < 2.0, "the stream expired long after the commands stopped"
+                assert link.stats["stream_expired"] is True, link.stats
+                while True:
+                    rest, t = s.host.setpoint.copy(), s.host.t
+                    await until(lambda t=t: s.host.t > t + 0.3, 60)
+                    if np.allclose(s.host.setpoint, rest, atol=0.02):
+                        break
+                assert s.host.mode is mode and live.trials.trial is not None
+                assert len(link.log.events("watchdog_hold")) == holds0
+
+            held["drop"] = True
+            await held_up(1)  # held up 0.3 s and more, then commands come back
+            held["drop"] = False
+            await until(
+                lambda: link.stats["stream_expired"] is False and (link.stats["aim_age_ms"] or 999.0) < 50.0, 60
+            )
+            assert s.host.mode is mode and live.trials.trial is not None  # it went on by itself, un-ended
+
+            held["drop"] = True
+            await held_up(2)  # and for good, until commands come back
+            held["drop"] = False
+            assert (await next_msg(a, "trial", timeout=180))["ended"] == "done"
+            assert len(link.log.events("watchdog_hold")) == holds0
+            await a.close()
+
+    run(go(), 500)

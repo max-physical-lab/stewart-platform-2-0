@@ -5,7 +5,6 @@ model is one more branch here and one entry in host/contract/modereg.py MODES.""
 from __future__ import annotations
 
 from control.balancer import Balancer
-from control.loopmargin import loop_margin
 
 from host.safety.accel import A_PLAN
 from host.session.modectx import ModeContext
@@ -39,20 +38,17 @@ def build(ctx: ModeContext, mode: str, plan):
 
 def limits(mode) -> dict:
     """A built mode's law as it was bound (control/feasible.py): its cone (deg), the shaper's ω (rad/s), the tilt's rate bound r (mm/s³), dw
-    (mm/s⁴), the crank's peak speed (deg/s), how old the command the plate follows may be (ms) and one turn of the loop (ms)
-    (control/loopmargin.py); {} for a mode with no such law."""
+    (mm/s⁴) and the crank's peak speed (deg/s); {} for a mode with no such law."""
     law = mode.policy if isinstance(mode, Balance) else None
     if not isinstance(law, Balancer) or law.limits is None or law.K is None:
         return {}
-    lim, margin = law.limits, loop_margin(law.K, law.omega, law.calm, law.lag)
+    lim = law.limits
     return {
         "cone_deg": round(law.cone, 3),
         "omega": round(law.omega, 3),
         "w_cap": round(lim.w_cap, 1),
         "dw": round(lim.dw, 1),
         "v_peak": round(lim.v_peak, 1),
-        "max_command_age_ms": round(margin.max_command_age_s * 1e3, 1),
-        "loop_period_ms": round(margin.period_s * 1e3, 1),
     }
 
 
