@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+diff --git a/control/balancer.py b/control/balancer.py
+index e22bf3831..d5ee43fe7 100644
+--- a/control/balancer.py
++++ b/control/balancer.py
+@@ -221,7 +221,12 @@ def bias_ahead(est: dict[str, Any], late: float, target_speed: float) -> NDArray
+     # speed we have to maintain. As in _stays, trust friction to finish a stop only up to STOP_V.
+     impulse = late * est["drag"]
+     stopping = min(STOP_V, max(impulse - target_speed, 0.0))
+-    brake = speed / math.sqrt(variance + max(speed * speed + stopping * stopping, impulse * impulse))
++    if est["free"]:
++        brake = confidence
++        if impulse > speed:
++            brake *= speed / impulse
++    else:
++        brake = speed / math.sqrt(variance + max(speed * speed + stopping * stopping, impulse * impulse))
+     angle = speed * late / r
+     # Only the change along travel needs its direction. The current side should not fade like
+     # a bump when that direction is uncertain. Even a 160 ms lead at 200 mm/s and r=20 mm loses 8% to phase error.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
