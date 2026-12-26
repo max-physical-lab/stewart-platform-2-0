@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /home/user/stewart-platform-2-0/.venv/bin/python
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 70 items / 68 deselected / 2 selected
+
+tests/test_recalibrate.py::test_through_the_hub_the_level_step_stores_the_level PASSED [ 50%]
+tests/test_recalibrate.py::test_through_the_hub_the_level_step_reads_an_open_session_recording PASSED [100%]
+
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798251985-27720.xml -
+================= 2 passed, 68 deselected in 149.27s (0:02:29) =================
