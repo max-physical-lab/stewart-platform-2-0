@@ -1,0 +1,33 @@
+== sigma vs gap (rolling, correct at 10.0 pos(20,0), then predict in 10ms steps, a=0) ==
+gap=0.05 sigma=0.30 lies=False can=True
+gap=0.10 sigma=0.30 lies=False can=True
+gap=0.15 sigma=0.30 lies=False can=True
+gap=0.20 sigma=9.22 lies=False can=True
+gap=0.25 sigma=15.43 lies=False can=False
+gap=0.30 sigma=18.60 lies=False can=False
+gap=0.35 sigma=20.30 lies=False can=False
+gap=0.40 sigma=21.32 lies=False can=False
+gap=0.45 sigma=22.04 lies=False can=False
+gap=0.50 sigma=22.66 lies=False can=False
+gap=0.55 sigma=23.26 lies=False can=False
+gap=0.60 sigma=23.89 lies=False can=False
+gap=0.65 sigma=24.56 lies=False can=False
+gap=0.70 sigma=25.29 lies=False can=False
+== P1 stale ball[1]: last taken (60,0) at 10s, estimate predicted to (42,0) by 10.35 ==
+est_pos=[48.38300012  0.        ] sigma=39.33 lies=False ball=(10.0, array([60.,  0.])) can(gap=.35)=False
+== P2 converse: last taken (40,0), estimate predicted out to >(45) by 10.30 ==
+est_pos=[69.9993198  0.       ] sigma=37.32 lies=False ball=(10.0, array([40.,  0.])) can(gap=.30)=False
+== P3 stamp going back: correct rejects out-of-order, seen frozen ==
+seen after 10.10 correct (<= max(_at,seen)) = 10.1
+seen after back-stamp 10.05 = 10.1 pos=[12.71198667  0.        ]
+== P4 never-seen + live empty pictures: camera_lost ==
+est.x=None seen=-inf camera_lost=None (age 0.01 forever: pictures arriving, ball never taken)
+== P5 gate-rejected frames (air/hand): seen frozen, m.seen advances ==
+can(gap=.30, ball=65)=False camera_lost='the ball has not been seen for 0.3 s: levelling the plate'
+== P6 fault + gap<0.2 vs near rolling: follows broken camera until clause ==
+sigma=0.30 can=True camera_lost=None
+== P7 level_off during normal end with captured rest: lean overwritten by level/(1+gain) ==
+before: rest=[-700.    0.] level=[0. 0.] gain=0.000
+after level_off: lean=[0. 0.] levelling=True rest(still)=[-700.    0.] -> _given uses lean, rest ignored
+== P8 level_off second call ignored (first reason/lean stays) ==
+lean unchanged=True reason='camera'
