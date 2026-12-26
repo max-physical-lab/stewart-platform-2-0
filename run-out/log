@@ -1,0 +1,49 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[('F1', 'L:tennis', 6), 20000, False, {'mark': 'tilt travelled for nothing (deg/s)', 'why': 'shakes', 'value': np.float64(1.96), 'limit': '<= 1', 'share': np.float64(1.288)}, {'r_mm': 1.1, 'mm_s': 0.0, 'level_s': 1.22}, np.float64(1.96), 'b db flips free_step target_step side heavy sigma late demand speed drag t a_frac rate_frac cap', [592.66999, 362.63585, 0.0, 0.0, 0.10672, 44.45996, 51.88708, 0.34665, 0.1215, 41.88795, 114.81305, 522.35756, 31.8556, 0.25305, 1.05585, 2288.73357], 0, 0, 'largest target step', [0.10672, 0.1215, 12.39349, 25.37811, 241.46967], '3-6', 3.49215496681003]
+[('F1', 'L:tennis', 8), 21084, False, {'mark': 'rms distance off the path (mm)', 'why': 'off', 'value': 15.6, 'limit': '<= 15', 'rms_mm': 15.6, 'max_mm': 40.3, 'at_s': 2.84, 'lag_ms': 120}, {'r_mm': 0.6, 'mm_s': 0.0, 'level_s': 2.53}, np.float64(0.42), 'b db flips free_step target_step side heavy sigma late demand speed drag t a_frac rate_frac cap', [462.68624, 358.58598, 0.0, 0.0, 0.00342, 27.07913, 35.90129, 0.3, 0.12162, 41.88795, 152.53354, 309.36894, 33.2106, 0.41095, 1.25927, 2288.73357], 0, 0, 'largest target step', [0.00342, 0.12162, 0.46622, 17.77324, 59.322], '3-6', 11.442153001788414]
+[('H3', 'L:tennis', 6), 20000, True, None, {'r_mm': 4.6, 'mm_s': 0.0, 'level_s': 1.22}, np.float64(0.37), 'b db flips free_step target_step side heavy sigma late demand speed drag t a_frac rate_frac cap', [447.98081, 129.56153, 0.0, 0.0, 1.52608, 34.86705, 38.57298, 0.35358, 0.1215, 169.23512, 169.67138, 254.03163, 31.8556, 0.43121, 1.42308, 2288.73357], 0, 0, 'largest target step', [1.52608, 0.1215, 0.0, 158.47644, 175.16956], '3-6', 5.807750224771453]
+[('G4', 'L:tennis', 8), 23600, True, None, {'r_mm': 7.9, 'mm_s': 0.0, 'level_s': 5.39}, np.float64(0.62), 'b db flips free_step target_step side heavy sigma late demand speed drag t a_frac rate_frac cap', [491.37097, 145.55967, 0.0, 0.0, 0.0, 22.06416, 29.96997, 0.3, 0.12162, 0.0, 184.67316, 214.78287, 36.3556, 0.45736, 1.3631, 2288.73357], 0, 0, 'largest target step', [0.0, 0.12162, 0.0, 0.0, 120.0], '3-6', 9.874974668989818]
+[('F1', 'pingpong', 0), 20465, True, None, {'r_mm': 1.7, 'mm_s': 0.0, 'level_s': 1.08}, np.float64(0.48), 'b db flips free_step target_step side heavy sigma late demand speed drag t a_frac rate_frac cap', [244.15317, 59.30067, 0.0, 0.0, 0.00025, 12.1603, 23.54682, 0.3, 0.12168, 41.88795, 67.7295, 120.0, 32.7406, 0.26606, 0.99064, 2288.73357], 0, 0, 'largest target step', [0.00025, 0.12168, 1.30551, 8.39019, 22.02742], '3-6', 0.8652726992031823]
+[('F5', 'L:pingpong', 3), 20000, True, None, {'r_mm': 0.6, 'mm_s': 0.0, 'level_s': 1.12}, np.float64(0.09), 'b db flips free_step target_step side heavy sigma late demand speed drag t a_frac rate_frac cap', [462.55938, 240.78482, 0.0, 0.0, 0.00285, 30.78818, 35.52662, 0.3, 0.12168, 184.21164, 198.61753, 165.26756, 33.1519, 0.36609, 0.82683, 2288.73357], 0, 0, 'largest target step', [0.00285, 0.12168, 1.05272, 4.49923, 78.25968], '3-6', 2.3642508581720048]
+[('H1', 'tennis', 0), 20000, True, None, {'r_mm': 2.6, 'mm_s': 0.0, 'level_s': 1.25}, np.float64(0.19), 'b db flips free_step target_step side heavy sigma late demand speed drag t a_frac rate_frac cap', [524.28801, 287.57445, 0.0, 0.0, 4.99407, 12.10697, 13.68589, 0.3, 0.12163, 65.0117, 148.27607, 135.05505, 31.8556, 0.36272, 0.93766, 2288.73357], 0, 0, 'largest target step', [4.99407, 0.12163, 0.0, 49.11661, 128.22449], '3-6', 4.7345398774299765]
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/rhbwatch.py", line 34, in run
+    p,log,_=m.play(test,seed,orders=0 if learned else None,drawn=machines.learned(truth,seed) if learned else None)
+            ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 95, in play
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(m.ball)
+                                                                    ~~~~~~~^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 295, in resolve
+    raise ValueError(f"ball {spec!r}: one of {list(BALLS)}, rand:<seed>, or <name>:field=value[,..]")
+ValueError: ball 'heavy=0.00044': one of ['pingpong', 'golf', 'tennis'], rand:<seed>, or <name>:field=value[,..]
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/rhbwatch.py", line 43, in <module>
+    for row in ex.map(run,cases):print(row,flush=True)
+               ~~~~~~^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 453, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'heavy=0.00044': one of ['pingpong', 'golf', 'tennis'], rand:<seed>, or <name>:field=value[,..]
