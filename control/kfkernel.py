@@ -455,17 +455,21 @@ def _not_its_own(x, a0, a1, was, s):
 def _learn_sight(x, P, m, Z, t, z0, z1, s):
     """The sighting error's variance learnt from the innovations: a filter that has it right has white ones, so what is too small in it leaves the
     innovations correlated from one frame to the next by the share of it that survives a frame (`keepb`), and what is too large anticorrelated. Only
-    while the speed is known closer than STOPS_V: before that the innovations are the speed's own error, not the sighting's. Capped at meas_mm², the
-    least a frame is taken to miss by."""
+    while the speed is known closer than STOPS_V and the drag closer than half of any ball's: before that the innovations are those errors, not the
+    sighting's. Capped at sight_max_mm²."""
     n = int(m[COUNT])
     if n < 2:
         return
     dt = t - Z[(n - 2) % FRAMES, 0]
     vx, vy = z0 - x[0] - x[13], z1 - x[1] - x[14]
-    if 0 < dt <= NOISE_GAP and P[2, 2] + P[3, 3] < 2 * STOPS_V * STOPS_V:
+    if (
+        0 < dt <= NOISE_GAP
+        and P[2, 2] + P[3, 3] < 2 * STOPS_V * STOPS_V
+        and P[8, 8] < s.drag_sd * s.drag_sd / 4
+    ):
         m[COV] += s.adapt * ((vx * m[PV] + vy * m[PV + 1]) / 2 - m[COV])
         keepb = 1 / (1 + math.sqrt(x[2] * x[2] + x[3] * x[3]) * dt / s.sight_len_mm)
-        m[SIGHT] = min(max(m[SIGHT] + s.adapt * m[COV] / max(keepb, 0.25), 0.0), s.meas_mm * s.meas_mm)
+        m[SIGHT] = min(max(m[SIGHT] + s.adapt * m[COV] / max(keepb, 0.25), 0.0), s.sight_max_mm * s.sight_max_mm)
     m[PV], m[PV + 1] = vx, vy
 
 
