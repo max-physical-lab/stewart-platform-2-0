@@ -172,10 +172,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     // 10 Hz HEALTH frames (6.4 s at a stalled consumer); kept off ev_ser so they cannot evict BoardFault. A full ring drops its OLDEST frame
     // and counts it (health_ring.rs), so the newest frame, with the G474's latest latched ambiguity, is never the one lost; each frame it keeps
     // carries its receipt (protocol.rs HealthEvent::rx_s), so a backlog reads old at the host (#1420).
-    let health = Arc::new(DropOldestRing::new(
-        HEALTH_SLOTS,
-        Arc::clone(&events_refused),
-    ));
+    let health = Arc::new(DropOldestRing::new(HEALTH_SLOTS, Arc::default()));
     let health_ser = Arc::clone(&health);
     let (beat, beat_stream) = reader_history::channel(Arc::clone(&events_refused));
     let (target, target_stream) = reader_history::channel(Arc::clone(&events_refused));

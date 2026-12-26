@@ -83,7 +83,7 @@ def ended(s, go: Go) -> dict:
         fault = f"; the machine is in fault: {st.fault or 'no reason given'}" if st.state == "fault" else ""
         return {"outcome": "dropped", "why": f"{go.dropped}{fault}", "t": round(s.runner.clock.now(), 6)}
     h = s.host
-    age = float(np.max(h.sync.local(h.t) - h.enc.t)) if h.enc is not None else math.inf
+    age = float(np.max(h.sync.local(s.runner.clock.now()) - h.enc.t)) if h.enc is not None else math.inf
     if go.parked is not None:
         outcome = "done"
     elif not age <= READ_FRESH:  # (NaN: a leg never read)

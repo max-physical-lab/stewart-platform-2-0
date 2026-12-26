@@ -66,8 +66,11 @@ class DaemonStub:
     def load_trajectory(self, traj_id: int, dt: float, poses: Any, recovery: bool = False) -> None:
         self.rpc("load_trajectory", {"traj_id": traj_id, "dt": dt, "poses": poses, "recovery": recovery})
 
-    def send_pose_target(self, pose: Any, ttl_s: float) -> None:
+    def send_pose_target(self, pose: Any, ttl_s: float | Callable[[], float | None]) -> bool:
+        if callable(ttl_s) and ttl_s() is None:
+            return False
         self._hear("target", pose)
+        return True
 
     def _hear(self, cmd: str, params: Any) -> None:
         self.on(cmd)

@@ -37,7 +37,7 @@ from host.rules import zeros
 from host.session import heard
 from host.session.basicmodes import Ends, Hold
 from host.session.brake import stop_mode
-from host.session.scriptrun import POSE_TTL_S
+from host.session.scriptrun import POSE_TTL_S, ScriptRun
 
 from .stopadmission import PENDING_WHY
 
@@ -234,6 +234,8 @@ class Orders:
         ended = self._r.host.mode
         if isinstance(ended, Ends) and (why := ended.dropped or ended.cut) is not None:
             self._say("hold", why=why)
+        if not self._r.fresh(self._r.clock.now()):
+            self._r.host.ticks.clear()
         self._put(stop_mode(self._r.host, label), None)
         if self._hold.sent is None and (client := self._client()) is not None:
             with contextlib.suppress(RtError):
@@ -262,10 +264,28 @@ class Orders:
             if self._path is not None:
                 if zeros.recovering(mode):
                     self._renew(mode, self._path)
-            elif not isinstance(mode, Hold) and r.host.power == "on" and not r.stop_pending() and self.cal_late is None:
-                pose = [float(x) for x in mode.pose(r.clock.now(), r.host)]
-                client.send_pose_target(pose, POSE_TTL_S)
-                heard.ask(r.host.asked, r.clock.now(), pose)
+            elif not isinstance(mode, Hold) and r.host.power == "on" and self.cal_late is None:
+                self._target(client, mode)
+
+    def _target(self, client: RtClient, mode: Any) -> None:
+        r = self._r
+        made = r.clock.now()
+        if r.stop_pending() or not r.fresh(made):
+            return
+        pose = [float(x) for x in mode.pose(made, r.host)]
+
+        def remaining() -> float | None:
+            nonlocal now
+            now = r.clock.now()
+            if isinstance(mode, ScriptRun) and mode.target_gap(now, r.host):
+                return None
+            ttl = POSE_TTL_S - (now - made)
+            # The daemon rounds a shorter TTL up to 5 ms.
+            return ttl if ttl >= 0.005 and r.fresh(now) and not r.stop_pending() else None
+
+        now = made
+        if client.send_pose_target(pose, remaining):
+            heard.ask(r.host.asked, now, pose)
 
     # ---- a camera recovery's permission (host/cal/zerogate.py arm_home_recovery): the daemon plays its path only while it is renewed ----
 

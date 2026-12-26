@@ -6,6 +6,7 @@ wall and the plant. The time is the test's: a wait of the product runs the runne
 
 from __future__ import annotations
 
+from collections.abc import Callable
 import contextlib
 import json
 import math
@@ -123,9 +124,12 @@ class Daemon:
     def load_trajectory(self, traj_id: int, dt: float, poses: Any, **_: Any) -> None:
         self.rpc("load_trajectory")
 
-    def send_pose_target(self, pose: Any, ttl_s: float) -> None:
+    def send_pose_target(self, pose: Any, ttl_s: float | Callable[[], float | None]) -> bool:
+        if callable(ttl_s) and ttl_s() is None:
+            return False
         with contextlib.suppress(RtRpcRefused):  # (a target is sent without an answer)
             self.rpc("pose")
+        return True
 
     def latest_telemetry(self) -> Telemetry:
         self.bench.point()

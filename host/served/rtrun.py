@@ -17,7 +17,7 @@ from host.base.clock import Clock
 from host.base.linkvocab import LinkError
 from host.base.rate import HOST_HZ
 from host.base.threadguard import guarded
-from host.rtclient.machine import RtMachine
+from host.rtclient.machine import RtMachine, silence_s
 from host.rtclient.protocol import TapeSample, Telemetry
 from host.rtclient.rises import Rises
 from host.session import heard
@@ -65,9 +65,9 @@ class RtRunner:
         self.tape_ticks = 0
         self._stop = threading.Event()
         self._applied_ticks = -1
+        self._applied_at: float | None = None
         # the ticks heard of and not in the host's history yet (host time s, setpoint), under _rec_lock: more than the history keeps is of no use
         self._heard: deque[tuple[float, Sequence[float]]] = deque(maxlen=math.ceil(HISTORY * self.rate))
-        self._timed = True  # the last telemetry mirrored had a host time
         self._rises = Rises()
         self.command_age = CommandAge()  # judged per telemetry frame, taken by the watchdog (realhold.watch)
         self.orders = Orders(self)  # what the daemon is told, and the host's mode with it
@@ -195,10 +195,15 @@ class RtRunner:
                 self.log.add("daemon_silent", why=why)
         self._mirror_tape()
 
+    def fresh(self, now: float) -> bool:
+        """A frame waiting on the reader cannot refresh what a mode actually sees."""
+        return self._applied_at is None or now - self._applied_at <= silence_s(self.rate)
+
     def _mirror_snap(self, snap: Telemetry) -> None:
         self._applied_ticks, st, now = snap.ticks, self.machine.to_status(snap), self.clock.now()
         ts = self.machine.host_time(snap.link_s)  # (NaN: no link time; the setpoint history keeps only timed ticks)
         with self.lock:
+            self._applied_at = ts
             self.host.t, self.host.power, self.host.unreachable = now, snap.board_state or "fault", snap.unreachable
             self.host.lost = "the crank angles have no platform pose" if snap.lost_pose else None
             if (
@@ -212,8 +217,7 @@ class RtRunner:
                 self.log.add("trim_dropped", drops=snap.trim_drops)
             self.host.trim_dropped = snap.trim_drops
             self.host.setpoint = np.asarray(snap.pose, dtype=float)
-            self._timed = math.isfinite(ts)
-            if not self._timed:
+            if not math.isfinite(ts):
                 # no host time for this tick, while the daemon may still move the setpoint: a history left standing would be read as now
                 # (stop_mode's brake from its last two ticks, a jump back to them). None is kept, so a stop holds the setpoint (#1327)
                 self.host.ticks.clear()
@@ -233,7 +237,7 @@ class RtRunner:
         with self._rec_lock:
             new = list(self._heard)
             self._heard.clear()
-        if new and self._timed:  # (while the link time is unknown, what still comes is from before it was lost)
+        if new and (self._applied_at is None or math.isfinite(self._applied_at)):
             with self.lock:
                 heard.hear(self.host.ticks, new, 1 / self.rate)
 

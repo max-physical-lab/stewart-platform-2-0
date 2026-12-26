@@ -389,6 +389,9 @@ class Keeper:
     def _settled(self, state: str, q: Sequence[float], rx: float) -> bool:
         """The reads have held within MIN_STEP for SETTLE_S of STATUS time in this state. A change of state starts over: a just released
         crank is still for a moment before it sags."""
+        if not math.isfinite(rx):
+            self._still = None
+            return False
         s = self._still
         if s is None or s[0] != state or max(abs(a - b) for a, b in zip(q, s[1], strict=True)) >= c.MIN_STEP:
             self._still = (state, tuple(q), rx)

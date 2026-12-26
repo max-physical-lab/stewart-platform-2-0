@@ -134,7 +134,7 @@ def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None, ev
         "loop": loop,
         "ticks": len(run.tick_t),
         "frames": len(run.frame_t),
-        "dropped": 0,
+        "dropped": header.get("meta", {}).get("aux_dropped", 0),
         "sent_samples": None if sent is None else len(sent),  # (null: no sender was tapped)
         "log_events": None if events is None else sum(e["kind"] not in ("stream_in", "aux") for e in events),
         "log_events_dropped": events_dropped,  # (null: no log was tapped)
