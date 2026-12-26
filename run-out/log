@@ -1,0 +1,118 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /home/user/stewart-platform-2-0/.venv/bin/python
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 8 items
+
+tests/test_real_modes_emu.py::test_balance_without_secs_is_refused_and_nothing_starts PASSED [ 12%]
+tests/test_real_modes_emu.py::test_a_10_s_trial_ends_done_with_its_verdict_and_its_run_is_written PASSED [ 25%]
+tests/test_real_modes_emu.py::test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so PASSED [ 37%]
+tests/test_real_modes_emu.py::test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended PASSED [ 50%]
+tests/test_real_modes_emu.py::test_a_trial_in_the_dark_is_refused_saying_how_to_light_it_and_nothing_moves PASSED [ 62%]
+tests/test_real_modes_emu.py::test_a_stop_while_the_balance_trial_is_built_installs_no_trial PASSED [ 75%]
+tests/test_real_modes_emu.py::test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out_of_reach_is_refused_first PASSED [ 87%]
+tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does FAILED [100%]
+
+=================================== FAILURES ===================================
+_ test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-11/test_a_trials_end_brings_the_p0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fdb5c2acd70>
+
+    def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does(tmp_path, monkeypatch):
+        """#947: the trial held the last commanded tilt, and the ball rolled off. A ball the estimate says is 60 mm off keeps the
+        plate tilted to the end; the Hold that follows is level, with no guard trip. Another balance asked for while it goes level
+        was planned from a tilted pose: refused."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        _ball_off(monkeypatch)
+    
+        async def go():
+            async with emu_server(booted=True, camera="emu") as (c, hub, live):
+                a = await _enabled(c, hub, live)
+                start = json.dumps({"type": "mode", "mode": "balance", "secs": 4})
+                await a.send_str(start)
+                await until(lambda: live.trials.trial is not None, 120)
+                s, trial = live.session, live.trials.trial
+                mode = cast(Balance, s.host.mode)
+                await until(lambda: s.host.t >= trial.t0 + trial.secs - 0.2, 60)
+                assert np.abs(s.host.setpoint - mode.base).max() > 1.0, s.host.setpoint  # tilted while it balances
+                await until(lambda: mode.ending, 60)
+                tilted, moved, ask = s.host.setpoint.copy(), threading.Event(), realmodes.ask
+    
+                def planned_meanwhile(*args, **kw):  # (a plan made before the plate moves is a good one: it would start)
+                    way = ask(*args, **kw)
+                    assert moved.wait(60)
+                    return way
+    
+                monkeypatch.setattr(realmodes, "ask", planned_meanwhile)
+                await a.send_str(start)
+                await until(lambda: not np.allclose(s.host.setpoint, tilted), 60)
+                moved.set()
+                assert (
+                    "the machine moved while it was certified"
+                    in (await next_msg(a, "refused", re="mode", timeout=120))["message"]
+                )
+                await until(lambda: isinstance(s.host.mode, Hold), 60)
+                await until(lambda: np.abs(s.host.setpoint - mode.base).max() < 0.05, 30)
+                assert s.runner.tripped is None and live.trials.trial is None and s.status().state == "on"
+                await a.close()
+    
+>       run(go(), 400)
+
+tests/test_real_modes_emu.py:269: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_real_modes_emu.py:265: in go
+    await until(lambda: np.abs(s.host.setpoint - mode.base).max() < 0.05, 30)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does.<locals>.go.<locals>.<lambda> at 0x7fdb5dff25c0>
+timeout = 30, say = None
+
+    async def until(pred, timeout=10.0, say: Callable[[], object] | None = None):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it), with what `say`
+        answers then: how things stand instead."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out" if say is None else f"timed out after {timeout:g} s: {say()}"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:163: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T02:15:13.273+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798251220-25279.xml -
+=========================== short test summary info ============================
+FAILED tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does
+=================== 1 failed, 7 passed in 141.44s (0:02:21) ====================
