@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+usage: g1r.py [-h] [--tests TESTS] [--balls BALLS] [--seeds SEEDS]
+              [--source SOURCE] [--variant VARIANT] [--trace TRACE]
+              [--ctl CTL] [--kf KF] [-j J] [--truth TRUTH]
+              [--wrong-pull WRONG_PULL]
+g1r.py: error: argument --wrong-pull: expected one argument
