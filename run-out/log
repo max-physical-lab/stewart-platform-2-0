@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.15s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 3 tests
+test ipc::flush::tests::rva_fast_reports ... rva Fast [String("follow_diag"), String("follow_diag"), String("motor_supply"), String("motor_supply")]
+ok
+test ipc::flush::tests::rva_oneshot ... rva One-shot [Object {"event": String("reply"), "id": Number(5), "ok": Bool(true), "text": String("ok")}, Object {"event": String("aux_line"), "rx_link_s": Number(0.045), "seq": Number(9), "text": String("imu 100 -200 8000 -12 34 5 6000 0123956")}]
+ok
+test ipc::flush::tests::rva_queue_exact_cut ... rva Cut bytes available=103 outcome=103 cut=Some("its output queue (262144 bytes) is full: a frame of kind 0x83 could not be queued") next=[]
+rva Cut bytes available=102 outcome=103 cut=Some("its output queue (262144 bytes) is full: a frame of kind 0x83 could not be queued") next=[String("stop_outcome")]
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.00s
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rva Sense now=5.0 stamped=0.0 age=('imu 110 -200 8000 -12 34 5 6000 0123456', 0.0) imu_blocked=False
+.
+1 passed, 5 deselected in 0.98s
