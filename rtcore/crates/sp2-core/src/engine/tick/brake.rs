@@ -183,7 +183,6 @@ impl ControlEngine {
         }
         for i in 0..LEGS {
             self.last_raw_q[i] += step[i];
-            self.q[i] += step[i];
         }
         match &mut self.mode {
             ControlMode::CrankBrake { q0, .. } => {
