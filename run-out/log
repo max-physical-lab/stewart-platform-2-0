@@ -1,0 +1,53 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+diff --git a/control/estimator.py b/control/estimator.py
+index e14299678..40d2fc948 100644
+--- a/control/estimator.py
++++ b/control/estimator.py
+@@ -98,7 +98,7 @@ class BallKF:
+     def __init__(self, k: float, spec: KFSpec = KFSpec(), *, radius_mm: float):
+         self.k, self.spec = k, spec
+         self.x: np.ndarray | None = None  # control/kfkernel.py's x, now
+-        self._s = _Numbers(*map(float, astuple(spec)), _radius(radius_mm))
++        self._s = _Numbers(*map(float, astuple(spec)), _radius(radius_mm))._replace(heavy=spec.heavy/90 * G_MM * (0.6 / math.sqrt(3))/((1+k)*radius_mm))
+         self._hit = -np.inf  # until when x is a ball just hit, as one frame has it (kfkernel `_hit`), not _x taken on
+         self.t = 0.0
+         self.seen = -np.inf  # exposure time of the last frame with the ball
+@@ -162,7 +162,7 @@ class BallKF:
+             return
+         previous = self._s
+         if radius_mm is not None and radius_mm != previous.radius_mm:
+-            self._s = previous._replace(radius_mm=_radius(radius_mm))
++            self._s = previous._replace(radius_mm=_radius(radius_mm), heavy=self.spec.heavy/90 * G_MM * (0.6 / math.sqrt(3))/((1+self.k)*radius_mm))
+             if abs(radius_mm - previous.radius_mm) > SAME * previous.radius_mm:
+                 self.restart()
+         z0, z1 = float(xy[0]), float(xy[1])
+diff --git a/control/kfkernel.py b/control/kfkernel.py
+index c90586457..78a8219f8 100644
+--- a/control/kfkernel.py
++++ b/control/kfkernel.py
+@@ -192,15 +192,6 @@ def _slopes1(x, a0, a1, dt, s):
+     bxx, byy = x[10] - back * ex * vx, x[12] - back * ey * vy
+     bxy = x[11] - back * (ex * vy + ey * vx) / 2
+     jxx, jyy, jxy = keep * bxx, keep * byy, keep * bxy
+-    if speed2 > 0:
+-        q = math.sqrt(speed2) * dt / s.uneven_mm
+-        dk = -2 * keep * dt / s.uneven_mm / (math.sqrt(speed2) * (1 + q))
+-        F[10, 2] += dk * vx * bxx
+-        F[10, 3] += dk * vy * bxx
+-        F[11, 2] += dk * vx * bxy
+-        F[11, 3] += dk * vy * bxy
+-        F[12, 2] += dk * vx * byy
+-        F[12, 3] += dk * vy * byy
+     for j in range(2, N):
+         F[4, j] += (vx * F[10, j] + vy * F[11, j]) * dt
+         F[5, j] += (vx * F[11, j] + vy * F[12, j]) * dt
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heavy 113.0 38.63971206272838 34.34723702063538
+heavy 0.0 14.020826339789672 3.218080561799584
+circle 0 0 64.16061030612285 157.6145220495098 56.15017186823647 86.85962402859577
+circle -3 0 69.99862321413298 161.85996818167183 60.42542785882063 86.85962402859577
+circle 3 0 69.18245913538448 153.58009640905166 59.73203409801483 86.85962402859577
+circle -8 0 87.92177878209077 169.47703464043337 73.92671954926458 86.85962402859577
+circle 8 0 87.38620220728178 147.2951723428356 73.02761869223026 86.85962402859577
+circle 0 0.2 64.27932792679263 157.61066829108861 55.54762304134804 86.40901907628043
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
