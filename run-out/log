@@ -1,0 +1,54 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /home/user/stewart-platform-2-0/.venv/bin/python
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 32 items / 28 deselected / 4 selected
+
+tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does {"ts": "2026-12-26T02:32:12.696+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+REST [0.049136, -0.0, 1.3e-05, -0.0, -0.029658, -0.0] True on None {'n': 7616, 'p50_ms': 0.06621050089597702, 'p99_ms': 1.5890519618988037, 'max_ms': 1.6552624702453613, 'overruns': 35}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+PASSED
+tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does {"ts": "2026-12-26T02:32:40.920+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+REST [0.041468, -0.0, 9e-06, 0.0, -0.02503, 0.0] True on None {'n': 7456, 'p50_ms': 0.04390447586774826, 'p99_ms': 1.5854228734970093, 'max_ms': 1.8736815452575684, 'overruns': 34}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+PASSED
+tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does {"ts": "2026-12-26T02:33:06.102+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+REST [0.040597, 0.0, 9e-06, 0.0, -0.024504, 0.0] True on None {'n': 7424, 'p50_ms': 0.05039062723517418, 'p99_ms': 1.3841608762741089, 'max_ms': 1.816528558731079, 'overruns': 27}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+PASSED
+tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does {"ts": "2026-12-26T02:33:31.047+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+REST [0.041531, 0.0, 9e-06, 0.0, -0.025068, 0.0] True on None {'n': 7376, 'p50_ms': 0.06943721324205399, 'p99_ms': 2.2808094024658203, 'max_ms': 2.653104782104492, 'overruns': 54}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+PASSED
+
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798252325-8244.xml -
+================= 4 passed, 28 deselected in 109.76s (0:01:49) =================
