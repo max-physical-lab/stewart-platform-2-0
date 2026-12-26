@@ -1,0 +1,57 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T00:21:38.723+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 488 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the motor supply is wanted on and is not switched on yet: the supply has read off for 0.00 s of the 3.00 s dwell (link s)
+the lamp read 0 with 1 asked last: sent again
+the motor supply is wanted on and is not switched on yet: the supply has read off for 0.10 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 0.17 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 0.27 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 0.36 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 0.46 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 0.54 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 0.62 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 0.72 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 0.81 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 0.89 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 0.96 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 1.05 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 1.13 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 1.22 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 1.31 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 1.39 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 1.49 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 1.57 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 1.66 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 1.74 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 1.83 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 1.93 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 2.02 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 2.11 s of the 3.00 s dwell (link s)
+the motor supply is wanted on and is not switched on yet: the supply has read off for 2.17 s of the 3.00 s dwell (link s)
+RATE ('off', 'rx', 10) 2.003 2.387 {'imu': 22663, 'tape': 132526, 'telem': 23295, 'motor_supply': 399, 'health': 6181, 'reply': 689} (6.9958101704891815, 'fault', 'Hold', False, None) off
+sp2-daemon ipc: client disconnected: its output queue (262144 bytes) is full: a frame of kind 0x83 could not be queued (277 telemetry frames were dropped for it)
+WAKE ('off', 'rx', 10) 10.0 9.054 None 0 9.064 None
+the event loop was held 9943 ms (no request answered meanwhile)
+waiting for the motor power: a look failed (LinkError: IPC send failed: [Errno 32] Broken pipe); it is tried again
+Exception in thread rt-sync:
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/local/lib/python3.13/threading.py", line 995, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+    fn()
+    ~~^^
+  File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 247, in _loop
+    raise RuntimeError(err)
+RuntimeError: IPC send failed: [Errno 32] Broken pipe
+fatal: the host died: RuntimeError: IPC send failed: [Errno 32] Broken pipe (the host's stop did not reach sp2-daemon (LinkError: sp2-daemon IPC not connected); the board's host-quiet hold is the backstop)
+RESULT ('off', 'rx', 10) fatal True failed RuntimeError: IPC send failed: [Errno 32] Broken pipe (the host's stop did not reach sp2-daemon (LinkError: sp2-daemon IPC not connected); the board's host-quiet hold is the backstop) ipc False IPC send failed: [Errno 32] Broken pipe last (7.0157593602842425, 'fault', 'Hold', False, None) mode Hold lease None drops {} expiry []
+BOARD ('off', 'rx', 10) [(0.002, ('fault', ['off']))] through 9.104 quiet [(0, 0)] aux 1821
