@@ -1,0 +1,3 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+/usr/local/lib/python3.13/multiprocessing/resource_tracker.py:479: UserWarning: resource_tracker: There appear to be 5 leaked semaphore objects to clean up at shutdown: {'/loky-594-tc4a3k6k', '/loky-594-goqab6s2', '/loky-594-q9dzgwe4', '/loky-594-nysrx7hr', '/loky-594-_5txt5ki'}
+  warnings.warn(
