@@ -1,0 +1,86 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+______ test_an_edge_close_to_the_balls_own_is_not_read_for_it[white-ring] ______
+
+cam = <hw.camera.Camera object at 0x7fc41d2b6510>, limb = 110.0, near = 110.0
+radii = (0.0, 48.0), arc = 180
+
+    @pytest.mark.parametrize(
+        "limb, near, radii, arc",
+        [
+            pytest.param(40.0, 100.0, (4.0, 400.0), 180, id="a thing 2.5 times as strong outside it"),
+            pytest.param(110.0, -110.0, (-8.0, -4.0), 180, id="a print as strong inside it"),
+            pytest.param(110.0, 20.0, (-3.5, 0.0), 360, id="the halo's brighter side inside it"),
+            pytest.param(110.0, 110.0, (0.0, 48.0), 180, id="white-ring"),
+            pytest.param(110.0, 110.0, None, 180, id="sticker-margin"),
+        ],
+    )
+    def test_an_edge_close_to_the_balls_own_is_not_read_for_it(cam, limb, near, radii, arc):
+        """Over `arc` degrees of its outline the ball has an edge of the other sign beside its own: a white bar of the plate behind a faint ball, a dark
+        ring printed on it, or a sixth as strong what the sharpening leaves inside. The ball's own edge is read."""
+        at, radius = np.array([700.0, 450.0]), 105.0
+        v, u = np.mgrid[0 : cam.h, 0 : cam.w].astype(np.float32)
+        out, turn = np.hypot(u - at[0], v - at[1]) - radius, np.degrees(np.arctan2(v - at[1], u - at[0])) % 360
+        if radii is None:
+            strip = (out >= 0) & (np.abs(u - at[0]) < 1.15 * radius) & (v < at[1] + 1.4 * radius)
+        else:
+            strip = (out >= radii[0] if near == limb else out > radii[0]) & (out < radii[1])
+        img = 100.0 + np.where(out < 0, limb, 0.0) + np.where(strip & (turn < arc), near, 0.0)
+        if near == limb:
+            img += 42 * np.maximum(0, 1 - (1 + out / radius) ** 2) + 0.06 * (u - at[0])
+        img = cv2.GaussianBlur(img.astype(np.float32), (0, 0), 0.7)
+        det = Detector(DetectorSpec(d_min=60.0, d_max=330.0, d_expect=2 * radius, polarity="either"))
+        for seed in range(8):
+            noise = np.random.default_rng(seed).normal(0, CAMERA_NOISE, u.shape)
+            frame = np.clip(np.rint(img + noise), 0, 255).astype(np.uint8)
+            if near == limb:
+                found = det.detect(frame)
+>               assert found is not None and np.hypot(*(found.px - (at + 0.5))) < 0.6
+E               assert (None is not None)
+
+tests/test_vision_detect.py:263: AssertionError
+____ test_an_edge_close_to_the_balls_own_is_not_read_for_it[sticker-margin] ____
+
+cam = <hw.camera.Camera object at 0x7fc41d2b6510>, limb = 110.0, near = 110.0
+radii = None, arc = 180
+
+    @pytest.mark.parametrize(
+        "limb, near, radii, arc",
+        [
+            pytest.param(40.0, 100.0, (4.0, 400.0), 180, id="a thing 2.5 times as strong outside it"),
+            pytest.param(110.0, -110.0, (-8.0, -4.0), 180, id="a print as strong inside it"),
+            pytest.param(110.0, 20.0, (-3.5, 0.0), 360, id="the halo's brighter side inside it"),
+            pytest.param(110.0, 110.0, (0.0, 48.0), 180, id="white-ring"),
+            pytest.param(110.0, 110.0, None, 180, id="sticker-margin"),
+        ],
+    )
+    def test_an_edge_close_to_the_balls_own_is_not_read_for_it(cam, limb, near, radii, arc):
+        """Over `arc` degrees of its outline the ball has an edge of the other sign beside its own: a white bar of the plate behind a faint ball, a dark
+        ring printed on it, or a sixth as strong what the sharpening leaves inside. The ball's own edge is read."""
+        at, radius = np.array([700.0, 450.0]), 105.0
+        v, u = np.mgrid[0 : cam.h, 0 : cam.w].astype(np.float32)
+        out, turn = np.hypot(u - at[0], v - at[1]) - radius, np.degrees(np.arctan2(v - at[1], u - at[0])) % 360
+        if radii is None:
+            strip = (out >= 0) & (np.abs(u - at[0]) < 1.15 * radius) & (v < at[1] + 1.4 * radius)
+        else:
+            strip = (out >= radii[0] if near == limb else out > radii[0]) & (out < radii[1])
+        img = 100.0 + np.where(out < 0, limb, 0.0) + np.where(strip & (turn < arc), near, 0.0)
+        if near == limb:
+            img += 42 * np.maximum(0, 1 - (1 + out / radius) ** 2) + 0.06 * (u - at[0])
+        img = cv2.GaussianBlur(img.astype(np.float32), (0, 0), 0.7)
+        det = Detector(DetectorSpec(d_min=60.0, d_max=330.0, d_expect=2 * radius, polarity="either"))
+        for seed in range(8):
+            noise = np.random.default_rng(seed).normal(0, CAMERA_NOISE, u.shape)
+            frame = np.clip(np.rint(img + noise), 0, 255).astype(np.uint8)
+            if near == limb:
+                found = det.detect(frame)
+>               assert found is not None and np.hypot(*(found.px - (at + 0.5))) < 0.6
+E               assert (None is not None)
+
+tests/test_vision_detect.py:263: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[white-ring]
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[sticker-margin]
+2 failed, 48 deselected in 0.85s
