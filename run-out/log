@@ -1,0 +1,4 @@
+lint: write-guard ok (10 s)
+lint: hub-imports ok (2 s)
+lint: real-imports ok (3 s)
+[lint-all] 1/1 sh tools/lint.sh --all: done rc=0 in 156s  (01-sh-tools-lint-sh---all.log)
