@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+G3-tennis-21-lie 63.1
+F3-tennis-21-lie 66.66
+G3-tennis-20-lie 67.1
+F3-tennis-20-lie 67.34
+G3-tennis-22-lie 125.66
+F3-tennis-23-lie 127.16
+F3-tennis-22-lie 128.01
+G3-tennis-23-lie 128.25
