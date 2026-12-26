@@ -18,8 +18,7 @@ pub use modes::{
 };
 pub use region::TiltRegion;
 pub use state::{
-    AGE_MAX_S, Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, HISTORY_LEN, MachineState,
-    SetpointHistory, StatusSnapshot,
+    AGE_MAX_S, Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, MachineState, StatusSnapshot,
 };
 pub use tick::{ControlEngine, TickInput, TickOutput};
 pub use trim::TrimState;
