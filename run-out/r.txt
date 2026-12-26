@@ -1,0 +1,58 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..................................FF.                                    [100%]
+=================================== FAILURES ===================================
+_ test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped0-late0-dropped] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fe1a3993380>
+dropped = [], late = [], why = 'dropped'
+
+    @pytest.mark.parametrize(
+        "dropped, late, why",
+        [(["dropped"], ["late"], "dropped"), ([], ["late"], "late"), ([], [], "the camera stopped: gone")],
+    )
+    def test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera(
+        monkeypatch, dropped, late, why
+    ):
+        """Left for a later pass it would end the next run."""
+        live, ends = _lost(monkeypatch)
+        monkeypatch.setattr(realhold, "daemon_dropped", lambda *a: dropped.pop() if dropped else None)
+        live.session.runner.command_age = SimpleNamespace(take=lambda mode: late.pop() if late else None)
+        realhold.watch(live)
+>       assert holds_within(lambda: bool(ends)) and ends == [why]
+E       AssertionError: assert (True and ['the camera stopped: gone'] == ['dropped']
+E        +  where True = holds_within(<function test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera.<locals>.<lambda> at 0x7fe1a05c79c0>)
+E         
+E         At index 0 diff: 'the camera stopped: gone' != 'dropped'
+E         Use -v to get more diff)
+
+tests/test_camera_lost.py:600: AssertionError
+_ test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped1-late1-late] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fe1a05f4590>
+dropped = [], late = [], why = 'late'
+
+    @pytest.mark.parametrize(
+        "dropped, late, why",
+        [(["dropped"], ["late"], "dropped"), ([], ["late"], "late"), ([], [], "the camera stopped: gone")],
+    )
+    def test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera(
+        monkeypatch, dropped, late, why
+    ):
+        """Left for a later pass it would end the next run."""
+        live, ends = _lost(monkeypatch)
+        monkeypatch.setattr(realhold, "daemon_dropped", lambda *a: dropped.pop() if dropped else None)
+        live.session.runner.command_age = SimpleNamespace(take=lambda mode: late.pop() if late else None)
+        realhold.watch(live)
+>       assert holds_within(lambda: bool(ends)) and ends == [why]
+E       AssertionError: assert (True and ['the camera stopped: gone'] == ['late']
+E        +  where True = holds_within(<function test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera.<locals>.<lambda> at 0x7fe1a04a8f40>)
+E         
+E         At index 0 diff: 'the camera stopped: gone' != 'late'
+E         Use -v to get more diff)
+
+tests/test_camera_lost.py:600: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped0-late0-dropped]
+FAILED tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped1-late1-late]
+2 failed, 35 passed in 2.53s
+RC:1
