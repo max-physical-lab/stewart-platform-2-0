@@ -41,20 +41,22 @@ from tests.realturn_box import (
 
 
 def test_an_unpowered_plate_holds_through_a_power_gap_and_a_moved_one_is_placed_where_it_is_asked(tmp_path):
-    """#515, #555: with the supply off the released gearbox holds the plate at rest (hw/params.py HOLD, the bench's lower bound, #297: 0.002 deg over
-    the gap and its settle), and `move_plate` puts it where the cranks were asked, the loop with them (what moving one crank's qpos alone did not: 1.6
-    turns asked, -0.84 realised). `move_plate` asserts its own landing. What the plate does after that is the plant's: a pose whose gravity torque is
-    past HOLD slides while it settles (1.6 turns on one leg: well past, the helper's settle moves it by turns), where the machine may hold: the
-    bound is a lower bound, so the emulator's power-gap pose is the pose the plate was placed at, not what it settles to (#515)."""
+    """The gearbox holds at rest. A carried plate lands at the requested cranks with no spring preload."""
     m = boot_machine(tmp_path)
     before = power_gap(m, {})
     assert np.abs(m.truth() - before).max() < math.radians(0.01), "a released plate sank in the gap"
     for dv in range(6):
         m.world.fault(dv, "lose_enable")
-    for k in (1.6, -1.6, -1.6, 1.6):  # out and back each way: the plate is at pose 0 again before the next
+    with pytest.raises(ValueError, match=f"leg {LEG} R1"):
+        move_plate(m, {LEG: 1.6 * TURN})
+    move_plate(m, {LEG: -TURN})  # room for 1.6 turns either way without crossing the R1 stop
+    for _ in range(SETTLE):
+        m.step()
+    for k in (1.6, -1.6, -1.6, 1.6):
         start = m.plant.cranks()[0].copy()
         move_plate(m, {LEG: k * TURN})
         assert abs(m.plant.cranks()[0][LEG] - start[LEG] - k * TURN) < 1e-6, f"leg {LEG}: {k} turns asked"
+        assert not m.plant.d.qfrc_spring.any(), "the foot carried spring force over from the last pose"
 
 
 def test_a_plate_moved_on_one_leg_during_the_power_gap_recovers_its_whole_turn_with_no_person(tmp_path):
@@ -215,13 +217,10 @@ def test_a_leg_with_no_angle_on_file_is_measured_from_the_cameras_and_finds_its_
 
 
 def test_a_leg_read_a_whole_turn_off_is_never_drivable(tmp_path):
-    """#508, the invariant: a session is drivable only when every leg reads on the whole turn the plate is on (within half a turn of the camera's crank). The G474 can
-    take a leg's whole turn wrong without naming it (a plate moved k whole turns reads as a small move: the residue is the same), so a leg the
-    camera does not match is refused and the session waits on it; it is never driven. The plate slides as it settles, by turns and not the same on
-    each platform (see the power-gap test above), so the leg named is judged by what the plate did, not by the leg first moved."""
+    """A whole turn leaves the encoder residue unchanged. The camera must catch the error before driving."""
     m = boot_machine(tmp_path)
     rig = Rig(m, str(tmp_path / "last_pose.json"), PlantCamera(m, SEED))
-    power_gap(m, {LEG: 1.6 * TURN})
+    power_gap(m, {LEG: -TURN})
     power_back(rig)
     ready = any(look_once(rig) for _ in range(LOOKS))
     off = np.abs(np.asarray(m.status().q, float) - m.truth())
