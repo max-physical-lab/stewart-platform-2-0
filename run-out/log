@@ -1,0 +1,81 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 116, in run
+    p, log, how = self.play(test, seed, attempt)
+                  ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 96, in play
+    _, log = run(
+             ~~~^
+        {"kind": "test", "program": p, "level": m.level},
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+        truth=truth,
+        ^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/stewart-platform-2-0/evals/scenarios.py", line 196, in run
+    return _run(*args, contacts=False)
+  File "/home/user/stewart-platform-2-0/evals/scenarios.py", line 236, in _run
+    trial = Trial(
+        p,
+    ...<9 lines>...
+        host_ik=p.host_ik if pt.lash_known and pt.lash else None,
+    )
+  File "<string>", line 16, in __init__
+  File "/home/user/stewart-platform-2-0/host/session/simtrial.py", line 98, in __post_init__
+    plan = plan_move(dyn, budget(dyn, self.rate), np.zeros(6), base, 0.5)
+                          ~~~~~~^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/rules/plan.py", line 70, in budget
+    chatter = servo["kv"] * servo["kp"] * N * (1 / rate + delivery_spread(rate)) / 2
+                                                          ~~~~~~~~~~~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/host/rules/plan.py", line 60, in delivery_spread
+    return spread()
+  File "/home/user/stewart-platform-2-0/host/machine/timing.py", line 79, in spread
+    return assetsfresh.delivery_check(path)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/source/assetsfresh.py", line 125, in delivery_check
+    raise RuntimeError(
+        f"{path.name} is stale (the timing model changed): run `uv run python -m host.session.delivery`"
+    )
+RuntimeError: delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 445, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 434, in main
+    ladders = _simulated(a) if a.hub is None else _at_hub(a)
+              ~~~~~~~~~~^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 424, in _simulated
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 335, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+RuntimeError: delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
