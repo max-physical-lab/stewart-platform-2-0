@@ -1,0 +1,101 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..........F....FF.....                                                   [100%]
+=================================== FAILURES ===================================
+_____________ test_a_ball_lifted_off_the_plate_teaches_no_new_size _____________
+
+    def test_a_ball_lifted_off_the_plate_teaches_no_new_size():
+        size = BallSize(33.5)
+        seen(size, 20.0, 1.0, 200.0)  # a ping-pong ball, learnt
+        t, r = 2.0, 20.0  # lifted by hand: its resting radius walks 20 -> 13.8, moving all the while
+        while r > 13.8:
+            r = max(13.8, 0.98 * r)
+            t += DT
+            size.radius(t, (600.0 + 200.0 * t, 400.0), r)
+        for _ in range(int(0.5 / DT) + 1):
+            t += DT
+            got = size.radius(t, (600.0 + 200.0 * t, 400.0), 13.8)
+>       assert abs(got - 20.0) < 0.1  # held at 13.8 alike and moving, and still read as the ping-pong ball
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 6.192919203564726 < 0.1
+E        +  where 6.192919203564726 = abs((13.807080796435274 - 20.0))
+
+tests/test_ballgate.py:121: AssertionError
+_ test_a_ball_lifted_and_moved_in_the_air_is_not_taken_until_it_is_put_back[30 mm up] _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+height = 30.0
+
+    @pytest.mark.parametrize("height", [30.0, 80.0], ids=["30 mm up", "80 mm up"])
+    def test_a_ball_lifted_and_moved_in_the_air_is_not_taken_until_it_is_put_back(rig_json, height):
+        cam, tennis, r = Camera(rig_json), BALLS["tennis"], BALLS["pingpong"].radius_mm
+        R, x = np.eye(3), cam.center + np.array([0.0, 0, 30.0])
+        bal = Balance(lambda t, est: np.zeros(6), tennis.k, tennis.radius_mm, cam, base=np.array([0.0, 0, 30, 0, 0, 0]))
+        host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), ticks=deque(), belief=lambda t: (R, x, 0.0))
+        bal.pose(0.0, host)
+        t = 0.0
+    
+        def frame(xy, h):
+            nonlocal t
+            t += DT
+            p = x + np.array([xy[0], xy[1], cam.plate_top + r + h])
+            bal.frame(Frame(t, t, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)
+    
+        for i in range(1, 113):  # the ping-pong ball rolling on the plate, learnt and followed
+            frame((-40.0 + 0.8 * i, -10.0), 0.0)
+        assert bal.est.x is not None and np.hypot(*(bal.est.x[:2] - [49.6, -10.0])) < 2.0
+        assert bal.ball is not None and bal.read_mm == pytest.approx(r, abs=0.5)
+        at = np.array([49.6, -10.0])  # lifted by hand and moved at 100 mm/s, in the air 0.6 s
+        for i in range(1, 26):
+            s = i / 25
+            frame(at, height * s * s * (3 - 2 * s))
+        assert bal.ball is not None
+        taken_flat = bal.ball[0]  # the lift's first frames, still within the gate's air tolerance, may be taken
+        for i in range(1, 76):
+            frame(at + [0.8 * i, 0.0], height)
+>       assert bal.ball[0] == taken_flat and bal.read_mm == pytest.approx(r, abs=0.5)  # nothing taken in the air
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert (1.6960000000000013 == 1.0240000000000007)
+
+tests/test_ballgate.py:183: AssertionError
+_ test_a_ball_lifted_and_moved_in_the_air_is_not_taken_until_it_is_put_back[80 mm up] _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+height = 80.0
+
+    @pytest.mark.parametrize("height", [30.0, 80.0], ids=["30 mm up", "80 mm up"])
+    def test_a_ball_lifted_and_moved_in_the_air_is_not_taken_until_it_is_put_back(rig_json, height):
+        cam, tennis, r = Camera(rig_json), BALLS["tennis"], BALLS["pingpong"].radius_mm
+        R, x = np.eye(3), cam.center + np.array([0.0, 0, 30.0])
+        bal = Balance(lambda t, est: np.zeros(6), tennis.k, tennis.radius_mm, cam, base=np.array([0.0, 0, 30, 0, 0, 0]))
+        host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), ticks=deque(), belief=lambda t: (R, x, 0.0))
+        bal.pose(0.0, host)
+        t = 0.0
+    
+        def frame(xy, h):
+            nonlocal t
+            t += DT
+            p = x + np.array([xy[0], xy[1], cam.plate_top + r + h])
+            bal.frame(Frame(t, t, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)
+    
+        for i in range(1, 113):  # the ping-pong ball rolling on the plate, learnt and followed
+            frame((-40.0 + 0.8 * i, -10.0), 0.0)
+        assert bal.est.x is not None and np.hypot(*(bal.est.x[:2] - [49.6, -10.0])) < 2.0
+        assert bal.ball is not None and bal.read_mm == pytest.approx(r, abs=0.5)
+        at = np.array([49.6, -10.0])  # lifted by hand and moved at 100 mm/s, in the air 0.6 s
+        for i in range(1, 26):
+            s = i / 25
+            frame(at, height * s * s * (3 - 2 * s))
+        assert bal.ball is not None
+        taken_flat = bal.ball[0]  # the lift's first frames, still within the gate's air tolerance, may be taken
+        for i in range(1, 76):
+            frame(at + [0.8 * i, 0.0], height)
+>       assert bal.ball[0] == taken_flat and bal.read_mm == pytest.approx(r, abs=0.5)  # nothing taken in the air
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert (1.6960000000000013 == 0.9600000000000007)
+
+tests/test_ballgate.py:183: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ballgate.py::test_a_ball_lifted_off_the_plate_teaches_no_new_size
+FAILED tests/test_ballgate.py::test_a_ball_lifted_and_moved_in_the_air_is_not_taken_until_it_is_put_back[30 mm up]
+FAILED tests/test_ballgate.py::test_a_ball_lifted_and_moved_in_the_air_is_not_taken_until_it_is_put_back[80 mm up]
+3 failed, 19 passed in 0.73s
