@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T17:04:03.247+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE err="rezero: the G474 reports cfg 0xba62cde6 not the ORIGIN's 0xc8e9c662 within 0.5 s: the relabel is not confirmed, nothing is judged from its reads"
+PROBE calls=2 pending=False last_abort={'at': '2026-12-26T17:04:04Z', 'id': '18a4ebcd', 'origin': {'client': None, 'source': 'unknown', 'verb': 'rollback', 'who': None}, 'rolled_back': True, 'why': "ValueError: rezero: the G474 reports cfg 0xba62cde6 not the ORIGIN's 0xc8e9c662 within 0.5 s: the relabel is not confirmed, nothing is judged from its reads"}
+PROBE PASS cfg-never-arrives undoes ORIGIN and clears pending
+sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+exit=0
