@@ -246,8 +246,8 @@ class RtClient:
             self._teardown(why)
             raise RtError(why) from e
 
-    def send_pose_target(self, pose: Sequence[float], ttl_s: float) -> None:
-        self._send_raw(proto.pack_fast_target(proto.KIND_BIN_POSE, tuple(map(float, pose)), ttl_s))
+    def send_pose_target(self, pose: Sequence[float], ttl_s: float, exposure_s: float | None = None) -> None:
+        self._send_raw(proto.pack_fast_target(proto.KIND_BIN_POSE, tuple(map(float, pose)), ttl_s, exposure_s))
 
     def begin_rpc(self, cmd: str, params: dict[str, Any] | None = None, timeout_s: float = 2.0) -> RpcTicket:
         """Send now; let the caller wait after its safety handover, without delaying the request."""

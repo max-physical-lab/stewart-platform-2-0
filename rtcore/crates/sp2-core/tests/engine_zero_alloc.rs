@@ -290,6 +290,7 @@ fn qok_fault_resyncs_and_drops_stale_stream_on_recovery() {
     let q_sim = bring_on(&mut eng, q0, &mut t, dt);
 
     assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        exposure_s: None,
         pose: ZERO_POSE,
         expires_at: t + 1.0,
     }));
@@ -330,10 +331,12 @@ fn non_finite_commands_and_ticks_are_rejected_without_panic() {
     let q_sim = bring_on(&mut eng, q0, &mut t, dt);
 
     assert!(!eng.apply_cmd(EngineCmd::SetPoseTarget {
+        exposure_s: None,
         pose: ZERO_POSE,
         expires_at: f64::NAN,
     }));
     assert!(!eng.apply_cmd(EngineCmd::SetPoseTarget {
+        exposure_s: None,
         pose: ZERO_POSE,
         expires_at: f64::INFINITY,
     }));
@@ -389,6 +392,7 @@ fn trim_freeze_on_stop_unfreeze_on_motion_and_offline_cal_zero() {
     // Motion command unfreezes trim.
     let _ = bring_on(&mut eng, q_sim, &mut t, dt);
     assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        exposure_s: None,
         pose: ZERO_POSE,
         expires_at: t + 0.1,
     }));
@@ -412,6 +416,7 @@ fn pose_stream_120hz_staircase_tracks_smoothly_without_tripping_accel_guard() {
             let phase = (k as f64 / 400.0) * TAU;
             let pose = [0.0, 0.0, 8.0 * phase.sin(), 2.0 * phase.sin(), 0.0, 0.0];
             assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+                exposure_s: None,
                 pose,
                 expires_at: t + 0.05,
             }));

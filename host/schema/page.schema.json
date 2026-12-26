@@ -1266,7 +1266,7 @@
               ]
             },
             "aim_age_ms": {
-              "description": "ms of link time since the daemon received the command the plate is following (host/served/cmdage.py says what an old one means); null while no pose stream is followed, and before the daemon's first telemetry",
+              "description": "ms of link time since the exposure answered by the target the plate follows, or its adoption without feedback (host/served/cmdage.py says what an old one means); null while no pose stream is followed, and before the daemon's first telemetry",
               "type": [
                 "number",
                 "null"

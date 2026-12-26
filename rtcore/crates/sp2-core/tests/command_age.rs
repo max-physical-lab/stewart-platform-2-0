@@ -68,6 +68,7 @@ impl Rig {
     /// A target of the stream; the link time it was received at.
     fn aim(&mut self, pose: P) -> f64 {
         assert!(self.eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose,
             expires_at: self.t + TTL,
         }));

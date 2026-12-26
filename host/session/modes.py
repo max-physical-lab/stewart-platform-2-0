@@ -53,7 +53,7 @@ from host.base.policyhooks import Goals, Rests, StateFeedback, Targets
 from control.ballgate import BallGate, BallSize, Nudge
 from control.balltests import CENTRE, REST_MM, REST_S
 from control.estimator import BallKF, KFSpec, ball_accel
-from control.loopmargin import LoopMargin, loop_margin
+from control.loopmargin import LoopMargin, balance_margin
 from host.session import heard
 from host.session.ballplay import Play
 from host.session.modectx import KF
@@ -120,6 +120,7 @@ class Balance:
         self.ball: tuple[float, np.ndarray] | None = (
             None  # the last sighting the gate took: (exposure s, [x, y] mm on the plate)
         )
+        self.exposure_s: float | None = None
         self.seen = None  # the last of them
         self.read_mm: float | None = None  # the ball radius the last one taken was read with
         # a trial's meter: each frame, as (exposure s, where the ball was; None: the gate did not take it, where it was to be, whether one was read)
@@ -215,7 +216,7 @@ class Balance:
         law = self.policy
         if self.approach is not None or self.levelling or not isinstance(law, StateFeedback) or law.K is None:
             return None
-        return loop_margin(law.K, law.omega, law.calm, law.lag)
+        return balance_margin(law.K, law.omega, law.calm)
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.approach is not None:  # going to base first: the filter runs (the camera reads), nothing is balanced
@@ -235,6 +236,7 @@ class Balance:
         if self.est.x is not None and t - self.est.seen > LOST:
             self.est.restart()
         state = self._given(t)
+        self.exposure_s = state.get("seen")
         pose = self.base + np.asarray(self.policy(t, state), float)  # a translation: tilts add as they are
         if self.cone is not None:
             pose = self.cone.place(pose)  # (the base's level is a tilt about the pivot too)

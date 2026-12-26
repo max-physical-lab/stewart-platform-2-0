@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from host.base.linkvocab import LinkError, board_refusal
-from host.base.policyhooks import Coned
+from host.base.policyhooks import ClosesLoop, Coned
 from host.base.refused import CAL_LATE, Reason, Refused, refused_for
 from host.link.calmodel import same_zeros
 from host.rtclient.conn import RpcTicket, RtClient, RtError, RtRpcRefused
@@ -264,7 +264,10 @@ class Orders:
                     self._renew(mode, self._path)
             elif not isinstance(mode, Hold) and r.host.power == "on" and not r.stop_pending() and self.cal_late is None:
                 pose = [float(x) for x in mode.pose(r.clock.now(), r.host)]
-                client.send_pose_target(pose, POSE_TTL_S)
+                if isinstance(mode, ClosesLoop) and mode.exposure_s is not None:
+                    client.send_pose_target(pose, POSE_TTL_S, mode.exposure_s - r.machine.host_time(0.0))
+                else:
+                    client.send_pose_target(pose, POSE_TTL_S)
                 heard.ask(r.host.asked, r.clock.now(), pose)
 
     # ---- a camera recovery's permission (host/cal/zerogate.py arm_home_recovery): the daemon plays its path only while it is renewed ----
