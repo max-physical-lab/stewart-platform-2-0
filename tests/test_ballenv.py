@@ -8,7 +8,18 @@ import pytest
 from control.balltests import program as ball_program
 from evals import balltests as bt
 from evals import machines
-from evals.ballenv import AGE_CAP_S, OBS_DIM, BallEnv, _machine_vec, _observation, _off, _privileged_names, _rail_cost
+from evals.ballenv import (
+    AGE_CAP_S,
+    DECISION_S,
+    OBS_DIM,
+    BallEnv,
+    _machine_vec,
+    _observation,
+    _off,
+    _privileged_names,
+    _rail_cost,
+)
+from host.base.rate import HOST_HZ
 from hw.ballsample import Range
 
 
@@ -24,12 +35,18 @@ def _run(env: BallEnv, seed: int, action) -> tuple[list[np.ndarray], list[dict]]
             return seen, infos
 
 
-def test_zero_action_is_the_law_bit_for_bit():
+@pytest.mark.parametrize("dec_ticks", [round(DECISION_S * HOST_HZ), 1])
+def test_zero_action_is_the_law_bit_for_bit(dec_ticks):
     """The sightings of a zero-action episode are Machine.play's (evals/balltests.py), exactly, over the same window."""
     drawn = machines.measured("tennis", 3)
     _p, log, _how = bt.Machine("tennis", "tennis", "", "").play("G1", 3, drawn=drawn)
-    env = BallEnv("G1", ball="tennis", truth="tennis", draw=machines.measured, episode_s=3.0)
+    env = BallEnv(
+        "G1", ball="tennis", truth="tennis", draw=machines.measured, episode_s=3.0, decision_s=dec_ticks / HOST_HZ
+    )
     _seen, infos = _run(env, 3, np.zeros(2))
+    times = np.array([i["elapsed_s"] for i in infos])
+    assert times[0] == 0
+    np.testing.assert_array_equal(np.rint(times * HOST_HZ), np.arange(len(times)) * dec_ticks)
     info = infos[-1]
     assert info["elapsed_s"] == pytest.approx(3.0, abs=0.051)
     began = log["began"]
