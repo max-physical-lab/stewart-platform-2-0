@@ -1,6 +1,7 @@
 """control/feasible.py crank_limits: a tilt whose rate is within w_cap and whose rate changes within dw per guard step makes a crank the
 guard reads within the budget, on uneven ticks, anywhere in the cone; 1.5 × dw does not (the bound is not vacuous)."""
 
+import cmath
 import json
 import math
 import re
@@ -12,7 +13,6 @@ import pytest
 from control.balancer import Balancer, ControlSpec
 from control.ctlkernel import tilt_pose
 from control.feasible import RINGS, SPOKES, STENCIL, crank_limits
-from control.loopmargin import loop_margin
 from control.pointplan import THROW_JERK
 from core.angle import DEG
 from core.units import G_MM
@@ -125,16 +125,37 @@ def test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law():
     assert rates == pytest.approx([float(x) for x in found.groups()], abs=0.05)
 
 
+def _delay_margin(k, omega: float, calm: float, lag: float) -> float:
+    """The delay (s) the law's loop stands at its least crossover, less `lag`: its phase left over the crossover rate.
+    The loop (control/balancer.py): stages x0 (corner `calm`), x1 and a (corner `omega`), gains `k`."""
+    stage = np.array([1.0, omega])
+    low = np.polyadd(np.polymul([1.0, calm * (1 + k[2])], np.polymul(stage, stage)), calm * omega * k[3] * stage)
+    low[-1] += calm * omega * omega * k[4]
+    top = calm * omega * omega * np.array([k[1], k[0]])
+
+    def square(p):
+        turned = p * 1j ** np.arange(len(p) - 1, -1, -1)
+        return np.polymul(turned, turned.conj()).real
+
+    def at(p, x: float) -> complex:
+        return complex(np.dot(p, (1j * x) ** np.arange(len(p) - 1, -1, -1)))
+
+    roots = np.roots(np.polysub(np.polymul(square(low), [1.0, 0, 0, 0, 0]), square(top)))
+    crossings = [float(r.real) for r in roots if abs(r.imag) <= 1e-7 * abs(r) and r.real > 0]
+    return min(cmath.phase(at(top, x) / at(low, x)) / x for x in crossings) - lag
+
+
 @pytest.mark.parametrize("name", sorted(BALLS))
 def test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it(name: str):
     """In the certified cone the plate follows the newest command (rtcore sp2-core engine/tube.rs `in_region`), and one not renewed for POSE_TTL_S
-    has run out: with the law bound to the machine's own crank, the age that ends a balance (host/served/cmdage.py) is out of a live stream's reach."""
+    has run out: with the law bound to the machine's own crank, a command twice that old must still be inside the loop's delay margin, or the
+    balance swings on commands a live stream can give off the cone."""
     p = Plant(name)
     assert p.tilt_cap is not None
     law = Balancer(BALLS[name].k, pivot(p), p.tilt_cap, lag=0.015)  # (the drives' lag of the REAL laws of 2026-12-24)
     law.bound(CrankIK(p.rig), p.home, A_PLAN, V_BALANCE)
     assert law.K is not None
-    assert loop_margin(law.K, law.omega, law.spec.calm, law.lag).max_command_age_s > 2 * POSE_TTL_S
+    assert _delay_margin(law.K, law.omega, law.spec.calm, law.lag) > 2 * POSE_TTL_S
 
 
 def test_half_again_the_limit_breaks_the_budget(setup):

@@ -49,11 +49,10 @@ from typing import Callable
 import numpy as np
 
 from hw.camera import Camera
-from host.base.policyhooks import Goals, Rests, StateFeedback, Targets
+from host.base.policyhooks import Goals, Rests, Targets
 from control.ballgate import BallGate, BallSize, Nudge
 from control.balltests import CENTRE, REST_MM, REST_S
 from control.estimator import BallKF, KFSpec, ball_accel
-from control.loopmargin import LoopMargin, loop_margin
 from host.session import heard
 from host.session.ballplay import Play
 from host.session.modectx import KF
@@ -208,14 +207,6 @@ class Balance:
             self.tried = True
             self.still = self.rest_still = t
         return self.rest
-
-    def loop_margin(self) -> LoopMargin | None:
-        """How old the command the plate follows may be while the ball is balanced, and while it is put down (control/loopmargin.py). None: no loop is
-        closed (on its way to base, the plate let go at its end), or the policy is no feedback law bound to a crank."""
-        law = self.policy
-        if self.approach is not None or self.levelling or not isinstance(law, StateFeedback) or law.K is None:
-            return None
-        return loop_margin(law.K, law.omega, law.calm, law.lag)
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.approach is not None:  # going to base first: the filter runs (the camera reads), nothing is balanced
