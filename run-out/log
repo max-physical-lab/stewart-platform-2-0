@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+diff --git a/control/balancer.py b/control/balancer.py
+index e22bf3831..c1a8f08bd 100644
+--- a/control/balancer.py
++++ b/control/balancer.py
+@@ -228,7 +228,11 @@ def bias_ahead(est: dict[str, Any], late: float, target_speed: float) -> NDArray
+     along = (v[0] * h[0] + v[1] * h[1]) / speed
+     change = (math.cos(angle) - 1) * along + math.sin(angle) * h[2]
+     turned = math.exp(-angle / HEAVY_RAD) * (h[:2] + (confidence * change / speed) * v)
+-    return base + turned - faded * h[:2] + brake * (est["bias"] - est["pull"])
++    side = turned - faded * h[:2]
++    motion = 0.5 * late * late * math.hypot(*h)
++    if est["sigma"] > 0:
++        side *= motion * motion / (motion * motion + est["sigma"]**2)
++    return base + side + brake * (est["bias"] - est["pull"])
+ 
+ 
+ class Balancer:
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
