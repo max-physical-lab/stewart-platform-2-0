@@ -122,15 +122,40 @@ def test_a_dark_ball_needs_the_markers_as_decoys(cam):
 
 
 @pytest.mark.parametrize("polarity", ["dark", "bright"])
-def test_a_ball_as_big_as_a_tennis_ball_is_acquired_whatever_its_shade(cam, polarity):
-    """A tennis ball is ~300 px wide on REAL, dark against the ceiling: past the top-hat seeds, found by its circle."""
-    cs = [Case((0.0, 0.0), 33.5), Case((45.0, -30.0), 33.5)]
-    gate = ball_gate(cam, 33.5)
+@pytest.mark.parametrize(
+    "xy,radius,cover",
+    [
+        ((0.0, 0.0), 33.5, None),
+        ((45.0, -30.0), 33.5, None),
+        ((82.0, 22.0), 17.5, "left"),
+        ((-70.0, 45.0), 33.5, "curved"),
+    ],
+)
+def test_a_ball_as_big_as_a_tennis_ball_is_acquired_whatever_its_shade(cam, polarity, xy, radius, cover):
+    """A block across half the diameter leaves the projected center in place but less certain (#2049)."""
+    gate = ball_gate(cam, radius)
     assert gate["d_min"] >= HOUGH_D  # this ball takes the circle seeds
-    res = detect_all(
-        cam, synth.Imaging(polarity=polarity, markers=False, glare=False), DetectorSpec(**gate), cases=cs, radius=33.5
-    )
-    assert all(r is not None and np.hypot(*(r.px - px)) < 1.0 and abs(r.d_px - d) < 0.02 * d for r, px, d in res)
+    det = Detector(DetectorSpec(**gate), cam.f, (cam.cx, cam.cy))
+    R, x, ball = scene(cam, Case(xy, radius))
+    px, d = synth.truth(cam, R, ball, radius)
+    im = synth.Imaging(polarity=polarity, markers=cover is not None, glare=cover is not None)
+    img = synth.render(cam, R, x, ball, radius, im, np.random.default_rng(3))
+    full = det.detect(img)
+    assert full is not None and np.hypot(*(full.px - px)) < 1.0 and abs(full.d_px - d) < 0.02 * d
+    if cover is None:
+        return
+    _, rim = rim_ellipse(cam, R, ball, radius)
+    assert rim is not None
+    u, v = rim[:2]  # the outline's center differs from the projected ball center near the rail
+    if cover == "left":
+        img[:, : round(u)] = 8
+    else:
+        cv2.circle(img, (round(u), round(v + d)), round(d), 8, -1)
+    for mode, prior in (("acquire", None), ("track", (px[0] + 2, px[1] - 2, 1.03 * d))):
+        r = det.detect(img, prior)
+        assert r is not None and r.mode == mode
+        assert np.hypot(*(r.px - px)) < 0.6 and abs(r.d_px - d) < 0.02 * d
+        assert det.spec.min_conf <= r.conf < full.conf
 
 
 @pytest.mark.parametrize("radius", [20.0, 21.34, 33.5, 37.0])
@@ -229,12 +254,35 @@ def test_an_edge_close_to_the_balls_own_is_not_read_for_it(cam, limb, near, radi
         assert r is not None and np.hypot(*(r.px - (at + 0.5))) < 0.2 and abs(r.d_px - 2 * radius) < 0.4, (seed, r)
 
 
-def test_no_ball_is_no_detection_even_with_glare_and_markers(cam):
+@pytest.mark.parametrize(
+    "decoy", ["glare and markers", "empty", "sticker", "reflection", "ring", "holes", "spots", "open half"]
+)
+def test_no_ball_is_no_detection_even_with_glare_and_markers(cam, decoy):
     R, x = synth.level_plate(cam)
     rng = np.random.default_rng(1)
     far = np.array([5000.0, 5000.0, 5000.0])  # off the image: only background, glare, markers
-    img = synth.render(cam, R, x, far, 20.0, synth.Imaging(), rng)
-    assert Detector(DetectorSpec(), cam.f, (cam.cx, cam.cy)).detect(img) is None
+    dots = decoy == "glare and markers"
+    im = synth.Imaging(markers=dots, glare=dots or decoy == "reflection")
+    img = synth.render(cam, R, x, far, 20.0, im, rng)
+    if decoy == "sticker":
+        dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_250)
+        img[432:528, 592:688] = 160
+        img[444:516, 604:676] = cv2.aruco.generateImageMarker(dictionary, 171, 72)
+    elif decoy == "reflection":
+        cv2.line(img, (420, 410), (860, 550), 245, 11)
+    elif decoy == "ring":
+        cv2.circle(img, (640, 480), 79, 210, 7)
+    elif decoy == "open half":
+        # The missing half is in the open. Even a track must see evidence of a cover.
+        cv2.ellipse(img, (640, 480), (79, 79), 0, -90, 90, 160, -1)
+    elif decoy in ("holes", "spots"):
+        cv2.rectangle(img, (525, 365), (755, 595), 8, -1)
+        for at in [(580, 420), (700, 420), (640, 540)]:
+            cv2.circle(img, at, 21, 105 if decoy == "holes" else 245, -1)
+    spec = DetectorSpec() if dots else DetectorSpec(**ball_gate(cam, 20.0))
+    det = Detector(spec, cam.f, (cam.cx, cam.cy))
+    assert det.detect(img) is None
+    assert det.detect(img, (640.0, 480.0, 158.0)) is None
 
 
 def test_noise_and_blur_degrade_gracefully(cam):
