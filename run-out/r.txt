@@ -1,0 +1,12 @@
+tag=cal0 workers=1 per=10 wall_s=47
+ZCKDONE w=0 n=10 fails=0
+--- refused:
+--- iter dt sample:
+ZCKITER w=0 i=0 rc=0 dt=5.9
+ZCKITER w=0 i=1 rc=0 dt=4.5
+ZCKITER w=0 i=2 rc=0 dt=4.6
+ZCKITER w=0 i=3 rc=0 dt=4.6
+ZCKITER w=0 i=4 rc=0 dt=4.6
+ZCKITER w=0 i=5 rc=0 dt=4.6
+ZCKITER w=0 i=6 rc=0 dt=4.6
+ZCKITER w=0 i=7 rc=0 dt=4.4
