@@ -1,0 +1,38 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+warning: variable `split` is assigned to, but never used
+   --> crates/sp2-daemon/src/ipc/flush.rs:597:17
+    |
+597 |             let mut split=0;
+    |                 ^^^^^^^^^
+    |
+    = note: consider using `_split` instead
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `split` is never read
+   --> crates/sp2-daemon/src/ipc/flush.rs:616:40
+    |
+616 |                 if i==(secs/2 +2)*400 {split=s.data.len();}
+    |                                        ^^^^^^^^^^^^^^^^^^
+    |
+    = help: maybe it is overwritten before being read?
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `sp2-daemon` (lib test) generated 2 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.68s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 1 test
+test ipc::flush::tests::rva_pressure_profiles ... rva Tape from daemon: generated=8000 lost=5306 initial_bytes=131426 later=372698
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.03s
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rva LinkState: 'read failure' -> lost=None; no up
+.rva Pose first=0 inside=5 now=5.0 rx=0.0 qok=0 kind=2 ttl=0.05
+.rva Pose first=5 inside=0 now=5.0 rx=5.0 qok=63 kind=2 ttl=0.05
+.rva Pose first=0 inside=0 now=0.0 rx=0.0 qok=63 kind=2 ttl=0.05
+.rva Tape: generated=8000 kept=646 meta.loop.ticks=646 end.dropped=0 aux=163/2000 aux_dropped=None drop_events=['rt_telemetry_dropped'] daemon_tape_dropped=5306
+.
+5 passed, 5 deselected in 1.00s
