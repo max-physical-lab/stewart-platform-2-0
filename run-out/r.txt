@@ -1,0 +1,22 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (0 s)
+lint: complexity ok (1 s)
+lint: allowances ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+test_weaken_check: c3aac08644c7 weakens a test: tests/test_ballgate.py:182 removed `assert bal.ball[0] == taken_to and bal.read_mm == pytest.approx(r, abs=0.5)  # nothing taken in the air`
+test_weaken_check: c3aac08644c7 weakens a test: tests/test_ballgate.py:191 removed `assert bal.est.x is not None and np.hypot(*(bal.est.x[:2] - at)) < 2.0  # followed again within 5 frames of lying on the plate`
+  add to the commit message: Test-changed: <why> (Fixes #N | Refs #N)
+lint: test_weaken FAILED (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+lint: failed: test_weaken (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 2s  (01-sh-tools-lint-sh.log)
