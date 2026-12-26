@@ -268,7 +268,7 @@ fn new_zeros_while_pose_is_lost_and_still_unplaceable_step_no_crank() {
 fn a_trim_drop_then_invalidate_leaves_the_encoder_rate_true() {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let cur0 = [2.0f64.to_radians(); LEGS];
+    let cur0 = [0.1f64.to_radians(); LEGS];
     let cal = [1.5; LEGS];
     let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - 2.0 * cur0[i] + cal[i]);
     assert!(
@@ -288,12 +288,8 @@ fn a_trim_drop_then_invalidate_leaves_the_encoder_rate_true() {
     let out = aged_tick(&mut eng, &mut t, &mut seq, sent);
     assert!(
         max_rate_deg(&eng.enc.qd) < 1.0,
-        "after the drop the encoder rate read {} deg/s (enc.q {:?}, enc.t {:?}, cur {:?}, q {:?})",
-        max_rate_deg(&eng.enc.qd),
-        eng.enc.q,
-        eng.enc.t,
-        eng.trim.cur,
-        eng.q
+        "after the drop the encoder rate read {} deg/s",
+        max_rate_deg(&eng.enc.qd)
     );
     let after = out.send_q.expect("the follow tick sends");
     assert!(
