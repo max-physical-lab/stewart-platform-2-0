@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_real_modes_emu.py 42.8 s 1090 MB
+ok  tests/test_real_modes_emu.py 50.7 s 1094 MB
+ok  tests/test_real_modes_emu.py 52.9 s 1339 MB
+ok  tests/test_real_modes_emu.py 53.7 s 1095 MB
+ok  tests/test_stub_conformance.py 7.1 s 321 MB
+ok  tests/test_balance_feasible.py 5.1 s 393 MB
+ok  tests/test_imports.py 6.3 s 732 MB
+ok  tests/test_jitcache_guard.py 1.6 s 243 MB
+ok  tests/control_ghost_power_on.test.mjs 1.2 s 134 MB
+ok  tests/test_command_age.py 3.0 s 322 MB
+ok  tests/test_real_no_sim_imports.py 4.1 s 498 MB
+ok  tests/test_hub_startup_heavy_imports.py 2.4 s 435 MB
+ok  tests/look_kit_locks.test.mjs 1.0 s 88 MB
+ok  tests/test_codemap_zones.py 1.6 s 266 MB
+ok  tests/test_one_implementation.py 1.4 s 244 MB
+ok  tests/control_props.test.mjs 0.8 s 113 MB
+ok  tests/test_envvars.py 1.8 s 239 MB
+ok  tests/test_entrypoints.py 1.6 s 170 MB
+ok  tests/test_jobdesk_rules.py 1.8 s 237 MB
+ok  tests/control_readiness_boot.test.mjs 1.0 s 114 MB
+ok  tests/control_reconnect_power.test.mjs 1.0 s 106 MB
+ok  tests/control_inflight.test.mjs 0.4 s 108 MB
+ok  tests/control_ghost_power_off.test.mjs 1.0 s 99 MB
+ok  tests/control_window_contract.test.mjs 1.0 s 113 MB
+ok  tests/control_rig_rows.test.mjs 0.6 s 94 MB
+ok  tests/test_envelope_contract.py 27.0 s 1306 MB
+cloudgreen: the cores were 94 % busy, memory peaked at 2.5 GB
+parts 26 passed 961 skipped 0 red 0 red_once []
