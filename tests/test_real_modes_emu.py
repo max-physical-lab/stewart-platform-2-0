@@ -120,7 +120,8 @@ def test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so(tmp_path, m
 
 
 def test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended(tmp_path, monkeypatch):
-    """The trial's time was up, so it was told as done, with the plate held where the camera had left it: tilted."""
+    """The trial's time was up and the ball was being put down when the camera stopped: the plate is levelled
+    first, and the trial is told as ended by the camera, not as done."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     _ball_off(monkeypatch)
 

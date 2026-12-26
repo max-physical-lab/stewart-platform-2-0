@@ -399,8 +399,8 @@ def test_a_camd_timeout_tolerates_one_missed_heartbeat_and_reports_a_dead_link_p
     assert 2 * HB_S < remote.DEAD_AFTER_S
 
 
-def blind_trial(rig_json, case):
-    bench = Bench(rig_json, xy=(65, 0), hold=5000)
+def blind_trial(rig_json, case, xy=(65.0, 0.0), v=(0.0, 0.0), hold=5000.0, secs=1.0):
+    bench = Bench(rig_json, xy=xy, v=v, hold=hold)
     bench.run(0.4)
     h, mode, clock = bench.host, bench.bal, ManualClock(bench.t)
     frame = mode.seen
@@ -414,6 +414,8 @@ def blind_trial(rig_json, case):
             return [replace(frame, t=t, ready=t, px=None, xy=None)]
         if case == "back" and 0.15 <= t - bench.t <= 0.7:
             return [replace(frame, t=t, ready=t, xy=None)]
+        if case == "back_late" and t - bench.t >= 0.6:
+            return [replace(frame, t=t, ready=t, xy=None)]
         return []
 
     sensor = RealSensor(SimpleNamespace(update=pictures), bench.cam, clock)
@@ -422,13 +424,15 @@ def blind_trial(rig_json, case):
     told: list[dict] = []
     live = watching(runner, told.append)
     started(runner, mode)
-    trial = live.trials.trial = Trial("balance", 1.0, bench.t, 10)
+    trial = live.trials.trial = Trial("balance", secs, bench.t, 10)
     live.trials.mark, live.trials.meter = runner.mark(), Meter(trial, mode.base)
     return bench, live, runner, clock, told
 
 
 def drive_until_hold(bench, live, runner, clock, case):
+    """Drive until the watchdog holds; returns when (s from the cut) the plate first levelled."""
     h, mode = bench.host, bench.bal
+    levelling_at = None
     for i in range(1, int(3 * HOST_HZ) + 1):
         clock.sleep(1 / HOST_HZ)
         h.t = clock()
@@ -436,19 +440,32 @@ def drive_until_hold(bench, live, runner, clock, case):
         runner.orders.step()
         if i % (HOST_HZ // WATCH_HZ) == 0:
             realhold.watch(live)
+        if mode.levelling and levelling_at is None:
+            levelling_at = h.t - bench.t
         if case == "back" and h.t - bench.t <= 0.7:
             assert h.mode is mode and not mode.ending
-        if case in ("stop", "lease") and mode.levelling and i % (HOST_HZ // WATCH_HZ):
+        if case == "stop" and mode.levelling and i % (HOST_HZ // WATCH_HZ):
             assert not mode.levelled
-            if case == "stop":
-                live.hold(stopped=True)
-            else:
-                live.started_by = 17
-                realhold.watch(live)
+            live.hold(stopped=True)
+            assert runner.machine.client.sent[-1] == "hold"
+        if (
+            case == "stop_late"  # (the trial's 0.6 s is up, still levelling: a Stop now must not read as done)
+            and mode.levelling
+            and not mode.levelled
+            and h.t - bench.t >= 0.6
+            and i % (HOST_HZ // WATCH_HZ)
+        ):
+            live.hold(stopped=True)
+            assert runner.machine.client.sent[-1] == "hold"
+        elif case == "lease" and mode.levelling and i % (HOST_HZ // WATCH_HZ):
+            assert not mode.levelled
+            live.started_by = 17
+            realhold.watch(live)
             assert runner.machine.client.sent[-1] == "hold"
         if isinstance(h.mode, HoldMode):
             realhold.watch(live)
-            return
+            return levelling_at
+    return levelling_at
 
 
 def check_level_return(case, why, targets, bench):
@@ -463,24 +480,103 @@ def check_level_return(case, why, targets, bench):
     assert np.linalg.norm(np.diff(a, axis=0), axis=1).max() * HOST_HZ <= bench.law.w_cap + 1e-7
 
 
-@pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease"])
+@pytest.mark.parametrize(
+    "case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"]
+)
 def test_what_is_sent_after_the_last_picture(rig_json, case):
     """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
-    bench, live, runner, clock, told = blind_trial(rig_json, case)
-    drive_until_hold(bench, live, runner, clock, case)
+    near_centre = case in ("back_late", "stop_late")  # (its return to level takes longer: the Stop/pictures land inside it)
+    bench, live, runner, clock, told = blind_trial(
+        rig_json,
+        case,
+        xy=(10.0, 0.0) if near_centre else (65.0, 0.0),
+        secs=0.6 if case == "stop_late" else 1.0,
+    )
+    levelling_at = drive_until_hold(bench, live, runner, clock, case)
     h, client = bench.host, runner.machine.client
     assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
     assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
     (result,) = [m for m in told if m["type"] == "trial"]
     assert not result["ok"]
-    if case == "stop":
-        assert result["ended"] == "stopped"
+    if case in ("stop", "stop_late"):
+        assert result["ended"] == "stopped", result
     elif case == "lease":
         assert "page #17 no longer leads" in result["ended"]
     else:
         check_level_return(case, result["ended"], client.of("target"), bench)
+    if case != "back":
+        # The estimate is followed to LOST (0.5 s), however far or still the ball: pictures or a Stop after that change nothing.
+        assert levelling_at is not None and 0.35 < levelling_at < 0.7, (case, levelling_at)
     runner.orders.step()
     assert client.sent[-1] == "hold"
+
+
+@pytest.mark.parametrize(
+    "xy,v,hold",
+    [((65.0, 0.0), (0.0, 0.0), 5000.0), ((30.0, 0.0), (0.0, 0.0), 5000.0), ((30.0, 0.0), (200.0, 0.0), 0.0)],
+)
+def test_a_blind_balance_follows_the_estimate_to_lost(rig_json, xy, v, hold):
+    """Far or near, still or rolling: the estimate is spent at LOST (0.5 s), not earlier."""
+    bench, live, runner, clock, told = blind_trial(rig_json, "silent", xy=xy, v=v, hold=hold)
+    at = drive_until_hold(bench, live, runner, clock, "silent")
+    assert at is not None and 0.4 <= at <= 0.65, at
+
+
+def test_a_pose_lost_with_the_ball_unseen_is_named_with_both(rig_json):
+    """The pose and the ball are both gone: the reason says so, so the operator looks at both, not only at the camera."""
+    bench, live, runner, clock, told = blind_trial(rig_json, "silent")
+    h = bench.host
+    for _ in range(int(0.55 * HOST_HZ)):
+        clock.sleep(1 / HOST_HZ)
+        h.t = clock()
+        realsensor.poll_sensor(runner, runner.sensor)
+    h.lost = "the crank angles have no platform pose"
+    realhold.watch(live)
+    assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
+    (result,) = [m for m in told if m["type"] == "trial"]
+    assert "no picture" in result["ended"] and "no platform pose" in result["ended"] and not result["ok"], result
+
+
+def test_a_blind_balance_rests_level_against_the_true_vertical(rig_json):
+    """The plate leans 2.4 deg: going blind rests it at the estimated level, which is level against gravity, not at 0.
+    At 0 the ball would roll off under the lean (296 mm/s², past its drag)."""
+    bench = Bench(rig_json, xy=(60.0, 0.0), lean=(237.0, 178.0), drag=113.0)
+    bench.run(2.0)
+    bench.blind = True
+    bench.bal.level_off("blind")
+    bench.run(8.0, lambda: bench.bal.levelled)
+    bench.run(1.0)
+    assert bench.bal.levelled
+    assert np.hypot(*bench.v) < 5.0 and np.hypot(*bench.p) < 40.0, (bench.p, bench.v, bench.bal.lean)
+
+
+def test_a_blind_balance_rests_at_the_tilt_that_held_the_ball(rig_json):
+    """The ball rolled on the level plate, so the put-down rested it at its pull (74 mm/s² from the level
+    estimate). Going blind there must keep that tilt: at the level estimate the ball rolls away."""
+    bench = Bench(rig_json, xy=(30.0, 0.0), lean=(237.0, 178.0))
+    bench.run(0.4)
+    bench.bal.end()
+    bench.run(9.0, lambda: bench.bal.rest is not None)
+    assert bench.bal.rest is not None
+    state = bench.bal.est.state()
+    level = state["level"] / (1 + state["gain"]) if state["ok"] else state["level"]
+    assert np.hypot(*(bench.bal.rest - level)) > 30.0, (bench.bal.rest, level)  # (the case separates them)
+    rest = bench.bal.rest.copy()
+    bench.blind = True
+    bench.bal.level_off("blind")
+    assert np.allclose(bench.bal.lean, rest)
+    bench.run(3.0)
+    assert np.hypot(*bench.v) < 5.0 and np.hypot(*bench.p) < 40.0, (bench.p, bench.v)
+
+
+def test_a_second_level_off_does_not_change_the_reason(rig_json):
+    bench = Bench(rig_json)
+    bench.run(0.4)
+    bench.blind = True
+    bench.bal.level_off("first reason")
+    lean = bench.bal.lean.copy()
+    bench.bal.level_off("second reason")
+    assert bench.bal.level_reason == "first reason" and np.allclose(bench.bal.lean, lean)
 
 
 @pytest.mark.parametrize("over", [False, True])

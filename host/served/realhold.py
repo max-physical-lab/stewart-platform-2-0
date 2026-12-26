@@ -231,17 +231,6 @@ def mode_state(live, h) -> tuple:
     return by, lost, m, running, over, tr is not None and tr.over(h.t), cut
 
 
-def _can_follow(m: Balance, gap: float) -> bool:
-    # Sigma reaches 14 mm around 0.48 s rolling but stays at 0.17 mm on felt (0/85 lost at 0.2 s).
-    # Levelling at 0.2 s beyond 45 mm cut F3 losses from 20/41 to 12/41 in paired simulations.
-    if m.est.x is None or gap >= LOST:
-        return False
-    if gap < 0.2:
-        return True
-    near = m.ball is not None and math.hypot(*m.ball[1]) < 45.0
-    return near and not m.est.lies and m.est.state()["sigma"] < 14.0
-
-
 def camera_lost(s, m: Balance) -> str | None:
     """Why feedback has run out of evidence. A live camera can wait for the first ball indefinitely."""
     camera = s.runner.sensor
@@ -250,7 +239,8 @@ def camera_lost(s, m: Balance) -> str | None:
     now, fault = s.runner.clock.now(), camera.fault
     seen = m.est.seen
     if math.isfinite(seen):
-        if _can_follow(m, now - seen) and not (fault and (m.levelled or s.host.lost is not None)):
+        # 160 paired draws: lost 18 to LOST, 17 at 0.2 s far, 16 with lies (chance-level).
+        if m.est.x is not None and now - seen < LOST and not (fault and (m.levelled or s.host.lost is not None)):
             return None
     elif fault is None and camera.age(now) < LOST:
         return None
@@ -283,6 +273,8 @@ def _level_first(s, meter, lost: bool, trial_over: bool) -> tuple[bool, bool, st
     if why and (lost or m.left):
         return True, False, None
     if h.lost is not None or m.levelled:
+        if h.lost is not None and why:
+            why = f"{why}; {h.lost}"
         return m.left if m.ending else lost, trial_over, why
     if why or trial_over or lost:
         _put_down(s, meter, m, why, left=lost and not trial_over)

@@ -145,7 +145,7 @@ class Balance:
             self.policy.set_target(CENTRE)
 
     def level_off(self, why: str) -> None:
-        """End feedback and rest at the estimated level. The first reason stays through the Hold."""
+        """End feedback and rest where the ball was held. The first reason stays through the Hold."""
         if self.level_reason is not None:
             return
         self.end()
@@ -153,7 +153,8 @@ class Balance:
         state = self.est.state()
         level = state["level"] / (1 + state["gain"]) if state["ok"] else state["level"]
         self.levelled = False
-        self.lean = level
+        # A captured `rest` is a tilt measured to hold this ball still; the level estimate alone may not.
+        self.lean = self.rest if self.rest is not None else level
         self.levelling = self.put_down = True
 
     def _end_rest(self, t: float, est: dict) -> np.ndarray | None:
