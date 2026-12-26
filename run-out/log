@@ -1,0 +1,34 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T08:23:37.193+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+TRIAL_START host_t= 15.23 stats= {'sent': 1629, 'dropped': 0, 'status': 1957, 'missed': 0, 'bad': 0, 'losses': 0, 'reconnects': 0, 'enables_acked': 1, 'max_gap': 0.002854606, 'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 1, 'tube_exits': 0, 'stream_expiries': 0, 'link_time_unknown': False, 'untimed_ticks': 0, 'log_errors': 0, 'raw_dropped': 0, 'ticks': 1856, 'overruns': 15, 'trips': 0, 'spacing_violations': 0, 'gyro_resid_deg': 0.012773896242766565, 'gyro_state': 'watching', 'aim_age_ms': 32.61954394632127, 'stream_expired': False, 'jitter_p50_ms': 0.06161155924201012, 'jitter_p99_ms': 2.843958854675293, 'jitter_max_ms': 3.9815423488616943, 'telem_dropped': 0, 'tube_overflow': 0}
+B_QUEUE_FULL depth= 1.9 host_t= 17.14
+B_QUEUE2S_SAMPLE rows(t,move_max,aim_age,expired)= [(17.14, None, 1927.8069459067915, False), (17.3, 0.027, 2030.1968494450157, False), (17.48, 1.385, 2026.845090270939, False), (17.66, 0.059, 2031.8501988381925, False), (17.85, 0.0, 2032.5668129313606, False), (18.01, 0.0, 2026.681631589689, False), (18.19, 0.0, 2031.7831646180089, False), (18.37, 0.0, 2036.7656579875338, False), (18.55, 0.0, 2033.4209710231548, False), (18.73, 0.0, 2038.3890320497926, False), (18.89, 0.0, 2026.5413782269056, False), (19.07, 0.0, 2032.5782433103043, False), (19.25, 0.0, 2029.2396143891835, False), (19.43, 0.0, 2034.2308161018536, False), (19.59, 0.0, 2030.4778024820962, False), (19.77, 0.0, 2035.5392166709053, False), (19.94, 0.0, 2038.103848449417, False), (20.16, 0.0, 2033.0946926157053, False), (20.34, 0.0, 2038.108582657415, False), (20.52, 0.0, 2026.45229727149, False), (20.68, 0.0, 2028.0881154804397, False), (20.86, 0.0, 2033.1094136059419, False), (21.04, 0.0, 2029.7500753198356, False)]
+EVENTS command_age = [{'t': 15.673892, 'kind': 'command_age', 'why': 'the plate followed commands averaging 81 ms old over 1.9 s, over the 80 ms balancing allows. bench.ballrun on the recording shows when the delay grew'}]
+EVENTS rt_stream_expired = []
+B_ENDED= done host_t= 32.35
+TRIAL_START host_t= 34.07 stats= {'sent': 16621, 'dropped': 0, 'status': 17028, 'missed': 0, 'bad': 0, 'losses': 0, 'reconnects': 0, 'enables_acked': 1, 'max_gap': 0.003741308, 'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 1, 'tube_exits': 0, 'stream_expiries': 0, 'link_time_unknown': False, 'untimed_ticks': 0, 'log_errors': 0, 'raw_dropped': 0, 'ticks': 16848, 'overruns': 23, 'trips': 0, 'spacing_violations': 0, 'gyro_resid_deg': 0.006475402851057588, 'gyro_state': 'watching', 'aim_age_ms': 28.972744511186477, 'stream_expired': False, 'jitter_p50_ms': 0.055428534746170044, 'jitter_p99_ms': 3.1725072860717773, 'jitter_max_ms': 4.037719249725342, 'telem_dropped': 0, 'tube_overflow': 0}
+D_JUDGE_HELD depth= 0.29
+D_SAMPLE rows(t,move_max,aim_age,expired)= [(34.35, None, 302.28472654869165, False), (34.49, 0.036, 333.9349331384014, False), (34.63, 0.003, 334.4309040746296, False), (34.78, 0.0, 328.0098003286156, False), (34.92, 0.0, 327.7763420122781, False), (35.04, 0.0, 334.7473095927356, False), (35.2, 0.0, 328.0381260333698, False), (35.32, 0.0, 328.3552944486985, False), (35.48, 0.0, 334.999875102298, False), (35.63, 0.0, 336.44176056732533, False), (35.77, 0.0, 328.3107199772175, False), (35.91, 0.0, 334.96073554562855, False), (36.05, 0.0, 335.38821915123407, False), (36.19, 0.0, 327.91589542198807, False), (36.33, 0.0, 327.5690694224096, False), (36.48, 0.0, 336.43752000156724, False), (36.62, 0.0, 326.3970584157079, False), (36.76, 0.0, 333.04423763495805, False), (36.9, 0.0, 331.36328570414975, False), (37.04, 0.0, 336.57047473506196, False), (37.17, 0.0, 328.5840338674362, False), (37.31, 0.0, 335.8933637407304, False)]
+EVENTS command_age = [{'t': 15.673892, 'kind': 'command_age', 'why': 'the plate followed commands averaging 81 ms old over 1.9 s, over the 80 ms balancing allows. bench.ballrun on the recording shows when the delay grew'}]
+D_ENDED= done host_t= 47.69
+EVENTS command_age = [{'t': 15.673892, 'kind': 'command_age', 'why': 'the plate followed commands averaging 81 ms old over 1.9 s, over the 80 ms balancing allows. bench.ballrun on the recording shows when the delay grew'}]
+TRIAL_START host_t= 49.43 stats= {'sent': 28717, 'dropped': 0, 'status': 29314, 'missed': 0, 'bad': 0, 'losses': 0, 'reconnects': 0, 'enables_acked': 1, 'max_gap': 0.003745275, 'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 1, 'tube_exits': 0, 'stream_expiries': 0, 'link_time_unknown': False, 'untimed_ticks': 0, 'log_errors': 0, 'raw_dropped': 0, 'ticks': 28944, 'overruns': 35, 'trips': 0, 'spacing_violations': 0, 'gyro_resid_deg': 0.003064461905199602, 'gyro_state': 'watching', 'aim_age_ms': 28.090271099429742, 'stream_expired': False, 'jitter_p50_ms': 0.045892804861068726, 'jitter_p99_ms': 0.1589781939983368, 'jitter_max_ms': 0.257901132106781, 'telem_dropped': 0, 'tube_overflow': 0}
+E_PRE host_t= 49.43 meas= [-0.83, 0.01, 32.5, 0.0, 0.5, 0.0]
+E_HELD wall= 0.0 host_t= 49.43 aim_age= 28.090271099429742 expired= False
+E_HELD wall= 0.7 host_t= 49.43 aim_age= 31.42751938118238 expired= False
+E_HELD wall= 1.4 host_t= 49.43 aim_age= 175.0708752018042 expired= True
+E_HELD wall= 2.1 host_t= 49.43 aim_age= 358.61205360654225 expired= True
+E_HELD wall= 2.8 host_t= 49.43 aim_age= 519.7875745189506 expired= True
+E_POST host_t= 50.61 meas= [-0.8, 0.01, 32.5, 0.01, 0.48, -0.0] jump= 0.03
+EVENTS rt_stream_expired = [{'t': 49.745414, 'kind': 'rt_stream_expired', 'total': 1, 'new': 1, 'ticks': 29200, 'aim_age_ms': 73.09372604807152, 'link_s': 49.74468658576898}]
+EVENTS command_age = [{'t': 15.673892, 'kind': 'command_age', 'why': 'the plate followed commands averaging 81 ms old over 1.9 s, over the 80 ms balancing allows. bench.ballrun on the recording shows when the delay grew'}]
+E_ENDED= done host_t= 63.06
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+SCEN_DONE BDE
