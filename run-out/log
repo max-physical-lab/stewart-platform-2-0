@@ -1,0 +1,57 @@
+93f0a3914a3cedb2a0600071b99494935426b60e
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+INJECTED rbb93m1 stop host/served/orders.py
+ host/served/orders.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................................ [ 39%]
+...................F......................F............................. [ 78%]
+.......................................                                  [100%]
+=================================== FAILURES ===================================
+_ test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not _
+
+    def test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not():
+        runner, clock, sent = _streaming()
+        for mode in (Follow(lambda t: plate(t) + 5.0), Follow(plate)):
+            started(runner, mode)
+            for _ in range(4):
+                runner.orders.step()
+                clock.sleep(0.005)
+        runner.stop_pending = lambda: True
+        runner.orders.step()
+>       assert len(sent) == 8 and [(t, list(pose)) for t, pose in runner.host.asked] == sent[4:]
+E       assert (9 == 8)
+E        +  where 9 = len([(5.0, [5.0, 5.0, 35.0, 5.0, 9.0, 5.0]), (5.005, [5.0, 5.0, 35.0, 5.2511620781172486, 8.992106913713087, 5.0]), (5.01,... 0.0, 30.0, 0.0, 4.0, 0.0]), (5.0249999999999995, [0.0, 0.0, 30.0, 0.25116207811724817, 3.9921069137130867, 0.0]), ...])
+
+tests/test_plate_pose_history.py:175: AssertionError
+___________ test_no_motion_is_told_once_a_stop_is_admitted[a stream] ___________
+
+mode = <host.session.basicmodes.Follow object at 0x7f8aa6df27b0>
+
+    @pytest.mark.parametrize("mode", [Go(plan_stub()), Follow(lambda t: np.zeros(6))], ids=["a move", "a stream"])
+    def test_no_motion_is_told_once_a_stop_is_admitted(mode):
+        """Its Hold may still be waiting for the runner's lock: the motion it is about to end is not started meanwhile, and a stream already under way is
+        sent no further target. Nor is a machine that is not on."""
+        runner, daemon, _rows = _runner()
+        runner.stop_pending = lambda: True
+        with pytest.raises(ValueError, match="a Stop is still being applied"):
+            started(runner, mode)
+        runner.orders.step()
+        assert isinstance(runner.host.mode, Hold) and daemon.sent in ([], ["load_trajectory"])
+        runner.stop_pending = lambda: False
+        started(runner, mode)
+        runner.orders.step()
+        assert daemon.sent[-1] == ("start_trajectory" if isinstance(mode, Go) else "target")
+        runner.stop_pending, sent = lambda: True, list(daemon.sent)
+        runner.orders.step()
+>       assert daemon.sent == sent
+E       AssertionError: assert ['target', 'target'] == ['target']
+E         
+E         Left contains one more item: 'target'
+E         Use -v to get more diff
+
+tests/test_stop_rests.py:244: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not
+FAILED tests/test_stop_rests.py::test_no_motion_is_told_once_a_stop_is_admitted[a stream]
+2 failed, 181 passed in 73.47s (0:01:13)
