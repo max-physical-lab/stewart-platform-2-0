@@ -1,0 +1,33 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives[between-frames] _
+
+age_ms = 30.0, stride = 1, between = True
+
+    @pytest.mark.parametrize(
+        ("age_ms", "stride", "between"),
+        [(812.0, 1, False), (68.0, 3, False), (30.0, 1, True)],
+        ids=["telemetry", "missing-frames", "between-frames"],
+    )
+    def test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives(age_ms, stride, between):
+        """A peak just before every other telemetry frame is invisible at 50 Hz."""
+        mode, runner = balance(), rt_runner_stub()
+        runner.host = host_stub(mode=mode)
+        for i in range(0, 60, stride):
+            t = i / HZ
+            if between and i % 2:
+                s = t - 0.00125
+                runner.on_tape([TapeSample(s, (), (), 0, 0, 0, (), s, (), 68.0)])
+            runner.on_telemetry(telemetry(link_s=t, aim_age_ms=age_ms))
+>       assert f"{68 if between else age_ms:.0f} ms old" in str(runner.command_age.take(mode))
+E       AssertionError: assert '68 ms old' in 'None'
+E        +  where 'None' = str(None)
+E        +    where None = take(<host.session.modes.Balance object at 0x7f6c0836d590>)
+E        +      where take = <host.served.cmdage.CommandAge object at 0x7f6c083c0830>.take
+E        +        where <host.served.cmdage.CommandAge object at 0x7f6c083c0830> = <host.served.rtrun.RtRunner object at 0x7f6c083c02f0>.command_age
+
+tests/test_command_age.py:255: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_command_age.py::test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives[between-frames]
+1 failed, 24 deselected in 0.70s
