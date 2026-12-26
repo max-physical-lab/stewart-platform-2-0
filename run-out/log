@@ -1,0 +1,24 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.40s
+     Running tests/turn_relabel_trip.rs (rtcore/target/debug/build/sp2-core/01e7fc65849508a4/out/turn_relabel_trip-01e7fc65849508a4)
+
+running 1 test
+test a_fast_move_with_one_answer_missing_for_150_ms_trips_nothing ... FAILED
+
+failures:
+
+---- a_fast_move_with_one_answer_missing_for_150_ms_trips_nothing stdout ----
+
+thread 'a_fast_move_with_one_answer_missing_for_150_ms_trips_nothing' (21792) panicked at crates/sp2-core/tests/turn_relabel_trip.rs:427:5:
+assertion `left == right` failed: the returning read tripped: Some(TurnRelabel { legs: 4, was_deg: [0.0, 0.0, 3.3124280745212284, 0.0, 0.0, 0.0] })
+  left: Some(TurnRelabel { legs: 4, was_deg: [0.0, 0.0, 3.3124280745212284, 0.0, 0.0, 0.0] })
+ right: None
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_fast_move_with_one_answer_missing_for_150_ms_trips_nothing
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --test turn_relabel_trip`
