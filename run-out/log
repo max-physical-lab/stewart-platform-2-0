@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:32:54.014+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+RXA_TX_LOCK {'made': 13.652354641492417, 'ttl': 0.04983004368676021, 'original_expiries': 0, 'before': ('Hold', True, 1, 'on'), 'delivered': 14.012598309984188, 'fresh_after': False, 'reactivated': ('PoseStream', False, 1, 'on'), 'after': ('Hold', True, 2, 'on'), 'losses': 0, 'trips': 0}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.RXA_REST nan 5.099999999999998 False
+.
+2 passed in 21.50s
