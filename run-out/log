@@ -1,0 +1,35 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_page_contract.py 27.7 s 1580 MB
+ok  tests/test_zero_lock_hold.py 33.2 s 544 MB
+ok  tests/test_session_rec.py 38.2 s 1691 MB
+ok  tests/test_balance_target.py 43.9 s 920 MB
+ok  tests/test_rotation_alarm.py 17.0 s 624 MB
+ok  tests/test_continuity_slowboot_emu.py 9.1 s 513 MB
+ok  tests/test_balance_evals.py 15.2 s 831 MB
+ok  tests/test_trip_doubt_daemon_emu.py 26.3 s 627 MB
+ok  tests/test_affected.py 7.1 s 278 MB
+ok  tests/test_rtclient_enable_owed.py 3.4 s 317 MB
+ok  tests/test_realbuild_companions.py 4.6 s 339 MB
+ok  tests/control_kit_inputs.test.mjs 0.8 s 103 MB
+ok  tests/test_balance_heard.py 6.1 s 295 MB
+ok  tests/test_home_sends_end_with_the_state.py 3.1 s 335 MB
+ok  tests/test_codemap_zones.py 1.4 s 171 MB
+ok  tests/test_rtclient_cone.py 2.7 s 266 MB
+ok  tests/test_move_end_verdict.py 2.5 s 238 MB
+ok  tests/control_inflight_perask.test.mjs 0.6 s 100 MB
+ok  tests/control_link_send.test.mjs 0.4 s 108 MB
+ok  tests/test_realsession_safety.py 2.0 s 243 MB
+ok  tests/test_real_companions.py 2.5 s 242 MB
+ok  tests/test_emu_state_dir.py 2.2 s 305 MB
+ok  tests/control_golden_messages.test.mjs 1.2 s 172 MB
+ok  tests/control_recovery.test.mjs 0.8 s 95 MB
+ok  tests/control_camera_panel.test.mjs 0.8 s 114 MB
+ok  tests/control_legbars.test.mjs 0.8 s 100 MB
+ok  tests/disturb_gesture_scenarios.test.mjs 0.8 s 102 MB
+ok  tests/control_every_periodic.test.mjs 0.8 s 111 MB
+ok  tests/css_tokens.test.mjs 0.6 s 113 MB
+ok  tests/fresh.test.mjs 0.6 s 87 MB
+ok  tests/control_hubtarget.test.mjs 0.6 s 86 MB
+ok  tests/viewcube_geom.test.mjs 0.4 s 110 MB
+ok  tests/control_status.test.mjs 0.6 s 112 MB
+cloudgreen: the cores were 92 % busy, memory peaked at 2.8 GB
