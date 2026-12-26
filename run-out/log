@@ -1,0 +1,57 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+MUTANT sbf1b8
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /home/user/stewart-platform-2-0/.venv/bin/python
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 4 items
+
+tests/test_steady.py::test_the_way_of_a_steady_motion_is_all_needed_and_a_shake_adds_its_own_whatever_its_frequency PASSED
+tests/test_steady.py::test_a_ball_test_kept_by_a_shaking_plate_is_failed_for_the_shaking[0.0-13] PASSED
+tests/test_steady.py::test_a_ball_test_kept_by_a_shaking_plate_is_failed_for_the_shaking[0.3-13] PASSED
+tests/test_steady.py::test_a_ball_test_kept_by_a_shaking_plate_is_failed_for_the_shaking[0.007-40] FAILED
+
+=================================== FAILURES ===================================
+_ test_a_ball_test_kept_by_a_shaking_plate_is_failed_for_the_shaking[0.007-40] _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+shake_deg = 0.007, hz = 40
+
+    @pytest.mark.parametrize(("shake_deg", "hz"), [(0.0, 13), (0.3, 13), (0.007, 40)])
+    def test_a_ball_test_kept_by_a_shaking_plate_is_failed_for_the_shaking(rig_json, shake_deg: float, hz: int):
+        p = program("F1", 0)
+        m = Meter(Trial("balance", 1.0, 50.0, START_S, test=p).begin(52.0), np.zeros(6))
+        assert p.path is not None
+    
+        def law(t, state):
+            # At 40 Hz this shake passes if only the orders made with a new frame reach the meter.
+            if hz == 40:
+                return np.array([0, 0, 0, shake_deg * math.sin(2 * math.pi * hz * t), 0, 0])
+            roll, pitch = circling(np.array([t]), shake_deg, hz)[0]
+            return np.array([0, 0, 0, roll, pitch, 0])
+    
+        host, ball = Host(rig_json), BALLS["tennis"]
+        balance = Balance(law, ball.k, ball.radius_mm, Camera(rig_json))
+        balance.on_pose = m.lean
+        for i in range(round(p.secs * HOST_HZ)):
+            t = 52.0 + i / HOST_HZ
+            if i * 120 // HOST_HZ != (i - 1) * 120 // HOST_HZ:
+                balance.frame(Frame(t - 0.024, t, None, np.zeros(2)), host)
+            balance.pose(t, host)
+        for t in np.arange(0.0, p.secs, 0.02):
+            m.see(52.0 + t, p.path.at(t)[0])
+        got = m.tested("done")
+        assert got is not None
+        v = got["verdict"]
+>       assert v["ok"] is (shake_deg == 0.0)
+E       assert True is (0.007 == 0.0)
+
+tests/test_steady.py:63: AssertionError
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798254566-3024.xml -
+=========================== short test summary info ============================
+FAILED tests/test_steady.py::test_a_ball_test_kept_by_a_shaking_plate_is_failed_for_the_shaking[0.007-40]
+========================= 1 failed, 3 passed in 1.03s ==========================
