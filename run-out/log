@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:49:29.141+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+SCRIPT normal ended done made 203 sent 203 final-asks [(0.5, 1.3, 0.0), (0.5, 1.3, 0.0), (0.5, 1.3, 0.0), (0.5, 1.3, 0.0), (0.5, 1.3, 0.0)] last-sent-z 1.3 actual-setpoint-z 1.2992 measured-z 1.2953 lost None
+REASON normal Hold [] done
+SCRIPT jitter ended done made 23 sent 23 final-asks [(0.4292, 1.2292, 0.0), (0.4368, 1.2429, 0.0), (0.4592, 1.2754, 0.0), (0.4974, 1.2999, 0.0), (0.5, 1.3, 0.0)] last-sent-z 1.3 actual-setpoint-z 1.2989 measured-z 1.2953 lost None
+REASON jitter Brake [] done
+SCRIPT tail ended done made 138 sent 134 final-asks [(0.3689, 9.9577, 0.0), (0.3714, 10.0269, 0.0), (0.4201, 11.1782, 0.0), (0.4686, 11.8643, 0.0), (0.5, 12.0, 0.0)] last-sent-z 9.9577 actual-setpoint-z 9.9547 measured-z 9.9523 lost None
+REASON tail Hold [] done
+SCRIPT skip ended done made 12 sent 0 final-asks [(0.3467, 1.0082, 0.0003), (0.3959, 1.1545, 0.0003), (0.4448, 1.2559, 0.0003), (0.4935, 1.2993, 0.0003), (0.5, 1.3, 0.0003)] last-sent-z None actual-setpoint-z 0.0 measured-z -0.0037 lost None
+REASON skip Hold [] done
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
