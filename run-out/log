@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+G3-tennis-2-lie 23.5
+G3-tennis-0-lie 23.6
+G3-tennis-1-lie 23.63
+G3-tennis-3-lie 24.24
+G3-tennis-4-lie 45.56
+G3-tennis-5-lie 45.64
+G3-tennis-7-lie 46.04
+G3-tennis-6-lie 46.43
+G3-tennis-9-lie 67.66
+G3-tennis-10-lie 68.91
+G3-tennis-11-lie 69.31
+G3-tennis-8-lie 69.77
+G3-tennis-14-lie 89.99
+G3-tennis-12-lie 90.07
+G3-tennis-15-lie 92.53
+G3-tennis-13-lie 92.95
+G3-tennis-17-lie 112.95
+G3-tennis-19-lie 114.92
+G3-tennis-16-lie 116.22
+G3-tennis-18-lie 116.32
