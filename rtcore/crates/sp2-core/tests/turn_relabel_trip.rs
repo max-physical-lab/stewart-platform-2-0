@@ -516,6 +516,11 @@ fn turns_off_after_a_silence_are_told_at_the_returning_read() {
     // whole turns off the command, at every silence 46-470 ms and motion, and is a relabel at the read
     // that returns — except where the net step is under half a turn (fast against, one turn).
     for silence_ms in [46.0, 160.0, 320.0, 470.0] {
+        // No turns off at all: the fast move the missing answer used to stop (#1985's 92-cell situation,
+        // the command explaining every step at every speed and silence).
+        for kind in ["still", "slow", "fast"] {
+            silence_cell(silence_ms, 0.0, kind);
+        }
         for turns in [1.0, 3.0, 5.0] {
             silence_cell(silence_ms, turns, "still");
             silence_cell(silence_ms, turns, "slow");
