@@ -53,7 +53,7 @@ from host.base.policyhooks import Goals, Rests, StateFeedback, Targets
 from control.ballgate import BallGate, BallSize, Nudge
 from control.balltests import CENTRE, REST_MM, REST_S
 from control.estimator import BallKF, KFSpec, ball_accel
-from control.loopmargin import LoopMargin, loop_margin
+from control.loopmargin import LoopMargin, balance_margin
 from host.session import heard
 from host.session.ballplay import Play
 from host.session.modectx import KF
@@ -63,11 +63,17 @@ Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 
 
 LOST = 0.5  # s without a sighting
+SEEN_FRESH_S = 0.1  # s: a sighting older than this times no target (a hidden ball is not a late command, #2020)
 LEVEL_TOL = 0.02  # mm and deg: an ending Balance this close to its base is at rest (a policy that cannot say so itself)
 END_S = 5.0  # s an ending Balance goes on for the ball to come to rest (from the rail it is home in 2.3 s, REAL 12-24)
 SETTLE_V = 3.0  # mm/s: at rest on the plate it is left on (faster than this, it is rolling there)
 BREAK_MM = 10.0  # mm: having moved this far from where it lay under that plate, the plate does not hold it there
 PULL_S = 2.0  # s a ball must lie still before its pull is taken: that pull is shown only there, and the filter's mean of it is still ~10 mm/s² off after 0.5 s, more than a smooth ball's breakaway
+
+
+def _fresh_seen(seen: float | None, t: float) -> float | None:
+    """The sighting at `t` if it is fresh enough to time a target by, else None (the target is timed by its adoption)."""
+    return seen if seen is not None and t - seen <= SEEN_FRESH_S else None
 
 
 def _told(host, t: float) -> np.ndarray:
@@ -120,6 +126,7 @@ class Balance:
         self.ball: tuple[float, np.ndarray] | None = (
             None  # the last sighting the gate took: (exposure s, [x, y] mm on the plate)
         )
+        self.exposure_s: float | None = None
         self.seen = None  # the last of them
         self.read_mm: float | None = None  # the ball radius the last one taken was read with
         # a trial's meter: each frame, as (exposure s, where the ball was; None: the gate did not take it, where it was to be, whether one was read)
@@ -215,7 +222,7 @@ class Balance:
         law = self.policy
         if self.approach is not None or self.levelling or not isinstance(law, StateFeedback) or law.K is None:
             return None
-        return loop_margin(law.K, law.omega, law.calm, law.lag)
+        return balance_margin(law.K, law.omega, law.calm)
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.approach is not None:  # going to base first: the filter runs (the camera reads), nothing is balanced
@@ -235,6 +242,7 @@ class Balance:
         if self.est.x is not None and t - self.est.seen > LOST:
             self.est.restart()
         state = self._given(t)
+        self.exposure_s = _fresh_seen(state.get("seen"), t)
         pose = self.base + np.asarray(self.policy(t, state), float)  # a translation: tilts add as they are
         if self.cone is not None:
             pose = self.cone.place(pose)  # (the base's level is a tilt about the pivot too)
