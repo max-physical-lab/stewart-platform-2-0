@@ -1,0 +1,25 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+diff --git a/control/balancer.py b/control/balancer.py
+index ac98d43ba..02c72f0f5 100644
+--- a/control/balancer.py
++++ b/control/balancer.py
+@@ -205,6 +205,9 @@ def _kept_up(way: PointPlan | RunUp | Path, tau: float, pos: NDArray[np.float64]
+ def bias_ahead(est: dict[str, Any], late: float) -> NDArray[np.float64]:
+     """Pull less drag in mm/s² when the plate answers, after late seconds at this velocity."""
+     far = est["fades"] * late
++    speed = math.hypot(*est["vel"])
++    if speed > 0:
++        far *= math.sqrt(1 + (late / (2 * speed))**2 * est["heavy_var"])
+     faded = (1 + far) * math.exp(-far)
+     base = est["pull"] - (1 - faded) * (est["pull"] - est["level"])
+     h, r, v = est["heavy"], est["radius"], est["vel"]
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heavy 113.0 43.01143030398706 40.17855504322941
+heavy 0.0 12.991760122244482 2.4958668765461884
+circle 0 0 71.96249528388846 135.00091049353836 60.98474562347668 86.82671600877721
+circle -3 0 78.7273953676775 135.36557842092947 65.77316686449564 86.82671600877721
+circle 3 0 75.87758434382324 134.63100246702135 63.859115183207614 86.82671600877721
+circle -8 0 96.06651058732504 135.98092394525221 78.35326126782668 86.82671600877721
+circle 8 0 91.24209464257726 134.01699361125017 75.18240066002042 86.82671600877721
+circle 0 0.2 72.05126172145492 134.99832635182625 60.39733259064255 86.37790535510621
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
