@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.09s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 2 tests
+test ipc::flush::tests::rva_imu_none ... rva imu none (no ack at 0x68) seq=4000 t=20s gone=None
+rva imu none (short read) seq=4000 t=20s gone=None
+rva imu 100 -200 8000 -12 34 5 6000 0123456 seq=4000 t=20s gone=None
+ok
+test ipc::flush::tests::rva_pressure_then_link_down ... rva after up snapshot: [{"event":"link_state","lost":true,"reason":"read failure","up":false},{"dropped":1,"event":"telemetry_dropped"}]
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 211 filtered out; finished in 0.06s
+
