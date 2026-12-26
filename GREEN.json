@@ -1,0 +1,478 @@
+{
+ "base": "0bb98473c1160d512878c1944b2ae275e930f19c",
+ "by": "vm-91c257",
+ "commit": "bc3df12e50ffe5b9d96d47f9f86e92f33b70b44e",
+ "ended": 1798306339,
+ "parts": [
+  {
+   "all": "1a587b36ceef35e4",
+   "file": "tests/test_supply_restore_dark_emu.py",
+   "part": true,
+   "peak": 271,
+   "rc": 5,
+   "red": [],
+   "s": 3.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {}
+  },
+  {
+   "all": "00d5af6325e62d72",
+   "file": "tests/test_move_save_window.py",
+   "peak": 335,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_move_save_window.py::test_a_bench_hold_that_ends_while_the_intent_is_saved_refuses_the_move_sent_under_it[let go]": [
+     0.02
+    ],
+    "tests/test_move_save_window.py::test_a_bench_hold_that_ends_while_the_intent_is_saved_refuses_the_move_sent_under_it[ran out, the next job has it]": [
+     0.02
+    ],
+    "tests/test_move_save_window.py::test_a_bench_hold_that_ends_while_the_intent_is_saved_refuses_the_move_sent_under_it[ran out]": [
+     0.02
+    ],
+    "tests/test_move_save_window.py::test_a_disk_that_refuses_the_intent_is_a_refusal_with_its_own_code_and_the_job": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_a_drive_gate_that_closes_while_the_intent_is_saved_refuses_the_move": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_a_gate_that_closes_for_a_moment_refuses_the_idle_park_with_its_code[at admission]": [
+     0.0
+    ],
+    "tests/test_move_save_window.py::test_a_gate_that_closes_for_a_moment_refuses_the_idle_park_with_its_code[at the install]": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_a_journal_pass_that_fails_is_logged_and_the_watchdog_neither_holds_nor_stops": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_a_mode_idle_after_a_pages_start_took_the_idle_parks_place_still_ends_the_park": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_a_move_asked_while_one_runs_is_refused_with_no_job_and_the_first_ones_runs_on": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_a_move_the_daemon_refuses_is_told_to_its_page_with_its_job_and_no_job_is_left_running[load_trajectory-not_sent-None]": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_a_move_the_daemon_refuses_is_told_to_its_page_with_its_job_and_no_job_is_left_running[start_trajectory-ended-dropped]": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_a_script_that_started_while_the_intent_is_saved_keeps_the_machine_though_its_setpoint_has_not_moved_yet": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_a_stops_hold_never_waits_for_the_disk_a_move_is_saved_on": [
+     0.02
+    ],
+    "tests/test_move_save_window.py::test_an_idle_park_under_a_hold_that_came_and_was_let_go_is_tried_again_not_pinned": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_the_idle_park_beside_another_start_is_refused_with_its_code_and_leaves_that_start_alone": [
+     0.0
+    ],
+    "tests/test_move_save_window.py::test_the_next_holders_own_start_is_not_ended_by_the_hold_before_it[as its intent is saved]": [
+     0.02
+    ],
+    "tests/test_move_save_window.py::test_the_next_holders_own_start_is_not_ended_by_the_hold_before_it[once it runs]": [
+     0.02
+    ],
+    "tests/test_move_save_window.py::test_the_watchdogs_passes_while_the_intent_is_saved_do_not_end_the_job": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_what_comes_while_an_idle_parks_intent_is_saved_refuses_the_park[a Stop is admitted-a Stop came]": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_what_comes_while_an_idle_parks_intent_is_saved_refuses_the_park[a fault-the machine is faulted]": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_what_comes_while_an_idle_parks_intent_is_saved_refuses_the_park[another page claims-has control]": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_what_comes_while_an_idle_parks_intent_is_saved_refuses_the_park[mode idle is queued-superseded by mode idle]": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_what_comes_while_an_idle_parks_intent_is_saved_refuses_the_park[the setpoint moves-the machine moved]": [
+     0.01
+    ],
+    "tests/test_move_save_window.py::test_what_comes_while_the_intent_is_saved_refuses_the_move_and_the_journal_says_not_sent[a Release is queued]": [
+     0.02
+    ],
+    "tests/test_move_save_window.py::test_what_comes_while_the_intent_is_saved_refuses_the_move_and_the_journal_says_not_sent[a Stop is admitted]": [
+     0.21
+    ],
+    "tests/test_move_save_window.py::test_what_comes_while_the_intent_is_saved_refuses_the_move_and_the_journal_says_not_sent[a fault]": [
+     0.02
+    ],
+    "tests/test_move_save_window.py::test_what_comes_while_the_intent_is_saved_refuses_the_move_and_the_journal_says_not_sent[another page claims and the first has it back]": [
+     0.02
+    ],
+    "tests/test_move_save_window.py::test_what_comes_while_the_intent_is_saved_refuses_the_move_and_the_journal_says_not_sent[another page claims]": [
+     0.02
+    ],
+    "tests/test_move_save_window.py::test_what_comes_while_the_intent_is_saved_refuses_the_move_and_the_journal_says_not_sent[its page leaves]": [
+     0.02
+    ],
+    "tests/test_move_save_window.py::test_what_comes_while_the_intent_is_saved_refuses_the_move_and_the_journal_says_not_sent[mode idle is queued]": [
+     0.02
+    ],
+    "tests/test_move_save_window.py::test_what_comes_while_the_intent_is_saved_refuses_the_move_and_the_journal_says_not_sent[the setpoint moves]": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "26f88cf92d838422",
+   "file": "tests/test_rtclient_rawlog_e2e.py",
+   "peak": 348,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtclient_rawlog_e2e.py::test_a_real_daemon_session_keeps_a_raw_log_whose_clock_rows_map_it_to_wall_time": [
+     1.13
+    ]
+   }
+  },
+  {
+   "all": "3e2565a86dad9112",
+   "file": "tests/test_job_stopped_contract.py",
+   "peak": 256,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_job_stopped_contract.py::test_a_card_stop_of_a_lens_record_sends_its_report_after_the_verb_reply": [
+     0.05
+    ],
+    "tests/test_job_stopped_contract.py::test_a_card_stop_of_a_running_fit_sends_its_report_once": [
+     0.0
+    ],
+    "tests/test_job_stopped_contract.py::test_a_stop_that_cancels_nothing_sends_no_message": [
+     0.0
+    ],
+    "tests/test_job_stopped_contract.py::test_the_message_carries_exactly_the_schema_fields": [
+     0.0
+    ],
+    "tests/test_job_stopped_contract.py::test_the_sent_message_passes_the_schema_definition[before-first-stage]": [
+     0.0
+    ],
+    "tests/test_job_stopped_contract.py::test_the_sent_message_passes_the_schema_definition[lens-record]": [
+     0.0
+    ],
+    "tests/test_job_stopped_contract.py::test_the_sent_message_passes_the_schema_definition[written]": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "7b00d238aacf8b29",
+   "file": "tests/test_real_path_characterization.py",
+   "peak": 241,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_path_characterization.py::test_host_silence_and_health_are_none_and_empty_on_a_fresh_machine": [
+     0.0
+    ],
+    "tests/test_real_path_characterization.py::test_loop_stats_are_the_last_telemetrys": [
+     0.04
+    ],
+    "tests/test_real_path_characterization.py::test_open_refuses_without_telemetry_after_the_three_second_wait": [
+     0.28
+    ],
+    "tests/test_real_path_characterization.py::test_real_runner_is_the_daemon_and_is_missing_without_one": [
+     0.18
+    ]
+   }
+  },
+  {
+   "all": "41acefad59fa4748",
+   "file": "tests/test_emu_state_dir.py",
+   "peak": 260,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_state_dir.py::test_a_fresh_emulated_state_dir_is_created_and_reads_on_without_an_error": [
+     0.0
+    ],
+    "tests/test_emu_state_dir.py::test_a_real_machines_missing_state_dir_is_not_created": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "1f0bd2ff81908375",
+   "file": "tests/test_session_calib_one_store.py",
+   "peak": 277,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_calib_one_store.py::test_the_link_log_names_each_rev_the_session_takes": [
+     0.08
+    ],
+    "tests/test_session_calib_one_store.py::test_the_sessions_calibration_is_the_machines": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "1a587b36ceef35e4",
+   "file": "tests/test_supply_restore_dark_emu.py",
+   "part": true,
+   "peak": 831,
+   "rc": 0,
+   "red": [],
+   "s": 17.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_supply_restore_dark_emu.py::test_a_dark_emulator_is_powered_by_the_look_and_every_leg_reads": [
+     15.83
+    ]
+   }
+  },
+  {
+   "all": "e89dbb7c2146c92e",
+   "file": "tests/control_components.test.mjs",
+   "peak": 129,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_components.test.mjs::1 the popover is no menu: groups are labelled groups, rows are toggles (aria-pressed)": [
+     0.01
+    ],
+    "tests/control_components.test.mjs::2 an activated row keeps its node and the focus; its pressed state follows in place": [
+     0.01
+    ],
+    "tests/control_components.test.mjs::3 the triggers are disclosures: aria-expanded follows the popover; Escape closes it and focuses the trigger": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "2fd9526f28d4550b",
+   "file": "tests/control_busy_commands.test.mjs",
+   "peak": 86,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_busy_commands.test.mjs::1 power.enable: busy on the press frame; a second press is not sent; the frame that shows the drives enabling ends it": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::10 Go: the planning shows on the press frame; the certifying percent shows its progress; a refusal ends it": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::11 Run: a run shows as running from its first tick (no way home), then done": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::12 Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after stopRepeat sends; they are independent; a refusal resets the next press": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::2 Enable says that the plate moves: its title before the press, the card's line while the drives come on": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::3 power.enable: a host refusal ends the busy and the card says why; a lapse with no answer ends it too": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::4 power.release: two presses (the first arms, no busy); the second is busy and ends on the frame that shows the drives off": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::5 claim.take: two presses within ARM_MS send; busy on the sending press; the frame that shows this page holding it ends it": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::6 claim.take: another playground tab holding the lease does not end this page's busy; this page holding it (hello.you) does": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::7 claim.take: a host refusal ends the busy; the armed label reverts by the clock with no frame (bug d)": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::8 Run: press is busy on the same frame with Starting\u2026; a second press is not sent; Stop stays pressable": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::9 Run: the running script ends the busy (started); a refusal ends it and shows on the card": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b19c5a991a1ec693",
+   "file": "tests/control_readiness_boot.test.mjs",
+   "peak": 96,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_readiness_boot.test.mjs::1 a push that comes in the boot window is applied once the panels exist: Balance unlocks with no reload": [
+     0
+    ],
+    "tests/control_readiness_boot.test.mjs::2 with the panels up a push goes straight to them": [
+     0
+    ],
+    "tests/control_readiness_boot.test.mjs::3 the newest of several boot-window pushes is the one applied; an older one never wins": [
+     0
+    ],
+    "tests/control_readiness_boot.test.mjs::4 a new session's hello drops the old session's kept push (a stale page never replays it)": [
+     0
+    ],
+    "tests/control_readiness_boot.test.mjs::5 after a reconnect a hello with a lower rev replaces the stale document (adoptHello; newer keeps the stale one)": [
+     0
+    ],
+    "tests/control_readiness_boot.test.mjs::6 start.js: the pushes of the boot window, a refusal, a lost line and its return all reach the page": [
+     0.21
+    ]
+   }
+  },
+  {
+   "all": "c46fe4d3a9bb6518",
+   "file": "tests/desk_size_words.test.mjs",
+   "peak": 111,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/desk_size_words.test.mjs::1 grow: its title and aria-label say what a press does, after add() and after each size step": [
+     0.01
+    ],
+    "tests/desk_size_words.test.mjs::2 close: labelled close, titled with what it does (it is hidden until the window has an onClose)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "79097efdda34f264",
+   "file": "tests/control_verbmsg.test.mjs",
+   "peak": 110,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_verbmsg.test.mjs::1 an optional declared arg given null is left out of the message (null means not given), a required one is refused": [
+     0
+    ],
+    "tests/control_verbmsg.test.mjs::2 a null value default (the enum row's valueDefaults) is not a value either: an optional arg is left out, a required one is refused": [
+     0
+    ],
+    "tests/control_verbmsg.test.mjs::3 a declared arg given NaN or \u00b1Infinity is refused, bounded or not (the wire would carry null)": [
+     0
+    ],
+    "tests/control_verbmsg.test.mjs::4 an open row refuses NaN, Infinity and -Infinity as its field, and inside a nested object or array (JSON turns all three into null)": [
+     0
+    ],
+    "tests/control_verbmsg.test.mjs::5 an open row sends finite numbers, nested or not, unchanged": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ff0b7df14bc7839e",
+   "file": "tests/control_frameq.test.mjs",
+   "peak": 90,
+   "rc": 0,
+   "red": [],
+   "s": 0.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_frameq.test.mjs::1 the flat joint vector is the legs' rows, in order": [
+     0
+    ],
+    "tests/control_frameq.test.mjs::2 a vector that is not a whole number per leg is an error that says so": [
+     0
+    ],
+    "tests/control_frameq.test.mjs::3 the modes are the hello's registry, in its order": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "0f63487f8ae88d6b",
+   "file": "tests/disturb.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 3.5,
+   "skipped": [],
+   "tests": {
+    "tests/disturb.test.mjs::1 arrows: 20 mm at nothing, 140 at the top, monotone, held past it": [
+     0
+    ],
+    "tests/disturb.test.mjs::2 the verdict says what the host measured": [
+     0
+    ],
+    "tests/disturb.test.mjs::3 the result line: the mark, what it was (the host's words before the @), the peak and the settle": [
+     0
+    ],
+    "tests/disturb.test.mjs::4 the verdict with a missing peak shows the dash in its place": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "7ec6cdac215f9287",
+   "file": "tests/test_calstatus_applied.py",
+   "peak": 1064,
+   "rc": 0,
+   "red": [],
+   "s": 23.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calstatus_applied.py::test_applied_view_names_the_restart_only_when_the_file_moved": [
+     0.0
+    ],
+    "tests/test_calstatus_applied.py::test_on_an_emulator_the_way_to_apply_is_its_own_and_a_session_with_no_file_says_so": [
+     0.0
+    ],
+    "tests/test_calstatus_applied.py::test_sim_reset_is_what_applies_a_write_on_the_emulator": [
+     18.56
+    ],
+    "tests/test_calstatus_applied.py::test_status_is_stale_after_a_store_write_and_applied_after_a_new_session": [
+     2.61
+    ]
+   }
+  },
+  {
+   "all": "08f962ed41b2c670",
+   "file": "tests/test_balance_target.py",
+   "part": true,
+   "peak": 907,
+   "rc": 0,
+   "red": [],
+   "s": 34.6,
+   "shared": {
+    "plant": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_target.py::test_a_target_told_while_the_ball_rolls_on_a_leaning_plate_never_sends_it_to_the_rail[hurried]": [
+     30.29,
+     "plant"
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
