@@ -1,0 +1,181 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new case 20.0 343 start 2.8666666666666667 2.8666666666666667 v [-8.42216   1.416115] eig 0.007491092390410261
+after history 2.8666666666666667 age 0.4762500000000003 eig -8018.292383867241 z (19.5959875, 0.200129)
+confirm1 2.8666666666666667
+sample 0 3.342916666666667 P00 28.890659546703073 tilt [ 0.033809 -1.894913]
+sample 1 3.3512500000000003 P00 0.22813330108479052 tilt [ 0.038264 -1.882763]
+sample 6 3.392916666666667 P00 0.00070121713278758 tilt [ 0.047252 -2.611164]
+FAIL new case 20.0 343 high False j 7 seen 3.40125 P00 -0.08798268662942323 min -101912.53380775353 ValueError math domain error
+Traceback (most recent call last):
+  File "<string>", line 59, in case
+    pose=b.pose(now,host)
+  File "/home/user/stewart-platform-2-0/host/session/modes.py", line 237, in pose
+    state = self._given(t)
+  File "/home/user/stewart-platform-2-0/host/session/modes.py", line 252, in _given
+    state = self.est.state()
+  File "/home/user/stewart-platform-2-0/control/estimator.py", line 245, in state
+    "sigma": math.sqrt(self.P[0, 0]),
+             ~~~~~~~~~^^^^^^^^^^^^^^
+ValueError: math domain error
+new case 12.0 525 start 4.383333333333334 4.383333333333334 v [4.474201 2.647587] eig 0.009514069746284168
+after history 4.383333333333334 age 0.4762500000000003 eig -49576.511721015064 z (-9.7708617, 0.130172)
+confirm1 4.383333333333334
+sample 0 4.859583333333334 P00 12.301175412830268 tilt [0.076013 1.359077]
+sample 1 4.867916666666668 P00 0.08985804092590609 tilt [0.085412 1.356128]
+FAIL new case 12.0 525 high False j 6 seen 4.909583333333334 P00 0.00931534381020276 min -256795.4673744687 ValueError math domain error
+Traceback (most recent call last):
+  File "<string>", line 59, in case
+    pose=b.pose(now,host)
+  File "/home/user/stewart-platform-2-0/host/session/modes.py", line 238, in pose
+    pose = self.base + np.asarray(self.policy(t, state), float)  # a translation: tilts add as they are
+                                  ~~~~~~~~~~~^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 526, in __call__
+    u, rate = (self._want(t, dt, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
+               ~~~~~~~~~~^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 471, in _want
+    e, b, K = est["pos"] - r, bias_ahead(est, self._late, target_speed), self.K
+                              ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 218, in bias_ahead
+    confidence = speed / math.sqrt(speed * speed + variance)
+                         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: math domain error
+new case 12.0 136 start 1.1416666666666666 1.1416666666666666 v [-6.91328  0.     ] eig 0.00985576238990189
+after history 1.1416666666666666 age 0.47624999999999984 eig -7925.036532402976 z (-10.0629739, 0.0)
+confirm1 1.1416666666666666
+sample 0 1.6179166666666664 P00 42.775882900804845 tilt [0.       0.494362]
+sample 1 1.6262499999999998 P00 0.08996091378747906 tilt [0.       0.497365]
+sample 6 1.6679166666666665 P00 0.041895372214828946 tilt [-0.        0.606783]
+sample 7 1.6762499999999998 P00 0.03968210103744694 tilt [-0.        0.646069]
+FAIL new case 12.0 136 high False j 23 seen 1.809583333333333 P00 0.030721680346188166 min -36187.68915363877 ValueError math domain error
+Traceback (most recent call last):
+  File "<string>", line 59, in case
+    pose=b.pose(now,host)
+  File "/home/user/stewart-platform-2-0/host/session/modes.py", line 238, in pose
+    pose = self.base + np.asarray(self.policy(t, state), float)  # a translation: tilts add as they are
+                                  ~~~~~~~~~~~^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 526, in __call__
+    u, rate = (self._want(t, dt, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
+               ~~~~~~~~~~^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 471, in _want
+    e, b, K = est["pos"] - r, bias_ahead(est, self._late, target_speed), self.K
+                              ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 218, in bias_ahead
+    confidence = speed / math.sqrt(speed * speed + variance)
+                         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: math domain error
+new case 20.0 343 start 2.8666666666666667 2.8666666666666667 v [-8.42216   1.416115] eig 0.007491092390410261
+after history 2.8666666666666667 age 0.4762500000000003 eig -8018.292383867241 z (19.5959875, 0.200129)
+confirm1 2.8666666666666667
+sample 0 3.342916666666667 P00 28.890659546703073 tilt [ 0.033809 -1.894913]
+sample 1 3.3512500000000003 P00 0.22813329693095868 tilt [ 0.03863  -1.903352]
+sample 6 3.392916666666667 P00 0.0037768363815075725 tilt [ 0.067613 -2.559694]
+FAIL new case 20.0 343 high True j 7 seen 3.40125 P00 -0.07288434600094529 min -93896.8005711034 ValueError math domain error
+Traceback (most recent call last):
+  File "<string>", line 59, in case
+    pose=b.pose(now,host)
+  File "/home/user/stewart-platform-2-0/host/session/modes.py", line 237, in pose
+    state = self._given(t)
+  File "/home/user/stewart-platform-2-0/host/session/modes.py", line 252, in _given
+    state = self.est.state()
+  File "/home/user/stewart-platform-2-0/control/estimator.py", line 245, in state
+    "sigma": math.sqrt(self.P[0, 0]),
+             ~~~~~~~~~^^^^^^^^^^^^^^
+ValueError: math domain error
+new case 12.0 525 start 4.383333333333334 4.383333333333334 v [4.474201 2.647587] eig 0.009514069746284168
+after history 4.383333333333334 age 0.4762500000000003 eig -49576.511721015064 z (-9.7708617, 0.130172)
+confirm1 4.383333333333334
+sample 0 4.859583333333334 P00 12.301175412830268 tilt [0.076013 1.359077]
+sample 1 4.867916666666668 P00 0.08985804225943284 tilt [0.082998 1.352806]
+FAIL new case 12.0 525 high True j 6 seen 4.909583333333334 P00 0.009601715812032566 min -255185.70197831735 ValueError math domain error
+Traceback (most recent call last):
+  File "<string>", line 59, in case
+    pose=b.pose(now,host)
+  File "/home/user/stewart-platform-2-0/host/session/modes.py", line 238, in pose
+    pose = self.base + np.asarray(self.policy(t, state), float)  # a translation: tilts add as they are
+                                  ~~~~~~~~~~~^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 526, in __call__
+    u, rate = (self._want(t, dt, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
+               ~~~~~~~~~~^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 471, in _want
+    e, b, K = est["pos"] - r, bias_ahead(est, self._late, target_speed), self.K
+                              ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 218, in bias_ahead
+    confidence = speed / math.sqrt(speed * speed + variance)
+                         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: math domain error
+new case 12.0 136 start 1.1416666666666666 1.1416666666666666 v [-6.91328  0.     ] eig 0.00985576238990189
+after history 1.1416666666666666 age 0.47624999999999984 eig -7925.036532402976 z (-10.0629739, 0.0)
+confirm1 1.1416666666666666
+sample 0 1.6179166666666664 P00 42.775882900804845 tilt [0.       0.494362]
+sample 1 1.6262499999999998 P00 0.08996091385211002 tilt [0.       0.494055]
+sample 6 1.6679166666666665 P00 0.04191928427706448 tilt [0.       0.544356]
+sample 7 1.6762499999999998 P00 0.039685294177315075 tilt [-0.        0.571329]
+FAIL new case 12.0 136 high True j 23 seen 1.809583333333333 P00 0.03068357442924055 min -36287.454189211065 ValueError math domain error
+Traceback (most recent call last):
+  File "<string>", line 59, in case
+    pose=b.pose(now,host)
+  File "/home/user/stewart-platform-2-0/host/session/modes.py", line 238, in pose
+    pose = self.base + np.asarray(self.policy(t, state), float)  # a translation: tilts add as they are
+                                  ~~~~~~~~~~~^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 526, in __call__
+    u, rate = (self._want(t, dt, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
+               ~~~~~~~~~~^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 471, in _want
+    e, b, K = est["pos"] - r, bias_ahead(est, self._late, target_speed), self.K
+                              ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 218, in bias_ahead
+    confidence = speed / math.sqrt(speed * speed + variance)
+                         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: math domain error
+new rc 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+base case 20.0 343 start 2.8666666666666667 2.8666666666666667 v [-8.390404  1.404558] eig 0.007429890702922059
+after history 2.8666666666666667 age 0.4762500000000003 eig 0.008486553732486954 z (19.5959875, 0.200129)
+confirm1 2.8666666666666667
+sample 0 3.342916666666667 P00 27.277894246865085 tilt [ 0.034399 -1.920595]
+sample 1 3.3512500000000003 P00 0.22816302752483278 tilt [ 0.038755 -1.908589]
+sample 6 3.392916666666667 P00 0.10460618798317986 tilt [ 0.078762 -2.49533 ]
+sample 7 3.40125 P00 0.09730292418559464 tilt [ 0.086676 -2.666094]
+sample 32 3.6095833333333336 P00 0.04155756817129843 tilt [ 0.089929 -6.670629]
+base case 12.0 525 start 4.383333333333334 4.383333333333334 v [4.371582 2.66916 ] eig 0.009507563520241635
+after history 4.383333333333334 age 0.4762500000000003 eig 0.009527985462151492 z (-9.7708617, 0.130172)
+confirm1 4.383333333333334
+sample 0 4.859583333333334 P00 10.97714147297612 tilt [0.140713 1.370506]
+sample 1 4.867916666666668 P00 0.08984045259594246 tilt [0.145502 1.362211]
+sample 6 4.909583333333334 P00 0.043942434509273376 tilt [0.159127 1.422886]
+sample 7 4.917916666666668 P00 0.04130849614469651 tilt [0.158771 1.462727]
+sample 32 5.126250000000001 P00 0.029732497226616302 tilt [0.094439 3.586321]
+base case 12.0 136 start 1.1416666666666666 1.1416666666666666 v [-7.068013  0.      ] eig 0.009854491160186211
+after history 1.1416666666666666 age 0.47624999999999984 eig 0.009906640960636958 z (-10.0629739, 0.0)
+confirm1 1.1416666666666666
+sample 0 1.6179166666666664 P00 36.38404559521273 tilt [0.       0.841496]
+sample 1 1.6262499999999998 P00 0.08995516441692075 tilt [0.       0.846592]
+sample 6 1.6679166666666665 P00 0.04576648865016658 tilt [0.       0.896757]
+sample 7 1.6762499999999998 P00 0.042538465548951125 tilt [0.       0.916566]
+sample 32 1.884583333333333 P00 0.030142046877229205 tilt [0.       2.524691]
+base case 20.0 343 start 2.8666666666666667 2.8666666666666667 v [-8.390404  1.404558] eig 0.007429890702922059
+after history 2.8666666666666667 age 0.4762500000000003 eig 0.008486553732486954 z (19.5959875, 0.200129)
+confirm1 2.8666666666666667
+sample 0 3.342916666666667 P00 27.277894246865085 tilt [ 0.034399 -1.920595]
+sample 1 3.3512500000000003 P00 0.2281630240488804 tilt [ 0.038947 -1.924434]
+sample 6 3.392916666666667 P00 0.10468963481735315 tilt [ 0.074529 -2.481644]
+sample 7 3.40125 P00 0.09736641660326509 tilt [ 0.082408 -2.642962]
+sample 32 3.6095833333333336 P00 0.041470940028255195 tilt [ 0.092612 -6.450068]
+base case 12.0 525 start 4.383333333333334 4.383333333333334 v [4.371582 2.66916 ] eig 0.009507563520241635
+after history 4.383333333333334 age 0.4762500000000003 eig 0.009527985462151492 z (-9.7708617, 0.130172)
+confirm1 4.383333333333334
+sample 0 4.859583333333334 P00 10.97714147297612 tilt [0.140713 1.370506]
+sample 1 4.867916666666668 P00 0.08984045461874554 tilt [0.144962 1.362001]
+sample 6 4.909583333333334 P00 0.043962729963668956 tilt [0.161193 1.392438]
+sample 7 4.917916666666668 P00 0.04130828263717588 tilt [0.16243  1.420844]
+sample 32 5.126250000000001 P00 0.029682236052607922 tilt [0.09828  3.481795]
+base case 12.0 136 start 1.1416666666666666 1.1416666666666666 v [-7.068013  0.      ] eig 0.009854491160186211
+after history 1.1416666666666666 age 0.47624999999999984 eig 0.009906640960636958 z (-10.0629739, 0.0)
+confirm1 1.1416666666666666
+sample 0 1.6179166666666664 P00 36.38404559521273 tilt [0.       0.841496]
+sample 1 1.6262499999999998 P00 0.08995516449968477 tilt [0.       0.845648]
+sample 6 1.6679166666666665 P00 0.04576795725281889 tilt [0.       0.859262]
+sample 7 1.6762499999999998 P00 0.04252772989882291 tilt [0.       0.869186]
+sample 32 1.884583333333333 P00 0.03008760550649054 tilt [0.       2.348019]
+base rc 0
