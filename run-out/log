@@ -1,0 +1,48 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling crc32fast v1.5.3
+   Compiling serde_json v1.0.157
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+   Compiling cfg-if v1.0.5
+   Compiling libc v0.2.191
+   Compiling serde v1.0.230
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling syn v3.0.10
+   Compiling miniz_oxide v0.9.1
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling flate2 v1.1.10
+   Compiling serde_derive v1.0.230
+   Compiling rtrb v0.3.6
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.55s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 1 test
+sp2-daemon ipc-bridge: scheduling class default scheduler class (no promotion on this platform)
+test os_rt::tests::stop_and_watch_threads_start_in_the_hub_class ... FAILED
+
+failures:
+
+---- os_rt::tests::stop_and_watch_threads_start_in_the_hub_class stdout ----
+
+thread 'ipc-bridge' (25887) panicked at crates/sp2-daemon/src/os_rt.rs:353:37:
+assertion `left == right` failed: ipc-bridge
+  left: 3
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'os_rt::tests::stop_and_watch_threads_start_in_the_hub_class' (25886) panicked at crates/sp2-daemon/src/os_rt.rs:362:17:
+ipc-bridge (Raised)
+
+
+failures:
+    os_rt::tests::stop_and_watch_threads_start_in_the_hub_class
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 209 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`
