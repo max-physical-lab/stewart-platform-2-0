@@ -1,0 +1,35 @@
+            cut.setattr(link.client, "send_pose_target", intercept)
+            await until(lambda: link.log.events("command_age"), 120)
+            await asyncio.sleep(3.0)  # (lateness goes on past the word, for the recording)
+        ended = (await next_msg(a, "trial", timeout=180))["ended"]
+        assert sent is not None and len(queue) > 1
+        (why,) = [e["why"] for e in link.log.events("command_age")]
+        assert why not in [e["why"] for e in link.log.events("watchdog_hold")], "late commands ended the balance"
+        if delay:
+            assert link.log.events("rt_stream_expired") == []
+            assert "exposure" not in why and "no newer command" not in why, why
+        else:
+            (row,) = link.log.events("rt_stream_expired")
+            assert (row["total"], row["new"]) == (1, 1), row
+            assert row["link_s"] > sent + POSE_TTL_S, row
+            assert exposure is not None and exposure == observed and exposure < sent
+            assert row["aim_age_ms"] == (row["link_s"] - exposure) * 1e3, row
+>           assert "no newer command reached the plate" in why and "Late commands" in why, why
+E           AssertionError: the plate followed commands averaging 84 ms old over 1.9 s, over the 80 ms balancing allows: no newer command reached the plate. The log around this time shows what held the host up
+E           assert ('no newer command reached the plate' in 'the plate followed commands averaging 84 ms old over 1.9 s, over the 80 ms balancing allows: no newer command reached the plate. The log around this time shows what held the host up' and 'Late commands' in 'the plate followed commands averaging 84 ms old over 1.9 s, over the 80 ms balancing allows: no newer command reached the plate. The log around this time shows what held the host up')
+
+tests/test_command_age_emu.py:78: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T08:23:05.468+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_command_age_emu.py::test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power[cut]
+1 failed, 1 passed in 85.47s (0:01:25)
