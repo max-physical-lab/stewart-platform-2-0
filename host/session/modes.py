@@ -17,8 +17,8 @@ The input model: the ball's acceleration on a plate at the pose the host
 expects the platform to have, the setpoint through a first-order lag `lag`
 (s; 0: the setpoint itself). The policy sees only the estimate. A ball no
 frame has seen for LOST s is forgotten (taken away, fallen off, hidden):
-the estimate starts over at the next sighting, the policy has none until
-then (control/balancer.py: it levels the plate). A sighting that is not the
+the filter starts over at the next sighting. Once told to level off the policy
+gets no more estimates, even if the ball comes back. A sighting that is not the
 ball on the plate (in the air, not where it can have got to: control/ballgate.py)
 is kept (the camera saw it) but not read onto the plate. A still outline that may
 be a ball of another size gets the plate moved under it once (ballgate.Nudge).
@@ -79,6 +79,7 @@ def _told(host, t: float) -> np.ndarray:
 class Balance:
     label = "balance"  # the session mode it is (host/contract/modereg.py)
     ending = levelling = levelled = False  # `end` was called; the plate goes to rest; it is there
+    level_reason: str | None = None
     put_down = False  # its ball is left to the plate at `lean` (`_end_rest`)
     rolling = False  # the plate went to rest (at END_S) with the ball still rolling on it (`_end_rest`)
     left = False  # it ends because its page left, not because its time was up (host/served/realhold.py)
@@ -142,6 +143,19 @@ class Balance:
         self.ending, self.on_sight, self.on_pose, self.play = True, None, None, None
         if isinstance(self.policy, Targets):
             self.policy.set_target(CENTRE)
+
+    def level_off(self, why: str) -> None:
+        """End feedback and rest where the ball was held. The first reason stays through the Hold."""
+        if self.level_reason is not None:
+            return
+        self.end()
+        self.level_reason = why
+        state = self.est.state()
+        level = state["level"] / (1 + state["gain"]) if state["ok"] else state["level"]
+        self.levelled = False
+        # A captured `rest` is a tilt measured to hold this ball still; the level estimate alone may not.
+        self.lean = self.rest if self.rest is not None else level
+        self.levelling = self.put_down = True
 
     def _end_rest(self, t: float, est: dict) -> np.ndarray | None:
         """The level an ending Balance rests its ball at from t, or None while feedback still brings the ball there.

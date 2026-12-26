@@ -1,5 +1,5 @@
 """A camera that breaks while somebody holds it (#1970): the subscription is dead for its holders and gone with the last hold, the mode that drove on it is
-stopped by the tick (host/served/realsensor.py `poll_sensor`), and its trial is ended by the watchdog (host/served/realhold.py `camera_lost`, `watch`), so
+levelled and its trial ended by the watchdog (host/served/realhold.py), so
 the next look or run opens a new one. The camd is the fake socket of tests/test_camera_hold.py, which has the subscription's own life; what takes the
 place of such a trial: tests/test_camera_replaced.py."""
 
@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import replace
 from queue import SimpleQueue
 from types import SimpleNamespace
 from typing import Any, cast
@@ -14,13 +15,16 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from control.estimator import ball_accel
 from host.base.rate import HOST_HZ
+from host.safety.trialmeter import Meter, Trial
 from host.served import realhold, realmodes, realsensor, rtrun
 from host.served.realsensor import RealSensor
 from host.served.reallive import WATCH_HZ
 from host.session.host import Hold as HoldMode
 from host.session.host import Host
-from host.session.modes import LOST
+from host.session.modes import LOST, Balance
+from tests.ballbench import Bench
 from tests.livestub import host_stub, real_live, rt_runner_stub, runner_stub, session_stub, started
 from tests.manualclock import ManualClock
 from tests.test_camera_hold import WAIT_S, Camd, lazy, ticked, until
@@ -29,12 +33,12 @@ from vision import remote
 from vision.camd_uds import HB_S
 
 
-class Balancing:
-    """A mode that drives on the camera's frames, keeping them."""
-
-    label = "balance"
+class Balancing(Balance):
+    """A Balance already level, counting its pictures."""
 
     def __init__(self):
+        super().__init__(lambda t, est: np.zeros(6), 0.4, 20.0, cast(Any, None))
+        self.levelled = True
         self.seen = 0
 
     def frame(self, f, host) -> None:
@@ -42,6 +46,14 @@ class Balancing:
 
     def pose(self, t, host) -> np.ndarray:
         return np.zeros(6)
+
+
+def watching(runner, emit=lambda m: None):
+    live: Any = real_live(None, emit)
+    live.session = session_stub(host=runner.host, runner=runner)
+    live.spec = SimpleNamespace(kind="emu")
+    runner.host.power = "on"
+    return live
 
 
 def tick(rs: RealSensor, mode: Any) -> tuple[Any, list, Any]:
@@ -62,16 +74,19 @@ def test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_
     run = rs.hold()
     assert until(lambda: look() or balance.seen > 3)
     camd.drop()  # (camd itself is up: it answers the next subscriber)
-    assert until(lambda: look() or runner.host.mode is not balance), "the mode that drove on the frames is stopped"
+    live = watching(runner)
+    assert until(lambda: look() or rows)
+    realhold.watch(live)
     why = "camd closed the socket"
     assert isinstance(runner.host.mode, HoldMode) and rows == [("camera_fault", {"why": why})]
     seen, end = balance.seen, time.monotonic() + 0.2
     runner.host.mode = (
         balance  # (a mode put in while the run still holds the broken view gets nothing from it and is stopped too)
     )
+    realhold.watch(live)
     while time.monotonic() < end:
         look()
-    assert isinstance(runner.host.mode, HoldMode) and len(rows) == 2 and balance.seen == seen
+    assert isinstance(runner.host.mode, HoldMode) and len(rows) == 1 and balance.seen == seen
     assert rs.state == "dead" and rs.report()["fault"] == why
     reader = rs.hold(run=False)  # (a look meanwhile is told why, at once, and opens nothing beside the run)
     assert rs.wait_ready() == why
@@ -82,11 +97,12 @@ def test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_
     look()
     assert rs.state == "idle" and rs.fault is None and rs.report()["fault"] is None and camd.opened == 1
     for opened, by_run in ((2, False), (3, True)):  # the next look, then the next run
-        hold, runner.host.mode, balance.seen = rs.hold(by_run), balance, 0
-        assert until(lambda: look() or balance.seen > 0) and rs.wait_ready() is None and rs.fault is None
+        balance = Balancing()
+        hold, runner.host.mode = rs.hold(by_run), balance
+        assert until(lambda b=balance: look() or b.seen > 0) and rs.wait_ready() is None and rs.fault is None
         hold.release()
         assert camd.opened == opened and rs.state == "idle"
-    assert len(rows) == 2
+    assert len(rows) == 1
     rs.close()
 
 
@@ -118,6 +134,7 @@ def test_the_loss_stops_the_mode_with_a_second_run_waiting_for_the_camera():
     camd.drop()
     assert until(lambda: rs.fault is not None)
     look()
+    realhold.watch(watching(runner))
     assert isinstance(runner.host.mode, HoldMode)
     run.release()
     following.release()
@@ -277,10 +294,13 @@ def run_until_camera_breaks(monkeypatch, runner, camera, clock, case, law):
     waits: SimpleQueue[float] = SimpleQueue()
     resume = threading.Semaphore(0)
     wait = threading.Event.wait
+    live = watching(runner)
 
     def sleep(event, timeout=None):
         if threading.current_thread() is not runner.thread or timeout is None:
             return wait(event, timeout)
+        if camera.fault and not isinstance(runner.host.mode, HoldMode):
+            realhold.watch(live)
         waits.put(timeout)
         if camera.fault:
             return wait(event, timeout)
@@ -308,6 +328,7 @@ def run_until_camera_breaks(monkeypatch, runner, camera, clock, case, law):
         assert isinstance(runner.host.mode, HoldMode), runner.failed
         assert runner.machine.client.sent[-1] == "hold" and camera.fault == "gone"
         if case == "uneven":
+            assert waits.get(timeout=WAIT_S) >= WAIT_S
             at = runner.beat_at
             time.sleep(0.2)
             assert runner.beat_at == at
@@ -319,13 +340,13 @@ def run_until_camera_breaks(monkeypatch, runner, camera, clock, case, law):
 @pytest.mark.parametrize(
     ("case", "beats"),
     [
-        ("uneven", [*range(10), *range(12, 36)]),
-        ("slow pose", [0, 2.95, *range(4, 36)]),
-        ("overload", range(4, 40, 5)),
-        ("late wake", [0, 1.8, *range(3, 36)]),
-        ("paused", range(36)),
-        ("speed up", range(36)),
-        ("restart", [0, *np.arange(5.3, 35.5)]),
+        ("uneven", [*range(10), *range(12, 37)]),
+        ("slow pose", [0, 2.95, *range(4, 37)]),
+        ("overload", range(4, 45, 5)),
+        ("late wake", [0, 1.8, *range(3, 37)]),
+        ("paused", range(37)),
+        ("speed up", range(37)),
+        ("restart", [0, *np.arange(5.3, 36.5)]),
     ],
 )
 def test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it(
@@ -373,17 +394,204 @@ def test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camer
         assert target[:2] == [n, exposures[n - 1] if n else -1]
 
 
-def test_a_silent_camera_ends_its_trial_within_the_life_of_the_filters_estimate():
-    """The law steers on the estimate alone from camd's last line on: the client's timeout, a pass of the tick that reads it and one of the watchdog that
-    ends the trial. One heartbeat lost is not a dead camd."""
+def test_a_camd_timeout_tolerates_one_missed_heartbeat_and_reports_a_dead_link_promptly():
     assert remote.DEAD_AFTER_S + 1 / HOST_HZ + 1 / WATCH_HZ <= LOST + 0.1
     assert 2 * HB_S < remote.DEAD_AFTER_S
 
 
+def blind_trial(rig_json, case, xy=(65.0, 0.0), v=(0.0, 0.0), hold=5000.0, secs=10.0):
+    bench = Bench(rig_json, xy=xy, v=v, hold=hold)
+    bench.run(0.4)
+    h, mode, clock = bench.host, bench.bal, ManualClock(bench.t)
+    frame = mode.seen
+    assert frame is not None and abs(h.setpoint[3:5]).max() > 1
+
+    def pictures():
+        t = clock()
+        if case == "broken":
+            raise OSError("unplugged")
+        if case == "taken off":  # (for 2 s)
+            return [replace(frame, t=t, ready=t, xy=None, px=None if t - bench.t < 2.0 else frame.px)]
+        if case == "back" and 0.15 <= t - bench.t <= 0.7:
+            return [replace(frame, t=t, ready=t, xy=None)]
+        if case == "back_late" and t - bench.t >= 0.6:
+            return [replace(frame, t=t, ready=t, xy=None)]
+        return []
+
+    sensor = RealSensor(SimpleNamespace(update=pictures), bench.cam, clock)
+    runner = rt_runner_stub(host=h, clock=clock, sensor=sensor, rate=HOST_HZ)
+    h.frame = lambda f: h.mode.frame and h.mode.frame(f, h)
+    told: list[dict] = []
+    live = watching(runner, told.append)
+    started(runner, mode)
+    trial = live.trials.trial = Trial("balance", 1.0, bench.t, secs)
+    live.trials.mark, live.trials.meter = runner.mark(), Meter(trial, mode.base)
+    return bench, live, runner, clock, told
+
+
+def _interrupt(case, bench, live, runner, h, mode, i):
+    """A Stop, or the lease going, while the plate levels: on a non-watch tick, still levelling."""
+    if not mode.levelling or not i % (HOST_HZ // WATCH_HZ):
+        return
+    if case == "stop_late" and h.t - bench.t < 0.55:  # (levelling began at LOST, past the 0.47 s deadline)
+        return
+    if case not in ("stop", "stop_late", "lease") or live.started_by == 17:  # (the page is gone already)
+        return
+    assert not mode.levelled
+    if case == "lease":
+        live.started_by = 17
+        realhold.watch(live)
+        assert h.mode is mode, "the plate is put level first, whoever leads"
+    else:
+        live.hold(stopped=True)
+        assert runner.machine.client.sent[-1] == "hold"
+
+
+def drive_until_hold(bench, live, runner, clock, case):
+    """Drive until the watchdog holds; returns when (s from the cut) the plate first levelled."""
+    h, mode = bench.host, bench.bal
+    levelling_at = None
+    for i in range(1, int(3 * HOST_HZ) + 1):
+        clock.sleep(1 / HOST_HZ)
+        h.t = clock()
+        realsensor.poll_sensor(runner, runner.sensor)
+        runner.orders.step()
+        if i % (HOST_HZ // WATCH_HZ) == 0:
+            realhold.watch(live)
+        if mode.levelling and levelling_at is None:
+            levelling_at = h.t - bench.t
+        if case == "back" and h.t - bench.t <= 0.7:
+            assert h.mode is mode and not mode.ending
+        _interrupt(case, bench, live, runner, h, mode, i)
+        if isinstance(h.mode, HoldMode):
+            realhold.watch(live)
+            return levelling_at
+    return levelling_at
+
+
+def check_level_return(case, why, targets, bench):
+    if case == "broken":
+        assert "unplugged" in why
+    else:
+        assert "no picture" in why and " s" in why
+    assert len(targets) > 1 and np.abs(targets[-1][3:5]).max() < 1.0
+    a = [ball_accel(pose, bench.bal.k) for pose in targets]
+    assert np.linalg.norm(np.diff(a, axis=0), axis=1).max() * HOST_HZ <= bench.law.w_cap + 1e-7
+
+
+@pytest.mark.parametrize("case", ["broken", "silent", "back", "stop", "lease", "back_late", "stop_late"])
+def test_what_is_sent_after_the_last_picture(rig_json, case):
+    """A tilt under a ball off centre. The camera fails, falls silent, or returns briefly."""
+    near_centre = case in (
+        "back_late",
+        "stop_late",
+        "stop",
+        "lease",
+    )  # (return to level takes longer: Stop/lease land inside it)
+    bench, live, runner, clock, told = blind_trial(
+        rig_json,
+        case,
+        xy=(10.0, 0.0) if near_centre else (65.0, 0.0),
+        secs=0.47 if case == "stop_late" else 10.0,
+    )
+    levelling_at = drive_until_hold(bench, live, runner, clock, case)
+    h, client = bench.host, runner.machine.client
+    assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+    assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
+    (result,) = [m for m in told if m["type"] == "trial"]
+    assert not result["ok"]
+    if case in ("stop", "stop_late"):
+        assert result["ended"] == "stopped", result
+    else:
+        check_level_return(case, result["ended"], client.of("target"), bench)
+    if case != "back":
+        # The estimate is followed to LOST (0.5 s), however far or still the ball: pictures or a Stop after that change nothing.
+        assert levelling_at is not None and 0.35 < levelling_at < 0.7, (case, levelling_at)
+    runner.orders.step()
+    assert client.sent[-1] == "hold"
+
+
+@pytest.mark.parametrize(
+    "xy,v,hold",
+    [((65.0, 0.0), (0.0, 0.0), 5000.0), ((30.0, 0.0), (0.0, 0.0), 5000.0), ((30.0, 0.0), (200.0, 0.0), 0.0)],
+)
+def test_a_blind_balance_follows_the_estimate_to_lost(rig_json, xy, v, hold):
+    """Far or near, still or rolling: the estimate is spent at LOST (0.5 s), not earlier."""
+    bench, live, runner, clock, told = blind_trial(rig_json, "silent", xy=xy, v=v, hold=hold)
+    at = drive_until_hold(bench, live, runner, clock, "silent")
+    assert at is not None and 0.4 <= at <= 0.65, at
+
+
+def test_a_pose_lost_with_the_ball_unseen_is_named_with_both(rig_json):
+    """The pose and the ball are both gone: the reason says so, so the operator looks at both, not only at the camera."""
+    bench, live, runner, clock, told = blind_trial(rig_json, "silent")
+    h = bench.host
+    for _ in range(int(0.55 * HOST_HZ)):
+        clock.sleep(1 / HOST_HZ)
+        h.t = clock()
+        realsensor.poll_sensor(runner, runner.sensor)
+    h.lost = "the crank angles have no platform pose"
+    realhold.watch(live)
+    assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
+    (result,) = [m for m in told if m["type"] == "trial"]
+    assert "no picture" in result["ended"] and "no platform pose" in result["ended"] and not result["ok"], result
+
+
+def test_a_blind_balance_rests_level_against_the_true_vertical(rig_json):
+    """The plate leans 2.4 deg: going blind rests it at the estimated level, which is level against gravity, not at 0.
+    At 0 the ball would roll off under the lean (296 mm/s², past its drag)."""
+    bench = Bench(rig_json, xy=(60.0, 0.0), lean=(237.0, 178.0), drag=113.0)
+    bench.run(2.0)
+    bench.blind = True
+    bench.bal.level_off("blind")
+    bench.run(8.0, lambda: bench.bal.levelled)
+    bench.run(1.0)
+    assert bench.bal.levelled
+    assert np.hypot(*bench.v) < 5.0 and np.hypot(*bench.p) < 40.0, (bench.p, bench.v, bench.bal.lean)
+
+
+def test_a_blind_balance_rests_at_the_tilt_that_held_the_ball(rig_json):
+    """The ball rolled on the level plate, so the put-down rested it at its pull (74 mm/s² from the level
+    estimate). Going blind there must keep that tilt: at the level estimate the ball rolls away."""
+    bench = Bench(rig_json, xy=(30.0, 0.0), lean=(237.0, 178.0))
+    bench.run(0.4)
+    bench.bal.end()
+    bench.run(9.0, lambda: bench.bal.tried and bench.bal.rest is not None)
+    assert bench.bal.tried and bench.bal.rest is not None
+    state = bench.bal.est.state()
+    level = state["level"] / (1 + state["gain"]) if state["ok"] else state["level"]
+    assert np.hypot(*(bench.bal.rest - level)) > 30.0, (bench.bal.rest, level)  # (the case separates them)
+    rest = bench.bal.rest.copy()
+    bench.blind = True
+    bench.bal.level_off("blind")
+    assert np.allclose(bench.bal.lean, rest)
+    bench.run(3.0)
+    assert np.hypot(*bench.v) < 5.0 and np.hypot(*bench.p) < 40.0, (bench.p, bench.v)
+
+
+def test_a_ball_taken_off_and_put_back_is_balanced_again(rig_json):
+    """Pictures without a ball for longer than the estimate lives: the plate rests, and the same balance goes on with the ball that is back."""
+    bench, live, runner, clock, told = blind_trial(rig_json, "taken off")
+    mode = bench.bal
+    assert drive_until_hold(bench, live, runner, clock, "taken off") is None
+    assert bench.host.mode is mode and not mode.ending and not told
+    assert min(np.abs(p[3:5]).max() for p in runner.machine.client.of("target")) < 0.1, "at rest without it"
+    assert mode.est.x is not None and clock() - mode.est.seen < LOST
+
+
+def test_a_second_level_off_does_not_change_the_reason(rig_json):
+    bench = Bench(rig_json)
+    bench.run(0.4)
+    bench.blind = True
+    bench.bal.level_off("first reason")
+    lean = bench.bal.lean.copy()
+    bench.bal.level_off("second reason")
+    assert bench.bal.level_reason == "first reason" and np.allclose(bench.bal.lean, lean)
+
+
 @pytest.mark.parametrize("over", [False, True])
 def test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera(monkeypatch, over):
-    """The tick stops the Balance at the loss; the watchdog then ends its trial as at a guard trip, not at its last second: held on, the broken view
-    kept every look and Balance out until then. Lost with its time up (`over`: it put the ball down), it ends the same way, and once."""
+    """A broken view must be released even during the return to level after a timed trial."""
     ends: list[str] = []
     monkeypatch.setattr(realmodes, "finish_trial", lambda live, tr, mt, ended, *a: ends.append(ended))
     camd, balance = Camd(), Balancing()
@@ -397,7 +605,7 @@ def test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_cam
     live.trials.mark, live.trials.camera = runner.mark(), rs.hold()
     assert until(lambda: look() or balance.seen > 3)
     camd.drop()
-    assert until(lambda: look() or runner.host.mode is not balance)
+    assert until(lambda: look() or rows)
     realhold.watch(live)
     realhold.watch(live)
     why = "camd closed the socket"
@@ -411,26 +619,20 @@ def test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_cam
 
 
 @pytest.mark.parametrize(
-    "but, ends",
+    "mode, camera, ends",
     [
-        ({}, True),
-        ({"trial": None}, False),  # (a camera that broke under a look)
-        (
-            {"over": True},
-            True,
-        ),  # its time was up and the ball not put down yet: the plate stands where the camera left it
-        ({"camera": None}, False),  # a machine without one
-        ({"fault": None}, False),  # held for something else
-        ({"mode": Balancing()}, False),  # the tick has not stopped it yet: it does, and says so, first
+        (Balancing(), "gone", True),
+        (HoldMode(), "gone", False),
+        (Balancing(), None, False),
+        (Balancing(), "", False),
     ],
 )
-def test_only_a_trial_stopped_for_its_lost_camera_ends_for_it(but, ends):
-    has = {"trial": 1, "over": False, "camera": 1, "fault": "gone", "mode": HoldMode(), **but}
-    live: Any = real_live(None, lambda m: None)
-    live.trials.trial = has["trial"] and SimpleNamespace(over=lambda t: has["over"])
-    camera = has["camera"] and SimpleNamespace(fault=has["fault"])
-    s = session_stub(host=host_stub(mode=has["mode"], t=1.0), runner=runner_stub(sensor=camera))
-    assert realhold.camera_lost(live, s) == ("the camera stopped: gone" if ends else None)
+def test_only_a_balance_ends_for_a_lost_camera(mode, camera, ends):
+    sensor = None if camera is None else SimpleNamespace(fault=camera or None, age=lambda now: 0.0)
+    runner = runner_stub(host=host_stub(mode=mode), sensor=sensor)
+    live = watching(runner)
+    realhold.watch(live)
+    assert ("hold" in runner.machine.client.sent) is ends
 
 
 class Breaks:
@@ -464,14 +666,14 @@ def test_a_held_camera_that_breaks_during_the_ticks_read_is_whole_for_the_next_r
 
 
 def _lost(monkeypatch) -> tuple[Any, list[str]]:
-    """(a served machine whose trial stands in the hold of its lost camera, why its trials ended)"""
+    """A level Balance at camera loss, and why its trial ended."""
     ends: list[str] = []
     monkeypatch.setattr(realmodes, "finish_trial", lambda live, tr, mt, ended, *a: ends.append(ended))
     live: Any = real_live(None, lambda m: None)
     rows: list = []
     log = SimpleNamespace(add=lambda kind, **k: rows.append((kind, k)))
     runner = runner_stub(
-        host=host_stub(mode=HoldMode(), t=1.0, setpoint=None), sensor=SimpleNamespace(fault="gone"), log=log
+        host=host_stub(mode=Balancing(), t=1.0, setpoint=None), sensor=SimpleNamespace(fault="gone"), log=log
     )
     runner.host.power = "on"
     live.session = session_stub(host=runner.host, runner=runner, log=log)

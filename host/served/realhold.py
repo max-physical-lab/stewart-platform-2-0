@@ -16,7 +16,7 @@ from host.calrun import calcurrent
 from host.rules import zeros
 from host.session.basicmodes import at_rest, cut
 from host.session.host import Hold
-from host.session.modes import Balance
+from host.session.modes import LOST, Balance
 from host.session.scriptrun import ScriptRun
 
 from . import realmodes, realmove, realpark, realsessionrec, runfiles
@@ -40,7 +40,7 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
         cam.release()  # (the camera's subscription closes with the trial: camd takes its camera back to the board rate, #550; it never waits)
     if mt is not None:
         mt.close(s.host.t)
-    trial_done = tr is not None and tr.over(s.host.t) and why is None and not (mt is not None and mt.cut)
+    trial_done = _trial_done(tr, mt, m, s.host.t, why)
     cut(s.host, why)
     s.runner.orders.hold(
         label
@@ -55,6 +55,13 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
         live.idle.moved = moved
     _job_ended(live, s, m, moved, stopped)
     return played, tr, mt, mark, kind, trial_done, rec, m if isinstance(m, Balance) else None, moved
+
+
+def _trial_done(trial, meter, mode, t, why) -> bool:
+    """A Stop after the deadline cannot turn a blind return into a completed trial."""
+    if isinstance(mode, Balance) and mode.level_reason is not None:
+        return False
+    return trial is not None and trial.over(t) and why is None and not (meter is not None and meter.cut)
 
 
 def _moved(s, m, stopped: bool) -> dict | None:
@@ -223,24 +230,44 @@ def mode_state(live, h) -> tuple:
     return by, lost, m, running, over, tr is not None and tr.over(h.t), cut
 
 
-def _level_first(s, meter, lost: bool, running: bool, trial_over: bool) -> tuple[bool, bool]:
-    """(lease lost, trial over) as the watchdog is to act on them. A Balance that is to end (its trial's time is up, or its page left) first puts the
-    ball down on a level plate (host/session/modes.py `end`: within END_S and the time the tilt takes back; #947, #1923: held where it was, or level at
-    once, the ball rolled off) and is neither until it is there: the watchdog comes back to it. Not with the pose lost (no tick asks a mode for a pose
-    then); a Stop, a guard trip and a machine that left `on` do not wait. The trial's `meter` scores nothing of it. Why it ends is settled when it begins to (`left`):
-    a lease that moves on or comes back meanwhile changes nothing. Under the runner's lock."""
-    h, m = s.host, s.host.mode
-    if not isinstance(m, Balance) or not (m.ending or trial_over or (lost and not running)):
-        return lost, trial_over
+def camera_lost(s, m: Balance) -> str | None:
+    """Why a balance has to end for its camera: it broke, or sent no picture for LOST. None: it has not, or the estimate is still good to go on (LOST from
+    the last sighting). Pictures without a ball are no reason: the law rests the plate by itself and takes the ball up again when it is put back."""
+    if (camera := s.runner.sensor) is None:
+        return None
+    now, fault = s.runner.clock.now(), camera.fault
+    if fault is not None:
+        return None if m.est.x is not None and now - m.est.seen < LOST else f"the camera stopped: {fault}"
+    gap = camera.age(now)
+    return None if gap < LOST else f"the camera sent no picture for {gap:.1f} s: levelling the plate"
+
+
+def _put_down(s, meter, m: Balance, why: str | None, left: bool) -> None:
     if not m.ending:
-        if h.lost is not None:
-            return lost, trial_over
-        m.end()
-        m.left = lost and not trial_over
-        s.log.add("put_down")  # (in the tape: bench/ballrun.py measures from the centre from here on)
+        m.left = left
+        s.log.add("put_down")
         if meter is not None:
-            meter.close(h.t)
-    return (m.left, trial_over) if m.levelled or h.lost is not None else (False, False)
+            meter.close(s.host.t)
+    if why:
+        m.level_off(why)
+    else:
+        m.end()
+
+
+def _level_first(s, meter, lost: bool, trial_over: bool) -> tuple[bool, bool, str | None]:
+    """Lease loss, timeout and interrupted feedback as the watchdog should act on them under the runner lock.
+    A balance first puts the ball down. With no feedback it goes straight to level. A lost pose cannot wait for a pose order."""
+    h, m = s.host, s.host.mode
+    if not isinstance(m, Balance):
+        return lost, trial_over, None
+    why = m.level_reason or camera_lost(s, m)
+    if h.lost is not None or m.levelled:
+        if h.lost is not None and why:
+            why = f"{why}; {h.lost}"
+        return m.left if m.ending else lost, trial_over, why
+    if why or trial_over or lost:
+        _put_down(s, meter, m, why, left=lost and not trial_over)
+    return False, False, None
 
 
 def _new_trip(run) -> str | None:
@@ -283,21 +310,11 @@ def broken(s, trip: str | None, cut: bool, by=None, since: int | None = None) ->
     return f"because the machine left `on`: {st.fault or st.state}"
 
 
-def camera_lost(live, s) -> str | None:
-    """Why the trial under way ends for its camera: the camera stopped, and the tick has stopped the trial's mode for it (realsensor.py poll_sensor), before
-    its time or while it put the ball down. None: none. Its end lets go of the broken view, so the next look or run opens a new one (#1970). Under the
-    runner's lock."""
-    camera = s.runner.sensor
-    if live.trials.trial is None or camera is None or camera.fault is None or not isinstance(s.host.mode, Hold):
-        return None
-    return f"the camera stopped: {camera.fault}"
-
-
-def _cut_short(live, s, mode) -> str | None:
+def _cut_short(s, mode) -> str | None:
     """Why `mode` ends early, under the runner's lock. The daemon's verdict is told once."""
     dropped = daemon_dropped(s.machine, s.runner, mode)
     slow = mode.too_slow if isinstance(mode, ScriptRun) else None
-    return dropped or slow or camera_lost(live, s)
+    return dropped or slow
 
 
 def go_over(live, s, go: realmove.Go, by, lost: bool) -> None:
@@ -361,8 +378,9 @@ def watch(live) -> None:
             by, lost, m, running, over, trial_over, cut = mode_state(live, s.host)
             recovery_end, recovery_why = _recovery_hold_locked(live, s, sp, m)
             trip = _new_trip(s.runner)
-            short = _cut_short(live, s, m)
-            lost, trial_over = _level_first(s, live.trials.meter, lost, running, trial_over)
+            short = _cut_short(s, m)
+            lost, trial_over, levelled = _level_first(s, live.trials.meter, lost, trial_over)
+            short = short or levelled
         if recovery_end is not None:
             live.hold_after(recovery_end, recovery_why, session=s)
             return

@@ -120,7 +120,8 @@ def test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so(tmp_path, m
 
 
 def test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended(tmp_path, monkeypatch):
-    """The trial's time was up, so it was told as done, with the plate held where the camera had left it: tilted."""
+    """The trial's time was up and the ball was being put down when the camera stopped: the plate is levelled
+    first, and the trial is told as ended by the camera, not as done."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     _ball_off(monkeypatch)
 
@@ -132,9 +133,10 @@ def test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended(tmp_pat
             s, trial = live.session, live.trials.trial
             mode = cast(Balance, s.host.mode)
             await until(lambda: mode.ending, 60)
+            assert np.abs(s.host.setpoint - mode.base)[3:5].max() > 1.0
             s.runner.sensor.sensor.update = _unplugged
             t = await next_msg(a, "trial", timeout=60)
-            assert trial.over(s.host.t) and np.abs(s.host.setpoint - mode.base)[3:5].max() > 1.0, s.host.setpoint
+            assert trial.over(s.host.t) and np.abs(s.host.setpoint - mode.base)[3:5].max() < 0.1, s.host.setpoint
             assert t["ended"] == "the camera stopped: OSError: camera unplugged" and not t["ok"], t
             assert live.trials.trial is None
             await a.close()
