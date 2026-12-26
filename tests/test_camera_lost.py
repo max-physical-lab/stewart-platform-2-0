@@ -441,9 +441,10 @@ def _interrupt(case, bench, live, runner, h, mode, i):
     if case == "lease":
         live.started_by = 17
         realhold.watch(live)
+        assert h.mode is mode, "the plate is put level first, whoever leads"
     else:
         live.hold(stopped=True)
-    assert runner.machine.client.sent[-1] == "hold"
+        assert runner.machine.client.sent[-1] == "hold"
 
 
 def drive_until_hold(bench, live, runner, clock, case):
@@ -471,8 +472,6 @@ def drive_until_hold(bench, live, runner, clock, case):
 def check_level_return(case, why, targets, bench):
     if case == "broken":
         assert "unplugged" in why
-    elif case == "unseen":
-        assert "ball" in why
     else:
         assert "no picture" in why and " s" in why
     assert len(targets) > 1 and np.abs(targets[-1][3:5]).max() < 1.0
@@ -480,9 +479,9 @@ def check_level_return(case, why, targets, bench):
     assert np.linalg.norm(np.diff(a, axis=0), axis=1).max() * HOST_HZ <= bench.law.w_cap + 1e-7
 
 
-@pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"])
+@pytest.mark.parametrize("case", ["broken", "silent", "back", "stop", "lease", "back_late", "stop_late"])
 def test_what_is_sent_after_the_last_picture(rig_json, case):
-    """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+    """A tilt under a ball off centre. The camera fails, falls silent, or returns briefly."""
     near_centre = case in (
         "back_late",
         "stop_late",
@@ -503,8 +502,6 @@ def test_what_is_sent_after_the_last_picture(rig_json, case):
     assert not result["ok"]
     if case in ("stop", "stop_late"):
         assert result["ended"] == "stopped", result
-    elif case == "lease":
-        assert "page #17 no longer leads" in result["ended"]
     else:
         check_level_return(case, result["ended"], client.of("target"), bench)
     if case != "back":
@@ -570,6 +567,18 @@ def test_a_blind_balance_rests_at_the_tilt_that_held_the_ball(rig_json):
     assert np.allclose(bench.bal.lean, rest)
     bench.run(3.0)
     assert np.hypot(*bench.v) < 5.0 and np.hypot(*bench.p) < 40.0, (bench.p, bench.v)
+
+
+def test_a_ball_taken_off_and_put_back_is_balanced_again(rig_json):
+    """Pictures without a ball for longer than the estimate lives: the plate rests, the balance waits, and goes on with the ball that is back."""
+    bench, live, runner, clock, told = blind_trial(rig_json, "unseen")
+    mode = bench.bal
+    assert drive_until_hold(bench, live, runner, clock, "unseen") is None
+    assert bench.host.mode is mode and not mode.ending and mode.est.x is None and not told
+    assert np.abs(runner.machine.client.of("target")[-1][3:5]).max() < 1.0
+    back = replace(mode.frames[0], t=clock(), ready=clock())
+    mode.frame(back, bench.host)
+    assert mode.est.x is not None
 
 
 def test_a_second_level_off_does_not_change_the_reason(rig_json):

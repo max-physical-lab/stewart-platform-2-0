@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from functools import partial
 import logging
-import math
 
 from host import jsonlog
 from host.base import heap
@@ -232,23 +231,22 @@ def mode_state(live, h) -> tuple:
 
 
 def camera_lost(s, m: Balance) -> str | None:
-    """Why feedback has run out of evidence. A live camera can wait for the first ball indefinitely."""
+    """Why a balance has to end for its camera: it broke, or sent no picture for LOST. None: it has not, or the estimate is still good to go on (LOST from
+    the last sighting; not waited for where nothing goes on: the plate at rest, or its pose lost). Pictures without a ball are no reason: the law rests the
+    plate by itself and takes the ball up again when it is put back."""
     camera = s.runner.sensor
     if camera is None:
         return None
     now, fault = s.runner.clock.now(), camera.fault
-    seen = m.est.seen
-    if math.isfinite(seen):
-        # 160 paired draws: lost 18 to LOST, 17 at 0.2 s far, 16 with lies (chance-level).
-        if m.est.x is not None and now - seen < LOST and not (fault and (m.levelled or s.host.lost is not None)):
-            return None
-    elif fault is None and camera.age(now) < LOST:
+    if fault is None:
+        return (
+            None
+            if (gap := camera.age(now)) < LOST
+            else f"the camera sent no picture for {gap:.1f} s: levelling the plate"
+        )
+    if m.est.x is not None and now - m.est.seen < LOST and not (m.levelled or s.host.lost is not None):
         return None
-    if fault is not None:
-        return f"the camera stopped: {fault}"
-    if math.isfinite(seen) and m.seen is not None and m.seen.t > seen:
-        return f"the ball has not been seen for {now - seen:.1f} s: levelling the plate"
-    return f"the camera sent no picture for {camera.age(now):.1f} s: levelling the plate"
+    return f"the camera stopped: {fault}"
 
 
 def _put_down(s, meter, m: Balance, why: str | None, left: bool) -> None:
@@ -270,8 +268,6 @@ def _level_first(s, meter, lost: bool, trial_over: bool) -> tuple[bool, bool, st
     if not isinstance(m, Balance):
         return lost, trial_over, None
     why = m.level_reason or camera_lost(s, m)
-    if why and (lost or m.left):
-        return True, False, None
     if h.lost is not None or m.levelled:
         if h.lost is not None and why:
             why = f"{why}; {h.lost}"
