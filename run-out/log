@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bringing up nodes...
+bringing up nodes...
+
+......................................s................................. [ 45%]
+........................................................................ [ 90%]
+...............                                                          [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_fw_flash_cut.py:494: needs the macos host capability (tools/fw-flash.sh reads the hub's plist with plutil): this host is linux, not darwin
+158 passed, 1 skipped in 89.04s (0:01:29)
