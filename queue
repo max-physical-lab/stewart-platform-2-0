@@ -2947,3 +2947,4 @@ trn-a2-5 cmd fast-moves trn-a2-emu2 sh tools/test-one.sh tests/test_relabel_reac
 lftm5 cmd main lftmh3t uv run python -m evals.balltests H3 --seeds 0-9 --ball tennis --truth tennis -j 4 > $OUT/r.txt 2>&1
 lftm6 cmd main lftmh3p uv run python -m evals.balltests H3 --seeds 0-9 --ball pingpong --truth pingpong -j 4 > $OUT/r.txt 2>&1
 lftm7 cmd main lftmf3t uv run python -m evals.balltests F3 --seeds 0-9 --ball tennis --truth tennis -j 4 > $OUT/r.txt 2>&1
+lftm8 cmd main lftmf3p uv run python -m evals.balltests F3 --seeds 0-9 --ball pingpong --truth pingpong -j 4 > $OUT/r.txt 2>&1
