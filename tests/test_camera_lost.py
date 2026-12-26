@@ -429,6 +429,23 @@ def blind_trial(rig_json, case, xy=(65.0, 0.0), v=(0.0, 0.0), hold=5000.0, secs=
     return bench, live, runner, clock, told
 
 
+def _interrupt(case, bench, live, runner, h, mode, i):
+    """A Stop, or the lease going, while the plate levels: on a non-watch tick, still levelling."""
+    if not mode.levelling or not i % (HOST_HZ // WATCH_HZ):
+        return
+    if case == "stop_late" and h.t - bench.t < 0.6:  # (the trial's 0.6 s is up: a Stop now must not read as done)
+        return
+    if case not in ("stop", "stop_late", "lease"):
+        return
+    assert not mode.levelled
+    if case == "lease":
+        live.started_by = 17
+        realhold.watch(live)
+    else:
+        live.hold(stopped=True)
+    assert runner.machine.client.sent[-1] == "hold"
+
+
 def drive_until_hold(bench, live, runner, clock, case):
     """Drive until the watchdog holds; returns when (s from the cut) the plate first levelled."""
     h, mode = bench.host, bench.bal
@@ -444,24 +461,7 @@ def drive_until_hold(bench, live, runner, clock, case):
             levelling_at = h.t - bench.t
         if case == "back" and h.t - bench.t <= 0.7:
             assert h.mode is mode and not mode.ending
-        if case == "stop" and mode.levelling and i % (HOST_HZ // WATCH_HZ):
-            assert not mode.levelled
-            live.hold(stopped=True)
-            assert runner.machine.client.sent[-1] == "hold"
-        if (
-            case == "stop_late"  # (the trial's 0.6 s is up, still levelling: a Stop now must not read as done)
-            and mode.levelling
-            and not mode.levelled
-            and h.t - bench.t >= 0.6
-            and i % (HOST_HZ // WATCH_HZ)
-        ):
-            live.hold(stopped=True)
-            assert runner.machine.client.sent[-1] == "hold"
-        elif case == "lease" and mode.levelling and i % (HOST_HZ // WATCH_HZ):
-            assert not mode.levelled
-            live.started_by = 17
-            realhold.watch(live)
-            assert runner.machine.client.sent[-1] == "hold"
+        _interrupt(case, bench, live, runner, h, mode, i)
         if isinstance(h.mode, HoldMode):
             realhold.watch(live)
             return levelling_at
@@ -480,12 +480,15 @@ def check_level_return(case, why, targets, bench):
     assert np.linalg.norm(np.diff(a, axis=0), axis=1).max() * HOST_HZ <= bench.law.w_cap + 1e-7
 
 
-@pytest.mark.parametrize(
-    "case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"]
-)
+@pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"])
 def test_what_is_sent_after_the_last_picture(rig_json, case):
     """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
-    near_centre = case in ("back_late", "stop_late")  # (its return to level takes longer: the Stop/pictures land inside it)
+    near_centre = case in (
+        "back_late",
+        "stop_late",
+        "stop",
+        "lease",
+    )  # (return to level takes longer: Stop/lease land inside it)
     bench, live, runner, clock, told = blind_trial(
         rig_json,
         case,
@@ -556,8 +559,8 @@ def test_a_blind_balance_rests_at_the_tilt_that_held_the_ball(rig_json):
     bench = Bench(rig_json, xy=(30.0, 0.0), lean=(237.0, 178.0))
     bench.run(0.4)
     bench.bal.end()
-    bench.run(9.0, lambda: bench.bal.rest is not None)
-    assert bench.bal.rest is not None
+    bench.run(9.0, lambda: bench.bal.tried and bench.bal.rest is not None)
+    assert bench.bal.tried and bench.bal.rest is not None
     state = bench.bal.est.state()
     level = state["level"] / (1 + state["gain"]) if state["ok"] else state["level"]
     assert np.hypot(*(bench.bal.rest - level)) > 30.0, (bench.bal.rest, level)  # (the case separates them)
