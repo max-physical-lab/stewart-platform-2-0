@@ -197,14 +197,6 @@ def step(x, P, a0, a1, dt, s, sight2):
 
 
 @numba.njit(cache=True)
-def told(x, P, i, z, R):
-    """Every number of x learns from a reading z of x[i] with the variance R."""
-    K = P[:, i] / (P[i, i] + R)
-    x += K * (z - x[i])
-    P -= np.outer(K, P[i].copy())
-
-
-@numba.njit(cache=True)
 def _sighting_var(P, i):
     """The variance of what a frame sees along axis i: the place and the sighting error together."""
     return P[i, i] + P[13 + i, 13 + i] + 2 * P[i, 13 + i]

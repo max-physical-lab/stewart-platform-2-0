@@ -64,7 +64,7 @@ class KFSpec:
     uneven: float = 350.0  # mm/s², σ of the pull of one place about the plate's level (a tennis ball's: 180; docs/balance-limits.md)
     uneven_mm: float = 2.5  # mm, the way over which it changes
     sight_len_mm: float = 1.0  # mm of way rolled until a sighting's error is another: measured, a capsule-toy ball's (hw/ballsample.py sight_len_mm: 1 fits, 8 the assumed upper bound)
-    sight_max_mm: float = 0.3  # mm, the most a sighting's error is taken for: hw/ballsample.py sight_mm's assumed upper bound (a capsule-toy ball measured 0.21)
+    sight_max_mm: float = 0.45  # mm, the most a sighting's error is taken for: meas_mm × adapt_scale, the σ a frame is taken at for the gain (hw/ballsample.py sight_mm's assumed upper bound is 0.3, a capsule-toy ball measured 0.21)
     v0: float = 300.0  # mm/s, initial speed uncertainty
     level0: float = 240.0  # mm/s², initial uncertainty of the level and the most it is taken for: REAL's base leans by up to 2.1° (17 runs of 12-25)
     drag0: float = 120.0  # mm/s², the drag of a ball nothing is known of,
