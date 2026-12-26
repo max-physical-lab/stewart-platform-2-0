@@ -204,10 +204,7 @@ impl EncoderReading {
         }
     }
 
-    /// Takes a read at `t` in `q`, whose frame stepped by `zero_step` since the last read (a trim
-    /// taken whole, #2048): the step is a change of zero, not motion, so it comes out of the
-    /// difference the rate is formed from.
-    pub fn update(&mut self, t: &[f64; LEGS], q: &[f64; LEGS], zero_step: &[f64; LEGS]) {
+    pub fn update(&mut self, t: &[f64; LEGS], q: &[f64; LEGS]) {
         if !self.initialized {
             self.t = *t;
             self.q = *q;
@@ -218,7 +215,7 @@ impl EncoderReading {
         for i in 0..LEGS {
             if t[i].is_finite() && (!self.t[i].is_finite() || t[i] > self.t[i]) {
                 self.qd[i] = if self.t[i].is_finite() {
-                    (q[i] - self.q[i] - zero_step[i]) / (t[i] - self.t[i])
+                    (q[i] - self.q[i]) / (t[i] - self.t[i])
                 } else {
                     0.0
                 };

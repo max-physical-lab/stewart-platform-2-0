@@ -110,7 +110,26 @@ fn a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read
     });
     assert_eq!(out.send_q, None, "nothing is driven without a status");
     assert_eq!(eng.trim.cur, Some(cal), "premise: the trim was taken whole");
+    let raw_vel_deg = eng
+        .raw_vel
+        .iter()
+        .map(|v| v.abs().to_degrees())
+        .fold(0.0, f64::max);
+    assert!(
+        raw_vel_deg < 1.0,
+        "the snap tick read a crank speed of {raw_vel_deg} deg/s"
+    );
+    assert!(eng.commanded_at_rest(), "the snap tick left the command moving");
     let out = aged_tick(&mut eng, &mut t, &mut seq, q_sim);
+    let raw_vel_deg = eng
+        .raw_vel
+        .iter()
+        .map(|v| v.abs().to_degrees())
+        .fold(0.0, f64::max);
+    assert!(
+        raw_vel_deg < 1.0,
+        "the first read after read {raw_vel_deg} deg/s"
+    );
     let sent = out.send_q.expect("the next read sends");
     let step_deg = (0..LEGS)
         .map(|i| (sent[i] - q_sim[i]).abs().to_degrees())
@@ -118,6 +137,171 @@ fn a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read
     assert!(
         step_deg < 0.05,
         "the sent cranks stepped {step_deg} deg on the read after the snap"
+    );
+}
+
+fn max_rate_deg(qd: &[f64; LEGS]) -> f64 {
+    qd.iter().map(|v| v.abs().to_degrees()).fold(0.0, f64::max)
+}
+
+fn sent_step_deg(sent: &[f64; LEGS], prev: &[f64; LEGS]) -> f64 {
+    (0..LEGS)
+        .map(|i| (sent[i] - prev[i]).abs().to_degrees())
+        .fold(0.0, f64::max)
+}
+
+#[test]
+fn two_snaps_before_the_next_read_step_no_crank_and_read_no_speed() {
+    let (mut eng, mut t, mut seq, q_sim, cal) = frozen_short_of_the_zeros(2.0);
+    for zeros in [cal, [3.0f64.to_radians(); LEGS]] {
+        if zeros != cal {
+            assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some(zeros))));
+        }
+        t += DT;
+        let out = eng.step(TickInput {
+            t,
+            link_t: t,
+            link_up: true,
+            status: None,
+            emergency_stop: false,
+        });
+        assert_eq!(out.send_q, None);
+        assert_eq!(eng.trim.cur, Some(zeros), "premise: the trim was taken whole");
+    }
+    let out = aged_tick(&mut eng, &mut t, &mut seq, q_sim);
+    let sent = out.send_q.expect("the next read sends");
+    assert!(
+        sent_step_deg(&sent, &q_sim) < 0.05,
+        "two snaps stepped the sent cranks by {} deg",
+        sent_step_deg(&sent, &q_sim)
+    );
+    assert!(
+        max_rate_deg(&eng.enc.qd) < 1.0,
+        "the encoder rate read {} deg/s",
+        max_rate_deg(&eng.enc.qd)
+    );
+    assert!(
+        max_rate_deg(&eng.raw_vel) < 1.0,
+        "the raw velocity read {} deg/s",
+        max_rate_deg(&eng.raw_vel)
+    );
+}
+
+#[test]
+fn two_reads_after_a_snap_keep_the_true_rate_and_step_no_crank() {
+    let (mut eng, mut t, mut seq, q_sim, _cal) = frozen_short_of_the_zeros(2.0);
+    let first = aged_tick(&mut eng, &mut t, &mut seq, q_sim);
+    let sent1 = first.send_q.expect("the snap tick sends");
+    let second = aged_tick(&mut eng, &mut t, &mut seq, sent1);
+    let sent2 = second.send_q.expect("the second read sends");
+    assert!(
+        sent_step_deg(&sent2, &sent1) < 0.05,
+        "the second read stepped the sent cranks by {} deg",
+        sent_step_deg(&sent2, &sent1)
+    );
+    assert!(
+        max_rate_deg(&eng.enc.qd) < 1.0,
+        "the second read's encoder rate read {} deg/s",
+        max_rate_deg(&eng.enc.qd)
+    );
+}
+
+#[test]
+fn new_zeros_while_pose_is_lost_and_still_unplaceable_step_no_crank() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
+    let (mut t, mut seq, _q) = bring_on(&mut eng, q0);
+    // Leg 0's read walks away a little each tick until the cranks place nowhere.
+    let mut qp = q0;
+    let mut prev_sent = q0;
+    for k in 1..=25 {
+        qp[0] = q0[0] + 0.02 * f64::from(k);
+        let out = aged_tick(&mut eng, &mut t, &mut seq, qp);
+        assert_eq!(out.tripped, None, "the walk tripped: {:?}", out.tripped);
+        if let Some(s) = out.send_q {
+            prev_sent = s;
+        }
+    }
+    assert!(eng.lost_pose, "premise: the pose is lost");
+    let cal = [1.0; LEGS];
+    assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some(cal))));
+    let out = aged_tick(&mut eng, &mut t, &mut seq, qp);
+    assert_eq!(eng.trim.cur, Some(cal), "premise: the trim was taken whole");
+    assert_eq!(out.tripped, None, "the snap tripped: {:?}", out.tripped);
+    let sent = out.send_q.expect("the lost tick still sends its hold");
+    assert!(
+        sent_step_deg(&sent, &prev_sent) < 0.05,
+        "the snap stepped the sent cranks by {} deg",
+        sent_step_deg(&sent, &prev_sent)
+    );
+}
+
+#[test]
+fn a_trim_drop_then_invalidate_leaves_the_encoder_rate_true() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let cur0 = [2.0f64.to_radians(); LEGS];
+    let cal = [1.5; LEGS];
+    let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - cur0[i] + cal[i]);
+    assert!(
+        ik.forward(&check, &ZERO_POSE, crate::kin::DEFAULT_FK_TOL, crate::kin::DEFAULT_FK_ITERS)
+            .is_err(),
+        "premise: sent + target must be FK-unsolvable"
+    );
+    let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
+    let (mut t, mut seq, _q) = bring_on(&mut eng, q0);
+    eng.trim.cur = Some(cur0);
+    eng.trim.cal = Some(cal);
+    let out = aged_tick(&mut eng, &mut t, &mut seq, q0);
+    assert_eq!(eng.trim_drops(), 1, "premise: the trim dropped");
+    let sent = out.send_q.expect("the drop tick sends");
+    eng.invalidate_motion(Abandon::LinkInterrupted);
+    let out = aged_tick(&mut eng, &mut t, &mut seq, sent);
+    assert!(
+        max_rate_deg(&eng.enc.qd) < 1.0,
+        "after the drop the encoder rate read {} deg/s",
+        max_rate_deg(&eng.enc.qd)
+    );
+    let after = out.send_q.expect("the follow tick sends");
+    assert!(
+        sent_step_deg(&after, &sent) < 0.05,
+        "the follow stepped the sent cranks by {} deg",
+        sent_step_deg(&after, &sent)
+    );
+}
+
+#[test]
+fn a_trim_drop_while_braking_steps_no_crank_on_the_next_tick() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let cur0 = [2.0f64.to_radians(); LEGS];
+    let cal = [1.5; LEGS];
+    let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - cur0[i] + cal[i]);
+    assert!(
+        ik.forward(&check, &ZERO_POSE, crate::kin::DEFAULT_FK_TOL, crate::kin::DEFAULT_FK_ITERS)
+            .is_err(),
+        "premise: sent + target must be FK-unsolvable"
+    );
+    let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
+    let (mut t, mut seq, _q) = bring_on(&mut eng, q0);
+    eng.trim.cur = Some(cur0);
+    eng.trim.cal = Some(cal);
+    eng.mode = ControlMode::CrankBrake {
+        q0,
+        v0: [0.01; LEGS],
+        t0: t,
+        dur: 0.4,
+    };
+    let out = aged_tick(&mut eng, &mut t, &mut seq, q0);
+    assert_eq!(eng.trim_drops(), 1, "premise: the trim dropped");
+    let sent = out.send_q.expect("the drop tick sends");
+    let out = aged_tick(&mut eng, &mut t, &mut seq, sent);
+    let after = out.send_q.expect("the next brake tick sends");
+    assert!(
+        sent_step_deg(&after, &sent) < 0.05,
+        "the brake stepped the sent cranks by {} deg after the drop",
+        sent_step_deg(&after, &sent)
     );
 }
 
