@@ -1,0 +1,31 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_fault_matrix_emu.py 38.0 s 1083 MB
+ok  tests/test_run_replaced_emu.py 51.4 s 1359 MB
+ok  tests/test_real_modes_emu.py 63.4 s 1095 MB
+ok  tests/test_espota.py 29.2 s 719 MB
+ok  tests/test_follow_diag_record.py 45.8 s 630 MB
+ok  tests/test_kernwarm.py 2.4 s 173 MB
+ok  tests/disturb.test.mjs 0.6 s 108 MB
+ok  tests/test_fw_flash_cut.py 24.5 s 341 MB
+ok  tests/test_jitcache_guard.py 1.9 s 266 MB
+ok  tests/test_rtclient_rawlog.py 2.2 s 229 MB
+ok  tests/control_kit_inputs.test.mjs 1.0 s 90 MB
+ok  tests/test_rtclient_link_counts.py 4.3 s 321 MB
+ok  tests/test_real_scripts.py 94.6 s 1862 MB
+ok  tests/test_ball_lag.py 4.1 s 339 MB
+ok  tests/test_realbuild_notready.py 3.3 s 324 MB
+ok  tests/test_relabel_reach_emu.py 16.3 s 626 MB
+ok  tests/control_notice_forms.test.mjs 0.6 s 113 MB
+ok  tests/control_cmd_contract.test.mjs 0.6 s 86 MB
+ok  tests/test_gate_rows.py 3.3 s 314 MB
+ok  tests/test_drive_needs_machine_on.py 2.9 s 312 MB
+ok  tests/control_golden_messages.test.mjs 1.2 s 162 MB
+ok  tests/control_readiness_boot.test.mjs 1.2 s 101 MB
+ok  tests/control_gate.test.mjs 1.0 s 96 MB
+ok  tests/viewcube.test.mjs 1.0 s 128 MB
+ok  tests/control_hubtarget.test.mjs 0.6 s 90 MB
+ok  tests/test_calwrites.py 3.1 s 308 MB
+ok  tests/desk_saved.test.mjs 0.8 s 77 MB
+ok  tests/script_diag.test.mjs 0.6 s 110 MB
+cloudgreen: the cores were 92 % busy, memory peaked at 2.7 GB
+parts 28 passed 212 skipped 1 red 0 red_once []
