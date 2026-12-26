@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................F....            [100%]
+=================================== FAILURES ===================================
+_ test_a_ball_that_lay_and_was_out_of_sight_is_pulled_as_the_plate_that_holds_it_leans _
+
+    def test_a_ball_that_lay_and_was_out_of_sight_is_pulled_as_the_plate_that_holds_it_leans():
+        tilt = np.array([-500.0, 0.0])
+        b = Ball(drag=DRAG, hold=DRAG, pull=lambda p: -tilt)
+        b.run(1.0, lambda t: tilt)
+        b.run(3 * HISTORY, lambda t: tilt, blind=True)
+        b.p = b.p + [2.0, 0.0]  # (it crept)
+        b.run(FRAME * DT, lambda t: tilt)
+>       assert np.hypot(*(b.kf.state()["pull"] + tilt)) < DRAG / 2
+E       AssertionError: assert np.float64(62.21769997813686) < (113.0 / 2)
+E        +  where np.float64(62.21769997813686) = <ufunc 'hypot'>(*(array([438.04909492,  -5.75565377]) + array([-500.,    0.])))
+E        +    where <ufunc 'hypot'> = np.hypot
+
+tests/test_ballfilter.py:492: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ballfilter.py::test_a_ball_that_lay_and_was_out_of_sight_is_pulled_as_the_plate_that_holds_it_leans
+1 failed, 60 passed in 8.33s
