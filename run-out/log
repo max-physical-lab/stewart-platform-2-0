@@ -1,0 +1,661 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected rha01 control/kfkernel.py 1
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.FFF.........FF..FFFFF.FF.................F.F.F.....................FF.F [ 34%]
+.FF......................................................F.............. [ 68%]
+.......................................................FF.........       [100%]
+=================================== FAILURES ===================================
+________________ test_the_slopes_are_those_of_the_step[0.00125] ________________
+
+dt = 0.00125
+
+    @pytest.mark.parametrize("dt", [1 / 800, 0.03])
+    def test_the_slopes_are_those_of_the_step(dt):
+        """By central differences, heavy side and all."""
+        m = Mix(3)
+        for n in range(200):
+            x, _ = kf_state(m)
+            if n % 4 == 0:
+                x[2:4] = 0.0
+            a, D = (m.span(-1500, 1500), m.span(-1500, 1500)), np.zeros((kfkernel.N, kfkernel.N))
+            for j in range(kfkernel.N):
+                h = 1e-5 * max(1.0, abs(x[j]))
+                up, down = x.copy(), x.copy()
+                up[j] += h
+                down[j] -= h
+                kfkernel.ahead(up, *a, dt, S)
+                kfkernel.ahead(down, *a, dt, S)
+                D[:, j] = (up - down) / (2 * h)
+            F = kfkernel.slopes(x, *a, dt, S)
+>           assert np.allclose(F, D, rtol=1e-5, atol=1e-5), np.abs(F - D).max()
+E           AssertionError: np.float64(0.011208384999398104)
+E           assert False
+E            +  where False = <function allclose at 0x7f991e38cd30>(array([[ 1.00000000e+00,  0.00000000e+00,  1.24930253e-03,\n         0.00000000e+00,  7.80378167e-07,  0.00000000e+00,\n... 0.00000000e+00,  0.00000000e+00,\n         0.00000000e+00, -0.00000000e+00, -0.00000000e+00,\n         1.00000000e+00]]), array([[ 1.00000000e+00,  0.00000000e+00,  1.24930253e-03,\n         0.00000000e+00,  7.80376741e-07,  0.00000000e+00,\n... 0.00000000e+00,  0.00000000e+00,\n         0.00000000e+00,  0.00000000e+00,  0.00000000e+00,\n         1.00000000e+00]]), rtol=1e-05, atol=1e-05)
+E            +    where <function allclose at 0x7f991e38cd30> = np.allclose
+
+tests/test_kfkernel.py:44: AssertionError
+_________________ test_the_slopes_are_those_of_the_step[0.03] __________________
+
+dt = 0.03
+
+    @pytest.mark.parametrize("dt", [1 / 800, 0.03])
+    def test_the_slopes_are_those_of_the_step(dt):
+        """By central differences, heavy side and all."""
+        m = Mix(3)
+        for n in range(200):
+            x, _ = kf_state(m)
+            if n % 4 == 0:
+                x[2:4] = 0.0
+            a, D = (m.span(-1500, 1500), m.span(-1500, 1500)), np.zeros((kfkernel.N, kfkernel.N))
+            for j in range(kfkernel.N):
+                h = 1e-5 * max(1.0, abs(x[j]))
+                up, down = x.copy(), x.copy()
+                up[j] += h
+                down[j] -= h
+                kfkernel.ahead(up, *a, dt, S)
+                kfkernel.ahead(down, *a, dt, S)
+                D[:, j] = (up - down) / (2 * h)
+            F = kfkernel.slopes(x, *a, dt, S)
+>           assert np.allclose(F, D, rtol=1e-5, atol=1e-5), np.abs(F - D).max()
+E           AssertionError: np.float64(0.26900166008886095)
+E           assert False
+E            +  where False = <function allclose at 0x7f991e38cd30>(array([[ 1.00000000e+00,  0.00000000e+00,  2.96083126e-02,\n         0.00000000e+00,  4.38249379e-04,  0.00000000e+00,\n... 0.00000000e+00,  0.00000000e+00,\n         0.00000000e+00, -0.00000000e+00, -0.00000000e+00,\n         1.00000000e+00]]), array([[ 1.00000000e+00,  0.00000000e+00,  2.96083122e-02,\n         0.00000000e+00,  4.38249379e-04,  0.00000000e+00,\n... 0.00000000e+00,  0.00000000e+00,\n         0.00000000e+00,  0.00000000e+00,  0.00000000e+00,\n         1.00000000e+00]]), rtol=1e-05, atol=1e-05)
+E            +    where <function allclose at 0x7f991e38cd30> = np.allclose
+
+tests/test_kfkernel.py:44: AssertionError
+_________ test_a_step_carries_the_covariance_and_only_ever_adds_to_it __________
+
+    def test_a_step_carries_the_covariance_and_only_ever_adds_to_it():
+        m = Mix(4)
+        for _ in range(200):
+            x, P = kf_state(m)
+            a, dt = (m.span(-1500, 1500), m.span(-1500, 1500)), m.span(1e-4, LONG)
+            F = kfkernel.slopes(x, *a, dt, S)
+            before, angle = np.linalg.norm(x[13:]), np.linalg.norm(x[2:4]) * dt / S.radius_mm
+            got = P.copy()
+            kfkernel.step(x, got, *a, dt, S)
+            size = np.sqrt(np.diag(got))
+            Q = (got - F @ P @ F.T) / np.outer(size, size)
+            assert np.allclose(Q, Q.T, atol=1e-10) and np.linalg.eigvalsh(Q)[0] > -1e-9
+            assert (got - F @ P @ F.T)[2, 2] == pytest.approx(S.accel**2 * dt, rel=1e-3)
+            added = got - F @ P @ F.T
+            kept = np.linalg.norm(x[13:]) / before
+            if angle < kfkernel.TURN:
+                assert kept == pytest.approx(np.exp(-angle / kfkernel.HEAVY_RAD), abs=1e-14)
+>           assert added[15, 15] == pytest.approx((1 - kept**2) * S.heavy**2, abs=1e-7)
+E           assert np.float64(2747.230368956876) == -184950.0878056896 ± 1.0e-07
+E             
+E             comparison failed
+E             Obtained: 2747.230368956876
+E             Expected: -184950.0878056896 ± 1.0e-07
+
+tests/test_kfkernel.py:64: AssertionError
+__________________ test_the_step_is_pinned_on_every_platform ___________________
+
+golden = <function golden.<locals>.check at 0x7f9905b90540>
+
+    def test_the_step_is_pinned_on_every_platform(golden):
+>       golden("kf_step", kf_step(), shared=True)
+
+tests/test_kfkernel.py:87: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'kf_step'
+got = {'digests': ['3ce8f125c411866b2a1c297c316c95373673be6a2013b1b13f19b522e6c6f909', 'c0208bc2244651656839b66ab00860349a98...98c53e088ffda6abc1c7f4d110308800b8801', '1b2ac3aa55685e2d3e38b52d6490949983880001c4ed174b2a6c7f2846d3cde0'], 'n': 2000}
+shared = True
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the shared golden test_kfkernel.kf_step.json
+E       assert {'digests': [...'], 'n': 2000} == {'digests': [...'], 'n': 2000}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'digests': ['3ce8f125c411866b2a1c297c316c95373673be6a2013b1b13f19b522e6c6f909', 'c0208bc2244651656839b66ab00860349a98...2d5b6f1a3e898c53e088ffda6abc1c7f4d110308800b8801', '1b2ac3aa55685e2d3e38b52d6490949983880001c4ed174b2a6c7f2846d3cde0']} != {'digests': ['b936414276b24098511552584ce21eefefbcb53a6bcf111724a4f2e7d0beca55', 'b7dd665dff7e48ac985c1af7a0ad36d62578...9b277a2a588aede1e06d91fed43fe1d6cd2253ce9e37d5be', 'bfc2fa39ca187fa5b761f98e5e07cd981937dec0742aaa9b8c51e3941e5e5cd0']}
+E         Use -v to get more diff
+
+tests/goldens.py:80: AssertionError
+_________________ test_the_frames_are_pinned_on_every_platform _________________
+
+golden = <function golden.<locals>.check at 0x7f9905b42980>
+
+    def test_the_frames_are_pinned_on_every_platform(golden):
+        got = kf_frames()
+        assert 0.2 < got["lay"] / (got["n"] * 200) < 0.8  # (both kinds of ball are in the record)
+>       golden("kf_frames", got, shared=True)
+
+tests/test_kfkernel.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'kf_frames'
+got = {'digests': ['f2ef4f52f4e89b2de8f9b153cca0bee78609732a8def4af1577be6e2333b3393', '78d64fad8e239820aeaba7bf4f7f843fe84a...066e85317631f3a2f676cbe948', '54ec8102fa9b49e49aa36feab953df27c31d23e690b80b3facc22459b39e1816'], 'n': 40, 'lay': 4728}
+shared = True
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the shared golden test_kfkernel.kf_frames.json
+E       assert {'digests': [..., 'lay': 4728} == {'digests': [...4728, 'n': 40}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Differing items:
+E         {'digests': ['f2ef4f52f4e89b2de8f9b153cca0bee78609732a8def4af1577be6e2333b3393', '78d64fad8e239820aeaba7bf4f7f843fe84a...7235ee16c812b4c99f7a4c066e85317631f3a2f676cbe948', '54ec8102fa9b49e49aa36feab953df27c31d23e690b80b3facc22459b39e1816']} != {'digests': ['f0bb2047862f387b37ead9f29308df7f81cad21222e828ac4449a718756f9169', 'bc7d3f0a94c5e156a319fadb68a4485efc82...a21d627aaf4cdb9af4a92aac3de420ea2ef48514a9bdc91d', '020282674a71590cfccb98e647eac2bb6116b46ccbc9bd519878f2dfd62a0e25']}
+E         Use -v to get more diff
+
+tests/goldens.py:80: AssertionError
+__ test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[40.0-95.0] ___
+
+speed = 40.0, most = 95.0
+
+    @pytest.mark.parametrize(("speed", "most"), [(20.0, 75.0), (40.0, 95.0), (100.0, 145.0)])
+    def test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls(speed, most):
+        """mm/s² rms. A bias that drifts with time instead (500 mm/s² per √s) is off by 100, 116 and 177; none at all by 128 to 180. Faster than this the
+        frames do not show a pull that turns round every 13 mm, nor does the ball feel it."""
+        b = Ball(v=(speed, 0.0), drag=DRAG, pull=uneven)
+        off = []
+        b.run(
+            3.0,
+            lambda t: np.array([DRAG, 0.0]) + 8 * (np.array([speed, 0.0]) - b.v),
+            lambda s: off.append(s["bias"] - uneven(b.p) + DRAG * b.v / max(np.hypot(*b.v), 1e-9)),
+        )
+>       assert math.sqrt(np.mean(np.square(off[400:])) * 2) < most
+E       AssertionError: assert 179.11410275940824 < 95.0
+E        +  where 179.11410275940824 = <built-in function sqrt>((np.float64(16040.930903653927) * 2))
+E        +    where <built-in function sqrt> = math.sqrt
+E        +    and   np.float64(16040.930903653927) = <function mean at 0x7f991e37deb0>(array([[   53.38073349,   583.78852923],\n       [   56.42225073,   548.85397518],\n       [   59.47165083,   514.954748...3,  6617.96636347],\n       [49922.18014234,  6479.00961189],\n       [49567.98191722,  6340.35002091]], shape=(2000, 2)))
+E        +      where <function mean at 0x7f991e37deb0> = np.mean
+E        +      and   array([[   53.38073349,   583.78852923],\n       [   56.42225073,   548.85397518],\n       [   59.47165083,   514.954748...3,  6617.96636347],\n       [49922.18014234,  6479.00961189],\n       [49567.98191722,  6340.35002091]], shape=(2000, 2)) = <ufunc 'square'>([array([  7.30621198, -24.16171619]), array([  7.5114746 , -23.42763273]), array([  7.71178649, -22.6926144 ]), array([  7.9069888 , -21.95698264]), array([  8.09692972, -21.22104858]), array([  8.281464  , -20.48511332]), ...])
+E        +        where <ufunc 'square'> = np.square
+
+tests/test_ballfilter.py:92: AssertionError
+_ test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[100.0-145.0] __
+
+speed = 100.0, most = 145.0
+
+    @pytest.mark.parametrize(("speed", "most"), [(20.0, 75.0), (40.0, 95.0), (100.0, 145.0)])
+    def test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls(speed, most):
+        """mm/s² rms. A bias that drifts with time instead (500 mm/s² per √s) is off by 100, 116 and 177; none at all by 128 to 180. Faster than this the
+        frames do not show a pull that turns round every 13 mm, nor does the ball feel it."""
+        b = Ball(v=(speed, 0.0), drag=DRAG, pull=uneven)
+        off = []
+        b.run(
+            3.0,
+            lambda t: np.array([DRAG, 0.0]) + 8 * (np.array([speed, 0.0]) - b.v),
+            lambda s: off.append(s["bias"] - uneven(b.p) + DRAG * b.v / max(np.hypot(*b.v), 1e-9)),
+        )
+>       assert math.sqrt(np.mean(np.square(off[400:])) * 2) < most
+E       AssertionError: assert 237.73934534007256 < 145.0
+E        +  where 237.73934534007256 = <built-in function sqrt>((np.float64(28259.998161363143) * 2))
+E        +    where <built-in function sqrt> = math.sqrt
+E        +    and   np.float64(28259.998161363143) = <function mean at 0x7f991e37deb0>(array([[ 182.79344137,  307.39822307],\n       [ 140.41984538,  264.90065411],\n       [ 101.78532006,  225.94891648],\n ...178646, 2788.53277588],\n       [ 361.0836773 , 2721.32099406],\n       [ 297.49271771, 2653.53133626]], shape=(2000, 2)))
+E        +      where <function mean at 0x7f991e37deb0> = np.mean
+E        +      and   array([[ 182.79344137,  307.39822307],\n       [ 140.41984538,  264.90065411],\n       [ 101.78532006,  225.94891648],\n ...178646, 2788.53277588],\n       [ 361.0836773 , 2721.32099406],\n       [ 297.49271771, 2653.53133626]], shape=(2000, 2)) = <ufunc 'square'>([array([ 13.52011248, -17.53277568]), array([ 11.84988799, -16.27576893]), array([ 10.0888711 , -15.03159727]), array([  8.23876826, -13.80036577]), array([  6.30153189, -12.58215215]), array([  4.27934202, -11.3770091 ]), ...])
+E        +        where <ufunc 'square'> = np.square
+
+tests/test_ballfilter.py:92: AssertionError
+___________ test_the_drag_turns_with_the_ball_and_the_level_does_not ___________
+
+    def test_the_drag_turns_with_the_ball_and_the_level_does_not():
+        """To and fro on a plate that leans: what is told of the level is the lean, and what brakes the ball is its drag, of any ball."""
+        lean = np.array([120.0, -90.0])
+        for drag in (0.0, DRAG):
+            b = Ball(v=(100.0, 0.0), drag=drag, pull=lambda p: lean)
+            b.run(6.0, lambda t, b=b: -lean - 9 * (b.p - [40 * math.sin(3 * t), 40 * math.cos(2 * t)]) - 4 * b.v)
+            s = b.kf.state()
+>           assert s["drag"] == pytest.approx(drag, abs=30.0) and np.hypot(*(s["level"] - lean)) < 50.0, (drag, s)
+E           AssertionError: (113.0, {'ok': True, 'pos': array([-12.55166624,  -4.28761495]), 'vel': array([-51.86021361,  54.38273232]), 'lies': False, ...})
+E           assert (104.14097760015139 == 113.0 ± 30
+E             
+E             comparison failed
+E             Obtained: 104.14097760015139
+E             Expected: 113.0 ± 30 and np.float64(73.28652393258925) < 50.0)
+E            +  where np.float64(73.28652393258925) = <ufunc 'hypot'>(*(array([ 89.89734114, -23.18125622]) - array([120., -90.])))
+E            +    where <ufunc 'hypot'> = np.hypot
+
+tests/test_ballfilter.py:102: AssertionError
+_________ test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under __________
+
+    def test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under():
+        """mm/s² rms. A ball whose centre of mass is off its middle (113 mm/s² of pull, #2123) is told, `_late` ahead as the law
+        compensates it, the pull turned by the way rolled until then; a centred ball learns no heavy side to shake the plate with."""
+        lean = np.array([120.0, -90.0])
+        side = np.array([1.0, 0.4, 0.6])
+        for hv0, most_heavy in [(113.0 * side / np.linalg.norm(side), 45.0), (np.zeros(3), 20.0)]:
+            b = Ball(v=(120.0, 0.0), drag=10.0, pull=lambda p: lean, heavy=hv0, radius=20.0)
+            ahead, heavy = [], []
+    
+            def look(s, b=b, ahead=ahead, heavy=heavy):
+                if b.t < 4.0:
+                    return
+                turn = np.array([-b.v[1], b.v[0], 0.0]) * LATE / b.radius
+                hv = Rotation.from_rotvec(turn).apply(b.hv)
+                ahead.append(bias_ahead(s, LATE, 0.0) - (lean + hv[:2] - (s["pull"] - s["bias"])))
+                heavy.append(s["heavy"] - b.hv)
+    
+            b.run(7.0, lambda t, b=b: -lean - 9 * (b.p - [40 * math.sin(3 * t), 40 * math.cos(2 * t)]) - 4 * b.v, look)
+>           assert math.sqrt(np.mean(np.square(ahead))) < 45.0, np.sqrt(np.mean(np.square(ahead)))
+E           AssertionError: np.float64(128.97121699542967)
+E           assert 128.97121699542967 < 45.0
+E            +  where 128.97121699542967 = <built-in function sqrt>(np.float64(16633.574813282205))
+E            +    where <built-in function sqrt> = math.sqrt
+E            +    and   np.float64(16633.574813282205) = <function mean at 0x7f991e37deb0>(array([[  687.34012788, 11826.13076604],\n       [  699.43314572, 11808.59696243],\n       [  711.65987604, 11790.821101... ,  2144.65091973],\n       [ 6436.26998277,  2180.32014607],\n       [ 6454.96908262,  2216.30188796]], shape=(2401, 2)))
+E            +      where <function mean at 0x7f991e37deb0> = np.mean
+E            +      and   array([[  687.34012788, 11826.13076604],\n       [  699.43314572, 11808.59696243],\n       [  711.65987604, 11790.821101... ,  2144.65091973],\n       [ 6436.26998277,  2180.32014607],\n       [ 6454.96908262,  2216.30188796]], shape=(2401, 2)) = <ufunc 'square'>([array([-26.21717239, 108.748015  ]), array([-26.4467984 , 108.66736843]), array([-26.67695402, 108.58554739]), array([-26.90763035, 108.50244716]), array([-27.13881827, 108.41796717]), array([-27.37050845, 108.33201079]), ...])
+E            +        where <ufunc 'square'> = np.square
+
+tests/test_ballfilter.py:126: AssertionError
+_ test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty _
+
+    def test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty():
+        """A minute of continuous rolling. At each exposure compare with the covariance at that instant.
+        On the same frames the pull predicted for when the plate answers must beat a filter without the side."""
+        t = np.arange(60 * 120 + 1) / 120
+        p = 100 * np.stack([np.cos(2 * t), np.sin(2 * t)], axis=1)
+        seen = p + np.random.default_rng(0).normal(0, 0.15, p.shape)
+        for error, spin in [(0, 0), (-3, 0), (3, 0), (-8, 0), (8, 0), (0, 0.2)]:
+            radius = 20 * (1 + error / 100)
+            kf = BallKF(0.55, radius_mm=radius)
+            plain = BallKF(0.55, KFSpec(heavy_mm=0.0), radius_mm=radius)
+            side, future = _circle(t, spin), _circle(t + LATE, spin)
+            tilt = -4 * p - side[:, :2]
+            err, variance, ahead, none = [], [], [], []
+            for i, at in enumerate(t):
+                a = (tilt[max(i - 1, 0)] + tilt[i]) / 2
+                for f in (kf, plain):
+                    f.predict(at, a)
+                    f.correct(at, seen[i])
+                state = kf.state()
+                err.append(state["heavy"] - side[i])
+                variance.append(kf.P[13:16, 13:16].trace())
+                ahead.append(bias_ahead(state, LATE, 200.0) - future[i, :2])
+                none.append(bias_ahead(plain.state(), LATE, 200.0) - future[i, :2])
+            rms = lambda v: float(np.sqrt(np.mean(np.sum(np.square(v), axis=1))))
+            sigma = math.sqrt(np.mean(variance))
+>           assert rms(err) <= sigma, (error, spin, rms(err), sigma)
+E           AssertionError: (0, 0, 393.40198770990764, 177.6893222532258)
+E           assert 393.40198770990764 <= 177.6893222532258
+E            +  where 393.40198770990764 = <function test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty.<locals>.<lambda> at 0x7f9902a2d4e0>([array([   0.,    0., -113.]), array([ 8.32102134e-02, -9.29562265e+00, -1.12607875e+02]), array([-9.11689096e-02, -1....723]), array([  -0.17887345,  -38.25938207, -106.5960936 ]), array([  -0.50902668,  -44.8694067 , -103.52807599]), ...])
+
+tests/test_ballfilter.py:163: AssertionError
+______________ test_a_ball_that_its_own_drag_stops_tells_it[60.0] ______________
+
+drag = 60.0
+
+    @pytest.mark.parametrize("drag", [60.0, DRAG, 250.0])
+    def test_a_ball_that_its_own_drag_stops_tells_it(drag):
+        """Rolled this way and that and left to come to rest: it stops as a ball in a hand does, but slows down as a ball."""
+        b = Ball(drag=drag, hold=drag)
+        for way in (0.0, 2.0, 4.0):
+            b.v = 150.0 * np.array([math.cos(way), math.sin(way)])
+            b.run(150.0 / drag + 0.5)
+        s = b.kf.state()
+>       assert s["lies"] and s["drag"] == pytest.approx(drag, abs=40.0), s
+E       AssertionError: {'ok': True, 'pos': array([-13.08582233,  28.59098667]), 'vel': array([0., 0.]), 'lies': True, ...}
+E       assert (True and 166.04887981458947 == 60.0 ± 40
+E         
+E         comparison failed
+E         Obtained: 166.04887981458947
+E         Expected: 60.0 ± 40)
+
+tests/test_ballfilter.py:197: AssertionError
+_____________ test_a_ball_that_its_own_drag_stops_tells_it[113.0] ______________
+
+drag = 113.0
+
+    @pytest.mark.parametrize("drag", [60.0, DRAG, 250.0])
+    def test_a_ball_that_its_own_drag_stops_tells_it(drag):
+        """Rolled this way and that and left to come to rest: it stops as a ball in a hand does, but slows down as a ball."""
+        b = Ball(drag=drag, hold=drag)
+        for way in (0.0, 2.0, 4.0):
+            b.v = 150.0 * np.array([math.cos(way), math.sin(way)])
+            b.run(150.0 / drag + 0.5)
+        s = b.kf.state()
+>       assert s["lies"] and s["drag"] == pytest.approx(drag, abs=40.0), s
+E       AssertionError: {'ok': True, 'pos': array([-6.92745168, 15.19825173]), 'vel': array([0., 0.]), 'lies': True, ...}
+E       assert (True and 182.0578917262956 == 113.0 ± 40
+E         
+E         comparison failed
+E         Obtained: 182.0578917262956
+E         Expected: 113.0 ± 40)
+
+tests/test_ballfilter.py:197: AssertionError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-4.0-hidden] _
+
+mm = 4.0, v = 80.0, hidden = 0.05
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+        was, now = after((0.0, 0.0)), after((mm, 0.0))
+        assert np.hypot(*(now["pos"] - was["pos"])) < 0.2 + 8.0 * hidden
+>       assert np.hypot(*(now["vel"] - was["vel"])) < 5.0 + 25.0 * hidden
+E       AssertionError: assert np.float64(7.039697082320543) < (5.0 + (25.0 * 0.05))
+E        +  where np.float64(7.039697082320543) = <ufunc 'hypot'>(*(array([90.24873067, -2.51041241]) - array([84.40711342, -6.43887814])))
+E        +    where <ufunc 'hypot'> = np.hypot
+
+tests/test_ballfilter.py:288: AssertionError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-30.0-hidden] _
+
+mm = 30.0, v = 80.0, hidden = 0.05
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+        was, now = after((0.0, 0.0)), after((mm, 0.0))
+        assert np.hypot(*(now["pos"] - was["pos"])) < 0.2 + 8.0 * hidden
+>       assert np.hypot(*(now["vel"] - was["vel"])) < 5.0 + 25.0 * hidden
+E       AssertionError: assert np.float64(7.039697082320543) < (5.0 + (25.0 * 0.05))
+E        +  where np.float64(7.039697082320543) = <ufunc 'hypot'>(*(array([90.24873067, -2.51041241]) - array([84.40711342, -6.43887814])))
+E        +    where <ufunc 'hypot'> = np.hypot
+
+tests/test_ballfilter.py:288: AssertionError
+_ test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-100.0-hidden] _
+
+mm = 100.0, v = 80.0, hidden = 0.05
+
+    @pytest.mark.parametrize("hidden", [0.0, 0.05], ids=["seen again", "hidden"])
+    @pytest.mark.parametrize("mm", [4.0, 30.0, 100.0])
+    @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+    def test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without(mm, v, hidden):
+        def after(off) -> dict:
+            b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+            b.run(1.0)
+            b.run((FRAME - b.n % FRAME) * DT)
+            b.kf.predict(b.t, np.zeros(2))
+            b.seen(off)
+            b.kf.predict(b.t + DT, np.zeros(2))
+            b.t, b.n, b.p = b.t + DT, b.n + 1, b.p + b.v * DT
+            b.run(hidden or FRAME * DT, blind=hidden > 0)
+            return b.kf.state()
+    
+        was, now = after((0.0, 0.0)), after((mm, 0.0))
+        assert np.hypot(*(now["pos"] - was["pos"])) < 0.2 + 8.0 * hidden
+>       assert np.hypot(*(now["vel"] - was["vel"])) < 5.0 + 25.0 * hidden
+E       AssertionError: assert np.float64(7.039697082320543) < (5.0 + (25.0 * 0.05))
+E        +  where np.float64(7.039697082320543) = <ufunc 'hypot'>(*(array([90.24873067, -2.51041241]) - array([84.40711342, -6.43887814])))
+E        +    where <ufunc 'hypot'> = np.hypot
+
+tests/test_ballfilter.py:288: AssertionError
+_______ test_a_ball_is_followed_through_frames_that_are_held_back[rolls] _______
+
+before = 100.0, speed = 100.0, most = (35.0, 2.0)
+
+    @pytest.mark.parametrize(
+        ("before", "speed", "most"),
+        [(100.0, 100.0, (35.0, 2.0)), (300.0, 300.0, (35.0, 2.0)), (0.0, 60.0, (120.0, 3.5))],
+        ids=["rolls", "rolls fast", "sets off"],
+    )
+    def test_a_ball_is_followed_through_frames_that_are_held_back(before, speed, most):
+        """To within `most` (mm/s, mm). As a fault of REAL's camera has them (#1999): in each 64 ms there is none for 44, then one from 38 ms before and one from 17
+        before, and three in time."""
+        b, off = Ball(v=(before, 0.0)), []
+        b.run(0.5)
+        b.v = np.array([speed, 0.0])
+    
+        def on(ticks: int) -> None:
+            b.run(ticks * DT, look=lambda s: off.append((math.dist(s["vel"], b.v), math.dist(s["pos"], b.p))), blind=True)
+    
+        for _ in range(12):
+            old = b.p
+            on(17)
+            less = b.p
+            on(13)
+            b.kf.correct(b.t, old)
+            on(2)
+            b.kf.correct(b.t, less)
+            for ticks in (2, 6, 6):
+                on(ticks)
+                b.seen()
+            on(5)
+>       assert (np.max(off, axis=0) < most).all(), np.max(off, axis=0)
+E       AssertionError: array([43.01863349,  1.35782624])
+E       assert np.False_
+E        +  where np.False_ = <built-in method all of numpy.ndarray object at 0x7f9902f60e70>()
+E        +    where <built-in method all of numpy.ndarray object at 0x7f9902f60e70> = array([43.01863349,  1.35782624]) < (35.0, 2.0).all
+E        +      where array([43.01863349,  1.35782624]) = <function max at 0x7f991e37d070>([(4.67406870353646, 0.10901785750114763), (4.732983253833238, 0.11488241448252733), (4.790895250636401, 0.120821296711...2627997, 0.12683302965352772), (4.903749936813866, 0.13291618737786748), (4.958713727152553, 0.13906938626332993), ...], axis=0)
+E        +        where <function max at 0x7f991e37d070> = np.max
+
+tests/test_ballfilter.py:472: AssertionError
+____ test_a_ball_is_followed_through_frames_that_are_held_back[rolls fast] _____
+
+before = 300.0, speed = 300.0, most = (35.0, 2.0)
+
+    @pytest.mark.parametrize(
+        ("before", "speed", "most"),
+        [(100.0, 100.0, (35.0, 2.0)), (300.0, 300.0, (35.0, 2.0)), (0.0, 60.0, (120.0, 3.5))],
+        ids=["rolls", "rolls fast", "sets off"],
+    )
+    def test_a_ball_is_followed_through_frames_that_are_held_back(before, speed, most):
+        """To within `most` (mm/s, mm). As a fault of REAL's camera has them (#1999): in each 64 ms there is none for 44, then one from 38 ms before and one from 17
+        before, and three in time."""
+        b, off = Ball(v=(before, 0.0)), []
+        b.run(0.5)
+        b.v = np.array([speed, 0.0])
+    
+        def on(ticks: int) -> None:
+            b.run(ticks * DT, look=lambda s: off.append((math.dist(s["vel"], b.v), math.dist(s["pos"], b.p))), blind=True)
+    
+        for _ in range(12):
+            old = b.p
+            on(17)
+            less = b.p
+            on(13)
+            b.kf.correct(b.t, old)
+            on(2)
+            b.kf.correct(b.t, less)
+            for ticks in (2, 6, 6):
+                on(ticks)
+                b.seen()
+            on(5)
+>       assert (np.max(off, axis=0) < most).all(), np.max(off, axis=0)
+E       AssertionError: array([59.43698096,  1.88963309])
+E       assert np.False_
+E        +  where np.False_ = <built-in method all of numpy.ndarray object at 0x7f9902f615f0>()
+E        +    where <built-in method all of numpy.ndarray object at 0x7f9902f615f0> = array([59.43698096,  1.88963309]) < (35.0, 2.0).all
+E        +      where array([59.43698096,  1.88963309]) = <function max at 0x7f991e37d070>([(5.286026502038809, 0.10646941854151441), (5.380285104054245, 0.11253961753949443), (5.4750371273032075, 0.1187567820...44811941, 0.12511799594757708), (5.665967823754541, 0.1316208467442395), (5.762121858172536, 0.13826333741768246), ...], axis=0)
+E        +        where <function max at 0x7f991e37d070> = np.max
+
+tests/test_ballfilter.py:472: AssertionError
+________ test_a_ball_out_of_sight_for_a_while_is_where_it_has_rolled_to ________
+
+    def test_a_ball_out_of_sight_for_a_while_is_where_it_has_rolled_to():
+        b = Ball(v=(80.0, 20.0))
+        b.run(1.0)
+        b.run(HISTORY + 0.1, blind=True)
+        s = b.kf.state()
+>       assert math.dist(s["pos"], b.p) < 4.0 and not s["lies"]
+E       assert (8.926191675543015 < 4.0)
+E        +  where 8.926191675543015 = <built-in function dist>(array([108.82097734,  26.366476  ]), array([100.,  25.]))
+E        +    where <built-in function dist> = math.dist
+E        +    and   array([100.,  25.]) = <test_ballfilter.Ball object at 0x7f9902da3f50>.p
+
+tests/test_ballfilter.py:480: AssertionError
+_ test_a_frame_exposed_within_a_stalled_tick_is_taken_on_by_the_rest_of_it_only _
+
+    def test_a_frame_exposed_within_a_stalled_tick_is_taken_on_by_the_rest_of_it_only():
+        b = Ball(v=(200.0, 0.0), noise=0.0)
+        b.run(1.0)
+        b.kf.predict(b.t + 0.03, np.zeros(2))
+        for in_it in (0.005, 0.0125, 0.02):
+            b.kf.correct(b.t + in_it, b.p + in_it * b.v)
+            assert abs(b.kf.state()["pos"][0] - (b.p[0] + 200.0 * 0.03)) < 0.5
+        for i in range(1, 40):  # (until no frame can come any more from within that tick)
+            b.kf.predict(b.t + 0.03 + 0.01 * i, np.zeros(2))
+        now = b.t + 0.03 + 0.39
+        b.kf.correct(now, b.p, blur=1e9)  # (it tells nothing: what is left is what the ones before say)
+>       assert abs(b.kf.state()["pos"][0] - (b.p[0] + 200.0 * (now - b.t))) < 1.5
+E       assert np.float64(4.512901142856265) < 1.5
+E        +  where np.float64(4.512901142856265) = abs((np.float64(279.48709885714374) - (np.float64(200.0) + (200.0 * (1.4199999999999844 - 0.9999999999999842)))))
+E        +    where 0.9999999999999842 = <test_ballfilter.Ball object at 0x7f9902da3650>.t
+
+tests/test_ballfilter.py:506: AssertionError
+_______________ test_the_level_outlives_the_ball_that_showed_it ________________
+
+    def test_the_level_outlives_the_ball_that_showed_it():
+        lean = np.array([120.0, -90.0])
+        b = Ball(v=(100.0, 0.0), pull=lambda p: lean)
+        b.run(4.0, lambda t: -lean - 9 * (b.p - [40 * math.sin(3 * t), 40 * math.cos(2 * t)]) - 4 * b.v)
+        level = b.kf.state()["level"]
+        b.kf.restart()
+        assert not b.kf.state()["ok"] and np.array_equal(b.kf.state()["level"], level)
+        b.p, b.v = np.array([-60.0, 0.0]), np.zeros(2)
+        b.run(0.02)
+>       assert np.hypot(*(b.kf.state()["pull"] - lean)) < 60.0, "the next ball starts by it"
+E       AssertionError: the next ball starts by it
+E       assert np.float64(67.23801351317185) < 60.0
+E        +  where np.float64(67.23801351317185) = <ufunc 'hypot'>(*(array([178.38554893, -56.65216444]) - array([120., -90.])))
+E        +    where <ufunc 'hypot'> = np.hypot
+
+tests/test_ballfilter.py:518: AssertionError
+___________________ test_the_filter_learns_an_unmodeled_push ___________________
+
+    def test_the_filter_learns_an_unmodeled_push():
+        """As much as a plate 1.4° off its level gives."""
+        s = _feed(0.02, until=4.0, push=150.0).state()
+>       assert s["bias"] == pytest.approx([150, 0], abs=60)  # mm/s²
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert array([838.42...-15.27210926]) == approx([150 ± 60, 0 ± 60])
+E         
+E         comparison failed. Mismatched elements: 1 / 2:
+E         Max absolute difference: 688.4238274266095
+E         Max relative difference: 0.8210928708211956
+E         Index | Obtained          | Expected
+E         0     | 838.4238274266095 | 150 ± 60
+
+tests/test_balance_sensing.py:128: AssertionError
+___________ test_a_push_reads_as_speed_and_leaves_no_bias_behind[0] ____________
+
+deg = 0
+
+    @pytest.mark.parametrize("deg", [0, 45, 200])
+    def test_a_push_reads_as_speed_and_leaves_no_bias_behind(deg):
+        kf, p, v = BallKF(K, radius_mm=BALLS["tennis"].radius_mm), np.zeros(2), np.array([20.0, 0.0])
+        for i in range(720):
+            t = i * DT
+            kf.predict(t, np.zeros(2))
+            if i % FRAME == 0:
+                kf.correct(t, p)
+            v = v + _push(300.0, deg, 0.5)(t) * DT
+            p = p + v * DT
+        s = kf.state()  # 0.3 s after the push
+        assert s["vel"] == pytest.approx(v, abs=15.0)
+>       assert np.hypot(*s["bias"]) < 1.5 * ROLL
+E       AssertionError: assert np.float64(285.9049423505587) < (1.5 * 113.0)
+E        +  where np.float64(285.9049423505587) = <ufunc 'hypot'>(*array([285.90494235,   0.        ]))
+E        +    where <ufunc 'hypot'> = np.hypot
+
+tests/test_ball_push.py:143: AssertionError
+___________ test_a_push_reads_as_speed_and_leaves_no_bias_behind[45] ___________
+
+deg = 45
+
+    @pytest.mark.parametrize("deg", [0, 45, 200])
+    def test_a_push_reads_as_speed_and_leaves_no_bias_behind(deg):
+        kf, p, v = BallKF(K, radius_mm=BALLS["tennis"].radius_mm), np.zeros(2), np.array([20.0, 0.0])
+        for i in range(720):
+            t = i * DT
+            kf.predict(t, np.zeros(2))
+            if i % FRAME == 0:
+                kf.correct(t, p)
+            v = v + _push(300.0, deg, 0.5)(t) * DT
+            p = p + v * DT
+        s = kf.state()  # 0.3 s after the push
+        assert s["vel"] == pytest.approx(v, abs=15.0)
+>       assert np.hypot(*s["bias"]) < 1.5 * ROLL
+E       AssertionError: assert np.float64(265.19055159917525) < (1.5 * 113.0)
+E        +  where np.float64(265.19055159917525) = <ufunc 'hypot'>(*array([188.8383575 , 186.18835461]))
+E        +    where <ufunc 'hypot'> = np.hypot
+
+tests/test_ball_push.py:143: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_kfkernel.py::test_the_slopes_are_those_of_the_step[0.00125]
+FAILED tests/test_kfkernel.py::test_the_slopes_are_those_of_the_step[0.03] - ...
+FAILED tests/test_kfkernel.py::test_a_step_carries_the_covariance_and_only_ever_adds_to_it
+FAILED tests/test_kfkernel.py::test_the_step_is_pinned_on_every_platform - As...
+FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[40.0-95.0]
+FAILED tests/test_ballfilter.py::test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls[100.0-145.0]
+FAILED tests/test_ballfilter.py::test_the_drag_turns_with_the_ball_and_the_level_does_not
+FAILED tests/test_ballfilter.py::test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under
+FAILED tests/test_ballfilter.py::test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty
+FAILED tests/test_ballfilter.py::test_a_ball_that_its_own_drag_stops_tells_it[60.0]
+FAILED tests/test_ballfilter.py::test_a_ball_that_its_own_drag_stops_tells_it[113.0]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-4.0-hidden]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-30.0-hidden]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-100.0-hidden]
+FAILED tests/test_ballfilter.py::test_a_ball_is_followed_through_frames_that_are_held_back[rolls]
+FAILED tests/test_ballfilter.py::test_a_ball_is_followed_through_frames_that_are_held_back[rolls fast]
+FAILED tests/test_ballfilter.py::test_a_ball_out_of_sight_for_a_while_is_where_it_has_rolled_to
+FAILED tests/test_ballfilter.py::test_a_frame_exposed_within_a_stalled_tick_is_taken_on_by_the_rest_of_it_only
+FAILED tests/test_ballfilter.py::test_the_level_outlives_the_ball_that_showed_it
+FAILED tests/test_balance_sensing.py::test_the_filter_learns_an_unmodeled_push
+FAILED tests/test_ball_push.py::test_a_push_reads_as_speed_and_leaves_no_bias_behind[0]
+FAILED tests/test_ball_push.py::test_a_push_reads_as_speed_and_leaves_no_bias_behind[45]
+23 failed, 187 passed in 68.73s (0:01:08)
