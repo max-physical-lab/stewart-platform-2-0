@@ -1,0 +1,66 @@
+34c7f7722e6e67f56118a57f73c63c8747308553
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rtcore/crates/sp2-daemon/src/ipc.rs let ttl = 1.0; -> let ttl = 0.006;
+rtcore/crates/sp2-daemon/src/ipc/flush.rs (8, 0.02), (9, 0.025) -> (8, 4.90), (9, 4.99)
+rtcore/crates/sp2-daemon/src/ipc/flush.rs             off.clone(),
+            IpcEvent::LinkState { ->             off.clone(),
+            line(8004, fault),
+            IpcEvent::LinkState {
+rtcore/crates/sp2-daemon/src/ipc/flush.rs             line(8004, "boot"), ->             line(8005, fault),
+            line(8006, sample),
+            line(8007, sample),
+            line(8008, "boot"),
+rtcore/crates/sp2-daemon/src/ipc/flush.rs             line(8003, sample),
+ -> 
+rtcore/crates/sp2-daemon/src/ipc/flush.rs "dropped":7999 -> "dropped":8000
+rtcore/crates/sp2-daemon/src/ipc/flush.rs line(8005, "ok imu -> line(8009, "ok imu
+rtcore/crates/sp2-daemon/src/ipc/flush.rs tx.push(line(8006, sample)) -> tx.push(line(8010, sample))
+rtcore/crates/sp2-daemon/src/ipc/flush.rs tx.push(line(8007, sample)) -> tx.push(line(8011, sample))
+rtcore/crates/sp2-daemon/src/ipc/flush.rs ["seq"], 8006 -> ["seq"], 8010
+rtcore/crates/sp2-daemon/src/ipc/flush.rs ["seq"], 8007 -> ["seq"], 8011
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.71s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 21 tests
+test ipc::dispatch::tests::confirmed_stop_coalescing_never_answers_a_different_request ... ok
+test ipc::dispatch::tests::resume_motion_tells_the_engine_the_cone_before_it_asks_the_board ... ok
+test ipc::dispatch::tests::full_confirmation_table_does_not_prevent_an_urgent_stop ... ok
+test ipc::flush::tests::a_report_is_at_most_once_a_second_and_the_next_one_carries_every_rise_in_between ... ok
+test ipc::flush::tests::a_rising_count_of_refused_events_is_told_to_the_client_as_a_running_total_since_it_connected ... ok
+test ipc::flush::tests::a_health_frame_sent_carries_the_daemons_drop_counts ... ok
+test ipc::flush::tests::a_snapshot_a_newer_one_replaces_before_it_is_sent_is_counted_and_told ... ok
+test ipc::flush::tests::an_anchor_whose_link_clock_was_unreadable_is_sent_with_null_time_and_scale ... ok
+test ipc::flush::tests::a_count_that_rises_while_the_queue_has_no_room_is_told_when_room_returns ... ok
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+test ipc::tests::a_binary_target_whose_link_clock_is_unreadable_is_counted_for_the_client ... ok
+test ipc::tests::a_fast_target_the_command_ring_refuses_is_counted_for_the_client ... ok
+sp2-daemon ipc: a board state held for the next client was replaced by a newer one; dropped: BoardState { state: "off", drives: ["on", "on", "on", "on", "on", "on"], fault: None }
+sp2-daemon ipc: a board state held for the next client was replaced by a newer one; dropped: BoardState { state: "enabling", drives: ["on", "on", "on", "on", "on", "on"], fault: None }
+test ipc::flush::tests::an_imu_query_and_the_stream_have_indistinguishable_answers ... ok
+test ipc::tests::binary_targets_expire_on_the_link_clock ... ok
+sp2-daemon ipc: 64 stop outcomes held for the next client; dropped the oldest: StopOutcome { cause: "client_eof", ok: true, refused: false, text: "0", token: None }
+sp2-daemon ipc: 64 stop outcomes held for the next client; dropped the oldest: StopOutcome { cause: "client_eof", ok: true, refused: false, text: "1", token: None }
+test ipc::tests::a_held_board_state_never_takes_the_place_of_a_stop_outcome ... ok
+sp2-daemon ipc: a board state held for the next client was replaced by a newer one; dropped: BoardState { state: "off", drives: ["off", "off", "off", "off", "off", "off"], fault: None }
+test ipc::tests::the_newest_board_state_no_client_heard_is_told_to_the_next_one ... ok
+test ipc::tests::stop_outcomes_no_client_heard_are_told_to_the_next_one_in_order ... ok
+test ipc::upload::tests::a_path_that_begins_takes_the_place_of_the_one_under_way ... ok
+test ipc::upload::tests::a_trajectory_that_leaves_reach_between_its_samples_is_refused_and_nothing_is_staged ... ok
+test ipc::upload::tests::a_path_is_staged_whole_after_its_last_slice_and_no_other_piece_gets_into_it ... ok
+test ipc::dispatch::tests::old_session_stop_outcome_cannot_answer_reused_ipc_id ... ok
+test ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.06s
+
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.15s
+     Running tests/daemon_e2e.rs (rtcore/target/debug/build/sp2-daemon/538bed8de0bd9f51/out/daemon_e2e-538bed8de0bd9f51)
+
+running 1 test
+RXA_HEALTH max_seq_step=1410 (normal 10) telemetry_dropped=399 events_dropped=0
+test lifecycle::rxa_health_stream_under_pressure ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 35 filtered out; finished in 7.43s
+
