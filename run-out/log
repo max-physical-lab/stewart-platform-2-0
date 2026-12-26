@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+kf.step {"n": 20000, "median_ms": 0.003401, "p99_ms": 0.007225029999999995, "worst_ms": 0.04966, "over": 0}
+F5 {'rms_mm': 4.8, 'max_mm': 8.6, 'at_s': 2.69, 'lag_ms': 10} {'asked': np.float64(0.05), 'plate': np.float64(0.11)}
+Host.tick {"n": 24044, "median_ms": 0.375131, "p99_ms": 0.4837476, "worst_ms": 5.991434, "over": 4}
+Host.frame {"n": 3607, "median_ms": 0.223609, "p99_ms": 0.3030239, "worst_ms": 0.536362, "over": 0}
+Host.tick + frames {"n": 24044, "median_ms": 0.3857705, "p99_ms": 0.68298826, "worst_ms": 5.991434, "over": 4}
