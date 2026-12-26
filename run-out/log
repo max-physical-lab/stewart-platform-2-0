@@ -1,0 +1,46 @@
+INJECT mb
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected b f.sample == Some(kind) -> f.sample.is_some()
+CAUGHT mb 101
+test client_out::tests::a_telemetry_frame_already_begun_is_finished_and_the_newer_one_follows ... FAILED
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 203 filtered out; finished in 0.00s
+INJECT mc
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected c .map(|i| i + begun) -> 
+CAUGHT mc 101
+test client_out::tests::a_telemetry_frame_already_begun_is_finished_and_the_newer_one_follows ... FAILED
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 203 filtered out; finished in 0.00s
+INJECT mf
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected f } => stops.ids.remove(token).map -> } if out.has_room() => stops.ids.remove(token).map
+CAUGHT mf 101
+test ipc::dispatch::tests::old_session_stop_outcome_cannot_answer_reused_ipc_id ... FAILED
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 207 filtered out; finished in 0.01s
+INJECT md
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected d while let Ok(ev) = ch.ser_event_rx.pop() { -> let mut seen = false;
+    while let Ok(ev) = ch.ser_event_rx.pop() {
+        if !out.has_room() && matches!(ev, IpcEvent::FollowDiag(_)) && std::mem::replace(&mut seen, true) { continue; }
+CAUGHT md 101
+test ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.06s
+INJECT me
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected e while let Ok(ev) = ch.ser_event_rx.pop() { -> let mut seen = false;
+    while let Ok(ev) = ch.ser_event_rx.pop() {
+        if !out.has_room() && matches!(ev, IpcEvent::MotorSupply { .. }) && std::mem::replace(&mut seen, true) { continue; }
+CAUGHT me 101
+test ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.06s
+INJECT mlost
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected lost &IpcEvent::TelemetryDropped { dropped } -> &IpcEvent::EventsDropped { dropped }
+CAUGHT mlost 101
+test ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.04s
+INJECT moneshot
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected oneshot out.imu_reply_until = Some(link.tick_s() + 5.0); -> out.imu_reply_until = Some(link.tick_s());
+CAUGHT moneshot 101
+test ipc::flush::tests::an_imu_query_and_the_stream_have_indistinguishable_answers ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.00s
