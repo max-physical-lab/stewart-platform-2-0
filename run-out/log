@@ -1,0 +1,89 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T05:32:10.421+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+Traceback (most recent call last):
+  File "<string>", line 25, in <module>
+    emulator.main()
+    ~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/host/emu/emulator.py", line 529, in main
+    board = B.build(
+        args.seed,
+    ...<7 lines>...
+        powered=args.powered,
+    )  # runs for days: bounded records
+  File "<string>", line 18, in drawn
+    b=build(*a,**k)
+  File "/home/user/stewart-platform-2-0/host/emu/board.py", line 159, in build
+    bring_up(board)
+    ~~~~~~~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/emu/board.py", line 230, in bring_up
+    configure(board)
+    ~~~~~~~~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/emu/board.py", line 221, in configure
+    _wait(board, "off", 10)
+    ~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/emu/board.py", line 196, in _wait
+    raise RuntimeError(
+        f"the emulated firmware did not reach {state!r} in {limit} s: {board.app.state} {board.app.status(0.0)['fault']!r}"
+    )
+RuntimeError: the emulated firmware did not reach 'off' in 10 s: fault 'legs [0, 1, 2, 3, 4, 5]: enabled at power-up (0x3A = 1), held where they stand, crank angle unknown (qok 0): Release, then reboot the legs'
+live session not prebuilt: the emulator did not come up within 300 s (it said ['', ''], exit 1)
+{"ts": "2026-12-26T05:32:21.904+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+Traceback (most recent call last):
+  File "<string>", line 25, in <module>
+    emulator.main()
+    ~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/host/emu/emulator.py", line 529, in main
+    board = B.build(
+        args.seed,
+    ...<7 lines>...
+        powered=args.powered,
+    )  # runs for days: bounded records
+  File "<string>", line 18, in drawn
+    b=build(*a,**k)
+  File "/home/user/stewart-platform-2-0/host/emu/board.py", line 159, in build
+    bring_up(board)
+    ~~~~~~~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/emu/board.py", line 230, in bring_up
+    configure(board)
+    ~~~~~~~~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/emu/board.py", line 221, in configure
+    _wait(board, "off", 10)
+    ~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/emu/board.py", line 196, in _wait
+    raise RuntimeError(
+        f"the emulated firmware did not reach {state!r} in {limit} s: {board.app.state} {board.app.status(0.0)['fault']!r}"
+    )
+RuntimeError: the emulated firmware did not reach 'off' in 10 s: fault 'legs [0, 1, 2, 3, 4, 5]: enabled at power-up (0x3A = 1), held where they stand, crank angle unknown (qok 0): Release, then reboot the legs'
+Traceback (most recent call last):
+  File "<stdin>", line 144, in <module>
+  File "/usr/local/lib/python3.13/asyncio/runners.py", line 196, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "<stdin>", line 132, in main
+  File "/usr/local/lib/python3.13/contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 296, in emu_server
+    async with _served(app, dark, hello_s) as got:
+               ~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 355, in _served
+    await next_msg(ws, "hello", hello_s)
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 107, in next_msg
+    return await patient(read(), loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/waiting.py", line 59, in patient
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 100, in read
+    raise AssertionError(f"the server stopped before {kind}: {m.get('message')}")
+AssertionError: the server stopped before hello: no live session: the emulator did not come up within 300 s (it said ['', ''], exit 1)
