@@ -176,11 +176,6 @@ impl ControlEngine {
     /// rate formed later reads the jump as motion (#2048). Rates and poses need no shift: a
     /// constant offset does not change them, and `setpoint` is a pose.
     pub(super) fn shift_frame(&mut self, step: &[f64; LEGS]) {
-        if self.enc.initialized {
-            for i in 0..LEGS {
-                self.enc.q[i] += step[i];
-            }
-        }
         for i in 0..LEGS {
             self.last_raw_q[i] += step[i];
             self.q[i] += step[i];
