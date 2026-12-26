@@ -1,0 +1,15 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T01:54:18.499+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+RATE ('balance', 'link', 5) 2.005 5.123 {'tape': 132983, 'imu': 23510, 'motor_supply': 389, 'health': 6328, 'telem': 23035, 'reply': 332} (17.223655373410352, 'on', 'PoseStream', False, 0.0) on
+WAKE ('balance', 'link', 5) 12.645 5.0 None 63 5.016 None
+the event loop was held 12624 ms (no request answered meanwhile)
+RESULT ('balance', 'link', 5) fatal False failed None ipc True None last (22.87977700859793, 'on', 'PoseStream', False, 0.0) mode Balance auxlost 0 lease 2 drops {'telemetry_dropped': 236, 'tape_dropped': 1114} expiry [(0.063, 63.742429449025195), (0.083, 83.75899943394316)]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (236 telemetry frames were dropped for it)
+BOARD ('balance', 'link', 5) [(0.002, ('on', ['on']))] through 4.999 quiet [(0, 0)] aux 1000
