@@ -1,0 +1,25 @@
+93f0a3914a3cedb2a0600071b99494935426b60e
+CANDIDATE
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RBB speed law_ms [0.0, 124.01] send_ms [0.0, 124.01] min_gap_ms 124.01 ttl_ms 50.0 n 2 time 0.12499999999999999 cam live last target pending 0
+RBB poll law_ms [0.0, 1.25, 4.9375, 5.0, 6.25, 7.5] send_ms [0.0, 1.25, 4.9375, 5.0, 6.25, 7.5] min_gap_ms 0.0625 ttl_ms 50.0 n 6 time 0.00875 cam live last target pending 0
+RBB pose law_ms [0.0, 1.25, 2.5, 5.0, 6.25, 7.5] send_ms [0.0, 1.25, 4.9375, 5.0, 6.25, 7.5] min_gap_ms 0.0625 ttl_ms 50.0 n 6 time 0.00875 cam live last target pending 0
+RBB fault law_ms [0.0, 1.25] send_ms [0.0, 1.25] min_gap_ms 1.25 ttl_ms 50.0 n 2 time 0.022500000000000003 cam dead last hold pending 0
+RBB stale law_ms [] send_ms [0.0, 1.25, 2.5, 3.75, 5.0, 6.25] min_gap_ms 1.25 ttl_ms 50.0 n 600 time 0.7499999999999896 cam stale last target pending 0
+RBB stop law_ms [0.0, 1.25, 2.5] send_ms [0.0, 1.25, 2.5] min_gap_ms 1.25 ttl_ms 50.0 n 3 time 0.007500000000000001 cam live last target pending 1
+.RBB actual first [(1.0, True, 'live')] last observed 0.976 frames 3 first no estimate (1.4762499999999898, False, 'stale') stale ticks 320 last two [('target', 1.6487499999999862, False), ('target', 1.6499999999999861, True)] target with pending 1 Hold 0
+.RBB score, continuous vs frame-only samples (2000, np.float64(1.5188557148469606)) (600, np.float64(0.951466521615858))
+.
+3 passed in 1.35s
+BASE
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RBB speed law_ms [0.0, 4.01, 9.01, 14.01, 19.01, 24.01] send_ms [0.0, 4.01, 9.01, 14.01, 19.01, 24.01] min_gap_ms 4.01 ttl_ms 50.0 n 6 time 0.02901 cam live last target pending 0
+RBB poll law_ms [0.0, 5.0, 12.4375, 17.4375, 22.4375, 27.4375] send_ms [0.0, 5.0, 12.4375, 17.4375, 22.4375, 27.4375] min_gap_ms 5.0 ttl_ms 50.0 n 6 time 0.0324375 cam live last target pending 0
+RBB pose law_ms [0.0, 5.0, 10.0, 17.4375, 22.4375, 27.4375] send_ms [0.0, 5.0, 12.4375, 17.4375, 22.4375, 27.4375] min_gap_ms 5.0 ttl_ms 50.0 n 6 time 0.0324375 cam live last target pending 0
+RBB fault law_ms [0.0, 5.0] send_ms [0.0, 5.0] min_gap_ms 5.0 ttl_ms 50.0 n 2 time 0.030000000000000002 cam dead last hold pending 0
+RBB stale law_ms [] send_ms [0.0, 5.0, 10.0, 15.0, 20.0, 25.0] min_gap_ms 5.0 ttl_ms 50.0 n 600 time 2.9999999999999583 cam stale last target pending 0
+RBB stop law_ms [0.0, 5.0, 10.0] send_ms [0.0, 5.0, 10.0] min_gap_ms 5.0 ttl_ms 50.0 n 3 time 0.030000000000000002 cam live last target pending 1
+.RBB actual first [(1.0, True, 'live')] last observed 0.976 frames 3 first no estimate (1.4799999999999898, False, 'stale') stale ticks 470 last two [('target', 3.5949999999999447, False), ('target', 3.5999999999999446, True)] target with pending 1 Hold 0
+.RBB score, continuous vs frame-only samples (2000, np.float64(1.5188557148469606)) (600, np.float64(0.951466521615858))
+.
+3 passed in 1.26s
