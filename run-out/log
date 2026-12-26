@@ -1,0 +1,3 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+blur_nan 20 0.16666666666666666 Pfinite True h [ 5.986759   0.        -2.6498505] pose [ 3.3894712 -3.7742987]
+blur_nan 21 0.175 Pfinite True h [ 5.8859923  0.        -2.8409698] pose [ 3.4187758 -3.9202746]
