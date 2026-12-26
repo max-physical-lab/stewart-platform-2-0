@@ -2948,3 +2948,6 @@ lftm5 cmd main lftmh3t uv run python -m evals.balltests H3 --seeds 0-9 --ball te
 lftm6 cmd main lftmh3p uv run python -m evals.balltests H3 --seeds 0-9 --ball pingpong --truth pingpong -j 4 > $OUT/r.txt 2>&1
 lftm7 cmd main lftmf3t uv run python -m evals.balltests F3 --seeds 0-9 --ball tennis --truth tennis -j 4 > $OUT/r.txt 2>&1
 lftm8 cmd main lftmf3p uv run python -m evals.balltests F3 --seeds 0-9 --ball pingpong --truth pingpong -j 4 > $OUT/r.txt 2>&1
+trn-a2-6 cmd fast-moves trn-a2-t1 sh tools/rust-test.sh --lib trim_snap
+trn-a2-7 cmd fast-moves trn-a2-t2 sh tools/rust-test.sh --lib turnjump
+trn-a2-8 cmd fast-moves trn-a2-t3 sh tools/rust-test.sh --test turn_relabel_trip
