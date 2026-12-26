@@ -142,6 +142,8 @@ fn mach_units(secs: f64, numer: u32, denom: u32) -> u32 {
 
 #[cfg(target_os = "macos")]
 fn raised() -> Result<String, String> {
+    // XNU caps a daemon's user-interactive QoS at user-initiated
+    // (task_policy.c). Ask for the same class as the REAL hub.
     enter(libc::qos_class_t::QOS_CLASS_USER_INITIATED)
 }
 
@@ -278,6 +280,89 @@ mod tests {
         assert_eq!(mach_units(0.001, 0, 1), 0);
     }
 
+    #[cfg(target_os = "macos")]
+    fn time_constraint() -> (libc::thread_time_constraint_policy, libc::boolean_t) {
+        let mut count = libc::THREAD_TIME_CONSTRAINT_POLICY_COUNT;
+        let mut get_default = 0;
+        let mut pol = libc::thread_time_constraint_policy {
+            period: 0,
+            computation: 0,
+            constraint: 0,
+            preemptible: 0,
+        };
+        // SAFETY: our own thread port and a buffer of the declared size.
+        let kr = unsafe {
+            libc::thread_policy_get(
+                libc::pthread_mach_thread_np(libc::pthread_self()),
+                libc::THREAD_TIME_CONSTRAINT_POLICY as u32,
+                (&raw mut pol).cast(),
+                &mut count,
+                &mut get_default,
+            )
+        };
+        assert_eq!(kr, 0, "thread_policy_get(time_constraint) failed ({kr})");
+        (pol, get_default)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn check_hub_class(name: &str, hub: HubClass) {
+        use libc::qos_class_t::*;
+        let want = match hub {
+            HubClass::Raised => QOS_CLASS_USER_INITIATED,
+            HubClass::Default => QOS_CLASS_DEFAULT,
+        };
+        let mut got = QOS_CLASS_UNSPECIFIED;
+        let mut relative = 0;
+        // SAFETY: our own pthread and writable local outputs.
+        let rc = unsafe {
+            libc::pthread_get_qos_class_np(libc::pthread_self(), &mut got, &mut relative)
+        };
+        assert_eq!(rc, 0, "{name}: pthread_get_qos_class_np");
+        assert_eq!((got as u32, relative), (want as u32, 0), "{name}");
+        let (_, get_default) = time_constraint();
+        assert_ne!(get_default, 0, "{name} is real-time");
+    }
+
+    #[cfg(target_os = "linux")]
+    fn scheduler() -> i32 {
+        // SAFETY: pid 0 queries the calling thread.
+        let policy = unsafe { libc::sched_getscheduler(0) };
+        assert!(
+            policy >= 0,
+            "sched_getscheduler: {}",
+            io::Error::last_os_error()
+        );
+        policy
+    }
+
+    /// Two QoS requests can both run at 37. Check the request at entry
+    /// alongside the seven effective priorities in tests/test_thread_qos.py.
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[test]
+    fn stop_and_watch_threads_start_in_the_hub_class() -> io::Result<()> {
+        #[cfg(target_os = "linux")]
+        let inherited = scheduler();
+
+        for hub in [HubClass::Raised, HubClass::Default] {
+            for name in ["ipc-bridge", "link-watch", "sig-watch"] {
+                #[cfg(target_os = "macos")]
+                let check = move || check_hub_class(name, hub);
+                #[cfg(target_os = "linux")]
+                let check = move || assert_eq!(scheduler(), inherited, "{name}");
+                let worker = if name == "ipc-bridge" {
+                    thread::Builder::new().name(name.into()).spawn(move || {
+                        hub.join(name);
+                        check();
+                    })?
+                } else {
+                    hub.spawn(name, check)?
+                };
+                assert!(worker.join().is_ok(), "{name} ({hub:?})");
+            }
+        }
+        Ok(())
+    }
+
     /// The #1699 contract: an unprivileged macOS thread can obtain the
     /// time-constraint class (SCHED_FIFO is refused there). The policy is
     /// read back from the kernel, not trusted from the returned string: a
@@ -294,49 +379,16 @@ mod tests {
             denom: u32,
         }
 
-        #[repr(C)]
-        struct ThreadTimeConstraintPolicy {
-            period: u32,
-            computation: u32,
-            constraint: u32,
-            preemptible: i32,
-        }
-
-        const THREAD_TIME_CONSTRAINT_POLICY: u32 = 2;
-
         unsafe extern "C" {
             fn mach_timebase_info(info: *mut MachTimebaseInfo) -> i32;
-            fn pthread_mach_thread_np(thread: libc::pthread_t) -> u32;
-            fn thread_policy_get(
-                thread: u32,
-                flavor: u32,
-                policy_info: *mut ThreadTimeConstraintPolicy,
-                count: *mut u32,
-                get_default: *mut i32,
-            ) -> i32;
         }
 
-        // SAFETY: Mach queries on valid stack pointers; the calling thread's own port.
+        // SAFETY: the timebase output points to a live local.
         unsafe {
             let mut tb = MachTimebaseInfo { numer: 1, denom: 1 };
             assert_eq!(mach_timebase_info(&mut tb), 0, "mach_timebase_info");
             assert_ne!(tb.numer, 0);
-            let mut pol = ThreadTimeConstraintPolicy {
-                period: 0,
-                computation: 0,
-                constraint: 0,
-                preemptible: 0,
-            };
-            let mut count: u32 = 4;
-            let mut get_default: i32 = 0;
-            let kr = thread_policy_get(
-                pthread_mach_thread_np(libc::pthread_self()),
-                THREAD_TIME_CONSTRAINT_POLICY,
-                &mut pol,
-                &mut count,
-                &mut get_default,
-            );
-            assert_eq!(kr, 0, "thread_policy_get(time_constraint) failed ({kr})");
+            let (pol, get_default) = time_constraint();
             assert_eq!(
                 get_default, 0,
                 "policy is the thread's current setting, not the default"
