@@ -1,0 +1,30 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Q1 xy=(65.0, 0.0): lev=0.24999999999999467 levelled=0.2674999999999943 hold=0.2999999999999936 lies=True est_r=64.99999999996966 ended=('the camera sent no picture for 0.2 s: levelling the plate', False)
+Q1 xy=(30.0, 0.0): lev=0.24999999999999467 levelled=0.26499999999999435 hold=0.2999999999999936 lies=True est_r=29.999999999994312 ended=('the camera sent no picture for 0.2 s: levelling the plate', False)
+Q1 xy=(10.0, 0.0): lev=0.24999999999999467 levelled=0.7124999999999849 hold=0.7499999999999841 lies=True est_r=9.999999999900261 ended=('the camera sent no picture for 0.2 s: levelling the plate', False)
+Q1 xy=(5.0, 0.0): lev=0.24999999999999467 levelled=0.5037499999999893 hold=0.5499999999999883 lies=True est_r=4.999999999951187 ended=('the camera sent no picture for 0.2 s: levelling the plate', False)
+Q1 xy=(40.0, 0.0): lev=0.24999999999999467 levelled=0.2662499999999943 hold=0.2999999999999936 lies=True est_r=39.99999999999067 ended=('the camera sent no picture for 0.2 s: levelling the plate', False)
+Q1 xy=(15.0, 0.0): lev=0.24999999999999467 levelled=0.7887499999999833 hold=0.7999999999999831 lies=True est_r=14.999999999845093 ended=('the camera sent no picture for 0.2 s: levelling the plate', False)
+Q2 stop_late secs=0.2: lev=0.24999999999999467 levelled=None hold=0.25124999999999464 ended=('stopped', False)
+Q2 stop_late secs=0.21: lev=0.24999999999999467 levelled=None hold=0.25124999999999464 ended=('stopped', False)
+Q2 stop_late secs=0.3: lev=0.24999999999999467 levelled=0.2674999999999943 hold=0.2999999999999936 ended=('the camera sent no picture for 0.2 s: levelling the plate', False)
+Q3 roll30v120: lev=0.49999999999998934 levelled=1.0149999999999784 hold=1.0499999999999776 lies=False est_r=7.587681422125269 ended=('the camera sent no picture for 0.5 s: levelling the plate', False)
+Q3 roll30v200: lev=0.24999999999999467 levelled=0.35499999999999243 hold=0.3999999999999915 lies=False est_r=39.47499797683897 ended=('the camera sent no picture for 0.2 s: levelling the plate', False)
+Q3 roll10v150: lev=0.4499999999999904 levelled=0.7874999999999833 hold=0.7999999999999831 lies=False est_r=3.7254463091660557 ended=('the camera sent no picture for 0.4 s: levelling the plate', False)
+Q3 static30drag: lev=0.49999999999998934 levelled=0.5374999999999885 hold=0.5499999999999883 lies=False est_r=0.3156306180881741 ended=('the camera sent no picture for 0.5 s: levelling the plate', False)
+Q4 bumps=800.0 lean=(0.0, 0.0) drag=0.0: tried=False rest=None level=[  96.  -103.3] diff=None r=9.2
+Q4 bumps=800.0 lean=(0.0, 0.0) drag=113.0: tried=False rest=[7.6 0. ] level=[ 7.9 -0. ] diff=0.3 r=6.4
+Q4 bumps=800.0 lean=(237.0, 178.0) drag=0.0: tried=False rest=None level=[-114.5   29.8] diff=None r=13.7
+Q4 bumps=800.0 lean=(237.0, 178.0) drag=113.0: tried=False rest=[ 71.2 -77.2] level=[ 71.2 -77.2] diff=0.0 r=9.8
+Q4 bumps=1500.0 lean=(0.0, 0.0) drag=0.0: tried=False rest=None level=[39.2  3.2] diff=None r=17.7
+Q4 bumps=1500.0 lean=(0.0, 0.0) drag=113.0: tried=False rest=None level=[0. 0.] diff=None r=32.1
+Q4 bumps=1500.0 lean=(237.0, 178.0) drag=0.0: tried=False rest=None level=[  99.1 -118.9] diff=None r=109.3
+Q4 bumps=1500.0 lean=(237.0, 178.0) drag=113.0: tried=False rest=None level=[-16.2 106.9] diff=None r=3.0
+Q4 bumps=3000.0 lean=(0.0, 0.0) drag=0.0: tried=False rest=None level=[ 90.7 -54. ] diff=None r=105.3
+Q4 bumps=3000.0 lean=(0.0, 0.0) drag=113.0: tried=False rest=None level=[-23.8 -57.3] diff=None r=80.4
+Q4 bumps=3000.0 lean=(237.0, 178.0) drag=0.0: tried=False rest=None level=[4.3 3.4] diff=None r=31.7
+Q4 bumps=3000.0 lean=(237.0, 178.0) drag=113.0: tried=False rest=None level=[-86.1 -65.7] diff=None r=137.6
+Q5 run=1.5: levelled=True lean=[161.  124.4] |resid|=93.0 r=1.5 v=0.00
+Q5 run=3.0: levelled=True lean=[169.6 138.3] |resid|=78.3 r=1.5 v=0.00
+PROBE2 DONE
+rc=0
