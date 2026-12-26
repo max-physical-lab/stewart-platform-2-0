@@ -1,0 +1,68 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /home/user/stewart-platform-2-0/.venv/bin/python
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 54 items
+
+tests/test_sim_enable_gate_emu.py::test_sim_hub_keeper_lives_in_its_own_state_dir PASSED [  1%]
+tests/test_sim_enable_gate_emu.py::test_sim_enable_after_a_one_turn_relabel_enables_but_refuses_motion_as_real_does PASSED [  3%]
+tests/test_sim_enable_gate_emu.py::test_sim_enable_refused_by_a_set_hold PASSED [  5%]
+tests/test_sim_enable_gate_emu.py::test_enable_refuses_an_unreadable_leg PASSED [  7%]
+tests/test_rtclient_stop_rows.py::test_a_board_found_on_at_connect_is_stopped_and_the_stop_is_logged_with_cause_connect PASSED [  9%]
+tests/test_rtclient_stop_rows.py::test_a_stop_the_board_refuses_is_logged_as_stop_refused_with_its_words PASSED [ 11%]
+tests/test_rtclient_stop_rows.py::test_public_stop_reports_this_board_refusal_while_internal_stop_still_returns PASSED [ 12%]
+tests/test_rtclient_stop_rows.py::test_public_stop_reports_no_reply_without_treating_status_as_an_ack PASSED [ 14%]
+tests/test_rtclient_stop_rows.py::test_close_stops_the_board_and_logs_the_stop_before_the_daemon_ends PASSED [ 16%]
+tests/test_rtclient_stop_rows.py::test_a_stop_the_board_never_answers_is_logged_as_stop_failed PASSED [ 18%]
+tests/test_rtclient_stop_rows.py::test_the_brake_written_as_the_link_goes_down_is_logged_with_cause_link_loss PASSED [ 20%]
+tests/test_rtclient_stop_rows.py::test_a_brake_that_cannot_be_written_as_the_link_goes_down_is_logged_as_stop_failed PASSED [ 22%]
+tests/test_handler_registry.py::test_every_real_row_has_a_handler_and_admission_names_the_rest PASSED [ 24%]
+tests/test_handler_registry.py::test_needs_device_is_a_row_column_and_names_the_movers PASSED [ 25%]
+tests/test_handler_registry.py::test_bounds_are_declared_once_and_checked_by_the_row PASSED [ 27%]
+tests/test_handler_registry.py::test_hello_publishes_the_gate_policy_the_page_derives_its_locks_from PASSED [ 29%]
+tests/test_handler_registry.py::test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned PASSED [ 31%]
+tests/test_handler_registry.py::test_the_current_default_is_the_bench_value_and_the_firmware_range PASSED [ 33%]
+tests/test_handler_registry.py::test_one_refusal_shape_with_code_widget_and_no_own_prefix PASSED [ 35%]
+tests/test_handler_registry.py::test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape PASSED [ 37%]
+tests/test_handler_registry.py::test_cal_reads_answer_through_one_reply_shape PASSED [ 38%]
+tests/test_handler_registry.py::test_real_run_rechecks_the_lease_before_any_handler PASSED [ 40%]
+tests/test_handler_registry.py::test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler PASSED [ 42%]
+tests/test_current_trial.py::test_a_trial_is_published_and_not_written PASSED [ 44%]
+tests/test_current_trial.py::test_a_second_trial_still_brings_back_the_first_current PASSED [ 46%]
+tests/test_current_trial.py::test_a_trial_ends_when_its_page_no_longer_leads_and_only_once_off PASSED [ 48%]
+tests/test_current_trial.py::test_end_is_refused_under_power_and_publishes_the_file_current_once_off PASSED [ 50%]
+tests/test_current_trial.py::test_a_swapped_session_is_not_given_the_old_trials_current PASSED [ 51%]
+tests/test_current_trial.py::test_a_trial_out_of_range_or_under_power_is_refused PASSED [ 53%]
+tests/test_current_trial.py::test_a_trial_a_stop_voided_publishes_nothing PASSED [ 55%]
+tests/test_current_trial.py::test_a_written_current_drops_the_trial PASSED [ 57%]
+tests/test_current_trial.py::test_a_stop_during_the_files_write_rolls_it_back PASSED [ 59%]
+tests/test_current_trial.py::test_cal_status_says_what_the_drives_are_booted_with PASSED [ 61%]
+tests/test_current_trial.py::test_a_refused_trial_changes_neither_session_nor_trial PASSED [ 62%]
+tests/test_silence_hold_watchdog.py::test_the_hold_abandons_a_run_from_before_it_and_leaves_one_asked_for_during_it[None-1-True] PASSED [ 64%]
+tests/test_silence_hold_watchdog.py::test_the_hold_abandons_a_run_from_before_it_and_leaves_one_asked_for_during_it[1-2-True] PASSED [ 66%]
+tests/test_silence_hold_watchdog.py::test_the_hold_abandons_a_run_from_before_it_and_leaves_one_asked_for_during_it[1-1-False] PASSED [ 68%]
+tests/test_silence_hold_watchdog.py::test_the_hold_abandons_a_run_from_before_it_and_leaves_one_asked_for_during_it[None-None-False] PASSED [ 70%]
+tests/test_silence_hold_watchdog.py::test_a_start_during_a_hold_remembers_it_so_the_watchdog_leaves_its_run PASSED [ 72%]
+tests/test_silence_hold_watchdog.py::test_no_run_is_nothing_to_abandon PASSED [ 74%]
+tests/test_emu_child_imports.py::test_the_emulator_child_loads_no_space_module PASSED [ 75%]
+tests/test_turn_apply.py::test_the_host_starts_the_camera_apply_itself_when_a_leg_reads_a_whole_turn_off_while_stopped PASSED [ 77%]
+tests/test_turn_apply.py::test_a_second_whole_turn_reading_in_the_same_episode_starts_no_second_apply PASSED [ 79%]
+tests/test_turn_apply.py::test_nothing_starts_while_driven_and_the_same_episode_starts_once_stopped PASSED [ 81%]
+tests/test_turn_apply.py::test_nothing_starts_while_the_vision_thread_is_busy_and_a_later_look_starts_it PASSED [ 83%]
+tests/test_turn_apply.py::test_a_new_episode_after_the_bad_emptied_starts_the_apply_again PASSED [ 85%]
+tests/test_turn_apply.py::test_a_refused_apply_is_logged_once_and_retried_after_the_backoff_not_before PASSED [ 87%]
+tests/test_turn_apply.py::test_after_three_refused_applies_the_host_stops_retrying_and_says_so PASSED [ 88%]
+tests/test_turn_apply.py::test_a_successful_apply_outcome_is_logged_once_with_its_rev PASSED [ 90%]
+tests/test_turn_apply.py::test_a_stop_after_admission_voids_the_job_and_the_retry_carries_the_new_epoch PASSED [ 92%]
+tests/test_turn_apply.py::test_repeated_operator_supersede_of_the_host_apply_counts_toward_the_cap_and_stops_the_host PASSED [ 94%]
+tests/test_turn_apply.py::test_a_successful_recovery_look_with_no_bad_leg_starts_no_spurious_apply PASSED [ 96%]
+tests/test_turn_apply.py::test_a_finished_but_unread_outcome_keeps_the_latch_and_starts_no_second_apply PASSED [ 98%]
+tests/test_turn_apply.py::test_a_calibrate_value_error_busy_or_stopping_starts_nothing_and_the_next_try_starts PASSED [100%]
+
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798256696-607.xml -
+============================= 54 passed in 54.15s ==============================
