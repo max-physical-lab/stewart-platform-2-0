@@ -3230,3 +3230,4 @@ blflint3 cmd blind-levels blflint3 npm run lint > $OUT/r.txt 2>&1; echo rc=$? >>
 blftest8 cmd blind-levels blftest8 sh tools/test-one.sh tests/test_real_modes_emu.py > $OUT/r.txt 2>&1; echo rc=$? >> $OUT/r.txt
 gbit1 cmd cloud/g1-at-ec55024798 gbit1 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 > $OUT/r.txt
 gbit2 cmd cloud/g1-at-f337a1b913 gbit2 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 > $OUT/r.txt
+gbit3 cmd cloud/g1-at-d921413973 gbit3 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 > $OUT/r.txt
