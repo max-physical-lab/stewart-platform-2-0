@@ -191,11 +191,7 @@ impl ControlEngine {
                     q0[i] += step[i];
                 }
             }
-            ControlMode::CrankHold { q } => {
-                for i in 0..LEGS {
-                    q[i] += step[i];
-                }
-            }
+            ControlMode::CrankHold { .. } => {}
             _ => {}
         }
     }
