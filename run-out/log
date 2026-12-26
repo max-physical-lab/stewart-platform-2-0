@@ -1,0 +1,17 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T04:40:46.107+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+STALL 0.400074 51 pre (11.522865441755709, 0.24730982371290366, 0.04983764423897093, 0.13956232527608492)
+the event loop was held 762 ms (no request answered meanwhile)
+SCRIPT stall ended 'script stopped because no target was sent for over 50 ms' made 51 sent 51 at 0.1396 stood 0.0 last-z 0.2473 drives on lost None
+TIME stall max-sent-gap 0.003335 first-to-last-decision 0.13905 max-path-step 0.003252 delays-ms [0] host Hold
+SCRIPT slow ended 'script stopped because no target was sent for over 50 ms' made 2 sent 0 at 0.0513 stood 9e-05 last-z None drives on lost None
+TIME slow max-sent-gap 0 first-to-last-decision 0.0494 max-path-step 0 delays-ms [46] host Hold
+REASON [{'t': 13.290279, 'kind': 'watchdog_hold', 'why': 'script stopped because no target was sent for over 50 ms'}]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (7 telemetry frames were dropped for it)
