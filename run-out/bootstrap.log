@@ -1,0 +1,31 @@
+
+> bootstrap
+> sh tools/bootstrap.sh
+
+bootstrap: npm ci
+bootstrap: sp2-daemon (deploy/build-rtcore.sh)
+bootstrap: uv sync --frozen
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Checked 132 packages in 0.94ms
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+> prepare
+> git config core.hooksPath tools/hooks && git config merge.regen.driver true || true
+
+
+added 161 packages in 3s
+bootstrap: built products are fresh here: nothing to fetch
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+warning: unused variable: `lost`
+  --> crates/sp2-core/src/safety/turnjump.rs:84:13
+   |
+84 |         let lost = self
+   |             ^^^^ help: if this is intentional, prefix it with an underscore: `_lost`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+warning: `sp2-core` (lib) generated 1 warning (run `cargo fix --lib -p sp2-core` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 6.19s
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-3cc4db70842b
+bootstrap: ready. The push gate (pre-push hook) is on: commit, `sh tools/ship.sh` (merge queue). ship runs lint and the tests the branch reaches before anything is pushed.
