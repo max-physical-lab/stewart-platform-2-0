@@ -1,0 +1,25 @@
+
+running 2 tests
+test engine::tube::age_tests::the_age_of_the_aim_counts_from_when_its_vertex_was_received ... FAILED
+test engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it ... FAILED
+
+failures:
+
+---- engine::tube::age_tests::the_age_of_the_aim_counts_from_when_its_vertex_was_received stdout ----
+
+thread 'engine::tube::age_tests::the_age_of_the_aim_counts_from_when_its_vertex_was_received' (10712) panicked at crates/sp2-core/src/engine/tube/age_tests.rs:30:9:
+aimed at a, at 11.25
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it stdout ----
+
+thread 'engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it' (10711) panicked at crates/sp2-core/src/engine/tube/age_tests.rs:82:9:
+0.75 s at 12.75
+
+
+failures:
+    engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it
+    engine::tube::age_tests::the_age_of_the_aim_counts_from_when_its_vertex_was_received
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 127 filtered out; finished in 0.00s
+
