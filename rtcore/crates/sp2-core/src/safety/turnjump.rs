@@ -180,7 +180,7 @@ impl TurnJudge {
                         || if driven {
                             // The command over the span is known only where sent entries cover both ends.
                             match self.sent.cmd_delta(i, th_prev, th[i]) {
-                                Some(cmd) => (step - cmd).abs() >= TURN_RAD / 2.0,
+                                Some(cmd) => (step + cmd).abs() >= TURN_RAD / 2.0,
                                 None => true,
                             }
                         } else {
