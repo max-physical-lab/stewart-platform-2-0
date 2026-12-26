@@ -1,0 +1,38 @@
+   Compiling serde_core v1.0.230
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling serde_json v1.0.157
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.76s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/cb90bfabcccaf5b8/out/sp2_core-cb90bfabcccaf5b8)
+
+running 3 tests
+test engine::tick::tests::trim_snap::a_crank_that_moved_before_the_snap_is_carried_by_its_own_rate ... FAILED
+test engine::tick::tests::trim_snap::a_trim_taken_whole_on_the_snap_tick_steps_no_sent_crank ... FAILED
+test engine::tick::tests::trim_snap::a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read ... FAILED
+
+failures:
+
+---- engine::tick::tests::trim_snap::a_crank_that_moved_before_the_snap_is_carried_by_its_own_rate stdout ----
+
+thread 'engine::tick::tests::trim_snap::a_crank_that_moved_before_the_snap_is_carried_by_its_own_rate' (14598) panicked at crates/sp2-core/src/engine/tick/tests/trim_snap.rs:130:27:
+the snap tick sends
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- engine::tick::tests::trim_snap::a_trim_taken_whole_on_the_snap_tick_steps_no_sent_crank stdout ----
+
+thread 'engine::tick::tests::trim_snap::a_trim_taken_whole_on_the_snap_tick_steps_no_sent_crank' (14600) panicked at crates/sp2-core/src/engine/tick/tests/trim_snap.rs:93:9:
+zeros 0.5 deg: the sent cranks stepped 0.683267527790682 deg in one tick
+
+---- engine::tick::tests::trim_snap::a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read stdout ----
+
+thread 'engine::tick::tests::trim_snap::a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read' (14599) panicked at crates/sp2-core/src/engine/tick/tests/trim_snap.rs:118:5:
+the sent cranks stepped 2.741633763895341 deg on the read after the snap
+
+
+failures:
+    engine::tick::tests::trim_snap::a_crank_that_moved_before_the_snap_is_carried_by_its_own_rate
+    engine::tick::tests::trim_snap::a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read
+    engine::tick::tests::trim_snap::a_trim_taken_whole_on_the_snap_tick_steps_no_sent_crank
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
