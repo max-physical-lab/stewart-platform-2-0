@@ -1,0 +1,112 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+Fsp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+Fsp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+Fsp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+FIN_POSE 6.0 0 sp2-daemon has said nothing for over 0.27 s wireZ_and_TTL [(1.0, 0.05)]
+SCREEN 6.0 power fault age_ms 0.0 q [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] lost None
+LEASE {'holder': 7, 'who': None, 'ttl': 0.0, 'held': False} mode_state_lost False wireZ_and_TTL [(2.0, 0.05)]
+200ms 63 on wireZ_and_TTL [(2.0, 0.05)]
+MIRROR-RACE on 0.0 actual_ms 5200
+LOST_before read failed
+LOST_after None 63 on
+.rvb72a writable True ticks 8 loop 8 events []
+rvb72b writable True ticks 32 loop 5976 events ['rt_tape_dropped']
+.FDIAG across reboot, same n/t, legs 4/1 1
+.
+=================================== FAILURES ===================================
+_______________________ test_close_stalled[silent-False] _______________________
+
+stall = False, answer = 'silent'
+
+    @pytest.mark.parametrize("stall",[False,True])
+    @pytest.mark.parametrize("answer",["silent","delay"])
+    def test_close_stalled(stall,answer):
+        board=_board()
+        m=_machine(board).open()
+        release=threading.Event()
+        try:
+>           assert wait_until(lambda:m.qok==wire.QOK_ALL,3.0)
+E           assert None
+E            +  where None = wait_until(<function test_close_stalled.<locals>.<lambda> at 0x7fa5245b02c0>, 3.0)
+
+tests/test_rvb72.py:14: AssertionError
+_______________________ test_close_stalled[silent-True] ________________________
+
+stall = True, answer = 'silent'
+
+    @pytest.mark.parametrize("stall",[False,True])
+    @pytest.mark.parametrize("answer",["silent","delay"])
+    def test_close_stalled(stall,answer):
+        board=_board()
+        m=_machine(board).open()
+        release=threading.Event()
+        try:
+>           assert wait_until(lambda:m.qok==wire.QOK_ALL,3.0)
+E           assert None
+E            +  where None = wait_until(<function test_close_stalled.<locals>.<lambda> at 0x7fa523be4680>, 3.0)
+
+tests/test_rvb72.py:14: AssertionError
+_______________________ test_close_stalled[delay-False] ________________________
+
+stall = False, answer = 'delay'
+
+    @pytest.mark.parametrize("stall",[False,True])
+    @pytest.mark.parametrize("answer",["silent","delay"])
+    def test_close_stalled(stall,answer):
+        board=_board()
+        m=_machine(board).open()
+        release=threading.Event()
+        try:
+>           assert wait_until(lambda:m.qok==wire.QOK_ALL,3.0)
+E           assert None
+E            +  where None = wait_until(<function test_close_stalled.<locals>.<lambda> at 0x7fa523be5120>, 3.0)
+
+tests/test_rvb72.py:14: AssertionError
+________________________ test_close_stalled[delay-True] ________________________
+
+stall = True, answer = 'delay'
+
+    @pytest.mark.parametrize("stall",[False,True])
+    @pytest.mark.parametrize("answer",["silent","delay"])
+    def test_close_stalled(stall,answer):
+        board=_board()
+        m=_machine(board).open()
+        release=threading.Event()
+        try:
+>           assert wait_until(lambda:m.qok==wire.QOK_ALL,3.0)
+E           assert None
+E            +  where None = wait_until(<function test_close_stalled.<locals>.<lambda> at 0x7fa523be5940>, 3.0)
+
+tests/test_rvb72.py:14: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rvb72.py::test_close_stalled[silent-False] - assert None
+FAILED tests/test_rvb72.py::test_close_stalled[silent-True] - assert None
+FAILED tests/test_rvb72.py::test_close_stalled[delay-False] - assert None
+FAILED tests/test_rvb72.py::test_close_stalled[delay-True] - assert None
+4 failed, 3 passed in 1.77s
