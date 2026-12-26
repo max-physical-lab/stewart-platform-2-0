@@ -1,0 +1,44 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling serde_core v1.0.230
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling zmij v1.0.23
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling serde_json v1.0.157
+   Compiling crc32fast v1.5.3
+   Compiling serde v1.0.230
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+   Compiling syn v3.0.10
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.5
+   Compiling miniz_oxide v0.9.1
+   Compiling flate2 v1.1.10
+   Compiling rtrb v0.3.6
+   Compiling serde_derive v1.0.230
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.28s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/fc1d7d68edf0662c/out/sp2_core-fc1d7d68edf0662c)
+
+running 1 test
+test safety::turnjump::tests::a_driven_half_turn_inside_the_stall_gap_is_a_relabel_and_just_beyond_it_motion ... FAILED
+
+failures:
+
+---- safety::turnjump::tests::a_driven_half_turn_inside_the_stall_gap_is_a_relabel_and_just_beyond_it_motion stdout ----
+
+thread 'safety::turnjump::tests::a_driven_half_turn_inside_the_stall_gap_is_a_relabel_and_just_beyond_it_motion' (21208) panicked at crates/sp2-core/src/safety/turnjump.rs:240:13:
+assertion `left == right` failed: gap 0.046 s
+  left: 1
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    safety::turnjump::tests::a_driven_half_turn_inside_the_stall_gap_is_a_relabel_and_just_beyond_it_motion
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 131 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
