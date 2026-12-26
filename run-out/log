@@ -1,0 +1,26 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+diff --git a/control/balancer.py b/control/balancer.py
+index 66802391d..24bb66c40 100644
+--- a/control/balancer.py
++++ b/control/balancer.py
+@@ -216,9 +216,7 @@ def bias_ahead(est: dict[str, Any], late: float) -> NDArray[np.float64]:
+     variance = est["vel_var"] + late * (2 * est["vel_heavy_cov"] + late * est["heavy_var"])
+     confidence = speed / math.sqrt(speed * speed + variance)
+     # Drag can only act along this direction until it stops the ball.
+-    brake = confidence
+-    if late * est["drag"] > speed:
+-        brake *= speed / (late * est["drag"])
++    brake = speed / math.sqrt(speed * speed + variance + (late * est["drag"])**2)
+     angle = speed * late / r
+     # Only the change along travel needs its direction. The current side should not fade like
+     # a bump when that direction is uncertain. Even a 160 ms lead at 200 mm/s and r=20 mm loses 8% to phase error.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heavy 113.0 38.03148231083606 34.48616283326318
+heavy 0.0 14.228254958474745 3.2665392281412453
+circle 0 0 64.16376859184246 157.6147609534199 56.125783294688475 86.81583181711306
+circle -3 0 70.00404661947495 161.8602296521997 60.27912625657225 86.81583181711306
+circle 3 0 69.18259993826855 153.58031915101938 59.817085165227176 86.81583181711306
+circle -8 0 87.92717009058718 169.47733899174537 73.70199983275509 86.81583181711306
+circle 8 0 87.38208532960985 147.29538097695368 73.14541086693352 86.81583181711306
+circle 0 0.2 64.2900026897387 157.61090824552372 55.518588407578235 86.36708070804211
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
