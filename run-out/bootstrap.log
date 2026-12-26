@@ -1,0 +1,211 @@
+
+> bootstrap
+> sh tools/bootstrap.sh
+
+bootstrap: npm ci
+bootstrap: sp2-daemon (deploy/build-rtcore.sh)
+bootstrap: uv sync --frozen
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+   Building hwc @ git+https://github.com/max-physical-lab/hw-console@9e5a59a4c1ad41b6eef34fa5245dfef7378bb729
+      Built hwc @ git+https://github.com/max-physical-lab/hw-console@9e5a59a4c1ad41b6eef34fa5245dfef7378bb729
+Prepared 1 package in 406ms
+Uninstalled 1 package in 26ms
+Installed 1 package in 3ms
+ - hwc==0.1.0 (from git+https://github.com/max-physical-lab/hw-console@45e37496f0f09edf0bcf93f44b4b63c4529240e9)
+ + hwc==0.1.0 (from git+https://github.com/max-physical-lab/hw-console@9e5a59a4c1ad41b6eef34fa5245dfef7378bb729)
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+> prepare
+> git config core.hooksPath tools/hooks && git config merge.regen.driver true || true
+
+
+added 161 packages in 6s
+bootstrap: built products are not fresh here: looking on this Mac (tools/assets-pull.sh local)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: hw/servo.json, term balls, term servo; code changed since deploy/20261226T085536Z-070c2255c30f-1-ga3ab7ce38e87 (host.session.balllag; `npm run lag`)
+delivery.json      stale: hw/servo.json, term absent servo.json, term can, term can_jitter, term drift, term drive, term drive_tick, term files, term firmware, term fw_tick, term latency, term plant, term protocol, term rate, term rest, term servo, term tick_jitter, term vdc, term version, term xtal; code changed since deploy/20261225T210048Z-25d9ee488001-11-g93c0a8e8a477 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): servo.json is absent, so delivery.json's timing model cannot be judged: run `npm run assets`
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: hw/servo.json, term balls, term servo; code changed since deploy/20261226T085536Z-070c2255c30f-1-ga3ab7ce38e87 (host.session.balllag; `npm run lag`)
+delivery.json      stale: hw/servo.json, term absent servo.json, term can, term can_jitter, term drift, term drive, term drive_tick, term files, term firmware, term fw_tick, term latency, term plant, term protocol, term rate, term rest, term servo, term tick_jitter, term vdc, term version, term xtal; code changed since deploy/20261225T210048Z-25d9ee488001-11-g93c0a8e8a477 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): servo.json is absent, so delivery.json's timing model cannot be judged: run `npm run assets`
+assets: stale here; 
+bootstrap: none here: trying the newest published copy (tools/products-fetch.sh)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-made: no delivery.json shared for these inputs (6c30ec6bc51ff2410e0627e0)
+products-made: no ball_lag.json shared for these inputs (6620f4c06a2bcf71b0fa2b67)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: hw/servo.json, term balls, term servo; code changed since deploy/20261226T085536Z-070c2255c30f-1-ga3ab7ce38e87 (host.session.balllag; `npm run lag`)
+delivery.json      stale: hw/servo.json, term absent servo.json, term can, term can_jitter, term drift, term drive, term drive_tick, term files, term firmware, term fw_tick, term latency, term plant, term protocol, term rate, term rest, term servo, term tick_jitter, term vdc, term version, term xtal; code changed since deploy/20261225T210048Z-25d9ee488001-11-g93c0a8e8a477 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): servo.json is absent, so delivery.json's timing model cannot be judged: run `npm run assets`
+products-fetch: products-20261226T133214Z-a3ab7ce38e87baf8915002b6902ad8d3dc6190f1.tar.gz is not fresh for this checkout (the reasons above): not placed
+bootstrap: built products are not fresh here: trying felix's copy (tools/assets-pull.sh felix)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: hw/servo.json, term balls, term servo; code changed since deploy/20261226T085536Z-070c2255c30f-1-ga3ab7ce38e87 (host.session.balllag; `npm run lag`)
+delivery.json      stale: hw/servo.json, term absent servo.json, term can, term can_jitter, term drift, term drive, term drive_tick, term files, term firmware, term fw_tick, term latency, term plant, term protocol, term rate, term rest, term servo, term tick_jitter, term vdc, term version, term xtal; code changed since deploy/20261225T210048Z-25d9ee488001-11-g93c0a8e8a477 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): servo.json is absent, so delivery.json's timing model cannot be judged: run `npm run assets`
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: hw/servo.json, term balls, term servo; code changed since deploy/20261226T085536Z-070c2255c30f-1-ga3ab7ce38e87 (host.session.balllag; `npm run lag`)
+delivery.json      stale: hw/servo.json, term absent servo.json, term can, term can_jitter, term drift, term drive, term drive_tick, term files, term firmware, term fw_tick, term latency, term plant, term protocol, term rate, term rest, term servo, term tick_jitter, term vdc, term version, term xtal; code changed since deploy/20261225T210048Z-25d9ee488001-11-g93c0a8e8a477 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): servo.json is absent, so delivery.json's timing model cannot be judged: run `npm run assets`
+assets: stale here; felix not answering ssh (kept as it is)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-made: no delivery.json shared for these inputs (6c30ec6bc51ff2410e0627e0)
+products-made: no ball_lag.json shared for these inputs (6620f4c06a2bcf71b0fa2b67)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: hw/servo.json, term balls, term servo; code changed since deploy/20261226T085536Z-070c2255c30f-1-ga3ab7ce38e87 (host.session.balllag; `npm run lag`)
+delivery.json      stale: hw/servo.json, term absent servo.json, term can, term can_jitter, term drift, term drive, term drive_tick, term files, term firmware, term fw_tick, term latency, term plant, term protocol, term rate, term rest, term servo, term tick_jitter, term vdc, term version, term xtal; code changed since deploy/20261225T210048Z-25d9ee488001-11-g93c0a8e8a477 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): servo.json is absent, so delivery.json's timing model cannot be judged: run `npm run assets`
+products-fetch: measuring the stale tables here (about 3 min on 4 cores); the next machine with these inputs takes them
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/host/session/delivery.py", line 182, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/host/session/delivery.py", line 167, in main
+    kept.make("delivery.json", [OUT], timing, build)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/source/kept.py", line 76, in make
+    k = key()
+  File "/home/user/stewart-platform-2-0/source/kept.py", line 74, in key
+    return hashlib.sha256(json.dumps([signature(), float_env.key()], sort_keys=True).encode()).hexdigest()
+                                      ~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/host/machine/timing.py", line 54, in timing
+    p, _ = load(a / "servo.json")
+           ~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/servo.py", line 47, in load
+    js = json.loads(path.read_text())
+                    ~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/pathlib/_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/user/stewart-platform-2-0/web/assets/servo.json'
+[home-user-stewart-platform-2-0--venv-bi] 1/1 /home/user/stewart-platform-2-0/.venv/bin/python3 -m host.session.delivery: failed rc=1 in 5s  (01-home-user-stewart-platform-2-0--venv-bi.log)
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/source/assetsfresh.py", line 284, in run
+    lines = check()
+  File "/home/user/stewart-platform-2-0/tools/products_made.py", line 150, in remake
+    left = assetsfresh.remedy()
+  File "/home/user/stewart-platform-2-0/source/assetsfresh.py", line 262, in remedy
+    subprocess.run(["sh", "tools/lane.sh", lanes, sys.executable, "-m", module], cwd=paths.ROOT, check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['sh', 'tools/lane.sh', '4', '/home/user/stewart-platform-2-0/.venv/bin/python3', '-m', 'host.session.delivery']' returned non-zero exit status 1.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: hw/servo.json, term balls, term servo; code changed since deploy/20261226T085536Z-070c2255c30f-1-ga3ab7ce38e87 (host.session.balllag; `npm run lag`)
+delivery.json      stale: hw/servo.json, term absent servo.json, term can, term can_jitter, term drift, term drive, term drive_tick, term files, term firmware, term fw_tick, term latency, term plant, term protocol, term rate, term rest, term servo, term tick_jitter, term vdc, term version, term xtal; code changed since deploy/20261225T210048Z-25d9ee488001-11-g93c0a8e8a477 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): servo.json is absent, so delivery.json's timing model cannot be judged: run `npm run assets`
+products-fetch: still not fresh after the repair (the reasons above): not placed
+bootstrap: no fresh set of built products for this checkout; bootstrap does not build them
+bootstrap:   warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bootstrap:   ball_lag.json      stale: hw/servo.json, term balls, term servo; code changed since deploy/20261226T085536Z-070c2255c30f-1-ga3ab7ce38e87 (host.session.balllag; `npm run lag`)
+bootstrap:   delivery.json      stale: hw/servo.json, term absent servo.json, term can, term can_jitter, term drift, term drive, term drive_tick, term files, term firmware, term fw_tick, term latency, term plant, term protocol, term rate, term rest, term servo, term tick_jitter, term vdc, term version, term xtal; code changed since deploy/20261225T210048Z-25d9ee488001-11-g93c0a8e8a477 (host.session.delivery; `npm run delivery`)
+bootstrap:   stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): servo.json is absent, so delivery.json's timing model cannot be judged: run `npm run assets`
+bootstrap: to build them: push the commit, `jobdesk deploy-build ec55024798624fd7cf5381bfe2542338a3887c7e`, and run this again when it ends
+
+> bootstrap
+> sh tools/bootstrap.sh
+
+bootstrap: uv sync --frozen
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Checked 132 packages in 0.88ms
+bootstrap: npm ci
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+> prepare
+> git config core.hooksPath tools/hooks && git config merge.regen.driver true || true
+
+
+added 161 packages in 4s
+bootstrap: built products are not fresh here: looking on this Mac (tools/assets-pull.sh local)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: hw/servo.json, term balls, term servo; code changed since deploy/20261226T085536Z-070c2255c30f-1-ga3ab7ce38e87 (host.session.balllag; `npm run lag`)
+delivery.json      stale: hw/servo.json, term absent servo.json, term can, term can_jitter, term drift, term drive, term drive_tick, term files, term firmware, term fw_tick, term latency, term plant, term protocol, term rate, term rest, term servo, term tick_jitter, term vdc, term version, term xtal; code changed since deploy/20261225T210048Z-25d9ee488001-11-g93c0a8e8a477 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): servo.json is absent, so delivery.json's timing model cannot be judged: run `npm run assets`
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: hw/servo.json, term balls, term servo; code changed since deploy/20261226T085536Z-070c2255c30f-1-ga3ab7ce38e87 (host.session.balllag; `npm run lag`)
+delivery.json      stale: hw/servo.json, term absent servo.json, term can, term can_jitter, term drift, term drive, term drive_tick, term files, term firmware, term fw_tick, term latency, term plant, term protocol, term rate, term rest, term servo, term tick_jitter, term vdc, term version, term xtal; code changed since deploy/20261225T210048Z-25d9ee488001-11-g93c0a8e8a477 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): servo.json is absent, so delivery.json's timing model cannot be judged: run `npm run assets`
+assets: stale here; 
+bootstrap: none here: trying the newest published copy (tools/products-fetch.sh)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-made: no delivery.json shared for these inputs (6c30ec6bc51ff2410e0627e0)
+products-made: no ball_lag.json shared for these inputs (6620f4c06a2bcf71b0fa2b67)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: hw/servo.json, term balls, term servo; code changed since deploy/20261226T085536Z-070c2255c30f-1-ga3ab7ce38e87 (host.session.balllag; `npm run lag`)
+delivery.json      stale: hw/servo.json, term absent servo.json, term can, term can_jitter, term drift, term drive, term drive_tick, term files, term firmware, term fw_tick, term latency, term plant, term protocol, term rate, term rest, term servo, term tick_jitter, term vdc, term version, term xtal; code changed since deploy/20261225T210048Z-25d9ee488001-11-g93c0a8e8a477 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): servo.json is absent, so delivery.json's timing model cannot be judged: run `npm run assets`
+products-fetch: products-20261226T133214Z-a3ab7ce38e87baf8915002b6902ad8d3dc6190f1.tar.gz is not fresh for this checkout (the reasons above): not placed
+bootstrap: built products are not fresh here: trying felix's copy (tools/assets-pull.sh felix)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: hw/servo.json, term balls, term servo; code changed since deploy/20261226T085536Z-070c2255c30f-1-ga3ab7ce38e87 (host.session.balllag; `npm run lag`)
+delivery.json      stale: hw/servo.json, term absent servo.json, term can, term can_jitter, term drift, term drive, term drive_tick, term files, term firmware, term fw_tick, term latency, term plant, term protocol, term rate, term rest, term servo, term tick_jitter, term vdc, term version, term xtal; code changed since deploy/20261225T210048Z-25d9ee488001-11-g93c0a8e8a477 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): servo.json is absent, so delivery.json's timing model cannot be judged: run `npm run assets`
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: hw/servo.json, term balls, term servo; code changed since deploy/20261226T085536Z-070c2255c30f-1-ga3ab7ce38e87 (host.session.balllag; `npm run lag`)
+delivery.json      stale: hw/servo.json, term absent servo.json, term can, term can_jitter, term drift, term drive, term drive_tick, term files, term firmware, term fw_tick, term latency, term plant, term protocol, term rate, term rest, term servo, term tick_jitter, term vdc, term version, term xtal; code changed since deploy/20261225T210048Z-25d9ee488001-11-g93c0a8e8a477 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): servo.json is absent, so delivery.json's timing model cannot be judged: run `npm run assets`
+assets: stale here; felix not answering ssh (kept as it is)
+bootstrap: no queue here: taking the newest published copy that can be repaired, and repairing it (source.assetsfresh --repair)
+fresh, or one repair from it
+products-fetch: built products are fresh here: nothing fetched
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/host/session/delivery.py", line 182, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/host/session/delivery.py", line 167, in main
+    kept.make("delivery.json", [OUT], timing, build)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/source/kept.py", line 76, in make
+    k = key()
+  File "/home/user/stewart-platform-2-0/source/kept.py", line 74, in key
+    return hashlib.sha256(json.dumps([signature(), float_env.key()], sort_keys=True).encode()).hexdigest()
+                                      ~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/host/machine/timing.py", line 54, in timing
+    p, _ = load(a / "servo.json")
+           ~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/servo.py", line 47, in load
+    js = json.loads(path.read_text())
+                    ~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/pathlib/_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/user/stewart-platform-2-0/web/assets/servo.json'
+[home-user-stewart-platform-2-0--venv-bi] 1/1 /home/user/stewart-platform-2-0/.venv/bin/python3 -m host.session.delivery: failed rc=1 in 1s  (01-home-user-stewart-platform-2-0--venv-bi.log)
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/source/assetsfresh.py", line 284, in run
+    lines = check()
+  File "/home/user/stewart-platform-2-0/source/assetsfresh.py", line 228, in repair
+    lines = remedy()
+  File "/home/user/stewart-platform-2-0/source/assetsfresh.py", line 262, in remedy
+    subprocess.run(["sh", "tools/lane.sh", lanes, sys.executable, "-m", module], cwd=paths.ROOT, check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['sh', 'tools/lane.sh', '4', '/home/user/stewart-platform-2-0/.venv/bin/python3', '-m', 'host.session.delivery']' returned non-zero exit status 1.
+bootstrap: no fresh set of built products for this checkout; bootstrap does not build them
+bootstrap:   warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bootstrap:   ball_lag.json      stale: hw/servo.json, term balls, term servo; code changed since deploy/20261226T085536Z-070c2255c30f-1-ga3ab7ce38e87 (host.session.balllag; `npm run lag`)
+bootstrap:   delivery.json      stale: hw/servo.json, term absent servo.json, term can, term can_jitter, term drift, term drive, term drive_tick, term files, term firmware, term fw_tick, term latency, term plant, term protocol, term rate, term rest, term servo, term tick_jitter, term vdc, term version, term xtal; code changed since deploy/20261225T210048Z-25d9ee488001-11-g93c0a8e8a477 (host.session.delivery; `npm run delivery`)
+bootstrap:   stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): servo.json is absent, so delivery.json's timing model cannot be judged: run `npm run assets`
+bootstrap: to build them: push the commit, `jobdesk deploy-build ec55024798624fd7cf5381bfe2542338a3887c7e`, and run this again when it ends
