@@ -7,6 +7,9 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
+from scipy.spatial.transform import Rotation
+
+from control.balancer import bias_ahead
 from control.estimator import HISTORY, BallKF, KFSpec
 from control.kfkernel import PULL_SD
 
@@ -33,12 +36,16 @@ class Ball:
         noise=0.15,
         seed=0,
         odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
     ):
-        """`odd`: the share of its frames that saw something else, 20 mm off this way or that."""
-        self.kf, self.t = BallKF(0.55), 0.0
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+        self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
         self.p, self.v = np.array(p, float), np.array(v, float)
         self.drag, self.hold, self.pull = drag, hold, pull or (lambda p: np.zeros(2))
         self.noise, self.rng, self.n, self.odd = noise, np.random.default_rng(seed), 0, odd
+        self.hv, self.radius = np.array(heavy, float), radius
 
     def seen(self, off=(0.0, 0.0)) -> None:
         self.kf.correct(self.t, self.p + off + self.rng.normal(0, self.noise, 2))
@@ -58,11 +65,14 @@ class Ball:
                 off = 20.0 * (self.rng.random() < self.odd)
                 self.seen((off * math.cos(way), off * math.sin(way)))
             self.kf.predict(self.t + DT, a)
-            f = a + self.pull(self.p)
+            f = a + self.pull(self.p) + self.hv[:2]
             if self.v.any() or np.hypot(*f) > self.hold:
                 v = self.v + f * DT
                 speed, slowed = float(np.hypot(*v)), self.drag * DT
                 self.v = v * (1 - slowed / speed) if speed > slowed else v * 0.0
+            if self.hv.any():
+                turn = np.array([-self.v[1], self.v[0], 0.0]) * DT / self.radius
+                self.hv = Rotation.from_rotvec(turn).apply(self.hv)
             self.p = self.p + self.v * DT
             self.t, self.n = self.t + DT, self.n + 1
             look(self.kf.state())
@@ -90,6 +100,90 @@ def test_the_drag_turns_with_the_ball_and_the_level_does_not():
         b.run(6.0, lambda t, b=b: -lean - 9 * (b.p - [40 * math.sin(3 * t), 40 * math.cos(2 * t)]) - 4 * b.v)
         s = b.kf.state()
         assert s["drag"] == pytest.approx(drag, abs=30.0) and np.hypot(*(s["level"] - lean)) < 50.0, (drag, s)
+
+
+LATE = 2 / 18.6 + 1 / 19.0  # s through the two shaper stages and the feedback stage
+
+
+def test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under():
+    """mm/s² rms. A ball whose centre of mass is off its middle (113 mm/s² of pull, #2123) is told, `_late` ahead as the law
+    compensates it, the pull turned by the way rolled until then; a centred ball learns no heavy side to shake the plate with."""
+    lean = np.array([120.0, -90.0])
+    side = np.array([1.0, 0.4, 0.6])
+    for hv0, most_heavy in [(113.0 * side / np.linalg.norm(side), 45.0), (np.zeros(3), 20.0)]:
+        b = Ball(v=(120.0, 0.0), drag=10.0, pull=lambda p: lean, heavy=hv0, radius=20.0)
+        ahead, heavy = [], []
+
+        def look(s, b=b, ahead=ahead, heavy=heavy):
+            if b.t < 4.0:
+                return
+            turn = np.array([-b.v[1], b.v[0], 0.0]) * LATE / b.radius
+            hv = Rotation.from_rotvec(turn).apply(b.hv)
+            ahead.append(bias_ahead(s, LATE, 0.0) - (lean + hv[:2] - (s["pull"] - s["bias"])))
+            heavy.append(s["heavy"] - b.hv)
+
+        b.run(7.0, lambda t, b=b: -lean - 9 * (b.p - [40 * math.sin(3 * t), 40 * math.cos(2 * t)]) - 4 * b.v, look)
+        assert math.sqrt(np.mean(np.square(ahead))) < 45.0, np.sqrt(np.mean(np.square(ahead)))
+        assert math.sqrt(np.mean(np.square(heavy))) < most_heavy, np.sqrt(np.mean(np.square(heavy)))
+
+
+def _circle(t: np.ndarray, spin: float) -> np.ndarray:
+    """Heavy pull on a 100 mm circle at 200 mm/s. In axes turning with the path the roll axis is fixed:
+    −10 rad/s radially, spin less the path's 2 rad/s about the normal."""
+    side = np.array([0.0, 0.0, 113.0])
+    roll = Rotation.from_rotvec(t[:, None] * [-10.0, 0.0, spin - 2.0])
+    return Rotation.from_rotvec(t[:, None] * [0.0, 0.0, 2.0]).apply(roll.apply(side))
+
+
+def test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty():
+    """A minute of continuous rolling. At each exposure compare with the covariance at that instant.
+    On the same frames the pull predicted for when the plate answers must beat a filter without the side."""
+    t = np.arange(60 * 120 + 1) / 120
+    p = 100 * np.stack([np.cos(2 * t), np.sin(2 * t)], axis=1)
+    seen = p + np.random.default_rng(0).normal(0, 0.15, p.shape)
+    for error, spin in [(0, 0), (-3, 0), (3, 0), (-8, 0), (8, 0), (0, 0.2)]:
+        radius = 20 * (1 + error / 100)
+        kf = BallKF(0.55, radius_mm=radius)
+        plain = BallKF(0.55, KFSpec(heavy_mm=0.0), radius_mm=radius)
+        side, future = _circle(t, spin), _circle(t + LATE, spin)
+        tilt = -4 * p - side[:, :2]
+        err, variance, ahead, none = [], [], [], []
+        for i, at in enumerate(t):
+            a = (tilt[max(i - 1, 0)] + tilt[i]) / 2
+            for f in (kf, plain):
+                f.predict(at, a)
+                f.correct(at, seen[i])
+            state = kf.state()
+            err.append(state["heavy"] - side[i])
+            variance.append(kf.P[13:16, 13:16].trace())
+            ahead.append(bias_ahead(state, LATE, 200.0) - future[i, :2])
+            none.append(bias_ahead(plain.state(), LATE, 200.0) - future[i, :2])
+        rms = lambda v: float(np.sqrt(np.mean(np.sum(np.square(v), axis=1))))
+        sigma = math.sqrt(np.mean(variance))
+        assert rms(err) <= sigma, (error, spin, rms(err), sigma)
+        assert rms(ahead) <= rms(none), (error, spin, rms(ahead), rms(none))
+
+
+def test_a_side_survives_rest_but_not_a_jump_a_gap_or_another_ball():
+    for event in ("jump", "gap", "swap"):
+        b = Ball(v=(60.0, 0.0), drag=DRAG, hold=400.0, heavy=(0.0, 0.0, 50.0), noise=0.0)
+        b.run(1.2)
+        side = b.kf.state()["heavy"]
+        assert b.kf.lies and np.linalg.norm(side) > 0
+        b.run(0.2)
+        assert np.array_equal(b.kf.state()["heavy"], side)
+        if event == "jump":
+            b.p[0] += 10.0
+            b.run(3 * FRAME * DT)
+        elif event == "gap":
+            b.run(0.1, blind=True)
+            b.seen()
+        else:
+            b.kf.correct(b.t, b.p, radius_mm=33.5)
+        assert not b.kf.state()["heavy"].any(), event
+        prior = np.eye(3) * b.kf.spec.heavy(b.kf.k, b.kf.state()["radius"]) ** 2
+        assert np.allclose(b.kf.P[13:, 13:], prior)
+        assert np.allclose(b.kf.P[4:6, 13:], prior[:2])
 
 
 @pytest.mark.parametrize("drag", [60.0, DRAG, 250.0])
@@ -427,7 +521,7 @@ def test_the_level_outlives_the_ball_that_showed_it():
 def test_the_covariance_stays_one_through_whatever_happens():
     """Stalled ticks, losses, hits, a ball that lies and one that flies off: symmetric, no negative variance, nothing that is not a number."""
     rng = np.random.default_rng(5)
-    kf, t, p, v = BallKF(0.55), 0.0, np.zeros(2), np.zeros(2)
+    kf, t, p, v = BallKF(0.55, radius_mm=20.0), 0.0, np.zeros(2), np.zeros(2)
     lain = 0
     for i in range(6000):
         dt = float(rng.choice([0.00125, 0.0025, 0.03, 0.12], p=[0.9, 0.08, 0.015, 0.005]))

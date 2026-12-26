@@ -17,6 +17,7 @@ from control.balancer import (
     TUNABLE,
     Balancer,
     ControlSpec,
+    bias_ahead,
     gains,
     trial_overrides,
 )
@@ -161,6 +162,18 @@ def test_a_ball_in_a_pit_is_never_pushed_past_what_the_plate_can_take_back_nor_f
 
 
 def test_a_ball_that_rolls_there_is_not_left_to_itself_unless_its_drag_stops_it_there() -> None:
+    braking = ball_at(vel=(15.0, 0.0), drag=113.0)
+    late = 2 / 18.5 + 1 / 19.0
+    unsure = braking | {"heavy_var": 2 * 90.0**2, "vel_var": 2 * 10.0**2}
+    correlated = unsure | {"vel_heavy_cov": 900.0}
+    assert (
+        0
+        < -bias_ahead(correlated, late, 0.0)[0]
+        < -bias_ahead(unsure, late, 0.0)[0]
+        < -bias_ahead(braking, late, 0.0)[0]
+        < -bias_ahead(braking, late, 60.0)[0]
+        <= 15.0 / late
+    )
     slow, fast = (streamed(law_at(), ball_at((2.0, 0.0), (v, 0.0), drag=113.0), 1.0)[-1] for v in (15.0, 60.0))
     assert np.allclose(slow, 0.0, atol=0.5) and fast[0] < -150.0
     free = streamed(law_at(), ball_at((2.0, 0.0), (15.0, 0.0), drag=2.0), 1.0)[-1]
