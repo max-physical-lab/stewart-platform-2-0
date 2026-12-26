@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+margin LoopMargin(max_command_age_s=0.11054909592455271, period_s=1.0547134622626657)
+0 tennis G1 0 D110 9.4 False None rail [30.17, 104.11, 138.5, 144.34, 146.0] 3.36
+20 tennis H1 2 D110 None True None None [25.57, 132.24, 138.07, 143.91, 145.57] 12.63
+40 pingpong H1 4 D110 None False push 3 gave the ball 32 mm/s of the 50 asked: too slow None [30.88, 132.54, 138.79, 144.21, 146.29] 21.65
+60 tennis H1 7 D110 None False None away [33.01, 133.01, 139.26, 144.68, 146.76] 30.69
+80 pingpong H1 9 D110 None True None None [26.31, 132.98, 139.23, 144.66, 146.73] 40.32
+100 tennis H1 12 D110 None False None away [26.35, 131.77, 138.02, 143.44, 145.94] 49.33
+120 pingpong H1 14 D110 None True None None [32.91, 132.07, 138.32, 143.76, 145.82] 58.3
+140 tennis H1 17 D110 None False push 2 gave the ball 114 mm/s of the 50 asked: too fast None [32.18, 132.18, 138.43, 143.85, 145.93] 67.25
+160 pingpong H1 19 D110 None False push 1 gave the ball 31 mm/s of the 50 asked: too slow None [31.86, 132.69, 138.52, 144.36, 146.02] 76.18
+180 tennis H1 22 D110 None True None None [29.32, 133.07, 139.32, 144.74, 147.24] 85.43
+done 200 94.46752009300144
