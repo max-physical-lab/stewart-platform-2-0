@@ -1,6 +1,4 @@
-"""The rule on the age of the command the plate follows (host/served/cmdage.py): a balance ends once it has balanced on commands past its loop's
-margin for half a turn of the loop, in the hold with power every other fault ends in, and says the age and what to do. Judged on the replayed ages of
-the balances that lost the ball on 2026-12-24 and of two that must never trip (tests/fixtures/command_age_1224.json)."""
+"""The age of the target the plate follows, on the wire and on replays of both lost and healthy balances."""
 
 from __future__ import annotations
 
@@ -20,9 +18,9 @@ from control.balancer import ControlSpec
 from control.loopmargin import loop_margin
 from host.base.eventlog import EventLog
 from host.base.policyhooks import ClosesLoop
-from host.rtclient.protocol import FLAG_LINK_UP, FLAG_STREAM_EXPIRED, Telemetry, decode_telemetry
+from host.rtclient.protocol import FLAG_LINK_UP, FLAG_STREAM_EXPIRED, TapeSample, Telemetry, decode_telemetry
 from host.served import realhold
-from host.served.cmdage import SWING, CommandAge
+from host.served.cmdage import CommandAge
 from host.session.basicmodes import Follow, Hold
 from host.session.modes import Balance
 from hw.ball import BALLS
@@ -36,6 +34,7 @@ DRIVEN = replace(
     state="on",
     flags=FLAG_LINK_UP,
 )
+BUDGET_MS, WAIT_S = 60.0, 0.75  # #2020, the last harmless rung and the healthy replays
 HZ = 50.0  # the telemetry's rate, the fixture's too
 OMEGA, LAG = 18.366, 0.015  # the shaper's corner (rad/s) and the drives' lag (s) of those balances' law
 
@@ -78,9 +77,8 @@ def test_a_balance_that_lost_the_ball_on_old_commands_is_ended_well_before_the_b
 def test_a_balance_on_fresh_commands_and_one_with_short_late_stretches_are_never_ended(tape: str):
     ages = REPLAYED[tape]["age_ms"]
     assert ended(balance(), ages) == (None, None)
-    bound = loop_margin(balance().policy.K, OMEGA, ControlSpec().calm, LAG).max_command_age_s * 1e3
     # the stretches are there: what keeps the balance is how long they last
-    assert (max(ages) > bound) is (tape != "sim")
+    assert (max(ages) > BUDGET_MS) is (tape != "sim")
 
 
 def test_the_quiet_part_before_the_loss_is_never_ended():
@@ -88,14 +86,20 @@ def test_the_quiet_part_before_the_loss_is_never_ended():
     assert ended(balance(), quiet) == (None, None)
 
 
-def test_the_span_past_the_margin_is_half_a_turn_and_one_frame_inside_the_margin_starts_it_again():
-    margin = balance().loop_margin()
-    assert margin is not None
-    bound, half = margin.max_command_age_s * 1e3, SWING * margin.period_s
-    n = math.ceil(half * HZ) + 1  # frames to be more than half a turn past it, the first one starting the span
-    assert ended(balance(), [bound + 1.0] * n)[0] == pytest.approx((n - 1) / HZ)
-    assert ended(balance(), [bound + 1.0] * (n - 1)) == (None, None)
-    assert ended(balance(), ([bound + 1.0] * (n - 1) + [bound]) * 5) == (None, None)  # (at the margin is inside it)
+@pytest.mark.parametrize(
+    "ages",
+    [
+        [BUDGET_MS + 1] * 100,
+        [30.0, 68.0] * 50,  # the host renews every 40 ms
+    ],
+    ids=["steady", "renewals"],
+)
+def test_persistent_lateness_ends_at_the_first_late_frame_after_the_wait(ages):
+    at, why = ended(balance(), ages)
+    assert at is not None and WAIT_S < at <= WAIT_S + 2 / HZ
+    assert why is not None and "60 ms" in why
+    assert ended(balance(), [BUDGET_MS] * 100) == (None, None)
+    assert ended(balance(), (ages[:20] + [BUDGET_MS] * 3) * 5) == (None, None)
 
 
 @pytest.mark.parametrize(
@@ -125,7 +129,7 @@ class _Way:
 
 def test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_same_mode_balances():
     """One and the same mode goes to base and then balances (host/session/modes.py Balance.pose), so the span has to start with the balancing: a
-    plate that ends its way behind has half a turn to catch up, and the balance is ended only if it does not."""
+    plate that ends its way behind gets the full wait to catch up."""
 
     def ended_after_the_way(behind_s: float) -> float | None:
         """s from the end of the way to the rule's end of the balance, the plate behind on all its way and `behind_s` longer."""
@@ -138,11 +142,8 @@ def test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_sa
                 return t - _Way.T
         return None
 
-    margin = balance().loop_margin()
-    assert margin is not None
-    half = SWING * margin.period_s
-    assert ended_after_the_way(0.9 * half) is None
-    assert ended_after_the_way(math.inf) == pytest.approx(half, abs=2 / HZ)
+    assert ended_after_the_way(0.9 * WAIT_S) is None
+    assert ended_after_the_way(math.inf) == pytest.approx(math.ceil(WAIT_S * HZ) / HZ)
 
 
 def test_the_ball_is_put_down_on_commands_as_fresh_as_it_was_balanced_on():
@@ -155,12 +156,13 @@ def test_the_ball_is_put_down_on_commands_as_fresh_as_it_was_balanced_on():
     assert at is not None and why is not None
 
 
-def test_the_margin_is_that_of_the_law_that_runs():
+def test_the_period_is_that_of_the_law_that_runs_under_the_measured_budget():
     mode = balance()
     mode.policy.shape(2 * OMEGA, 1000.0)
-    assert (
-        mode.loop_margin() == loop_margin(mode.policy.K, 2 * OMEGA, ControlSpec().calm, LAG) != balance().loop_margin()
-    )
+    margin = mode.loop_margin()
+    assert margin is not None and margin.max_command_age_s * 1e3 == BUDGET_MS
+    assert margin.period_s == loop_margin(mode.policy.K, 2 * OMEGA, ControlSpec().calm, LAG).period_s
+    assert margin != balance().loop_margin()
 
 
 def test_a_law_not_bound_to_a_crank_yet_closes_no_loop():
@@ -178,7 +180,7 @@ def test_no_stream_followed_starts_the_span_again_and_a_frame_of_unknown_time_ne
         rule.judge(mode, telemetry(link_s=float("nan"), aim_age_ms=500.0))
         assert rule.take(mode) is None
     at, _ = ended(mode, late, rule, t0=20 / HZ)
-    assert at is not None and at < 15 / HZ  # (the 0.4 s before the gap still count)
+    assert at == pytest.approx((math.ceil(WAIT_S * HZ) - 20) / HZ)  # (the 0.4 s before the gap still count)
 
 
 def test_a_span_that_would_start_on_a_frame_of_unknown_time_starts_on_the_next_known_one():
@@ -196,13 +198,13 @@ def test_what_one_balance_did_is_not_held_against_the_next():
     assert ended(second, [500.0] * 20, rule, t0=40 / HZ) == (None, None)
 
 
-def test_the_cause_names_the_age_the_bound_and_what_to_do_and_tells_no_command_from_a_plate_behind():
+def test_the_cause_names_the_age_the_bound_and_what_to_do_and_distinguishes_silence_from_late_feedback():
     _, behind = ended(balance(), [812.0] * 60)
     margin = balance().loop_margin()
     assert margin is not None
     allows = f"{1e3 * margin.max_command_age_s:.0f} ms"
-    assert behind is not None and "812 ms old" in behind and allows in behind and "0.6 s" in behind, behind
-    assert "had not caught up" in behind and "bench.ballrun" in behind
+    assert behind is not None and "812 ms old" in behind and allows in behind and "0.8 s" in behind, behind
+    assert "exposure" in behind and "bench.ballrun" in behind
     rule, mode = CommandAge(), balance()
     for i in range(60):
         rule.judge(mode, telemetry(link_s=i / HZ, aim_age_ms=100.0 + 20 * i, flags=FLAG_STREAM_EXPIRED))
@@ -235,10 +237,19 @@ def test_the_watchdog_ends_the_balance_once_in_the_hold_with_power_and_a_hand_st
     assert held(Follow(np.zeros(6))) == []
 
 
-def test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives():
-    """RtRunner.on_telemetry, the reader's call, not only the rule on its own."""
+@pytest.mark.parametrize(
+    ("age_ms", "stride", "between"),
+    [(812.0, 1, False), (68.0, 3, False), (30.0, 1, True)],
+    ids=["telemetry", "missing-frames", "between-frames"],
+)
+def test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives(age_ms, stride, between):
+    """A peak just before every other telemetry frame is invisible at 50 Hz."""
     mode, runner = balance(), rt_runner_stub()
     runner.host = host_stub(mode=mode)
-    for i in range(60):
-        runner.on_telemetry(telemetry(link_s=i / HZ, aim_age_ms=812.0))
-    assert "812 ms old" in str(runner.command_age.take(mode))
+    for i in range(0, 60, stride):
+        t = i / HZ
+        if between and i % 2:
+            s = t - 0.00125
+            runner.on_tape([TapeSample(s, (), (), 0, 0, 0, (), s, (), 68.0)])
+        runner.on_telemetry(telemetry(link_s=t, aim_age_ms=age_ms))
+    assert f"{68 if between else age_ms:.0f} ms old" in str(runner.command_age.take(mode))

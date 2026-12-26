@@ -989,6 +989,7 @@ mod tests {
         bench.cmd(
             48,
             EngineCmd::SetPoseTarget {
+                exposure_s: None,
                 pose: ZERO_POSE,
                 expires_at: t + 0.1,
             },
@@ -2116,6 +2117,7 @@ mod tests {
             bench.cmd(
                 9000 + u64::from(i),
                 EngineCmd::SetPoseTarget {
+                    exposure_s: None,
                     pose,
                     expires_at: t + 0.5,
                 },

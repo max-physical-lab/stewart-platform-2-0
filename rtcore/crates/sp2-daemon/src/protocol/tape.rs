@@ -46,8 +46,8 @@ impl TapeSample {
     }
 }
 
-pub fn decode_fast_target(payload: &[u8]) -> Option<([f64; LEGS], f64)> {
-    if payload.len() != 56 {
+pub fn decode_fast_target(payload: &[u8]) -> Option<([f64; LEGS], f64, Option<f64>)> {
+    if !matches!(payload.len(), 56 | 64) {
         return None;
     }
     let mut at = 0;
@@ -56,7 +56,11 @@ pub fn decode_fast_target(payload: &[u8]) -> Option<([f64; LEGS], f64)> {
     if !arr.iter().all(|v| v.is_finite()) || !ttl_s.is_finite() || ttl_s <= 0.0 {
         return None;
     }
-    Some((arr, ttl_s))
+    let exposure_s = (payload.len() == 64).then(|| read_f64(payload, &mut at));
+    if exposure_s.is_some_and(|t| !t.is_finite()) {
+        return None;
+    }
+    Some((arr, ttl_s, exposure_s))
 }
 
 #[cfg(test)]

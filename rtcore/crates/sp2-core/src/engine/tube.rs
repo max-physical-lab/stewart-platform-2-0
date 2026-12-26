@@ -122,13 +122,13 @@ pub struct TubeExit {
 #[derive(Debug, Clone)]
 pub struct Tube {
     pts: [Pose; CHAIN_CAP],
-    /// When each vertex was received (s, the clock of `aim`'s `rx_s`): a target sent again at the same place is the newer one.
-    rx_s: [f64; CHAIN_CAP],
+    /// Source time per vertex (link s). Even at the same place a target can answer a newer exposure.
+    source_s: [f64; CHAIN_CAP],
     len: usize,
     /// The vertex the filter was aimed at on the last tick: the aim never falls back behind it (a stop planned for it cannot be unplanned).
     aim_idx: usize,
-    /// When the vertex `aim` last returned was received: kept beside `aim_idx`, which moves on when the chain behind the filter is cut.
-    aimed_rx_s: f64,
+    /// The last aim’s source time survives a cut that shifts `aim_idx`.
+    aimed_source_s: f64,
     aim_mm: f64,
     margin: f64,
     /// The cone whose coordinates the filter runs in, and whether the stream now aimed is certified for it (`certify`).
@@ -154,10 +154,10 @@ impl Tube {
     pub fn new() -> Self {
         Self {
             pts: [[0.0; LEGS]; CHAIN_CAP],
-            rx_s: [f64::NAN; CHAIN_CAP],
+            source_s: [f64::NAN; CHAIN_CAP],
             len: 0,
             aim_idx: 1,
-            aimed_rx_s: f64::NAN,
+            aimed_source_s: f64::NAN,
             aim_mm: AIM_MM,
             margin: TURN_SHARE,
             region: None,
@@ -176,7 +176,7 @@ impl Tube {
         self.region = region;
         self.in_force = region.is_some();
         self.rho = region.map_or(RHO_MM_RAD, |r| r.rho());
-        self.aimed_rx_s = f64::NAN;
+        self.aimed_source_s = f64::NAN;
         self.reset(at);
     }
 
@@ -242,15 +242,14 @@ impl Tube {
         self.overflow
     }
 
-    /// How old the command the filter follows is at `now` (s, the clock of `aim`'s `rx_s`): the time since the vertex it is aimed at was
-    /// received, so it grows both when the aim falls behind on the chain and when no newer target comes. NaN before a target is aimed at.
+    /// Seconds since the source of the vertex followed, even after the chain is cut. NaN before a target is aimed at.
     pub fn aim_age_s(&self, now: f64) -> f64 {
-        now - self.aimed_rx_s
+        now - self.aimed_source_s
     }
 
-    fn push(&mut self, target: &Pose, rx_s: f64) {
+    fn push(&mut self, target: &Pose, source_s: f64) {
         self.push_vertex(target);
-        self.rx_s[self.len - 1] = rx_s;
+        self.source_s[self.len - 1] = source_s;
     }
 
     fn push_vertex(&mut self, target: &Pose) {
@@ -269,7 +268,7 @@ impl Tube {
         }
         if self.len == CHAIN_CAP {
             self.pts.copy_within(1..CHAIN_CAP, 0);
-            self.rx_s.copy_within(1..CHAIN_CAP, 0);
+            self.source_s.copy_within(1..CHAIN_CAP, 0);
             self.len -= 1;
             self.aim_idx = self.aim_idx.saturating_sub(1).max(1);
             self.overflow += 1;
@@ -323,7 +322,7 @@ impl Tube {
     /// The chain from vertex `s` on.
     fn drop_before(&mut self, s: usize) {
         self.pts.copy_within(s..self.len, 0);
-        self.rx_s.copy_within(s..self.len, 0);
+        self.source_s.copy_within(s..self.len, 0);
         self.len -= s;
         self.aim_idx = self.aim_idx.saturating_sub(s).max(1);
     }
@@ -376,16 +375,15 @@ impl Tube {
     }
 
     /// What the filter is aimed at on this tick, in its coordinates, for the pose `target` (the latest): the target while it is free in the region
-    /// (`in_region`) or where the chord to it holds, else the farthest vertex whose chord does. `rx_s` is when `target` was received (s), what
-    /// `aim_age_s` counts from.
-    pub fn aim(&mut self, f: &PoseFilter, dt: f64, target: &Pose, rx_s: f64) -> Pose {
+    /// (`in_region`) or where the chord to it holds, else the farthest vertex whose chord does. `source_s` dates `target` from exposure or, without feedback, adoption.
+    pub fn aim(&mut self, f: &PoseFilter, dt: f64, target: &Pose, source_s: f64) -> Pose {
         let target = &self.coords(target);
         let x = &f.x;
         if self.in_region(f, target) {
-            (self.pts[0], self.rx_s[0]) = (*target, rx_s);
+            (self.pts[0], self.source_s[0]) = (*target, source_s);
             self.len = 1;
             self.aim_idx = 1;
-            self.aimed_rx_s = rx_s;
+            self.aimed_source_s = source_s;
             self.direct = true;
             return *target;
         }
@@ -393,18 +391,18 @@ impl Tube {
             && let Some(region) = self.region
         {
             // out of the region: the chain goes on from the cone where the filter stands to the last target taken in it (a chord of the cone)
-            (self.pts[1], self.rx_s[1]) = (self.pts[0], self.rx_s[0]);
+            (self.pts[1], self.source_s[1]) = (self.pts[0], self.source_s[0]);
             self.pts[0] = region.nearest(x);
             self.len = 2;
             self.direct = false;
         }
-        self.push(target, rx_s);
+        self.push(target, source_s);
         self.advance(x);
         self.rejoin(f, dt);
         let last = self.len - 1;
         if last < 2 || self.chord_holds(f, dt, last) {
             self.aim_idx = last.max(1);
-            self.aimed_rx_s = rx_s;
+            self.aimed_source_s = source_s;
             return *target;
         }
         // the aim goes on from the vertex it was at (the filter is stopping for it); vertex `lo` is taken as it stands, the ones past it each
@@ -419,7 +417,7 @@ impl Tube {
             }
         }
         self.aim_idx = lo;
-        self.aimed_rx_s = self.rx_s[lo];
+        self.aimed_source_s = self.source_s[lo];
         self.pts[lo]
     }
 

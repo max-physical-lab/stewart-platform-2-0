@@ -310,6 +310,7 @@ fn the_engine_follows_a_corner_inside_the_tube() {
         let ts = ((k as f64 + 1.0) * DT * STREAM_HZ).floor() / STREAM_HZ;
         let pose = path(ts, LEG_S, &ZERO_POSE, &end, &end2);
         assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose,
             expires_at: t + 0.1,
         }));

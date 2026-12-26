@@ -143,6 +143,7 @@ fn a_streams_ttl_counts_link_time() {
     let (mut eng, mut q, mut seq, t0) = on_at_rest();
     let pose = [0.0, 0.0, 0.5, 0.0, 0.0, 0.0];
     assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        exposure_s: None,
         pose,
         expires_at: t0 + TTL,
     }));
@@ -205,6 +206,7 @@ fn a_host_stall_is_a_gap_in_link_time() {
 fn a_non_finite_link_time_is_not_a_tick() {
     let (mut eng, mut q, mut seq, t0) = on_at_rest();
     assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        exposure_s: None,
         pose: [0.0, 0.0, 0.5, 0.0, 0.0, 0.0],
         expires_at: t0 + 10.0,
     }));
@@ -222,6 +224,7 @@ fn a_non_finite_link_time_is_not_a_tick() {
 fn a_link_time_that_reads_again_drives_on_with_no_trip() {
     let (mut eng, mut q, mut seq, t0) = on_at_rest();
     assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        exposure_s: None,
         pose: [0.0, 0.0, 0.5, 0.0, 0.0, 0.0],
         expires_at: t0 + 10.0,
     }));
@@ -295,6 +298,7 @@ fn the_guards_read_protocol_time_while_link_time_holds_and_jitters() {
     let (mut eng, mut q, mut seq, t0) = on_at_rest();
     let mut tripped = None;
     assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        exposure_s: None,
         pose: [0.0, 0.0, 2.0, 0.0, 0.0, 0.0],
         expires_at: t0 + 100.0,
     }));
@@ -411,6 +415,7 @@ fn hold_at_q(eng: &mut ControlEngine, q: [f64; LEGS]) {
 fn stream_on_spacings(z: f64, spacings: &[f64], ticks: usize) -> (u64, f64, bool) {
     let (mut eng, mut q, mut seq, t0) = on_at_rest();
     assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        exposure_s: None,
         pose: [0.0, 0.0, z, 0.0, 0.0, 0.0],
         expires_at: t0 + 100.0,
     }));
@@ -501,6 +506,7 @@ fn a_swing_on_jittered_tags_is_no_accel_trip() {
             t += spacings[k % spacings.len()];
             let roll = 6.0 * (1.0 - (TAU * 0.5 * (t - t0)).cos());
             assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+                exposure_s: None,
                 pose: [0.0, 0.0, 0.0, roll, 0.0, 0.0],
                 expires_at: t + 1.0,
             }));
