@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+M5 applied: cfg timeout fails open (returns stamp) instead of ValueError
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...................................................                      [100%]
+51 passed in 87.65s (0:01:27)
+exit=0
