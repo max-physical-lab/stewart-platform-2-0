@@ -112,7 +112,7 @@ class Balance:
         self.approach = approach
         self.level = np.zeros(6) if level is None else np.asarray(level, float)
         self.cone = cone
-        self.est = BallKF(k, kf)
+        self.est = BallKF(k, kf, radius_mm=radius_mm)
         self.gate, self.size, self.nudge = BallGate(), BallSize(radius_mm), Nudge()
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
@@ -309,7 +309,8 @@ class Balance:
         worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
         it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
         stopped between), and the filter is told so."""
-        radius = self.size.radius(f.t, f.px, self.resting_radius(f, R, x))
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
         xy = self.cam.backproject(f.px, R, x, radius)[:2]
         seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
         if seen == "new":
@@ -319,7 +320,7 @@ class Balance:
         self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
         other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
         blur = float(((other - xy) ** 2).sum())
-        self.est.correct(f.t, xy, blur)
+        self.est.correct(f.t, xy, blur, radius_mm=radius)
         return replace(f, xy=xy)
 
     def resting_radius(self, f, R: np.ndarray, x: np.ndarray) -> float | None:

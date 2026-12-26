@@ -130,6 +130,16 @@ def test_a_balance_set_for_tennis_follows_a_rolling_ping_pong_ball(rig_json):
         p = x + np.array([20.0 + 0.8 * i, -10.0, cam.plate_top + r])  # 100 mm/s
         bal.frame(Frame(i * DT, i * DT, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)
     assert bal.est.x is not None and np.hypot(*(bal.est.x[:2] - [100.0, -10.0])) < 2.0
+    radius = bal.est.state()["radius"]
+    assert radius == pytest.approx(r, abs=0.5)
+    stray = x + np.array([-100.0, 0.0, cam.plate_top + tennis.radius_mm])
+    bal.frame(
+        Frame(101 * DT, 101 * DT, cam.project(stray, R), np.zeros(2), d_px=cam.diameter(stray, R, tennis.radius_mm)),
+        host,
+    )
+    assert bal.est.state()["radius"] == radius and bal.est.seen == 100 * DT
+    bal.frame(Frame(102 * DT, 102 * DT, cam.project(p, R), np.zeros(2)), host)
+    assert bal.est.state()["radius"] == radius and bal.est.seen == 102 * DT
 
 
 def test_the_plate_goes_out_and_back_once_for_a_still_outline():
