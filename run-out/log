@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_move_job_emu.py 18.2 s 1347 MB
+cloudgreen: the cores were 32 % busy, memory peaked at 1.2 GB
+parts 1 passed 1 skipped 0 red 0 red_once []

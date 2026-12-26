@@ -1,0 +1,1 @@
+[{"file": "tests/test_move_job_emu.py", "rc": 0, "s": 18.2, "peak": 1347, "part": true, "all": "aa239b361dab211d", "tests": {"tests/test_move_job_emu.py::test_6_an_unknown_id_is_not_found_with_the_journal_coverage": [15.84]}, "skipped": [], "red": [], "shared": {}}]
