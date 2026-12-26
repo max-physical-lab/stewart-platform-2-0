@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RUN0 gap=4.760 first_row_kind=power first_row_event=None doc={"code": "refused", "message": "no job 'acc-no-such-job-1' in the job journal /tmp/tmpykjaeexe/state/jobs.jsonl, which holds 2 jobs since 2026-12-26T10:57:29Z", "re": "job", "cause": "not_found"}
+ rows=power/None@0.00,move/intent@4.76,move/outcome@5.25,move/intent@5.50,move/outcome@5.76
+RUN1 gap=4.244 first_row_kind=power first_row_event=None doc={"code": "refused", "message": "no job 'acc-no-such-job-1' in the job journal /tmp/tmp9kqg5s6d/state/jobs.jsonl, which holds 2 jobs since 2026-12-26T10:57:49Z", "re": "job", "cause": "not_found"}
+ rows=power/None@0.00,move/intent@4.24,move/outcome@4.74,move/intent@5.05,move/outcome@5.25
+RUN2 gap=5.101 first_row_kind=power first_row_event=None doc={"code": "refused", "message": "no job 'acc-no-such-job-1' in the job journal /tmp/tmpvsooi02r/state/jobs.jsonl, which holds 2 jobs since 2026-12-26T10:58:12Z", "re": "job", "cause": "not_found"}
+ rows=power/None@0.00,move/intent@5.10,move/outcome@5.72,move/intent@6.01,move/outcome@6.28
