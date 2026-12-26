@@ -1,0 +1,24 @@
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.04s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 1 test
+test ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply ... FAILED
+
+failures:
+
+---- ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply stdout ----
+
+thread 'ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply' (11374) panicked at crates/sp2-daemon/src/ipc/flush.rs:418:9:
+assertion `left == right` failed
+  left: [8011, 8012, 8014]
+ right: [8011, 8012, 8013, 8014]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`

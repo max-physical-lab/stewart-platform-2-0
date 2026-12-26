@@ -1,0 +1,23 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.80s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 1 test
+test ipc::tests::binary_targets_expire_on_the_link_clock ... FAILED
+
+failures:
+
+---- ipc::tests::binary_targets_expire_on_the_link_clock stdout ----
+
+thread 'ipc::tests::binary_targets_expire_on_the_link_clock' (10196) panicked at crates/sp2-daemon/src/ipc.rs:608:13:
+the expiry 1.0200599369998327 is not the link clock 1.000059579749859..1.000060240000039 plus the TTL 0.006
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    ipc::tests::binary_targets_expire_on_the_link_clock
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`

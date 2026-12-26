@@ -1,0 +1,34 @@
+INJECT a1
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rtcore/crates/sp2-daemon/src/ipc.rs ttl_s.clamp(0.005, 5.0) -> ttl_s.clamp(0.020, 5.0)
+CAUGHT a1 101
+test ipc::tests::binary_targets_expire_on_the_link_clock ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.00s
+INJECT a2
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rtcore/crates/sp2-daemon/src/ipc.rs Some(link.tick_s() + 5.0) -> Some(link.tick_s() + 0.5)
+CAUGHT a2 101
+test ipc::flush::tests::an_imu_query_and_the_stream_have_indistinguishable_answers ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.00s
+INJECT b5
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rxb fault rtcore/crates/sp2-daemon/src/ipc.rs out.imu_reply_until = Some(link.tick_s() + 5.0); => out.imu_reply_until = Some(link.tick_s() + 0.050);
+CAUGHT b5 101
+test ipc::flush::tests::an_imu_query_and_the_stream_have_indistinguishable_answers ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.00s
+INJECT a3
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rtcore/crates/sp2-daemon/src/ipc/flush.rs IpcEvent::LinkState { .. } => {
+            out.imu_error = None; -> IpcEvent::LinkState { .. } => {
+CAUGHT a3 101
+test ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.04s
+INJECT b6
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rxb fault rtcore/crates/sp2-daemon/src/ipc/flush.rs Some(ImuLine::Restarted) => {
+            out.imu_error = None;
+            false
+        } => Some(ImuLine::Restarted) => false,
+CAUGHT b6 101
+test ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.04s
