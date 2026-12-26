@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new single 1000 us med p99 max over1250 wall/cpu (3.67, 9.55, 45.34, 0) (4.16, 11.42, 46.86, 0)
+new step128 1000 us med p99 max over1250 wall/cpu (104.37, 182.98, 283.07, 0) (104.95, 183.15, 215.02, 0)
+hist first N 128
+new hist128 1000 us med p99 max over1250 wall/cpu (272.69, 530.33, 704.91, 0) (274.38, 529.21, 709.22, 0)
+hist first N 1
+new hist120 1000 us med p99 max over1250 wall/cpu (1162.33, 1278.39, 1317.94, 38) (1166.83, 1283.6, 1322.7, 44)
+new frame1 1000 us med p99 max over1250 wall/cpu (299.24, 453.15, 575.67, 0) (302.32, 456.69, 580.09, 0)
+new frame15 1000 us med p99 max over1250 wall/cpu (1894.27, 2576.02, 3545.12, 1000) (1898.6, 2547.05, 3552.0, 1000)
+new frame24 550 us med p99 max over1250 wall/cpu (2968.43, 4094.91, 4617.35, 550) (2975.14, 4103.13, 4626.54, 550)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+base single 1000 us med p99 max over1250 wall/cpu (2.89, 11.93, 49.1, 0) (3.39, 15.87, 48.61, 0)
+base step128 1000 us med p99 max over1250 wall/cpu (2.92, 8.32, 35.14, 0) (3.42, 9.24, 36.24, 0)
+base hist128 1000 us med p99 max over1250 wall/cpu (134.89, 275.87, 312.6, 0) (136.45, 279.66, 315.74, 0)
+base hist120 1000 us med p99 max over1250 wall/cpu (520.2, 962.24, 2310.29, 1) (522.15, 965.73, 1174.75, 0)
+base frame1 1000 us med p99 max over1250 wall/cpu (148.87, 336.54, 378.76, 0) (150.69, 341.67, 382.11, 0)
+base frame15 1000 us med p99 max over1250 wall/cpu (1142.55, 2117.51, 2305.09, 412) (1141.16, 2124.34, 2310.4, 413)
+base frame24 550 us med p99 max over1250 wall/cpu (2091.94, 3271.7, 3791.08, 550) (2067.11, 3231.48, 3798.74, 550)
