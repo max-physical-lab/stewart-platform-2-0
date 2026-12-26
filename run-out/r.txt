@@ -1,0 +1,89 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...............................................................FF...     [100%]
+=================================== FAILURES ===================================
+___ test_a_ball_seen_off_its_middle_is_not_read_as_speed[100.0-1.0-0.21-8.5] ___
+
+speed = 100.0, length = 1.0, sd = 0.21, most = 8.5
+
+    @pytest.mark.parametrize(
+        ("speed", "length", "sd", "most"),
+        [
+            (30.0, 1.0, 0.0, 6.0),
+            (50.0, 1.0, 0.0, 6.0),
+            (100.0, 1.0, 0.0, 6.0),
+            (30.0, 1.0, 0.21, 8.5),
+            (50.0, 1.0, 0.21, 9.5),
+            (100.0, 1.0, 0.21, 8.5),
+            (50.0, 3.0, 0.21, 9.0),
+            (100.0, 3.0, 0.21, 10.5),
+            (30.0, 8.0, 0.21, 6.0),
+            (100.0, 8.0, 0.21, 9.0),
+        ],
+    )
+    def test_a_ball_seen_off_its_middle_is_not_read_as_speed(speed, length, sd, most):
+        """mm/s, rms of the speed the filter tells minus the true one, over the last 3 s of an even roll. `sd` 0.21 mm is the capsule-toy ball measured
+        (hw/ballsample.py sight_mm); a ball that rolls straight has rolled as far as its place. With no sighting error the speed is told to 6 mm/s at
+        every speed: the error's cases stay near that, where reading the error as speed puts 9 to 12."""
+        b = Ball(v=(speed, 0.0), drag=DRAG, sight=sight_error(sd, length) if sd else None)
+        errs = []
+    
+        def look(s):
+            if s["ok"]:
+                errs.append(np.hypot(*(s["vel"] - b.v)))
+    
+        b.run(4.0, lambda t: np.array([DRAG, 0.0]), look)
+>       assert math.sqrt(np.mean(np.square(errs[round(1.0 / DT) :]))) < most
+E       AssertionError: assert 8.595001201143234 < 8.5
+E        +  where 8.595001201143234 = <built-in function sqrt>(np.float64(73.87404564765362))
+E        +    where <built-in function sqrt> = math.sqrt
+E        +    and   np.float64(73.87404564765362) = <function mean at 0x7feb5c371730>(array([ 2.91841969,  2.93894238,  2.96981431, ...,  2.04983448,\n        2.04773876, 40.44358272], shape=(2400,)))
+E        +      where <function mean at 0x7feb5c371730> = np.mean
+E        +      and   array([ 2.91841969,  2.93894238,  2.96981431, ...,  2.04983448,\n        2.04773876, 40.44358272], shape=(2400,)) = <ufunc 'square'>([np.float64(1.708338282010112), np.float64(1.7143343842944305), np.float64(1.723314919672545), np.float64(1.73518823926728), np.float64(1.7498438635561941), np.float64(4.234135812689487), ...])
+E        +        where <ufunc 'square'> = np.square
+
+tests/test_ballfilter.py:507: AssertionError
+___ test_a_ball_seen_off_its_middle_is_not_read_as_speed[50.0-3.0-0.21-9.0] ____
+
+speed = 50.0, length = 3.0, sd = 0.21, most = 9.0
+
+    @pytest.mark.parametrize(
+        ("speed", "length", "sd", "most"),
+        [
+            (30.0, 1.0, 0.0, 6.0),
+            (50.0, 1.0, 0.0, 6.0),
+            (100.0, 1.0, 0.0, 6.0),
+            (30.0, 1.0, 0.21, 8.5),
+            (50.0, 1.0, 0.21, 9.5),
+            (100.0, 1.0, 0.21, 8.5),
+            (50.0, 3.0, 0.21, 9.0),
+            (100.0, 3.0, 0.21, 10.5),
+            (30.0, 8.0, 0.21, 6.0),
+            (100.0, 8.0, 0.21, 9.0),
+        ],
+    )
+    def test_a_ball_seen_off_its_middle_is_not_read_as_speed(speed, length, sd, most):
+        """mm/s, rms of the speed the filter tells minus the true one, over the last 3 s of an even roll. `sd` 0.21 mm is the capsule-toy ball measured
+        (hw/ballsample.py sight_mm); a ball that rolls straight has rolled as far as its place. With no sighting error the speed is told to 6 mm/s at
+        every speed: the error's cases stay near that, where reading the error as speed puts 9 to 12."""
+        b = Ball(v=(speed, 0.0), drag=DRAG, sight=sight_error(sd, length) if sd else None)
+        errs = []
+    
+        def look(s):
+            if s["ok"]:
+                errs.append(np.hypot(*(s["vel"] - b.v)))
+    
+        b.run(4.0, lambda t: np.array([DRAG, 0.0]), look)
+>       assert math.sqrt(np.mean(np.square(errs[round(1.0 / DT) :]))) < most
+E       AssertionError: assert 9.287362418509622 < 9.0
+E        +  where 9.287362418509622 = <built-in function sqrt>(np.float64(86.25510069274488))
+E        +    where <built-in function sqrt> = math.sqrt
+E        +    and   np.float64(86.25510069274488) = <function mean at 0x7feb5c371730>(array([156.73393797, 159.56633827, 162.33065145, ..., 173.26768616,\n       178.89420921, 126.28392151], shape=(2400,)))
+E        +      where <function mean at 0x7feb5c371730> = np.mean
+E        +      and   array([156.73393797, 159.56633827, 162.33065145, ..., 173.26768616,\n       178.89420921, 126.28392151], shape=(2400,)) = <ufunc 'square'>([np.float64(12.519342553487425), np.float64(12.631957024702478), np.float64(12.740904655724432), np.float64(12.846198885932642), np.float64(12.9478556285585), np.float64(8.080360208747082), ...])
+E        +        where <ufunc 'square'> = np.square
+
+tests/test_ballfilter.py:507: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ballfilter.py::test_a_ball_seen_off_its_middle_is_not_read_as_speed[100.0-1.0-0.21-8.5]
+FAILED tests/test_ballfilter.py::test_a_ball_seen_off_its_middle_is_not_read_as_speed[50.0-3.0-0.21-9.0]
+2 failed, 66 passed in 22.74s
