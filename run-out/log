@@ -1,0 +1,399 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFFFFF                                                                   [100%]
+=================================== FAILURES ===================================
+_______________ test_what_is_sent_after_the_last_picture[broken] _______________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'broken'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        bench = Bench(rig_json, xy=(65, 0), hold=5000)
+        bench.run(0.4)
+        h, mode, clock = bench.host, bench.bal, ManualClock(bench.t)
+        frame = mode.seen
+        assert frame is not None and abs(h.setpoint[3:5]).max() > 1
+    
+        def pictures():
+            t = clock()
+            if case == "broken":
+                raise OSError("unplugged")
+            if case == "unseen":
+                return [replace(frame, t=t, ready=t, px=None, xy=None)]
+            if case == "back" and 0.15 <= t - bench.t <= 0.7:
+                return [replace(frame, t=t, ready=t, xy=None)]
+            return []
+    
+        sensor = RealSensor(SimpleNamespace(update=pictures), bench.cam, clock)
+        runner = rt_runner_stub(host=h, clock=clock, sensor=sensor, rate=HOST_HZ)
+        h.frame = lambda f: h.mode.frame and h.mode.frame(f, h)
+        h.power = "on"
+        started(runner, mode)
+        told: list[dict] = []
+        live: Any = real_live(None, told.append)
+        live.session = session_stub(host=h, runner=runner)
+        live.spec = SimpleNamespace(kind="emu")
+        trial = live.trials.trial = Trial("balance", 1.0, bench.t, 10)
+        live.trials.mark, live.trials.meter = runner.mark(), Meter(trial, mode.base)
+        client = runner.machine.client
+        for i in range(1, int(3 * HOST_HZ) + 1):
+            clock.sleep(1 / HOST_HZ)
+            h.t = clock()
+            realsensor.poll_sensor(runner, sensor)
+            runner.orders.step()
+            if i % (HOST_HZ // WATCH_HZ) == 0:
+                realhold.watch(live)
+            if case == "back" and h.t - bench.t <= 0.7:
+                assert h.mode is mode and not mode.ending
+            if case in ("stop", "lease") and mode.levelling and i % (HOST_HZ // WATCH_HZ):
+                assert not mode.levelled
+                if case == "stop":
+                    live.hold(stopped=True)
+                else:
+                    live.started_by = 17
+                    realhold.watch(live)
+                assert client.sent[-1] == "hold"
+            if isinstance(h.mode, HoldMode):
+                realhold.watch(live)
+                break
+        assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+        assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
+        (result,) = [m for m in told if m["type"] == "trial"]
+        assert not result["ok"]
+        if case == "stop":
+            assert result["ended"] == "stopped"
+        elif case == "lease":
+            assert "page #17 no longer leads" in result["ended"]
+        else:
+            why = result["ended"]
+            if case == "broken":
+                assert "unplugged" in why
+            elif case == "unseen":
+                assert "ball" in why
+            else:
+                assert "no picture" in why and " s" in why
+            targets = client.of("target")
+>           assert len(targets) > 1 and np.abs(targets[-1][3:5]).max() < 1.0
+E           assert (0 > 1)
+E            +  where 0 = len([])
+
+tests/test_camera_lost.py:455: AssertionError
+_______________ test_what_is_sent_after_the_last_picture[silent] _______________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'silent'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        bench = Bench(rig_json, xy=(65, 0), hold=5000)
+        bench.run(0.4)
+        h, mode, clock = bench.host, bench.bal, ManualClock(bench.t)
+        frame = mode.seen
+        assert frame is not None and abs(h.setpoint[3:5]).max() > 1
+    
+        def pictures():
+            t = clock()
+            if case == "broken":
+                raise OSError("unplugged")
+            if case == "unseen":
+                return [replace(frame, t=t, ready=t, px=None, xy=None)]
+            if case == "back" and 0.15 <= t - bench.t <= 0.7:
+                return [replace(frame, t=t, ready=t, xy=None)]
+            return []
+    
+        sensor = RealSensor(SimpleNamespace(update=pictures), bench.cam, clock)
+        runner = rt_runner_stub(host=h, clock=clock, sensor=sensor, rate=HOST_HZ)
+        h.frame = lambda f: h.mode.frame and h.mode.frame(f, h)
+        h.power = "on"
+        started(runner, mode)
+        told: list[dict] = []
+        live: Any = real_live(None, told.append)
+        live.session = session_stub(host=h, runner=runner)
+        live.spec = SimpleNamespace(kind="emu")
+        trial = live.trials.trial = Trial("balance", 1.0, bench.t, 10)
+        live.trials.mark, live.trials.meter = runner.mark(), Meter(trial, mode.base)
+        client = runner.machine.client
+        for i in range(1, int(3 * HOST_HZ) + 1):
+            clock.sleep(1 / HOST_HZ)
+            h.t = clock()
+            realsensor.poll_sensor(runner, sensor)
+            runner.orders.step()
+            if i % (HOST_HZ // WATCH_HZ) == 0:
+                realhold.watch(live)
+            if case == "back" and h.t - bench.t <= 0.7:
+                assert h.mode is mode and not mode.ending
+            if case in ("stop", "lease") and mode.levelling and i % (HOST_HZ // WATCH_HZ):
+                assert not mode.levelled
+                if case == "stop":
+                    live.hold(stopped=True)
+                else:
+                    live.started_by = 17
+                    realhold.watch(live)
+                assert client.sent[-1] == "hold"
+            if isinstance(h.mode, HoldMode):
+                realhold.watch(live)
+                break
+>       assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+E       assert (False)
+E        +  where False = isinstance(<host.session.modes.Balance object at 0x7f0744da2850>, HoldMode)
+E        +    where <host.session.modes.Balance object at 0x7f0744da2850> = <tests.livestub.host_stub.<locals>.Still object at 0x7f07429df8c0>.mode
+
+tests/test_camera_lost.py:438: AssertionError
+________________ test_what_is_sent_after_the_last_picture[back] ________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'back'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        bench = Bench(rig_json, xy=(65, 0), hold=5000)
+        bench.run(0.4)
+        h, mode, clock = bench.host, bench.bal, ManualClock(bench.t)
+        frame = mode.seen
+        assert frame is not None and abs(h.setpoint[3:5]).max() > 1
+    
+        def pictures():
+            t = clock()
+            if case == "broken":
+                raise OSError("unplugged")
+            if case == "unseen":
+                return [replace(frame, t=t, ready=t, px=None, xy=None)]
+            if case == "back" and 0.15 <= t - bench.t <= 0.7:
+                return [replace(frame, t=t, ready=t, xy=None)]
+            return []
+    
+        sensor = RealSensor(SimpleNamespace(update=pictures), bench.cam, clock)
+        runner = rt_runner_stub(host=h, clock=clock, sensor=sensor, rate=HOST_HZ)
+        h.frame = lambda f: h.mode.frame and h.mode.frame(f, h)
+        h.power = "on"
+        started(runner, mode)
+        told: list[dict] = []
+        live: Any = real_live(None, told.append)
+        live.session = session_stub(host=h, runner=runner)
+        live.spec = SimpleNamespace(kind="emu")
+        trial = live.trials.trial = Trial("balance", 1.0, bench.t, 10)
+        live.trials.mark, live.trials.meter = runner.mark(), Meter(trial, mode.base)
+        client = runner.machine.client
+        for i in range(1, int(3 * HOST_HZ) + 1):
+            clock.sleep(1 / HOST_HZ)
+            h.t = clock()
+            realsensor.poll_sensor(runner, sensor)
+            runner.orders.step()
+            if i % (HOST_HZ // WATCH_HZ) == 0:
+                realhold.watch(live)
+            if case == "back" and h.t - bench.t <= 0.7:
+                assert h.mode is mode and not mode.ending
+            if case in ("stop", "lease") and mode.levelling and i % (HOST_HZ // WATCH_HZ):
+                assert not mode.levelled
+                if case == "stop":
+                    live.hold(stopped=True)
+                else:
+                    live.started_by = 17
+                    realhold.watch(live)
+                assert client.sent[-1] == "hold"
+            if isinstance(h.mode, HoldMode):
+                realhold.watch(live)
+                break
+>       assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+E       assert (False)
+E        +  where False = isinstance(<host.session.modes.Balance object at 0x7f07429e7ed0>, HoldMode)
+E        +    where <host.session.modes.Balance object at 0x7f07429e7ed0> = <tests.livestub.host_stub.<locals>.Still object at 0x7f073ff682f0>.mode
+
+tests/test_camera_lost.py:438: AssertionError
+_______________ test_what_is_sent_after_the_last_picture[unseen] _______________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'unseen'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        bench = Bench(rig_json, xy=(65, 0), hold=5000)
+        bench.run(0.4)
+        h, mode, clock = bench.host, bench.bal, ManualClock(bench.t)
+        frame = mode.seen
+        assert frame is not None and abs(h.setpoint[3:5]).max() > 1
+    
+        def pictures():
+            t = clock()
+            if case == "broken":
+                raise OSError("unplugged")
+            if case == "unseen":
+                return [replace(frame, t=t, ready=t, px=None, xy=None)]
+            if case == "back" and 0.15 <= t - bench.t <= 0.7:
+                return [replace(frame, t=t, ready=t, xy=None)]
+            return []
+    
+        sensor = RealSensor(SimpleNamespace(update=pictures), bench.cam, clock)
+        runner = rt_runner_stub(host=h, clock=clock, sensor=sensor, rate=HOST_HZ)
+        h.frame = lambda f: h.mode.frame and h.mode.frame(f, h)
+        h.power = "on"
+        started(runner, mode)
+        told: list[dict] = []
+        live: Any = real_live(None, told.append)
+        live.session = session_stub(host=h, runner=runner)
+        live.spec = SimpleNamespace(kind="emu")
+        trial = live.trials.trial = Trial("balance", 1.0, bench.t, 10)
+        live.trials.mark, live.trials.meter = runner.mark(), Meter(trial, mode.base)
+        client = runner.machine.client
+        for i in range(1, int(3 * HOST_HZ) + 1):
+            clock.sleep(1 / HOST_HZ)
+            h.t = clock()
+            realsensor.poll_sensor(runner, sensor)
+            runner.orders.step()
+            if i % (HOST_HZ // WATCH_HZ) == 0:
+                realhold.watch(live)
+            if case == "back" and h.t - bench.t <= 0.7:
+                assert h.mode is mode and not mode.ending
+            if case in ("stop", "lease") and mode.levelling and i % (HOST_HZ // WATCH_HZ):
+                assert not mode.levelled
+                if case == "stop":
+                    live.hold(stopped=True)
+                else:
+                    live.started_by = 17
+                    realhold.watch(live)
+                assert client.sent[-1] == "hold"
+            if isinstance(h.mode, HoldMode):
+                realhold.watch(live)
+                break
+>       assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+E       assert (False)
+E        +  where False = isinstance(<host.session.modes.Balance object at 0x7f073ff9f110>, HoldMode)
+E        +    where <host.session.modes.Balance object at 0x7f073ff9f110> = <tests.livestub.host_stub.<locals>.Still object at 0x7f073ff68590>.mode
+
+tests/test_camera_lost.py:438: AssertionError
+________________ test_what_is_sent_after_the_last_picture[stop] ________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'stop'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        bench = Bench(rig_json, xy=(65, 0), hold=5000)
+        bench.run(0.4)
+        h, mode, clock = bench.host, bench.bal, ManualClock(bench.t)
+        frame = mode.seen
+        assert frame is not None and abs(h.setpoint[3:5]).max() > 1
+    
+        def pictures():
+            t = clock()
+            if case == "broken":
+                raise OSError("unplugged")
+            if case == "unseen":
+                return [replace(frame, t=t, ready=t, px=None, xy=None)]
+            if case == "back" and 0.15 <= t - bench.t <= 0.7:
+                return [replace(frame, t=t, ready=t, xy=None)]
+            return []
+    
+        sensor = RealSensor(SimpleNamespace(update=pictures), bench.cam, clock)
+        runner = rt_runner_stub(host=h, clock=clock, sensor=sensor, rate=HOST_HZ)
+        h.frame = lambda f: h.mode.frame and h.mode.frame(f, h)
+        h.power = "on"
+        started(runner, mode)
+        told: list[dict] = []
+        live: Any = real_live(None, told.append)
+        live.session = session_stub(host=h, runner=runner)
+        live.spec = SimpleNamespace(kind="emu")
+        trial = live.trials.trial = Trial("balance", 1.0, bench.t, 10)
+        live.trials.mark, live.trials.meter = runner.mark(), Meter(trial, mode.base)
+        client = runner.machine.client
+        for i in range(1, int(3 * HOST_HZ) + 1):
+            clock.sleep(1 / HOST_HZ)
+            h.t = clock()
+            realsensor.poll_sensor(runner, sensor)
+            runner.orders.step()
+            if i % (HOST_HZ // WATCH_HZ) == 0:
+                realhold.watch(live)
+            if case == "back" and h.t - bench.t <= 0.7:
+                assert h.mode is mode and not mode.ending
+            if case in ("stop", "lease") and mode.levelling and i % (HOST_HZ // WATCH_HZ):
+                assert not mode.levelled
+                if case == "stop":
+                    live.hold(stopped=True)
+                else:
+                    live.started_by = 17
+                    realhold.watch(live)
+                assert client.sent[-1] == "hold"
+            if isinstance(h.mode, HoldMode):
+                realhold.watch(live)
+                break
+>       assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+E       assert (False)
+E        +  where False = isinstance(<host.session.modes.Balance object at 0x7f073ff9ce10>, HoldMode)
+E        +    where <host.session.modes.Balance object at 0x7f073ff9ce10> = <tests.livestub.host_stub.<locals>.Still object at 0x7f07429df8c0>.mode
+
+tests/test_camera_lost.py:438: AssertionError
+_______________ test_what_is_sent_after_the_last_picture[lease] ________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'lease'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        bench = Bench(rig_json, xy=(65, 0), hold=5000)
+        bench.run(0.4)
+        h, mode, clock = bench.host, bench.bal, ManualClock(bench.t)
+        frame = mode.seen
+        assert frame is not None and abs(h.setpoint[3:5]).max() > 1
+    
+        def pictures():
+            t = clock()
+            if case == "broken":
+                raise OSError("unplugged")
+            if case == "unseen":
+                return [replace(frame, t=t, ready=t, px=None, xy=None)]
+            if case == "back" and 0.15 <= t - bench.t <= 0.7:
+                return [replace(frame, t=t, ready=t, xy=None)]
+            return []
+    
+        sensor = RealSensor(SimpleNamespace(update=pictures), bench.cam, clock)
+        runner = rt_runner_stub(host=h, clock=clock, sensor=sensor, rate=HOST_HZ)
+        h.frame = lambda f: h.mode.frame and h.mode.frame(f, h)
+        h.power = "on"
+        started(runner, mode)
+        told: list[dict] = []
+        live: Any = real_live(None, told.append)
+        live.session = session_stub(host=h, runner=runner)
+        live.spec = SimpleNamespace(kind="emu")
+        trial = live.trials.trial = Trial("balance", 1.0, bench.t, 10)
+        live.trials.mark, live.trials.meter = runner.mark(), Meter(trial, mode.base)
+        client = runner.machine.client
+        for i in range(1, int(3 * HOST_HZ) + 1):
+            clock.sleep(1 / HOST_HZ)
+            h.t = clock()
+            realsensor.poll_sensor(runner, sensor)
+            runner.orders.step()
+            if i % (HOST_HZ // WATCH_HZ) == 0:
+                realhold.watch(live)
+            if case == "back" and h.t - bench.t <= 0.7:
+                assert h.mode is mode and not mode.ending
+            if case in ("stop", "lease") and mode.levelling and i % (HOST_HZ // WATCH_HZ):
+                assert not mode.levelled
+                if case == "stop":
+                    live.hold(stopped=True)
+                else:
+                    live.started_by = 17
+                    realhold.watch(live)
+                assert client.sent[-1] == "hold"
+            if isinstance(h.mode, HoldMode):
+                realhold.watch(live)
+                break
+>       assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+E       assert (False)
+E        +  where False = isinstance(<host.session.modes.Balance object at 0x7f073ff9ead0>, HoldMode)
+E        +    where <host.session.modes.Balance object at 0x7f073ff9ead0> = <tests.livestub.host_stub.<locals>.Still object at 0x7f07429dd400>.mode
+
+tests/test_camera_lost.py:438: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[broken]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[silent]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[back]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[unseen]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[stop]
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[lease]
+6 failed, 33 deselected in 3.59s
