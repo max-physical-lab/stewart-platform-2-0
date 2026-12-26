@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.........................F...........                                    [100%]
+=================================== FAILURES ===================================
+_______________ test_what_is_sent_after_the_last_picture[lease] ________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'lease'
+
+    @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease"])
+    def test_what_is_sent_after_the_last_picture(rig_json, case):
+        """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+        bench, live, runner, clock, told = blind_trial(rig_json, case)
+        drive_until_hold(bench, live, runner, clock, case)
+        h, client = bench.host, runner.machine.client
+        assert isinstance(h.mode, HoldMode) and h.power == "on" and client.sent[-1] == "hold"
+        assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
+        (result,) = [m for m in told if m["type"] == "trial"]
+        assert not result["ok"]
+        if case == "stop":
+            assert result["ended"] == "stopped"
+        elif case == "lease":
+>           assert "page #17 no longer leads" in result["ended"]
+E           AssertionError: assert 'page #17 no longer leads' in 'the camera sent no picture for 0.2 s: levelling the plate'
+
+tests/test_camera_lost.py:479: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_what_is_sent_after_the_last_picture[lease]
+1 failed, 36 passed in 2.62s
+RC:1
