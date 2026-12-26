@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rvb7205 injected host/served/realmove.py 'np.max(h.sync.local(now) - h.enc.t)' -> 'np.min(h.sync.local(now) - h.enc.t)'
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................................ [ 93%]
+.....                                                                    [100%]
+77 passed in 19.61s
