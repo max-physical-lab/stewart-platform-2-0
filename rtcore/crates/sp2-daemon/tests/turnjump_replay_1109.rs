@@ -47,17 +47,17 @@ fn recorded() -> Vec<StatusMsg> {
     frames
 }
 
-/// The judge fed the frames: each frame's recorded seq and its verdict. `renumber`: the frames are given consecutive
-/// sequence numbers, so none reads as lost.
-fn judge(frames: &[StatusMsg], renumber: bool) -> Vec<(u16, Option<Relabel>)> {
+/// The judge fed the frames: each frame's recorded seq and its verdict, with no sent cranks noted.
+fn judge(frames: &[StatusMsg]) -> Vec<(u16, Option<Relabel>)> {
     let mut j = TurnJudge::new();
     frames
         .iter()
-        .enumerate()
-        .map(|(k, m)| {
-            let seq = if renumber { k as u16 } else { m.seq };
+        .map(|m| {
             let on = m.status.state == BoardState::On;
-            (m.seq, j.frame(seq, on, m.qok, &m.status.q, &m.status.t))
+            (
+                m.seq,
+                j.frame(on, m.qok, &m.status.q, &m.status.t, &m.status.t),
+            )
         })
         .collect()
 }
@@ -81,28 +81,18 @@ fn the_recording_holds_a_half_turn_step_with_the_drives_on_after_lost_status() {
     );
 }
 
-/// The host's guard stopped the machine on this step; rtcore judges it motion across the lost STATUS (the crank could
-/// make it in the stamps' span) and relabels nothing over the whole recording.
+/// The recording holds no downlink targets (one PowerCmd only; the hub recorded the uplink), so the command
+/// over the step's span is not known here and the judge answers strict: at the step frame, on legs 0, 3 and 4,
+/// driven. The test pins that answer on the real frames; with the sent cranks noted, the same step is the
+/// planned move it was (#1109, judged in `tests/turn_relabel_trip.rs`'s matrix by construction).
 #[test]
-fn rtcore_judges_the_1109_step_across_lost_status_as_motion_and_relabels_nothing() {
-    let relabels: Vec<_> = judge(&recorded(), false)
-        .into_iter()
-        .filter(|(_, r)| r.is_some())
-        .collect();
-    assert!(relabels.is_empty(), "{relabels:?}");
-}
-
-/// The control: the same reads with no STATUS lost are what a relabel under drive looks like, and the judge names that
-/// frame and those legs, driven, and nothing before it.
-#[test]
-fn the_same_reads_with_no_status_lost_are_a_driven_relabel_of_legs_0_3_4_at_that_frame() {
-    let verdicts = judge(&recorded(), true);
-    let (seq, r) = verdicts
-        .into_iter()
-        .find(|(_, r)| r.is_some())
-        .expect("a relabel");
-    let r = r.unwrap();
-    assert_eq!(seq, STEP_SEQ);
+fn without_the_sent_command_the_1109_step_is_a_relabel_at_that_frame() {
+    let verdicts = judge(&recorded());
+    let r = verdicts
+        .iter()
+        .find(|(seq, _)| *seq == STEP_SEQ)
+        .and_then(|(_, r)| *r)
+        .expect("a relabel at the step frame");
     assert_eq!(r.legs, STEP_LEGS);
     assert!(r.driven);
 }
