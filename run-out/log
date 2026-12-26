@@ -1,0 +1,38 @@
+34c7f7722e6e67f56118a57f73c63c8747308553
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rtcore/crates/sp2-daemon/src/ipc/flush.rs             off.clone(),
+            IpcEvent::LinkState { ->             off.clone(),
+            line(8004, fault),
+            IpcEvent::LinkState {
+rtcore/crates/sp2-daemon/src/ipc/flush.rs             line(8004, "boot"), ->             line(8005, fault),
+            line(8006, sample),
+            line(8007, sample),
+            line(8008, "boot"),
+rtcore/crates/sp2-daemon/src/ipc/flush.rs             line(8003, sample),
+ -> 
+rtcore/crates/sp2-daemon/src/ipc/flush.rs "dropped":7999 -> "dropped":8000
+rtcore/crates/sp2-daemon/src/ipc/flush.rs line(8005, "ok imu -> line(8009, "ok imu
+rtcore/crates/sp2-daemon/src/ipc/flush.rs tx.push(line(8006, sample)) -> tx.push(line(8010, sample))
+rtcore/crates/sp2-daemon/src/ipc/flush.rs tx.push(line(8007, sample)) -> tx.push(line(8011, sample))
+rtcore/crates/sp2-daemon/src/ipc/flush.rs ["seq"], 8006 -> ["seq"], 8010
+rtcore/crates/sp2-daemon/src/ipc/flush.rs ["seq"], 8007 -> ["seq"], 8011
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.41s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 1 test
+test ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.04s
+
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.03s
+     Running tests/daemon_e2e.rs (rtcore/target/debug/build/sp2-daemon/538bed8de0bd9f51/out/daemon_e2e-538bed8de0bd9f51)
+
+running 1 test
+RXA_HEALTH max_seq_step=1410 (normal 10) telemetry_dropped=399 events_dropped=0
+test lifecycle::rxa_health_stream_under_pressure ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 35 filtered out; finished in 7.43s
+
