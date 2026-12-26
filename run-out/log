@@ -1,0 +1,25 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+diff --git a/control/balancer.py b/control/balancer.py
+index ac98d43ba..81af433f8 100644
+--- a/control/balancer.py
++++ b/control/balancer.py
+@@ -216,7 +216,8 @@ def bias_ahead(est: dict[str, Any], late: float) -> NDArray[np.float64]:
+     confidence = speed / math.sqrt(speed * speed + late * late * est["heavy_var"])
+     if late * est["drag"] > speed:
+         confidence *= speed / (late * est["drag"])
+-    angle = speed * late / r
++    rolling = min(late, speed / est["drag"]) if est["drag"] > 0 else late
++    angle = (speed - 0.5 * est["drag"] * rolling) * rolling / r
+     # Only the component along travel turns in the plane. At 200 mm/s, r=20 mm and 160 ms,
+     # phase uncertainty alone costs 8% of the predicted amplitude.
+     along = (v[0] * h[0] + v[1] * h[1]) / speed
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heavy 113.0 42.966558533951805 40.17855504322941
+heavy 0.0 13.275830416427407 2.4958668765461884
+circle 0 0 71.96249528388846 135.00091049353836 60.974352394911705 86.82671600877721
+circle -3 0 78.7273953676775 135.36557842092947 65.73524707480964 86.82671600877721
+circle 3 0 75.87758434382324 134.63100246702135 63.87937668684351 86.82671600877721
+circle -8 0 96.06651058732504 135.98092394525221 78.30373153533158 86.82671600877721
+circle 8 0 91.24209464257726 134.01699361125017 75.2228140223766 86.82671600877721
+circle 0 0.2 72.05126172145492 134.99832635182625 60.38338253050557 86.37790535510621
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
