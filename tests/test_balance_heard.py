@@ -41,9 +41,9 @@ class Rolling:
         self.on_way: deque[tuple[Frame, np.ndarray]] = deque()
         correct = self.bal.est.correct
 
-        def told(t: float, xy: np.ndarray, blur: float = 0.0) -> None:
+        def told(t: float, xy: np.ndarray, blur: float = 0.0, *, radius_mm: float | None = None) -> None:
             self.blur.append(math.sqrt(blur))
-            correct(t, xy, blur)
+            correct(t, xy, blur, radius_mm=radius_mm)
 
         self.bal.est.correct = told  # type: ignore[method-assign] — what the filter is told is noted on its way
         self.read: list[float] = []  # mm, each reading against the ball's place at the exposure
