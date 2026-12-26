@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:08:30.757+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+the lamp read 0 with 1 asked last: sent again
+MOVE ['done', 'done', 'done', 'done', 'done', 'done', 'done', 'done', 'done', 'done'] {'snaps': 120, 'jitter': 17} None
+BAL normal 5.004 {'eligible': 2614, 'made': 2614, 'sent': 2614, 'gt45': 0, 'gt50': 0, 'minTTLus': 48700, 'snaps': 243} maxAppliedAgeMs 26.34 expiries 0 status balance None 63 True owner True fail None False
+BAL link 6.001 {'eligible': 2928, 'made': 2928, 'sent': 2928, 'gt45': 0, 'gt50': 0, 'minTTLus': 48700, 'snaps': 299, 'jitter': 42} maxAppliedAgeMs 58.75 expiries 0 status balance None 63 True owner True fail None False
+BAL work 6.025 {'eligible': 1520, 'made': 1520, 'sent': 1504, 'gt45': 0, 'gt50': 0, 'minTTLus': 6489, 'snaps': 290, 'work': 80, 'delay12': 16, 'delay25': 16, 'delay38': 16, 'delay43': 16, 'delay46': 16} maxAppliedAgeMs 46.7 expiries 11 status balance None 63 True owner True fail None False
+TX 0.6 360.41 49.6 [(-47, 'on', 'Hold', True, 363.8), (-27, 'on', 'Hold', True, 383.7), (-7, 'on', 'Hold', True, 403.8), (13, 'on', 'PoseStream', False, 12.5), (33, 'on', 'PoseStream', False, 32.5), (53, 'on', 'Hold', True, 52.5), (75, 'on', 'Hold', True, 73.7), (94, 'on', 'Hold', True, 93.5)]
+BAL tx 0.753 {'eligible': 124, 'made': 124, 'snaps': 37, 'sent': 124, 'gt45': 1, 'gt50': 1, 'minTTLus': 48800} maxAppliedAgeMs 23.94 expiries 2 status balance None 63 True owner True fail None False
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
