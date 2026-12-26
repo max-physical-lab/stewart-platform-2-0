@@ -2998,3 +2998,4 @@ agc1 cmd late-commands-do-not-end agcbase-lint npm run lint
 agc2 cmd late-commands-do-not-end agcbase-cmdage sh tools/test-one.sh tests/test_command_age.py
 agc3 cmd late-commands-do-not-end agcbase-loopmargin sh tools/test-one.sh tests/test_loopmargin.py
 agc4 cmd late-commands-do-not-end agcbase-feasible sh tools/test-one.sh tests/test_balance_feasible.py
+agc5 cmd late-commands-do-not-end agcbase-ballrun sh tools/test-one.sh tests/test_ballrun.py
