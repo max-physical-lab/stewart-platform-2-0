@@ -1,0 +1,742 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFFFFFFFFFF.FFFF                                                         [100%]
+=================================== FAILURES ===================================
+__________ test_the_ball_is_read_on_the_plate_of_the_frames_own_time ___________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_the_ball_is_read_on_the_plate_of_the_frames_own_time(rig_json):
+        s = Rolling(rig_json)
+>       s.run(1.5)
+
+tests/test_balance_heard.py:98: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8dcfb60>
+f = Frame(t=5.034999999999993, ready=5.059599999999993, px=array([718.7598899 , 442.23305027]), truth=array([ 20.26791607, -10.02372897]), xy=None, d_px=211.02266263151125, conf=None, det=None)
+R = array([[ 0.99789404,  0.00166685,  0.06484365],
+       [ 0.        ,  0.99966977, -0.02569711],
+       [-0.06486507,  0.025643  ,  0.99756451]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), known = None
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+________ test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint _________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint(rig_json):
+        """Its speed comes from the plate's tilt between two frames and over the 25 ms the last frame is old."""
+        s = Rolling(rig_json)
+>       s.run(0.5)
+
+tests/test_balance_heard.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8d6c7d0>
+f = Frame(t=5.034999999999993, ready=5.059599999999993, px=array([718.7598899 , 442.23305027]), truth=array([ 20.26791607, -10.02372897]), xy=None, d_px=211.02266263151125, conf=None, det=None)
+R = array([[ 0.99789404,  0.00166685,  0.06484365],
+       [ 0.        ,  0.99966977, -0.02569711],
+       [-0.06486507,  0.025643  ,  0.99756451]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), known = None
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+_________________ test_the_filter_changes_no_tick_it_has_read __________________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_the_filter_changes_no_tick_it_has_read(rig_json):
+        """Once at its base, it lets the pose it expects run after the newest setpoint, in place: from a copy of the tick it took last on the way, not from the
+        history's own."""
+        s = Rolling(rig_json, batch=1)  # (so that the pose it takes there is a tick, not one worked out)
+        s.d.run(0.05)
+        s.bal.approach = (Way(), s.d.clock.now())
+>       s.run(0.05)
+
+tests/test_balance_heard.py:126: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8d6f390>
+f = Frame(t=5.061249999999988, ready=5.085849999999988, px=array([715.15455157, 437.72232178]), truth=array([ 20.02277058, -10.01615229]), xy=None, d_px=210.95728835822953, conf=None, det=None)
+R = array([[ 0.99859125,  0.00240498,  0.05300689],
+       [ 0.        ,  0.99897232, -0.04532449],
+       [-0.05306142,  0.04526064,  0.99756502]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), known = None
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+__ test_the_filter_makes_the_same_of_the_ticks_in_whatever_batches_they_come ___
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_the_filter_makes_the_same_of_the_ticks_in_whatever_batches_they_come(rig_json):
+        one, other = Rolling(rig_json, batch=1), Rolling(rig_json, batch=5)
+        for s in (one, other):
+>           s.run(1.5)
+
+tests/test_balance_heard.py:134: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8cb4190>
+f = Frame(t=5.034999999999993, ready=5.059599999999993, px=array([718.7598899 , 442.23305027]), truth=array([ 20.26791607, -10.02372897]), xy=None, d_px=211.02266263151125, conf=None, det=None)
+R = array([[ 0.99789404,  0.00166685,  0.06484365],
+       [ 0.        ,  0.99966977, -0.02569711],
+       [-0.06486507,  0.025643  ,  0.99756451]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), known = None
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+____ test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked _____
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked(rig_json):
+        s = Rolling(rig_json)
+>       s.run(0.7)  # (it knows the ball by then)
+        ^^^^^^^^^^
+
+tests/test_balance_heard.py:141: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8d6ed50>
+f = Frame(t=5.034999999999993, ready=5.059599999999993, px=array([718.7598899 , 442.23305027]), truth=array([ 20.26791607, -10.02372897]), xy=None, d_px=211.02266263151125, conf=None, det=None)
+R = array([[ 0.99789404,  0.00166685,  0.06484365],
+       [ 0.        ,  0.99966977, -0.02569711],
+       [-0.06486507,  0.025643  ,  0.99756451]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), known = None
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+_ test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-both streams] _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+follows = True, known = 'both streams'
+
+    @pytest.mark.parametrize("known", ["both streams", "one tick"])
+    @pytest.mark.parametrize("follows", [True, False], ids=["the plate goes as asked", "the plate stands"])
+    def test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose(rig_json, follows, known):
+        s = Rolling(rig_json)
+        if known == "one tick":
+            s.d.tape = False
+            s.run(18 * P)
+            s.silent()
+            s.run(LATE + LAG)  # (those on their way are of times before that tick)
+            assert len(s.d.host.ticks) == 1
+        else:
+>           s.run(0.5)
+
+tests/test_balance_heard.py:159: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8d6d6d0>
+f = Frame(t=5.034999999999993, ready=5.059599999999993, px=array([718.7598899 , 442.23305027]), truth=array([ 20.26791607, -10.02372897]), xy=None, d_px=211.02266263151125, conf=None, det=None)
+R = array([[ 0.99789404,  0.00166685,  0.06484365],
+       [ 0.        ,  0.99966977, -0.02569711],
+       [-0.06486507,  0.025643  ,  0.99756451]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), known = None
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+_ test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-one tick] _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+follows = True, known = 'one tick'
+
+    @pytest.mark.parametrize("known", ["both streams", "one tick"])
+    @pytest.mark.parametrize("follows", [True, False], ids=["the plate goes as asked", "the plate stands"])
+    def test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose(rig_json, follows, known):
+        s = Rolling(rig_json)
+        if known == "one tick":
+            s.d.tape = False
+            s.run(18 * P)
+            s.silent()
+            s.run(LATE + LAG)  # (those on their way are of times before that tick)
+            assert len(s.d.host.ticks) == 1
+        else:
+            s.run(0.5)
+            assert max(s.blur) == 0.0
+        unposed = s.d.host.unposed
+        s.silent()
+        if not follows:
+            s.stands = s.d.clock.now()
+>       s.run(0.3)
+
+tests/test_balance_heard.py:165: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8d6ec10>
+f = Frame(t=5.034999999999993, ready=5.059599999999993, px=array([718.7598899 , 442.23305027]), truth=array([ 20.26791607, -10.02372897]), xy=None, d_px=211.02266263151125, conf=None, det=None)
+R = array([[ 0.99791324,  0.00160432,  0.06454916],
+       [ 0.        ,  0.99969128, -0.02484661],
+       [-0.0645691 ,  0.02479476,  0.99760516]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02])
+known = (array([[ 0.99769675,  0.00110545,  0.06782309],
+       [ 0.        ,  0.9998672 , -0.01629684],
+       [-0.0678321 ,  0.0162593 ,  0.99756425]]), array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), 0.0)
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+_ test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate stands-both streams] _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+follows = False, known = 'both streams'
+
+    @pytest.mark.parametrize("known", ["both streams", "one tick"])
+    @pytest.mark.parametrize("follows", [True, False], ids=["the plate goes as asked", "the plate stands"])
+    def test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose(rig_json, follows, known):
+        s = Rolling(rig_json)
+        if known == "one tick":
+            s.d.tape = False
+            s.run(18 * P)
+            s.silent()
+            s.run(LATE + LAG)  # (those on their way are of times before that tick)
+            assert len(s.d.host.ticks) == 1
+        else:
+>           s.run(0.5)
+
+tests/test_balance_heard.py:159: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8d6e990>
+f = Frame(t=5.034999999999993, ready=5.059599999999993, px=array([718.7598899 , 442.23305027]), truth=array([ 20.26791607, -10.02372897]), xy=None, d_px=211.02266263151125, conf=None, det=None)
+R = array([[ 0.99789404,  0.00166685,  0.06484365],
+       [ 0.        ,  0.99966977, -0.02569711],
+       [-0.06486507,  0.025643  ,  0.99756451]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), known = None
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+_ test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate stands-one tick] _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+follows = False, known = 'one tick'
+
+    @pytest.mark.parametrize("known", ["both streams", "one tick"])
+    @pytest.mark.parametrize("follows", [True, False], ids=["the plate goes as asked", "the plate stands"])
+    def test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose(rig_json, follows, known):
+        s = Rolling(rig_json)
+        if known == "one tick":
+            s.d.tape = False
+            s.run(18 * P)
+            s.silent()
+            s.run(LATE + LAG)  # (those on their way are of times before that tick)
+            assert len(s.d.host.ticks) == 1
+        else:
+            s.run(0.5)
+            assert max(s.blur) == 0.0
+        unposed = s.d.host.unposed
+        s.silent()
+        if not follows:
+            s.stands = s.d.clock.now()
+>       s.run(0.3)
+
+tests/test_balance_heard.py:165: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8d6e210>
+f = Frame(t=5.034999999999993, ready=5.059599999999993, px=array([718.7598899 , 442.23305027]), truth=array([ 20.26791607, -10.02372897]), xy=None, d_px=211.02266263151125, conf=None, det=None)
+R = array([[ 0.99791324,  0.00160432,  0.06454916],
+       [ 0.        ,  0.99969128, -0.02484661],
+       [-0.0645691 ,  0.02479476,  0.99760516]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02])
+known = (array([[ 0.99769675,  0.00110545,  0.06782309],
+       [ 0.        ,  0.9998672 , -0.01629684],
+       [-0.0678321 ,  0.0162593 ,  0.99756425]]), array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), 0.0)
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+_ test_a_ball_seen_in_a_hole_between_two_ticks_is_read_as_well_as_the_filter_is_told _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_a_ball_seen_in_a_hole_between_two_ticks_is_read_as_well_as_the_filter_is_told(rig_json):
+        """No tape, and 70 % of the telemetry lost: holes of 40 to 200 ms, in which the tilt turns round."""
+        s, rnd = Rolling(rig_json), random.Random(1)
+>       s.run(0.4)
+
+tests/test_balance_heard.py:179: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8d6dd10>
+f = Frame(t=5.034999999999993, ready=5.059599999999993, px=array([718.7598899 , 442.23305027]), truth=array([ 20.26791607, -10.02372897]), xy=None, d_px=211.02266263151125, conf=None, det=None)
+R = array([[ 0.99789404,  0.00166685,  0.06484365],
+       [ 0.        ,  0.99966977, -0.02569711],
+       [-0.06486507,  0.025643  ,  0.99756451]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), known = None
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+_ test_a_frame_from_before_the_first_tick_is_not_read_and_the_filter_goes_on_without_it _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_a_frame_from_before_the_first_tick_is_not_read_and_the_filter_goes_on_without_it(rig_json):
+        s = Rolling(rig_json)
+>       s.run(0.5)
+
+tests/test_balance_heard.py:193: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8d6e210>
+f = Frame(t=5.034999999999993, ready=5.059599999999993, px=array([718.7598899 , 442.23305027]), truth=array([ 20.26791607, -10.02372897]), xy=None, d_px=211.02266263151125, conf=None, det=None)
+R = array([[ 0.99789404,  0.00166685,  0.06484365],
+       [ 0.        ,  0.99966977, -0.02569711],
+       [-0.06486507,  0.025643  ,  0.99756451]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), known = None
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+_ test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_was[the last long ago] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7febd8dca690>
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+ticks = True
+
+    @pytest.mark.parametrize("ticks", [False, True], ids=["none known", "the last long ago"])
+    def test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_was(monkeypatch, rig_json, ticks):
+        s = Rolling(rig_json)
+        host, runner = s.d.host, s.d.runner
+        if ticks:
+>           s.run(0.1)
+
+tests/test_balance_heard.py:210: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8d6e5d0>
+f = Frame(t=5.034999999999993, ready=5.059599999999993, px=array([718.7598899 , 442.23305027]), truth=array([ 20.26791607, -10.02372897]), xy=None, d_px=211.02266263151125, conf=None, det=None)
+R = array([[ 0.99789404,  0.00166685,  0.06484365],
+       [ 0.        ,  0.99966977, -0.02569711],
+       [-0.06486507,  0.025643  ,  0.99756451]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), known = None
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+____ test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.0] ____
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+lost = 0.0
+
+    @pytest.mark.parametrize("lost", [0.0, 0.7, 1.0])
+    def test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost(rig_json, lost):
+        s, rnd = Held(rig_json), random.Random(1)
+>       s.run(0.1)
+
+tests/test_balance_heard.py:257: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8d6ead0>
+f = Frame(t=5.034999999999993, ready=5.059599999999993, px=array([827.44656732, 355.03562179]), truth=array([ 60., -40.]), xy=None, d_px=209.20057354345585, conf=None, det=None)
+R = array([[ 1.,  0.,  0.],
+       [ 0.,  1.,  0.],
+       [-0.,  0.,  1.]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), known = None
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+____ test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.7] ____
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+lost = 0.7
+
+    @pytest.mark.parametrize("lost", [0.0, 0.7, 1.0])
+    def test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost(rig_json, lost):
+        s, rnd = Held(rig_json), random.Random(1)
+>       s.run(0.1)
+
+tests/test_balance_heard.py:257: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8d6ed50>
+f = Frame(t=5.034999999999993, ready=5.059599999999993, px=array([827.44656732, 355.03562179]), truth=array([ 60., -40.]), xy=None, d_px=209.20057354345585, conf=None, det=None)
+R = array([[ 1.,  0.,  0.],
+       [ 0.,  1.,  0.],
+       [-0.,  0.,  1.]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), known = None
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+____ test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[1.0] ____
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+lost = 1.0
+
+    @pytest.mark.parametrize("lost", [0.0, 0.7, 1.0])
+    def test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost(rig_json, lost):
+        s, rnd = Held(rig_json), random.Random(1)
+>       s.run(0.1)
+
+tests/test_balance_heard.py:257: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_balance_heard.py:87: in run
+    self.bal.frame(f, host)
+host/session/modes.py:298: in frame
+    f = self._read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.session.modes.Balance object at 0x7febd8d6f250>
+f = Frame(t=5.034999999999993, ready=5.059599999999993, px=array([827.44656732, 355.03562179]), truth=array([ 60., -40.]), xy=None, d_px=209.20057354345585, conf=None, det=None)
+R = array([[ 1.,  0.,  0.],
+       [ 0.,  1.,  0.],
+       [-0.,  0.,  1.]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), known = None
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_balance_heard.py::test_the_ball_is_read_on_the_plate_of_the_frames_own_time
+FAILED tests/test_balance_heard.py::test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint
+FAILED tests/test_balance_heard.py::test_the_filter_changes_no_tick_it_has_read
+FAILED tests/test_balance_heard.py::test_the_filter_makes_the_same_of_the_ticks_in_whatever_batches_they_come
+FAILED tests/test_balance_heard.py::test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked
+FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-both streams]
+FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-one tick]
+FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate stands-both streams]
+FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate stands-one tick]
+FAILED tests/test_balance_heard.py::test_a_ball_seen_in_a_hole_between_two_ticks_is_read_as_well_as_the_filter_is_told
+FAILED tests/test_balance_heard.py::test_a_frame_from_before_the_first_tick_is_not_read_and_the_filter_goes_on_without_it
+FAILED tests/test_balance_heard.py::test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_was[the last long ago]
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.0]
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.7]
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[1.0]
+15 failed, 1 passed in 1.14s
