@@ -3013,3 +3013,4 @@ agc21 cmd late-commands-do-not-end agcfin-lint npm run lint
 agc22 cmd late-commands-do-not-end agcfin-ballrun sh tools/test-one.sh tests/test_ballrun.py
 agc23 cmd late-commands-do-not-end agcfin-camera sh tools/test-one.sh tests/test_camera_lost.py
 agc24 cmd late-commands-do-not-end agcfin-tapeticks sh tools/test-one.sh tests/test_rtrun_tape_ticks.py
+agc25 cmd late-commands-do-not-end agcfin-feasible sh tools/test-one.sh tests/test_balance_feasible.py
