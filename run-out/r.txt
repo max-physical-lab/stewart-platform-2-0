@@ -1,0 +1,43 @@
+tag=cal6 workers=6 per=5 wall_s=50
+ZCKDONE w=0 n=5 fails=1
+ZCKDONE w=1 n=5 fails=0
+ZCKDONE w=2 n=5 fails=0
+ZCKDONE w=3 n=5 fails=0
+ZCKDONE w=4 n=5 fails=0
+ZCKDONE w=5 n=5 fails=0
+ZCKITER w=0 i=4 rc=1 dt=6.0
+--- refused:
+      1 ZCK_OUT {'ok': False, 'rev': 3, 'msg': 'zero check: rezero: legs read [0.0, 0.0, 0.0, 0.0, 0.0, 22.5]° off after one try: not saved'}
+--- iter dt sample:
+ZCKITER w=0 i=0 rc=0 dt=13.0
+ZCKITER w=0 i=1 rc=0 dt=10.2
+ZCKITER w=0 i=2 rc=0 dt=8.8
+ZCKITER w=0 i=3 rc=0 dt=9.5
+ZCKITER w=0 i=4 rc=1 dt=6.0
+ZCKITER w=1 i=0 rc=0 dt=12.6
+ZCKITER w=1 i=1 rc=0 dt=8.6
+ZCKITER w=1 i=2 rc=0 dt=9.4
+FAILLOG /tmp/zckcal-cal6/0.log
+    run_check(monkeypatch, s, row)
+tests/zerofix.py:67: in run_check
+    assert out["ok"] is ok, out["msg"]
+           ^^^^^^^^^^^^^^^
+E   AssertionError: zero check: rezero: legs read [0.0, 0.0, 0.0, 0.0, 0.0, 22.5]° off after one try: not saved
+----------------------------- Captured stdout call -----------------------------
+ZCK_OUT {'ok': False, 'rev': 3, 'msg': 'zero check: rezero: legs read [0.0, 0.0, 0.0, 0.0, 0.0, 22.5]° off after one try: not saved'}
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T15:54:32.280+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+=========================== short test summary info ============================
+FAILED tests/test_zerocheck.py::test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose
+1 failed, 26 deselected in 5.50s
+ZCKITER w=0 i=4 rc=1 dt=6.0
+ZCKDONE w=0 n=5 fails=1
