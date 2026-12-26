@@ -1,0 +1,31 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T00:29:31.294+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+RATE ('balance', 'link', 20) 2.001 4.874 {'imu': 23626, 'tape': 132942, 'telem': 23074, 'motor_supply': 390, 'health': 6340, 'reply': 302} (12.981577165436681, 'on', 'PoseStream', False, 0.0) on
+sp2-daemon ipc: client disconnected: its output queue (262144 bytes) is full: a frame of kind 0x83 could not be queued (303 telemetry frames were dropped for it)
+WAKE ('balance', 'link', 20) 48.714 34.659 None 63 34.677 None
+the event loop was held 48673 ms (no request answered meanwhile)
+waiting for the motor power: a look failed (LinkError: IPC send failed: [Errno 32] Broken pipe); it is tried again
+Exception in thread rt-sync:
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/local/lib/python3.13/threading.py", line 995, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+    fn()
+    ~~^^
+  File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 247, in _loop
+    raise RuntimeError(err)
+RuntimeError: IPC send failed: [Errno 32] Broken pipe
+fatal: the host died: RuntimeError: IPC send failed: [Errno 32] Broken pipe (the host's stop did not reach sp2-daemon (LinkError: sp2-daemon IPC not connected); the board's host-quiet hold is the backstop)
+RESULT ('balance', 'link', 20) fatal True failed RuntimeError: IPC send failed: [Errno 32] Broken pipe (the host's stop did not reach sp2-daemon (LinkError: sp2-daemon IPC not connected); the board's host-quiet hold is the backstop) ipc False IPC send failed: [Errno 32] Broken pipe last (13.021559349640679, 'on', 'PoseStream', False, 21.24195399647455) mode Brake auxlost 0 lease None drops {} expiry []
+BOARD ('balance', 'link', 20) [(0.0, ('on', ['on'])), (6.613, ('stopped', ['on']))] through 34.658 quiet [(0, 0)] aux 6932
