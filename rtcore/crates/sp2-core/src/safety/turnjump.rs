@@ -175,8 +175,7 @@ impl TurnJudge {
             if let Some((q_prev, t_prev, th_prev)) = leg.last {
                 let step = q[i] - q_prev;
                 let relabel = step.abs() >= TURN_RAD / 2.0
-                    && (fresh
-                        || ti < leg.until
+                    && (ti < leg.until
                         || if driven {
                             // The command over the span is known only where sent entries cover both ends.
                             match self.sent.cmd_delta(i, th_prev, th[i]) {
