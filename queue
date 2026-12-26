@@ -1327,3 +1327,7 @@ hv3kpp0 cmd heavy-side hv3kpp0 uv run python -m evals.balltests G2 --seeds 0-9 -
 hv3kpp1 cmd heavy-side hv3kpp1 uv run python -m evals.balltests G4 --seeds 0-9 --truth pingpong -j 4 > $OUT/r.jsonl
 hv3kpp2 cmd heavy-side hv3kpp2 uv run python -m evals.balltests H3 --seeds 0-9 --truth pingpong -j 4 > $OUT/r.jsonl
 hv3kpp3 cmd heavy-side hv3kpp3 uv run python -m evals.balltests H6 --seeds 0-9 --truth pingpong -j 4 > $OUT/r.jsonl
+hh73ok-lint cmd host-hold hh73ok-lint OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMBA_NUM_THREADS=1 CARGO_BUILD_JOBS=4 timeout -k 4 275 npm run lint
+hh73ok-rust cmd host-hold hh73ok-rust OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMBA_NUM_THREADS=1 CARGO_BUILD_JOBS=4 timeout -k 4 275 sh tools/rust-test.sh -- --test-threads=4
+hh73ok-py cmd host-hold hh73ok-py OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMBA_NUM_THREADS=1 CARGO_BUILD_JOBS=4 timeout -k 4 275 sh tools/test-one.sh tests/test_rtclient_conn.py tests/test_move_end_verdict.py tests/test_rtclient_events.py tests/test_plate_pose_history.py tests/test_rtrun_tape_ticks.py -rs
+hh73scope cmd host-hold hh73scope uv run python -m source.affected 9b5b90216edbbd0bdead768f43e8267046d6d2cf --depth 2
