@@ -230,10 +230,21 @@ def test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out
 
 def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does(tmp_path, monkeypatch):
     """#947: the trial held the last commanded tilt, and the ball rolled off. A ball the estimate says is 60 mm off keeps the
-    plate tilted to the end; the Hold that follows is level, with no guard trip. Another balance asked for while it goes level
-    was planned from a tilted pose: refused."""
+    plate tilted to the end; the Balance is levelled (its tilt at rest) before the Hold that follows, with no guard trip. Another
+    balance asked for while it goes level was planned from a tilted pose: refused."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     _ball_off(monkeypatch)
+    levelled: list[np.ndarray] = []
+
+    real_pose = Balance.pose
+
+    def recording_pose(self: Balance, t: float, host: Any) -> np.ndarray:
+        pose = np.asarray(real_pose(self, t, host), float)
+        if self.levelled and not levelled:
+            levelled.append(pose.copy())  # (the pose the watchdog holds from: judged there, not at the braked Hold after it)
+        return pose
+
+    monkeypatch.setattr(Balance, "pose", recording_pose)
 
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, hub, live):
@@ -262,7 +273,8 @@ def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_star
                 in (await next_msg(a, "refused", re="mode", timeout=120))["message"]
             )
             await until(lambda: isinstance(s.host.mode, Hold), 60)
-            await until(lambda: np.abs(s.host.setpoint - mode.base).max() < 0.05, 30)
+            assert levelled, "the Balance was held without levelling"
+            assert np.abs(levelled[0][3:5] - mode.base[3:5]).max() < 0.05, levelled[0]  # (level is tilt: at rest it is within 0.02 deg)
             assert s.runner.tripped is None and live.trials.trial is None and s.status().state == "on"
             await a.close()
 
