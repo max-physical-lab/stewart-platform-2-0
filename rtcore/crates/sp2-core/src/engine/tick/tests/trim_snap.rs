@@ -278,10 +278,8 @@ fn a_trim_drop_then_invalidate_leaves_the_encoder_rate_true() {
     );
     let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
     eng.trim.cal = Some(cur0);
-    let (mut t, mut seq, _q) = bring_on(&mut eng, q0);
+    let (mut t, mut seq, q_sim) = bring_on(&mut eng, q0);
     eng.trim.cal = Some(cal);
-    let cur = eng.trim.cur.expect("premise: the trim is live");
-    let q_sim: [f64; LEGS] = core::array::from_fn(|i| q0[i] - cur[i]);
     let out = aged_tick(&mut eng, &mut t, &mut seq, q_sim);
     let sent = out.send_q.expect("the drop tick sends");
     eng.invalidate_motion(Abandon::LinkInterrupted);
