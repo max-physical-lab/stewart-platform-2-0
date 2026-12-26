@@ -1,0 +1,16 @@
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling serde_json v1.0.157
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.39s
+     Running tests/command_age.rs (rtcore/target/debug/build/sp2-core/dfac1bf22bf41106/out/command_age-dfac1bf22bf41106)
+
+running 3 tests
+test a_machine_off_and_on_again_holds_no_expired_stream ... ok
+test the_followed_commands_age_counts_on_past_the_streams_ttl_until_another_command ... ok
+test a_balance_follows_the_newest_command_in_its_cone_and_an_older_one_only_off_it ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+
