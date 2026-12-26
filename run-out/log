@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:18:01.606+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+waiting for the motor power: a look failed (LinkError: IPC RPC 'light' (id=36) timed out before its reply); it is tried again
+STALL 2.20222
+SCRIPT tape ended done made 1324 sent 1324 final-asks [(4.9, 0.7, 0.0), (4.9, 0.7, 0.0), (4.9, 0.7, 0.0), (4.9, 0.7, 0.0), (4.9, 0.7, 0.0)] last-sent-z 0.7 actual-setpoint-z 0.7 measured-z 0.6966 lost None
+HEADER ['script', 'params', 'routine', 'recipe', 'script_t0', 'script_T', 'ball_type', 'imu_cfg', 'rig', 'camera'] ['kind', 'schema', 'run_kind', 'channels', 'git', 'host_role', 'rig_sha', 'robot_hash', 'crank_mm', 'calibration_sha', 'machine', 'scale', 'hz', 'fw', 'cfg', 'rig', 'name', 'label', 'health_present']
+EVENTS tape Counter({'sent': 3911, 'aux': 988, 'health': 49}) ticks -
+TAPE tape imu 988 seq-gap 1 seq-total 988 max-gap-s 0.006 aux_lost 0 aux_dropped None end {'kind': 'end', 'ended': 'done', 'loop': {'ticks': 3911, 'overruns': 7, 'mean_ms': 0.034427210688591, 'max_ms': 1.3984400033950806, 'load1': 1.0}, 'ticks': 3911, 'frames': 0, 'dropped': 0, 'sent_samples': 3911, 'log_events': 0, 'log_events_dropped': 0, 'stream_in': 0, 'aux': 988} tape-lost 0 log [] machine-log [{'t': 25.599962, 'kind': 'rt_telemetry_dropped', 'dropped': 98}, {'t': 26.476499, 'kind': 'rt_telemetry_dropped', 'dropped': 99}]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (99 telemetry frames were dropped for it)
