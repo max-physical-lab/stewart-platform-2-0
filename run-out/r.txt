@@ -1,0 +1,56 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+................................FF...........                            [100%]
+=================================== FAILURES ===================================
+__________ test_a_blind_balance_rests_level_against_the_true_vertical __________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_a_blind_balance_rests_level_against_the_true_vertical(rig_json):
+        """The plate leans 2.4 deg: going blind rests it at the estimated level, which is level against gravity, not at 0.
+        At 0 the ball would roll off under the lean (296 mm/s², past its drag)."""
+        bench = Bench(rig_json, xy=(60.0, 0.0), lean=(237.0, 178.0), drag=113.0)
+        bench.run(2.0)
+        bench.blind = True
+        bench.bal.level_off("blind")
+        bench.run(8.0, lambda: bench.bal.levelled)
+        bench.run(1.0)
+        assert bench.bal.levelled
+>       assert np.hypot(*bench.v) < 5.0 and np.hypot(*bench.p) < 40.0, (bench.p, bench.v, bench.bal.lean)
+E       AssertionError: (array([91.86966668, 69.35469151]), array([163.1646035 , 122.47575535]), array([0., 0.]))
+E       assert (np.float64(204.01715242380624) < 5.0)
+E        +  where np.float64(204.01715242380624) = <ufunc 'hypot'>(*array([163.1646035 , 122.47575535]))
+E        +    where <ufunc 'hypot'> = np.hypot
+E        +    and   array([163.1646035 , 122.47575535]) = <tests.ballbench.Bench object at 0x7f8102721fd0>.v
+
+tests/test_camera_lost.py:553: AssertionError
+__________ test_a_blind_balance_rests_at_the_tilt_that_held_the_ball ___________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_a_blind_balance_rests_at_the_tilt_that_held_the_ball(rig_json):
+        """The ball rolled on the level plate, so the put-down rested it at its pull (74 mm/s² from the level
+        estimate). Going blind there must keep that tilt: at the level estimate the ball rolls away."""
+        bench = Bench(rig_json, xy=(30.0, 0.0), lean=(237.0, 178.0))
+        bench.run(0.4)
+        bench.bal.end()
+        bench.run(9.0, lambda: bench.bal.tried and bench.bal.rest is not None)
+        assert bench.bal.tried and bench.bal.rest is not None
+        state = bench.bal.est.state()
+        level = state["level"] / (1 + state["gain"]) if state["ok"] else state["level"]
+        assert np.hypot(*(bench.bal.rest - level)) > 30.0, (bench.bal.rest, level)  # (the case separates them)
+        rest = bench.bal.rest.copy()
+        bench.blind = True
+        bench.bal.level_off("blind")
+>       assert np.allclose(bench.bal.lean, rest)
+E       assert False
+E        +  where False = <function allclose at 0x7f812456c6b0>(array([0., 0.]), array([236.64620693, 177.69340858]))
+E        +    where <function allclose at 0x7f812456c6b0> = np.allclose
+E        +    and   array([0., 0.]) = <host.session.modes.Balance object at 0x7f810035f110>.lean
+E        +      where <host.session.modes.Balance object at 0x7f810035f110> = <tests.ballbench.Bench object at 0x7f8102722190>.bal
+
+tests/test_camera_lost.py:570: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_a_blind_balance_rests_level_against_the_true_vertical
+FAILED tests/test_camera_lost.py::test_a_blind_balance_rests_at_the_tilt_that_held_the_ball
+2 failed, 43 passed in 3.98s
+rc=1
