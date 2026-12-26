@@ -1,0 +1,135 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected rha03 control/kfkernel.py 1
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...F.........FF......................................................... [ 34%]
+........................................................................ [ 68%]
+..................................................................       [100%]
+=================================== FAILURES ===================================
+_________ test_a_step_carries_the_covariance_and_only_ever_adds_to_it __________
+
+    def test_a_step_carries_the_covariance_and_only_ever_adds_to_it():
+        m = Mix(4)
+        for _ in range(200):
+            x, P = kf_state(m)
+            a, dt = (m.span(-1500, 1500), m.span(-1500, 1500)), m.span(1e-4, LONG)
+            F = kfkernel.slopes(x, *a, dt, S)
+            before, angle = np.linalg.norm(x[13:]), np.linalg.norm(x[2:4]) * dt / S.radius_mm
+            got = P.copy()
+            kfkernel.step(x, got, *a, dt, S)
+            size = np.sqrt(np.diag(got))
+            Q = (got - F @ P @ F.T) / np.outer(size, size)
+            assert np.allclose(Q, Q.T, atol=1e-10) and np.linalg.eigvalsh(Q)[0] > -1e-9
+            assert (got - F @ P @ F.T)[2, 2] == pytest.approx(S.accel**2 * dt, rel=1e-3)
+            added = got - F @ P @ F.T
+            kept = np.linalg.norm(x[13:]) / before
+            if angle < kfkernel.TURN:
+                assert kept == pytest.approx(np.exp(-angle / kfkernel.HEAVY_RAD), abs=1e-14)
+>           assert added[15, 15] == pytest.approx((1 - kept**2) * S.heavy**2, abs=1e-7)
+E           assert np.float64(1526.6143330370942) == 2765.5062806625506 ± 1.0e-07
+E             
+E             comparison failed
+E             Obtained: 1526.6143330370942
+E             Expected: 2765.5062806625506 ± 1.0e-07
+
+tests/test_kfkernel.py:64: AssertionError
+__________________ test_the_step_is_pinned_on_every_platform ___________________
+
+golden = <function golden.<locals>.check at 0x7f174920b060>
+
+    def test_the_step_is_pinned_on_every_platform(golden):
+>       golden("kf_step", kf_step(), shared=True)
+
+tests/test_kfkernel.py:87: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'kf_step'
+got = {'digests': ['dcbaf587812965c663d86d36307b0b693edf363517584d96a0f64f3b9c4979a2', 'b77a0c70fd90774a4e3d008eaa529acf9290...e07848f532cae891c17eac36252243c2b0ead', '96024eb3176a292e6f7c2d80821fced6be35b093fb874459dc55e7626cf9d049'], 'n': 2000}
+shared = True
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the shared golden test_kfkernel.kf_step.json
+E       assert {'digests': [...'], 'n': 2000} == {'digests': [...'], 'n': 2000}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'digests': ['dcbaf587812965c663d86d36307b0b693edf363517584d96a0f64f3b9c4979a2', 'b77a0c70fd90774a4e3d008eaa529acf9290...3569e6d7cc5e07848f532cae891c17eac36252243c2b0ead', '96024eb3176a292e6f7c2d80821fced6be35b093fb874459dc55e7626cf9d049']} != {'digests': ['b936414276b24098511552584ce21eefefbcb53a6bcf111724a4f2e7d0beca55', 'b7dd665dff7e48ac985c1af7a0ad36d62578...9b277a2a588aede1e06d91fed43fe1d6cd2253ce9e37d5be', 'bfc2fa39ca187fa5b761f98e5e07cd981937dec0742aaa9b8c51e3941e5e5cd0']}
+E         Use -v to get more diff
+
+tests/goldens.py:80: AssertionError
+_________________ test_the_frames_are_pinned_on_every_platform _________________
+
+golden = <function golden.<locals>.check at 0x7f1749378040>
+
+    def test_the_frames_are_pinned_on_every_platform(golden):
+        got = kf_frames()
+        assert 0.2 < got["lay"] / (got["n"] * 200) < 0.8  # (both kinds of ball are in the record)
+>       golden("kf_frames", got, shared=True)
+
+tests/test_kfkernel.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'kf_frames'
+got = {'digests': ['a186662d761e425f11015f672f2aaab55a0c1e63a5c1cfdee73bd478d80768f5', '14bfd7fe93eacb5880dd5a471890eb0010da...b32a79d7980ba64584f6143368', 'd3d99444da307fb6273541bba5307b7ac005e7d4a60d4d281afe7c401ba4307b'], 'n': 40, 'lay': 4728}
+shared = True
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the shared golden test_kfkernel.kf_frames.json
+E       assert {'digests': [..., 'lay': 4728} == {'digests': [...4728, 'n': 40}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Differing items:
+E         {'digests': ['a186662d761e425f11015f672f2aaab55a0c1e63a5c1cfdee73bd478d80768f5', '14bfd7fe93eacb5880dd5a471890eb0010da...342f7093ace3a43c8672adb32a79d7980ba64584f6143368', 'd3d99444da307fb6273541bba5307b7ac005e7d4a60d4d281afe7c401ba4307b']} != {'digests': ['f0bb2047862f387b37ead9f29308df7f81cad21222e828ac4449a718756f9169', 'bc7d3f0a94c5e156a319fadb68a4485efc82...a21d627aaf4cdb9af4a92aac3de420ea2ef48514a9bdc91d', '020282674a71590cfccb98e647eac2bb6116b46ccbc9bd519878f2dfd62a0e25']}
+E         Use -v to get more diff
+
+tests/goldens.py:80: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_kfkernel.py::test_a_step_carries_the_covariance_and_only_ever_adds_to_it
+FAILED tests/test_kfkernel.py::test_the_step_is_pinned_on_every_platform - As...
+FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+3 failed, 207 passed in 117.86s (0:01:57)
