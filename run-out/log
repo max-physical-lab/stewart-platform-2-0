@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-a732f659f2f7
+Traceback (most recent call last):
+  File "/tmp/run/sbtbase2/measure.py", line 206, in <module>
+    trial(int(sys.argv[1]),int(sys.argv[2]),sys.argv[3],sys.argv[4])
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/run/sbtbase2/measure.py", line 185, in trial
+    if not file.is_file():raise RuntimeError((result.get('error'),h._said()))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: ({'code': 'timeout', 'message': "{'type': 'mode', 'mode': 'balance', 'record': 'beatG1', 'test': 'G1', 'seed': 0, 'id': 'f4209c4208b74a33944b4e5f01d73d3f'} did not take effect within 224 s"}, ' the open: in the raw log, not decoded\nsp2-daemon ipc-bridge: at the default class, as its hub\nsp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held\n{"ts": "2026-12-26T00:27:53.484+00:00", "level": "INFO", "event": "machine_stop", "logger": "host.rtclient.machine", "msg": "sp2-daemon: stop (connect): the board accepted it: found On at connect; ", "fields": {"cause": "connect", "outcome": "stop"}}\n{"ts": "2026-12-26T00:27:54.720+00:00", "level": "WARNING", "event": "lamp_restored", "logger": "host.session.powerverb", "msg": "the lamp read 0 with 1 asked last: sent again"}\n')
