@@ -262,7 +262,8 @@ def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_star
                 in (await next_msg(a, "refused", re="mode", timeout=120))["message"]
             )
             await until(lambda: isinstance(s.host.mode, Hold), 60)
-            await until(lambda: np.abs(s.host.setpoint - mode.base).max() < 0.05, 30)
+            # (level is its tilt, deg: turned about a point below the plate, 0.02 deg of it moves the plate 0.03 mm)
+            await until(lambda: np.abs(s.host.setpoint[3:5] - mode.base[3:5]).max() < 0.05, 30)
             assert s.runner.tripped is None and live.trials.trial is None and s.status().state == "on"
             await a.close()
 

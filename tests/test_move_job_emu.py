@@ -54,7 +54,7 @@ POWER_ACTIONS = {
     "reboot",
     "stop",
 }  # frame.power_can's keys (host/safety/powerrules.py can_all)
-COVERAGE_S = 5.0  # s: a time said as the journal's reach, against its first row's `t`
+COVERAGE_S = 5.0  # s: a time said as the journal's reach, against its first job's `t`
 
 
 @pytest.fixture
@@ -340,10 +340,7 @@ def test_5_restarts_lookups_and_reconnects_dispatch_nothing_and_leave_the_lease(
 
 
 def coverage_said(doc: dict, first: dict) -> bool:
-    """Whether a not_found document says how far back the journal goes: its first job's id, or its first row's time (s, or ISO 8601)."""
-    text = json.dumps(doc)
-    if first.get("job") and first["job"] in text:
-        return True
+    """Whether a not_found document says how far back the journal goes: its first job's time (s, or ISO 8601)."""
     t0, found = float(first["t"]), []
 
     def walk(v: object) -> None:
@@ -379,8 +376,9 @@ def test_6_an_unknown_id_is_not_found_with_the_journal_coverage(hub: Hub) -> Non
     parts = re.fullmatch(r"(.*)-(\d+)", newest)
     assert parts, f"a job id is not <boot_id>-<n>: {newest!r}"
     boot, n = parts.groups()
-    assert hub.journal(), f"no rows in {hub.state / JOURNAL}"
-    first = min(hub.journal(), key=lambda r: r["t"])
+    journal = [r for r in hub.journal() if r.get("job")]
+    assert journal, f"no job rows in {hub.state / JOURNAL}"
+    first = min(journal, key=lambda r: r["t"])
     for missing in (f"{boot}-{int(n) + 1}", "acc-no-such-job-1"):
         doc = hub.cli("job", missing, who=y)
         err = doc.get("error") or {}

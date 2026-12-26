@@ -538,9 +538,13 @@ def test_a_frame_of_the_last_versions_size_ahead_of_the_pong_refuses_the_daemon_
                 "text": f"pong sp2.rt/{VERSION - 1}",
             }
             sock.sendall(pack_frame(KIND_JSON_EVENT, json.dumps(reply).encode()))
-            read_frame(sock)  # until the host closes
+            try:
+                read_frame(sock)  # until the host closes
+            except (EOFError, OSError):
+                pass  # (the host closed with this reply unread: its close resets the read, it is not a frame)
 
-    threading.Thread(target=old_daemon, daemon=True).start()
+    daemon = threading.Thread(target=old_daemon, daemon=True)
+    daemon.start()
     monkeypatch.setattr(machine_mod, "RtDaemonProcess", type("_Old", (_NoDaemon,), {"sock_path": path}))
     _, _, m = _machine()
     read: list = []
@@ -549,4 +553,5 @@ def test_a_frame_of_the_last_versions_size_ahead_of_the_pong_refuses_the_daemon_
     with pytest.raises(LinkError, match=f"{PROTOCOL}\\): the daemon speaks another protocol version"):
         m.open()
     listener.close()
+    daemon.join(10)
     assert not read
