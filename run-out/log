@@ -1,0 +1,67 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+mutant applied m2
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.92s
+     Running tests/turn_relabel_trip.rs (rtcore/target/debug/build/sp2-core/01e7fc65849508a4/out/turn_relabel_trip-01e7fc65849508a4)
+
+running 12 tests
+test a_relabel_while_an_earlier_trip_holds_the_drives_off_is_no_new_trip ... ok
+test a_half_turn_on_the_first_on_frame_after_off_trips_and_the_drives_run_once_the_board_is_off_and_on_again ... ok
+test a_relabel_on_the_first_on_frame_after_a_trip_is_a_new_trip_before_the_host_clears_it ... ok
+test a_fast_move_with_one_answer_missing_for_150_ms_trips_nothing ... ok
+test a_step_the_crank_could_make_across_lost_status_is_not_counted ... ok
+test a_step_across_lost_status_under_drive_is_motion_when_the_crank_could_make_it ... ok
+test an_estop_tick_alone_trips_nothing_and_a_relabel_after_it_trips_once ... ok
+test a_whole_turn_read_step_under_drive_trips_and_stops_the_drives ... ok
+test an_estop_tick_that_reads_a_relabel_is_the_trip_and_the_first_cause_latches ... ok
+test the_same_step_with_the_drives_off_trips_nothing ... ok
+test every_relabel_is_counted_per_leg_with_the_drives_off_and_on_and_the_count_stays ... ok
+test two_frames_drained_in_one_tick_are_judged_in_arrival_order ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/turnjump_replay_1109.rs (rtcore/target/debug/build/sp2-daemon/b85e7c198e33af92/out/turnjump_replay_1109-b85e7c198e33af92)
+
+running 3 tests
+test rtcore_judges_the_1109_step_across_lost_status_as_motion_and_relabels_nothing ... ok
+test the_recording_holds_a_half_turn_step_with_the_drives_on_after_lost_status ... ok
+test the_same_reads_with_no_status_lost_are_still_motion_by_their_stamps ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.00s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/fc1d7d68edf0662c/out/sp2_core-fc1d7d68edf0662c)
+
+running 11 tests
+test safety::turnjump::tests::a_driven_half_turn_inside_the_stall_gap_is_a_relabel_and_just_beyond_it_motion ... ok
+test safety::turnjump::tests::a_repeated_stamp_is_no_going_back_so_it_does_not_reopen_the_settle ... ok
+test safety::turnjump::tests::a_turn_one_status_after_a_gap_is_a_relabel_though_the_crank_could_move_it ... ok
+test safety::turnjump::tests::lost_status_excuses_only_what_the_crank_could_have_moved ... ok
+test safety::turnjump::tests::a_stamp_that_went_back_opens_a_new_settle ... ok
+test safety::turnjump::tests::the_drives_of_the_previous_frame_count_as_driven ... ok
+test safety::turnjump::tests::beyond_the_stall_gap_a_step_is_a_relabel_only_past_the_fastest_times_the_gap ... FAILED
+test safety::turnjump::tests::inside_the_stall_gap_a_sequence_wrap_is_no_loss_and_a_skipped_status_is ... ok
+test safety::turnjump::tests::the_first_read_of_a_session_opens_the_settle_too ... ok
+test safety::turnjump::tests::the_same_step_after_the_settle_is_motion_when_the_crank_could_make_it ... ok
+test safety::turnjump::tests::v_max_is_the_shared_f5_ceiling_through_the_gearbox ... ok
+
+failures:
+
+---- safety::turnjump::tests::beyond_the_stall_gap_a_step_is_a_relabel_only_past_the_fastest_times_the_gap stdout ----
+
+thread 'safety::turnjump::tests::beyond_the_stall_gap_a_step_is_a_relabel_only_past_the_fastest_times_the_gap' (1459) panicked at crates/sp2-core/src/safety/turnjump.rs:263:13:
+assertion `left == right` failed: step 200 deg in 0.16 s
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    safety::turnjump::tests::beyond_the_stall_gap_a_step_is_a_relabel_only_past_the_fastest_times_the_gap
+
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 121 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
