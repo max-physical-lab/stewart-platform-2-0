@@ -3393,3 +3393,7 @@ nocam2145sightfin8 cmd sight-turns-with-the-ball nocam2145-bal-fin sh tools/test
 nocam2145sightfin9 cmd sight-turns-with-the-ball nocam2145-bp-fin sh tools/test-one.sh tests/test_ball_push.py > $OUT/r.txt 2>&1
 nocam2145sightfin10 cmd sight-turns-with-the-ball nocam2145-lint-fin npm run lint > $OUT/r.txt 2>&1
 nocam2145sightfin11 cmd sight-turns-with-the-ball nocam2145-red-fin git show e2f8e8d3eb:control/estimator.py > control/estimator.py && git show e2f8e8d3eb:control/kfkernel.py > control/kfkernel.py && sh tools/test-one.sh tests/test_ballfilter.py > $OUT/r.txt 2>&1
+nocam2145sightfin12 cmd sight-turns-with-the-ball nocam2145-age10 PYTHONPATH=. uv run --frozen python -m evals.balltests F3 G1 G2 --seeds 10-14 -j 4 > $OUT/r.txt 2>&1
+nocam2145sightfin13 cmd sight-turns-with-the-ball nocam2145-age15 PYTHONPATH=. uv run --frozen python -m evals.balltests F3 G1 G2 --seeds 15-19 -j 4 > $OUT/r.txt 2>&1
+nocam2145sightfin14 cmd sight-turns-with-the-ball nocam2145-age20 PYTHONPATH=. uv run --frozen python -m evals.balltests F3 G1 G2 --seeds 20-24 -j 4 > $OUT/r.txt 2>&1
+nocam2145sightfin15 cmd sight-turns-with-the-ball nocam2145-age25 PYTHONPATH=. uv run --frozen python -m evals.balltests F3 G1 G2 --seeds 25-29 -j 4 > $OUT/r.txt 2>&1
