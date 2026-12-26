@@ -1,0 +1,10 @@
+93f0a3914a3cedb2a0600071b99494935426b60e
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+INJECTED rbb93m8 score host/session/modes.py
+ host/session/modes.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................................ [ 39%]
+........................................................................ [ 78%]
+.......................................                                  [100%]
+183 passed in 92.75s (0:01:32)
