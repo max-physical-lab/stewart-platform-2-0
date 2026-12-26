@@ -2782,3 +2782,7 @@ agfV7 cmd target-age agfV7 uv run python -I tools/test_weaken_check.py origin/ma
 agfV8 cmd target-age agfV8 sh tools/rust-test.sh -p sp2-core --test command_age
 agfV9 cmd target-age agfV9 git show origin/main:control/balancer.py > control/balancer.py && sh tools/test-one.sh tests/test_balancer.py
 agfVA cmd target-age agfVA sh tools/test-one.sh tests/test_balance_heard.py
+trn-rv2-m1 cmd trn-mut2-a trn-m2-ar sh tools/rust-test.sh --lib a_driven_half_turn_inside
+trn-rv2-m2 cmd trn-mut2-b trn-m2-br sh tools/rust-test.sh --lib a_driven_half_turn_inside
+trn-rv2-m3 cmd trn-mut2-c trn-m2-cr sh tools/rust-test.sh --test turn_relabel_trip a_fast_move
+trn-rv2-m4 cmd trn-mut2-d trn-m2-dr sh tools/rust-test.sh --lib a_driven_half_turn_inside
