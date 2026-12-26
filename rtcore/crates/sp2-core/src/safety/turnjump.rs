@@ -49,6 +49,7 @@ pub struct TurnJudge {
     legs: [Leg; LEGS],
     prev_seq: Option<u16>,
     prev_on: bool,
+    prev_arr_t: f64,
 }
 
 impl Default for TurnJudge {
@@ -67,6 +68,7 @@ impl TurnJudge {
             }; LEGS],
             prev_seq: None,
             prev_on: false,
+            prev_arr_t: f64::NAN,
         }
     }
 
@@ -87,6 +89,8 @@ impl TurnJudge {
         let driven = self.prev_on || on;
         self.prev_seq = Some(seq);
         self.prev_on = on;
+        let arr_dt = t[0] - self.prev_arr_t;
+        self.prev_arr_t = t[0];
 
         let mut legs = 0u8;
         let mut was_rad = [0.0; LEGS];
@@ -105,7 +109,7 @@ impl TurnJudge {
                 let step = (q[i] - q_prev).abs();
                 let dt = ti - t_prev;
                 if step >= TURN_RAD / 2.0
-                    && ((driven && !lost && dt <= STALL_READ_S)
+                    && ((driven && !lost && arr_dt <= STALL_READ_S)
                         || fresh
                         || ti < leg.until
                         || step > V_MAX_RAD_S * dt)
