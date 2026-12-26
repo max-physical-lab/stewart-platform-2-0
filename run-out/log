@@ -1,0 +1,8 @@
+93f0a3914a3cedb2a0600071b99494935426b60e
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+START quick eager False assembly [(6.2706, 6.2706), (0.0, 0.0)] first [6.523700000000001, 6.5238000000000005, 6.5239] last short (0, 3029, 6.8266) us [(1300, 11024), (1200, 11023), (100, 3030), (800, 1)]
+START training eager False assembly [(0.0, 0.0)] first [6.523700000000001, 6.5238000000000005, 6.5239] last short (0, 3029, 6.8266) us [(100, 3030), (1300, 232), (1200, 231), (800, 1)]
+START quick eager True assembly [(6.280600000000001, 6.280600000000001)] first [6.5244, 6.525600000000001, 6.5269] last short None us [(1200, 11801), (1300, 11801)]
+START training eager True assembly [(6.280600000000001, 6.280600000000001)] first [6.5244, 6.525600000000001, 6.5269] last short None us [(1200, 353), (1300, 353)]
+.
+1 passed in 82.09s (0:01:22)
