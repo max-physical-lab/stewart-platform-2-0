@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+POWER72 reprobe frozen (None, 63, 'off', None) result [] wire [] silent_n 0 qok_after 63 board_error None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+POWER72 unanswered frozen (None, 63, 'off', None) result ('Unanswered', 'power reboot: no reply while the link is up (the G474 did not hear it)') wire [('reboot', 2)] silent_n 1 qok_after 63 board_error None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+2 passed in 2.87s
