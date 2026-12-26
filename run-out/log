@@ -1,0 +1,41 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+diff --git a/control/balancer.py b/control/balancer.py
+index ac98d43ba..8903a1377 100644
+--- a/control/balancer.py
++++ b/control/balancer.py
+@@ -349,6 +349,7 @@ class Balancer:
+         self.asked: Path | None = None  # the path as asked, where the way led may be its average (`path`, `goal`)
+         self.thrown = None  # mm/s: the next way is to go past the target at this velocity (`throw`)
+         self.thrown_at: float | None = None  # host s it let go of the ball last told to be thrown (None: it has not)
++        self.forecast = None
+         self.held = False  # the ball lay a tick ago
+         self.push = 0.0  # mm/s², on a ball that friction holds where it is not to be, besides the feedback's
+         self.pit = NO_PIT  # (since when, about where) the ball has not got PIT_MM away
+@@ -460,6 +461,9 @@ class Balancer:
+         if (self.way is None and self._stays(e, est)) or (held and age > BLIND_S):
+             self.push = 0.0
+             return _clip(self._calmed(_clip(-est["pull"], self.a_cap), held, dt), self.a_cap)
++        if not (held or self.held) and self.forecast is not None:
++            b = self.forecast + min(self.spec.calm * dt, 1.0) * (b - self.forecast)
++        self.forecast = b
+         x = (self.x0 + b, self.x1 + b - f1, self.a + b - f0)
+         u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * x[0] + K[3] * x[1] + K[4] * x[2])
+         d = math.hypot(e[0], e[1])
+@@ -520,6 +524,7 @@ class Balancer:
+         self.a = a
+         if not est["ok"]:
+             # (a ball found: the feedback goes on from the tilt the plate has, and nothing has been pushed yet)
++            self.forecast = None
+             self.x0, self.push, self.pit = a, 0.0, NO_PIT
+         pose = np.empty(6)
+         tilt_pose(a[0], a[1], float(self.k), self.cone, self.c, pose)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heavy 113.0 42.9739930542805 40.17855504322941
+heavy 0.0 13.280369220618478 2.4958668765461884
+circle 0 0 71.96249528388846 135.00091049353836 60.98474717946284 86.82671600877721
+circle -3 0 78.7273953676775 135.36557842092947 65.7731685572123 86.82671600877721
+circle 3 0 75.87758434382324 134.63100246702135 63.85911676725528 86.82671600877721
+circle -8 0 96.06651058732504 135.98092394525221 78.35326331435056 86.82671600877721
+circle 8 0 91.24209464257726 134.01699361125017 75.18240247658636 86.82671600877721
+circle 0 0.2 72.05126172145492 134.99832635182625 60.397334139092635 86.37790535510621
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
