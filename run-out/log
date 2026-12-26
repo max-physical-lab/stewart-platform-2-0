@@ -1,0 +1,47 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+   Compiling serde_core v1.0.230
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+warning: unused variable: `lost`
+  --> crates/sp2-core/src/safety/turnjump.rs:84:13
+   |
+84 |         let lost = self
+   |             ^^^^ help: if this is intentional, prefix it with an underscore: `_lost`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `sp2-core` (lib) generated 1 warning (run `cargo fix --lib -p sp2-core` to apply 1 suggestion)
+   Compiling serde_json v1.0.157
+warning: `sp2-core` (lib test) generated 1 warning (1 duplicate)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.10s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/cb90bfabcccaf5b8/out/sp2_core-cb90bfabcccaf5b8)
+
+running 11 tests
+test safety::turnjump::tests::a_driven_half_turn_inside_the_stall_gap_is_a_relabel_and_just_beyond_it_motion ... ok
+test safety::turnjump::tests::a_repeated_stamp_is_no_going_back_so_it_does_not_reopen_the_settle ... ok
+test safety::turnjump::tests::a_turn_one_status_after_a_gap_is_a_relabel_though_the_crank_could_move_it ... ok
+test safety::turnjump::tests::beyond_the_stall_gap_a_step_is_a_relabel_only_past_the_fastest_times_the_gap ... ok
+test safety::turnjump::tests::lost_status_excuses_only_what_the_crank_could_have_moved ... ok
+test safety::turnjump::tests::the_first_read_of_a_session_opens_the_settle_too ... ok
+test safety::turnjump::tests::a_stamp_that_went_back_opens_a_new_settle ... ok
+test safety::turnjump::tests::inside_the_stall_gap_a_sequence_wrap_is_no_loss_and_a_skipped_status_is ... FAILED
+test safety::turnjump::tests::the_drives_of_the_previous_frame_count_as_driven ... ok
+test safety::turnjump::tests::the_same_step_after_the_settle_is_motion_when_the_crank_could_make_it ... ok
+test safety::turnjump::tests::v_max_is_the_shared_f5_ceiling_through_the_gearbox ... ok
+
+failures:
+
+---- safety::turnjump::tests::inside_the_stall_gap_a_sequence_wrap_is_no_loss_and_a_skipped_status_is stdout ----
+
+thread 'safety::turnjump::tests::inside_the_stall_gap_a_sequence_wrap_is_no_loss_and_a_skipped_status_is' (29015) panicked at crates/sp2-core/src/safety/turnjump.rs:307:13:
+assertion `left == right` failed: skip 1
+  left: 1
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    safety::turnjump::tests::inside_the_stall_gap_a_sequence_wrap_is_no_loss_and_a_skipped_status_is
+
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 121 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
