@@ -71,7 +71,7 @@ def _cross(a, b):
 
 # ---------------------------------------------------------------- control/kfkernel.py
 
-KF = {  # KFSpec's numbers, written out (this module builds no filter)
+KF = {  # KFSpec's numbers, written out (this module builds no filter), plus a trial radius and pull SD
     "meas_mm": 0.3,
     "accel": 30.0,
     "uneven": 350.0,
@@ -83,22 +83,42 @@ KF = {  # KFSpec's numbers, written out (this module builds no filter)
     "gain_sd": 0.1,
     "adapt": 0.02,
     "adapt_scale": 1.5,
+    "heavy_mm": 0.6 / math.sqrt(3),
+    "radius_mm": 20.0,
+    "heavy": 90.0,
 }
 _Kf = namedtuple("_Kf", KF)
 
 
 def kf_state(m: Mix) -> tuple[np.ndarray, np.ndarray]:
     """A ball anywhere the filter can have it, and a covariance (L Lᵀ, of what each number can be off by)."""
-    most = (150.0, 150.0, 900.0, 900.0, 500.0, 500.0, 200.0, 200.0, 400.0, 0.3, 150.0, 150.0, 150.0)
+    most = (
+        150.0,
+        150.0,
+        900.0,
+        900.0,
+        500.0,
+        500.0,
+        200.0,
+        200.0,
+        400.0,
+        0.3,
+        150.0,
+        150.0,
+        150.0,
+        150.0,
+        150.0,
+        150.0,
+    )
     x = np.array([m.span(-v, v) for v in most])
     x[8] = abs(x[8])
     L = [
-        [m.span(-0.1, 0.1) * v if j < i else m.span(0.05, 0.3) * v * (i == j) for j in range(13)]
+        [m.span(-0.1, 0.1) * v if j < i else m.span(0.05, 0.3) * v * (i == j) for j in range(16)]
         for i, v in enumerate(most)
     ]
-    P = np.zeros((13, 13))
-    for i in range(13):
-        for j in range(13):
+    P = np.zeros((16, 16))
+    for i in range(16):
+        for j in range(16):
             for k in range(min(i, j) + 1):
                 P[i, j] += L[i][k] * L[j][k]
     return x, P
@@ -128,7 +148,7 @@ def kf_frames(n: int = 40, chunk: int = 10, seed: int = 12) -> dict:
     m, out, digests, lay = Mix(seed), [], [], 0
     s = _Kf(**KF)
     for i in range(n):
-        x, now, P = np.zeros(13), np.zeros(13), np.zeros((13, 13))
+        x, now, P = np.zeros(16), np.zeros(16), np.zeros((16, 16))
         k, Z = np.zeros(kfkernel.M), np.zeros((kfkernel.FRAMES, 7))
         k[kfkernel.NOISE] = 0.04
         p, v, pull = m.vec(2, -60.0, 60.0), [0.0, 0.0], m.vec(2, -200.0, 200.0)
@@ -144,7 +164,7 @@ def kf_frames(n: int = 40, chunk: int = 10, seed: int = 12) -> dict:
                     p = [q + u * h for q, u in zip(p, v, strict=True)]
             off, blur = 30.0 if m.u() < 0.01 else 0.0, m.span(0.0, 4.0) if m.u() < 0.1 else 0.0
             z0, z1 = p[0] + off + m.span(-wide, wide), p[1] + m.span(-wide, wide)
-            kfkernel.seen(x, P, k, Z, A, t - 0.01, t, t, z0, z1, blur, now, s)
+            kfkernel.seen(x, P, k, Z, A, t - 0.01, t, t, z0, z1, blur, now, s, s, False)
             lay += int(k[kfkernel.LIES])
             out += [now.copy(), x.copy(), P.copy(), k.copy()]
         if (i + 1) % chunk == 0 or i + 1 == n:

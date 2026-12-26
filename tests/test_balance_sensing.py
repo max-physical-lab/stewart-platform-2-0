@@ -101,7 +101,7 @@ def _feed(latency: float, seed: int = 3, until: float = 2.0, push: float = 400.0
     """A ball with a constant `push` (mm/s²) the model does not know; frames
     on the ticks where 120 Hz meets 800 Hz (every 1/40 s), late by `latency`,
     exposed until 50 ms before `until` so that every one has arrived."""
-    rng, kf = np.random.default_rng(seed), BallKF(0.4)
+    rng, kf = np.random.default_rng(seed), BallKF(0.4, radius_mm=20.0)
     dt, frame, pending = 1 / 800, 1 / 120, []
     truth = lambda t: np.array([20 + 30 * t + push / 2 * t * t, -10 - 15 * t])
     noise = {}
@@ -170,7 +170,7 @@ def test_a_ball_unlike_all_round_is_seen_off_its_middle_by_the_side_it_shows():
 
 
 def test_frames_must_come_after_the_filter_and_within_its_history():
-    kf = BallKF(0.4)
+    kf = BallKF(0.4, radius_mm=20.0)
     kf.predict(0.01, np.zeros(2))
     with pytest.raises(ValueError):
         kf.correct(0.02, np.zeros(2))
@@ -206,7 +206,8 @@ def test_a_parked_ball_is_not_projected(monkeypatch):
 
 
 def test_the_blur_of_a_frame_is_noise_beyond_every_frames():
-    one, other = BallKF(0.4, KFSpec(meas_mm=3.0, adapt=0.0)), BallKF(0.4, KFSpec(meas_mm=5.0, adapt=0.0))
+    one = BallKF(0.4, KFSpec(meas_mm=3.0, adapt=0.0), radius_mm=20.0)
+    other = BallKF(0.4, KFSpec(meas_mm=5.0, adapt=0.0), radius_mm=20.0)
     for n in range(1, 40):
         for kf, blur in ((one, 16.0), (other, 0.0)):
             kf.predict(n * 0.01, np.array([200.0, -50.0]))
@@ -240,7 +241,7 @@ def test_the_gain_follows_the_frames_scatter_and_never_uses_less_than_meas_mm():
     rng = np.random.default_rng(0)
     var, scale = {}, KFSpec().adapt_scale
     for sigma in (0.1, 3.0):
-        kf = BallKF(0.4)
+        kf = BallKF(0.4, radius_mm=20.0)
         _still(kf, rng, sigma, 1500)
         var[sigma] = _var(kf)
     assert var[0.1] == KFSpec().meas_mm ** 2  # quieter than meas_mm: its own
@@ -248,7 +249,7 @@ def test_the_gain_follows_the_frames_scatter_and_never_uses_less_than_meas_mm():
 
 
 def test_the_first_frames_use_meas_mm_not_a_multiple_of_it():
-    kf = BallKF(0.4)
+    kf = BallKF(0.4, radius_mm=20.0)
     assert _var(kf) == pytest.approx(kf.spec.meas_mm**2)
     _still(kf, np.random.default_rng(1), 0.3, 6)  # nothing adapts before the fourth frame, little after
     assert _var(kf) == pytest.approx(kf.spec.meas_mm**2, rel=0.2)
@@ -257,7 +258,7 @@ def test_the_first_frames_use_meas_mm_not_a_multiple_of_it():
 @pytest.mark.parametrize("outlier_mm", [10.0, 20.0, 100.0])
 def test_one_misdetected_frame_does_not_blind_the_filter(outlier_mm):
     rng = np.random.default_rng(2)
-    kf = BallKF(0.4)
+    kf = BallKF(0.4, radius_mm=20.0)
     t = _still(kf, rng, 0.8, 400)  # a noisy camera, long settled
     base = _var(kf)
     kf.predict(t, np.zeros(2))
@@ -269,7 +270,7 @@ def test_one_misdetected_frame_does_not_blind_the_filter(outlier_mm):
 
 def test_a_gap_in_the_frames_does_not_read_as_noise():
     rng = np.random.default_rng(3)
-    kf = BallKF(0.4)
+    kf = BallKF(0.4, radius_mm=20.0)
     t = _still(kf, rng, 0.8, 400)
     before = _var(kf)
     # 0.12 s without a frame (occluded; past it the host forgets the ball), the ball elsewhere
@@ -279,7 +280,7 @@ def test_a_gap_in_the_frames_does_not_read_as_noise():
 
 @pytest.mark.parametrize("bad", [(np.nan, 0.0), (0.0, np.inf), (np.nan, np.nan)])
 def test_a_frame_without_a_finite_position_is_no_sighting(bad):
-    kf = BallKF(0.4)
+    kf = BallKF(0.4, radius_mm=20.0)
     for i in range(10):
         kf.predict(i * 0.005, np.zeros(2))
         kf.correct(i * 0.005, np.array([1.0, 2.0]))
