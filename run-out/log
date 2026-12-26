@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:52:34.853+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+SCRIPT normal ended done made 236 sent 236 final-asks [(0.4948, 1.2996, 0.0), (0.497, 1.2999, 0.0), (0.4991, 1.3, 0.0), (0.5, 1.3, 0.0), (0.5, 1.3, 0.0)] last-sent-z 1.3 actual-setpoint-z 1.2968 measured-z 1.2929 lost None
+INTERVAL normal peak-ms 2.852 max-pass-ms 2.795 delay-requested [0] max-work-ms 0.268
+REASON normal Brake [] done
+SCRIPT jitter ended script stopped because no target was sent for over 50 ms made 13 sent 10 final-asks [(0.1677, 0.3407, 0.0), (0.2052, 0.4772, 0.0), (0.2552, 0.6703, 0.0079), (0.2975, 0.8332, 0.0079), (0.3097, 0.8785, 0.0079)] last-sent-z 0.4772 actual-setpoint-z 0.4715 measured-z 0.4681 lost None
+INTERVAL jitter peak-ms 42.449 max-pass-ms 57.88 delay-requested [5, 10, 12, 20, 35, 40] max-work-ms 40.135
+REASON jitter Hold [{'t': 18.616761, 'kind': 'watchdog_hold', 'why': 'script stopped because no target was sent for over 50 ms'}] script stopped because no target was sent for over 50 ms
+SCRIPT tail ended script stopped because no target was sent for over 50 ms made 117 sent 115 final-asks [(0.3638, 9.8143, 0.0), (0.3666, 9.8932, 0.0), (0.3666, 9.8932, 0.0), (0.3737, 10.0887, 0.0), (0.423, 11.2342, 0.0)] last-sent-z 9.8932 actual-setpoint-z 9.8902 measured-z 9.8879 lost None
+INTERVAL tail peak-ms 5.0 max-pass-ms 49.353 delay-requested [0, 46] max-work-ms 46.111
+REASON tail Hold [{'t': 20.29515, 'kind': 'watchdog_hold', 'why': 'script stopped because no target was sent for over 50 ms'}] script stopped because no target was sent for over 50 ms
+SCRIPT skip ended script stopped because no target was sent for over 50 ms made 2 sent 0 final-asks [(0.0006, 0.0, 0.0), (0.0496, 0.0358, 0.0)] last-sent-z None actual-setpoint-z 0.0 measured-z -0.0037 lost None
+INTERVAL skip peak-ms 0.0 max-pass-ms 48.947 delay-requested [46] max-work-ms 46.692
+REASON skip Hold [{'t': 21.473461, 'kind': 'watchdog_hold', 'why': 'script stopped because no target was sent for over 50 ms'}] script stopped because no target was sent for over 50 ms
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
