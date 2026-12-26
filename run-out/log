@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T05:50:29.838+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+G1-tennis-1-move a 19.57 [False, False, 84.0, 8.33, None] [None, None, False, 0.00518]
+G1-tennis-1-move b 31.33 [False, False, 79.4, 8.34, 0.6834] [None, None, True, 0.00284]
+G1-tennis-1-move l0 42.62 [False, False, 81.8, 8.33, 1.6085] [0.0308, 0.4683, True, 0.00401]
+G1-tennis-1-move s14 51.37 [False, False, 83.2, 8.32, None] [0.481, 0.6598, True, 0.00165]
+G1-tennis-1-move r.05 60.0 [False, False, 79.4, 8.06, None] [None, None, False, 0.0012]
+G1-tennis-1-move r.2 68.52 [False, False, 82.3, 8.45, None] [None, None, False, 0.0008]
+G1-tennis-1-move r.4 77.03 [False, False, 83.1, 8.42, None] [None, None, False, 0.0008]
+G1-tennis-1-move r1 85.29 [False, False, 85.0, 8.42, None] [None, None, False, 0.0016]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
