@@ -1,0 +1,28 @@
+9b5b90216edbbd0bdead768f43e8267046d6d2cf
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:14:37.319+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+RXA_MOVE 22 2 0 on {'outcome': 'done', 't': 7.487612, 'job': '6b2f3124aa23b4-2'} {'stream_expiries': 0, 'losses': 0, 'trips': 0, 'abandons': 0, 'bad': 0, 'missed': 0, 'tube_overflow': 0, 'telem_dropped': 0} {'stream_expiries': 0, 'losses': 0, 'trips': 0, 'abandons': 0, 'bad': 0, 'missed': 0, 'tube_overflow': 0, 'telem_dropped': 0}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-26T03:14:50.608+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+RXA_BEGIN Balance 0.4 9b5b90216edbbd0bdead768f43e8267046d6d2cf {'stream_expiries': 0, 'losses': 0, 'trips': 0, 'abandons': 0, 'bad': 0, 'missed': 0, 'tube_overflow': 0, 'telem_dropped': 0}
+RXA_BAL ordinary {"turns": 500, "sent": 500, "skips": 0, "delays": 0, "work": 0, "ttl_min_p50": [50.0, 50.0], "gap_p95_max": [2.317, 3.3], "over_ttl": 0, "over50": 0, "rx_max": 22.743, "delta": {"stream_expiries": 0, "losses": 0, "trips": 0, "abandons": 0, "bad": 0, "missed": 0, "tube_overflow": 0, "telem_dropped": 0}, "on": "on", "same_mode": true, "failed": null}
+RXA_BAL rxjitter {"turns": 500, "sent": 500, "skips": 0, "delays": 14, "work": 0, "ttl_min_p50": [50.0, 50.0], "gap_p95_max": [2.333, 3.774], "over_ttl": 0, "over50": 0, "rx_max": 59.099, "delta": {"stream_expiries": 0, "losses": 0, "trips": 0, "abandons": 0, "bad": 0, "missed": 0, "tube_overflow": 0, "telem_dropped": 0}, "on": "on", "same_mode": true, "failed": null}
+RXA_BAL pair {"turns": 400, "sent": 400, "skips": 0, "delays": 0, "work": 20, "ttl_min_p50": [50.0, 50.0], "gap_p95_max": [19.846, 43.003], "over_ttl": 0, "over50": 0, "rx_max": 20.014, "delta": {"stream_expiries": 0, "losses": 0, "trips": 0, "abandons": 0, "bad": 0, "missed": 0, "tube_overflow": 0, "telem_dropped": 0}, "on": "on", "same_mode": true, "failed": null}
+RXA_BAL work46 {"turns": 200, "sent": 200, "skips": 0, "delays": 0, "work": 10, "ttl_min_p50": [50.0, 50.0], "gap_p95_max": [7.823, 48.132], "over_ttl": 0, "over50": 0, "rx_max": 19.985, "delta": {"stream_expiries": 0, "losses": 0, "trips": 0, "abandons": 0, "bad": 0, "missed": 0, "tube_overflow": 0, "telem_dropped": 0}, "on": "on", "same_mode": true, "failed": null}
+RXA_TX_LOCK {'made': 11.1138333172401, 'ttl': 0.05, 'original_expiries': 0, 'before': ('Hold', True, 1, 'on'), 'delivered': 11.474038074080095, 'fresh_after': None, 'reactivated': ('PoseStream', False, 1, 'on'), 'after': ('Hold', True, 2, 'on'), 'losses': 0, 'trips': 0}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.RXA_REST 0.1 5.099999999999998 True
+.
+3 passed in 53.01s
