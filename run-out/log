@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_emu_stall.py 123.1 s 1105 MB
+cloudgreen: the cores were 15 % busy, memory peaked at 1.1 GB
+parts 1 passed 5 skipped 0 red 0 red_once []
