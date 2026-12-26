@@ -1,0 +1,34 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected b f.sample == Some(kind) -> f.sample.is_some()
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.39s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 8 tests
+test client_out::tests::a_hard_write_error_is_the_clients_end ... ok
+test client_out::tests::a_newer_telemetry_frame_replaces_the_one_not_begun_and_each_replaced_is_counted ... ok
+test client_out::tests::a_frame_the_socket_took_in_parts_arrives_whole_and_in_order ... ok
+test client_out::tests::a_telemetry_frame_already_begun_is_finished_and_the_newer_one_follows ... FAILED
+test client_out::tests::the_drop_count_is_reported_once_a_second_when_there_is_room ... ok
+test client_out::tests::telemetry_that_does_not_fit_is_dropped_and_counted_but_a_reply_that_does_not_fit_ends_the_session ... ok
+test client_out::tests::the_drop_count_waits_until_the_queue_has_room_for_it ... ok
+test client_out::tests::the_tape_waits_for_room_instead_of_being_dropped ... ok
+
+failures:
+
+---- client_out::tests::a_telemetry_frame_already_begun_is_finished_and_the_newer_one_follows stdout ----
+
+thread 'client_out::tests::a_telemetry_frame_already_begun_is_finished_and_the_newer_one_follows' (18942) panicked at crates/sp2-daemon/src/client_out.rs:281:9:
+assertion `left == right` failed: the begun frame is not a stale one: it goes out whole
+  left: 1
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    client_out::tests::a_telemetry_frame_already_begun_is_finished_and_the_newer_one_follows
+
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 203 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`
