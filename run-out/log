@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_real_move.py 61.7 s 1094 MB
+ok  tests/test_keeper_winddown.py 66.7 s 1298 MB
+ok  tests/test_real_emu.py 87.9 s 1228 MB
+ok  tests/test_fault_matrix_emu.py 48.7 s 1083 MB
+ok  tests/test_zerocheck.py 46.2 s 553 MB
+ok  tests/test_run_fault_emu.py 74.6 s 1576 MB
+ok  tests/test_landed_guard.py 11.4 s 317 MB
+ok  tests/test_ballplay.py 39.9 s 402 MB
+ok  tests/viewcube_input.test.mjs 1.2 s 97 MB
+ok  tests/test_imports.py 10.8 s 735 MB
+ok  tests/test_realwall.py 3.7 s 341 MB
+ok  tests/test_realbuild_companions.py 5.9 s 341 MB
+ok  tests/batch.test.mjs 0.8 s 72 MB
+ok  tests/test_move_verdict.py 30.6 s 1078 MB
+ok  tests/test_1559_enable_motion.py 3.7 s 282 MB
+ok  tests/test_move_end_verdict.py 3.9 s 313 MB
+ok  tests/control_busy_announce.test.mjs 0.8 s 98 MB
+ok  tests/test_fake_g474.py 3.7 s 269 MB
+ok  tests/replay_imu.test.mjs 1.2 s 108 MB
+ok  tests/test_ballgate.py 3.5 s 281 MB
+ok  tests/control_boardstate.test.mjs 0.8 s 101 MB
+ok  tests/catch_range.test.mjs 1.0 s 105 MB
+ok  tests/control_power.test.mjs 1.4 s 103 MB
+ok  tests/test_stop_lock_order.py 2.9 s 174 MB
+ok  tests/catch_pitcher_parts.test.mjs 0.6 s 80 MB
+ok  tests/control_lease.test.mjs 1.0 s 108 MB
+ok  tests/disturb_gesture_dispose.test.mjs 0.8 s 96 MB
+ok  tests/control_mode_controller.test.mjs 0.6 s 96 MB
+ok  tests/test_recalibrate.py 183.7 s 1414 MB
+cloudgreen: the cores were 92 % busy, memory peaked at 2.6 GB
+parts 29 passed 894 skipped 0 red 0 red_once []
