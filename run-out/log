@@ -1,0 +1,62 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+opencv 5.0.0 numpy 2.5.4
+base A 0 192 found 192 wrong 0 reacq 0 err [0.043, 0.18] confidence 0.953 ms 6.577 12.084
+base A 10 192 found 175 wrong 16 reacq 0 err [0.07, 0.248] confidence 0.781 ms 9.988 16.824
+base A 20 192 found 157 wrong 23 reacq 0 err [0.074, 0.239] confidence 0.687 ms 8.793 16.474
+base A 30 192 found 133 wrong 28 reacq 0 err [0.108, 0.432] confidence 0.625 ms 8.388 17.111
+base A 40 192 found 52 wrong 32 reacq 0 err [0.092, 0.531] confidence 0.64 ms 7.965 18.338
+base A 50 192 found 4 wrong 29 reacq 0 err [1.644, 2.214] confidence 0.593 ms 7.271 17.13
+base A 60 192 found 0 wrong 29 reacq 0 err ['-', '-'] confidence - ms 3.126 15.547
+base A balls 1344 found 713 wrong 157 reacq 0 err [0.071, 0.312] confidence 0.749 ms 7.866 16.998
+base A decoys 224 found 0 wrong 31 reacq 0 err ['-', '-'] confidence - ms 4.313 64.766
+false [('ball', 157), ('board', 0), ('empty', 0), ('holes', 0), ('lamp', 0), ('ring', 31), ('spots', 0), ('sticker', 0)]
+base T 0 192 found 192 wrong 0 reacq 0 err [0.045, 0.182] confidence 0.953 ms 3.812 6.269
+base T 10 192 found 192 wrong 0 reacq 0 err [0.071, 0.226] confidence 0.781 ms 3.765 6.983
+base T 20 192 found 192 wrong 0 reacq 0 err [0.079, 0.261] confidence 0.687 ms 3.741 6.671
+base T 30 192 found 186 wrong 0 reacq 1 err [0.107, 0.388] confidence 0.639 ms 3.752 11.585
+base T 40 192 found 122 wrong 7 reacq 0 err [0.158, 1.706] confidence 0.594 ms 5.476 17.235
+base T 50 192 found 45 wrong 28 reacq 15 err [0.819, 2.829] confidence 0.562 ms 7.756 20.328
+base T 60 192 found 34 wrong 40 reacq 15 err [0.994, 2.895] confidence 0.531 ms 7.379 19.645
+base T balls 1344 found 963 wrong 75 reacq 31 err [0.088, 1.114] confidence 0.703 ms 5.095 18.41
+base T decoys 224 found 0 wrong 33 reacq 0 err ['-', '-'] confidence - ms 6.199 69.255
+false [('ball', 75), ('board', 1), ('empty', 0), ('holes', 0), ('lamp', 0), ('ring', 32), ('spots', 0), ('sticker', 0)]
+sphere A 0 192 found 192 wrong 0 reacq 0 err [0.043, 0.155] confidence 0.953 ms 5.19 15.852
+sphere A 10 192 found 192 wrong 0 reacq 0 err [0.053, 0.194] confidence 0.841 ms 8.379 16.576
+sphere A 20 192 found 192 wrong 0 reacq 0 err [0.05, 0.203] confidence 0.801 ms 8.185 15.241
+sphere A 30 192 found 192 wrong 0 reacq 0 err [0.065, 0.224] confidence 0.764 ms 8.397 13.989
+sphere A 40 192 found 192 wrong 0 reacq 0 err [0.061, 0.278] confidence 0.738 ms 7.665 13.061
+sphere A 50 192 found 185 wrong 0 reacq 0 err [0.086, 0.292] confidence 0.675 ms 7.666 13.132
+sphere A 60 192 found 156 wrong 0 reacq 0 err [0.103, 0.41] confidence 0.643 ms 6.764 11.037
+sphere A balls 1344 found 1301 wrong 0 reacq 0 err [0.063, 0.255] confidence 0.775 ms 7.611 15.607
+sphere A decoys 224 found 0 wrong 0 reacq 0 err ['-', '-'] confidence - ms 1.719 14.781
+false [('ball', 0), ('board', 0), ('empty', 0), ('holes', 0), ('lamp', 0), ('ring', 0), ('spots', 0), ('sticker', 0)]
+sphere T 0 192 found 192 wrong 0 reacq 0 err [0.045, 0.161] confidence 0.953 ms 2.543 3.284
+sphere T 10 192 found 192 wrong 0 reacq 0 err [0.052, 0.197] confidence 0.835 ms 2.586 4.032
+sphere T 20 192 found 192 wrong 0 reacq 0 err [0.054, 0.213] confidence 0.795 ms 2.52 3.747
+sphere T 30 192 found 192 wrong 0 reacq 0 err [0.064, 0.209] confidence 0.763 ms 2.486 4.046
+sphere T 40 192 found 192 wrong 0 reacq 0 err [0.06, 0.245] confidence 0.737 ms 2.496 4.058
+sphere T 50 192 found 190 wrong 0 reacq 1 err [0.082, 0.296] confidence 0.674 ms 2.478 5.054
+sphere T 60 192 found 179 wrong 0 reacq 2 err [0.119, 0.594] confidence 0.632 ms 2.485 8.988
+sphere T balls 1344 found 1329 wrong 0 reacq 3 err [0.063, 0.261] confidence 0.768 ms 2.528 8.169
+sphere T decoys 224 found 0 wrong 0 reacq 0 err ['-', '-'] confidence - ms 3.901 20.612
+false [('ball', 0), ('board', 0), ('empty', 0), ('holes', 0), ('lamp', 0), ('ring', 0), ('spots', 0), ('sticker', 0)]
+no_round A 0 192 found 192 wrong 0 reacq 0 err [0.043, 0.155] confidence 0.953 ms 5.011 14.557
+no_round A 10 192 found 192 wrong 0 reacq 0 err [0.053, 0.194] confidence 0.841 ms 8.008 16.335
+no_round A 20 192 found 192 wrong 0 reacq 0 err [0.05, 0.203] confidence 0.801 ms 7.91 14.298
+no_round A 30 192 found 192 wrong 0 reacq 0 err [0.065, 0.224] confidence 0.764 ms 8.07 13.245
+no_round A 40 192 found 192 wrong 0 reacq 0 err [0.061, 0.278] confidence 0.738 ms 7.55 12.858
+no_round A 50 192 found 185 wrong 0 reacq 0 err [0.086, 0.292] confidence 0.675 ms 7.47 13.57
+no_round A 60 192 found 156 wrong 0 reacq 0 err [0.103, 0.41] confidence 0.643 ms 6.201 11.674
+no_round A balls 1344 found 1301 wrong 0 reacq 0 err [0.063, 0.255] confidence 0.775 ms 7.407 15.252
+no_round A decoys 224 found 0 wrong 0 reacq 0 err ['-', '-'] confidence - ms 1.645 15.57
+false [('ball', 0), ('board', 0), ('empty', 0), ('holes', 0), ('lamp', 0), ('ring', 0), ('spots', 0), ('sticker', 0)]
+no_round T 0 192 found 192 wrong 0 reacq 0 err [0.045, 0.161] confidence 0.953 ms 2.528 3.252
+no_round T 10 192 found 192 wrong 0 reacq 0 err [0.052, 0.197] confidence 0.835 ms 2.589 3.736
+no_round T 20 192 found 192 wrong 0 reacq 0 err [0.054, 0.213] confidence 0.795 ms 2.528 3.921
+no_round T 30 192 found 192 wrong 0 reacq 0 err [0.064, 0.209] confidence 0.763 ms 2.476 4.397
+no_round T 40 192 found 192 wrong 0 reacq 0 err [0.06, 0.245] confidence 0.737 ms 2.434 3.663
+no_round T 50 192 found 190 wrong 0 reacq 1 err [0.082, 0.296] confidence 0.674 ms 2.382 5.064
+no_round T 60 192 found 179 wrong 0 reacq 2 err [0.119, 0.594] confidence 0.632 ms 2.511 9.197
+no_round T balls 1344 found 1329 wrong 0 reacq 3 err [0.063, 0.261] confidence 0.768 ms 2.509 8.438
+no_round T decoys 224 found 0 wrong 0 reacq 0 err ['-', '-'] confidence - ms 3.816 20.286
+false [('ball', 0), ('board', 0), ('empty', 0), ('holes', 0), ('lamp', 0), ('ring', 0), ('spots', 0), ('sticker', 0)]
