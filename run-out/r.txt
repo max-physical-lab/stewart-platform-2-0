@@ -1,0 +1,86 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..........................FF.........                                    [100%]
+=================================== FAILURES ===================================
+_ test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[False] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f24418df6b0>
+over = False
+
+    @pytest.mark.parametrize("over", [False, True])
+    def test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera(monkeypatch, over):
+        """A broken view must be released even during the return to level after a timed trial."""
+        ends: list[str] = []
+        monkeypatch.setattr(realmodes, "finish_trial", lambda live, tr, mt, ended, *a: ends.append(ended))
+        camd, balance = Camd(), Balancing()
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        runner, rows, look = tick(rs, balance)
+        live: Any = real_live(None, lambda m: None)
+        live.session = session_stub(host=runner.host, runner=runner, log=runner.log)
+        live.spec = SimpleNamespace(kind="real")
+        runner.host.power = "on"
+        live.trials.trial = SimpleNamespace(over=lambda t: over, mode="balance", record=None)
+        live.trials.mark, live.trials.camera = runner.mark(), rs.hold()
+        assert until(lambda: look() or balance.seen > 3)
+        camd.drop()
+        assert until(lambda: look() or rows)
+        realhold.watch(live)
+        realhold.watch(live)
+        why = "camd closed the socket"
+        said = [("camera_fault", {"why": why}), ("watchdog_hold", {"why": f"the camera stopped: {why}"})]
+        assert until(lambda: bool(ends)) and ends == [f"the camera stopped: {why}"] and rows == said
+>       assert live.trials.trial is None and isinstance(runner.host.mode, HoldMode) and rs.state == "idle"
+E       AssertionError: assert (None is None and True and 'dead' == 'idle'
+E        +  where None = TrialState(trial=None, meter=None, mark=(0, 0), camera=None, finishes=<host.served.livestate.LastWrites object at 0x7f24418f5be0>).trial
+E        +    where TrialState(trial=None, meter=None, mark=(0, 0), camera=None, finishes=<host.served.livestate.LastWrites object at 0x7f24418f5be0>) = <host.served.reallive.RealLive object at 0x7f2443d056d0>.trials
+E        +  and   True = isinstance(<host.session.basicmodes.Hold object at 0x7f24407df890>, HoldMode)
+E        +    where <host.session.basicmodes.Hold object at 0x7f24407df890> = <tests.livestub.host_stub.<locals>.Still object at 0x7f2443db67b0>.mode
+E        +      where <tests.livestub.host_stub.<locals>.Still object at 0x7f2443db67b0> = <host.served.rtrun.RtRunner object at 0x7f244181e7b0>.host
+E         
+E         - idle
+E         + dead)
+
+tests/test_camera_lost.py:508: AssertionError
+_ test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[True] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f2443d6dc50>
+over = True
+
+    @pytest.mark.parametrize("over", [False, True])
+    def test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera(monkeypatch, over):
+        """A broken view must be released even during the return to level after a timed trial."""
+        ends: list[str] = []
+        monkeypatch.setattr(realmodes, "finish_trial", lambda live, tr, mt, ended, *a: ends.append(ended))
+        camd, balance = Camd(), Balancing()
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        runner, rows, look = tick(rs, balance)
+        live: Any = real_live(None, lambda m: None)
+        live.session = session_stub(host=runner.host, runner=runner, log=runner.log)
+        live.spec = SimpleNamespace(kind="real")
+        runner.host.power = "on"
+        live.trials.trial = SimpleNamespace(over=lambda t: over, mode="balance", record=None)
+        live.trials.mark, live.trials.camera = runner.mark(), rs.hold()
+        assert until(lambda: look() or balance.seen > 3)
+        camd.drop()
+        assert until(lambda: look() or rows)
+        realhold.watch(live)
+        realhold.watch(live)
+        why = "camd closed the socket"
+        said = [("camera_fault", {"why": why}), ("watchdog_hold", {"why": f"the camera stopped: {why}"})]
+        assert until(lambda: bool(ends)) and ends == [f"the camera stopped: {why}"] and rows == said
+>       assert live.trials.trial is None and isinstance(runner.host.mode, HoldMode) and rs.state == "idle"
+E       AssertionError: assert (None is None and True and 'dead' == 'idle'
+E        +  where None = TrialState(trial=None, meter=None, mark=(0, 0), camera=None, finishes=<host.served.livestate.LastWrites object at 0x7f24407c2580>).trial
+E        +    where TrialState(trial=None, meter=None, mark=(0, 0), camera=None, finishes=<host.served.livestate.LastWrites object at 0x7f24407c2580>) = <host.served.reallive.RealLive object at 0x7f2443d04e10>.trials
+E        +  and   True = isinstance(<host.session.basicmodes.Hold object at 0x7f24407cdbb0>, HoldMode)
+E        +    where <host.session.basicmodes.Hold object at 0x7f24407cdbb0> = <tests.livestub.host_stub.<locals>.Still object at 0x7f2443db6270>.mode
+E        +      where <tests.livestub.host_stub.<locals>.Still object at 0x7f2443db6270> = <host.served.rtrun.RtRunner object at 0x7f244181f1d0>.host
+E         
+E         - idle
+E         + dead)
+
+tests/test_camera_lost.py:508: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[False]
+FAILED tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[True]
+2 failed, 35 passed in 2.70s
+RC:1
