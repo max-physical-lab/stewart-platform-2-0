@@ -1,0 +1,272 @@
+93f0a3914a3cedb2a0600071b99494935426b60e
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................................ [ 23%]
+........................................................................ [ 47%]
+........................................................................ [ 71%]
+..F..................................................................... [ 94%]
+................                                                         [100%]
+=================================== FAILURES ===================================
+_ test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_balance_no_command_of_w0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7faedb484130>
+capsys = <_pytest.capture.CaptureFixture object at 0x7faed860d160>
+
+    def test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was(
+        tmp_path: Path, monkeypatch, capsys
+    ):
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        unsent: list[Any] = []
+        margins: list[LoopMargin] = []
+    
+        async def go():
+            async with emu_server(booted=True, camera="emu") as (c, hub, live):
+                a = await c.ws_connect("/ws")
+                me = (await next_msg(a, "hello"))["you"]
+                await a.send_str(json.dumps({"type": "claim"}))
+                await until(lambda: hub.lease.holder == me)
+                await enable_on(a, live, 60)
+                await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+                await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, 0], "height": 0, "v": [0, 0]}))
+                s = live.session
+                link = s.machine
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 30, "record": "late"}))
+                await until(lambda: _margin(live), 120)
+                margin, mode = _margin(live), s.host.mode
+                law = mode.policy if isinstance(mode, Balance) else None
+                assert margin is not None and isinstance(law, Balancer) and law.K is not None and law.limits is not None
+                assert margin == loop_margin(law.K, law.limits.omega, law.spec.calm, law.lag), (
+                    "the margin is of another law than the one that runs"
+                )
+                margins.append(margin)
+                bound = margin.max_command_age_s * 1e3
+                t0 = s.host.t
+                await until(lambda: s.host.t > t0 + 1.5, 60)
+                stats = link.stats
+                assert _margin(live) == margin and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, stats
+                assert link.log.events("rt_stream_expired") == [], "a stream that is fed was written down as run out"
+    
+                with monkeypatch.context() as cut:
+                    cut.setattr(link.client, "send_pose_target", lambda pose, ttl_s: unsent.append(pose))
+                    why = (await next_msg(a, "trial", timeout=120))["ended"]
+                assert "ms old" in why and f"{bound:.0f} ms" in why and "no newer command reached the plate" in why, why
+                assert (await next_msg(a, "recorded", timeout=180))["name"] == "late"
+                assert unsent and isinstance(s.host.mode, Hold) and s.runner.tripped is None
+                assert s.status().state == "on" and set(s.status().drives) == {"on"}  # held, with power
+                assert [e["why"] for e in link.log.events("watchdog_hold")] == [why]
+                (row,) = link.log.events("rt_stream_expired")
+                assert (row["total"], row["new"]) == (1, 1) and row["aim_age_ms"] > 1e3 * POSE_TTL_S, row
+    
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 2}))
+                assert (await next_msg(a, "trial", timeout=120))["ended"] == "done"
+                await a.close()
+    
+>       run(go(), 500)
+
+tests/test_command_age_emu.py:88: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+            a = await c.ws_connect("/ws")
+            me = (await next_msg(a, "hello"))["you"]
+            await a.send_str(json.dumps({"type": "claim"}))
+            await until(lambda: hub.lease.holder == me)
+            await enable_on(a, live, 60)
+            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+            await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, 0], "height": 0, "v": [0, 0]}))
+            s = live.session
+            link = s.machine
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 30, "record": "late"}))
+            await until(lambda: _margin(live), 120)
+            margin, mode = _margin(live), s.host.mode
+            law = mode.policy if isinstance(mode, Balance) else None
+            assert margin is not None and isinstance(law, Balancer) and law.K is not None and law.limits is not None
+            assert margin == loop_margin(law.K, law.limits.omega, law.spec.calm, law.lag), (
+                "the margin is of another law than the one that runs"
+            )
+            margins.append(margin)
+            bound = margin.max_command_age_s * 1e3
+            t0 = s.host.t
+            await until(lambda: s.host.t > t0 + 1.5, 60)
+            stats = link.stats
+            assert _margin(live) == margin and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, stats
+            assert link.log.events("rt_stream_expired") == [], "a stream that is fed was written down as run out"
+    
+            with monkeypatch.context() as cut:
+                cut.setattr(link.client, "send_pose_target", lambda pose, ttl_s: unsent.append(pose))
+                why = (await next_msg(a, "trial", timeout=120))["ended"]
+            assert "ms old" in why and f"{bound:.0f} ms" in why and "no newer command reached the plate" in why, why
+            assert (await next_msg(a, "recorded", timeout=180))["name"] == "late"
+            assert unsent and isinstance(s.host.mode, Hold) and s.runner.tripped is None
+            assert s.status().state == "on" and set(s.status().drives) == {"on"}  # held, with power
+            assert [e["why"] for e in link.log.events("watchdog_hold")] == [why]
+            (row,) = link.log.events("rt_stream_expired")
+>           assert (row["total"], row["new"]) == (1, 1) and row["aim_age_ms"] > 1e3 * POSE_TTL_S, row
+E           AssertionError: {'t': 9.913278, 'kind': 'rt_stream_expired', 'total': 1, 'new': 1, ...}
+E           assert ((1, 1) == (1, 1)
+E             
+E             Use -v to get more diff and 49.99514479876055 > (1000.0 * 0.05))
+
+tests/test_command_age_emu.py:82: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T02:44:56.896+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=============================== warnings summary ===============================
+tests/test_rtrun_host_died.py::test_an_unexpected_error_in_the_sync_loop_logs_host_died_and_stops_the_drives
+tests/test_rtrun_host_died.py::test_while_the_host_death_stop_is_under_way_failed_never_says_the_drives_were_told_stop
+tests/test_rtrun_host_died.py::test_an_unexpected_error_from_the_host_death_stop_still_ends_with_a_stop_failed_row
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 250, in _loop
+      self.mirror_host()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_rtrun_host_died.py", line 66, in boom
+      raise e
+  ZeroDivisionError: a bug in the sync loop
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_rtrun_host_died.py::test_an_rt_error_in_the_sync_loop_logs_host_died_and_stops_the_drives
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 250, in _loop
+      self.mirror_host()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_rtrun_host_died.py", line 66, in boom
+      raise e
+  host.rtclient.conn.RtError: the daemon did not answer
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_rtrun_host_died.py::test_two_holds_in_a_row_without_an_answer_log_host_died_and_stop_the_drives
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 261, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 257, in step
+      if self._hold.taken(r.log):
+         ~~~~~~~~~~~~~~~~^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 95, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+  host.rtclient.conn.RtError: no answer to the hold
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_rtrun_host_died.py::test_a_failed_link_reader_logs_host_died_and_stops_the_drives
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 248, in _loop
+      raise RuntimeError(err)
+  RuntimeError: the telemetry reader died
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_rtrun_host_died.py::test_a_dead_daemon_logs_host_died_and_a_stop_failed_row_for_the_stop_it_cannot_take
+tests/test_rtrun_host_died.py::test_a_machine_whose_daemon_died_is_never_opened_again
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 248, in _loop
+      raise RuntimeError(err)
+  RuntimeError: sp2-daemon exited unexpectedly with code -9
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_command_age_emu.py::test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was
+1 failed, 303 passed, 8 warnings in 348.37s (0:05:48)
