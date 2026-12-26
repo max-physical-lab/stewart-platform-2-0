@@ -1,0 +1,5 @@
+unpatched (0, ['52 passed in 74.21s (0:01:14)'])
+caught no wait (1, ['FAILED tests/test_rezero.py::test_a_reading_made_before_the_origin_is_not_judged_however_late_it_comes[0.2]', 'FAILED tests/test_rezero.py::test_a_reading_made_before_the_origin_is_not_judged_however_late_it_comes[inf]'])
+caught gives up open (1, ['FAILED tests/test_rezero.py::test_a_reading_made_before_the_origin_is_not_judged_however_late_it_comes[inf]'])
+caught any cfg (1, ['FAILED tests/test_rezero.py::test_a_reading_made_before_the_origin_is_not_judged_however_late_it_comes[0.2]', 'FAILED tests/test_rezero.py::test_a_reading_made_before_the_origin_is_not_judged_however_late_it_comes[inf]'])
+caught gives up early (1, ['FAILED tests/test_rezero.py::test_a_reading_made_before_the_origin_is_not_judged_however_late_it_comes[0.2]'])
