@@ -1,0 +1,30 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+diff --git a/control/balancer.py b/control/balancer.py
+index ac98d43ba..c6541f58e 100644
+--- a/control/balancer.py
++++ b/control/balancer.py
+@@ -213,9 +213,11 @@ def bias_ahead(est: dict[str, Any], late: float) -> NDArray[np.float64]:
+         return base
+     # The side's uncertainty adds late² tr(P_xy) to the mean squared speed. Drag can only act along
+     # this direction until it stops the ball, limiting its impulse even on a noisy reversal.
+-    confidence = speed / math.sqrt(speed * speed + late * late * est["heavy_var"])
+-    if late * est["drag"] > speed:
+-        confidence *= speed / (late * est["drag"])
++    drag = est["drag"]
++    rolling = min(late, speed / drag) if drag > 0 else late
++    confidence = speed / math.sqrt(speed * speed + rolling * rolling * (est["heavy_var"] + drag**2))
++    if late * drag > speed:
++        confidence = min(confidence, speed / (late * drag))
+     angle = speed * late / r
+     # Only the component along travel turns in the plane. At 200 mm/s, r=20 mm and 160 ms,
+     # phase uncertainty alone costs 8% of the predicted amplitude.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heavy 113.0 43.050953541267745 40.17855504322941
+heavy 0.0 13.280980402723927 2.4958668765461884
+circle 0 0 71.96249528388846 135.00091049353836 60.982656436041225 86.82496683786918
+circle -3 0 78.7273953676775 135.36557842092947 65.77119903678506 86.82496683786918
+circle 3 0 75.87758434382324 134.63100246702135 63.85711655946219 86.82496683786918
+circle -8 0 96.06651058732504 135.98092394525221 78.35152131869134 86.82496683786918
+circle 8 0 91.24209464257726 134.01699361125017 75.18065070140216 86.82496683786918
+circle 0 0.2 72.05126172145492 134.99832635182625 60.39523370603732 86.3761518453264
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
