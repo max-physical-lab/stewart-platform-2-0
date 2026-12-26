@@ -1,0 +1,121 @@
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 100, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 3.1, 'speed': 139.0, 'r_est': 3.7, 'r_ball': 7.0, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 100, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.03, 'sigma14_gap': None, 'r_true': 3.1, 'speed': 139.0, 'r_est': 3.7, 'r_ball': 7.0, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 100, 'variant': 'new', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 3.1, 'speed': 139.0, 'r_est': 3.7, 'r_ball': 7.0, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 100, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 3.1, 'speed': 139.0, 'r_est': 3.7, 'r_ball': 7.0, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 100, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 3.1, 'speed': 139.0, 'r_est': 3.7, 'r_ball': 7.0, 'lies': False, 'sigma_cut': 0.17}
+progress seed=100 elapsed=3s counts={'brake': 1, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 101, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 4.4, 'speed': 140.0, 'r_est': 5.0, 'r_ball': 8.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 101, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.03, 'sigma14_gap': None, 'r_true': 4.4, 'speed': 140.0, 'r_est': 5.0, 'r_ball': 8.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 101, 'variant': 'new', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 4.4, 'speed': 140.0, 'r_est': 5.0, 'r_ball': 8.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 101, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 4.4, 'speed': 140.0, 'r_est': 5.0, 'r_ball': 8.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 101, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 4.4, 'speed': 140.0, 'r_est': 5.0, 'r_ball': 8.3, 'lies': False, 'sigma_cut': 0.17}
+progress seed=101 elapsed=6s counts={'brake': 2, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 102, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 0.7, 'speed': 135.0, 'r_est': 1.3, 'r_ball': 4.7, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 102, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.03, 'sigma14_gap': None, 'r_true': 0.7, 'speed': 135.0, 'r_est': 1.3, 'r_ball': 4.7, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 102, 'variant': 'new', 'lost': False, 'lvl_gap': 0.49, 'sigma14_gap': 0.49, 'r_true': 0.7, 'speed': 135.0, 'r_est': 1.3, 'r_ball': 4.7, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 102, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.49, 'sigma14_gap': 0.49, 'r_true': 0.7, 'speed': 135.0, 'r_est': 1.3, 'r_ball': 4.7, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 102, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': 0.49, 'r_true': 0.7, 'speed': 135.0, 'r_est': 1.3, 'r_ball': 4.7, 'lies': False, 'sigma_cut': 0.17}
+progress seed=102 elapsed=9s counts={'brake': 3, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 103, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 1.7, 'speed': 129.0, 'r_est': 1.1, 'r_ball': 2.5, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 103, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.03, 'sigma14_gap': None, 'r_true': 1.7, 'speed': 129.0, 'r_est': 1.1, 'r_ball': 2.5, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 103, 'variant': 'new', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 1.7, 'speed': 129.0, 'r_est': 1.1, 'r_ball': 2.5, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 103, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 1.7, 'speed': 129.0, 'r_est': 1.1, 'r_ball': 2.5, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 103, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 1.7, 'speed': 129.0, 'r_est': 1.1, 'r_ball': 2.5, 'lies': False, 'sigma_cut': 0.17}
+progress seed=103 elapsed=12s counts={'brake': 4, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 104, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 1.1, 'speed': 135.0, 'r_est': 1.8, 'r_ball': 5.1, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 104, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.03, 'sigma14_gap': None, 'r_true': 1.1, 'speed': 135.0, 'r_est': 1.8, 'r_ball': 5.1, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 104, 'variant': 'new', 'lost': False, 'lvl_gap': 0.495, 'sigma14_gap': 0.495, 'r_true': 1.1, 'speed': 135.0, 'r_est': 1.8, 'r_ball': 5.1, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 104, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.495, 'sigma14_gap': 0.495, 'r_true': 1.1, 'speed': 135.0, 'r_est': 1.8, 'r_ball': 5.1, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 104, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': 0.495, 'r_true': 1.1, 'speed': 135.0, 'r_est': 1.8, 'r_ball': 5.1, 'lies': False, 'sigma_cut': 0.17}
+progress seed=104 elapsed=15s counts={'brake': 5, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 105, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 4.1, 'speed': 140.0, 'r_est': 4.7, 'r_ball': 7.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 105, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.025, 'sigma14_gap': None, 'r_true': 4.1, 'speed': 140.0, 'r_est': 4.7, 'r_ball': 7.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 105, 'variant': 'new', 'lost': False, 'lvl_gap': 0.495, 'sigma14_gap': 0.495, 'r_true': 4.1, 'speed': 140.0, 'r_est': 4.7, 'r_ball': 7.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 105, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.495, 'sigma14_gap': 0.495, 'r_true': 4.1, 'speed': 140.0, 'r_est': 4.7, 'r_ball': 7.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 105, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': 0.495, 'r_true': 4.1, 'speed': 140.0, 'r_est': 4.7, 'r_ball': 7.3, 'lies': False, 'sigma_cut': 0.17}
+progress seed=105 elapsed=18s counts={'brake': 6, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 106, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 0.7, 'speed': 132.0, 'r_est': 0.3, 'r_ball': 3.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 106, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.03, 'sigma14_gap': None, 'r_true': 0.7, 'speed': 132.0, 'r_est': 0.3, 'r_ball': 3.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 106, 'variant': 'new', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 0.7, 'speed': 132.0, 'r_est': 0.3, 'r_ball': 3.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 106, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 0.7, 'speed': 132.0, 'r_est': 0.3, 'r_ball': 3.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 106, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 0.7, 'speed': 132.0, 'r_est': 0.3, 'r_ball': 3.3, 'lies': False, 'sigma_cut': 0.17}
+progress seed=106 elapsed=21s counts={'brake': 7, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 107, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 3.3, 'speed': 138.0, 'r_est': 3.9, 'r_ball': 6.6, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 107, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.025, 'sigma14_gap': None, 'r_true': 3.3, 'speed': 138.0, 'r_est': 3.9, 'r_ball': 6.6, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 107, 'variant': 'new', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 3.3, 'speed': 138.0, 'r_est': 3.9, 'r_ball': 6.6, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 107, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 3.3, 'speed': 138.0, 'r_est': 3.9, 'r_ball': 6.6, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 107, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 3.3, 'speed': 138.0, 'r_est': 3.9, 'r_ball': 6.6, 'lies': False, 'sigma_cut': 0.17}
+progress seed=107 elapsed=24s counts={'brake': 8, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 108, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 1.1, 'speed': 135.0, 'r_est': 1.7, 'r_ball': 4.9, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 108, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.03, 'sigma14_gap': None, 'r_true': 1.1, 'speed': 135.0, 'r_est': 1.7, 'r_ball': 4.9, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 108, 'variant': 'new', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 1.1, 'speed': 135.0, 'r_est': 1.7, 'r_ball': 4.9, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 108, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 1.1, 'speed': 135.0, 'r_est': 1.7, 'r_ball': 4.9, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 108, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 1.1, 'speed': 135.0, 'r_est': 1.7, 'r_ball': 4.9, 'lies': False, 'sigma_cut': 0.17}
+progress seed=108 elapsed=26s counts={'brake': 9, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 109, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 2.9, 'speed': 138.0, 'r_est': 3.4, 'r_ball': 5.8, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 109, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.025, 'sigma14_gap': None, 'r_true': 2.9, 'speed': 138.0, 'r_est': 3.4, 'r_ball': 5.8, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 109, 'variant': 'new', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 2.9, 'speed': 138.0, 'r_est': 3.4, 'r_ball': 5.8, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 109, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 2.9, 'speed': 138.0, 'r_est': 3.4, 'r_ball': 5.8, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 109, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 2.9, 'speed': 138.0, 'r_est': 3.4, 'r_ball': 5.8, 'lies': False, 'sigma_cut': 0.17}
+progress seed=109 elapsed=29s counts={'brake': 10, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 110, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 0.4, 'speed': 134.0, 'r_est': 1.0, 'r_ball': 4.4, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 110, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.03, 'sigma14_gap': None, 'r_true': 0.4, 'speed': 134.0, 'r_est': 1.0, 'r_ball': 4.4, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 110, 'variant': 'new', 'lost': False, 'lvl_gap': 0.495, 'sigma14_gap': 0.495, 'r_true': 0.4, 'speed': 134.0, 'r_est': 1.0, 'r_ball': 4.4, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 110, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.495, 'sigma14_gap': 0.495, 'r_true': 0.4, 'speed': 134.0, 'r_est': 1.0, 'r_ball': 4.4, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 110, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': 0.495, 'r_true': 0.4, 'speed': 134.0, 'r_est': 1.0, 'r_ball': 4.4, 'lies': False, 'sigma_cut': 0.17}
+progress seed=110 elapsed=32s counts={'brake': 11, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 111, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 0.4, 'speed': 135.0, 'r_est': 1.1, 'r_ball': 4.4, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 111, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.03, 'sigma14_gap': None, 'r_true': 0.4, 'speed': 135.0, 'r_est': 1.1, 'r_ball': 4.4, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 111, 'variant': 'new', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 0.4, 'speed': 135.0, 'r_est': 1.1, 'r_ball': 4.4, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 111, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 0.4, 'speed': 135.0, 'r_est': 1.1, 'r_ball': 4.4, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 111, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 0.4, 'speed': 135.0, 'r_est': 1.1, 'r_ball': 4.4, 'lies': False, 'sigma_cut': 0.17}
+progress seed=111 elapsed=36s counts={'brake': 12, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 112, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 3.2, 'speed': 138.0, 'r_est': 3.9, 'r_ball': 7.1, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 112, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.03, 'sigma14_gap': None, 'r_true': 3.2, 'speed': 138.0, 'r_est': 3.9, 'r_ball': 7.1, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 112, 'variant': 'new', 'lost': False, 'lvl_gap': 0.49, 'sigma14_gap': 0.49, 'r_true': 3.2, 'speed': 138.0, 'r_est': 3.9, 'r_ball': 7.1, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 112, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.49, 'sigma14_gap': 0.49, 'r_true': 3.2, 'speed': 138.0, 'r_est': 3.9, 'r_ball': 7.1, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 112, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': 0.49, 'r_true': 3.2, 'speed': 138.0, 'r_est': 3.9, 'r_ball': 7.1, 'lies': False, 'sigma_cut': 0.17}
+progress seed=112 elapsed=39s counts={'brake': 13, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 113, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 3.2, 'speed': 139.0, 'r_est': 3.8, 'r_ball': 6.4, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 113, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.025, 'sigma14_gap': None, 'r_true': 3.2, 'speed': 139.0, 'r_est': 3.8, 'r_ball': 6.4, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 113, 'variant': 'new', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 3.2, 'speed': 139.0, 'r_est': 3.8, 'r_ball': 6.4, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 113, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 3.2, 'speed': 139.0, 'r_est': 3.8, 'r_ball': 6.4, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 113, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 3.2, 'speed': 139.0, 'r_est': 3.8, 'r_ball': 6.4, 'lies': False, 'sigma_cut': 0.17}
+progress seed=113 elapsed=42s counts={'brake': 14, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 114, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 0.8, 'speed': 132.0, 'r_est': 0.3, 'r_ball': 3.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 114, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.03, 'sigma14_gap': None, 'r_true': 0.8, 'speed': 132.0, 'r_est': 0.3, 'r_ball': 3.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 114, 'variant': 'new', 'lost': False, 'lvl_gap': 0.49, 'sigma14_gap': 0.49, 'r_true': 0.8, 'speed': 132.0, 'r_est': 0.3, 'r_ball': 3.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 114, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.49, 'sigma14_gap': 0.49, 'r_true': 0.8, 'speed': 132.0, 'r_est': 0.3, 'r_ball': 3.3, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 114, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': 0.49, 'r_true': 0.8, 'speed': 132.0, 'r_est': 0.3, 'r_ball': 3.3, 'lies': False, 'sigma_cut': 0.17}
+progress seed=114 elapsed=45s counts={'brake': 15, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 115, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 1.4, 'speed': 130.0, 'r_est': 0.9, 'r_ball': 2.0, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 115, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.025, 'sigma14_gap': None, 'r_true': 1.4, 'speed': 130.0, 'r_est': 0.9, 'r_ball': 2.0, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 115, 'variant': 'new', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 1.4, 'speed': 130.0, 'r_est': 0.9, 'r_ball': 2.0, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 115, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 1.4, 'speed': 130.0, 'r_est': 0.9, 'r_ball': 2.0, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 115, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 1.4, 'speed': 130.0, 'r_est': 0.9, 'r_ball': 2.0, 'lies': False, 'sigma_cut': 0.17}
+progress seed=115 elapsed=49s counts={'brake': 16, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 116, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 2.8, 'speed': 138.0, 'r_est': 3.5, 'r_ball': 6.8, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 116, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.03, 'sigma14_gap': None, 'r_true': 2.8, 'speed': 138.0, 'r_est': 3.5, 'r_ball': 6.8, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 116, 'variant': 'new', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 2.8, 'speed': 138.0, 'r_est': 3.5, 'r_ball': 6.8, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 116, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 2.8, 'speed': 138.0, 'r_est': 3.5, 'r_ball': 6.8, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 116, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 2.8, 'speed': 138.0, 'r_est': 3.5, 'r_ball': 6.8, 'lies': False, 'sigma_cut': 0.17}
+progress seed=116 elapsed=52s counts={'brake': 17, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 117, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 0.7, 'speed': 134.0, 'r_est': 1.3, 'r_ball': 4.0, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 117, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.025, 'sigma14_gap': None, 'r_true': 0.7, 'speed': 134.0, 'r_est': 1.3, 'r_ball': 4.0, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 117, 'variant': 'new', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 0.7, 'speed': 134.0, 'r_est': 1.3, 'r_ball': 4.0, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 117, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 0.7, 'speed': 134.0, 'r_est': 1.3, 'r_ball': 4.0, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 117, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 0.7, 'speed': 134.0, 'r_est': 1.3, 'r_ball': 4.0, 'lies': False, 'sigma_cut': 0.17}
+progress seed=117 elapsed=55s counts={'brake': 18, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 118, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 2.0, 'speed': 137.0, 'r_est': 2.6, 'r_ball': 5.2, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 118, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.025, 'sigma14_gap': None, 'r_true': 2.0, 'speed': 137.0, 'r_est': 2.6, 'r_ball': 5.2, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 118, 'variant': 'new', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 2.0, 'speed': 137.0, 'r_est': 2.6, 'r_ball': 5.2, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 118, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 2.0, 'speed': 137.0, 'r_est': 2.6, 'r_ball': 5.2, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 118, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': None, 'r_true': 2.0, 'speed': 137.0, 'r_est': 2.6, 'r_ball': 5.2, 'lies': False, 'sigma_cut': 0.17}
+progress seed=118 elapsed=58s counts={'brake': 19, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 119, 'variant': 'brake', 'lost': True, 'lvl_gap': None, 'sigma14_gap': None, 'r_true': 0.8, 'speed': 135.0, 'r_est': 1.3, 'r_ball': 4.5, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 119, 'variant': 'level_now', 'lost': False, 'lvl_gap': 0.03, 'sigma14_gap': None, 'r_true': 0.8, 'speed': 135.0, 'r_est': 1.3, 'r_ball': 4.5, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 119, 'variant': 'new', 'lost': False, 'lvl_gap': 0.495, 'sigma14_gap': 0.495, 'r_true': 0.8, 'speed': 135.0, 'r_est': 1.3, 'r_ball': 4.5, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 119, 'variant': 'no45', 'lost': False, 'lvl_gap': 0.495, 'sigma14_gap': 0.495, 'r_true': 0.8, 'speed': 135.0, 'r_est': 1.3, 'r_ball': 4.5, 'lies': False, 'sigma_cut': 0.17}
+ROW {'test': 'F3', 'ball': 'pingpong', 'seed': 119, 'variant': 'nosigma', 'lost': False, 'lvl_gap': 0.5, 'sigma14_gap': 0.495, 'r_true': 0.8, 'speed': 135.0, 'r_est': 1.3, 'r_ball': 4.5, 'lies': False, 'sigma_cut': 0.17}
+progress seed=119 elapsed=61s counts={'brake': 20, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0}
+SUMMARY F3 pingpong seeds=100-119 {'brake': 20, 'level_now': 0, 'new': 0, 'no45': 0, 'nosigma': 0} elapsed=61s
