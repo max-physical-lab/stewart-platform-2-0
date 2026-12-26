@@ -1,10 +1,12 @@
-//! Whole-turn relabels in the G474's reads: the rtcore port of `host/link/turnjump.py` `TurnJumps.judge` (#1282).
+//! Whole-turn relabels in the G474's reads (#1282).
 //!
 //! Per leg, every read is judged against the leg's last usable read and the G474's own stamps. A step of half a turn
-//! or more is a relabel when the crank could not have made it: with the drives on, however long the gap, unless STATUS
-//! frames were lost (the step then spans reads the engine never saw, and is judged at the drive's fastest); otherwise
-//! across a gap, a stamp that went back, or the settle after a leg's first read. The engine trips on a relabel with the
-//! drives on (`engine/tick.rs`), and the host doubts the pose on that trip (`host/served/rtrun.py`).
+//! or more is a relabel when the crank could not have made it: with the drives on and no STATUS lost, at any gap up
+//! to the board's stall gap (`STALL_READ_S`); beyond it, only when it exceeds the crank's fastest times the gap
+//! between the leg's own two reads. A longer gap is that leg's own missing answers, whose stamps span the crank's
+//! motion (#1985). Across a gap, a stamp that went back, or the settle after a leg's first read it is a relabel too.
+//! The engine trips on a relabel with the drives on (`engine/tick.rs`), and the host doubts the pose on that trip
+//! (`host/served/rtrun.py`).
 
 use std::f64::consts::PI;
 
@@ -14,9 +16,11 @@ use crate::wire::GEAR_RATIO;
 /// One motor turn in crank rad (`host/link/calmodel.py` TURN).
 pub const TURN_RAD: f64 = 2.0 * PI / GEAR_RATIO;
 /// The crank's fastest, rad/s: the F5 speed field's top, `F5_RPM_MAX` (3000 RPM, `hw/servo.py`), through the gearbox.
-/// `host/link/turnjump.py` derives its `V_MAX` from that same constant; `tests/fixtures/f5_limits.json` pins that RPM, and
-/// one Rust and one Python test read it.
+/// `tests/fixtures/f5_limits.json` pins that RPM, and one Rust and one Python test read it.
 pub const V_MAX_RAD_S: f64 = 3000.0 * 2.0 * PI / 60.0 / GEAR_RATIO;
+/// The board's stall gap, s (`FW_STALL_READ`, `firmware/g474/core/fw_cfg.h`, generated into `fw_cfg`): the board
+/// counts a position-read gap past it while ON as a stall, so a driven leg read within it was read on time.
+pub const STALL_READ_S: f64 = crate::fw_cfg::STALL_READ;
 /// G474 stamp seconds a leg stays unsettled after its first read, a gap or a stamp going back (`SETTLE`).
 pub const SETTLE_S: f64 = 1.0;
 
@@ -101,7 +105,10 @@ impl TurnJudge {
                 let step = (q[i] - q_prev).abs();
                 let dt = ti - t_prev;
                 if step >= TURN_RAD / 2.0
-                    && ((driven && !lost) || fresh || ti < leg.until || step > V_MAX_RAD_S * dt)
+                    && ((driven && !lost && dt <= STALL_READ_S)
+                        || fresh
+                        || ti < leg.until
+                        || step > V_MAX_RAD_S * dt)
                 {
                     legs |= 1 << i;
                     was_rad[i] = q_prev;
@@ -222,19 +229,41 @@ mod tests {
     }
 
     #[test]
-    fn a_driven_step_across_lost_status_is_motion_when_the_crank_could_make_it() {
-        // #1109: 72 % of the STATUS were lost; a step of half a turn between two received reads 215 ms apart is motion.
-        for (lost, want) in [(false, 0b1), (true, 0)] {
+    fn a_driven_half_turn_inside_the_stall_gap_is_a_relabel_and_just_beyond_it_motion() {
+        // #1985: healthy driven legs are read within the board's stall gap (`FW_STALL_READ`), so a half-turn
+        // step just inside it is a relabel at once; just beyond it the leg's own answers were missing, and the
+        // crank's fastest could make the step in the gap.
+        for (gap_s, want) in [(STALL_READ_S - 0.001, 0b1), (STALL_READ_S + 0.001, 0)] {
             let mut f = Feed::new();
             f.leg0(0.0, 1.0, true);
             f.leg0(0.0, 1.0 + SETTLE_S + 0.1, true);
-            if lost {
-                f.lost(3);
-            }
             assert_eq!(
-                f.leg0(TURN_RAD / 2.0, 1.0 + SETTLE_S + 0.215, true),
+                f.leg0(TURN_RAD / 2.0, 1.0 + SETTLE_S + 0.1 + gap_s, true),
                 want,
-                "lost {lost}"
+                "gap {gap_s} s"
+            );
+        }
+    }
+
+    #[test]
+    fn beyond_the_stall_gap_a_step_is_a_relabel_only_past_the_fastest_times_the_gap() {
+        // #1985: past the stall gap the leg's answers were missing (one missing for 150 ms in a fast move
+        // stands 80 deg/s x 160 ms from its last read); only a step past what the fastest makes in the whole
+        // gap is told, at the read that returns.
+        let cases: [(f64, f64, u8); 4] = [
+            (22.5, 0.160, 0),
+            (12.8, 0.160, 0),
+            (200.0, 0.160, 0b1),
+            (22.5, 2.0, 0),
+        ];
+        for (step_deg, gap_s, want) in cases {
+            let mut f = Feed::new();
+            f.leg0(0.0, 1.0, true);
+            f.leg0(0.0, 1.0 + SETTLE_S + 0.1, true);
+            assert_eq!(
+                f.leg0(step_deg.to_radians(), 1.0 + SETTLE_S + 0.1 + gap_s, true),
+                want,
+                "step {step_deg} deg in {gap_s} s"
             );
         }
     }
@@ -250,35 +279,24 @@ mod tests {
     }
 
     #[test]
-    fn a_half_turn_under_drive_is_a_relabel_however_long_the_gap() {
-        // #934: a driven leg is read at most 30 ms apart, so a half-turn step with the drives on is a relabel at any
-        // gap. With the drives off the same 2 s gap is motion the crank could make.
-        for (on, want) in [(true, 0b1), (false, 0)] {
-            let mut f = Feed::new();
-            f.leg0(0.0, 1.0, on);
-            f.leg0(0.0, 2.1, on);
-            assert_eq!(f.leg0(TURN_RAD / 2.0, 4.1, on), want, "on {on}");
-        }
-    }
-
-    #[test]
     fn the_drives_of_the_previous_frame_count_as_driven() {
-        // linkcore.py: "on" in either the previous STATUS or this one. Off after on, the step is still under drive.
+        // linkcore.py: "on" in either the previous STATUS or this one. Off after on, a step the crank could
+        // not make in its gap is still a relabel under drive.
         let mut f = Feed::new();
         f.leg0(0.0, 1.0, true);
         f.leg0(0.0, 2.1, true);
         let r = f.frame(
             QOK_ALL,
             [TURN_RAD / 2.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [4.1; LEGS],
+            [2.101; LEGS],
             false,
         );
         assert_eq!(r.map(|r| (r.legs, r.driven)), Some((0b1, true)));
     }
 
     #[test]
-    fn a_wrapped_sequence_number_is_no_loss_and_a_skip_across_the_wrap_is() {
-        for (skip, want) in [(0u16, 0b1), (1u16, 0)] {
+    fn a_step_too_fast_for_its_gap_is_a_relabel_across_a_sequence_wrap_and_a_skip() {
+        for skip in [0u16, 1] {
             let mut f = Feed {
                 j: TurnJudge::new(),
                 seq: 0xFFFF,
@@ -287,8 +305,8 @@ mod tests {
             f.leg0(0.0, 1.0 + SETTLE_S + 0.1, true); // seq 0x0001
             f.lost(skip);
             assert_eq!(
-                f.leg0(TURN_RAD / 2.0, 1.0 + SETTLE_S + 0.215, true),
-                want,
+                f.leg0(TURN_RAD / 2.0, 1.0 + SETTLE_S + 0.101, true),
+                0b1,
                 "skip {skip}"
             );
         }
