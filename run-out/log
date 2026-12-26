@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+booted tennis False on
+perturbed on
+booted tennis True on
+perturbed on
+booted pingpong False on
+perturbed on
+booted pingpong True on
+perturbed on
