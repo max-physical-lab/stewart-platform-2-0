@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+H3-pingpong-2-move 53.41
+H3-pingpong-3-move 58.33
+H3-pingpong-1-move 59.42
+H3-pingpong-0-move 66.68
+H3-pingpong-4-move 112.07
+H3-pingpong-6-move 112.87
+H3-pingpong-5-move 113.17
+H3-pingpong-7-move 122.2
+H3-pingpong-8-move 168.41
+H3-pingpong-10-move 170.75
+H3-pingpong-9-move 174.05
+H3-pingpong-11-move 176.13
+H3-pingpong-14-move 225.43
+H3-pingpong-12-move 225.9
+H3-pingpong-13-move 228.13
+H3-pingpong-15-move 239.46
+H3-pingpong-18-move 282.67
+H3-pingpong-17-move 284.26
+H3-pingpong-16-move 285.73
+H3-pingpong-19-move 292.23
