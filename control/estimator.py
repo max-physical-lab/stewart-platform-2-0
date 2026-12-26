@@ -13,6 +13,10 @@ balancer turns the plate about the point where its rotation leaves the ball alon
   in motion and reading noise at rest: one of 500 mm/s² per √s is off by as much as the whole pull while a tennis ball moves (tests/test_ballfilter.py).
 - f, the drag of its rolling, which turns with the way it goes: kept apart from g, since it turns at once when the ball does.
 - c, by how much the ball feels a tilt more than one of the host's k.
+- the sighting's own error: how far off its middle a ball that is not alike all round is taken to be, by the side it shows. It stands still with the
+  ball and is another after `sight_len_mm` of way rolled, so a frame of a rolling ball is noisier by what the frames teach of its size
+  (control/kfkernel.py `_learn_sight`); a ball alike all round teaches nothing, and its frames are taken at the usual noise. A real movement costs an
+  acceleration, which this error's change does not: that is what tells the two apart in the filter.
 
 **A ball that lies** says only that friction holds it: the tilt does not move it, so the frames say nothing about g, and a filter that goes on would take
 its hold for a pull. It is said to lie once its frames show no speed (control/kfkernel.py `_stands`), and that is the one time it tells of its pull: nothing
@@ -59,6 +63,8 @@ class KFSpec:
     accel: float = 30.0  # mm/s^1.5 (√PSD), unmodeled white acceleration: low, so camera noise does not read as velocity
     uneven: float = 350.0  # mm/s², σ of the pull of one place about the plate's level (a tennis ball's: 180; docs/balance-limits.md)
     uneven_mm: float = 2.5  # mm, the way over which it changes
+    sight_len_mm: float = 1.0  # mm of way rolled until a sighting's error is another: measured, a capsule-toy ball's (hw/ballsample.py sight_len_mm: 1 fits, 8 the assumed upper bound)
+    sight_max_mm: float = 0.3  # mm, the most a sighting's error is taken for: hw/ballsample.py sight_mm's assumed upper bound (a capsule-toy ball measured 0.21)
     v0: float = 300.0  # mm/s, initial speed uncertainty
     level0: float = 240.0  # mm/s², initial uncertainty of the level and the most it is taken for: REAL's base leans by up to 2.1° (17 runs of 12-25)
     drag0: float = 120.0  # mm/s², the drag of a ball nothing is known of,

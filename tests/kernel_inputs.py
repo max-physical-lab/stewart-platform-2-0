@@ -76,6 +76,8 @@ KF = {  # KFSpec's numbers, written out (this module builds no filter)
     "accel": 30.0,
     "uneven": 350.0,
     "uneven_mm": 2.5,
+    "sight_len_mm": 1.0,
+    "sight_max_mm": 0.3,
     "v0": 300.0,
     "level0": 240.0,
     "drag0": 120.0,
