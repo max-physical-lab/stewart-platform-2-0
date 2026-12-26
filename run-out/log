@@ -1,0 +1,45 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T02:59:08.932+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+RATE ('hold', 'loop', 5) 2.018 2.929 {'tape': 136344, 'imu': 22789, 'telem': 23836, 'reply': 205, 'motor_supply': 387, 'health': 6303} (15.894558269488256, 'on', 'Hold', False, None) on
+WAKE ('hold', 'loop', 5) 5.0 5.0 None 63 0.012 None
+the event loop was held 4982 ms (no request answered meanwhile)
+RESULT ('hold', 'loop', 5) fatal False failed None ipc True None last (22.47684689299994, 'on', 'Hold', False, None) mode Hold auxlost 0 lease 2 drops {} expiry []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+BOARD ('hold', 'loop', 5) [(0.0, ('on', ['on']))] through 5.0 quiet [(0, 0)] aux 1000
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T02:59:34.415+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+RATE ('hold', 'loop', 10) 2.017 2.872 {'tape': 136964, 'imu': 22750, 'telem': 23844, 'motor_supply': 387, 'health': 6295, 'reply': 205} (12.324060316502145, 'on', 'Hold', False, None) on
+WAKE ('hold', 'loop', 10) 10.002 9.939 None 63 0.01 None
+the event loop was held 10006 ms (no request answered meanwhile)
+RESULT ('hold', 'loop', 10) fatal False failed None ipc True None last (23.866392636999592, 'on', 'Hold', False, None) mode Hold auxlost 0 lease 2 drops {} expiry []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+BOARD ('hold', 'loop', 10) [(0.001, ('on', ['on']))] through 9.938 quiet [(0, 0)] aux 1988
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:00:04.229+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+RATE ('hold', 'loop', 20) 2.011 2.795 {'tape': 132682, 'imu': 22811, 'telem': 23205, 'reply': 206, 'motor_supply': 388, 'health': 6314} (11.999629725000458, 'on', 'Hold', False, None) on
+WAKE ('hold', 'loop', 20) 20.0 19.705 None 63 0.009 None
+the event loop was held 20023 ms (no request answered meanwhile)
+RESULT ('hold', 'loop', 20) fatal False failed None ipc True None last (33.311551354000784, 'on', 'Hold', False, None) mode Hold auxlost 0 lease 2 drops {} expiry []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+BOARD ('hold', 'loop', 20) [(0.001, ('on', ['on']))] through 19.703 quiet [(0, 0)] aux 3941
