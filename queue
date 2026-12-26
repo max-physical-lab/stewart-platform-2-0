@@ -2978,3 +2978,4 @@ taaP1 cmd target-age taaP1 echo aW1wb3J0IG1hdGgKZnJvbSBob3N0LnJ0Y2xpZW50LnByb3Rv
 taaB1 cmd target-age taaB1 sh tools/test-one.sh tests/test_command_age_emu.py > $OUT/r.txt
 taaB2 cmd target-age taaB2 sh tools/test-one.sh tests/test_rtclient_e2e.py > $OUT/r.txt; sh tools/test-one.sh tests/test_command_age.py >> $OUT/r.txt
 taaB3 cmd target-age taaB3 sh tools/rust-test.sh -p sp2-core --lib the_age > $OUT/r.txt; sh tools/rust-test.sh -p sp2-core --test command_age >> $OUT/r.txt
+taaB4 cmd target-age taaB4 sh tools/rust-test.sh -p sp2-daemon --lib > $OUT/r.txt
