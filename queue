@@ -3253,3 +3253,4 @@ zfmut cmd zero-read-after-origin-2 zfmut echo aW1wb3J0IHN1YnByb2Nlc3MKSD0naG9zdC
 gctl30 cmd g1-rest-diag gctl30 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 --ctl calm=30 > $OUT/r.txt
 gctl60 cmd g1-rest-diag gctl60 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 --ctl calm=60 > $OUT/r.txt
 gctlold cmd g1-rest-diag gctlold PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 --ctl e=4,v=100,u=100 > $OUT/r.txt
+gctlold60 cmd g1-rest-diag gctlold60 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 --ctl e=4,v=100,u=100,calm=60 > $OUT/r.txt
