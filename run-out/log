@@ -1,0 +1,31 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FAIL 12.0 10.0 4.0 180.0 0.0 0.0 seed891 i dt a n mul j 136 0.325 [ 0.6048376 -0.       ] 2 0.999 23 z [-10.0629739   0.       ] ValueError math domain error [     0.0307217      0.0306434     42.3525736     42.2987624   4211.894014    4271.3227993  23281.8630682  33259.353294    5638.8033029
+      0.0099143  17923.9957105   8723.7367907  19600.        -27994.6801727  20677.9525598  33330.0566604]
+Traceback (most recent call last):
+  File "<stdin>", line 48, in trials
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 218, in bias_ahead
+    confidence = speed / math.sqrt(speed * speed + variance)
+                         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: math domain error
+tried 12.0 10.0 4.0 180.0 0.0 0.0 22958 1055 18 1 0
+FAIL 12.0 10.0 4.0 180.0 0.15 0.0 seed891 i dt a n mul j 525 0.325 [-50.6211103 -36.025252 ] 2 0.999 6 z [-9.7708617  0.130172 ] ValueError math domain error [      0.0093154       0.0456482     -48.8330724      98.7055775  -41239.094773    11425.9734638    4088.314177    24629.7832575    1625.2771665
+       0.0095496   -6067.2006542    9461.5777137   18966.5084993 -145876.16685     16665.4609627   33292.6370306]
+Traceback (most recent call last):
+  File "<stdin>", line 48, in trials
+  File "/home/user/stewart-platform-2-0/control/balancer.py", line 218, in bias_ahead
+    confidence = speed / math.sqrt(speed * speed + variance)
+                         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: math domain error
+tried 12.0 10.0 4.0 180.0 0.15 0.0 23188 1334 23 1 0
+tried 20.0 20.0 4.0 180.0 0.15 0.0 11574 275 5 0 0
+tried 20.0 50.0 4.0 0.0 0.15 0.0 4278 215 0 0 0
+FAIL 20.0 20.0 5.0 0.0 0.3 5.0 seed891 i dt a n mul j 343 0.325 [-31.4454036 -13.6749302] 2 0.999 7 z [19.5959875  0.200129 ] ValueError math domain error [    -0.0879828      0.0757425   -252.9857411     89.5000642   5517.4832032   6994.9593139   5507.5614291  15720.6028892   1587.7449141
+      0.0085555    -69.0102415   9060.5100152  19531.7042526 -32993.395466    5748.4100619  11891.2111124]
+Traceback (most recent call last):
+  File "<stdin>", line 47, in trials
+  File "/home/user/stewart-platform-2-0/control/estimator.py", line 245, in state
+    "sigma": math.sqrt(self.P[0, 0]),
+             ~~~~~~~~~^^^^^^^^^^^^^^
+ValueError: math domain error
+tried 20.0 20.0 5.0 0.0 0.3 5.0 8819 609 9 1 0
+tried 33.5 35.0 3.0 -250.0 0.15 0.0 10665 140 0 0 0
