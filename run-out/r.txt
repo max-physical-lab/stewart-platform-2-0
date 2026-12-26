@@ -1,0 +1,13 @@
+   Compiling serde_core v1.0.230
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling serde_json v1.0.157
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.01s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/cb90bfabcccaf5b8/out/sp2_core-cb90bfabcccaf5b8)
+
+running 3 tests
+test engine::tick::tests::trim_snap::a_crank_that_moved_before_the_snap_is_carried_by_its_own_rate ... ok
+test engine::tick::tests::trim_snap::a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read ... ok
+test engine::tick::tests::trim_snap::a_trim_taken_whole_on_the_snap_tick_steps_no_sent_crank ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.01s
+
