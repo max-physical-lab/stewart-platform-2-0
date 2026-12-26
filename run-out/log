@@ -1,0 +1,94 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.........F........................FF.................................... [ 34%]
+........................................................................ [ 68%]
+..................................................................       [100%]
+=================================== FAILURES ===================================
+_ test_a_bump_that_the_ball_has_left_before_the_plate_gets_to_answer_is_not_answered _
+
+    def test_a_bump_that_the_ball_has_left_before_the_plate_gets_to_answer_is_not_answered() -> None:
+        slow, fast = (
+            streamed(law_at((30.0, 0.0)), ball_at((30.0, 0.0), pull=(200.0, 0.0), level=(40.0, 0.0), fades=v / 2.5), 2.0)[
+                -1
+            ]
+            for v in (0.1, 150.0)
+        )
+        assert slow[0] < -195.0 and np.allclose(fast, (-40.0, 0.0), atol=0.5)
+        rolling = ball_at(vel=(200.0, 0.0), heavy=(0.0, 0.0, 4.0))
+        late = 2 / 18.5 + 1 / 19.0
+        blurred = rolling | {"sigma": 0.2}
+>       assert 0 < bias_ahead(blurred, late, 200.0)[0] < bias_ahead(rolling, late, 200.0)[0]
+E       assert 0 < np.float64(-0.9498813684617451)
+
+tests/test_balancer.py:130: AssertionError
+_________ test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under __________
+
+    def test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under():
+        """mm/s² rms. A ball whose centre of mass is off its middle (113 mm/s² of pull, #2123) is told, `_late` ahead as the law
+        compensates it, the pull turned by the way rolled until then; a centred ball learns no heavy side to shake the plate with."""
+        lean = np.array([120.0, -90.0])
+        side = np.array([1.0, 0.4, 0.6])
+        for hv0, most_heavy in [(113.0 * side / np.linalg.norm(side), 45.0), (np.zeros(3), 20.0)]:
+            b = Ball(v=(120.0, 0.0), drag=10.0, pull=lambda p: lean, heavy=hv0, radius=20.0)
+            ahead, heavy = [], []
+    
+            def look(s, b=b, ahead=ahead, heavy=heavy):
+                if b.t < 4.0:
+                    return
+                turn = np.array([-b.v[1], b.v[0], 0.0]) * LATE / b.radius
+                hv = Rotation.from_rotvec(turn).apply(b.hv)
+                ahead.append(bias_ahead(s, LATE, 0.0) - (lean + hv[:2] - (s["pull"] - s["bias"])))
+                heavy.append(s["heavy"] - b.hv)
+    
+            b.run(7.0, lambda t, b=b: -lean - 9 * (b.p - [40 * math.sin(3 * t), 40 * math.cos(2 * t)]) - 4 * b.v, look)
+>           assert math.sqrt(np.mean(np.square(ahead))) < 45.0, np.sqrt(np.mean(np.square(ahead)))
+E           AssertionError: np.float64(56.080574930934645)
+E           assert 56.080574930934645 < 45.0
+E            +  where 56.080574930934645 = <built-in function sqrt>(np.float64(3145.0308845841755))
+E            +    where <built-in function sqrt> = math.sqrt
+E            +    and   np.float64(3145.0308845841755) = <function mean at 0x7f45a0fa15f0>(array([[1606.63360303, 5908.41754478],\n       [1615.68329513, 5900.15364116],\n       [1624.74757714, 5891.82081678],\n ...218682,  224.45353772],\n       [9066.13394932,  231.52583247],\n       [9038.15049781,  238.66215093]], shape=(2401, 2)))
+E            +      where <function mean at 0x7f45a0fa15f0> = np.mean
+E            +      and   array([[1606.63360303, 5908.41754478],\n       [1615.68329513, 5900.15364116],\n       [1624.74757714, 5891.82081678],\n ...218682,  224.45353772],\n       [9066.13394932,  231.52583247],\n       [9038.15049781,  238.66215093]], shape=(2401, 2)) = <ufunc 'square'>([array([-40.08283427,  76.8662315 ]), array([-40.19556313,  76.81245759]), array([-40.3081577 ,  76.75819707]), array([-40.42060512,  76.70336396]), array([-40.5328926 ,  76.64787575]), array([-40.64500736,  76.5916532 ]), ...])
+E            +        where <ufunc 'square'> = np.square
+
+tests/test_ballfilter.py:126: AssertionError
+_ test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty _
+
+    def test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty():
+        """A minute of continuous rolling. At each exposure compare with the covariance at that instant.
+        On the same frames the pull predicted for when the plate answers must beat a filter without the side."""
+        t = np.arange(60 * 120 + 1) / 120
+        p = 100 * np.stack([np.cos(2 * t), np.sin(2 * t)], axis=1)
+        seen = p + np.random.default_rng(0).normal(0, 0.15, p.shape)
+        for error, spin in [(0, 0), (-3, 0), (3, 0), (-8, 0), (8, 0), (0, 0.2)]:
+            radius = 20 * (1 + error / 100)
+            kf = BallKF(0.55, radius_mm=radius)
+            plain = BallKF(0.55, KFSpec(heavy_mm=0.0), radius_mm=radius)
+            side, future = _circle(t, spin), _circle(t + LATE, spin)
+            tilt = -4 * p - side[:, :2]
+            err, variance, ahead, none = [], [], [], []
+            for i, at in enumerate(t):
+                a = (tilt[max(i - 1, 0)] + tilt[i]) / 2
+                for f in (kf, plain):
+                    f.predict(at, a)
+                    f.correct(at, seen[i])
+                state = kf.state()
+                err.append(state["heavy"] - side[i])
+                variance.append(kf.P[13:16, 13:16].trace())
+                ahead.append(bias_ahead(state, LATE, 200.0) - future[i, :2])
+                none.append(bias_ahead(plain.state(), LATE, 200.0) - future[i, :2])
+            rms = lambda v: float(np.sqrt(np.mean(np.sum(np.square(v), axis=1))))
+            sigma = math.sqrt(np.mean(variance))
+            assert rms(err) <= sigma, (error, spin, rms(err), sigma)
+>           assert rms(ahead) <= rms(none), (error, spin, rms(ahead), rms(none))
+E           AssertionError: (0, 0, 114.11497451281042, 86.81750495979149)
+E           assert 114.11497451281042 <= 86.81750495979149
+E            +  where 114.11497451281042 = <function test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty.<locals>.<lambda> at 0x7f4587d71e40>([array([  12.90711907, -112.2338992 ]), array([   9.54812084, -223.02661958]), array([  17.15448336, -224.0541054 ]), array([  19.94830068, -216.98107557]), array([  12.33310148, -237.6008999 ]), array([   7.31604167, -212.32008498]), ...])
+E            +  and   86.81750495979149 = <function test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty.<locals>.<lambda> at 0x7f4587d71e40>([array([  12.90711907, -112.2338992 ]), array([   9.51979857, -223.9623621 ]), array([  17.56260758, -225.06126981]), array([  19.12208333, -218.13005032]), array([  13.76523924, -238.53449261]), array([   9.46193293, -213.38781914]), ...])
+
+tests/test_ballfilter.py:164: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balancer.py::test_a_bump_that_the_ball_has_left_before_the_plate_gets_to_answer_is_not_answered
+FAILED tests/test_ballfilter.py::test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under
+FAILED tests/test_ballfilter.py::test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty
+3 failed, 207 passed in 72.92s (0:01:12)
