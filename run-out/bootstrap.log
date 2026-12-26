@@ -1,0 +1,19 @@
+
+> bootstrap
+> sh tools/bootstrap.sh
+
+bootstrap: npm ci
+bootstrap: sp2-daemon (deploy/build-rtcore.sh)
+bootstrap: uv sync --frozen
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Checked 132 packages in 0.82ms
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+> prepare
+> git config core.hooksPath tools/hooks && git config merge.regen.driver true || true
+
+
+added 161 packages in 3s
+bootstrap: built products are fresh here: nothing to fetch
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-a732f659f2f7
+bootstrap: ready. The push gate (pre-push hook) is on: commit, `sh tools/ship.sh` (merge queue). ship runs lint and the tests the branch reaches before anything is pushed.
