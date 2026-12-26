@@ -41,7 +41,6 @@ sgm002 cmd cloud/sim-gap sg2-m-pingpong-g3h3-0-15 uv run python -m evals.simgap 
 sgm003 cmd cloud/sim-gap sg2-m-pingpong-g4h4-0-15 uv run python -m evals.simgap sim G4 H4 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
 sgm004 cmd cloud/sim-gap sg2-m-pingpong-g5h5-0-15 uv run python -m evals.simgap sim G5 H5 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
 sgm005 cmd cloud/sim-gap sg2-m-pingpong-g6h6-0-15 uv run python -m evals.simgap sim G6 H6 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
-sgm006 cmd cloud/sim-gap sg2-m-pingpong-f1f2-0-15 uv run python -m evals.simgap sim F1 F2 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
 sgm007 cmd cloud/sim-gap sg2-m-pingpong-f3f4-0-15 uv run python -m evals.simgap sim F3 F4 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
 sgm008 cmd cloud/sim-gap sg2-m-pingpong-f5-0-15 uv run python -m evals.simgap sim F5 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
 sgm009 cmd cloud/sim-gap sg2-m-tennis-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth tennis --draws 0-15 -j 4 > $OUT/r.jsonl
