@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+['all', 'H3', 4, False, 'push 2 gave the ball 236 mm/s of the 150 asked: too fast', np.float64(0.97), {'r_mm': 9.7, 'mm_s': 1.1, 'level_s': 5.15}, [203, 236, 221, 188]]
+['noConfidence', 'H3', 4, True, None, np.float64(0.64), {'r_mm': 7.2, 'mm_s': 0.0, 'level_s': 3.38}, [203, 223, 208, 187]]
+['noBrake', 'H3', 4, False, 'push 2 was not made: the ball did not rest where it starts, or got to its speed too late', np.float64(0.94), {'r_mm': 7.0, 'mm_s': 0.0, 'level_s': 1.46}, [206, 186, 168]]
+['noStop', 'H3', 4, False, 'push 3 was not made: the ball did not rest where it starts, or got to its speed too late', np.float64(0.77), {'r_mm': 7.3, 'mm_s': 0.0, 'level_s': 2.02}, [203, 171, 188]]
+['noForget', 'H3', 4, False, 'push 2 gave the ball 226 mm/s of the 150 asked: too fast', np.float64(1.2), {'r_mm': 6.7, 'mm_s': 0.0, 'level_s': 1.56}, [203, 226, 150]]
+['noLead', 'H3', 4, True, None, np.float64(0.33), {'r_mm': 7.4, 'mm_s': 0.0, 'level_s': 1.79}, [201, 180, 151, 177]]
+['oldBias', 'H3', 4, False, 'push 2 gave the ball 243 mm/s of the 150 asked: too fast', np.float64(0.71), {'r_mm': 4.9, 'mm_s': 0.0, 'level_s': 1.45}, [200, 243, 185, 167]]
+['noState', 'H3', 4, True, None, np.float64(0.32), {'r_mm': 9.1, 'mm_s': 0.0, 'level_s': 3.13}, [202, 185, 154, 166]]
+['allClamp', 'H3', 4, False, 'push 2 was not made: the ball did not rest where it starts, or got to its speed too late', np.float64(0.55), {'r_mm': 6.7, 'mm_s': 0.0, 'level_s': 1.64}, [203, 197, 178]]
+['noClamp', 'H3', 4, False, 'push 2 gave the ball 236 mm/s of the 150 asked: too fast', np.float64(0.97), {'r_mm': 9.7, 'mm_s': 1.1, 'level_s': 5.15}, [203, 236, 221, 188]]
+['noCov', 'H3', 4, True, None, np.float64(0.41), {'r_mm': 4.8, 'mm_s': 0.0, 'level_s': 1.14}, [203, 164, 148, 172]]
+['noTarget', 'H3', 4, False, 'push 3 was not made: the ball did not rest where it starts, or got to its speed too late', np.float64(0.8), {'r_mm': 5.1, 'mm_s': 0.0, 'level_s': 1.19}, [202, 217, 197]]
