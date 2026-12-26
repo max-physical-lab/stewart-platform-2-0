@@ -18,7 +18,7 @@ from control.balancer import Balancer, ControlSpec
 from control.estimator import ball_accel
 from host.session import heard
 from host.session.host import LAG
-from host.session.modes import Balance
+from host.session.modes import LOST, Balance
 from hw.ball import BALLS
 from hw.camera import Camera, Frame
 from kin.crank import pose_rotation
@@ -54,8 +54,8 @@ class Rolling:
         return plate(min(t, self.stands))
 
     def asks(self, now: float, pose: np.ndarray) -> np.ndarray:
-        """What the daemon is asked for at `now`, and then for a pass (6 ticks), when the balance wants `pose`."""
-        return plate(now + 3 * P + 2 / heard.STREAM_OMEGA)
+        """What the daemon is asked for at `now` for one tick, when the balance wants `pose`."""
+        return plate(now + P / 2 + 2 / heard.STREAM_OMEGA)
 
     def frame(self, t: float) -> Frame:
         pose = self.plate(t - LAG)
@@ -79,18 +79,17 @@ class Rolling:
             a = ball_accel(self.plate(t - LAG), BALL.k)
             self.x, self.v = self.x + self.v * P + a * P * P / 2, self.v + a * P
             d.tick()
-            if d.n % 6 == 0:  # (133 passes/s)
-                d.runner.mirror_host()
-                now = d.clock.now()
-                while self.on_way and self.on_way[0][0].ready <= now:
-                    f, was = self.on_way.popleft()
-                    self.bal.frame(f, host)
-                    if self.bal.seen is not None and self.bal.seen.xy is not None:
-                        self.read.append(float(np.hypot(*(self.bal.seen.xy - was))))
-                heard.ask(host.asked, now, list(self.asks(now, self.bal.pose(now, host))))
-                est = self.bal.est.state()
-                if est["ok"]:
-                    self.sped.append(float(np.hypot(*(est["vel"] - self.v))))
+            d.runner.mirror_host()
+            now = d.clock.now()
+            while self.on_way and self.on_way[0][0].ready <= now:
+                f, was = self.on_way.popleft()
+                self.bal.frame(f, host)
+                if self.bal.seen is not None and self.bal.seen.xy is not None:
+                    self.read.append(float(np.hypot(*(self.bal.seen.xy - was))))
+            heard.ask(host.asked, now, list(self.asks(now, self.bal.pose(now, host))))
+            est = self.bal.est.state()
+            if est["ok"]:
+                self.sped.append(float(np.hypot(*(est["vel"] - self.v))))
 
 
 def test_the_ball_is_read_on_the_plate_of_the_frames_own_time(rig_json):
@@ -141,7 +140,7 @@ def test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked(rig_js
     s.run(0.7)  # (it knows the ball by then)
     s.silent()
     s.run(0.3)
-    assert len(s.read) > 30 and max(s.read) < 0.2, max(s.read)  # (asked every 6th tick)
+    assert len(s.read) > 30 and max(s.read) < 0.2, max(s.read)
     assert float(np.sqrt(np.mean(np.square(s.sped)))) < 3.0, np.percentile(s.sped, [50, 100])
 
 
@@ -153,7 +152,7 @@ def test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the
         s.d.tape = False
         s.run(18 * P)
         s.silent()
-        s.run(LATE + LAG)  # (those on their way are of times before that tick)
+        s.run(LATE + LAG - P)  # (those on their way are of times before that tick)
         assert len(s.d.host.ticks) == 1
     else:
         s.run(0.5)
@@ -196,8 +195,12 @@ def test_a_frame_from_before_the_first_tick_is_not_read_and_the_filter_goes_on_w
     s.read.clear()
     last, unposed = s.bal.ball, s.d.host.unposed
     s.run(0.2)
-    assert s.d.host.unposed > unposed + 15 and not s.read and s.bal.ball is last is not None
-    assert s.bal.est.x is not None and s.bal.est.t > s.d.clock.now() - 6 * P
+    assert last is not None and s.d.host.unposed > unposed + 15 and not s.read and s.bal.ball is last
+    assert s.bal.est.x is not None and s.bal.est.t > s.d.clock.now() - P
+    s.run(last[0] + LOST - s.d.clock.now() - P)
+    assert s.bal.est.x is not None
+    s.run(2 * P)  # the first pass after the last usable exposure expires
+    assert s.bal.est.x is None
     s.run(0.6)
     assert s.bal.est.x is None  # (LOST: forgotten)
 
@@ -212,9 +215,7 @@ def test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_wa
         s.run(0.1)
     seen, age = s.frame(s.d.clock.now()), s.d.clock.now() - LAG - host.ticks[-1][0] if ticks else None
     host.mode, host.unposed, host.unposed_s = s.bal, 0, 1.0  # (the age is another frame's)
-    runner.sensor = SimpleNamespace(
-        poll=lambda: [seen], look=lambda frames, plate: None, fault=None, wait_frame=lambda timeout: False
-    )
+    runner.sensor = SimpleNamespace(poll=lambda: [seen], look=lambda frames, plate: None, fault=None)
     # the loop here only mirrors and reads frames: a start's Hold would take the balance's place, and a target sent would be a pose to read one against
     for order in ("hold", "step"):
         monkeypatch.setattr(runner.orders, order, lambda *_: None)
