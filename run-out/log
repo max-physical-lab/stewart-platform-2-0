@@ -1,0 +1,15 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T06:38:35.631+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+the lamp read 0 with 1 asked last: sent again
+F3-pingpong-10-move r.05 80.67 [False, False, 87.6, 52.33, None] [None, None, False, 0.00145]
+F3-pingpong-10-move r.2 136.59 [False, False, 62.2, 48.61, None] [None, None, False, 0.001]
+F3-pingpong-10-move r.4 190.54 [False, False, 66.3, 52.55, None] [None, None, False, 0.00082]
+F3-pingpong-10-move r1 244.19 [False, False, 70.4, 43.73, None] [None, None, False, 0.00061]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
