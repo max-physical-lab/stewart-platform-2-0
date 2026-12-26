@@ -1,0 +1,40 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F
+=================================== FAILURES ===================================
+_ test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty _
+
+    def test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty():
+        """A minute of continuous rolling. At each exposure compare with the covariance at that instant.
+        On the same frames the pull predicted for when the plate answers must beat a filter without the side."""
+        t = np.arange(60 * 120 + 1) / 120
+        p = 100 * np.stack([np.cos(2 * t), np.sin(2 * t)], axis=1)
+        seen = p + np.random.default_rng(0).normal(0, 0.15, p.shape)
+        for error, spin in [(0, 0), (-3, 0), (3, 0), (-8, 0), (8, 0), (0, 0.2)]:
+            radius = 20 * (1 + error / 100)
+            kf = BallKF(0.55, radius_mm=radius)
+            plain = BallKF(0.55, KFSpec(heavy=0.0), radius_mm=radius)
+            side, future = _circle(t, spin), _circle(t + LATE, spin)
+            tilt = -4 * p - side[:, :2]
+            err, variance, ahead, none = [], [], [], []
+            for i, at in enumerate(t):
+                a = (tilt[max(i - 1, 0)] + tilt[i]) / 2
+                for f in (kf, plain):
+                    f.predict(at, a)
+                    f.correct(at, seen[i])
+                state = kf.state()
+                err.append(state["heavy"] - side[i])
+                variance.append(kf.P[13:16, 13:16].trace())
+                ahead.append(bias_ahead(state, LATE, 200.0) - future[i, :2])
+                none.append(bias_ahead(plain.state(), LATE, 200.0) - future[i, :2])
+            rms = lambda v: float(np.sqrt(np.mean(np.sum(np.square(v), axis=1))))
+            sigma = math.sqrt(np.mean(variance))
+>           assert rms(err) <= sigma, (error, spin, rms(err), sigma)
+E           AssertionError: (-3, 0, 136.12246271713272, 61.50034925496914)
+E           assert 136.12246271713272 <= 61.50034925496914
+E            +  where 136.12246271713272 = <function test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty.<locals>.<lambda> at 0x7fa3b59258a0>([array([   0.,    0., -113.]), array([ 7.83342281e-02, -9.40533664e+00, -1.12607875e+02]), array([   0.31168381,  -18....736]), array([   1.14019281,  -37.15259916, -106.83188312]), array([   1.71198084,  -45.53062554, -103.31742699]), ...])
+
+tests/test_ballfilter.py:168: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ballfilter.py::test_a_heavy_side_turned_with_a_wrong_radius_is_forgotten_to_its_uncertainty
+1 failed, 60 deselected in 17.45s
