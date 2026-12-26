@@ -3004,3 +3004,4 @@ agc7 cmd late-commands-do-not-end agcbase-tapeticks sh tools/test-one.sh tests/t
 agc11 cmd late-commands-do-not-end agcbase2-lint npm run lint
 agc12 cmd late-commands-do-not-end agcbase2-cmdage sh tools/test-one.sh tests/test_command_age.py
 agc13 cmd late-commands-do-not-end agcbase2-loopmargin sh tools/test-one.sh tests/test_loopmargin.py
+agc14 cmd late-commands-do-not-end agcbase2-feasible sh tools/test-one.sh tests/test_balance_feasible.py
