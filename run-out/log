@@ -1,0 +1,40 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:42:26.835+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+Traceback (most recent call last):
+  File "/tmp/tmp.4aA55XJww7.py", line 86, in <module>
+    if __name__ == '__main__': asyncio.run(run())
+                               ~~~~~~~~~~~^^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/runners.py", line 196, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/tmp/tmp.4aA55XJww7.py", line 24, in run
+    async with emu_server(booted=True,camera="none",scale=1.0) as (c,hub,live):
+               ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 296, in emu_server
+    async with _served(app, dark, hello_s) as got:
+               ~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 355, in _served
+    await next_msg(ws, "hello", hello_s)
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 109, in next_msg
+    raise AssertionError(f"no {kind} {want or ''}{has or ''} within {loaded(timeout):g} s{heard()}") from None
+AssertionError: no hello  within 120 s; the event loop's longest stall: 0.4 s
