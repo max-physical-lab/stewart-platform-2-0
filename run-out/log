@@ -1,0 +1,18 @@
+INJECT a4
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rtcore/crates/sp2-daemon/src/lib.rs DropOldestRing::new(HEALTH_SLOTS, Arc::default()) -> DropOldestRing::new(HEALTH_SLOTS, Arc::clone(&events_refused))
+CAUGHT a4 101
+test slow_client::a_client_that_stopped_reading_is_told_how_many_telemetry_frames_it_missed ... FAILED
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 33 filtered out; finished in 22.66s
+INJECT a5
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rtcore/crates/sp2-daemon/src/ipc/flush.rs out.imu_error.take().is_none() -> { out.imu_error = None; true }
+CAUGHT a5 101
+test ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.05s
+INJECT a6
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rtcore/crates/sp2-daemon/src/ipc/flush.rs out.imu_error.replace(text.clone()).as_ref() == Some(text) -> out.imu_error.replace(text.clone()).is_some()
+CAUGHT a6 101
+test ipc::flush::tests::a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.04s
