@@ -399,7 +399,7 @@ def test_a_camd_timeout_tolerates_one_missed_heartbeat_and_reports_a_dead_link_p
     assert 2 * HB_S < remote.DEAD_AFTER_S
 
 
-def blind_trial(rig_json, case, xy=(65.0, 0.0), v=(0.0, 0.0), hold=5000.0, secs=1.0):
+def blind_trial(rig_json, case, xy=(65.0, 0.0), v=(0.0, 0.0), hold=5000.0, secs=10.0):
     bench = Bench(rig_json, xy=xy, v=v, hold=hold)
     bench.run(0.4)
     h, mode, clock = bench.host, bench.bal, ManualClock(bench.t)
@@ -424,7 +424,7 @@ def blind_trial(rig_json, case, xy=(65.0, 0.0), v=(0.0, 0.0), hold=5000.0, secs=
     told: list[dict] = []
     live = watching(runner, told.append)
     started(runner, mode)
-    trial = live.trials.trial = Trial("balance", secs, bench.t, 10)
+    trial = live.trials.trial = Trial("balance", 1.0, bench.t, secs)
     live.trials.mark, live.trials.meter = runner.mark(), Meter(trial, mode.base)
     return bench, live, runner, clock, told
 
@@ -493,7 +493,7 @@ def test_what_is_sent_after_the_last_picture(rig_json, case):
         rig_json,
         case,
         xy=(10.0, 0.0) if near_centre else (65.0, 0.0),
-        secs=0.47 if case == "stop_late" else 1.0,
+        secs=0.47 if case == "stop_late" else 10.0,
     )
     levelling_at = drive_until_hold(bench, live, runner, clock, case)
     h, client = bench.host, runner.machine.client
