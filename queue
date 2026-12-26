@@ -2905,3 +2905,4 @@ trn-b2-4 cmd fast-moves trn-b2-lib2 sh tools/rust-test.sh --lib tick::tests
 lftl3 cmd ball-size lftlint3 npm run lint > $OUT/r.txt 2>&1
 lftt5 cmd ball-size lfttest5 sh tools/test-one.sh tests/test_ballgate.py > $OUT/r.txt 2>&1
 lftt6 cmd ball-size lfttest6 sh tools/test-one.sh tests/test_vision_detect.py tests/test_vision_sensor.py > $OUT/r.txt 2>&1
+lfte2 cmd ball-size lftg1t2 uv run python -m evals.balltests G1 --seeds 0-9 --ball tennis --truth tennis -j 4 > $OUT/r.txt 2>&1
