@@ -1,0 +1,36 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.35s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/cb90bfabcccaf5b8/out/sp2_core-cb90bfabcccaf5b8)
+
+running 3 tests
+test engine::tick::tests::trim_snap::probe2_lost_snap_alt ... FAILED
+test engine::tick::tests::trim_snap::probe2_lost_snap_uniform28 ... FAILED
+test engine::tick::tests::trim_snap::probe2_lost_snap_alt28 ... FAILED
+
+failures:
+
+---- engine::tick::tests::trim_snap::probe2_lost_snap_alt stdout ----
+
+thread 'engine::tick::tests::trim_snap::probe2_lost_snap_alt' (24278) panicked at crates/sp2-core/src/engine/tick/tests/trim_snap.rs:165:5:
+alt12: sent_step=NaN deg tripped=Some(Jump { gap_deg: 68.75493541569878, limit_deg: 2.0, ticks: 1.0000000000000009, from_reads: false }) send_some=false
+
+---- engine::tick::tests::trim_snap::probe2_lost_snap_uniform28 stdout ----
+
+thread 'engine::tick::tests::trim_snap::probe2_lost_snap_uniform28' (24280) panicked at crates/sp2-core/src/engine/tick/tests/trim_snap.rs:165:5:
+uniform28: sent_step=NaN deg tripped=Some(Jump { gap_deg: 160.42818263663048, limit_deg: 2.0, ticks: 1.0000000000000009, from_reads: false }) send_some=false
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- engine::tick::tests::trim_snap::probe2_lost_snap_alt28 stdout ----
+
+thread 'engine::tick::tests::trim_snap::probe2_lost_snap_alt28' (24279) panicked at crates/sp2-core/src/engine/tick/tests/trim_snap.rs:165:5:
+alt28: sent_step=NaN deg tripped=Some(Jump { gap_deg: 160.42818263663048, limit_deg: 2.0, ticks: 1.0000000000000009, from_reads: false }) send_some=false
+
+
+failures:
+    engine::tick::tests::trim_snap::probe2_lost_snap_alt
+    engine::tick::tests::trim_snap::probe2_lost_snap_alt28
+    engine::tick::tests::trim_snap::probe2_lost_snap_uniform28
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 132 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
