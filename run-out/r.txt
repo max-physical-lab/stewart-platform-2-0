@@ -1,0 +1,1 @@
+resting radius check: ball r=20.0 lifted 80mm -> rest computed in situ above; cam plate_top=43.0 eye=[ 0.   0.  42.9]
