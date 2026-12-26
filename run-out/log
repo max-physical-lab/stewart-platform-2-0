@@ -1,0 +1,20 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.29s
+     Running tests/turn_relabel_trip.rs (rtcore/target/debug/build/sp2-core/01e7fc65849508a4/out/turn_relabel_trip-01e7fc65849508a4)
+
+running 12 tests
+test a_relabel_while_an_earlier_trip_holds_the_drives_off_is_no_new_trip ... ok
+test a_relabel_on_the_first_on_frame_after_a_trip_is_a_new_trip_before_the_host_clears_it ... ok
+test a_half_turn_on_the_first_on_frame_after_off_trips_and_the_drives_run_once_the_board_is_off_and_on_again ... ok
+test a_fast_move_with_one_answer_missing_for_150_ms_trips_nothing ... ok
+test a_step_across_lost_status_that_no_command_explains_is_a_relabel ... ok
+test an_estop_tick_alone_trips_nothing_and_a_relabel_after_it_trips_once ... ok
+test a_whole_turn_read_step_under_drive_trips_and_stops_the_drives ... ok
+test an_estop_tick_that_reads_a_relabel_is_the_trip_and_the_first_cause_latches ... ok
+test the_same_step_with_the_drives_off_trips_nothing ... ok
+test every_relabel_is_counted_per_leg_with_the_drives_off_and_on_and_the_count_stays ... ok
+test two_frames_drained_in_one_tick_are_judged_in_arrival_order ... ok
+test turns_off_after_a_silence_are_told_at_the_returning_read ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
