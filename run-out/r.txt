@@ -1,0 +1,42 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+   --> tests/test_camera_lost.py:483:26
+    |
+482 |
+    - @pytest.mark.parametrize(
+    -     "case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"]
+    - )
+483 + @pytest.mark.parametrize("case", ["broken", "silent", "back", "unseen", "stop", "lease", "back_late", "stop_late"])
+484 | def test_what_is_sent_after_the_last_picture(rig_json, case):
+485 |     """A tilt under a ball off centre. The camera fails, falls silent, returns briefly or sends empty pictures."""
+    -     near_centre = case in ("back_late", "stop_late")  # (its return to level takes longer: the Stop/pictures land inside it)
+486 +     near_centre = case in (
+487 +         "back_late",
+488 +         "stop_late",
+489 +     )  # (its return to level takes longer: the Stop/pictures land inside it)
+490 |     bench, live, runner, clock, told = blind_trial(
+    |
+
+1 file would be reformatted, 1591 files already formatted
+lint: ruff-format FAILED (1 s)
+lint: baseline ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+complexity: new offender tests/test_camera_lost.py::drive_until_hold: cc 25, statements <=50
+complexity: 78 offenders (failed)
+lint: complexity FAILED (6 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+lint: failed: ruff-format complexity (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 7s  (01-sh-tools-lint-sh.log)
+rc=1
