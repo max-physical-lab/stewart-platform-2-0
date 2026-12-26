@@ -1,0 +1,53 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...............F................................ss                       [100%]
+=================================== FAILURES ===================================
+_ test_a_ball_as_big_as_a_tennis_ball_is_acquired_whatever_its_shade[xy3-33.5-curved-dark] _
+
+cam = <hw.camera.Camera object at 0x7f1c71282120>, polarity = 'dark'
+xy = (-70.0, 45.0), radius = 33.5, cover = 'curved'
+
+    @pytest.mark.parametrize("polarity", ["dark", "bright"])
+    @pytest.mark.parametrize(
+        "xy,radius,cover",
+        [
+            ((0.0, 0.0), 33.5, None),
+            ((45.0, -30.0), 33.5, None),
+            ((82.0, 22.0), 17.5, "left"),
+            ((-70.0, 45.0), 33.5, "curved"),
+        ],
+    )
+    def test_a_ball_as_big_as_a_tennis_ball_is_acquired_whatever_its_shade(cam, polarity, xy, radius, cover):
+        """A block across half the diameter leaves the projected center in place but less certain (#2049)."""
+        gate = ball_gate(cam, radius)
+        assert gate["d_min"] >= HOUGH_D  # this ball takes the circle seeds
+        det = Detector(DetectorSpec(**gate), cam.f, (cam.cx, cam.cy))
+        R, x, ball = scene(cam, Case(xy, radius))
+        px, d = synth.truth(cam, R, ball, radius)
+        im = synth.Imaging(polarity=polarity, markers=cover is not None, glare=cover is not None)
+        img = synth.render(cam, R, x, ball, radius, im, np.random.default_rng(3))
+        full = det.detect(img)
+        assert full is not None and np.hypot(*(full.px - px)) < 1.0 and abs(full.d_px - d) < 0.02 * d
+        if cover is None:
+            return
+        _, rim = rim_ellipse(cam, R, ball, radius)
+        assert rim is not None
+        u, v = rim[:2]  # the outline's center differs from the projected ball center near the rail
+        if cover == "left":
+            img[:, : round(u)] = 8
+        else:
+            cv2.circle(img, (round(u), round(v + d)), round(d), 8, -1)
+        for mode, prior in (("acquire", None), ("track", (px[0] + 2, px[1] - 2, 1.03 * d))):
+            r = det.detect(img, prior)
+>           assert r is not None and r.mode == mode
+E           AssertionError: assert (Detection(px=array([384.15933385, 644.40221227]), d_px=245.19793798648973, conf=0.7501169379556407, center=array([374....48973), inliers=37, rays=64, snr=155.14808654785156, rms=0.11629163119205024, mode='acquire', angle=147.27535835280818) is not None and 'acquire' == 'track'
+E             
+E             - track
+E             + acquire)
+
+tests/test_vision_detect.py:156: AssertionError
+----------- declared skips and xfails: 2 premises (no issue), 0 gaps -----------
+  premise [skip] tests/test_vision_detect.py::test_a_search_of_saved_trial_starts_reports_only_the_ball: the REAL frames are kept outside the repo, where they show the room: this node has none
+  premise [skip] tests/test_vision_detect.py::test_a_search_of_the_marker_board_alone_finds_no_ball: the detecteval clips are kept outside the repo, where they show the room: this node has none
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_a_ball_as_big_as_a_tennis_ball_is_acquired_whatever_its_shade[xy3-33.5-curved-dark]
+1 failed, 47 passed, 2 skipped in 96.96s (0:01:36)
