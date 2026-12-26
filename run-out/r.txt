@@ -1,0 +1,7 @@
+nan ValueError cannot time a balance target: restore the daemon link clock 
+inf ValueError cannot time a balance target: restore the daemon link clock 
+finite-minus-nan-hosttime ValueError cannot time a balance target: restore the daemon link clock 
+fresh_seen(inf,10)= inf
+fresh_seen(15,10)= 15.0
+fresh_seen(nan,10)= None
+lens 61 69
