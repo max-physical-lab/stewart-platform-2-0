@@ -1,0 +1,64 @@
+       [-0.,  0.,  1.]])
+x = array([ 1.18423789e-14, -3.86341033e-10,  1.76564667e+02]), known = None
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known` (unless it was asked out and back since that tick and
+        stopped between), and the filter is told so."""
+        rest = self.resting_radius(f, R, x)
+        radius = self.read_mm if rest is None and self.read_mm is not None else self.size.radius(f.t, f.px, rest)
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        if seen not in ("track", "new"):
+            return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
+>       self.est.correct(f.t, xy, blur, radius_mm=radius)
+E       TypeError: Rolling.__init__.<locals>.told() got an unexpected keyword argument 'radius_mm'
+
+host/session/modes.py:323: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_balance_heard.py::test_the_ball_is_read_on_the_plate_of_the_frames_own_time
+FAILED tests/test_balance_heard.py::test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint
+FAILED tests/test_balance_heard.py::test_the_filter_changes_no_tick_it_has_read
+FAILED tests/test_balance_heard.py::test_the_filter_makes_the_same_of_the_ticks_in_whatever_batches_they_come
+FAILED tests/test_balance_heard.py::test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked
+FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-both streams]
+FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-one tick]
+FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate stands-both streams]
+FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate stands-one tick]
+FAILED tests/test_balance_heard.py::test_a_ball_seen_in_a_hole_between_two_ticks_is_read_as_well_as_the_filter_is_told
+FAILED tests/test_balance_heard.py::test_a_frame_from_before_the_first_tick_is_not_read_and_the_filter_goes_on_without_it
+FAILED tests/test_balance_heard.py::test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_was[the last long ago]
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.0]
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.7]
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[1.0]
+15 failed, 1 passed in 0.97s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............F.................                                           [100%]
+=================================== FAILURES ===================================
+_ test_a_ball_that_rolls_there_is_not_left_to_itself_unless_its_drag_stops_it_there _
+
+    def test_a_ball_that_rolls_there_is_not_left_to_itself_unless_its_drag_stops_it_there() -> None:
+        braking = ball_at(vel=(15.0, 0.0), drag=113.0)
+        late = 2 / 18.5 + 1 / 19.0
+        unsure = braking | {"heavy_var": 2 * 90.0**2}
+        assert 0 < -bias_ahead(unsure, late)[0] < -bias_ahead(braking, late)[0] <= 15.0 / late
+        slow, fast = (streamed(law_at(), ball_at((2.0, 0.0), (v, 0.0), drag=113.0), 1.0)[-1] for v in (15.0, 60.0))
+        assert np.allclose(slow, 0.0, atol=0.5) and fast[0] < -150.0
+        free = streamed(law_at(), ball_at((2.0, 0.0), (15.0, 0.0), drag=2.0), 1.0)[-1]
+        assert free[0] < -50.0, "nothing stops this one"
+        heavy = streamed(law_at(), ball_at((-6.0, 0.0), (90.0, 0.0), drag=900.0), 1.0)[-1]
+>       assert abs(heavy[0]) > 150.0, "too fast to be left to a drag that is only guessed"
+E       AssertionError: too fast to be left to a drag that is only guessed
+E       assert np.float64(101.29605458775262) > 150.0
+E        +  where np.float64(101.29605458775262) = abs(np.float64(101.29605458775262))
+
+tests/test_balancer.py:174: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balancer.py::test_a_ball_that_rolls_there_is_not_left_to_itself_unless_its_drag_stops_it_there
+1 failed, 29 passed in 6.76s
