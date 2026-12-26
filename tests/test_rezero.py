@@ -467,6 +467,46 @@ def test_a_stale_reading_past_the_old_sleep_is_not_judged(s, tmp_path, monkeypat
     assert "pending" not in CalStore(path).read() and CalStore(path).read()["turns"] == list(s.calib.turns)
 
 
+def test_a_backlogged_pre_origin_reading_is_not_judged_even_with_a_later_stamp(s, tmp_path, monkeypatch):
+    """#1976: a STATUS generated before the ORIGIN applied can reach the host after the reply, stamped after the newest STATUS the
+    reply found (telemetry backlog under load). Its stamp passes the freshness check, so judging it reads the relabelled legs a whole
+    turn off: a camera-still write (one round) is refused, a direct one retried with a second ORIGIN. The cfg the board reports
+    changes only when fw_origin relabels, so the read is dated from the first STATUS carrying the new cfg, not from receipt order."""
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    wait_booted(s)
+    m = s.machine
+    before, old_cfg = m.status(), m.msg.cfg
+    truth = before.q + np.array([2, -1, 0, 0, 3, 0]) * TURN + np.radians([3.0, -2.0, 0, 0, 1.0, 0])
+    calls, until = [], []
+    real_origin, real_status, real_msg = m.origin, m.status, type(m).msg.fget
+
+    def origin(turns, origin=None):
+        calls.append(dict(turns))
+        real_origin(turns, origin=origin)
+        if len(calls) == 1:
+            until.append(s.clock.now() + 0.2)
+
+    def status():
+        if len(calls) == 1 and until and s.clock.now() < until[0]:
+            return replace(before, now=before.now + 0.01 + (s.clock.now() - (until[0] - 0.2)))
+        return real_status()
+
+    def msg(self):
+        cur = real_msg(self)
+        if cur is not None and len(calls) == 1 and until and s.clock.now() < until[0]:
+            return replace(cur, cfg=old_cfg)
+        return cur
+
+    monkeypatch.setattr(m, "origin", origin)
+    monkeypatch.setattr(m, "status", status)
+    monkeypatch.setattr(type(m), "msg", property(msg))
+    out = rezero.rezero(s, truth, [0, 1, 4])
+    assert len(calls) == 1  # one ORIGIN: the backlogged reading was never judged
+    assert np.allclose(out["read"], truth[[0, 1, 4]], atol=1e-3)
+    assert "pending" not in CalStore(path).read() and CalStore(path).read()["turns"] == list(s.calib.turns)
+
+
 @pytest.mark.parametrize("kind", ["settled", "fault"])
 def test_no_fresh_reading_in_time_undoes_the_origin_and_never_judges_the_stale_one(s, tmp_path, monkeypatch, kind):
     """A reader that never catches up: the bounded wait ends, the stale reading is never the result, and the one ORIGIN is undone."""
