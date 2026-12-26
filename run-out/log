@@ -1,0 +1,24 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.54s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/fc1d7d68edf0662c/out/sp2_core-fc1d7d68edf0662c)
+
+running 9 tests
+test engine::tick::tests::trim_snap::a_trim_drop_while_crank_holding_steps_no_crank_on_the_next_tick ... ok
+test engine::tick::tests::trim_snap::a_trim_drop_then_invalidate_leaves_the_encoder_rate_true ... ok
+test engine::tick::tests::trim_snap::a_trim_drop_while_braking_steps_no_crank_on_the_next_tick ... ok
+test engine::tick::tests::trim_snap::new_zeros_while_pose_is_lost_and_still_unplaceable_step_no_crank ... ok
+test engine::tick::tests::trim_snap::a_crank_that_moved_before_the_snap_is_carried_by_its_own_rate ... ok
+test engine::tick::tests::trim_snap::a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read ... ok
+test engine::tick::tests::trim_snap::two_reads_after_a_snap_keep_the_true_rate_and_step_no_crank ... ok
+test engine::tick::tests::trim_snap::two_snaps_before_the_next_read_step_no_crank_and_read_no_speed ... ok
+test engine::tick::tests::trim_snap::a_trim_taken_whole_on_the_snap_tick_steps_no_sent_crank ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 211 filtered out; finished in 0.00s
+
