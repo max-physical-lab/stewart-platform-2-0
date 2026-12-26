@@ -1,0 +1,638 @@
+{
+ "base": "0bb98473c1160d512878c1944b2ae275e930f19c",
+ "by": "vm-5fcf1b",
+ "commit": "bc3df12e50ffe5b9d96d47f9f86e92f33b70b44e",
+ "ended": 1798306401,
+ "parts": [
+  {
+   "all": "f12a993c6bd2cdc5",
+   "file": "tests/test_sim_stack_parity.py",
+   "part": true,
+   "peak": 926,
+   "rc": 0,
+   "red": [],
+   "s": 31.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_stack_parity.py::test_a_one_turn_relabel_is_a_motion_only_hold_on_both_stacks": [
+     28.32
+    ]
+   }
+  },
+  {
+   "all": "67a8442e1e2612b5",
+   "file": "tests/test_real_move.py",
+   "part": true,
+   "peak": 1086,
+   "rc": 0,
+   "red": [],
+   "s": 40.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_move.py::test_a_go_pressed_at_once_after_a_stop_script_is_planned_from_where_the_hold_comes_to_rest": [
+     16.79
+    ],
+    "tests/test_real_move.py::test_a_go_pressed_at_once_after_mode_move_on_a_fresh_enable_is_planned": [
+     10.05
+    ],
+    "tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[stop-script]": [
+     10.75
+    ]
+   }
+  },
+  {
+   "all": "815c855de46a796d",
+   "file": "tests/test_stop_rests.py",
+   "part": true,
+   "peak": 1088,
+   "rc": 0,
+   "red": [],
+   "s": 47.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_rests.py::test_a_go_stopped_half_way_brakes_there_and_stays[mode-move]": [
+     23.71
+    ],
+    "tests/test_stop_rests.py::test_a_go_that_runs_its_length_ends_at_its_target_and_its_hold_moves_nothing": [
+     20.38
+    ]
+   }
+  },
+  {
+   "all": "3b7e0fba20d28d2b",
+   "file": "tests/test_calcli_writes.py",
+   "peak": 531,
+   "rc": 0,
+   "red": [],
+   "s": 12.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calcli_writes.py::test_a_calcli_write_during_the_hubs_session_open_is_refused_and_the_claim_is_released": [
+     2.09
+    ],
+    "tests/test_calcli_writes.py::test_a_dead_owner_note_does_not_block_a_write": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_a_job_the_hub_started_may_write_and_nothing_else_may": [
+     1.64
+    ],
+    "tests/test_calcli_writes.py::test_a_store_opened_before_the_claim_is_refused_by_a_later_write": [
+     0.0
+    ],
+    "tests/test_calcli_writes.py::test_a_write_holding_the_lock_lands_before_the_hub_claim": [
+     0.31
+    ],
+    "tests/test_calcli_writes.py::test_adopt_refuses_a_file_that_changed_between_the_review_and_the_adopt": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_adopt_requires_camera_to_verify_foreign_reference": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_adopt_takes_in_the_foreign_file_the_operator_reviewed": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_an_alias_of_the_hubs_calibration_gets_the_same_lock_and_check": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_every_calcli_write_is_refused_while_a_hub_holds_the_port": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_fwpin_refuses_live_hub_then_writes_after_release": [
+     0.3
+    ],
+    "tests/test_calcli_writes.py::test_lens_write_refuses_a_rev_that_moved_during_the_fit": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_only_the_file_the_hub_marks_is_guarded": [
+     0.02
+    ],
+    "tests/test_calcli_writes.py::test_restore_at_the_rev_it_read_goes_through": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_restore_does_not_reinstate_old_camera_verification[False]": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_restore_does_not_reinstate_old_camera_verification[True]": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_restore_refuses_a_rev_the_caller_did_not_read": [
+     0.02
+    ],
+    "tests/test_calcli_writes.py::test_the_fit_writers_are_refused_while_a_hub_holds_the_port": [
+     0.0
+    ],
+    "tests/test_calcli_writes.py::test_the_guard_does_not_depend_on_the_writers_environment": [
+     1.77
+    ],
+    "tests/test_calcli_writes.py::test_the_hub_claim_waits_for_a_write_that_holds_the_lock": [
+     0.47
+    ],
+    "tests/test_calcli_writes.py::test_the_hubs_own_writes_go_through_while_it_holds_the_port": [
+     0.01
+    ],
+    "tests/test_calcli_writes.py::test_the_relink_claims_before_each_open_and_releases_a_refused_try": [
+     2.58
+    ]
+   }
+  },
+  {
+   "all": "290d84310b2b8bd2",
+   "file": "tests/test_stop_trim_freeze_writes.py",
+   "peak": 309,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_trim_freeze_writes.py::test_a_frozen_trim_is_kept_when_no_pose_closes_on_its_zero": [
+     0.0
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_a_frozen_trim_of_a_driven_machine_stays_when_its_pose_is_lost": [
+     0.0
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_a_hold_that_is_not_a_stop_leaves_the_freeze_as_it_is": [
+     0.13
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_a_start_leaves_the_freeze_as_it_was[False-False]": [
+     0.0
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_a_start_leaves_the_freeze_as_it_was[False-True]": [
+     0.02
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_a_start_leaves_the_freeze_as_it_was[True-False]": [
+     0.02
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_a_start_leaves_the_freeze_as_it_was[True-True]": [
+     0.0
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_lock_is_held": [
+     0.41
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_an_adopt_hold_does_not_freeze_an_unfrozen_trim": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "93820ae4efd624e9",
+   "file": "tests/test_calgeom_gate.py",
+   "peak": 515,
+   "rc": 0,
+   "red": [],
+   "s": 9.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calgeom_gate.py::test_a_file_made_by_hand_and_a_store_file_open_the_real_machine": [
+     0.1
+    ],
+    "tests/test_calgeom_gate.py::test_geom_detects_crank_rest_deg": [
+     0.01
+    ],
+    "tests/test_calgeom_gate.py::test_geom_mismatch_refused": [
+     0.01
+    ],
+    "tests/test_calgeom_gate.py::test_missing_stamp_warns": [
+     0.0
+    ],
+    "tests/test_calgeom_gate.py::test_rezero_stamps_geom": [
+     7.18
+    ]
+   }
+  },
+  {
+   "all": "118acb440f349f90",
+   "file": "tests/test_realsensor.py",
+   "peak": 176,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realsensor.py::test_a_read_that_raises_is_the_fault_kept_and_not_read_again": [
+     0.0
+    ],
+    "tests/test_realsensor.py::test_an_outline_with_no_diameter_is_no_spot_to_tell": [
+     0.05
+    ],
+    "tests/test_realsensor.py::test_frames_pass_and_the_last_frame_time_is_kept": [
+     0.01
+    ],
+    "tests/test_realsensor.py::test_no_frame_for_stale_s_is_stale_and_a_frame_makes_it_live_again": [
+     0.0
+    ],
+    "tests/test_realsensor.py::test_open_sensor_none_is_no_camera_and_emu_needs_its_pipe": [
+     0.0
+    ],
+    "tests/test_realsensor.py::test_report_is_the_sensors_with_the_state_and_fault": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "49a7a766e025d477",
+   "file": "tests/script_diag.test.mjs",
+   "peak": 105,
+   "rc": 0,
+   "red": [],
+   "s": 0.5,
+   "skipped": [],
+   "tests": {
+    "tests/script_diag.test.mjs::1 a routine inside the crank's limits is ready, and its crank row says how much room it has": [
+     0
+    ],
+    "tests/script_diag.test.mjs::2 past the speed cap it is bad, and names both ways to fit: the scale of its amplitudes, the divisor of its frequency": [
+     0
+    ],
+    "tests/script_diag.test.mjs::3 past the acceleration cap it is as bad, and the crank row shows which limit it is": [
+     0
+    ],
+    "tests/script_diag.test.mjs::4 a walk that leaves the motion space is bad with the second it leaves at": [
+     0
+    ],
+    "tests/script_diag.test.mjs::5 the facts are the length, peaks, crank, and largest scale in reading order": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "45d0009004b0b5ae",
+   "file": "tests/control_cmd_default.test.mjs",
+   "peak": 130,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_cmd_default.test.mjs::1 a refusal with no onRefused goes to the page sink in the host's shape: nothing is sent, and the route is the card's": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::10 power.js:45: a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::11 power/recovery.js (\u00d7): a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::12 power/recovery.js (Calibrate): a machine without the row shows the refusal on its route (power)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::13 the Script card's Stop, end to end: the host-less refusal lands in the card (refusals.js \u2192 scriptCard.failed)": [
+     0.01
+    ],
+    "tests/control_cmd_default.test.mjs::14 the guard reads an empty-function refusal as silent, and not an explicit sink": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::15 no cmd.run under web/control hides a refusal with an empty function": [
+     0.3
+    ],
+    "tests/control_cmd_default.test.mjs::2 with no sink and no onRefused a refused command throws: the page never drops one silently": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::3 a call's own onRefused takes the refusal instead of the page sink": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::4 lease.js:51: a machine without the row shows the refusal on its route (console)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::5 scriptcard.js:25 (Run): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::6 scriptcard.js:28 (Stop): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::7 scriptcard.js:52 (loop): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::8 main.js:92 (ranges): a machine without the row shows the refusal on its route (target)": [
+     0
+    ],
+    "tests/control_cmd_default.test.mjs::9 main.js:151 (stream): a machine without the row shows the refusal on its route (target)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "1dae1a49e03846a2",
+   "file": "tests/test_stop_sends_trim_freeze.py",
+   "peak": 312,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_sends_trim_freeze.py::test_a_failed_trim_freeze_never_refuses_the_stop": [
+     0.0
+    ],
+    "tests/test_stop_sends_trim_freeze.py::test_a_freeze_the_daemon_refuses_is_recorded_and_logged_not_silent": [
+     0.0
+    ],
+    "tests/test_stop_sends_trim_freeze.py::test_a_stop_tells_the_daemon_to_freeze_the_trim_before_it_returns": [
+     0.01
+    ],
+    "tests/test_stop_sends_trim_freeze.py::test_a_stop_through_the_real_trim_tells_the_runner_and_a_dead_daemon_still_stops": [
+     0.44
+    ],
+    "tests/test_stop_sends_trim_freeze.py::test_a_stop_whose_run_raises_still_tells_the_daemon_to_freeze": [
+     0.0
+    ],
+    "tests/test_stop_sends_trim_freeze.py::test_no_pose_target_follows_a_stops_hold_and_its_freeze[refused]": [
+     0.21
+    ],
+    "tests/test_stop_sends_trim_freeze.py::test_no_pose_target_follows_a_stops_hold_and_its_freeze[taken]": [
+     0.2
+    ],
+    "tests/test_stop_sends_trim_freeze.py::test_no_pose_target_follows_a_stops_hold_and_its_freeze[timed out]": [
+     0.2
+    ],
+    "tests/test_stop_sends_trim_freeze.py::test_the_runner_sends_freeze_trim_to_the_daemon": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "a876f6e28508c8f7",
+   "file": "tests/test_rtclient_conn.py",
+   "peak": 281,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtclient_conn.py::test_a_daemon_that_exits_at_start_names_its_own_last_words_in_the_error": [
+     0.02
+    ],
+    "tests/test_rtclient_conn.py::test_a_daemon_that_reads_nothing_ends_the_connection_and_holds_no_sender_up": [
+     0.01
+    ],
+    "tests/test_rtclient_conn.py::test_a_daemon_that_says_nothing_is_a_lost_link_and_a_host_that_has_yet_to_read_it_is_not": [
+     0.01
+    ],
+    "tests/test_rtclient_conn.py::test_a_running_daemons_stderr_still_reaches_the_hubs_stderr": [
+     0.01
+    ],
+    "tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0--0.05]": [
+     0.01
+    ],
+    "tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0-untimed-None]": [
+     0.01
+    ],
+    "tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0.01-stop-None]": [
+     0.01
+    ],
+    "tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0.02--0.03]": [
+     0.0
+    ],
+    "tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0.046--None]": [
+     0.01
+    ],
+    "tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-5--None]": [
+     0.0
+    ],
+    "tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0.265-0.01--None]": [
+     0.01
+    ],
+    "tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[5-0-applied-0.05]": [
+     0.02
+    ],
+    "tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[5-0-pending-None]": [
+     0.0
+    ],
+    "tests/test_rtclient_conn.py::test_the_daemon_config_is_written_through_the_one_atomic_writer": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "252b5d8d612e9907",
+   "file": "tests/theme.test.mjs",
+   "peak": 106,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/theme.test.mjs::1 initTheme applies a stored pin that differs from the system": [
+     0
+    ],
+    "tests/theme.test.mjs::2 a stored pin equal to the system look is dropped: the page follows the system": [
+     0
+    ],
+    "tests/theme.test.mjs::3 no stored choice: no pin, the system look": [
+     0
+    ],
+    "tests/theme.test.mjs::4 setTheme pins a look that differs from the system and stores it; the system look clears the pin": [
+     0
+    ],
+    "tests/theme.test.mjs::5 a storage that throws never breaks the page: the look still applies for this page": [
+     0
+    ],
+    "tests/theme.test.mjs::6 the startup repaint sees the stored choice already applied": [
+     0
+    ],
+    "tests/theme.test.mjs::7 a choice made on the other page (same key, storage event) is applied and repaints": [
+     0
+    ],
+    "tests/theme.test.mjs::8 a change of the system look repaints the page": [
+     0
+    ],
+    "tests/theme.test.mjs::9 View \u25be Dark pins the look under the control key; another tab's storage event repaints the button": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "f4f06b5a97f41f57",
+   "file": "tests/control_gate_table.test.mjs",
+   "peak": 89,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_gate_table.test.mjs::1 every host row and state gives the host\u2019s refusal in the host\u2019s order": [
+     0.01
+    ],
+    "tests/control_gate_table.test.mjs::10 the gate reads its facts fresh at each ask; subscribers hear changed(); an unsubscribed one hears nothing": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::11 drift: gate.js reads only the row fields the host publishes (hello.verbs)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::12 a stop is the row's stop field alone: a row with stop true and no stopNow or drives is never locked (the page reads the field, not a derivation)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::13 every row declares a power need the host publishes; a row with none locks, never opens (#236)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::2 a stop is never locked (DV8: E-stop never disabled): not by the link, a state, a lease or a pause; every stop row is pausedOk": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::3 the platform stream and script require power on": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::4 an unknown state need is locked, never open (fail closed), and the oracle says the same": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::5 the calibration writes are locked by the machine state their handler checks (the three bugs of the first gate are gone)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::6 Script: Run waits for the power and the pause; Stop never does; bench moves wait for the machine on": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::7 A hand (sim.disturb) waits for the pause; the timescale is taken while paused (the lease only)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::8 power: Enable is the power's own (any state), Release is taken paused": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::9 mode readiness: a mode waits for its row first (the machine on: a known over-lock for Idle), then for what the host says it misses": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "456e4b3646f3dec7",
+   "file": "tests/control_move.test.mjs",
+   "peak": 86,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_move.test.mjs::1 Go sends the target at once: whether the way is clear is the host's to say, and its refusal is on the line": [
+     0.01
+    ],
+    "tests/control_move.test.mjs::10 the speed slider carries its tooltip (retitle) from the start and through a drag; the readout follows the drag": [
+     0
+    ],
+    "tests/control_move.test.mjs::2 not connected is said, not sent": [
+     0
+    ],
+    "tests/control_move.test.mjs::3 this page's Go: planned, moving N %, then its record is asked for and said (a move shorter than a frame too)": [
+     0
+    ],
+    "tests/control_move.test.mjs::4 another page's move is shown while it moves and nothing is asked or said when it ends": [
+     0
+    ],
+    "tests/control_move.test.mjs::5 a hub that gives no job id is said to be unable to say how the move ends": [
+     0
+    ],
+    "tests/control_move.test.mjs::6 a move being certified and planned is shown by stage, and its end does not read as an arrival": [
+     0
+    ],
+    "tests/control_move.test.mjs::7 a Go refused, a mode change: the line and the plan are cleared": [
+     0
+    ],
+    "tests/control_move.test.mjs::8 Go before the sliders' latest pose is decided waits for it and goes to it, not to the target before it": [
+     0
+    ],
+    "tests/control_move.test.mjs::9 Escape drops a Go waiting for the sliders' decision": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "c845abc85d07c53c",
+   "file": "tests/control_balance_press.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_balance_press.test.mjs::1 the Balance press builds the fixture message from its verb row": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "06940244d76c6e3e",
+   "file": "tests/control_stop_set.test.mjs",
+   "peak": 105,
+   "rc": 0,
+   "red": [],
+   "s": 6.7,
+   "skipped": [],
+   "tests": {
+    "tests/control_stop_set.test.mjs::1 the host marks its Stops, and the page's isStop agrees row by row": [
+     0
+    ],
+    "tests/control_stop_set.test.mjs::2 the confirm table's Stops are the host's Stops (one set, derived from the host)": [
+     0
+    ],
+    "tests/control_stop_set.test.mjs::3 each page Stop is confirmed like power.stop: asked, re-armed on a repeat, its own timeout": [
+     0
+    ],
+    "tests/control_stop_set.test.mjs::4 no host Stop is ever locked: a paused or unlinked page still lets each through (DV8)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "1dab1b964fb55002",
+   "file": "tests/control_status.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 6.5,
+   "skipped": [],
+   "tests": {
+    "tests/control_status.test.mjs::1 a refused setpoint outranks everything": [
+     0
+    ],
+    "tests/control_status.test.mjs::10 a move or a way in being planned is said as such": [
+     0
+    ],
+    "tests/control_status.test.mjs::2 a machine still booting has no reads yet: starting, not a pose lost": [
+     0
+    ],
+    "tests/control_status.test.mjs::3 stream and move: moving, at target, ready, following": [
+     0
+    ],
+    "tests/control_status.test.mjs::4 script: ready, going home, running, done": [
+     0
+    ],
+    "tests/control_status.test.mjs::5 balance: no ball, looking for the ball, balancing, balanced; a real machine has no world to ask": [
+     0
+    ],
+    "tests/control_status.test.mjs::6 balance from a real hello: instruments maps it through balanceInputs, so r < hello.judge.settle is balanced": [
+     0
+    ],
+    "tests/control_status.test.mjs::7 progress: a move, a script past its move home, else none": [
+     0
+    ],
+    "tests/control_status.test.mjs::8 a mode asked for is shown until the host carries it, or until it gives up": [
+     0
+    ],
+    "tests/control_status.test.mjs::9 a page draws its own sliders while the host says the target is its": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a1c34e4393f367f4",
+   "file": "tests/test_balance_ending_emu.py",
+   "part": true,
+   "peak": 1087,
+   "rc": 0,
+   "red": [],
+   "s": 65.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_ending_emu.py::test_a_lease_that_comes_back_in_the_ending_does_not_bring_the_trial_back": [
+     61.88
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
