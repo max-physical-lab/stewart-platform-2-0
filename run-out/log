@@ -1,0 +1,35 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (8 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (2 s)
+lint: imports ok (0 s)
+lint: lizard ok (1 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 271B  cpu 1s  writing  (idle 0s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 188 listed paths unchanged since their pass, not checked
+strict: tests/test_steady.py is listed but not strict-clean (12):
+  38: Type of parameter "rig_json" is unknown (reportUnknownParameterType)
+  38: Type annotation is missing for parameter "rig_json" (reportMissingParameterType)
+  43: Type of parameter "t" is unknown (reportUnknownParameterType)
+  43: Type annotation is missing for parameter "t" (reportMissingParameterType)
+  43: Type of parameter "state" is unknown (reportUnknownParameterType)
+strict: 188 listed paths, 1 of 5 candidates checked (failed)
+lint: basedpyright FAILED (25 s)
+lint: vulture ok (6 s)
+lint: rules ok (25 s)
+lint: write-guard ok (10 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (3 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 59s  (01-sh-tools-lint-sh.log)
