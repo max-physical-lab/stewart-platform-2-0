@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+M5 patched
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.13s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+sp2-daemon ipc: a board state held for the next client was replaced by a newer one; dropped: BoardState { state: "off", drives: ["on", "on", "on", "on", "on", "on"], fault: None }
+sp2-daemon ipc: a board state held for the next client was replaced by a newer one; dropped: BoardState { state: "enabling", drives: ["on", "on", "on", "on", "on", "on"], fault: None }
+sp2-daemon ipc: 64 stop outcomes held for the next client; dropped the oldest: StopOutcome { cause: "client_eof", ok: true, refused: false, text: "0", token: None }
+sp2-daemon ipc: 64 stop outcomes held for the next client; dropped the oldest: StopOutcome { cause: "client_eof", ok: true, refused: false, text: "1", token: None }
+sp2-daemon ipc: a board state held for the next client was replaced by a newer one; dropped: BoardState { state: "off", drives: ["off", "off", "off", "off", "off", "off"], fault: None }
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+sp2-daemon: link clock unreadable; statuses are stale until it is: link clock file locked for the first read and never read: its writer is stopped holding it
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: TIOCNXCL at close: Input/output error (os error 5)
+sp2-daemon serial: 600 bytes held from before the open: in the raw log, not decoded
