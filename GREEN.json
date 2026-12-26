@@ -1,0 +1,610 @@
+{
+ "base": "0bb98473c1160d512878c1944b2ae275e930f19c",
+ "by": "vm-5fcf1b",
+ "commit": "bc3df12e50ffe5b9d96d47f9f86e92f33b70b44e",
+ "ended": 1798306283,
+ "parts": [
+  {
+   "all": "1b38b7de45cd0d05",
+   "file": "tests/test_real_fatal_exit.py",
+   "peak": 1303,
+   "rc": 0,
+   "red": [],
+   "s": 12.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_fatal_exit.py::test_a_fatal_session_tells_the_pages_and_exits_75": [
+     10.33
+    ]
+   }
+  },
+  {
+   "all": "82a27e44b5e29fde",
+   "file": "tests/test_stub_conformance.py",
+   "peak": 321,
+   "rc": 0,
+   "red": [],
+   "s": 8.3,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_stub_conformance.py::test_a_drifted_signature_is_seen": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_a_machine_doubles_methods_take_the_product_methods_arguments": [
+     1.91,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_a_removed_name_is_seen": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_a_stand_in_has_every_field_of_a_new_object": [
+     0.53,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_a_stand_in_is_built_by_its_class": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_every_shared_stand_in_is_mapped_to_its_class": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_no_machine_double_is_written_from_nothing": [
+     1.69,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_no_stand_in_carries_a_name_its_class_does_not_have": [
+     1.79,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_the_machine_stub_answers_every_fact_a_real_machine_reads_from_its_link": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_stub_conformance.py::test_the_session_end_overrides_name_its_methods": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "f8852b597867b6ff",
+   "file": "tests/unveil.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/unveil.test.mjs::1 the canvas is hidden until place() has drawn a pose, and the call goes through": [
+     0
+    ],
+    "tests/unveil.test.mjs::2 the canvas is hidden until show() has drawn a pose, and the call goes through": [
+     0
+    ],
+    "tests/unveil.test.mjs::3 a pose that cannot be drawn leaves the canvas hidden": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "4ec9edc66b1fc50e",
+   "file": "tests/test_move_settle.py",
+   "peak": 314,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_move_settle.py::test_a_move_is_held_the_pass_the_plate_has_arrived": [
+     0.0
+    ],
+    "tests/test_move_settle.py::test_a_move_whose_page_left_is_held_with_the_page_told_once_the_plate_has_arrived": [
+     0.01
+    ],
+    "tests/test_move_settle.py::test_a_move_whose_plate_is_still_on_its_way_is_not_held_at_the_pass_that_sees_its_time_up": [
+     0.13
+    ],
+    "tests/test_move_settle.py::test_a_plate_that_never_arrives_is_held_after_the_settle_wait_and_its_verdict_says_short": [
+     0.01
+    ],
+    "tests/test_move_settle.py::test_the_move_verdict_and_the_hold_agree_on_the_tolerance[0.0]": [
+     0.0
+    ],
+    "tests/test_move_settle.py::test_the_move_verdict_and_the_hold_agree_on_the_tolerance[0.5]": [
+     0.0
+    ],
+    "tests/test_move_settle.py::test_the_move_verdict_and_the_hold_agree_on_the_tolerance[0.99]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "0be831ecaf682883",
+   "file": "tests/test_zero_writes_end_the_state.py",
+   "peak": 311,
+   "rc": 0,
+   "red": [],
+   "s": 4.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zero_writes_end_the_state.py::test_a_calibration_write_ends_the_state_before_the_machine_takes_it": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_a_calibration_write_through_a_local_machine_name_requires_an_end": [
+     0.04
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_a_doubt_read_at_open_ends_the_state_before_it_is_written": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_a_machine_calibration_write_requires_an_end": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_a_tilt_doubt_ends_the_state_before_it_is_written": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_an_augmented_none_write_is_not_a_lift": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_an_end_in_the_same_block_before_the_write_dominates_it": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_an_end_on_one_branch_does_not_dominate_a_write_after_it": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first": [
+     1.33
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_removing_the_rollback_end_in_reconcile_is_flagged": [
+     0.0
+    ],
+    "tests/test_zero_writes_end_the_state.py::test_the_scan_flags_an_annotated_doubt_write_and_passes_the_lifts": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "1a587b36ceef35e4",
+   "file": "tests/test_supply_restore_dark_emu.py",
+   "part": true,
+   "peak": 840,
+   "rc": 0,
+   "red": [],
+   "s": 28.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_supply_restore_dark_emu.py::test_the_look_keeps_trying_until_the_dwell_has_passed_then_restores[0.0]": [
+     10.41
+    ],
+    "tests/test_supply_restore_dark_emu.py::test_the_look_keeps_trying_until_the_dwell_has_passed_then_restores[5.0]": [
+     15.46
+    ]
+   }
+  },
+  {
+   "all": "02602bc483486f49",
+   "file": "tests/control_palette_filter.test.mjs",
+   "peak": 137,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_palette_filter.test.mjs::1 typing filters the controls and resets the selection to the first hit (an input event)": [
+     0.01
+    ],
+    "tests/control_palette_filter.test.mjs::10 the rows are the controls on show, by their own words and window; a hidden one is not there, and a pick only moves to it": [
+     0.01
+    ],
+    "tests/control_palette_filter.test.mjs::11 a group is its controls, not one row of their words run together; an icon and a list go by their label": [
+     0.01
+    ],
+    "tests/control_palette_filter.test.mjs::12 a control in a window that is off the desk is found, and picking it opens the window; what the window itself hides, or a window that waits for its mode, is not": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::13 the light goes by itself, at once at a press or a key, and there is one at a time": [
+     1.31
+    ],
+    "tests/control_palette_filter.test.mjs::14 the Enter that picks, held or not, never reaches the control it moved to; the next press does": [
+     0.01
+    ],
+    "tests/control_palette_filter.test.mjs::15 picking a control leaves what has the page to itself (a recording playing) before it lights the control; opening and closing the palette does not": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::16 what is typed is a control's own name before its window's": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::2 the rows are out of the tab order: the input is the palette's only tab stop": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::3 a press on a row keeps the focus in the input (its mousedown is prevented), and the click still picks it": [
+     0.01
+    ],
+    "tests/control_palette_filter.test.mjs::4 the highlighted row carries aria-current=\"true\" and no other row does; the arrows move it": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::5 Tab and Shift+Tab in the input are prevented: the palette stays open and the focus stays on the input (a modal)": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::6 while an IME composes (isComposing), the input keys are not the palette's: no preventDefault, no move, no pick": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::7 closing the palette gives the focus back to the element that had it when it opened": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::8 with no element of its own (the body had the focus), closing puts the focus back on the body": [
+     0
+    ],
+    "tests/control_palette_filter.test.mjs::9 an opener that has left the page is not focused on close": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "6aedcfb517e64632",
+   "file": "tests/test_release_patience.py",
+   "peak": 306,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_release_patience.py::test_a_refusal_that_names_another_state_is_raised_at_once": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_the_machine_finds_off_where_the_rules_saw_the_drives_on_is_a_success": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_the_machine_refuses_for_an_old_read_is_asked_again": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_the_platform_still_settles_under_is_asked_again": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_with_the_drives_off_already_is_a_success_that_sends_nothing": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_release_with_the_drives_still_on_that_the_machine_refuses_is_a_failure": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_a_rule_that_a_moment_does_not_lift_is_raised_at_once": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_no_verb_summary_says_a_release_while_off_is_refused": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_only_a_release_is_asked_again[clear]": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_only_a_release_is_asked_again[enable]": [
+     0.0
+    ],
+    "tests/test_release_patience.py::test_only_a_release_is_asked_again[reboot]": [
+     0.05
+    ],
+    "tests/test_release_patience.py::test_the_patience_bounds_the_asks_and_the_last_refusal_is_raised": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "50d9bdaa1779985d",
+   "file": "tests/control_ghost_power_on.test.mjs",
+   "peak": 141,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_ghost_power_on.test.mjs::1 built with the first hello power on, the ghost is shown": [
+     0.56
+    ]
+   }
+  },
+  {
+   "all": "a2aacd4c32c67f79",
+   "file": "tests/look_kit_locks.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/look_kit_locks.test.mjs::1 a locked tile in a paused dock is dimmed by the kit (the paused rule never lights it), an unlocked one is lit": [
+     0.02
+    ],
+    "tests/look_kit_locks.test.mjs::10 Move: no ancestor of a locked action dims it again (one dim, the kit one)": [
+     0.02
+    ],
+    "tests/look_kit_locks.test.mjs::11 reduced motion: the tile transform and transition are none, the hover included, in the prefers-reduced-motion block": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::12 every :disabled selector left in web/look is on the allow-list with its reason (a new one is reviewed here)": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::13 the palette: the highlighted row is accent and accent ink on hover; another row takes the kit hover tint": [
+     0.03
+    ],
+    "tests/look_kit_locks.test.mjs::14 no palette row rule keys on focus: a row is never focused (tabindex -1, its mousedown is prevented)": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::15 a legbars label is painted in the panel muted ink, the meter value and track are not": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::16 a drives meter label is painted in the panel muted ink, the meter value is not": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::2 a locked tile gets no hover scale; an open one does": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::3 a locked pitcher \u2715 gets no hover colour; an open one takes the bad ink": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::4 a locked console option shows the default cursor; an open one the pointer": [
+     0.02
+    ],
+    "tests/look_kit_locks.test.mjs::5 the dock note is ink when the dock is inert (Move); the muted ink otherwise": [
+     0.02
+    ],
+    "tests/look_kit_locks.test.mjs::6 the \u2715 keeps its 18 px on the phone: the kit phone rule (40 px for every window button) gives way to the page min-height 0": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::7 the phone rule leaves the action tiles their 44 px": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::8 the pitcher rows: a 9ch label column (the longest caption, distance, is 8 characters), an 8ch value column, and the label font": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::9 a launch row with its hidden label has no caption column: minmax(0, 1fr) 8ch": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "bab9b3874baf39d3",
+   "file": "tests/control_kit_inputs.test.mjs",
+   "peak": 81,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_kit_inputs.test.mjs::1 the move speed is the kit slider: a 5 % grid from 5 to 100, its readout a percentage that follows the drag": [
+     0.02
+    ],
+    "tests/control_kit_inputs.test.mjs::2 Rest and the six sliders are locked with the reason as their title; unlocked, their own titles come back": [
+     0.01
+    ],
+    "tests/control_kit_inputs.test.mjs::3 Rest: toggling streaming while locked keeps the lock reason as the title; unlocked, the streaming-aware title shows": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "893d36c0ee515047",
+   "file": "tests/catch_pad.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/catch_pad.test.mjs::1 dragging the ball asks for an aim inside the disc, clamped on the moved axis": [
+     0.03
+    ],
+    "tests/catch_pad.test.mjs::2 dragging the hand asks for the side: its angle in degrees, 0..359": [
+     0
+    ],
+    "tests/catch_pad.test.mjs::3 no drag, or a pointer that is up, asks for nothing": [
+     0
+    ],
+    "tests/catch_pad.test.mjs::4 draw() places the ball, the hand on the rim and the way between them; the side is hidden at rest": [
+     0
+    ],
+    "tests/catch_pad.test.mjs::5 envelope(r): the envelope circle and its label sit on the rim (0: none)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3222e1b33de31c2d",
+   "file": "tests/control_phone_tools.test.mjs",
+   "peak": 106,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_phone_tools.test.mjs::1 the tools row the fixture models is labelled as the console labels it: Drag and Disturb": [
+     0.01
+    ],
+    "tests/control_phone_tools.test.mjs::2 a tool picked from the \u22ef menu (a press on its pictogram inside the seg) shuts the menu": [
+     0
+    ],
+    "tests/control_phone_tools.test.mjs::3 a press on the tools row that is not a tool option, or outside the row, leaves the menu as it is": [
+     0
+    ],
+    "tests/control_phone_tools.test.mjs::4 a press on a button of the menu outside the tools row, or on a range in it, leaves the menu open": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ec3d5e9271cfaa5d",
+   "file": "tests/script_plan.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/script_plan.test.mjs::1 an edit waits for the hands to rest, then asks once with a sequence": [
+     0
+    ],
+    "tests/script_plan.test.mjs::2 the newest ask's answer is shown with the parameters it was sent with, not the form's now": [
+     0
+    ],
+    "tests/script_plan.test.mjs::3 a superseded ask is no answer; a progress word of an older ask is dropped; a newer one is shown": [
+     0
+    ],
+    "tests/script_plan.test.mjs::4 a refused compile is a failed form in the page's words, never the host's, and nothing to save": [
+     0
+    ],
+    "tests/script_plan.test.mjs::5 an interrupted compile is asked again once; the second interruption is shown": [
+     0
+    ],
+    "tests/script_plan.test.mjs::6 a reply of save or delete ends its ask whatever the form says": [
+     0
+    ],
+    "tests/script_plan.test.mjs::7 a new session forgets what was asked: a late answer shows nothing": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b87f444579e5b6e2",
+   "file": "tests/test_page_contract.py",
+   "peak": 1188,
+   "rc": 0,
+   "red": [],
+   "s": 43.3,
+   "shared": {
+    "page_reads": 3.4,
+    "session": 9.42
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[hello.judge.nonexistent-False]": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[hello.sim.launch.height.nonexistent-False]": [
+     0.25
+    ],
+    "tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.power.drives.map-True]": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.power.drives.nonexistent-False]": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[host.stream.nonexistent-False]": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[sim.ball.nonexistent-False]": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_a_read_below_a_block_that_does_not_name_it_is_not_in_the_contract[sim.ball.pos-True]": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_a_running_script_frame_matches_the_schema": [
+     24.55,
+     "session"
+    ],
+    "tests/test_page_contract.py::test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract": [
+     0.0,
+     "page_reads"
+    ],
+    "tests/test_page_contract.py::test_every_silence_the_frame_can_carry_matches_the_schema": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_frame_extension_matches_the_schema": [
+     0.0,
+     "session"
+    ],
+    "tests/test_page_contract.py::test_hello_and_frame_pass_hwcs_contract": [
+     0.17,
+     "session"
+    ],
+    "tests/test_page_contract.py::test_hello_extension_matches_the_schema": [
+     0.0,
+     "session"
+    ],
+    "tests/test_page_contract.py::test_the_pages_enumerations_are_the_hosts": [
+     0.06,
+     "session"
+    ],
+    "tests/test_page_contract.py::test_the_pages_word_defaults_hold_no_copy_of_the_host": [
+     0.05
+    ],
+    "tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/power.js-host.power.fault]": [
+     0.0,
+     "page_reads"
+    ],
+    "tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/power/motor.js-host.power.motor]": [
+     0.0,
+     "page_reads"
+    ],
+    "tests/test_page_contract.py::test_the_scan_follows_an_alias_across_bindings_and_calls[web/control/scriptcard.js-host.script.elapsed]": [
+     0.0,
+     "page_reads"
+    ],
+    "tests/test_page_contract.py::test_the_stall_guard_fails_on_an_unchanging_state_however_many_frames_arrive": [
+     0.0
+    ],
+    "tests/test_page_contract.py::test_the_stall_guard_is_kept_by_a_state_that_keeps_changing": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "6bab842518e88bdf",
+   "file": "tests/test_emu_hang.py",
+   "peak": 873,
+   "rc": 0,
+   "red": [],
+   "s": 43.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_hang.py::test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers[5]": [
+     17.95
+    ],
+    "tests/test_emu_hang.py::test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers[7]": [
+     16.92
+    ]
+   }
+  },
+  {
+   "all": "57a766bd2ccb4615",
+   "file": "tests/band.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 8.7,
+   "skipped": [],
+   "tests": {
+    "tests/band.test.mjs::1 the thumb stays inside the band; no band, no clamp": [
+     0
+    ],
+    "tests/band.test.mjs::2 a band inside the track: out, soft, in, soft, out": [
+     0
+    ],
+    "tests/band.test.mjs::3 a wall past the track shows no out there, its soft zone cut at the end": [
+     0
+    ],
+    "tests/band.test.mjs::4 an end with no wall (free to the track) has no soft zone": [
+     0
+    ],
+    "tests/band.test.mjs::5 a band narrower than two soft zones is soft throughout": [
+     0
+    ],
+    "tests/band.test.mjs::6 no band: one segment, nothing forbidden; the background names its colours": [
+     0
+    ],
+    "tests/band.test.mjs::7 a reply is current only for the pose asked": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
