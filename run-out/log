@@ -1,0 +1,49 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+diff --git a/control/balancer.py b/control/balancer.py
+index ac98d43ba..c6a942cfc 100644
+--- a/control/balancer.py
++++ b/control/balancer.py
+@@ -222,7 +222,10 @@ def bias_ahead(est: dict[str, Any], late: float) -> NDArray[np.float64]:
+     along = (v[0] * h[0] + v[1] * h[1]) / speed
+     change = (math.cos(angle) - 1) * along + math.sin(angle) * h[2]
+     turned = math.exp(-angle / HEAVY_RAD) * (h[:2] + (change / speed) * v)
+-    return base + confidence * (turned - faded * h[:2] + (est["bias"] - est["pull"]))
++    signal = float(h @ h)
++    noise = (1 - confidence**2) * est["drag"]**2
++    weight = signal / (signal + noise) if signal else 0.0
++    return base + confidence * (weight * (turned - faded * h[:2]) + (est["bias"] - est["pull"]))
+ 
+ 
+ class Balancer:
+diff --git a/control/estimator.py b/control/estimator.py
+index e14299678..40d2fc948 100644
+--- a/control/estimator.py
++++ b/control/estimator.py
+@@ -98,7 +98,7 @@ class BallKF:
+     def __init__(self, k: float, spec: KFSpec = KFSpec(), *, radius_mm: float):
+         self.k, self.spec = k, spec
+         self.x: np.ndarray | None = None  # control/kfkernel.py's x, now
+-        self._s = _Numbers(*map(float, astuple(spec)), _radius(radius_mm))
++        self._s = _Numbers(*map(float, astuple(spec)), _radius(radius_mm))._replace(heavy=spec.heavy/90 * G_MM * (0.6 / math.sqrt(3))/((1+k)*radius_mm))
+         self._hit = -np.inf  # until when x is a ball just hit, as one frame has it (kfkernel `_hit`), not _x taken on
+         self.t = 0.0
+         self.seen = -np.inf  # exposure time of the last frame with the ball
+@@ -162,7 +162,7 @@ class BallKF:
+             return
+         previous = self._s
+         if radius_mm is not None and radius_mm != previous.radius_mm:
+-            self._s = previous._replace(radius_mm=_radius(radius_mm))
++            self._s = previous._replace(radius_mm=_radius(radius_mm), heavy=self.spec.heavy/90 * G_MM * (0.6 / math.sqrt(3))/((1+self.k)*radius_mm))
+             if abs(radius_mm - previous.radius_mm) > SAME * previous.radius_mm:
+                 self.restart()
+         z0, z1 = float(xy[0]), float(xy[1])
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heavy 113.0 39.44368723983012 34.48616283326318
+heavy 0.0 13.512199082615213 3.2665392281412453
+circle 0 0 64.16376859184246 157.6147609534199 56.09341356223407 86.82671600877721
+circle -3 0 70.00404661947495 161.8602296521997 60.372805804297926 86.82671600877721
+circle 3 0 69.18259993826855 153.58031915101938 59.677584896938015 86.82671600877721
+circle -8 0 87.92717009058718 169.47733899174537 73.88092488340556 86.82671600877721
+circle 8 0 87.38208532960985 147.29538097695368 72.97975993481461 86.82671600877721
+circle 0 0.2 64.2900026897387 157.61090824552372 55.49841611648568 86.37790535510621
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
