@@ -1,0 +1,74 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.........F.                                                              [100%]
+=================================== FAILURES ===================================
+_ test_a_run_whose_host_waited_goes_on_from_where_it_stood_and_says_so[0-bursts5-stood still for 1.03 s in all] _
+
+gap = 0, bursts = (12, 12), outcome = 'stood still for 1.03 s in all'
+
+    @pytest.mark.parametrize(
+        ("gap", "bursts", "outcome"),
+        [
+            (0.09, (0,), "done"),
+            (0.4, (0,), "stood still for 0.35 s in all"),
+            (0.9, (0,), "stood still for 0.85 s in all"),
+            (1.4, (0,), "stood still for 1.35 s in all"),
+            (0.4, (1,), "stood still for 0.40 s in all"),
+            (0, (12, 12), "stood still for 1.03 s in all"),
+            (0, (23,), "the host was too slow to send the script's targets: none got through for 1 s"),
+        ],
+    )
+    def test_a_run_whose_host_waited_goes_on_from_where_it_stood_and_says_so(gap, bursts, outcome):
+        """The recording's windows are cut from the run's start: a run late against them is not `done` (host/calrun/calmarks.py collects no such one)."""
+        clock, held = ManualClock(), []
+    
+        class Run(ScriptRun):
+            work = 0.0
+    
+            def pose(self, t, host):
+                ask = super().pose(t, host)
+                clock.sleep(self.work)
+                return ask
+    
+        run = Run("sway", AtHome(np.zeros(6)), 0.0)
+        host = host_stub(power="on", mode=run)
+        runner = rt_runner_stub(host=host, clock=clock)
+        session = session_stub(host=host, runner=runner, machine=runner.machine)
+        live = live_stub(session=session, hold=lambda why, ends: held.append(why))
+    
+        def send(dt):
+            clock.sleep(dt)
+            before = run.elapsed(clock.t)
+            runner.orders.step()
+            assert host.asked[-1][0] == clock.t
+            host.setpoint = host.asked[-1][1]
+            assert run.elapsed(clock.t) - before <= 0.05 + 1e-9
+    
+        for _ in range(200):
+            send(0.005)
+        clock.sleep(gap)
+        realhold.watch(live)
+        assert not held
+        for n in bursts:  # n slow passes followed by one send
+            run.work = 0.046
+            before = run.elapsed(clock.t)
+            for i in range(n):
+                clock.sleep(0.001)
+                runner.orders.step()
+                assert run.elapsed(clock.t) == before
+                realhold.watch(live)
+                if held:
+                    assert i == 22 and held == [outcome] and run.outcome() == outcome
+                    return
+            run.work = 0.0
+            send(0)
+        while not run.over(clock.t):
+            send(0.005)
+>       assert run.outcome() == outcome
+E       AssertionError: assert 'off its path...irst 1.1 s in' == 'stood still ...1.03 s in all'
+E         
+E         - stood still for 1.03 s in all
+E         + off its path by 14.7 mm, first 1.1 s in
+
+tests/test_script_pause.py:152: AssertionError
+1 failed, 10 passed in 1.58s
