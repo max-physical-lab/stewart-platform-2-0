@@ -1,0 +1,432 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_ test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power[cut] _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-14/test_a_balance_on_old_targets_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7eff024dd810>
+capsys = <_pytest.capture.CaptureFixture object at 0x7eff02477230>
+delay = False
+
+    @pytest.mark.parametrize("delay", [False, True], ids=["cut", "in-flight"])
+    def test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power(
+        tmp_path: Path, monkeypatch, capsys, delay
+    ):
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        margins: list[LoopMargin] = []
+    
+        async def go():
+            async with emu_server(booted=True, camera="emu") as (c, hub, live):
+                a = await c.ws_connect("/ws")
+                me = (await next_msg(a, "hello"))["you"]
+                await a.send_str(json.dumps({"type": "claim"}))
+                await until(lambda: hub.lease.holder == me)
+                await enable_on(a, live, 60)
+                await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+                await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, 0], "height": 0, "v": [0, 0]}))
+                s = live.session
+                link = s.machine
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 9, "record": "late"}))
+                await until(lambda: _margin(live), 120)
+                margin, mode = _margin(live), s.host.mode
+                assert isinstance(mode, Balance)
+                law = mode.policy
+                assert margin is not None and isinstance(law, Balancer) and law.K is not None and law.limits is not None
+                assert margin.period_s == loop_margin(law.K, law.limits.omega, law.spec.calm, law.lag).period_s, (
+                    "the period is of another law than the one that runs"
+                )
+                margins.append(margin)
+                bound = margin.max_command_age_s * 1e3
+                t0 = s.host.t
+                await until(lambda: s.host.t > t0 + 1.5, 60)
+                stats = link.stats
+                assert _margin(live) == margin and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, stats
+                assert link.log.events("rt_stream_expired") == [], "a stream that is fed was written down as run out"
+    
+                why, ended = await disturb(a, link, mode, monkeypatch, delay)
+                assert bound == BUDGET_MS
+                assert "averaging" in why and "ms old" in why and f"{bound:.0f} ms" in why, why
+                assert ended != why  # (the balance was not ended for its late commands)
+                assert (await next_msg(a, "recorded", timeout=180))["name"] == "late"
+                assert isinstance(s.host.mode, Hold) and s.runner.tripped is None
+                assert s.status().state == "on" and set(s.status().drives) == {"on"}  # held, with power
+    
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 2}))
+                assert (await next_msg(a, "trial", timeout=120))["ended"] == "done"
+                await a.close()
+    
+>       run(go(), 500)
+
+tests/test_command_age_emu.py:129: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_command_age_emu.py:101: in go
+    await until(lambda: _margin(live), 120)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power.<locals>.go.<locals>.<lambda> at 0x7efef00136a0>
+timeout = 120, say = None
+
+    async def until(pred, timeout=10.0, say: Callable[[], object] | None = None):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it), with what `say`
+        answers then: how things stand instead."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out" if say is None else f"timed out after {timeout:g} s: {say()}"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:163: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T08:25:40.142+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+CRITICAL host.served.reallive:jsonlog.py:44 fatal: the host died: error: pack expected 7 items for packing (got 6)
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+_ test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power[in-flight] _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-14/test_a_balance_on_old_targets_1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7efef2b1deb0>
+capsys = <_pytest.capture.CaptureFixture object at 0x7eff023902d0>, delay = True
+
+    @pytest.mark.parametrize("delay", [False, True], ids=["cut", "in-flight"])
+    def test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power(
+        tmp_path: Path, monkeypatch, capsys, delay
+    ):
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        margins: list[LoopMargin] = []
+    
+        async def go():
+            async with emu_server(booted=True, camera="emu") as (c, hub, live):
+                a = await c.ws_connect("/ws")
+                me = (await next_msg(a, "hello"))["you"]
+                await a.send_str(json.dumps({"type": "claim"}))
+                await until(lambda: hub.lease.holder == me)
+                await enable_on(a, live, 60)
+                await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+                await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, 0], "height": 0, "v": [0, 0]}))
+                s = live.session
+                link = s.machine
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 9, "record": "late"}))
+                await until(lambda: _margin(live), 120)
+                margin, mode = _margin(live), s.host.mode
+                assert isinstance(mode, Balance)
+                law = mode.policy
+                assert margin is not None and isinstance(law, Balancer) and law.K is not None and law.limits is not None
+                assert margin.period_s == loop_margin(law.K, law.limits.omega, law.spec.calm, law.lag).period_s, (
+                    "the period is of another law than the one that runs"
+                )
+                margins.append(margin)
+                bound = margin.max_command_age_s * 1e3
+                t0 = s.host.t
+                await until(lambda: s.host.t > t0 + 1.5, 60)
+                stats = link.stats
+                assert _margin(live) == margin and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, stats
+                assert link.log.events("rt_stream_expired") == [], "a stream that is fed was written down as run out"
+    
+                why, ended = await disturb(a, link, mode, monkeypatch, delay)
+                assert bound == BUDGET_MS
+                assert "averaging" in why and "ms old" in why and f"{bound:.0f} ms" in why, why
+                assert ended != why  # (the balance was not ended for its late commands)
+                assert (await next_msg(a, "recorded", timeout=180))["name"] == "late"
+                assert isinstance(s.host.mode, Hold) and s.runner.tripped is None
+                assert s.status().state == "on" and set(s.status().drives) == {"on"}  # held, with power
+    
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 2}))
+                assert (await next_msg(a, "trial", timeout=120))["ended"] == "done"
+                await a.close()
+    
+>       run(go(), 500)
+
+tests/test_command_age_emu.py:129: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_command_age_emu.py:101: in go
+    await until(lambda: _margin(live), 120)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power.<locals>.go.<locals>.<lambda> at 0x7efef00bb560>
+timeout = 120, say = None
+
+    async def until(pred, timeout=10.0, say: Callable[[], object] | None = None):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it), with what `say`
+        answers then: how things stand instead."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out" if say is None else f"timed out after {timeout:g} s: {say()}"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:163: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T08:27:48.809+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+CRITICAL host.served.reallive:jsonlog.py:44 fatal: the host died: error: pack expected 7 items for packing (got 6)
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=============================== warnings summary ===============================
+tests/test_command_age_emu.py::test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power[cut]
+tests/test_command_age_emu.py::test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power[in-flight]
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 270, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 268, in step
+      self._target(client, mode)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 286, in _target
+      sent = client.send_pose_target(
+          pose, remaining, None if exposure is None else exposure - r.machine.host_time(0.0)
+      )
+    File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 263, in send_pose_target
+      return self._send_raw(packet)
+             ~~~~~~~~~~~~~~^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 241, in _send_raw
+      frame = data() if callable(data) else data
+              ~~~~^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 261, in packet
+      return None if ttl is None else proto.pack_fast_target(proto.KIND_BIN_POSE, values, ttl, exposure_s)
+                                      ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/protocol.py", line 193, in pack_fast_target
+      payload = _FAST_TARGET.pack(*values)
+  struct.error: pack expected 7 items for packing (got 6)
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_command_age_emu.py::test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power[cut]
+FAILED tests/test_command_age_emu.py::test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power[in-flight]
+2 failed, 2 warnings in 262.45s (0:04:22)
+F........F.F..................                                           [100%]
+=================================== FAILURES ===================================
+__________________ test_protocol_constants_match_rust_layout ___________________
+
+    def test_protocol_constants_match_rust_layout() -> None:
+        assert TELEMETRY_BYTES == 476  # the layout itself is held by tests/test_rtclient_telemetry_golden.py
+        assert (
+            TAPE_SAMPLE_BYTES == 168
+        )  # includes each tick's f64 engine setpoint (#1614) and the age of the command followed
+>       pkt = pack_fast_target(KIND_BIN_POSE, [0.0, 0.0, 1.0, 0.0, 0.0, 0.0], 0.05)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_rtclient_e2e.py:283: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+kind = 2, values = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0], ttl_s = 0.05
+exposure_s = None
+
+    def pack_fast_target(
+        kind: int, values: tuple[float, ...] | list[float], ttl_s: float, exposure_s: float | None = None
+    ) -> bytes:
+        """Pose and receipt TTL, with the exposure in daemon link seconds for a feedback target."""
+        if len(values) != 6:
+            raise ValueError(f"expected 6 values, got {len(values)}")
+>       payload = _FAST_TARGET.pack(*values)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       struct.error: pack expected 7 items for packing (got 6)
+
+host/rtclient/protocol.py:193: error
+_______________ test_follow_mode_forwarding_and_lock_held_power ________________
+
+    def test_follow_mode_forwarding_and_lock_held_power() -> None:
+        """Verify Follow mode forwarding via PoseFilter and zero deadlock on lock-held RPC."""
+        bin_path = sp2_daemon_binary()
+        rig = rig_of()
+        q0 = CrankIK(rig).solve(np.zeros(6))
+        board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+        try:
+            machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
+            runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0)
+            runner.start()
+            try:
+                assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+                with runner.lock:
+                    machine.power("enable")
+                end = time.monotonic() + 2.0
+                while time.monotonic() < end and machine.status().state != "on":
+                    time.sleep(0.01)
+                started(runner, Follow(lambda el: np.array([0.0, 0.0, min(1.5, 10.0 * el), 0.0, 0.0, 0.0]), duration=0.15))
+                time.sleep(0.22)
+>               assert board.error is None and runner.failed is None and machine.stats["trips"] == 0
+E               AssertionError: assert (None is None and 'error: pack expected 7 items for packing (got 6)' is None)
+E                +  where None = <test_rtclient_e2e.FakeG474Pty object at 0x7f8619fc5d10>.error
+E                +  and   'error: pack expected 7 items for packing (got 6)' = <host.served.rtrun.RtRunner object at 0x7f8619fc6350>.failed
+
+tests/test_rtclient_e2e.py:617: AssertionError
+----------------------------- Captured stderr call -----------------------------
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+__________ test_120hz_pose_stream_tracks_without_tripping_accel_guard __________
+
+    def test_120hz_pose_stream_tracks_without_tripping_accel_guard() -> None:
+        """Verify PoseFilter smooths 120 Hz Python pose updates into 800 Hz targets with zero trips."""
+        bin_path = sp2_daemon_binary()
+        rig = rig_of()
+        q0 = CrankIK(rig).solve(np.zeros(6))
+        board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+        try:
+            machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3)
+            machine.open()
+            try:
+                assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+                machine.power("enable")
+                end = time.monotonic() + 2.0
+                while time.monotonic() < end and machine.status().state != "on":
+                    time.sleep(0.01)
+                assert machine.client is not None
+                # The pose is a function of the clock, not of the loop count (#1453): a sleep that returns late on a loaded node (no real-time
+                # class) then sends the pose of that later time on the same 1/120 s grid of deadlines, one the filter tracks, instead of the next
+                # sample of a sine that stood still while the sender did (a jump the stream filter and the board's acceleration guard read as a trip).
+                period, start = 29.0 / 120.0, time.monotonic()
+                for k in range(30):
+                    if (wait := start + k / 120.0 - time.monotonic()) > 0.0:
+                        time.sleep(wait)
+                    z = 3.0 * float(np.sin(2.0 * np.pi * (time.monotonic() - start) / period))
+>                   machine.client.send_pose_target([0.0, 0.0, z, 0.0, 0.0, 0.0], 0.05)
+
+tests/test_rtclient_e2e.py:701: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/rtclient/conn.py:263: in send_pose_target
+    return self._send_raw(packet)
+           ^^^^^^^^^^^^^^^^^^^^^^
+host/rtclient/conn.py:241: in _send_raw
+    frame = data() if callable(data) else data
+            ^^^^^^
+host/rtclient/conn.py:261: in packet
+    return None if ttl is None else proto.pack_fast_target(proto.KIND_BIN_POSE, values, ttl, exposure_s)
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+kind = 2, values = (0.0, 0.0, 0.0019300643090777371, 0.0, 0.0, 0.0)
+ttl_s = 0.05, exposure_s = None
+
+    def pack_fast_target(
+        kind: int, values: tuple[float, ...] | list[float], ttl_s: float, exposure_s: float | None = None
+    ) -> bytes:
+        """Pose and receipt TTL, with the exposure in daemon link seconds for a feedback target."""
+        if len(values) != 6:
+            raise ValueError(f"expected 6 values, got {len(values)}")
+>       payload = _FAST_TARGET.pack(*values)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       struct.error: pack expected 7 items for packing (got 6)
+
+host/rtclient/protocol.py:193: error
+----------------------------- Captured stderr call -----------------------------
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 351 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+=============================== warnings summary ===============================
+tests/test_rtclient_e2e.py::test_follow_mode_forwarding_and_lock_held_power
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 270, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 268, in step
+      self._target(client, mode)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 286, in _target
+      sent = client.send_pose_target(
+          pose, remaining, None if exposure is None else exposure - r.machine.host_time(0.0)
+      )
+    File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 263, in send_pose_target
+      return self._send_raw(packet)
+             ~~~~~~~~~~~~~~^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 241, in _send_raw
+      frame = data() if callable(data) else data
+              ~~~~^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 261, in packet
+      return None if ttl is None else proto.pack_fast_target(proto.KIND_BIN_POSE, values, ttl, exposure_s)
+                                      ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/protocol.py", line 193, in pack_fast_target
+      payload = _FAST_TARGET.pack(*values)
+  struct.error: pack expected 7 items for packing (got 6)
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_e2e.py::test_protocol_constants_match_rust_layout
+FAILED tests/test_rtclient_e2e.py::test_follow_mode_forwarding_and_lock_held_power
+FAILED tests/test_rtclient_e2e.py::test_120hz_pose_stream_tracks_without_tripping_accel_guard
+3 failed, 27 passed, 1 warning in 13.66s
