@@ -3009,3 +3009,4 @@ agc15 cmd late-commands-do-not-end agcbase2-ballrun sh tools/test-one.sh tests/t
 agc16 cmd late-commands-do-not-end agcbase2-camera sh tools/test-one.sh tests/test_camera_lost.py
 agc17 cmd late-commands-do-not-end agcbase2-tapeticks sh tools/test-one.sh tests/test_rtrun_tape_ticks.py
 agc18 cmd late-commands-do-not-end agcbase2-balancer sh tools/test-one.sh tests/test_balancer.py
+agc21 cmd late-commands-do-not-end agcfin-lint npm run lint
