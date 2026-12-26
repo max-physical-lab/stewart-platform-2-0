@@ -1,0 +1,37 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.44s
+     Running tests/fma_probe.rs (rtcore/target/debug/build/sp2-core/b5431479677615d5/out/fma_probe-b5431479677615d5)
+
+running 3 tests
+FMA-C 44ms still +1turn: gap=0.044 step_deg=22.50 vmax_allow_deg=49.50 relabel=Some(1)
+FMA-C 45ms exact still +1turn: gap=0.045 step_deg=22.50 vmax_allow_deg=50.62 relabel=Some(1)
+FMA-C 46ms still +1turn: gap=0.046 step_deg=22.50 vmax_allow_deg=51.75 relabel=Some(1)
+FMA-C 160ms still +1turn: gap=0.16 step_deg=22.50 vmax_allow_deg=180.00 relabel=Some(1)
+FMA-C 320ms still +3turns: gap=0.32 step_deg=67.50 vmax_allow_deg=360.00 relabel=Some(1)
+FMA-C 470ms still +5turns: gap=0.47 step_deg=112.50 vmax_allow_deg=528.75 relabel=Some(1)
+FMA-C 10ms fast-opposite net: gap=0.01 step_deg=21.70 vmax_allow_deg=11.25 relabel=Some(1)
+FMA-C 160ms 80deg/s opposite net: gap=0.16 step_deg=9.70 vmax_allow_deg=180.00 relabel=None
+test fma_c_judge_matrix_prints_the_absorb_window ... ok
+FMA return: tripped=Some(TurnRelabel { legs: 4, was_deg: [0.0, 0.0, -1.2722218725854067e-14, 0.0, 0.0, 0.0] }) relabels=[0, 0, 1, 0, 0, 0] power_stop=true sent2=NaN before2=-0.0000 step_deg=22.50
+
+thread 'fma_a_servo_compensation_after_an_absorbed_relabel_moves_the_true_crank_one_turn' (26689) panicked at crates/sp2-core/tests/fma_probe.rs:196:9:
+assertion `left == right` failed: compensation tick 0 tripped: Some(TurnRelabel { legs: 4, was_deg: [0.0, 0.0, -1.2722218725854067e-14, 0.0, 0.0, 0.0] })
+  left: Some(TurnRelabel { legs: 4, was_deg: [0.0, 0.0, -1.2722218725854067e-14, 0.0, 0.0, 0.0] })
+ right: None
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FMA return: tripped=Some(TurnRelabel { legs: 4, was_deg: [0.0, 0.0, -1.2722218725854067e-14, 0.0, 0.0, 0.0] }) relabels=[0, 0, 1, 0, 0, 0] power_stop=true sent2=NaN before2=-0.0000 step_deg=22.50
+
+thread 'fma_b_follow_truth_after_an_absorbed_relabel_commands_the_turn_off' (26690) panicked at crates/sp2-core/tests/fma_probe.rs:228:27:
+follow-truth sends
+test fma_a_servo_compensation_after_an_absorbed_relabel_moves_the_true_crank_one_turn ... FAILED
+test fma_b_follow_truth_after_an_absorbed_relabel_commands_the_turn_off ... FAILED
+
+failures:
+
+failures:
+    fma_a_servo_compensation_after_an_absorbed_relabel_moves_the_true_crank_one_turn
+    fma_b_follow_truth_after_an_absorbed_relabel_commands_the_turn_off
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sp2-core --test fma_probe`
