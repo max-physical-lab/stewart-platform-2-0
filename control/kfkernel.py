@@ -250,9 +250,9 @@ def line(Z, n, t0, t1):
 
 
 @numba.njit(cache=True)
-def _unsure(x, P, level2, s, sight2):
-    """What x has of the level (with the variance level2), the drag and the gain may be wrong by as much as any ball's, and nothing is known of its place.
-    Of the sighting error nothing is known either, beyond the variance `sight2` learnt of this ball."""
+def _unsure(x, P, level2, s):
+    """What x has of the level (with the variance level2), the drag and the gain may be wrong by as much as any ball's, and nothing is known of its place
+    or of a sighting's error."""
     P[4:] = 0.0
     P[:, 4:] = 0.0
     uneven2 = s.uneven * s.uneven
@@ -261,14 +261,7 @@ def _unsure(x, P, level2, s, sight2):
         P[4 + i, 4 + i], P[6 + i, 6 + i] = level2 + uneven2, level2
         P[4 + i, 6 + i] = P[6 + i, 4 + i] = level2
         P[10 + 2 * i, 10 + 2 * i] = uneven2 / (s.uneven_mm * s.uneven_mm)
-        P[13 + i, 13 + i] = sight2
-        P[15 + 2 * i, 15 + 2 * i] = sight2 / (s.sight_len_mm * s.sight_len_mm)
-    P[8, 8], P[9, 9], P[11, 11], P[16, 16] = (
-        s.drag_sd * s.drag_sd,
-        s.gain_sd * s.gain_sd,
-        P[10, 10] / 2,
-        P[15, 15] / 2,
-    )
+    P[8, 8], P[9, 9], P[11, 11] = s.drag_sd * s.drag_sd, s.gain_sd * s.gain_sd, P[10, 10] / 2
     x[10:] = 0.0
 
 
@@ -281,7 +274,7 @@ def begin(x, P, m, Z, t, z0, z1, blur, level, s):
     P[:, :4] = 0.0
     for i in range(2):
         P[i, i], P[2 + i, 2 + i] = s.meas_mm * s.meas_mm + blur, s.v0 * s.v0
-    _unsure(x, P, level[2], s, 0.0)
+    _unsure(x, P, level[2], s)
     m[LIES], m[AT], m[COUNT], m[MISS], m[ODD] = 0.0, NOWHERE, 0.0, 1.0, 0.0
     m[SIGHT], m[COV], m[PV], m[PV + 1] = 0.0, 0.0, 0.0, 0.0
     _keep(x, m, Z, t, z0, z1)
@@ -455,18 +448,14 @@ def _not_its_own(x, a0, a1, was, s):
 def _learn_sight(x, P, m, Z, t, z0, z1, s):
     """The sighting error's variance learnt from the innovations: a filter that has it right has white ones, so what is too small in it leaves the
     innovations correlated from one frame to the next by the share of it that survives a frame (`keepb`), and what is too large anticorrelated. Only
-    while the speed is known closer than STOPS_V and the drag's variance is under half of any ball's: before that the innovations are those errors, not the
-    sighting's. Capped at sight_max_mm²."""
+    while the speed is known closer than STOPS_V: before that the innovations are the speed's own error, not the sighting's. Capped at sight_max_mm².
+    A hand forgets it with the rest (_unsure): the ball it puts down may not be the one it took up."""
     n = int(m[COUNT])
     if n < 2:
         return
     dt = t - Z[(n - 2) % FRAMES, 0]
     vx, vy = z0 - x[0] - x[13], z1 - x[1] - x[14]
-    if (
-        0 < dt <= NOISE_GAP
-        and P[2, 2] + P[3, 3] < 2 * STOPS_V * STOPS_V
-        and P[8, 8] < s.drag_sd * s.drag_sd / 2
-    ):
+    if 0 < dt <= NOISE_GAP and P[2, 2] + P[3, 3] < 2 * STOPS_V * STOPS_V:
         m[COV] += s.adapt * ((vx * m[PV] + vy * m[PV + 1]) / 2 - m[COV])
         keepb = 1 / (1 + math.sqrt(x[2] * x[2] + x[3] * x[3]) * dt / s.sight_len_mm)
         m[SIGHT] = min(max(m[SIGHT] + s.adapt * m[COV] / max(keepb, 0.25), 0.0), s.sight_max_mm * s.sight_max_mm)
@@ -493,7 +482,8 @@ def frame(x, P, m, Z, t, z0, z1, R, blur, a0, a1, s):
     was = Z[max(0, int(m[COUNT]) - FRAMES) % FRAMES]
     if _not_its_own(x, a0, a1, was, s):
         _unlearns(x, m, Z, was[0])
-        _unsure(x, P, s.level0 * s.level0, s, m[SIGHT])
+        _unsure(x, P, s.level0 * s.level0, s)
+        m[SIGHT], m[COV], m[PV], m[PV + 1] = 0.0, 0.0, 0.0, 0.0
     lean = math.sqrt(x[6] * x[6] + x[7] * x[7])
     if lean > s.level0:  # (more than any base leans)
         x[6], x[7] = x[6] * s.level0 / lean, x[7] * s.level0 / lean
