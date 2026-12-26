@@ -16,8 +16,8 @@ use super::cmd::EngineCmd;
 use super::gyro::{GyroAlarm, ImuFeed};
 use super::modes::{ControlMode, ModeKind, PoseFilter, TrajectoryStore};
 use super::state::{
-    Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, MachineState, SetpointHistory,
-    StatusSnapshot, solve_fk_seeded,
+    Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, MachineState, StatusSnapshot,
+    solve_fk_seeded,
 };
 pub use super::state::{TickInput, TickOutput};
 use super::trim::TrimState;
@@ -35,7 +35,6 @@ pub struct ControlEngine {
     pub rate_hz: f64,
     pub clock: ClockModel,
     pub enc: EncoderReading,
-    pub history: SetpointHistory,
     pub traj: TrajectoryStore,
     pub state: MachineState,
     pub mode: ControlMode,
@@ -112,7 +111,6 @@ impl ControlEngine {
             rate_hz,
             clock,
             enc: EncoderReading::new(),
-            history: SetpointHistory::new(),
             traj: TrajectoryStore::with_capacity(traj_capacity),
             state: MachineState::Disconnected,
             mode: ControlMode::Hold { pose: ZERO_POSE },
@@ -431,7 +429,6 @@ impl ControlEngine {
         self.last_raw_q = raw_q;
         self.last_raw_t = t;
 
-        self.history.push(t, self.setpoint);
         let dropped_cur = self.trim.cur;
         let (q_kept, dropped) =
             self.trim
@@ -472,6 +469,7 @@ impl ControlEngine {
             match verdict {
                 Ok(()) => {
                     self.last_sent = Some((q_cont, t));
+                    self.turns.note_sent(link_t, &q_cont);
                     send_q = Some(q_cont);
                 }
                 Err(trip) => {
@@ -503,12 +501,13 @@ impl ControlEngine {
             return None;
         }
         self.judged_seq = Some(st.seq);
+        let th = st.t_s.map(|x| self.clock.host(x));
         let relabel = self.turns.frame(
-            st.seq,
             st.board_state == BoardState::On,
             st.qok,
             &st.q_rad,
             &st.t_s,
+            &th,
         );
         // Every relabel is counted, driven or not: with the drives off nothing trips, and the count is the host's only word of it (#1507).
         if let Some(r) = relabel {

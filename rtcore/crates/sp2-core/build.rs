@@ -26,7 +26,6 @@ const WANTED: &[(&str, &str, &str)] = &[
     ("Q_LO_EVEN", "FW_Q_LO_EVEN", "f64"),
     ("Q_HI_EVEN", "FW_Q_HI_EVEN", "f64"),
     ("USB_QUIET", "FW_USB_QUIET", "f64"),
-    ("STALL_READ", "FW_STALL_READ", "f64"),
     ("RISE", "FW_RISE", "f64"),
     ("PLAY_REBASE", "FW_PLAY_REBASE", "f64"),
     ("GEAR_RATIO", "FW_RATIO", "f64"),
