@@ -2939,3 +2939,4 @@ trn-a2-1 cmd fast-moves trn-a2-all sh tools/rust-test.sh
 trn-a2-2 cmd fast-moves trn-a2-lint npm run lint
 trn-a2-3 cmd fast-moves trn-a2-emu sh tools/test-one.sh tests/test_relabel_reach_emu.py
 lftm1 cmd main lftmg1t uv run python -m evals.balltests G1 --seeds 0-9 --ball tennis --truth tennis -j 4 > $OUT/r.txt 2>&1
+lftm2 cmd main lftmg1p uv run python -m evals.balltests G1 --seeds 0-9 --ball pingpong --truth pingpong -j 4 > $OUT/r.txt 2>&1
