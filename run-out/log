@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "/tmp/x.py", line 155, in <module>
+    cell(cfg, ball, H, v, dur)
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/x.py", line 109, in cell
+    first_take_s = (taken[0][0] - t_lift0) if taken else -1.0
+                    ~~~~~~~~~~~~^~~~~~~~~
+TypeError: unsupported operand type(s) for -: 'str' and 'float'
