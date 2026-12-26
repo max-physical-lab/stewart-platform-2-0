@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"level": "H3", "ball": "pingpong", "seed": 112, "rule": "a", "cut_off": 1.285, "reached_rail": false, "lost": false, "max_r": 94.6, "levelled": true, "wall_s": 22.1}
+{"level": "H3", "ball": "pingpong", "seed": 112, "rule": "b", "cut_off": 1.285, "reached_rail": false, "lost": false, "max_r": 94.6, "levelled": true, "wall_s": 20.5}
+{"level": "H3", "ball": "pingpong", "seed": 112, "rule": "c", "cut_off": 1.285, "reached_rail": false, "lost": false, "max_r": 94.6, "levelled": true, "wall_s": 21.1}
+{"level": "H3", "ball": "pingpong", "seed": 113, "rule": "a", "cut_off": 2.367, "reached_rail": true, "lost": true, "max_r": 309.9, "levelled": true, "wall_s": 29.6}
+{"level": "H3", "ball": "pingpong", "seed": 113, "rule": "b", "cut_off": 2.367, "reached_rail": true, "lost": true, "max_r": 309.9, "levelled": true, "wall_s": 22.5}
+{"level": "H3", "ball": "pingpong", "seed": 113, "rule": "c", "cut_off": 2.367, "reached_rail": true, "lost": true, "max_r": 309.9, "levelled": true, "wall_s": 27.4}
+{"level": "H3", "ball": "pingpong", "seed": 114, "rule": "a", "cut_off": 4.618, "reached_rail": false, "lost": false, "max_r": 93.6, "levelled": true, "wall_s": 32.6}
+{"level": "H3", "ball": "pingpong", "seed": 114, "rule": "b", "cut_off": 4.618, "reached_rail": false, "lost": false, "max_r": 93.6, "levelled": true, "wall_s": 27.9}
+{"level": "H3", "ball": "pingpong", "seed": 114, "rule": "c", "cut_off": 4.618, "reached_rail": false, "lost": false, "max_r": 93.6, "levelled": true, "wall_s": 27.4}
+{"level": "H3", "ball": "pingpong", "seed": 115, "rule": "a", "cut_off": 9.038, "reached_rail": false, "lost": false, "max_r": 88.4, "levelled": true, "wall_s": 41.3}
+{"level": "H3", "ball": "pingpong", "seed": 115, "rule": "b", "cut_off": 9.038, "reached_rail": false, "lost": false, "max_r": 88.4, "levelled": true, "wall_s": 39.3}
+{"level": "H3", "ball": "pingpong", "seed": 115, "rule": "c", "cut_off": 9.038, "reached_rail": false, "lost": false, "max_r": 88.4, "levelled": true, "wall_s": 41.6}
+rc=0
