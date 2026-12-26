@@ -2953,3 +2953,9 @@ lftm8 cmd main lftmf3p uv run python -m evals.balltests F3 --seeds 0-9 --ball pi
 trn-a2-6 cmd fast-moves trn-a2-t1 sh tools/rust-test.sh --lib trim_snap
 trn-a2-7 cmd fast-moves trn-a2-t2 sh tools/rust-test.sh --lib turnjump
 trn-a2-8 cmd fast-moves trn-a2-t3 sh tools/rust-test.sh --test turn_relabel_trip
+trn-m3-b1 cmd trn-mut3-bm1 trn-m3-bm1 sh tools/rust-test.sh --lib trim_snap
+trn-m3-b2 cmd trn-mut3-bm2 trn-m3-bm2 sh tools/rust-test.sh --lib a_trim_taken_whole_on_a_tick_without_a_status
+trn-m3-b3 cmd trn-mut3-bm3 trn-m3-bm3 sh tools/rust-test.sh --lib trim_snap
+trn-m3-b4 cmd trn-mut3-bm4 trn-m3-bm4 sh tools/rust-test.sh --lib new_zeros_while_pose_is_lost
+trn-m3-b5 cmd trn-mut3-bm5 trn-m3-bm5 sh tools/rust-test.sh --lib a_trim_drop_while_braking
+trn-m3-b6 cmd trn-mut3-bm6 trn-m3-bm6 sh tools/rust-test.sh --lib a_trim_drop_while_crank_holding
