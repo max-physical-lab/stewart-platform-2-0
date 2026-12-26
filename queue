@@ -3018,3 +3018,4 @@ agc26 cmd late-commands-do-not-end agcfin-realmodes sh tools/test-one.sh tests/t
 agc27 cmd late-commands-do-not-end agcfin-balancer sh tools/test-one.sh tests/test_balancer.py
 agc28 cmd late-commands-do-not-end agcfin-clockoffset sh tools/test-one.sh tests/test_rtclient_clock_offset.py
 agc29 cmd late-commands-do-not-end agcfin-pagecontract sh tools/test-one.sh tests/test_page_contract.py
+agc31 cmd agcmut-ttl agcmut-ttl sh tools/test-one.sh tests/test_real_modes_emu.py -k rests_there
