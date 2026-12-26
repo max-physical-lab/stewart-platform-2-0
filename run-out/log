@@ -1,0 +1,42 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.230
+   Compiling crc32fast v1.5.3
+   Compiling zmij v1.0.23
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.5
+   Compiling serde v1.0.230
+   Compiling syn v3.0.10
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling serde_json v1.0.157
+   Compiling miniz_oxide v0.9.1
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+   Compiling flate2 v1.1.10
+   Compiling serde_derive v1.0.230
+   Compiling rtrb v0.3.6
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.29s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 2 tests
+test ipc::flush::tests::rvb72_held ... ORDER {"event":"link_state","up":false,"reason":"read failed","lost":true}
+ORDER telemetry flags=1
+ORDER {"event":"events_dropped","dropped":1}
+refused/coalesced=1
+ok
+test ipc::flush::tests::rvb72_sustained ... SUSTAIN B/s=16000 received=160000 telemetry=0/500 last_s=0 tape=812 last_tape_start_s=0.97625 imu_seq=333 omitted_events=1872 stop=0 reply=0 cut_i=0 end=None
+SUSTAIN B/s=25000 received=250000 telemetry=0/500 last_s=0 tape=1316 last_tape_start_s=1.60625 imu_seq=919 omitted_events=1846 stop=9.35 reply=9.355 cut_i=0 end=None
+SUSTAIN B/s=50000 received=500000 telemetry=0/500 last_s=0 tape=2776 last_tape_start_s=3.43125 imu_seq=1495 omitted_events=1755 stop=6.59 reply=6.59 cut_i=0 end=None
+SUSTAIN B/s=100000 received=1000000 telemetry=1/500 last_s=0.02 tape=5568 last_tape_start_s=6.92125 imu_seq=1748 omitted_events=1461 stop=5.275 reply=5.28 cut_i=0 end=None
+SUSTAIN B/s=170000 received=1699780 telemetry=293/500 last_s=9.96 tape=7984 last_tape_start_s=9.97625 imu_seq=1997 omitted_events=0 stop=4.015 reply=4.02 cut_i=0 end=None
+SUSTAIN B/s=240000 received=1802244 telemetry=500/500 last_s=10 tape=7996 last_tape_start_s=9.99125 imu_seq=2000 omitted_events=0 stop=4 reply=4 cut_i=0 end=None
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.21s
+
