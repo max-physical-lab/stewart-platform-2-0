@@ -1,0 +1,430 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [ 48%]
+.........................EEEE........................................... [ 97%]
+....                                                                     [100%]
+==================================== ERRORS ====================================
+____ ERROR at setup of test_a_healthy_emulated_wiring_passes_over_the_link _____
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python
+
+runner = 'daemon'
+
+    @pytest.fixture(scope="module")
+    def sess(runner):
+>       s = _open(runner, {"booted": True, "seed": 3})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_wiring_emu.py:44: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_wiring_emu.py:33: in _open
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered(emu))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/realsession.py:231: in open
+    twin.get()  # (before the link opens: a host silent for 250 ms makes the G474 report host_quiet and hold at the measured pose)
+    ^^^^^^^^^^
+host/served/realtwin.py:75: in get
+    self._built = twin_of(self.ball)
+                  ^^^^^^^^^^^^^^^^^^
+host/served/realtwin.py:20: in twin_of
+    safety = Safety(
+host/safety/guard.py:155: in __init__
+    self._warm(walks)
+host/safety/guard.py:169: in _warm
+    m.check(at, meshes)
+space/runtime.py:213: in check
+    return _stop(self.sp.check(P, pose, meshes=meshes)["stop"])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+space/space.py:168: in check
+    out = self._check(P, pose, meshes)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+space/space.py:181: in _check
+    v = self._probe(k, meshes)
+        ^^^^^^^^^^^^^^^^^^^^^^
+space/space.py:163: in _probe
+    return self.prober.probe(k["st"], self.margin, self.limits, err, later=True, fast=meshes == FAST)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+space/probe.py:155: in probe
+    found = self._probe(state, margin, limits, err, fast)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <space.probe.Probe object at 0x7f782f5c6350>
+state = State(R=array([[[ 1.        ,  0.        ,  0.        ],
+        [ 0.        ,  1.        ,  0.        ],
+        [ 0....
+        -0.30404609],
+       [ 0.21656552, -0.24622852, -0.1035182 , -0.2874892 , -0.85912765,
+         0.30404609]]))
+margin = 1.5, limits = <space.limits.Limits object at 0x7f782f419400>
+err = {'dq': array([[0.01517925, 0.00977431, 0.0147385 , 0.01483905, 0.01318559,
+        0.01336055],
+       [0.01517964, 0.... 0.01      ],
+       [0.01517608, 0.0249485 , 0.03968403, 0.05451798, 0.06769945,
+        0.01      ]]), 'rigid': 0.01}
+fast = False
+
+    def _probe(self, state, margin, limits, err, fast):
+        if err is not None and limits is None:
+            raise ValueError(
+                "probe: the operational error needs the joint tables (limits): adjacent bodies have no slack without them"
+            )
+        if fast and err is None:
+            raise ValueError("probe: fast is the error ball's bounds (err)")
+        if not margin > 0:
+            raise ValueError(f"probe margin {margin}: want > 0")
+        C = self.C
+        partners = bool(limits is not None and limits.partners and limits.margin == margin)
+        B, on = C.bases(margin), collide.on_meshes(margin)  # each pair's base; the most, for the broad phase
+        if limits is not None:
+            found = limits.first(state.leg_q, partners=partners, slack=err["dq"] if err else None)
+            if found:
+                return found
+        fixed = self.bolted_hit(margin)
+        if fixed:
+            return fixed
+        D = (
+            self.drift.at_ball(state, *C.placement.ball_states(err["ball"]), err["ratio"], err["rigid"])
+            if err
+            else None
+        )
+        R, t = C.placed(state)
+        among = self._among(key := (limits is not None, partners))
+        if (
+            D is not None
+        ):  # one broad phase for both tests (space/nbbroad.py), so the mesh test's pairs are the fast one's
+            if not np.isfinite(D.pad).all():  # boxes grown by NaN overlap nothing: they would pass every pair
+                raise RuntimeError("probe: the error ball's pads are not finite (a NaN pose or ratio)")  # not a refusal
+            n = boxed(
+                np.ascontiguousarray(R),
+                np.ascontiguousarray(t),
+                C.corners,
+                on / 2 + D.pad,
+                C.I,
+                C.K,
+                self._out,
+>               *self._groups[key].args,
+                 ^^^^^^^^^^^^^^^^^
+            )
+E           KeyError: (True, True)
+
+space/probe.py:197: KeyError
+_ ERROR at setup of test_a_silent_drive_on_the_emulator_is_named_by_id_leg_and_bus _
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python
+
+runner = 'daemon'
+
+    @pytest.fixture(scope="module")
+    def sess(runner):
+>       s = _open(runner, {"booted": True, "seed": 3})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_wiring_emu.py:44: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_wiring_emu.py:33: in _open
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered(emu))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/realsession.py:231: in open
+    twin.get()  # (before the link opens: a host silent for 250 ms makes the G474 report host_quiet and hold at the measured pose)
+    ^^^^^^^^^^
+host/served/realtwin.py:75: in get
+    self._built = twin_of(self.ball)
+                  ^^^^^^^^^^^^^^^^^^
+host/served/realtwin.py:20: in twin_of
+    safety = Safety(
+host/safety/guard.py:155: in __init__
+    self._warm(walks)
+host/safety/guard.py:169: in _warm
+    m.check(at, meshes)
+space/runtime.py:213: in check
+    return _stop(self.sp.check(P, pose, meshes=meshes)["stop"])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+space/space.py:168: in check
+    out = self._check(P, pose, meshes)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+space/space.py:181: in _check
+    v = self._probe(k, meshes)
+        ^^^^^^^^^^^^^^^^^^^^^^
+space/space.py:163: in _probe
+    return self.prober.probe(k["st"], self.margin, self.limits, err, later=True, fast=meshes == FAST)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+space/probe.py:155: in probe
+    found = self._probe(state, margin, limits, err, fast)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <space.probe.Probe object at 0x7f782f5c6350>
+state = State(R=array([[[ 1.        ,  0.        ,  0.        ],
+        [ 0.        ,  1.        ,  0.        ],
+        [ 0....
+        -0.30404609],
+       [ 0.21656552, -0.24622852, -0.1035182 , -0.2874892 , -0.85912765,
+         0.30404609]]))
+margin = 1.5, limits = <space.limits.Limits object at 0x7f782f419400>
+err = {'dq': array([[0.01517925, 0.00977431, 0.0147385 , 0.01483905, 0.01318559,
+        0.01336055],
+       [0.01517964, 0.... 0.01      ],
+       [0.01517608, 0.0249485 , 0.03968403, 0.05451798, 0.06769945,
+        0.01      ]]), 'rigid': 0.01}
+fast = False
+
+    def _probe(self, state, margin, limits, err, fast):
+        if err is not None and limits is None:
+            raise ValueError(
+                "probe: the operational error needs the joint tables (limits): adjacent bodies have no slack without them"
+            )
+        if fast and err is None:
+            raise ValueError("probe: fast is the error ball's bounds (err)")
+        if not margin > 0:
+            raise ValueError(f"probe margin {margin}: want > 0")
+        C = self.C
+        partners = bool(limits is not None and limits.partners and limits.margin == margin)
+        B, on = C.bases(margin), collide.on_meshes(margin)  # each pair's base; the most, for the broad phase
+        if limits is not None:
+            found = limits.first(state.leg_q, partners=partners, slack=err["dq"] if err else None)
+            if found:
+                return found
+        fixed = self.bolted_hit(margin)
+        if fixed:
+            return fixed
+        D = (
+            self.drift.at_ball(state, *C.placement.ball_states(err["ball"]), err["ratio"], err["rigid"])
+            if err
+            else None
+        )
+        R, t = C.placed(state)
+        among = self._among(key := (limits is not None, partners))
+        if (
+            D is not None
+        ):  # one broad phase for both tests (space/nbbroad.py), so the mesh test's pairs are the fast one's
+            if not np.isfinite(D.pad).all():  # boxes grown by NaN overlap nothing: they would pass every pair
+                raise RuntimeError("probe: the error ball's pads are not finite (a NaN pose or ratio)")  # not a refusal
+            n = boxed(
+                np.ascontiguousarray(R),
+                np.ascontiguousarray(t),
+                C.corners,
+                on / 2 + D.pad,
+                C.I,
+                C.K,
+                self._out,
+>               *self._groups[key].args,
+                 ^^^^^^^^^^^^^^^^^
+            )
+E           KeyError: (True, True)
+
+space/probe.py:197: KeyError
+_ ERROR at setup of test_the_error_counters_of_the_emulator_reach_the_bus_line _
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python
+
+runner = 'daemon'
+
+    @pytest.fixture(scope="module")
+    def sess(runner):
+>       s = _open(runner, {"booted": True, "seed": 3})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_wiring_emu.py:44: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_wiring_emu.py:33: in _open
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered(emu))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/realsession.py:231: in open
+    twin.get()  # (before the link opens: a host silent for 250 ms makes the G474 report host_quiet and hold at the measured pose)
+    ^^^^^^^^^^
+host/served/realtwin.py:75: in get
+    self._built = twin_of(self.ball)
+                  ^^^^^^^^^^^^^^^^^^
+host/served/realtwin.py:20: in twin_of
+    safety = Safety(
+host/safety/guard.py:155: in __init__
+    self._warm(walks)
+host/safety/guard.py:169: in _warm
+    m.check(at, meshes)
+space/runtime.py:213: in check
+    return _stop(self.sp.check(P, pose, meshes=meshes)["stop"])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+space/space.py:168: in check
+    out = self._check(P, pose, meshes)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+space/space.py:181: in _check
+    v = self._probe(k, meshes)
+        ^^^^^^^^^^^^^^^^^^^^^^
+space/space.py:163: in _probe
+    return self.prober.probe(k["st"], self.margin, self.limits, err, later=True, fast=meshes == FAST)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+space/probe.py:155: in probe
+    found = self._probe(state, margin, limits, err, fast)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <space.probe.Probe object at 0x7f782f5c6350>
+state = State(R=array([[[ 1.        ,  0.        ,  0.        ],
+        [ 0.        ,  1.        ,  0.        ],
+        [ 0....
+        -0.30404609],
+       [ 0.21656552, -0.24622852, -0.1035182 , -0.2874892 , -0.85912765,
+         0.30404609]]))
+margin = 1.5, limits = <space.limits.Limits object at 0x7f782f419400>
+err = {'dq': array([[0.01517925, 0.00977431, 0.0147385 , 0.01483905, 0.01318559,
+        0.01336055],
+       [0.01517964, 0.... 0.01      ],
+       [0.01517608, 0.0249485 , 0.03968403, 0.05451798, 0.06769945,
+        0.01      ]]), 'rigid': 0.01}
+fast = False
+
+    def _probe(self, state, margin, limits, err, fast):
+        if err is not None and limits is None:
+            raise ValueError(
+                "probe: the operational error needs the joint tables (limits): adjacent bodies have no slack without them"
+            )
+        if fast and err is None:
+            raise ValueError("probe: fast is the error ball's bounds (err)")
+        if not margin > 0:
+            raise ValueError(f"probe margin {margin}: want > 0")
+        C = self.C
+        partners = bool(limits is not None and limits.partners and limits.margin == margin)
+        B, on = C.bases(margin), collide.on_meshes(margin)  # each pair's base; the most, for the broad phase
+        if limits is not None:
+            found = limits.first(state.leg_q, partners=partners, slack=err["dq"] if err else None)
+            if found:
+                return found
+        fixed = self.bolted_hit(margin)
+        if fixed:
+            return fixed
+        D = (
+            self.drift.at_ball(state, *C.placement.ball_states(err["ball"]), err["ratio"], err["rigid"])
+            if err
+            else None
+        )
+        R, t = C.placed(state)
+        among = self._among(key := (limits is not None, partners))
+        if (
+            D is not None
+        ):  # one broad phase for both tests (space/nbbroad.py), so the mesh test's pairs are the fast one's
+            if not np.isfinite(D.pad).all():  # boxes grown by NaN overlap nothing: they would pass every pair
+                raise RuntimeError("probe: the error ball's pads are not finite (a NaN pose or ratio)")  # not a refusal
+            n = boxed(
+                np.ascontiguousarray(R),
+                np.ascontiguousarray(t),
+                C.corners,
+                on / 2 + D.pad,
+                C.I,
+                C.K,
+                self._out,
+>               *self._groups[key].args,
+                 ^^^^^^^^^^^^^^^^^
+            )
+E           KeyError: (True, True)
+
+space/probe.py:197: KeyError
+_ ERROR at setup of test_a_silent_bus_on_the_emulator_is_one_line_about_its_cable _
+[gw0] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python
+
+runner = 'daemon'
+
+    @pytest.fixture(scope="module")
+    def sess(runner):
+>       s = _open(runner, {"booted": True, "seed": 3})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_wiring_emu.py:44: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_wiring_emu.py:33: in _open
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered(emu))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/realsession.py:231: in open
+    twin.get()  # (before the link opens: a host silent for 250 ms makes the G474 report host_quiet and hold at the measured pose)
+    ^^^^^^^^^^
+host/served/realtwin.py:75: in get
+    self._built = twin_of(self.ball)
+                  ^^^^^^^^^^^^^^^^^^
+host/served/realtwin.py:20: in twin_of
+    safety = Safety(
+host/safety/guard.py:155: in __init__
+    self._warm(walks)
+host/safety/guard.py:169: in _warm
+    m.check(at, meshes)
+space/runtime.py:213: in check
+    return _stop(self.sp.check(P, pose, meshes=meshes)["stop"])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+space/space.py:168: in check
+    out = self._check(P, pose, meshes)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+space/space.py:181: in _check
+    v = self._probe(k, meshes)
+        ^^^^^^^^^^^^^^^^^^^^^^
+space/space.py:163: in _probe
+    return self.prober.probe(k["st"], self.margin, self.limits, err, later=True, fast=meshes == FAST)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+space/probe.py:155: in probe
+    found = self._probe(state, margin, limits, err, fast)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <space.probe.Probe object at 0x7f782f5c6350>
+state = State(R=array([[[ 1.        ,  0.        ,  0.        ],
+        [ 0.        ,  1.        ,  0.        ],
+        [ 0....
+        -0.30404609],
+       [ 0.21656552, -0.24622852, -0.1035182 , -0.2874892 , -0.85912765,
+         0.30404609]]))
+margin = 1.5, limits = <space.limits.Limits object at 0x7f782f419400>
+err = {'dq': array([[0.01517925, 0.00977431, 0.0147385 , 0.01483905, 0.01318559,
+        0.01336055],
+       [0.01517964, 0.... 0.01      ],
+       [0.01517608, 0.0249485 , 0.03968403, 0.05451798, 0.06769945,
+        0.01      ]]), 'rigid': 0.01}
+fast = False
+
+    def _probe(self, state, margin, limits, err, fast):
+        if err is not None and limits is None:
+            raise ValueError(
+                "probe: the operational error needs the joint tables (limits): adjacent bodies have no slack without them"
+            )
+        if fast and err is None:
+            raise ValueError("probe: fast is the error ball's bounds (err)")
+        if not margin > 0:
+            raise ValueError(f"probe margin {margin}: want > 0")
+        C = self.C
+        partners = bool(limits is not None and limits.partners and limits.margin == margin)
+        B, on = C.bases(margin), collide.on_meshes(margin)  # each pair's base; the most, for the broad phase
+        if limits is not None:
+            found = limits.first(state.leg_q, partners=partners, slack=err["dq"] if err else None)
+            if found:
+                return found
+        fixed = self.bolted_hit(margin)
+        if fixed:
+            return fixed
+        D = (
+            self.drift.at_ball(state, *C.placement.ball_states(err["ball"]), err["ratio"], err["rigid"])
+            if err
+            else None
+        )
+        R, t = C.placed(state)
+        among = self._among(key := (limits is not None, partners))
+        if (
+            D is not None
+        ):  # one broad phase for both tests (space/nbbroad.py), so the mesh test's pairs are the fast one's
+            if not np.isfinite(D.pad).all():  # boxes grown by NaN overlap nothing: they would pass every pair
+                raise RuntimeError("probe: the error ball's pads are not finite (a NaN pose or ratio)")  # not a refusal
+            n = boxed(
+                np.ascontiguousarray(R),
+                np.ascontiguousarray(t),
+                C.corners,
+                on / 2 + D.pad,
+                C.I,
+                C.K,
+                self._out,
+>               *self._groups[key].args,
+                 ^^^^^^^^^^^^^^^^^
+            )
+E           KeyError: (True, True)
+
+space/probe.py:197: KeyError
+=========================== short test summary info ============================
+ERROR tests/test_wiring_emu.py::test_a_healthy_emulated_wiring_passes_over_the_link
+ERROR tests/test_wiring_emu.py::test_a_silent_drive_on_the_emulator_is_named_by_id_leg_and_bus
+ERROR tests/test_wiring_emu.py::test_the_error_counters_of_the_emulator_reach_the_bus_line
+ERROR tests/test_wiring_emu.py::test_a_silent_bus_on_the_emulator_is_one_line_about_its_cable
+144 passed, 4 errors in 102.11s (0:01:42)
