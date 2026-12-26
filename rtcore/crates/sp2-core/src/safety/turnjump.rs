@@ -346,6 +346,15 @@ mod tests {
         f.leg0(0.0, 1.0 + SETTLE_S + 0.1, true);
         assert_eq!(f.leg0_qok(QOK_ALL & !1, 0.0, 2.2, true), 0); // leg 0 unknown for 2 s
         assert_eq!(f.leg0(TURN_RAD, 4.2, true), 0b1);
+        // The same first read back with the command over the gap known and explaining the step: still a
+        // relabel, because the first read after a gap is unsettled (`fresh`).
+        let mut f = Feed::new();
+        f.leg0(0.0, 1.0, true);
+        f.leg0(0.0, 1.0 + SETTLE_S + 0.1, true);
+        f.sent0(1.0 + SETTLE_S + 0.1, 0.0);
+        f.sent0(4.2, TURN_RAD);
+        assert_eq!(f.leg0_qok(QOK_ALL & !1, 0.0, 2.2, true), 0);
+        assert_eq!(f.leg0(TURN_RAD, 4.2, true), 0b1);
     }
 
     #[test]

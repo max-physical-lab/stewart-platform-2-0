@@ -351,6 +351,40 @@ fn a_trim_drop_while_braking_steps_no_crank_on_the_next_tick() {
 }
 
 #[test]
+fn a_trim_drop_while_crank_holding_steps_no_crank_on_the_next_tick() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let cur0 = [2.0f64.to_radians(); LEGS];
+    let cal = [1.5; LEGS];
+    let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - 2.0 * cur0[i] + cal[i]);
+    assert!(
+        ik.forward(
+            &check,
+            &ZERO_POSE,
+            crate::kin::DEFAULT_FK_TOL,
+            crate::kin::DEFAULT_FK_ITERS
+        )
+        .is_err(),
+        "premise: sent + target must be FK-unsolvable"
+    );
+    let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
+    eng.trim.cal = Some(cur0);
+    let (mut t, mut seq, q_sim) = bring_on(&mut eng, q0);
+    eng.trim.cal = Some(cal);
+    eng.mode = ControlMode::CrankHold { q: eng.q };
+    let out = aged_tick(&mut eng, &mut t, &mut seq, q_sim);
+    assert_eq!(eng.trim_drops(), 1, "premise: the trim dropped");
+    let sent = out.send_q.expect("the drop tick sends");
+    let out = aged_tick(&mut eng, &mut t, &mut seq, sent);
+    let after = out.send_q.expect("the next hold tick sends");
+    assert!(
+        sent_step_deg(&after, &sent) < 0.05,
+        "the hold stepped the sent cranks by {} deg after the drop",
+        sent_step_deg(&after, &sent)
+    );
+}
+
+#[test]
 fn a_crank_that_moved_before_the_snap_is_carried_by_its_own_rate() {
     let (mut eng, mut t, mut seq, mut q_sim, _cal) = frozen_short_of_the_zeros(2.0);
     let prev = q_sim;
