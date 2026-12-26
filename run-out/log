@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_6_an_unknown_id_is_not_found_with_the_journal_coverage __________
+
+hub = <tests.jobhub.Hub object at 0x7f92f5386cf0>
+
+    def test_6_an_unknown_id_is_not_found_with_the_journal_coverage(hub: Hub) -> None:
+        """Acceptance 6: `job <unknown id>` is ok false, code not_found, says how far back the journal goes, and never answers the nearest Move."""
+        ready(hub)
+        home, up, y = hub.home(), hub.above_home(5.0), who("y")
+        with page(hub, who("x")) as x:
+            go(x, home)
+            go(x, up)
+        newest = listed(hub, y)[0]["job"]
+        parts = re.fullmatch(r"(.*)-(\d+)", newest)
+        assert parts, f"a job id is not <boot_id>-<n>: {newest!r}"
+        boot, n = parts.groups()
+        assert hub.journal(), f"no rows in {hub.state / JOURNAL}"
+        first = min(hub.journal(), key=lambda r: r["t"])
+        for missing in (f"{boot}-{int(n) + 1}", "acc-no-such-job-1"):
+            doc = hub.cli("job", missing, who=y)
+            err = doc.get("error") or {}
+            assert doc["ok"] is False and "not_found" in (err.get("code"), err.get("cause")), doc
+            assert "status" not in json.dumps(doc.get("result") or {}), f"a guess was answered for {missing}: {doc}"
+>           assert coverage_said(doc, first), f"`job {missing}` does not say how far back the journal goes ({first}): {doc}"
+E           AssertionError: `job 6b2f15d91a204a-3` does not say how far back the journal goes ({'action': 'enable', 'answer': 'ok', 'boot': '6b2f15d91a204a', 'by': {'page': 2, 'role': 'agent', 'who': '45cb537b'}, 'git': 'd1272227ceae79add1e8d10890b62ec6fc8de095', 'kind': 'power', 't': 1798247897.313}): {'ok': False, 'verb': 'job', 'error': {'code': 'refused', 'message': "no job '6b2f15d91a204a-3' in the job journal /tmp/pytest-of-root/pytest-8/test_6_an_unknown_id_is_not_fo0/state/jobs.jsonl, which holds 2 jobs since 2026-12-26T01:18:23Z", 're': 'job', 'cause': 'not_found'}, 'rc': 2}
+E           assert False
+E            +  where False = coverage_said({'ok': False, 'verb': 'job', 'error': {'code': 'refused', 'message': "no job '6b2f15d91a204a-3' in the job journal /tm..._not_fo0/state/jobs.jsonl, which holds 2 jobs since 2026-12-26T01:18:23Z", 're': 'job', 'cause': 'not_found'}, 'rc': 2}, {'action': 'enable', 'answer': 'ok', 'boot': '6b2f15d91a204a', 'by': {'page': 2, 'role': 'agent', 'who': '45cb537b'}, ...})
+
+tests/test_move_job_emu.py:389: AssertionError
+1 failed, 8 deselected in 30.42s
