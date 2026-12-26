@@ -172,14 +172,14 @@ impl TurnJudge {
                 None => true,
                 Some((_, t_prev, _)) => leg.gap || ti < t_prev,
             };
-            if let Some((q_prev, t_prev, th_prev)) = leg.last {
+            if let Some((q_prev, t_prev, _th_prev)) = leg.last {
                 let step = q[i] - q_prev;
                 let relabel = step.abs() >= TURN_RAD / 2.0
                     && (fresh
                         || ti < leg.until
                         || if driven {
                             // The command over the span is known only where sent entries cover both ends.
-                            match self.sent.cmd_delta(i, th_prev, th[i]) {
+                            match self.sent.cmd_delta(i, th[i], th[i]) {
                                 Some(cmd) => (step - cmd).abs() >= TURN_RAD / 2.0,
                                 None => true,
                             }
