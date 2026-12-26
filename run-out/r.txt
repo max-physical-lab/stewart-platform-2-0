@@ -1,0 +1,45 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_________ test_sustained_lateness_is_spoken_of_once_the_window_is_full _________
+
+    def test_sustained_lateness_is_spoken_of_once_the_window_is_full():
+        at, why = reported(balance(), [BUDGET_MS + 1.0] * 100)
+>       assert at == pytest.approx(0.9 * WIN_S)
+E       assert 0.0 == 1.8 ± 1.8e-06
+E         
+E         comparison failed
+E         Obtained: 0.0
+E         Expected: 1.8 ± 1.8e-06
+
+tests/test_command_age.py:91: AssertionError
+_ test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_same_mode_balances _
+
+    def test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_same_mode_balances():
+        """One and the same mode goes to base and then balances (host/session/modes.py Balance.pose), so the mean starts with the balancing: behind on
+        the way and fresh at the base it is never spoken of; behind from the balancing on, it is spoken of once the window is full."""
+    
+        def spoken_after_the_way(behind_s: float) -> float | None:
+            """s from the end of the way to the rule's word, the plate behind on all its way and `behind_s` longer."""
+            mode, host, rule = balance(approach=(_Way(), 0.0)), host_stub(), CommandAge()
+            for i in range(int(2 * _Way.T * HZ)):
+                t = i / HZ
+                mode.pose(t, host)
+                rule.judge(mode, telemetry(link_s=t, aim_age_ms=812.0 if t < _Way.T + behind_s else 9.0))
+                if rule.take(mode) is not None:
+                    return t - _Way.T
+            return None
+    
+        assert spoken_after_the_way(0.0) is None
+>       assert spoken_after_the_way(math.inf) == pytest.approx(0.9 * WIN_S + 1 / HZ)
+E       assert 0.0 == 1.82 ± 1.8e-06
+E         
+E         comparison failed
+E         Obtained: 0.0
+E         Expected: 1.82 ± 1.8e-06
+
+tests/test_command_age.py:138: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_command_age.py::test_sustained_lateness_is_spoken_of_once_the_window_is_full
+FAILED tests/test_command_age.py::test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_same_mode_balances
+2 failed, 21 deselected in 1.24s
