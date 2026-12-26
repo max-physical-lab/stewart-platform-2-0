@@ -1,0 +1,38 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+diff --git a/control/balancer.py b/control/balancer.py
+index e22bf3831..e0aee31f9 100644
+--- a/control/balancer.py
++++ b/control/balancer.py
+@@ -81,7 +81,7 @@ from scipy.linalg import solve_continuous_are
+ 
+ from control.ctlkernel import tilt_pose
+ from control.feasible import crank_limits
+-from control.kfkernel import HEAVY_RAD, OFF_MM
++from control.kfkernel import FAINT, HEAVY_RAD, OFF_MM
+ from control.pointplan import PointPlan, RunUp, onward, plan, throw
+ from control import balltests
+ from control.reference import Path, check, smoothed
+@@ -228,7 +228,12 @@ def bias_ahead(est: dict[str, Any], late: float, target_speed: float) -> NDArray
+     along = (v[0] * h[0] + v[1] * h[1]) / speed
+     change = (math.cos(angle) - 1) * along + math.sin(angle) * h[2]
+     turned = math.exp(-angle / HEAVY_RAD) * (h[:2] + (confidence * change / speed) * v)
+-    return base + turned - faded * h[:2] + brake * (est["bias"] - est["pull"])
++    side = turned - faded * h[:2]
++    if est["drag"] < FAINT:
++        motion = 0.5 * late * late * math.hypot(*h)
++        if motion < est["sigma"]:
++            side *= motion / est["sigma"]
++    return base + side + brake * (est["bias"] - est["pull"])
+ 
+ 
+ class Balancer:
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heavy 113.0 38.03148231083606 34.48616283326318
+heavy 0.0 13.528826201977036 3.2665392281412453
+circle 0 0 64.16376859184246 157.6147609534199 56.141786636189835 86.81750495979149
+circle -3 0 70.00404661947495 161.8602296521997 60.29285556695496 86.81750495979149
+circle 3 0 69.18259993826855 153.58031915101938 59.833062571672194 86.81750495979149
+circle -8 0 87.92717009058718 169.47733899174537 73.71139303583062 86.81750495979149
+circle 8 0 87.38208532960985 147.29538097695368 73.15938301381027 86.81750495979149
+circle 0 0.2 64.2900026897387 157.61090824552372 55.535128618589894 86.36875791870327
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
