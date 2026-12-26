@@ -3232,3 +3232,4 @@ gbit1 cmd cloud/g1-at-ec55024798 gbit1 PYTHONPATH=. uv run --frozen python -m ev
 gbit2 cmd cloud/g1-at-f337a1b913 gbit2 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 > $OUT/r.txt
 gbit3 cmd cloud/g1-at-d921413973 gbit3 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 > $OUT/r.txt
 gbit4 cmd cloud/g1-at-9cb2af7a84 gbit4 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 > $OUT/r.txt
+zcklint1 cmd zerocheck-says-why zcklint1 npm run lint > $OUT/r.txt 2>&1; echo rc=$? >> $OUT/r.txt
