@@ -111,12 +111,31 @@ def still(session, seconds: float = 0.3) -> np.ndarray:
             )
 
 
+def _applied_stamp(session, m) -> float:
+    """The board's clock in a STATUS it made after the ORIGIN just applied: the first whose cfg is the new config's CRC (fw_origin relabels the angles and
+    computes the CRC in one step). The newest STATUS here when the reply comes does not do: on a busy host one made before the ORIGIN can still be on its
+    way, with a later stamp and the old turns. A machine that has no config to expect answers in step, with nothing on its way. ValueError when the new
+    cfg does not come within FRESH_WAIT link s: nothing is judged from its reads."""
+    if not (expect := getattr(m, "expect", 0)):
+        return m.status().now
+    clock = session.clock
+    end = clock.now() + FRESH_WAIT
+    while (cur := m.msg) is None or cur.cfg != expect:
+        if clock.now() >= end:
+            got = "nothing" if cur is None else f"cfg {cur.cfg:#x}"
+            raise ValueError(
+                f"rezero: the G474 reports {got}, not the ORIGIN's cfg {expect:#x}, within {FRESH_WAIT:g} s: "
+                "nothing is judged from its reads"
+            )
+        clock.sleep(0.01)
+    return cur.status.now
+
+
 def read_after(session, sent_after: float, wait: float = FRESH_WAIT) -> np.ndarray:
-    """The crank angles of the first settled STATUS the G474 sent after its clock read `sent_after` (the newest STATUS when ORIGIN's
-    reply came, so anything later was sent after the ORIGIN applied): fresh samples are taken until two in a row agree within STILL, as
-    `still` waits for its samples, so a plant still sagging after the relabel is not judged mid-flight (#1687). A fault, or a state an
-    ORIGIN is not taken in, is never returned. ValueError when no fresh sample arrives within `wait` link s, or none settles within
-    STILL_WAIT_S of the first fresh one: nothing is judged from a stale or a still-moving read."""
+    """The crank angles of the first settled STATUS the G474 sent after its clock read `sent_after` (`_applied_stamp`: one it made after the
+    ORIGIN): fresh samples are taken until two in a row agree within STILL, as `still` waits for its samples, so a plant still sagging after the
+    relabel is not judged mid-flight (#1687). A fault, or a state an ORIGIN is not taken in, is never returned. ValueError when no fresh sample
+    arrives within `wait` link s, or none settles within STILL_WAIT_S of the first fresh one: nothing is judged from a stale or a still-moving read."""
     m, clock = session.machine, session.clock
     end, settled_by, prev = clock.now() + wait, None, None
     while True:
@@ -542,7 +561,7 @@ def zero_round(
         op.moved = True
         raise
     op.moved = True
-    mark = m.status().now  # the reply to ORIGIN is in: a STATUS sent after this one carries the relabelled q
+    mark = _applied_stamp(session, m)
     read = read_after(session, mark if math.isfinite(mark) else -math.inf) + new.zero_error
     miss = np.abs(read - want)[legs]
     if not np.all(miss < TOLERANCE):
