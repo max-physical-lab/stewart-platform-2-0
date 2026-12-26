@@ -156,6 +156,7 @@ class RtRunner:
         self.command_age.judge(self.host.mode, snap)
 
     def on_tape(self, samples: list[TapeSample]) -> None:
+        self.command_age.ticks(samples)
         timed = self.machine.timed(
             samples
         )  # (each tick at its host time on the link clock; one with none is counted, not kept: #1327)

@@ -15,8 +15,8 @@ use crate::engine::region::TiltRegion;
 pub(super) struct Stream {
     /// The cone it is certified for.
     pub(super) region: Option<TiltRegion>,
-    /// Link time (s) of the tick that took its latest target.
-    rx_s: f64,
+    /// Link time (s) of the exposure, or of the tick that took a target without feedback.
+    source_s: f64,
     /// Its latest target outlived its TTL, and how many streams' did since the engine was made (#1876).
     pub(super) expired: bool,
     pub(super) expiries: u64,
@@ -27,10 +27,10 @@ impl ControlEngine {
     /// budget and speed that go with it. A stream that starts while the last is still under way (no hold between) takes them where the filter stands still
     /// at the end of the chain: there the coordinates change with no speed to convert. Until then it is aimed along the chain, at the gains the last stream
     /// had: they are proved at the pose of every step (`crank_check.rs`), on the cone or off it.
-    pub(super) fn take_stream(&mut self) {
+    pub(super) fn take_stream(&mut self, exposure_s: Option<f64>) {
         self.stream.expired = false;
         // the daemon observes a tick's link time before it applies that tick's commands (`observe_clock`)
-        self.stream.rx_s = self.last_t;
+        self.stream.source_s = exposure_s.unwrap_or(self.last_t).min(self.last_t);
         let region = self.stream.region;
         let under_way = matches!(
             self.mode,
@@ -74,7 +74,7 @@ impl ControlEngine {
         let dt = self.filter_dt();
         let aim = self
             .tube
-            .aim(&self.pose_filter, dt, target, self.stream.rx_s);
+            .aim(&self.pose_filter, dt, target, self.stream.source_s);
         let x = self
             .tube
             .with_map(&self.ik, |map| self.pose_filter.step_with(&aim, dt, map));

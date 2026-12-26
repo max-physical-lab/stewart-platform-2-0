@@ -126,9 +126,8 @@ def test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law():
 
 
 @pytest.mark.parametrize("name", sorted(BALLS))
-def test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it(name: str):
-    """In the certified cone the plate follows the newest command (rtcore sp2-core engine/tube.rs `in_region`), and one not renewed for POSE_TTL_S
-    has run out: with the law bound to the machine's own crank, the age that ends a balance (host/served/cmdage.py) is out of a live stream's reach."""
+def test_every_balls_free_rolling_delay_margin_exceeds_twice_the_stream_ttl(name: str):
+    """The free-ball model assumes instantaneous sensing. The stream TTL starts at receipt, the balance budget at exposure."""
     p = Plant(name)
     assert p.tilt_cap is not None
     law = Balancer(BALLS[name].k, pivot(p), p.tilt_cap, lag=0.015)  # (the drives' lag of the REAL laws of 2026-12-24)

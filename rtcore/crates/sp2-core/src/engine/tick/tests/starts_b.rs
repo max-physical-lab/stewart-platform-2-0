@@ -77,6 +77,7 @@ fn trim_drop_in_crank_hold_keeps_the_sent_command() {
     );
     assert!(
         !eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose: eng.setpoint,
             expires_at: t + 1.0,
         }),
@@ -431,6 +432,7 @@ fn a_pose_stream_mid_trajectory_is_refused_until_rest() {
     let target = eng.setpoint;
     assert!(
         !eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose: target,
             expires_at: t + 1.0,
         }),
@@ -471,6 +473,7 @@ fn a_pose_stream_mid_trajectory_is_refused_until_rest() {
     let target = eng.setpoint;
     assert!(
         eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose: target,
             expires_at: t + 1.0,
         }),

@@ -69,7 +69,7 @@ pub struct TelemetrySnapshot {
     pub gyro_resid_deg: f64,
     /// The alarm's state: `GyroState::code` (0 idle, 1 watching, 2 + `Blind` reason).
     pub gyro_state: u64,
-    /// The age of the command the plate is following, ms of link time (`TickOutput::aim_age_s`): since the daemon received it. NaN: no pose
+    /// The age of the target followed, ms since exposure or adoption without feedback (`TickOutput::aim_age_s`). NaN: no pose
     /// stream is followed.
     pub aim_age_ms: f64,
     /// The firmware id the G474 reports in its latest STATUS (0 with no STATUS: the link is down then, and the host reads no status). The
