@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+scenarios 229 unique 167
+with springs True placements 229 max spring force 0.0 max weld gap mm 1.3095953633815283e-09 min clearance deg 0.8099366805913802
+with springs False placements 229 max spring force 0.0 max weld gap mm 1.3095953633815283e-09 min clearance deg 0.8099366805913802
