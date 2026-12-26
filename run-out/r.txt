@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"level": "H3", "ball": "tennis", "seed": 106, "rule": "a", "cut_off": 6.453, "reached_rail": true, "lost": true, "max_r": 331.6, "levelled": true, "wall_s": 65.5}
+{"level": "H3", "ball": "tennis", "seed": 106, "rule": "b", "cut_off": 6.453, "reached_rail": true, "lost": true, "max_r": 307.9, "levelled": true, "wall_s": 63.1}
+{"level": "H3", "ball": "tennis", "seed": 106, "rule": "c", "cut_off": 6.453, "reached_rail": true, "lost": true, "max_r": 307.9, "levelled": true, "wall_s": 63.7}
+{"level": "H3", "ball": "tennis", "seed": 107, "rule": "a", "cut_off": 1.026, "reached_rail": true, "lost": true, "max_r": 834.8, "levelled": true, "wall_s": 43.9}
+{"level": "H3", "ball": "tennis", "seed": 107, "rule": "b", "cut_off": 1.026, "reached_rail": true, "lost": true, "max_r": 834.8, "levelled": true, "wall_s": 26.0}
+{"level": "H3", "ball": "tennis", "seed": 107, "rule": "c", "cut_off": 1.026, "reached_rail": true, "lost": true, "max_r": 834.8, "levelled": true, "wall_s": 25.1}
+{"level": "H3", "ball": "tennis", "seed": 108, "rule": "a", "cut_off": 5.544, "reached_rail": false, "lost": false, "max_r": 101.9, "levelled": true, "wall_s": 38.8}
+{"level": "H3", "ball": "tennis", "seed": 108, "rule": "b", "cut_off": 5.544, "reached_rail": false, "lost": false, "max_r": 101.9, "levelled": true, "wall_s": 38.2}
+{"level": "H3", "ball": "tennis", "seed": 108, "rule": "c", "cut_off": 5.544, "reached_rail": false, "lost": false, "max_r": 101.9, "levelled": true, "wall_s": 32.9}
+{"level": "H3", "ball": "tennis", "seed": 109, "rule": "a", "cut_off": 9.029, "reached_rail": true, "lost": true, "max_r": 972.5, "levelled": true, "wall_s": 56.6}
+{"level": "H3", "ball": "tennis", "seed": 109, "rule": "b", "cut_off": 9.029, "reached_rail": true, "lost": true, "max_r": 972.5, "levelled": true, "wall_s": 50.0}
+{"level": "H3", "ball": "tennis", "seed": 109, "rule": "c", "cut_off": 9.029, "reached_rail": false, "lost": false, "max_r": 133.0, "levelled": true, "wall_s": 49.1}
+{"level": "H3", "ball": "tennis", "seed": 110, "rule": "a", "cut_off": 4.038, "reached_rail": false, "lost": false, "max_r": 98.1, "levelled": true, "wall_s": 34.9}
+{"level": "H3", "ball": "tennis", "seed": 110, "rule": "b", "cut_off": 4.038, "reached_rail": false, "lost": false, "max_r": 98.1, "levelled": true, "wall_s": 24.9}
+{"level": "H3", "ball": "tennis", "seed": 110, "rule": "c", "cut_off": 4.038, "reached_rail": false, "lost": false, "max_r": 98.1, "levelled": true, "wall_s": 28.6}
+{"level": "H3", "ball": "tennis", "seed": 111, "rule": "a", "cut_off": 2.119, "reached_rail": false, "lost": false, "max_r": 96.3, "levelled": true, "wall_s": 18.9}
+{"level": "H3", "ball": "tennis", "seed": 111, "rule": "b", "cut_off": 2.119, "reached_rail": false, "lost": false, "max_r": 96.3, "levelled": true, "wall_s": 30.9}
+{"level": "H3", "ball": "tennis", "seed": 111, "rule": "c", "cut_off": 2.119, "reached_rail": false, "lost": false, "max_r": 96.3, "levelled": true, "wall_s": 12.6}
+rc=0
