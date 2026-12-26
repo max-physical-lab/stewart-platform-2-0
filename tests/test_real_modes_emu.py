@@ -88,7 +88,8 @@ def _ball_off(monkeypatch) -> None:
     est.predict(0.1, np.zeros(2))
     est.correct(0.0, np.array([60.0, 0.0]))
     off = est.state()
-    monkeypatch.setattr(BallKF, "state", lambda self: off)
+    # The ball stays put while its sightings keep coming.
+    monkeypatch.setattr(BallKF, "state", lambda self: {**off, "seen": self.t})
 
 
 def _unplugged():

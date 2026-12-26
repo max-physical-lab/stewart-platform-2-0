@@ -359,7 +359,7 @@ fn handle_client_frame(
 ) -> bool {
     match kind {
         KIND_BIN_POSE => match decode_fast_target(payload) {
-            Some((pose, ttl_s)) => {
+            Some((pose, ttl_s, exposure_s)) => {
                 let expires_at = link.now() + ttl_s.clamp(0.005, 5.0);
                 // A target with no expiry is refused here: the binary path has no reply, so the refusal is counted for the client.
                 if !expires_at.is_finite() {
@@ -368,7 +368,11 @@ fn handle_client_frame(
                 }
                 let _ = ch.cmd_tx.push(RtCommand {
                     ipc_id: None,
-                    action: RtAction::Engine(EngineCmd::SetPoseTarget { pose, expires_at }),
+                    action: RtAction::Engine(EngineCmd::SetPoseTarget {
+                        pose,
+                        expires_at,
+                        exposure_s,
+                    }),
                 });
                 true
             }
