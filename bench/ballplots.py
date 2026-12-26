@@ -15,11 +15,10 @@ STYLE_STEPS = ("-", "--", ":")
 
 
 class Lag(NamedTuple):
-    """The age of the command the plate was following, per tick: s since the first frame, ms, and the most the law allows (None: not kept)."""
+    """The age of the command the plate was following, per tick: s since the first frame and ms since the daemon received that target."""
 
     t: np.ndarray
     ms: np.ndarray
-    allowed: float | None
 
 
 @dataclass
@@ -141,7 +140,7 @@ def followed(xy: np.ndarray, goals: np.ndarray, path: Path) -> None:
 
 def distance(t: np.ndarray, r: np.ndarray, tilt: np.ndarray, doc: dict, path: Path, lag: Lag | None = None) -> None:
     """One run: the ball's distance from its target and the plate's tilt; a dotted line where the target moved. Below, on the
-    same time, the age of the command the plate was following and the most the law allows (`lag`; None: the tape kept none, and no panel)."""
+    same time, the age of the command the plate was following (`lag`; None: the tape kept none, and no panel)."""
     plt = _plt()
     ts = t - t[0]
     if lag is None:
@@ -178,12 +177,9 @@ def distance(t: np.ndarray, r: np.ndarray, tilt: np.ndarray, doc: dict, path: Pa
     plt.close(fig)
 
 
-def lag_scale(peak: float, allowed: float | None) -> tuple[float, bool]:
-    """(the top of the lag's axis in ms, whether the most the law allows is on it) for the oldest command of a run: the scale is the measured lag's,
-    so that its changes can be read, and the limit is a line only once the lag came to within half of it."""
-    if allowed is None or peak <= allowed / 2:
-        return 1.4 * max(peak, 5.0), False
-    return 1.4 * max(peak, allowed), True
+def lag_scale(peak: float) -> float:
+    """The top of the lag's axis in ms for the oldest command of a run: the scale is the measured lag's, so that its changes can be read."""
+    return 1.4 * max(peak, 5.0)
 
 
 def oldest(t: np.ndarray, ms: np.ndarray, every: float = 0.1) -> tuple[np.ndarray, np.ndarray]:
@@ -195,13 +191,13 @@ def oldest(t: np.ndarray, ms: np.ndarray, every: float = 0.1) -> tuple[np.ndarra
 
 
 def _lag_panel(ax: Any, lag: Lag, end: float) -> None:
-    top, near = lag_scale(float(lag.ms.max()), lag.allowed)
-    said = "oldest command the plate followed, each 0.1 s"
-    if lag.allowed is not None and not near:
-        said += f" (allowed: {lag.allowed:.0f} ms, above this scale)"
-    ax.plot(*gapped(*oldest(lag.t, lag.ms), 0.25), color="#1f4e79", lw=1.0, label=said)
-    if near:
-        ax.axhline(lag.allowed, color="0.3", ls="--", lw=1.0, label=f"allowed: {lag.allowed:.0f} ms")
+    top = lag_scale(float(lag.ms.max()))
+    ax.plot(
+        *gapped(*oldest(lag.t, lag.ms), 0.25),
+        color="#1f4e79",
+        lw=1.0,
+        label="oldest command the plate followed, each 0.1 s",
+    )
     ax.set_xlim(0, end)
     ax.set_ylim(0, top)
     ax.set_xlabel("time (s)")

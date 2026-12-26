@@ -8,7 +8,6 @@ from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
-from control.loopmargin import LoopMargin
 from kin.tilt import TiltCone
 
 
@@ -60,7 +59,7 @@ class Coned(Protocol):
 @runtime_checkable
 class StateFeedback(Protocol):
     """A policy that is a linear feedback law (control/balancer.py Balancer): its gains (None: not bound yet), the corners of the
-    feedback's own stage and of the shaper (rad/s) and the drives' lag (s), which say how late its command may reach the plate (control/loopmargin.py)."""
+    feedback's own stage and of the shaper (rad/s) and the drives' lag (s)."""
 
     K: Any
     calm: float
@@ -73,13 +72,3 @@ class Policed(Protocol):
     """A host mode that runs a policy (host/session/modes.py Balance)."""
 
     policy: Any
-
-
-@runtime_checkable
-class ClosesLoop(Protocol):
-    """A host mode whose next command depends on what the plate did with the last ones (host/session/modes.py Balance). A mode without it (a Go, a
-    script, a hand's stream) sends poses that mean the same however late the plate is in them."""
-
-    def loop_margin(self) -> LoopMargin | None:
-        """How old the command the plate follows may be, and one turn of the loop; None while no loop is closed."""
-        ...

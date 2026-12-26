@@ -490,16 +490,15 @@ def test_a_guard_trip_is_the_reason_of_a_trial_that_lost_its_camera_in_the_same_
 
 
 @pytest.mark.parametrize(
-    "dropped, late, why",
-    [(["dropped"], ["late"], "dropped"), ([], ["late"], "late"), ([], [], "the camera stopped: gone")],
+    "dropped, why",
+    [(["dropped"], "dropped"), ([], "the camera stopped: gone")],
 )
 def test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera(
-    monkeypatch, dropped, late, why
+    monkeypatch, dropped, why
 ):
     """Left for a later pass it would end the next run."""
     live, ends = _lost(monkeypatch)
     monkeypatch.setattr(realhold, "daemon_dropped", lambda *a: dropped.pop() if dropped else None)
-    live.session.runner.command_age = SimpleNamespace(take=lambda mode: late.pop() if late else None)
     realhold.watch(live)
     assert holds_within(lambda: bool(ends)) and ends == [why]
-    assert not dropped and not late
+    assert not dropped
