@@ -1,0 +1,24 @@
+34c7f7722e6e67f56118a57f73c63c8747308553
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rtcore/crates/sp2-daemon/src/ipc.rs ttl_s.clamp(0.005, 5.0) -> ttl_s.clamp(0.020, 5.0)
+rtcore/crates/sp2-daemon/src/ipc.rs let ttl = 1.0; -> let ttl = 0.006;
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.04s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 1 test
+
+thread 'ipc::tests::binary_targets_expire_on_the_link_clock' (12844) panicked at crates/sp2-daemon/src/ipc.rs:608:9:
+the expiry 1.0200594410003032 is not the link clock 1.0000553675004085..1.0000602032500865 plus the TTL 0.006
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ipc::tests::binary_targets_expire_on_the_link_clock ... FAILED
+
+failures:
+
+failures:
+    ipc::tests::binary_targets_expire_on_the_link_clock
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 210 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`
