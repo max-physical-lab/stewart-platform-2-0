@@ -382,7 +382,14 @@ fn handle_client_frame(
             ),
         },
         KIND_JSON_CMD => match serde_json::from_slice::<IpcCommand>(payload) {
-            Ok(cmd) => dispatch_json_cmd(out, cmd, shutdown, estop, ch, stops),
+            Ok(cmd) => {
+                // One-shot IMU answers look like stream samples throughout espaux.WAIT_MAX.
+                if matches!(&cmd, IpcCommand::Aux { text, .. } if text == "imu" || text == "imu id" || text.starts_with("imu cfg "))
+                {
+                    out.imu_reply_until = Some(link.tick_s() + 5.0);
+                }
+                dispatch_json_cmd(out, cmd, shutdown, estop, ch, stops)
+            }
             Err(e) => send_event(
                 out,
                 &IpcEvent::Reply {
@@ -431,7 +438,7 @@ mod tests {
             tube_overflow: Arc::new(AtomicU64::new(0)),
             events_refused: Arc::clone(&events_refused),
             ser_event_rx: RingBuffer::new(1).1,
-            health_rx: Arc::new(DropOldestRing::new(1, Arc::clone(&events_refused))),
+            health_rx: Arc::new(DropOldestRing::new(1, Arc::default())),
             rt_event_rx: RingBuffer::new(1).1,
             watch_event_rx: RingBuffer::new(1).1,
             raw_anchors: Arc::new(AnchorLog::default()),
