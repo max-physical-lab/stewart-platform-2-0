@@ -1,0 +1,35 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.70s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 2 tests
+test ipc::flush::tests::rvb72_held ... ORDER {"event":"link_state","up":false,"reason":"read failed","lost":true}
+ORDER {"event":"health","seq":7,"f5_deferred":0,"f5_clipped":0,"stray":0,"bad_crc":0,"tx_refused":0,"tec":[0,0],"rec":[0,0],"asks":[0,0,0,0,0,0],"misses":[0,0,0,0,0,0],"skips":[0,0,0,0,0,0],"slips":[0,0,0,0,0,0],"giveups":[0,0,0,0,0,0],"reset":null,"up_ms":null,"turns":null,"turns_crc":null,"aux":null,"fan":null,"mpwr":null,"ambiguous":null,"down":null,"quiet":null,"tgt":null,"telem_dropped":0,"tube_overflow":0,"rx_s":0.2,"rx_link_s":0.2}
+ORDER telemetry flags=1
+ORDER {"event":"telemetry_dropped","dropped":1}
+ORDER {"event":"events_dropped","dropped":1}
+
+thread 'ipc::flush::tests::rvb72_held' (29484) panicked at crates/sp2-daemon/src/ipc/flush.rs:691:9:
+assertion `left == right` failed
+  left: 1
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ipc::flush::tests::rvb72_sustained ... SUSTAIN B/s=16000 received=160000 telemetry=0/500 last_s=0 tape=812 last_tape_start_s=0.97625 imu_seq=343 omitted_events=0 stop=0 reply=0 cut_i=0 end=None
+SUSTAIN B/s=25000 received=250000 telemetry=0/500 last_s=0 tape=1316 last_tape_start_s=1.60625 imu_seq=937 omitted_events=0 stop=9.195 reply=9.2 cut_i=0 end=None
+SUSTAIN B/s=50000 received=500000 telemetry=0/500 last_s=0 tape=2744 last_tape_start_s=3.39125 imu_seq=1479 omitted_events=0 stop=6.615 reply=6.62 cut_i=0 end=None
+SUSTAIN B/s=100000 received=1000000 telemetry=1/500 last_s=0.02 tape=5536 last_tape_start_s=6.88125 imu_seq=1740 omitted_events=0 stop=5.28 reply=5.285 cut_i=0 end=None
+SUSTAIN B/s=170000 received=1699780 telemetry=293/500 last_s=9.96 tape=7984 last_tape_start_s=9.97625 imu_seq=1997 omitted_events=0 stop=4.015 reply=4.02 cut_i=0 end=None
+SUSTAIN B/s=240000 received=1802244 telemetry=500/500 last_s=10 tape=7996 last_tape_start_s=9.99125 imu_seq=2000 omitted_events=0 stop=4 reply=4 cut_i=0 end=None
+ok
+
+failures:
+
+failures:
+    ipc::flush::tests::rvb72_held
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 211 filtered out; finished in 0.47s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`
