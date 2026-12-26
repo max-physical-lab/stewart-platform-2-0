@@ -319,9 +319,8 @@ pub enum IpcEvent {
     TapeDropped {
         dropped: u64,
     },
-    /// One-shot events (`LinkState`, `Reply`, `BoardFault`, ...) the daemon's serial thread, rt thread or link watch could not queue because
-    /// the ring to the IPC thread was full: the running total since this client connected, at most once a second, sent once the queue has
-    /// room (`event_tx::EventTx`, #1458). A reply that never arrives may be one of them.
+    /// Event ring losses and periodic events omitted for a slow client. Running total since connection, sent at most once a second
+    /// when the queue has room. A reply that never arrives may be among the ring losses.
     EventsDropped {
         dropped: u64,
     },

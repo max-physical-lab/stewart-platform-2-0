@@ -1,6 +1,8 @@
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
+use sp2_core::imu::{self, ImuLine};
+
 use crate::client_out::ClientOut;
 use crate::protocol::*;
 use crate::rawlog::RawAnchor;
@@ -55,11 +57,12 @@ pub(super) fn anchor_event(a: &RawAnchor) -> IpcEvent {
     }
 }
 
-/// How much tape the rt thread dropped since a client connected, and how much of that the client was told.
-/// What this client is told it lost to a full ring: the tape samples and the one-shot events.
+/// Losses since this client connected and the periodic reports it has already been sent.
 pub(super) struct Drops {
     tape: DropReport,
     events: DropReport,
+    supply: Option<bool>,
+    diag: Option<(u16, f64)>,
 }
 
 impl Drops {
@@ -67,6 +70,23 @@ impl Drops {
         Self {
             tape: DropReport::new(ch.tape_dropped.load(Ordering::Relaxed)),
             events: DropReport::new(ch.events_refused.load(Ordering::Relaxed)),
+            supply: None,
+            diag: None,
+        }
+    }
+
+    fn repeated(&mut self, ev: &IpcEvent) -> bool {
+        match ev {
+            IpcEvent::MotorSupply { on } => self.supply.replace(*on) == Some(*on),
+            IpcEvent::FollowDiag(d) => {
+                d.t.is_some_and(|t| self.diag.replace((d.n, t)) == Some((d.n, t)))
+            }
+            IpcEvent::LinkState { .. } => {
+                self.supply = None;
+                self.diag = None;
+                false
+            }
+            _ => false,
         }
     }
 }
@@ -102,9 +122,7 @@ impl DropReport {
 }
 
 /// Moves what the daemon has for this client into its queue. False: something that must not be lost did not fit; the session ends
-/// (`out.gone()` says why). Only telemetry and the tape are ever dropped for a slow client, and both are counted and told to it
-/// (`TelemetryDropped`, `TapeDropped`); an event the daemon's own threads found their ring full for is counted and told too
-/// (`EventsDropped`).
+/// (`out.gone()` says why). The client is told how much telemetry, tape and event traffic it missed.
 pub(super) fn flush_to_client(
     ch: &mut IpcChannels,
     tape_buf: &mut Vec<u8>,
@@ -118,6 +136,22 @@ pub(super) fn flush_to_client(
         return false;
     }
     while let Ok(ev) = ch.ser_event_rx.pop() {
+        if drops.repeated(&ev) && !out.has_room() {
+            ch.events_refused.fetch_add(1, Ordering::Relaxed);
+            continue;
+        }
+        // The guard and raw log take samples upstream. AUX also carries replies and restarts, which must keep their order.
+        if !out.has_room()
+            && let IpcEvent::AuxLine { text, .. } = &ev
+            && matches!(imu::parse(text), Some(ImuLine::Sample { .. }))
+        {
+            let Some(bytes) = encode_event(out, &ev) else {
+                return false;
+            };
+            ch.events_refused
+                .fetch_add(out.push_imu(&bytes), Ordering::Relaxed);
+            continue;
+        }
         let answer = match &ev {
             IpcEvent::StopOutcome {
                 token: Some(token),
@@ -213,11 +247,15 @@ pub(super) fn flush_to_client(
 }
 
 pub(super) fn send_event(out: &mut ClientOut, ev: &IpcEvent) -> bool {
+    encode_event(out, ev).is_some_and(|bytes| out.push(KIND_JSON_EVENT, &bytes))
+}
+
+fn encode_event(out: &mut ClientOut, ev: &IpcEvent) -> Option<Vec<u8>> {
     match serde_json::to_vec(ev) {
-        Ok(bytes) => out.push(KIND_JSON_EVENT, &bytes),
+        Ok(bytes) => Some(bytes),
         Err(e) => {
             out.end(format!("an event could not be encoded: {e}"));
-            false
+            None
         }
     }
 }
@@ -238,6 +276,20 @@ mod tests {
         drops: &mut Drops,
         out: &mut ClientOut,
     ) -> Vec<(String, u64)> {
+        flush_events(ch, drops, out)
+            .into_iter()
+            .filter_map(|ev| {
+                let name = ev["event"].as_str().filter(|n| n.ends_with("_dropped"))?;
+                Some((name.to_string(), ev["dropped"].as_u64().unwrap()))
+            })
+            .collect()
+    }
+
+    fn flush_events(
+        ch: &mut IpcChannels,
+        drops: &mut Drops,
+        out: &mut ClientOut,
+    ) -> Vec<serde_json::Value> {
         let mut tape_buf = Vec::new();
         let mut anchors = AnchorCursor::default();
         assert!(flush_to_client(
@@ -258,10 +310,7 @@ mod tests {
             if kind != KIND_JSON_EVENT {
                 continue;
             }
-            let ev: serde_json::Value = serde_json::from_slice(&payload).unwrap();
-            if let Some(name) = ev["event"].as_str().filter(|n| n.ends_with("_dropped")) {
-                got.push((name.to_string(), ev["dropped"].as_u64().unwrap()));
-            }
+            got.push(serde_json::from_slice(&payload).unwrap());
         }
         got
     }
@@ -273,6 +322,63 @@ mod tests {
         while out.has_room() {
             assert!(out.push(KIND_JSON_EVENT, filler));
         }
+    }
+
+    #[test]
+    fn a_stalled_reader_keeps_the_latest_imu_sample_and_every_answer_and_power_change() {
+        let mut ch = quiet_channels();
+        let (mut tx, rx) = rtrb::RingBuffer::new(5000);
+        ch.ser_event_rx = rx;
+        let mut drops = Drops::new(&ch);
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        let line = |seq, text: &str| IpcEvent::AuxLine {
+            seq,
+            text: text.into(),
+            rx_link_s: Some(f64::from(seq) / 200.0),
+        };
+        let sample = "imu 100 -200 8000 -12 34 5 6000 0123456";
+        fill(&mut out);
+        for seq in 1..=4000 {
+            tx.push(line(seq, sample)).unwrap();
+            if seq % 20 == 0 {
+                tx.push(IpcEvent::MotorSupply { on: seq < 2000 }).unwrap();
+            }
+        }
+        tx.push(line(4001, "ok imu accel=4g gyro=500dps dlpf=3"))
+            .unwrap();
+        tx.push(line(4002, "boot")).unwrap();
+        tx.push(line(4003, "imu id")).unwrap();
+        tx.push(IpcEvent::Reply {
+            id: 42,
+            ok: true,
+            text: "ok".into(),
+        })
+        .unwrap();
+        let diag: IpcEvent = serde_json::from_str(include_str!(
+            "../../../../../tests/fixtures/ipc_follow_diag_event.json"
+        ))
+        .unwrap();
+        tx.push(diag.clone()).unwrap();
+        tx.push(diag).unwrap();
+        let wire = flush_events(&mut ch, &mut drops, &mut out);
+        let got: Vec<_> = wire.iter().filter(|e| e["event"] != "filler").collect();
+        assert_eq!(got.len(), 8);
+        assert_eq!(
+            (got[0]["on"].as_bool(), got[1]["on"].as_bool()),
+            (Some(true), Some(false))
+        );
+        for (event, seq) in got[2..6].iter().zip(4000..=4003) {
+            assert_eq!(event["seq"], seq);
+        }
+        assert_eq!(got[6]["id"], 42);
+        assert_eq!(got[7]["event"], "follow_diag");
+        tx.push(line(4004, sample)).unwrap();
+        tx.push(line(4005, sample)).unwrap();
+        let resumed = flush_events(&mut ch, &mut drops, &mut out);
+        assert_eq!(resumed[0]["seq"], 4004);
+        assert_eq!(resumed[1]["seq"], 4005);
+        assert_eq!(resumed[2]["event"], "events_dropped");
+        assert_eq!(resumed[2]["dropped"], 3999 + 198 + 1);
     }
 
     #[test]

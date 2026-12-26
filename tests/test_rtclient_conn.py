@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import select
 import socket
+import struct
 import tempfile
 import threading
 import time
@@ -19,6 +21,9 @@ from host.rtclient.conn import RtClient, RtDaemonProcess, RtError
 from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine, silence_s
 from host.rtclient.protocol import Telemetry
+from host.served.rtrun import RtRunner
+from host.session.basicmodes import Follow
+from tests.livestub import host_stub
 from tests.manualclock import ManualClock
 from tests.test_rtclient_telemetry_golden import GOLDEN
 from tests.waiting import wait_until
@@ -127,14 +132,29 @@ class _Connected(RtMachine):
         self.frames += 1
 
 
+def _check_target_after_hold(runner: RtRunner, daemon: socket.socket) -> None:
+    runner.orders.step()
+    daemon.settimeout(1)
+    target = proto.read_frame(daemon)
+    assert target is not None and target[0] == proto.KIND_BIN_POSE
+    runner.clock.sleep(5)
+    runner.orders.step()
+    assert not select.select([daemon], [], [], 0)[0], "a target went out on reads from before the hold"
+
+
 def test_a_daemon_that_says_nothing_is_a_lost_link_and_a_host_that_has_yet_to_read_it_is_not() -> None:
-    """#2003: the last frame was served as the machine's state however old it was. Its age counts only where nothing newer lies unread: a hub that was held
-    up for a second finds the daemon's frames there."""
+    """Unread frames distinguish a stalled reader from a silent daemon. Only a current frame can restore the reads."""
+
+    def pose(_t: float) -> list[float]:
+        return [0.0] * 6
+
     frame = proto.pack_frame(proto.KIND_BIN_TELEMETRY, bytes.fromhex(GOLDEN["hex"]))
     with tempfile.TemporaryDirectory(prefix="sp2-", dir="/tmp") as d, socket.socket(socket.AF_UNIX) as listener:
         listener.bind(f"{d}/s")
         listener.listen(1)
         m = _Connected(Path(d) / "s")
+        runner = RtRunner(host_stub(mode=Follow(pose)), m, m.clock)
+        m.telemetry_cb = runner.on_telemetry
         assert m.client is not None
         daemon, _ = listener.accept()
         with daemon:
@@ -152,8 +172,23 @@ def test_a_daemon_that_says_nothing_is_a_lost_link_and_a_host_that_has_yet_to_re
             m.gate.clear()
             daemon.sendall(frame + frame)
             wait_until(m.client.unread, what="a frame the reader has not come to")
-            assert m.lost is None and m.status().state == said.state
-            m.gate.set()
+            try:
+                m.clock.sleep(5)
+                assert m.silent is None and m.qok == 0 and m.status().state == "fault"
+                runner.mirror_host()
+                assert runner.host.power == "fault"
+            finally:
+                m.gate.set()
             wait_until(lambda: m.frames == 3, what="the frames that lay there")
+            assert not m.client.unread() and m.silent is None
+            assert m.rx == 0 and m.qok == 0 and m.status().state == "fault"
+            runner.mirror_host()
+            assert runner.host.power == "fault"
+            stamp = GOLDEN["fields"]["link_s"]
+            daemon.sendall(frame.replace(struct.pack("<d", stamp), struct.pack("<d", stamp + m.clock.now())))
+            wait_until(lambda: m.frames == 4, what="a current frame")
+            runner.mirror_host()
             assert not m.client.unread() and m.lost is None
+            assert m.rx == pytest.approx(m.clock.now()) and m.qok == 63 and runner.host.power == said.state
+            _check_target_after_hold(runner, daemon)
         m.client.close()

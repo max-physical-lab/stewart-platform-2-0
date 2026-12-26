@@ -82,8 +82,8 @@ def ended(s, go: Go) -> dict:
         st = s.machine.status()  # (a daemon that refuses a motion of a faulted machine does not say the fault)
         fault = f"; the machine is in fault: {st.fault or 'no reason given'}" if st.state == "fault" else ""
         return {"outcome": "dropped", "why": f"{go.dropped}{fault}", "t": round(s.runner.clock.now(), 6)}
-    h = s.host
-    age = float(np.max(h.sync.local(h.t) - h.enc.t)) if h.enc is not None else math.inf
+    h, now = s.host, s.runner.clock.now()
+    age = float(np.max(h.sync.local(now) - h.enc.t)) if h.enc is not None else math.inf
     if go.parked is not None:
         outcome = "done"
     elif not age <= READ_FRESH:  # (NaN: a leg never read)
@@ -91,7 +91,7 @@ def ended(s, go: Go) -> dict:
     else:
         there = not go.park and tracking.arrived(*tracking.residual(h.measured(), go.plan(go.plan.T)))
         outcome = "done" if there else "short"
-    return {"outcome": outcome, "t": round(s.runner.clock.now(), 6)}
+    return {"outcome": outcome, "t": round(now, 6)}
 
 
 def settle(live, session, go: Go, why: str | None = None) -> None:

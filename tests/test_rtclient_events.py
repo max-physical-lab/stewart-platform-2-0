@@ -20,12 +20,14 @@ from tests.test_rtclient_health import health_frame
 class _Linked(RtMachine):
     """An RtMachine whose daemon client answers telemetry with a frame that says the link is up."""
 
-    def __init__(self) -> None:
-        clk = Clock(1.0)
+    def __init__(self, link_s: float = 7.0) -> None:
+        clk = _FixedClock(10.0)
         super().__init__(
             "/dev/null", IDENTITY, Binary("env", Path("sp2-daemon"), present=False), clock=clk, log=EventLog(clock=clk)
         )
-        self._client = cast(Any, SimpleNamespace(connected=True, latest_telemetry=_up_frame))
+        frame = _up_frame(link_s=link_s)
+        self._client = cast(Any, SimpleNamespace(connected=True, latest_telemetry=lambda: frame))
+        self.handle_telemetry(frame)
 
 
 def _machine():
@@ -209,13 +211,14 @@ def test_a_link_state_up_clears_the_loss():
     assert m.lost is None
 
 
-def test_dropped_events_hand_the_link_back_to_the_snapshot():
+@pytest.mark.parametrize(("stamp", "loss"), [(7.0, None), (float("nan"), "stale daemon telemetry")])
+def test_dropped_events_hand_the_link_back_to_the_snapshot(stamp: float, loss: str | None) -> None:
     """The dropped event may be the link_state up that ended the loss (#1568): with the reason kept, a healthy link would read lost until
     the next reconnect."""
-    m = _Linked()
+    m = _Linked(stamp)
     m.handle_event({"event": "link_state", "up": False, "lost": True, "reason": "STATUS silence > 300 ms"})
     m.handle_event({"event": "events_dropped", "dropped": 1})
-    assert m.lost is None
+    assert m.lost == loss
 
 
 def _up_frame(link_s: float = float("nan"), t_s: float = float("nan")):

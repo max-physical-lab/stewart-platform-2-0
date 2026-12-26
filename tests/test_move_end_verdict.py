@@ -14,6 +14,7 @@ from host.served import realhold, realmove, reallive
 from host.session.basicmodes import cut
 from host.session.host import Hold
 from tests.livestub import LeaseStub, host_stub, real_live, runner_stub, session_stub
+from tests.manualclock import ManualClock
 from tests.test_move_jobs import running
 
 
@@ -112,7 +113,9 @@ def test_the_reason_a_command_gave_stands_over_the_hold_that_follows_it(tmp_path
     assert live.idle.moved["why"] == "recalibrate: stopped: job stop by page #3"
 
 
-def test_a_move_that_ran_its_length_gives_no_reason(tmp_path):
-    _go, _s, live = running(tmp_path)
+@pytest.mark.parametrize(("delay", "outcome"), [(0, "done"), (5, "stale")])
+def test_a_move_that_ran_its_length_gives_no_reason(tmp_path, delay, outcome):
+    _go, s, live = running(tmp_path)
+    s.runner.clock = ManualClock(s.host.t + delay)
     live.hold()
-    assert live.idle.moved["outcome"] == "done" and "why" not in live.idle.moved
+    assert live.idle.moved["outcome"] == outcome and "why" not in live.idle.moved

@@ -1,16 +1,14 @@
 //! The daemon's output to one IPC client: a bounded queue of whole frames, written without waiting (#1328).
 //!
 //! The ipc thread never blocks on a client's socket. A frame goes into the queue and [`ClientOut::pump`] writes what the socket
-//! takes now, keeping the rest, and a frame that was only partly written is finished before the next one starts. What may be
-//! lost is only the periodic telemetry: a telemetry frame that finds the queue full, or that a newer one replaces before its
-//! first byte was written, is dropped and counted ([`ClientOut::take_drop_report`] tells the client how many). A reply, an event
-//! or an anchor that does not fit is not dropped: the client is gone (`gone` says why) and the caller ends the session.
+//! takes now, keeping the rest. Only periodic samples can replace one another, and only before their first byte was written.
+//! A required frame that does not fit ends the session (`gone` says why).
 
 use std::collections::VecDeque;
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
 
-use crate::protocol::{KIND_BIN_TELEMETRY, write_ipc_frame};
+use crate::protocol::{KIND_BIN_TELEMETRY, KIND_JSON_EVENT, write_ipc_frame};
 
 /// Bytes one client's queue holds. Far above what a client that reads at all leaves unread; a client that does not read
 /// reaches it with replies and events alone and is disconnected, with its reason logged.
@@ -21,7 +19,13 @@ const DROP_REPORT_EVERY: Duration = Duration::from_secs(1);
 
 struct Frame {
     bytes: Vec<u8>,
-    telemetry: bool,
+    sample: Option<Sample>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Sample {
+    Telemetry,
+    Imu,
 }
 
 pub struct ClientOut {
@@ -66,7 +70,7 @@ impl ClientOut {
         self.queued += bytes.len();
         self.frames.push_back(Frame {
             bytes,
-            telemetry: false,
+            sample: None,
         });
         true
     }
@@ -74,31 +78,44 @@ impl ClientOut {
     /// Queues a periodic telemetry frame. The one still waiting, not yet begun, is replaced by this newer one; a frame that does
     /// not fit is dropped. Each dropped frame is counted.
     pub fn push_telemetry(&mut self, payload: &[u8]) {
-        let Some(bytes) = encode(KIND_BIN_TELEMETRY, payload) else {
-            self.telemetry_dropped += 1;
-            return;
+        self.telemetry_dropped += self.push_latest(Sample::Telemetry, payload);
+    }
+
+    /// An IMU sample while the reader is behind. Returns the number lost for the event drop report.
+    pub fn push_imu(&mut self, payload: &[u8]) -> u64 {
+        self.push_latest(Sample::Imu, payload)
+    }
+
+    fn push_latest(&mut self, sample: Sample, payload: &[u8]) -> u64 {
+        let kind = match sample {
+            Sample::Telemetry => KIND_BIN_TELEMETRY,
+            Sample::Imu => KIND_JSON_EVENT,
+        };
+        let Some(bytes) = encode(kind, payload) else {
+            return 1;
         };
         let begun = usize::from(self.written > 0);
+        let mut lost = 0;
         if let Some(at) = self
             .frames
             .iter()
             .skip(begun)
-            .position(|f| f.telemetry)
+            .rposition(|f| f.sample == Some(sample))
             .map(|i| i + begun)
             && let Some(old) = self.frames.remove(at)
         {
             self.queued -= old.bytes.len();
-            self.telemetry_dropped += 1;
+            lost += 1;
         }
         if self.queued + bytes.len() > self.cap {
-            self.telemetry_dropped += 1;
-            return;
+            return lost + 1;
         }
         self.queued += bytes.len();
         self.frames.push_back(Frame {
             bytes,
-            telemetry: true,
+            sample: Some(sample),
         });
+        lost
     }
 
     /// Writes what the socket takes now. A frame partly written stays at the front until it is whole. `Ok`: the socket is full or

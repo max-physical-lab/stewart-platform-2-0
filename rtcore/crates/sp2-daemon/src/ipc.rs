@@ -79,7 +79,7 @@ pub struct IpcChannels {
     pub telem_dropped: Arc<AtomicU64>,
     /// The engine's tube overflow as of the last tick (#1675): stamped onto each HEALTH frame sent.
     pub tube_overflow: Arc<AtomicU64>,
-    /// The count of one-shot events the serial thread, the rt thread and the link watch found their ring full for (event_tx.rs, #1458).
+    /// Events lost to full rings or coalesced for a slow reader (`EventsDropped`).
     pub events_refused: Arc<AtomicU64>,
     pub ser_event_rx: Consumer<IpcEvent>,
     pub health_rx: Arc<DropOldestRing<HealthEvent>>,
