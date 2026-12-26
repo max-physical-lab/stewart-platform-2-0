@@ -1,0 +1,81 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new time_nan 20 pre 0.15833333333333333 stamp nan blur 0.0
+post correct 20 seen nan Pfin True xfin True
+out [78.91479003  0.        ] [-33.07740248   0.        ] [-42.84113777   0.        ]
+new time_nan 21 pre nan stamp 0.175 blur 0.0
+post correct 21 seen 0.175 Pfin True xfin True
+out [78.04112391  0.        ] [-39.10605034   0.        ] [-41.80830168   0.        ]
+new time_nan 22 pre 0.175 stamp 0.18333333333333332 blur 0.0
+post correct 22 seen 0.18333333333333332 Pfin True xfin True
+out [36.06244354  0.        ] [-421.04103173    0.        ] [-225.42364302    0.        ]
+new time_nan 23 pre 0.18333333333333332 stamp 0.19166666666666668 blur 0.0
+post correct 23 seen 0.19166666666666668 Pfin True xfin True
+out [36.1203289  0.       ] [-366.60542347    0.        ] [-201.05626164    0.        ]
+new blur_inf 20 pre 0.15833333333333333 stamp 0.16666666666666666 blur inf
+post correct 20 seen 0.16666666666666666 Pfin True xfin True
+out [79.16669368  0.        ] [-30.5018073   0.       ] [-42.62514061   0.        ]
+new blur_inf 21 pre 0.16666666666666666 stamp 0.175 blur inf
+post correct 21 seen 0.175 Pfin True xfin True
+out [78.91479003  0.        ] [-33.07740248   0.        ] [-42.10987481   0.        ]
+new blur_inf 22 pre 0.175 stamp 0.18333333333333332 blur inf
+post correct 22 seen 0.18333333333333332 Pfin True xfin True
+out [78.64162319  0.        ] [-35.35766603   0.        ] [-41.45839158   0.        ]
+new blur_inf 23 pre 0.18333333333333332 stamp 0.19166666666666668 blur 0.0
+post correct 23 seen 0.19166666666666668 Pfin True xfin True
+out [79.37261432  0.        ] [-25.84369875   0.        ] [-39.56854372   0.        ]
+new blur_nan 20 pre 0.15833333333333333 stamp 0.16666666666666666 blur nan
+post correct 20 seen 0.16666666666666666 Pfin True xfin True
+out [79.16669368  0.        ] [-30.5018073   0.       ] [-42.62514061   0.        ]
+new blur_nan 21 pre 0.16666666666666666 stamp 0.175 blur nan
+post correct 21 seen 0.175 Pfin True xfin True
+out [78.91479003  0.        ] [-33.07740248   0.        ] [-42.10987481   0.        ]
+new blur_nan 22 pre 0.175 stamp 0.18333333333333332 blur nan
+post correct 22 seen 0.18333333333333332 Pfin False xfin False
+out [nan nan] [nan nan] [nan nan]
+nonfinite new blur_nan 22 Pbad 256 xbad 16 bias [nan nan]
+new first_nan 20 pre -inf stamp 0.16666666666666666 blur nan
+post correct 20 seen 0.16666666666666666 Pfin False xfin True
+out [0. 0.] [0. 0.] [0. 0.]
+nonfinite new first_nan 20 Pbad 2 xbad 0 bias [0. 0.]
+new rc 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+base time_nan 20 pre 0.15833333333333333 stamp nan blur 0.0
+post correct 20 seen nan Pfin True xfin True
+out [78.85936744  0.        ] [-34.4797799   0.       ] [-49.13142156   0.        ]
+base time_nan 21 pre nan stamp 0.175 blur 0.0
+post correct 21 seen 0.175 Pfin True xfin True
+out [77.95066677  0.        ] [-40.47808897   0.        ] [-49.33620429   0.        ]
+base time_nan 22 pre 0.175 stamp 0.18333333333333332 blur 0.0
+post correct 22 seen 0.18333333333333332 Pfin True xfin True
+out [36.25556425  0.        ] [-411.76537306    0.        ] [-263.8089586    0.       ]
+base time_nan 23 pre 0.18333333333333332 stamp 0.19166666666666668 blur 0.0
+post correct 23 seen 0.19166666666666668 Pfin True xfin True
+out [36.31402077  0.        ] [-358.03926798    0.        ] [-237.40419719    0.        ]
+base blur_inf 20 pre 0.15833333333333333 stamp 0.16666666666666666 blur inf
+post correct 20 seen 0.16666666666666666 Pfin True xfin True
+out [79.1225862  0.       ] [-31.86566509   0.        ] [-49.04262195   0.        ]
+base blur_inf 21 pre 0.16666666666666666 stamp 0.175 blur inf
+post correct 21 seen 0.175 Pfin True xfin True
+out [78.85936744  0.        ] [-34.4797799   0.       ] [-49.13142156   0.        ]
+base blur_inf 22 pre 0.175 stamp 0.18333333333333332 blur inf
+post correct 22 seen 0.18333333333333332 Pfin True xfin True
+out [78.57456366  0.        ] [-36.77248142   0.        ] [-49.20950094   0.        ]
+base blur_inf 23 pre 0.18333333333333332 stamp 0.19166666666666668 blur 0.0
+post correct 23 seen 0.19166666666666668 Pfin True xfin True
+out [79.34233656  0.        ] [-26.91156321   0.        ] [-44.7989272   0.       ]
+base blur_nan 20 pre 0.15833333333333333 stamp 0.16666666666666666 blur nan
+post correct 20 seen 0.16666666666666666 Pfin True xfin True
+out [79.1225862  0.       ] [-31.86566509   0.        ] [-49.04262195   0.        ]
+base blur_nan 21 pre 0.16666666666666666 stamp 0.175 blur nan
+post correct 21 seen 0.175 Pfin True xfin True
+out [78.85936744  0.        ] [-34.4797799   0.       ] [-49.13142156   0.        ]
+base blur_nan 22 pre 0.175 stamp 0.18333333333333332 blur nan
+post correct 22 seen 0.18333333333333332 Pfin False xfin False
+out [nan nan] [nan nan] [nan nan]
+nonfinite base blur_nan 22 Pbad 169 xbad 13 bias [nan nan]
+base first_nan 20 pre -inf stamp 0.16666666666666666 blur nan
+post correct 20 seen 0.16666666666666666 Pfin False xfin True
+out [0. 0.] [0. 0.] [0. 0.]
+nonfinite base first_nan 20 Pbad 2 xbad 0 bias [0. 0.]
+base rc 0
