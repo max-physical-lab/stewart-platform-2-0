@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+quick first_last 6.523700000000001 34.3863 dt_us [(1300, 11024), (1200, 11023), (100, 3030), (800, 1)] n 25079
+quick zero/started 6.8237000000000005 0.5325999999999995 cmd 766023668ea4516a49d238fb xy 1e4381a2c17da5352518122c
+episode 0.0 0.05000000000000071 3.000000000000001 60 init e203c1e6fe9fbe2583b78aea 167dc975afc8066a30ab61ad sight e75929a64f402aad5d4849a5 reset_s 3.664 total_s 6.535
+train first_last 6.523700000000001 10.356300000000001 dt_us [(100, 3030), (1300, 1412), (1200, 1411), (800, 1)] n 5855
