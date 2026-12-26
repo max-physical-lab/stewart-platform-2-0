@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+['u', 'F1', 8, False, {'mark': 'rms distance off the path (mm)', 'why': 'off', 'value': 15.6, 'limit': '<= 15', 'rms_mm': 15.6, 'max_mm': 40.3, 'at_s': 2.84, 'lag_ms': 120}, np.float64(0.42), 0, 15.6, [], 11.442153001788414]
+['b', 'F1', 8, True, None, np.float64(0.75), 0, 11.0, [], 12.43338195191072]
+['u', 'F1', 17, True, None, np.float64(0.4), 0, 10.8, [], 8.529278709460941]
+['l', 'F1', 17, False, {'mark': 'largest distance off the path (mm)', 'why': 'off', 'value': 40.2, 'limit': '<= 40', 'rms_mm': 12.6, 'max_mm': 40.2, 'at_s': 20.59, 'lag_ms': 152}, np.float64(0.42), 0, 12.6, [], 7.19176018130995]
+['u', 'H3', 3, True, None, np.float64(0.31), 0, None, [145, 149, 148, 152], 6.7684526707790535]
+['c', 'H3', 3, False, {'mark': 'back within 20 mm from 1.5 s on', 'why': 'away', 'at_s': 14.74, 'asked_mm_s': 150, 'mm_s': 150, 'out_mm': 29.2, 'back_s': None}, np.float64(0.54), 0, None, [144, 151, 150, 151], 8.546077475552945]
+['u', 'H3', 12, True, None, np.float64(0.54), 0, None, [172, 147, 146, 146], 9.1585365486519]
+['s', 'H3', 12, False, 'push 2 was not made: the ball did not rest where it starts, or got to its speed too late', np.float64(0.52), 0, None, [177, 136, 149], 6.630887867100904]
+['u', 'H3', 14, True, None, np.float64(0.45), 0, None, [155, 164, 165, 160], 8.370762454302369]
+['c', 'H3', 14, False, 'push 4 was not made: the ball did not rest where it starts, or got to its speed too late', np.float64(0.63), 0, None, [155, 169, 159], 13.104769370329402]
+['b', 'H3', 14, False, 'push 2 was not made: the ball did not rest where it starts, or got to its speed too late', np.float64(1.45), 0, None, [158, 163, 154], 15.474046281519374]
+['s', 'H3', 14, False, 'push 2 was not made: the ball did not rest where it starts, or got to its speed too late', np.float64(1.1), 0, None, [159, 180, 174], 13.585876480235152]
