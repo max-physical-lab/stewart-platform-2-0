@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T01:18:12.144+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+RATE ('balance', 'loop', 5) 2.001 4.493 {'telem': 23798, 'tape': 135728, 'imu': 23501, 'motor_supply': 390, 'health': 6345, 'reply': 302} (12.542877996355653, 'on', 'PoseStream', False, 0.0) on
+WAKE ('balance', 'loop', 5) 5.0 2.131 None 63 0.013 None
+the event loop was held 4980 ms (no request answered meanwhile)
+RESULT ('balance', 'loop', 5) fatal False failed None ipc True None last (15.347523993074256, 'on', 'PoseStream', False, 1.2518408388313418) mode Balance auxlost 0 lease 2 drops {} expiry []
+CHECK ('balance', 'loop', 5) qok 63 lost None stale 0 silent 0 sent_after [(0.0013, 0.0138, 0.05)] prehold 0 target_during 884
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+BOARD ('balance', 'loop', 5) [(0.0, ('on', ['on']))] through 2.13 quiet [(0, 0)] aux 426
