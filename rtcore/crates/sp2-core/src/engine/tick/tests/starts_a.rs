@@ -13,6 +13,7 @@ fn pose_targets_are_refused_while_the_held_crank_has_no_pose() {
     let (t, _seq, _q) = brake_to_crank_hold_without_pose(&mut eng, q_end);
     assert!(
         !eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose: eng.setpoint,
             expires_at: t + 1.0,
         }),

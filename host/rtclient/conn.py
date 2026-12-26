@@ -250,13 +250,15 @@ class RtClient:
             self._teardown(why)
             raise RtError(why) from e
 
-    def send_pose_target(self, pose: Sequence[float], ttl_s: float | Callable[[], float | None]) -> bool:
+    def send_pose_target(
+        self, pose: Sequence[float], ttl_s: float | Callable[[], float | None], exposure_s: float | None = None
+    ) -> bool:
         """A computed lifetime is read under the send lock. None withdraws the target."""
         values = tuple(map(float, pose))
 
         def packet() -> bytes | None:
             ttl = ttl_s() if callable(ttl_s) else ttl_s
-            return None if ttl is None else proto.pack_fast_target(proto.KIND_BIN_POSE, values, ttl)
+            return None if ttl is None else proto.pack_fast_target(proto.KIND_BIN_POSE, values, ttl, exposure_s)
 
         return self._send_raw(packet)
 

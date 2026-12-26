@@ -3,7 +3,7 @@
 //!
 //! Frame format: `[u32 len_le][u8 kind][payload (len - 1 bytes)]`.
 //! - `0x01`: JSON control command (`IpcCommand`)
-//! - `0x02`: Binary fast-path `SetPoseTarget` (`6 * f64 pose + f64 ttl_s`, 56 B)
+//! - `0x02`: Binary fast-path `SetPoseTarget` (`6 * f64 pose + f64 ttl_s`, 56 B, plus `f64 exposure_s` for feedback)
 //! - `0x81`: Binary `TelemetrySnapshot` (fixed little-endian struct)
 //! - `0x82`: Binary `TapeBatch` (packed array of `TapeSample`)
 //! - `0x83`: JSON event / RPC reply (`IpcEvent`)
@@ -47,7 +47,8 @@ pub use framing::{FrameReader, write_ipc_frame};
 /// 17 (#1860): the telemetry ends with the firmware id the board's latest STATUS reports (`fw`), after `aim_age_ms`.
 /// 18 (#2042): a path comes in pieces (`load_trajectory`'s `first` and `of`), and `start_trajectory` names the path it starts.
 /// 19 (#1995): the telemetry ends with the trim drops (`trim_drops`), after `fw`.
-pub const PROTOCOL: &str = "sp2.rt/19";
+/// 20 (#2020): a feedback pose carries its exposure in link seconds. Its `aim_age_ms` counts from that exposure.
+pub const PROTOCOL: &str = "sp2.rt/20";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;

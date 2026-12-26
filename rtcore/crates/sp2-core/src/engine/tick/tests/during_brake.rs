@@ -70,6 +70,7 @@ fn a_pose_stream_during_crank_brake_is_refused() {
     let target = eng.setpoint;
     assert!(
         !eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose: target,
             expires_at: t + 1.0,
         }),
@@ -92,6 +93,7 @@ fn a_pose_stream_during_crank_brake_is_refused() {
     let target = eng.setpoint;
     assert!(
         eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose: target,
             expires_at: t + 1.0,
         }),
