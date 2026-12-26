@@ -1,0 +1,11 @@
+run1 ok
+run2 ok
+run3 ok
+run4 ok
+run5 ok
+run6 ok
+run7 ok
+run8 ok
+run9 ok
+run10 ok
+ok=10/10
