@@ -1,0 +1,266 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_ test_a_balance_on_old_targets_ends_in_the_hold_with_power_and_says_how_old_its_command_was[cut] _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-18/test_a_balance_on_old_targets_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd00f1d2b10>
+capsys = <_pytest.capture.CaptureFixture object at 0x7fd00f1b6ba0>
+delay = False
+
+    @pytest.mark.parametrize("delay", [False, True], ids=["cut", "in-flight"])
+    def test_a_balance_on_old_targets_ends_in_the_hold_with_power_and_says_how_old_its_command_was(
+        tmp_path: Path, monkeypatch, capsys, delay
+    ):
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        margins: list[LoopMargin] = []
+    
+        async def go():
+            async with emu_server(booted=True, camera="emu") as (c, hub, live):
+                a = await c.ws_connect("/ws")
+                me = (await next_msg(a, "hello"))["you"]
+                await a.send_str(json.dumps({"type": "claim"}))
+                await until(lambda: hub.lease.holder == me)
+                await enable_on(a, live, 60)
+                await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+                await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, 0], "height": 0, "v": [0, 0]}))
+                s = live.session
+                link = s.machine
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 6, "record": "late"}))
+                await until(lambda: _margin(live), 120)
+                margin, mode = _margin(live), s.host.mode
+                law = mode.policy if isinstance(mode, Balance) else None
+                assert margin is not None and isinstance(law, Balancer) and law.K is not None and law.limits is not None
+                assert margin.period_s == loop_margin(law.K, law.limits.omega, law.spec.calm, law.lag).period_s, (
+                    "the period is of another law than the one that runs"
+                )
+                margins.append(margin)
+                bound = margin.max_command_age_s * 1e3
+                t0 = s.host.t
+                await until(lambda: s.host.t > t0 + 1.5, 60)
+                stats = link.stats
+                assert _margin(live) == margin and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, stats
+                assert link.log.events("rt_stream_expired") == [], "a stream that is fed was written down as run out"
+    
+                why = await disturb(a, link, mode, monkeypatch, delay)
+                assert bound == BUDGET_MS
+                assert "ms old" in why and f"{bound:.0f} ms" in why, why
+                assert (await next_msg(a, "recorded", timeout=180))["name"] == "late"
+                assert isinstance(s.host.mode, Hold) and s.runner.tripped is None
+                assert s.status().state == "on" and set(s.status().drives) == {"on"}  # held, with power
+                assert [e["why"] for e in link.log.events("watchdog_hold")] == [why]
+    
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 2}))
+                assert (await next_msg(a, "trial", timeout=120))["ended"] == "done"
+                await a.close()
+    
+>       run(go(), 500)
+
+tests/test_command_age_emu.py:121: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_command_age_emu.py:109: in go
+    why = await disturb(a, link, mode, monkeypatch, delay)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+a = <tests.realws.Pumped object at 0x7fcfe4b34a50>
+link = <host.rtclient.machine.RtMachine object at 0x7fcfff6dee40>
+mode = <host.session.modes.Balance object at 0x7fcfe4b351d0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd00f1d2b10>
+delay = False
+
+    async def disturb(a, link, mode: Balance, monkeypatch, delay: bool) -> str:
+        """Repeat the last target until the queue is 100 ms deep, or cut the stream after that target."""
+        send = link.client.send_pose_target
+        queue = deque()
+        sent = exposure = observed = None
+    
+        def intercept(pose, ttl_s, *stamp):
+            nonlocal sent, exposure, observed
+            now = link.clock.now()
+            queue.append((now, pose, stamp))
+            if sent is None:
+                sent, exposure = now, stamp[0] if stamp else None
+                observed = mode.est.seen - link.host_time(0.0)
+            elif not delay:
+                return
+            while len(queue) > 1 and queue[1][0] <= now - 0.1:
+                queue.popleft()
+            _, target, origin = queue[0]
+            send(target, ttl_s, *origin)
+    
+        with monkeypatch.context() as cut:
+            cut.setattr(link.client, "send_pose_target", intercept)
+            why = (await next_msg(a, "trial", timeout=120))["ended"]
+        assert sent is not None and len(queue) > 1
+        if delay:
+            assert link.log.events("rt_stream_expired") == []
+            assert "exposure" in why and "no newer command" not in why, why
+        else:
+            (row,) = link.log.events("rt_stream_expired")
+            assert (row["total"], row["new"]) == (1, 1), row
+            assert row["link_s"] > sent + POSE_TTL_S, row
+>           assert exposure is not None and exposure == observed and exposure < sent
+E           assert (None is not None)
+
+tests/test_command_age_emu.py:69: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T05:25:26.586+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+_ test_a_balance_on_old_targets_ends_in_the_hold_with_power_and_says_how_old_its_command_was[in-flight] _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-18/test_a_balance_on_old_targets_1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd0263848d0>
+capsys = <_pytest.capture.CaptureFixture object at 0x7fd00f09c2d0>, delay = True
+
+    @pytest.mark.parametrize("delay", [False, True], ids=["cut", "in-flight"])
+    def test_a_balance_on_old_targets_ends_in_the_hold_with_power_and_says_how_old_its_command_was(
+        tmp_path: Path, monkeypatch, capsys, delay
+    ):
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        margins: list[LoopMargin] = []
+    
+        async def go():
+            async with emu_server(booted=True, camera="emu") as (c, hub, live):
+                a = await c.ws_connect("/ws")
+                me = (await next_msg(a, "hello"))["you"]
+                await a.send_str(json.dumps({"type": "claim"}))
+                await until(lambda: hub.lease.holder == me)
+                await enable_on(a, live, 60)
+                await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+                await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, 0], "height": 0, "v": [0, 0]}))
+                s = live.session
+                link = s.machine
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 6, "record": "late"}))
+                await until(lambda: _margin(live), 120)
+                margin, mode = _margin(live), s.host.mode
+                law = mode.policy if isinstance(mode, Balance) else None
+                assert margin is not None and isinstance(law, Balancer) and law.K is not None and law.limits is not None
+                assert margin.period_s == loop_margin(law.K, law.limits.omega, law.spec.calm, law.lag).period_s, (
+                    "the period is of another law than the one that runs"
+                )
+                margins.append(margin)
+                bound = margin.max_command_age_s * 1e3
+                t0 = s.host.t
+                await until(lambda: s.host.t > t0 + 1.5, 60)
+                stats = link.stats
+                assert _margin(live) == margin and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, stats
+                assert link.log.events("rt_stream_expired") == [], "a stream that is fed was written down as run out"
+    
+                why = await disturb(a, link, mode, monkeypatch, delay)
+                assert bound == BUDGET_MS
+                assert "ms old" in why and f"{bound:.0f} ms" in why, why
+                assert (await next_msg(a, "recorded", timeout=180))["name"] == "late"
+                assert isinstance(s.host.mode, Hold) and s.runner.tripped is None
+                assert s.status().state == "on" and set(s.status().drives) == {"on"}  # held, with power
+                assert [e["why"] for e in link.log.events("watchdog_hold")] == [why]
+    
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 2}))
+                assert (await next_msg(a, "trial", timeout=120))["ended"] == "done"
+                await a.close()
+    
+>       run(go(), 500)
+
+tests/test_command_age_emu.py:121: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_command_age_emu.py:109: in go
+    why = await disturb(a, link, mode, monkeypatch, delay)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+a = <tests.realws.Pumped object at 0x7fcfe5b208a0>
+link = <host.rtclient.machine.RtMachine object at 0x7fd00f09de50>
+mode = <host.session.modes.Balance object at 0x7fd0262e91d0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd0263848d0>
+delay = True
+
+    async def disturb(a, link, mode: Balance, monkeypatch, delay: bool) -> str:
+        """Repeat the last target until the queue is 100 ms deep, or cut the stream after that target."""
+        send = link.client.send_pose_target
+        queue = deque()
+        sent = exposure = observed = None
+    
+        def intercept(pose, ttl_s, *stamp):
+            nonlocal sent, exposure, observed
+            now = link.clock.now()
+            queue.append((now, pose, stamp))
+            if sent is None:
+                sent, exposure = now, stamp[0] if stamp else None
+                observed = mode.est.seen - link.host_time(0.0)
+            elif not delay:
+                return
+            while len(queue) > 1 and queue[1][0] <= now - 0.1:
+                queue.popleft()
+            _, target, origin = queue[0]
+            send(target, ttl_s, *origin)
+    
+        with monkeypatch.context() as cut:
+            cut.setattr(link.client, "send_pose_target", intercept)
+            why = (await next_msg(a, "trial", timeout=120))["ended"]
+        assert sent is not None and len(queue) > 1
+        if delay:
+            assert link.log.events("rt_stream_expired") == []
+>           assert "exposure" in why and "no newer command" not in why, why
+E           AssertionError: done
+E           assert ('exposure' in 'done')
+
+tests/test_command_age_emu.py:64: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T05:25:39.710+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_command_age_emu.py::test_a_balance_on_old_targets_ends_in_the_hold_with_power_and_says_how_old_its_command_was[cut]
+FAILED tests/test_command_age_emu.py::test_a_balance_on_old_targets_ends_in_the_hold_with_power_and_says_how_old_its_command_was[in-flight]
+2 failed in 42.88s
