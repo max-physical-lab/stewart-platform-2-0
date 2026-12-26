@@ -1,0 +1,7 @@
+0 tests/test_affected.py
+0 tests/test_pathlimits.py
+0 tests/test_move_end_verdict.py
+0 tests/test_realsession_lifecycle.py
+0 tests/test_stop_rule.py
+0 tests/test_sim_stack_parity.py
+0 tests/test_balance_target.py
