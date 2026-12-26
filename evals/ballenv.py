@@ -281,7 +281,7 @@ class _Residual(Balancer):
         if play is None or play.t0 is None or t < play.t0:
             return
         self._ticks += 1
-        if self._ticks % self._dec_ticks != 1:
+        if (self._ticks - 1) % self._dec_ticks:
             return
         rel = t - play.t0
         sightings = [(s[0] - play.t0, *s[1:]) for s in self._rec.sightings if s[0] >= play.t0]

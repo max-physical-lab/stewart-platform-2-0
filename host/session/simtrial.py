@@ -84,12 +84,12 @@ class Trial:
             plant=p,
             level=self.level,
             usb=False,
+            eager=True,  # start the runner clock after the motor supply dwell
             rate=self.rate,
             sensor=self.sensor,
             events=self.events,
         )
         self.machine, self.host = sim.machine, sim.host
-        sim.machine.boot()  # before any time is read below: the boot takes seconds of plant time (the motor supply's dwell)
         if self.host_ik is not None:
             self.host.use_ik(self.host_ik)
         base, approach = np.asarray(self.base, float), None
