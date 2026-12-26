@@ -241,7 +241,9 @@ def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_star
     def recording_pose(self: Balance, t: float, host: Any) -> np.ndarray:
         pose = np.asarray(real_pose(self, t, host), float)
         if self.levelled and not levelled:
-            levelled.append(pose.copy())  # (the pose the watchdog holds from: judged there, not at the braked Hold after it)
+            levelled.append(
+                pose.copy()
+            )  # (the pose the watchdog holds from: judged there, not at the braked Hold after it)
         return pose
 
     monkeypatch.setattr(Balance, "pose", recording_pose)
