@@ -1,0 +1,38 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.94s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/cb90bfabcccaf5b8/out/sp2_core-cb90bfabcccaf5b8)
+
+running 5 tests
+test engine::tick::tests::trim_snap::probe_double_snap_before_one_read ... FAILED
+test engine::tick::tests::trim_snap::probe_lost_pose_snap_sends_no_step ... FAILED
+test engine::tick::tests::trim_snap::probe_same_seq_refeed_after_snap ... ok
+test engine::tick::tests::trim_snap::probe_statusless_snap_raw_vel ... FAILED
+test engine::tick::tests::trim_snap::probe_zeros_changed_twice_while_off_with_stopped_status ... ok
+
+failures:
+
+---- engine::tick::tests::trim_snap::probe_double_snap_before_one_read stdout ----
+
+thread 'engine::tick::tests::trim_snap::probe_double_snap_before_one_read' (23883) panicked at crates/sp2-core/src/engine/tick/tests/trim_snap.rs:203:5:
+two snaps before one read: enc.qd=190.272 deg/s sent_step=0.381 deg tripped=None
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- engine::tick::tests::trim_snap::probe_lost_pose_snap_sends_no_step stdout ----
+
+thread 'engine::tick::tests::trim_snap::probe_lost_pose_snap_sends_no_step' (23884) panicked at crates/sp2-core/src/engine/tick/tests/trim_snap.rs:233:5:
+lost-pose snap: sent_step=NaN deg tripped=Some(Jump { gap_deg: 68.75493541569878, limit_deg: 2.0, ticks: 1.0000000000000009, from_reads: false }) send_some=false
+
+---- engine::tick::tests::trim_snap::probe_statusless_snap_raw_vel stdout ----
+
+thread 'engine::tick::tests::trim_snap::probe_statusless_snap_raw_vel' (23886) panicked at crates/sp2-core/src/engine/tick/tests/trim_snap.rs:169:5:
+raw_vel poisoned: snap_tick=0.19 deg/s rest=true, next_read=2467.66 deg/s rest=false
+
+
+failures:
+    engine::tick::tests::trim_snap::probe_double_snap_before_one_read
+    engine::tick::tests::trim_snap::probe_lost_pose_snap_sends_no_step
+    engine::tick::tests::trim_snap::probe_statusless_snap_raw_vel
+
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 132 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
