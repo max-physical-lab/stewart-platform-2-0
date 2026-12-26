@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T04:15:25.204+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+SCRIPT normal ended done made 214 sent 214 final-asks [(0.5, 1.3, 0.0), (0.5, 1.3, 0.0), (0.5, 1.3, 0.0), (0.5, 1.3, 0.0), (0.5, 1.3, 0.0)] last-sent-z 1.3 actual-setpoint-z 1.299 measured-z 1.2953 lost None
+REASON normal Hold [] done
+SCRIPT jitter ended done made 23 sent 23 final-asks [(0.4249, 1.2207, 0.0), (0.4328, 1.2359, 0.0), (0.4557, 1.2712, 0.0), (0.4941, 1.2995, 0.0), (0.5, 1.3, 0.0)] last-sent-z 1.3 actual-setpoint-z 1.2978 measured-z 1.2941 lost None
+REASON jitter Brake [] done
+SCRIPT tail ended script stopped because no target was sent for over 50 ms made 120 sent 119 final-asks [(0.36, 9.7044, 0.0), (0.3631, 9.7943, 0.0), (0.3661, 9.8796, 0.0), (0.3691, 9.9621, 0.0), (0.372, 10.0428, 0.0)] last-sent-z 9.9621 actual-setpoint-z 9.9591 measured-z 9.9566 lost None
+REASON tail Brake [{'t': 20.248864, 'kind': 'watchdog_hold', 'why': 'script stopped because no target was sent for over 50 ms'}] script stopped because no target was sent for over 50 ms
+SCRIPT skip ended script stopped because no target was sent for over 50 ms made 2 sent 0 final-asks [(0.0012, 0.0, 0.0), (0.0503, 0.0368, 0.0)] last-sent-z None actual-setpoint-z 0.0 measured-z -0.0037 lost None
+REASON skip Hold [{'t': 21.461753, 'kind': 'watchdog_hold', 'why': 'script stopped because no target was sent for over 50 ms'}] script stopped because no target was sent for over 50 ms
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
