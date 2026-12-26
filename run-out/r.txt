@@ -1,0 +1,122 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+margin LoopMargin(max_command_age_s=0.11054909592455271, period_s=1.0547134622626657)
+0 tennis G1 17 T20 None False None late [22.18, 26.33, 36.56, 46.79, 50.93] 2.62
+20 tennis H1 17 T60 None False push 2 gave the ball 28 mm/s of the 50 asked: too slow None [22.18, 29.27, 56.35, 83.85, 90.93] 10.15
+40 pingpong G1 17 T100 None False None late [23.83, 32.56, 77.37, 122.18, 130.91] 19.17
+60 pingpong H1 17 R None True None None [21.01, 36.15, 53.32, 79.73, 114.11] 30.25
+80 tennis H1 18 T20 None True None None [23.43, 27.57, 37.8, 48.03, 52.18] 38.23
+100 pingpong G1 18 T60 None True None None [23.55, 30.63, 57.72, 85.22, 92.3] 47.95
+120 pingpong H1 18 D20 None True None None [28.55, 43.97, 49.38, 55.22, 56.88] 58.57
+140 tennis G1 19 D110 None False None late [31.67, 132.92, 139.17, 144.59, 147.09] 66.49
+160 pingpong G1 19 0 None True None None [21.44, 23.11, 28.73, 34.36, 36.02] 75.05
+180 pingpong H1 19 T60 None False push 1 gave the ball 30 mm/s of the 50 asked: too slow None [21.86, 29.75, 56.86, 84.36, 92.27] 82.43
+200 tennis G1 20 D20 None False None late [33.08, 44.33, 49.74, 55.58, 57.24] 89.46
+220 tennis H1 20 D80 None True None None [33.08, 103.91, 109.74, 115.58, 117.24] 96.74
+240 pingpong H1 20 0 None False push 1 gave the ball 116 mm/s of the 50 asked: too fast None [21.4, 23.46, 28.9, 34.34, 36.82] 103.82
+260 tennis G1 21 T40 None True None None [27.51, 32.07, 50.22, 68.36, 72.92] 111.96
+280 tennis H1 21 T110 None False push 2 gave the ball 130 mm/s of the 50 asked: too fast None [22.51, 34.17, 83.34, 133.34, 144.59] 120.9
+300 pingpong G1 21 D80 None False None late [32.76, 102.74, 108.6, 114.01, 116.1] 129.87
+320 tennis G1 22 0 None False None late [21.82, 23.88, 29.32, 34.76, 37.24] 139.01
+340 tennis H1 22 T80 None True None None [25.99, 32.65, 68.49, 104.74, 111.4] 146.58
+360 pingpong G1 22 T110 None False None late [22.51, 33.34, 82.09, 132.09, 142.92] 154.2
+380 pingpong H1 22 D100 None True None None [29.17, 122.9, 128.76, 134.17, 136.26] 163.46
+400 tennis H1 23 S None False push 2 was not made: the ball did not rest where it starts, or got to its speed too late None [21.77, 25.58, 59.89, 94.21, 98.02] 171.41
+420 pingpong G1 23 T60 None False None late [21.58, 29.08, 56.58, 84.1, 91.99] 179.8
+440 pingpong H1 23 T110 None False push 1 gave the ball 21 mm/s of the 50 asked: too slow None [21.58, 33.24, 82.41, 132.41, 143.66] 188.16
+460 tennis G1 24 D60 None False None late [32.88, 83.72, 89.55, 94.97, 97.47] 197.3
+480 pingpong G1 24 S None False None late [26.43, 46.37, 225.81, 405.25, 425.18] 206.69
+500 pingpong H1 24 T60 None False push 1 was not made: the ball did not rest where it starts, or got to its speed too late None [21.02, 28.52, 56.02, 83.93, 91.43] 216.86
+SUM 0 pingpong G1 n ok rail void 8 4 0 0
+SUM 0 pingpong H1 n ok rail void 8 4 0 4
+SUM 0 tennis G1 n ok rail void 8 0 0 0
+SUM 0 tennis H1 n ok rail void 8 5 0 3
+SUM D100 pingpong G1 n ok rail void 8 0 0 0
+SUM D100 pingpong H1 n ok rail void 8 3 0 4
+SUM D100 tennis G1 n ok rail void 8 1 0 0
+SUM D100 tennis H1 n ok rail void 8 7 0 1
+SUM D110 pingpong G1 n ok rail void 8 0 0 0
+SUM D110 pingpong H1 n ok rail void 8 2 0 4
+SUM D110 tennis G1 n ok rail void 8 0 0 0
+SUM D110 tennis H1 n ok rail void 8 6 0 2
+SUM D20 pingpong G1 n ok rail void 8 4 0 0
+SUM D20 pingpong H1 n ok rail void 8 4 0 4
+SUM D20 tennis G1 n ok rail void 8 0 0 0
+SUM D20 tennis H1 n ok rail void 8 6 0 2
+SUM D40 pingpong G1 n ok rail void 8 3 0 0
+SUM D40 pingpong H1 n ok rail void 8 4 0 4
+SUM D40 tennis G1 n ok rail void 8 1 0 0
+SUM D40 tennis H1 n ok rail void 8 6 0 2
+SUM D60 pingpong G1 n ok rail void 8 3 0 0
+SUM D60 pingpong H1 n ok rail void 8 4 0 4
+SUM D60 tennis G1 n ok rail void 8 1 0 0
+SUM D60 tennis H1 n ok rail void 8 6 0 2
+SUM D80 pingpong G1 n ok rail void 8 2 0 0
+SUM D80 pingpong H1 n ok rail void 8 4 0 4
+SUM D80 tennis G1 n ok rail void 8 0 0 0
+SUM D80 tennis H1 n ok rail void 8 5 0 3
+SUM J pingpong G1 n ok rail void 8 1 0 0
+SUM J pingpong H1 n ok rail void 8 5 0 3
+SUM J tennis G1 n ok rail void 8 0 0 0
+SUM J tennis H1 n ok rail void 8 8 0 0
+SUM R pingpong G1 n ok rail void 8 0 0 0
+SUM R pingpong H1 n ok rail void 8 4 0 3
+SUM R tennis G1 n ok rail void 8 2 0 0
+SUM R tennis H1 n ok rail void 8 6 0 2
+SUM S pingpong G1 n ok rail void 8 4 0 0
+SUM S pingpong H1 n ok rail void 8 3 0 5
+SUM S tennis G1 n ok rail void 8 0 0 0
+SUM S tennis H1 n ok rail void 8 5 0 3
+SUM T100 pingpong G1 n ok rail void 8 2 1 0
+SUM T100 pingpong H1 n ok rail void 8 3 1 4
+SUM T100 tennis G1 n ok rail void 8 0 2 0
+SUM T100 tennis H1 n ok rail void 8 5 0 3
+SUM T110 pingpong G1 n ok rail void 8 1 0 0
+SUM T110 pingpong H1 n ok rail void 8 4 0 4
+SUM T110 tennis G1 n ok rail void 8 0 1 0
+SUM T110 tennis H1 n ok rail void 8 3 1 3
+SUM T20 pingpong G1 n ok rail void 8 5 0 0
+SUM T20 pingpong H1 n ok rail void 8 4 0 4
+SUM T20 tennis G1 n ok rail void 8 1 0 0
+SUM T20 tennis H1 n ok rail void 8 6 0 2
+SUM T40 pingpong G1 n ok rail void 8 5 0 0
+SUM T40 pingpong H1 n ok rail void 8 4 0 4
+SUM T40 tennis G1 n ok rail void 8 2 0 0
+SUM T40 tennis H1 n ok rail void 8 7 0 1
+SUM T60 pingpong G1 n ok rail void 8 4 0 0
+SUM T60 pingpong H1 n ok rail void 8 4 0 4
+SUM T60 tennis G1 n ok rail void 8 1 0 0
+SUM T60 tennis H1 n ok rail void 8 5 0 2
+SUM T80 pingpong G1 n ok rail void 8 3 1 0
+SUM T80 pingpong H1 n ok rail void 8 2 1 3
+SUM T80 tennis G1 n ok rail void 8 0 1 0
+SUM T80 tennis H1 n ok rail void 8 5 1 1
+done 512 222.0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ageq 0 [29.3, 35.1, 36.3] 37.3
+ageq D100 [30.4, 131.9, 135.2] 137.1
+ageq D110 [30.4, 141.4, 144.3] 146.7
+ageq D20 [30.4, 51.9, 55.2] 57.1
+ageq D40 [30.4, 71.9, 75.2] 77.1
+ageq D60 [30.4, 91.9, 95.2] 97.1
+ageq D80 [30.4, 111.9, 115.2] 117.1
+ageq J [39.8, 124.2, 144.8] 156.3
+ageq R [46.5, 65.5, 89.6] 259.6
+ageq S [29.5, 35.4, 58.6] 428.1
+ageq T100 [30.4, 106.3, 126.3] 130.6
+ageq T110 [30.4, 113.5, 134.3] 143.9
+ageq T20 [30.2, 45.4, 49.5] 52.3
+ageq T40 [30.4, 64.6, 69.5] 72.3
+ageq T60 [30.4, 79.3, 87.1] 92.3
+ageq T80 [30.4, 92.3, 107.8] 112.3
+rails per cond: {'0': '0/32', 'D100': '0/32', 'D110': '0/32', 'D20': '0/32', 'D40': '0/32', 'D60': '0/32', 'D80': '0/32', 'J': '0/32', 'R': '0/32', 'S': '0/32', 'T100': '4/32', 'T110': '2/32', 'T20': '0/32', 'T40': '0/32', 'T60': '0/32', 'T80': '4/32'}
+M1-60/0.75 0:k0/l0 D100:k32/l0 D110:k32/l0 D20:k0/l0 D40:k32/l0 D60:k32/l0 D80:k32/l0 J:k32/l0 R:k0/l0 S:k0/l0 T100:k18/l2 T110:k0/l0 T20:k0/l0 T40:k22/l0 T60:k8/l0 T80:k18/l4
+M1-80/0.75 0:k0/l0 D100:k32/l0 D110:k32/l0 D20:k0/l0 D40:k0/l0 D60:k32/l0 D80:k32/l0 J:k32/l0 R:k0/l0 S:k0/l0 T100:k0/l0 T110:k0/l0 T20:k0/l0 T40:k0/l0 T60:k0/l0 T80:k0/l0
+M1-100/0.5 0:k0/l0 D100:k32/l0 D110:k32/l0 D20:k0/l0 D40:k0/l0 D60:k0/l0 D80:k32/l0 J:k28/l0 R:k0/l0 S:k0/l0 T100:k0/l0 T110:k0/l0 T20:k0/l0 T40:k0/l0 T60:k0/l0 T80:k0/l0
+MEAN1s-70 0:k0/l0 D100:k32/l0 D110:k32/l0 D20:k0/l0 D40:k14/l0 D60:k32/l0 D80:k32/l0 J:k32/l0 R:k16/l0 S:k18/l0 T100:k24/l4 T110:k30/l2 T20:k0/l0 T40:k0/l0 T60:k0/l0 T80:k24/l4
+MEAN1s-85 0:k0/l0 D100:k32/l0 D110:k32/l0 D20:k0/l0 D40:k0/l0 D60:k32/l0 D80:k32/l0 J:k32/l0 R:k0/l0 S:k16/l0 T100:k16/l2 T110:k20/l2 T20:k0/l0 T40:k0/l0 T60:k0/l0 T80:k0/l0
+MEAN2s-80 0:k0/l0 D100:k32/l0 D110:k32/l0 D20:k0/l0 D40:k0/l0 D60:k32/l0 D80:k32/l0 J:k32/l0 R:k0/l0 S:k0/l0 T100:k21/l3 T110:k28/l2 T20:k0/l0 T40:k0/l0 T60:k0/l0 T80:k0/l0
+SHARE2s80-.5 0:k0/l0 D100:k32/l0 D110:k32/l0 D20:k0/l0 D40:k0/l0 D60:k32/l0 D80:k32/l0 J:k32/l0 R:k0/l0 S:k0/l0 T100:k21/l3 T110:k30/l2 T20:k0/l0 T40:k0/l0 T60:k0/l0 T80:k18/l4
+SHARE2s100-.5 0:k0/l0 D100:k32/l0 D110:k32/l0 D20:k0/l0 D40:k0/l0 D60:k0/l0 D80:k32/l0 J:k32/l0 R:k0/l0 S:k0/l0 T100:k0/l0 T110:k0/l0 T20:k0/l0 T40:k0/l0 T60:k0/l0 T80:k0/l0
+SHARE1s80-.6 0:k0/l0 D100:k32/l0 D110:k32/l0 D20:k0/l0 D40:k0/l0 D60:k32/l0 D80:k32/l0 J:k32/l0 R:k0/l0 S:k0/l0 T100:k18/l2 T110:k10/l2 T20:k0/l0 T40:k0/l0 T60:k0/l0 T80:k0/l0
+P95-2s-120 0:k0/l0 D100:k32/l0 D110:k32/l0 D20:k0/l0 D40:k0/l0 D60:k0/l0 D80:k0/l0 J:k32/l0 R:k20/l0 S:k20/l0 T100:k21/l3 T110:k30/l2 T20:k0/l0 T40:k0/l0 T60:k0/l0 T80:k0/l0
+P95-2s-150 0:k0/l0 D100:k0/l0 D110:k0/l0 D20:k0/l0 D40:k0/l0 D60:k0/l0 D80:k0/l0 J:k4/l0 R:k4/l0 S:k20/l0 T100:k0/l0 T110:k0/l0 T20:k0/l0 T40:k0/l0 T60:k0/l0 T80:k0/l0
