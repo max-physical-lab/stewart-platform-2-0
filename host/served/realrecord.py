@@ -195,16 +195,17 @@ class ServedRecording:
             else:
                 self.arrivals.append({"t": t, "kind": "stream_in", "ask": ask, "target": target, "omega": omega})
 
-    def _aux(self, now: float, m) -> None:
+    def _aux(self, now: float, m, lost: int) -> None:
         """One AUX line as the link's reader filed it (Heard's tap: the reader's thread), kept under AUX_MAX. The ESP's heartbeat is not kept:
         50 lines a second with no sample (espaux.is_beat); with it the IMU's 200 Hz would fill AUX_MAX after 120 s, not 150 s."""
-        if is_beat(m.text):
-            return
         with self._tee_lock:
-            if len(self.aux) >= AUX_MAX:
-                self.meta["aux_dropped"] = self.meta.get("aux_dropped", 0) + 1
-            else:
-                self.aux.append((now, m.seq, m.text))
+            if not is_beat(m.text):
+                if len(self.aux) >= AUX_MAX:
+                    lost += 1
+                else:
+                    self.aux.append((now, m.seq, m.text))
+            if lost:
+                self.meta["aux_dropped"] = self.meta.get("aux_dropped", 0) + lost
 
     def cam_tap(self, d: dict) -> None:
         """One camd detection (VisionStream.tap: the stream's thread, once the judge has placed it or not) as a camera frame of the run: the board's corners at

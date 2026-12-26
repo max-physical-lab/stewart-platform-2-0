@@ -382,7 +382,14 @@ fn handle_client_frame(
             ),
         },
         KIND_JSON_CMD => match serde_json::from_slice::<IpcCommand>(payload) {
-            Ok(cmd) => dispatch_json_cmd(out, cmd, shutdown, estop, ch, stops),
+            Ok(cmd) => {
+                // One-shot IMU answers look like stream samples throughout espaux.WAIT_MAX.
+                if matches!(&cmd, IpcCommand::Aux { text, .. } if text == "imu" || text == "imu id" || text.starts_with("imu cfg "))
+                {
+                    out.imu_reply_until = Some(link.tick_s() + 5.0);
+                }
+                dispatch_json_cmd(out, cmd, shutdown, estop, ch, stops)
+            }
             Err(e) => send_event(
                 out,
                 &IpcEvent::Reply {
@@ -431,7 +438,7 @@ mod tests {
             tube_overflow: Arc::new(AtomicU64::new(0)),
             events_refused: Arc::clone(&events_refused),
             ser_event_rx: RingBuffer::new(1).1,
-            health_rx: Arc::new(DropOldestRing::new(1, Arc::clone(&events_refused))),
+            health_rx: Arc::new(DropOldestRing::new(1, Arc::default())),
             rt_event_rx: RingBuffer::new(1).1,
             watch_event_rx: RingBuffer::new(1).1,
             raw_anchors: Arc::new(AnchorLog::default()),
@@ -580,28 +587,29 @@ mod tests {
         ch.cmd_tx = EventTx::new(cmd_tx, Arc::clone(&ch.events_refused));
         let mut out = ClientOut::new(OUT_QUEUE_BYTES);
         let (shutdown, estop) = (AtomicBool::new(false), AtomicU64::new(0));
-        let ttl = 1.0;
-        let payload = target_payload(0.0, ttl);
-        let before = link.now();
-        assert!(handle_client_frame(
-            &mut out,
-            (KIND_BIN_POSE, &payload),
-            &mut link,
-            &shutdown,
-            &estop,
-            &mut ch,
-            &mut StopWaiters::default(),
-        ));
-        let after = link.now();
-        // A command that is not a target reads as NaN, which fails the range check below.
-        let expires_at = match cmd_rx.pop().unwrap().action {
-            RtAction::Engine(EngineCmd::SetPoseTarget { expires_at, .. }) => expires_at,
-            _ => f64::NAN,
-        };
-        assert!(
-            (before + ttl..=after + ttl).contains(&expires_at),
-            "the expiry {expires_at} is not the link clock {before}..{after} plus the TTL {ttl}"
-        );
+        for ttl in [1.0, 0.006] {
+            let payload = target_payload(0.0, ttl);
+            let before = link.now();
+            assert!(handle_client_frame(
+                &mut out,
+                (KIND_BIN_POSE, &payload),
+                &mut link,
+                &shutdown,
+                &estop,
+                &mut ch,
+                &mut StopWaiters::default(),
+            ));
+            let after = link.now();
+            // A command that is not a target reads as NaN, which fails the range check below.
+            let expires_at = match cmd_rx.pop().unwrap().action {
+                RtAction::Engine(EngineCmd::SetPoseTarget { expires_at, .. }) => expires_at,
+                _ => f64::NAN,
+            };
+            assert!(
+                (before + ttl..=after + ttl).contains(&expires_at),
+                "the expiry {expires_at} is not the link clock {before}..{after} plus the TTL {ttl}"
+            );
+        }
         fs::remove_file(&path).unwrap();
     }
 

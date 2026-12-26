@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
 
-use crate::protocol::{KIND_BIN_TELEMETRY, write_ipc_frame};
+use crate::protocol::write_ipc_frame;
 
 /// Bytes one client's queue holds. Far above what a client that reads at all leaves unread; a client that does not read
 /// reaches it with replies and events alone and is disconnected, with its reason logged.
@@ -21,7 +21,7 @@ const DROP_REPORT_EVERY: Duration = Duration::from_secs(1);
 
 struct Frame {
     bytes: Vec<u8>,
-    telemetry: bool,
+    sample: Option<u8>,
 }
 
 pub struct ClientOut {
@@ -30,7 +30,9 @@ pub struct ClientOut {
     /// Bytes of the first frame already on the socket.
     written: usize,
     cap: usize,
-    telemetry_dropped: u64,
+    pub(crate) imu_error: Option<String>,
+    pub(crate) imu_reply_until: Option<f64>,
+    pub(crate) telemetry_dropped: u64,
     reported: u64,
     last_report: Option<Instant>,
     gone: Option<String>,
@@ -43,6 +45,8 @@ impl ClientOut {
             queued: 0,
             written: 0,
             cap,
+            imu_error: None,
+            imu_reply_until: None,
             telemetry_dropped: 0,
             reported: 0,
             last_report: None,
@@ -66,15 +70,14 @@ impl ClientOut {
         self.queued += bytes.len();
         self.frames.push_back(Frame {
             bytes,
-            telemetry: false,
+            sample: None,
         });
         true
     }
 
-    /// Queues a periodic telemetry frame. The one still waiting, not yet begun, is replaced by this newer one; a frame that does
-    /// not fit is dropped. Each dropped frame is counted.
-    pub fn push_telemetry(&mut self, payload: &[u8]) {
-        let Some(bytes) = encode(KIND_BIN_TELEMETRY, payload) else {
+    /// Only an unsent sample of the same stream can be replaced.
+    pub fn push_latest(&mut self, kind: u8, payload: &[u8]) {
+        let Some(bytes) = encode(kind, payload) else {
             self.telemetry_dropped += 1;
             return;
         };
@@ -83,7 +86,7 @@ impl ClientOut {
             .frames
             .iter()
             .skip(begun)
-            .position(|f| f.telemetry)
+            .rposition(|f| f.sample == Some(kind))
             .map(|i| i + begun)
             && let Some(old) = self.frames.remove(at)
         {
@@ -97,7 +100,7 @@ impl ClientOut {
         self.queued += bytes.len();
         self.frames.push_back(Frame {
             bytes,
-            telemetry: true,
+            sample: Some(kind),
         });
     }
 
@@ -182,7 +185,7 @@ fn encode(kind: u8, payload: &[u8]) -> Option<Vec<u8>> {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
-    use crate::protocol::{KIND_BIN_TAPE, KIND_JSON_EVENT};
+    use crate::protocol::{KIND_BIN_TAPE, KIND_BIN_TELEMETRY, KIND_JSON_EVENT};
 
     /// A socket that takes `room` bytes and then reports WouldBlock, until `open_up` gives it more.
     struct Slow {
@@ -254,7 +257,7 @@ mod tests {
     fn a_newer_telemetry_frame_replaces_the_one_not_begun_and_each_replaced_is_counted() {
         let mut out = ClientOut::new(OUT_QUEUE_BYTES);
         for n in 0..5u8 {
-            out.push_telemetry(&[n; 8]);
+            out.push_latest(KIND_BIN_TELEMETRY, &[n; 8]);
         }
         assert_eq!(out.telemetry_dropped(), 4);
         let mut sock = Slow::new(1 << 16);
@@ -269,19 +272,27 @@ mod tests {
     #[test]
     fn a_telemetry_frame_already_begun_is_finished_and_the_newer_one_follows() {
         let mut out = ClientOut::new(OUT_QUEUE_BYTES);
-        out.push_telemetry(&[1; 8]);
+        out.push_latest(KIND_BIN_TELEMETRY, &[1; 8]);
         let mut sock = Slow::new(4);
         out.pump(&mut sock).unwrap();
-        out.push_telemetry(&[2; 8]);
+        assert!(out.push(KIND_JSON_EVENT, b"reply"));
+        out.push_latest(KIND_JSON_EVENT, b"imu1");
+        out.push_latest(KIND_BIN_TELEMETRY, &[2; 8]);
         assert_eq!(
             out.telemetry_dropped(),
             0,
             "the begun frame is not a stale one: it goes out whole"
         );
+        out.push_latest(KIND_JSON_EVENT, b"imu2");
+        assert_eq!(out.telemetry_dropped(), 1);
+        out.push_latest(KIND_BIN_TELEMETRY, &[3; 8]);
+        assert_eq!(out.telemetry_dropped(), 2);
         sock.open_up(1 << 16);
         out.pump(&mut sock).unwrap();
         let mut want = whole(KIND_BIN_TELEMETRY, &[1; 8]);
-        want.extend(whole(KIND_BIN_TELEMETRY, &[2; 8]));
+        want.extend(whole(KIND_JSON_EVENT, b"reply"));
+        want.extend(whole(KIND_JSON_EVENT, b"imu2"));
+        want.extend(whole(KIND_BIN_TELEMETRY, &[3; 8]));
         assert_eq!(sock.taken, want);
     }
 
@@ -292,7 +303,7 @@ mod tests {
         let mut out = ClientOut::new(frame * 2);
         assert!(out.push(KIND_JSON_EVENT, &[b'x'; 100]));
         assert!(out.push(KIND_JSON_EVENT, &[b'x'; 100]));
-        out.push_telemetry(&[0; 8]);
+        out.push_latest(KIND_BIN_TELEMETRY, &[0; 8]);
         assert_eq!(out.telemetry_dropped(), 1);
         assert!(
             out.gone().is_none(),
@@ -326,11 +337,11 @@ mod tests {
             None,
             "nothing dropped, nothing to say"
         );
-        out.push_telemetry(&[0; 8]);
-        out.push_telemetry(&[1; 8]);
+        out.push_latest(KIND_BIN_TELEMETRY, &[0; 8]);
+        out.push_latest(KIND_BIN_TELEMETRY, &[1; 8]);
         assert_eq!(out.take_drop_report(t0), Some(1));
         assert_eq!(out.take_drop_report(t0), None, "reported once");
-        out.push_telemetry(&[2; 8]);
+        out.push_latest(KIND_BIN_TELEMETRY, &[2; 8]);
         assert_eq!(
             out.take_drop_report(t0 + Duration::from_millis(500)),
             None,
@@ -348,7 +359,7 @@ mod tests {
     fn the_drop_count_waits_until_the_queue_has_room_for_it() {
         let mut out = ClientOut::new(200);
         assert!(out.push(KIND_JSON_EVENT, &[b'x'; 150]));
-        out.push_telemetry(&[0; 100]);
+        out.push_latest(KIND_BIN_TELEMETRY, &[0; 100]);
         assert_eq!(out.telemetry_dropped(), 1);
         assert_eq!(out.take_drop_report(Instant::now()), None);
         out.pump(&mut Slow::new(1 << 16)).unwrap();

@@ -294,10 +294,10 @@ def camera_lost(live, s) -> str | None:
 
 
 def _cut_short(live, s, mode) -> str | None:
-    """Why what runs in `mode` ends in this pass, and not as it was to: the daemon dropped it, its commands came late, its camera stopped. All three are
-    asked in every pass: the first two are told once. None: none. Under the runner's lock."""
+    """Why `mode` ends early, under the runner's lock. Always read both the daemon's and the command age verdicts: each is told once."""
     dropped, late = daemon_dropped(s.machine, s.runner, mode), s.runner.command_age.take(mode)
-    return dropped or late or camera_lost(live, s)
+    slow = mode.too_slow if isinstance(mode, ScriptRun) else None
+    return dropped or late or slow or camera_lost(live, s)
 
 
 def go_over(live, s, go: realmove.Go, by, lost: bool) -> None:

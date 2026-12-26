@@ -25,12 +25,16 @@ class Progress:
     def advance(self, now: float) -> float:
         # At most one target's life per pose sent: past it the daemon has braked the plate, and the run goes on from where it stopped instead of
         # cutting straight to a later point of the path (#1998).
+        self._before = self.prog, self.last, self.stood
         gap = 0.0 if self.last is None else max(0.0, now - self.last)
         dt = min(gap, POSE_TTL_S)
         self.stood += gap - dt
         self.last = now
         self.prog = min(self.duration, self.prog + dt)
         return self.prog
+
+    def withdraw(self) -> None:
+        self.prog, self.last, self.stood = self._before
 
 
 FOLLOW_S = 0.1  # s the machine's command may trail what the run asks for: the pose filter's own lag. Good REAL runs stay within 0.24 mm of the last 0.1 s of asks, and frozen ones (#1809) reach 8.7 mm
@@ -61,6 +65,9 @@ class Followed:
         if off > self.e and self.since is None:
             self.since = at
 
+    def withdraw(self) -> None:
+        self._asked.pop()
+
 
 class AtHome:
     """The way home of a plate that is home already: no time (T 0), ending where it stands."""
@@ -90,6 +97,8 @@ class ScriptRun:
     def rebase(self, t0: float) -> None:
         """The run starts at `t0` (the real machine installs it under its lock, after it was built: host/served/reallive.py drive)."""
         self.t0 = self.progress.last = t0
+        self._withdrawn_since: float | None = None
+        self.too_slow: str | None = None
 
     def elapsed(self, t: float) -> float:
         """s into the script itself (negative on the way home)."""
@@ -104,12 +113,26 @@ class ScriptRun:
         self.followed.look(t, asked, host.setpoint, at)
         return asked
 
+    def delivery(self, sent: bool, now: float) -> None:
+        """A withdrawn pose cannot move the clock or replace the last pose the plate could have followed."""
+        if sent:
+            self._withdrawn_since = None
+            return
+        self.progress.withdraw()
+        self.followed.withdraw()
+        if self._withdrawn_since is None:
+            self._withdrawn_since = now
+        elif now - self._withdrawn_since >= 1.0:
+            self.too_slow = "the host was too slow to send the script's targets: none got through for 1 s"
+
     def over(self, t: float) -> bool:
         return self.progress.prog >= self.progress.duration
 
     def outcome(self) -> str:
         """How a run that reached its end is recorded: `done`; that the machine left the path it was given, by how much and when; or that the run stood
         still, so its recording's windows, cut from its start (`script_t0`), are late by that much at its end."""
+        if self.too_slow:
+            return self.too_slow
         f = self.followed
         if f.since is None:
             stood = self.progress.stood
