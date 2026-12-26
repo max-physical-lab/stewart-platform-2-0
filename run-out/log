@@ -1,0 +1,10 @@
+93f0a3914a3cedb2a0600071b99494935426b60e
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RBB speed law_ms [0.0, 124.01] send_ms [0.0, 124.01] min_gap_ms 124.01 ttl_ms 50.0 n 2 time 0.12499999999999999 cam live last target pending 0
+RBB poll law_ms [0.0, 1.25, 4.9375, 5.0, 6.25, 7.5] send_ms [0.0, 1.25, 4.9375, 5.0, 6.25, 7.5] min_gap_ms 0.0625 ttl_ms 50.0 n 6 time 0.00875 cam live last target pending 0
+RBB pose law_ms [0.0, 1.25, 2.5, 5.0, 6.25, 7.5] send_ms [0.0, 1.25, 4.9375, 5.0, 6.25, 7.5] min_gap_ms 0.0625 ttl_ms 50.0 n 6 time 0.00875 cam live last target pending 0
+RBB fault law_ms [0.0, 1.25] send_ms [0.0, 1.25] min_gap_ms 1.25 ttl_ms 50.0 n 2 time 0.022500000000000003 cam dead last hold pending 0
+RBB stale law_ms [] send_ms [0.0, 1.25, 2.5, 3.75, 5.0, 6.25] min_gap_ms 1.25 ttl_ms 50.0 n 600 time 0.7499999999999896 cam stale last target pending 0
+RBB stop law_ms [0.0, 1.25, 2.5] send_ms [0.0, 1.25, 2.5] min_gap_ms 1.25 ttl_ms 50.0 n 3 time 0.007500000000000001 cam live last target pending 1
+.
+1 passed in 0.74s
