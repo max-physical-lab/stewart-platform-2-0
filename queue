@@ -3358,3 +3358,6 @@ nocam2145sighth00 cmd sight-turns-with-the-ball nocam2145-hdz00 PYTHONPATH=. uv 
 nocam2145sighth05 cmd sight-turns-with-the-ball nocam2145-hdz05 PYTHONPATH=. uv run --frozen python -m evals.balltests H3 H6 F7 --seeds 5-9 -j 4 > $OUT/r.txt 2>&1
 nocam2145sighth10 cmd sight-turns-with-the-ball nocam2145-hdz10 PYTHONPATH=. uv run --frozen python -m evals.balltests H3 H6 F7 --seeds 10-14 -j 4 > $OUT/r.txt 2>&1
 nocam2145sighth15 cmd sight-turns-with-the-ball nocam2145-hdz15 PYTHONPATH=. uv run --frozen python -m evals.balltests H3 H6 F7 --seeds 15-19 -j 4 > $OUT/r.txt 2>&1
+nocam2145sightkfk2 cmd sight-turns-with-the-ball nocam2145-kfk2 sh tools/test-one.sh tests/test_kfkernel.py > $OUT/r.txt 2>&1
+nocam2145sightbp1 cmd sight-turns-with-the-ball nocam2145-bp1 sh tools/test-one.sh tests/test_ball_push.py > $OUT/r.txt 2>&1
+nocam2145sightlint1 cmd sight-turns-with-the-ball nocam2145-lint1 npm run lint > $OUT/r.txt 2>&1
