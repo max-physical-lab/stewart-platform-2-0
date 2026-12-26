@@ -132,9 +132,10 @@ def test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended(tmp_pat
             s, trial = live.session, live.trials.trial
             mode = cast(Balance, s.host.mode)
             await until(lambda: mode.ending, 60)
+            assert np.abs(s.host.setpoint - mode.base)[3:5].max() > 1.0
             s.runner.sensor.sensor.update = _unplugged
             t = await next_msg(a, "trial", timeout=60)
-            assert trial.over(s.host.t) and np.abs(s.host.setpoint - mode.base)[3:5].max() > 1.0, s.host.setpoint
+            assert trial.over(s.host.t) and np.abs(s.host.setpoint - mode.base)[3:5].max() < 0.1, s.host.setpoint
             assert t["ended"] == "the camera stopped: OSError: camera unplugged" and not t["ok"], t
             assert live.trials.trial is None
             await a.close()

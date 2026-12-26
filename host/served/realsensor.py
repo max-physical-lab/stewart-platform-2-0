@@ -1,5 +1,5 @@
 """The camera on the real machine's tick: a sensor's frames (plant/sensor.py Frame) read by the host's tick loop, and a
-camera that fails or goes quiet turned into a fault the host can act on, never an exception in the tick.
+camera read failure reported as a fault, never an exception in the tick.
 
 The sensor is any of: vision/sensor.py VisionSensor (usb:, video:), host/emu/emucam.py EmuCam (emu), or whatever else has the
 same surface (update, stop, and report() if it has one). The frame's times are the sensor's own: a VisionSensor's are on
@@ -10,7 +10,7 @@ frame's t and ready are on the host's clock either way when the host takes them 
 camera is held only while a ball run needs it (`hold`, #550: its subscription keeps camd at the 120 fps ball profile): "idle" before that, "opening"
 until its first frame. Its fault is its subscription's: dead for whoever holds it, and gone with the last hold, so the next look or run opens a new
 one and none goes on with a view it did not start with (#1970). A camera that is always open (usb, video, the emulator's) keeps its first fault: nothing
-opens it again. The mode that drives on the frames is stopped here (`poll_sensor`); the readiness refuses a Balance on a dead camera (host/session/modegate.py).
+opens it again. The watchdog ends a blind Balance (realhold.py). The readiness refuses a Balance on a dead camera (host/session/modegate.py).
 """
 
 from __future__ import annotations
@@ -48,9 +48,7 @@ def measured_plate(host: Any) -> tuple | None:
 
 
 def poll_sensor(runner: Any, sensor: Any) -> None:
-    """Poll `sensor` into `runner.host` (RtRunner's tick calls it). A camera that has stopped: the mode that drives on its frames is stopped, the log
-    says why (for each such mode; with none, once until the next frame), and the readers let go of it: a look that is over keeps no broken subscription
-    open."""
+    """Deliver frames on the tick. Log a broken view once and release lingering readers."""
     frames = sensor.poll()
     for f in frames:
         runner.host.frame(f)
@@ -60,9 +58,7 @@ def poll_sensor(runner: Any, sensor: Any) -> None:
         if frames:
             sensor.told = None
         return
-    if drives := runner.host.mode is not None and runner.host.mode.frame is not None:
-        runner.orders.hold(None)
-    if runner.log is not None and (drives or why != sensor.told):
+    if runner.log is not None and why != sensor.told:
         runner.log.add("camera_fault", why=why)
     sensor.told = why
     sensor.unlinger()
