@@ -35,6 +35,9 @@ pub struct ControlEngine {
     pub rate_hz: f64,
     pub clock: ClockModel,
     pub enc: EncoderReading,
+    /// Trim steps taken whole since the encoder was last fed: the frame the kept reads stand in
+    /// moved by this much, so the next read's rate takes it out (#2048).
+    pending_zero_step: [f64; LEGS],
     pub history: SetpointHistory,
     pub traj: TrajectoryStore,
     pub state: MachineState,
@@ -112,6 +115,7 @@ impl ControlEngine {
             rate_hz,
             clock,
             enc: EncoderReading::new(),
+            pending_zero_step: [0.0; LEGS],
             history: SetpointHistory::new(),
             traj: TrajectoryStore::with_capacity(traj_capacity),
             state: MachineState::Disconnected,
@@ -390,6 +394,9 @@ impl ControlEngine {
         );
         if zero_step.iter().any(|&s| s != 0.0) {
             self.last_raw_q = core::array::from_fn(|i| self.last_raw_q[i] + zero_step[i]);
+            for i in 0..LEGS {
+                self.pending_zero_step[i] += zero_step[i];
+            }
         }
 
         if let Some(st) = input.status {
@@ -407,7 +414,8 @@ impl ControlEngine {
                     q_host[i] += trim[i];
                 }
             }
-            self.enc.update(&st.t_s, &q_host, &zero_step);
+            self.enc.update(&st.t_s, &q_host, &self.pending_zero_step);
+            self.pending_zero_step = [0.0; LEGS];
             if !stalled {
                 let read_t = st.t_s.map(|t| self.clock.host(t));
                 let frame = self.trim.frame();

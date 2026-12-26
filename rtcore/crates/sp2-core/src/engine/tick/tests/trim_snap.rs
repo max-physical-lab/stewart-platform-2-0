@@ -98,6 +98,30 @@ fn a_trim_taken_whole_on_the_snap_tick_steps_no_sent_crank() {
 }
 
 #[test]
+fn a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read() {
+    let (mut eng, mut t, mut seq, q_sim, cal) = frozen_short_of_the_zeros(2.0);
+    t += DT;
+    let out = eng.step(TickInput {
+        t,
+        link_t: t,
+        link_up: true,
+        status: None,
+        emergency_stop: false,
+    });
+    assert_eq!(out.send_q, None, "nothing is driven without a status");
+    assert_eq!(eng.trim.cur, Some(cal), "premise: the trim was taken whole");
+    let out = aged_tick(&mut eng, &mut t, &mut seq, q_sim);
+    let sent = out.send_q.expect("the next read sends");
+    let step_deg = (0..LEGS)
+        .map(|i| (sent[i] - q_sim[i]).abs().to_degrees())
+        .fold(0.0, f64::max);
+    assert!(
+        step_deg < 0.05,
+        "the sent cranks stepped {step_deg} deg on the read after the snap"
+    );
+}
+
+#[test]
 fn a_crank_that_moved_before_the_snap_is_carried_by_its_own_rate() {
     let (mut eng, mut t, mut seq, mut q_sim, _cal) = frozen_short_of_the_zeros(2.0);
     let prev = q_sim;
