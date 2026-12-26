@@ -1,0 +1,66 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__ test_a_backlogged_pre_origin_reading_is_not_judged_even_with_a_later_stamp __
+
+s = <host.served.realsession.Session object at 0x7fdbdf992e40>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-171/test_a_backlogged_pre_origin_r0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fdbdfae3ce0>
+
+    def test_a_backlogged_pre_origin_reading_is_not_judged_even_with_a_later_stamp(s, tmp_path, monkeypatch):
+        """#1976: a STATUS generated before the ORIGIN applied can reach the host after the reply, stamped after the newest STATUS the
+        reply found (telemetry backlog under load). Its stamp passes the freshness check, so judging it reads the relabelled legs a whole
+        turn off: a camera-still write (one round) is refused, a direct one retried with a second ORIGIN. The cfg the board reports
+        changes only when fw_origin relabels, so the read is dated from the first STATUS carrying the new cfg, not from receipt order."""
+        path = tmp_path / "cal.json"
+        monkeypatch.setenv("SP2_CALIBRATION", str(path))
+        wait_booted(s)
+        m = s.machine
+        before, old_cfg = m.status(), m.msg.cfg
+        truth = before.q + np.array([2, -1, 0, 0, 3, 0]) * TURN + np.radians([3.0, -2.0, 0, 0, 1.0, 0])
+        calls, until = [], []
+        real_origin, real_status, real_msg = m.origin, m.status, type(m).msg.fget
+    
+        def origin(turns, origin=None):
+            calls.append(dict(turns))
+            real_origin(turns, origin=origin)
+            if len(calls) == 1:
+                until.append(s.clock.now() + 0.2)
+    
+        def status():
+            if len(calls) == 1 and until and s.clock.now() < until[0]:
+                return replace(before, now=before.now + 0.01 + (s.clock.now() - (until[0] - 0.2)))
+            return real_status()
+    
+        def msg(self):
+            cur = real_msg(self)
+            if cur is not None and len(calls) == 1 and until and s.clock.now() < until[0]:
+                return replace(cur, cfg=old_cfg)
+            return cur
+    
+        monkeypatch.setattr(m, "origin", origin)
+        monkeypatch.setattr(m, "status", status)
+        monkeypatch.setattr(type(m), "msg", property(msg))
+        out = rezero.rezero(s, truth, [0, 1, 4])
+>       assert len(calls) == 1  # one ORIGIN: the backlogged reading was never judged
+        ^^^^^^^^^^^^^^^^^^^^^^
+E       assert 2 == 1
+E        +  where 2 = len([{0: 1, 1: -2, 4: 2}, {0: 1, 1: -2, 4: 2}])
+
+tests/test_rezero.py:505: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+{"ts": "2026-12-26T16:38:33.211+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+--------------------------- Captured stderr teardown ---------------------------
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+---------------------------- Captured log teardown -----------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+=========================== short test summary info ============================
+FAILED tests/test_rezero.py::test_a_backlogged_pre_origin_reading_is_not_judged_even_with_a_later_stamp
+1 failed, 23 deselected in 5.32s
+rc=1
