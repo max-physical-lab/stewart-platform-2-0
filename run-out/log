@@ -1,0 +1,17 @@
+93f0a3914a3cedb2a0600071b99494935426b60e
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CLOCK_SWITCH_S 9.999999999999999e-05
+CHECK normal read True started 928 err None
+SUMMARY normal wall 4.0001 targets 3200 passes 3200 scale 1.0 nonpos 0 rt-sync CPU share % 19.27
+TIMES min p50 p99 max ms normal loop wall [0.1276, 0.2174, 0.477, 0.7181] loop cpu [0.1276, 0.2173, 0.4597, 0.6766] intertarget link [0.7217, 1.2459, 1.5353, 1.7894] <.625ms 0 max-CPU-path-share-at800% 19.27
+LOCK normal rt-sync samples 6800 hold [0.0019, 0.1127, 0.315, 0.5294] wait [0.0002, 0.0006, 0.002, 0.027] share % 17.8
+LOCK normal watch samples 80 hold [0.0022, 0.0043, 0.0162, 0.0288] wait [0.0015, 0.0026, 0.0071, 0.0196] share % 0.01
+LOCK normal pages samples 119 hold [0.0336, 0.0746, 0.1275, 0.1367] wait [0.0011, 0.0027, 0.2098, 0.3367] share % 0.22
+CHECK normal read True frames 622 err None
+CHECK cpu read True started 4132 err None
+SUMMARY cpu wall 4.0003 targets 691 passes 691 scale 1.0 nonpos 0 rt-sync CPU share % 84.62
+TIMES min p50 p99 max ms cpu loop wall [0.157, 0.677, 20.7619, 20.9171] loop cpu [0.157, 0.6462, 20.329, 20.4759] intertarget link [0.3063, 2.2422, 21.6383, 21.7958] <.625ms 79 max-CPU-path-share-at800% 391.9
+LOCK cpu rt-sync samples 1675 hold [0.0022, 0.1304, 20.6326, 20.878] wait [0.0002, 0.0006, 0.0019, 0.0268] share % 85.76
+LOCK cpu watch samples 69 hold [0.0031, 0.0056, 0.0146, 0.024] wait [0.002, 8.3739, 19.2761, 19.9516] share % 0.01
+LOCK cpu pages samples 86 hold [0.0446, 0.1066, 0.1646, 0.1652] wait [11.9536, 12.5013, 14.1008, 15.2902] share % 0.23
+CHECK cpu read True frames 1102 err None
