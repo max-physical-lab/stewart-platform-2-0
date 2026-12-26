@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+N=18 M=18
+ahead us/call 1.47
+step  us/call 3.42
+seen  us/frame 15.84
