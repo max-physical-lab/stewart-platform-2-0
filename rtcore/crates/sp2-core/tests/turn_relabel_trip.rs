@@ -487,9 +487,9 @@ fn silence_cell(silence_ms: f64, turns: f64, kind: &str) {
     r.plant[2] += inject;
     r.release_leg();
     let out = r.frame(BoardState::On);
-    // The returning read is a relabel exactly when the net step reaches half a turn: the unexplained
-    // part is the injected turns, and a net step under half a turn is no relabel by the rule's first leg.
-    if net.abs() >= TURN_RAD / 2.0 {
+    // The returning read is a relabel exactly when both legs of the rule hold: the net step reaches half
+    // a turn and the unexplained part (the injected turns) reaches half a turn.
+    if net.abs() >= TURN_RAD / 2.0 && inject.abs() >= TURN_RAD / 2.0 {
         assert_eq!(
             tripped_legs(&out.tripped),
             Some(0b100),
