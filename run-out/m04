@@ -1,0 +1,34 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.........F.......                                                        [100%]
+=================================== FAILURES ===================================
+_ test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from[held] _
+
+gap = 'held'
+
+    @pytest.mark.parametrize("gap", ["untimed", "held"])
+    def test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from(gap: str) -> None:
+        """#1327 (fw-safety R1 B1): while the link time is unknown (NaN link_s) the daemon may still move the setpoint, so the setpoint history
+        (host.ticks, timed by link time) must not stand as now: a stop then holds where the setpoint is, never brakes back from the last timed
+        ticks."""
+        d = Daemon()
+        d.run(0.1)
+        d.host.mode = Follow(plate)  # (a run under way: what a stop brakes)
+        assert isinstance(stop_mode(d.host), Brake)  # moving: two timed ticks a stop would brake from
+        if gap == "untimed":
+            d.timed = False
+            d.run(0.02)
+            mode = stop_mode(d.host)
+        else:
+            d.clock.sleep(5)
+            d.runner.orders.hold()
+            mode = d.runner.host.mode
+>       assert not isinstance(mode, Brake) and np.allclose(mode.target, d.host.setpoint), (type(mode), mode.target)
+E       AssertionError: (<class 'host.session.brake.Brake'>, array([ 0.        ,  0.        , 30.        ,  3.86543766,  1.06474145,
+E                 0.        ]))
+E       assert (not True)
+E        +  where True = isinstance(<host.session.brake.Brake object at 0x7f9113b59810>, Brake)
+
+tests/test_plate_pose_history.py:227: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from[held]
+1 failed, 16 passed in 1.39s

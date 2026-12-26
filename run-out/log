@@ -1,0 +1,77 @@
+INJECT b1
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rxb fault host/served/orders.py and r.fresh(now) and not r.stop_pending() => and r.fresh(now)
+CAUGHT b1 1
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0.01-stop-None]
+1 failed, 13 passed in 1.22s
+INJECT b2
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rxb fault host/served/orders.py ttl = POSE_TTL_S - (now - made) => ttl = max(0.005, POSE_TTL_S - (now - made))
+CAUGHT b2 1
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0.046--None]
+1 failed, 13 passed in 1.08s
+INJECT b3
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rxb fault host/served/realmove.py np.max(h.sync.local(s.runner.clock.now()) - h.enc.t) => np.nanmax(h.sync.local(s.runner.clock.now()) - h.enc.t)
+CAUGHT b3 1
+FAILED tests/test_move_end_verdict.py::test_a_move_that_ran_its_length_gives_no_reason[0-nan-stale]
+1 failed, 14 passed in 1.20s
+INJECT b4
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rxb fault host/served/orders.py and r.fresh(now) and not r.stop_pending() => and r.fresh(made) and not r.stop_pending()
+CAUGHT b4 1
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0.265-0.01--None]
+1 failed, 13 passed in 1.04s
+INJECT m01
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected 01 now - self._applied_at <= silence_s(self.rate) -> self.machine.silent is None
+CAUGHT m01 1
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[5-0-pending-None]
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0-untimed-None]
+2 failed, 12 passed in 1.06s
+INJECT m02
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected 02 self.rx = self.host_time(snap.link_s) -> self.rx = now
+CAUGHT m02 1
+FAILED tests/test_rtclient_conn.py::test_a_daemon_that_says_nothing_is_a_lost_link_and_a_host_that_has_yet_to_read_it_is_not
+1 failed, 13 passed in 1.08s
+INJECT m03
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected 03 now - self._applied_at <= silence_s(self.rate) -> now - self.machine.host_time(self._pending_snap.link_s) <= silence_s(self.rate)
+CAUGHT m03 1
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[5-0-pending-None]
+1 failed, 13 passed in 1.06s
+INJECT m04
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected 04 self._r.host.ticks.clear() -> pass
+CAUGHT m04 1
+FAILED tests/test_plate_pose_history.py::test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from[held]
+1 failed, 16 passed in 1.39s
+INJECT m05
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected 05 np.max(h.sync.local(s.runner.clock.now()) - h.enc.t) -> np.min(h.sync.local(s.runner.clock.now()) - h.enc.t)
+CAUGHT m05 1
+FAILED tests/test_move_end_verdict.py::test_a_move_that_ran_its_length_gives_no_reason[0-0.101-stale]
+1 failed, 14 passed in 1.04s
+INJECT m06
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected 06 self.tape_dropped = dropped -> self.tape_dropped += dropped
+CAUGHT m06 1
+FAILED tests/test_rtrun_tape_ticks.py::test_a_tick_the_daemon_dropped_from_the_tape_is_one_the_recording_lacks[5-18]
+1 failed, 3 passed in 0.58s
+INJECT m07
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected 07 client.send_pose_target(pose, remaining) -> client.send_pose_target(pose, 0.25)
+CAUGHT m07 1
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0--0.05]
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0.02--0.03]
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0.046--None]
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-5--None]
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0.01-stop-None]
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0.265-0.01--None]
+INJECT m08
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected 08 now - self._applied_at <= silence_s(self.rate) -> not now - self._applied_at > silence_s(self.rate)
+CAUGHT m08 1
+FAILED tests/test_rtclient_conn.py::test_a_stream_target_expires_from_its_computation_on_the_applied_reads[0-0-untimed-None]
+1 failed, 13 passed in 1.06s
