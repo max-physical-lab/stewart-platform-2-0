@@ -1,0 +1,14 @@
+55c65bfaf625b7dc4b9cbd57dae3099bb67afd64
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+kf.step {"n": 20000, "median_ms": 0.002605, "p99_ms": 0.005195269999999957, "worst_ms": 0.048672, "over": 0}
+F5 {'rms_mm': 7.4, 'max_mm': 13.1, 'at_s': 12.44, 'lag_ms': 12} {'asked': np.float64(0.05), 'plate': np.float64(0.12)}
+Host.tick {"n": 24051, "median_ms": 0.35067, "p99_ms": 0.512169, "worst_ms": 6.034754, "over": 5}
+Host.frame {"n": 3608, "median_ms": 0.2207495, "p99_ms": 0.30857245999999994, "worst_ms": 1.402056, "over": 1}
+Host.tick + frames {"n": 24051, "median_ms": 0.36213, "p99_ms": 0.669585, "worst_ms": 6.034754, "over": 5}
+63e00007e63bf84e1b2c702499929778020da29d
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+kf.step {"n": 20000, "median_ms": 0.003403, "p99_ms": 0.008076009999999998, "worst_ms": 0.185551, "over": 0}
+F5 {'rms_mm': 4.7, 'max_mm': 8.5, 'at_s': 2.7, 'lag_ms': 10} {'asked': np.float64(0.05), 'plate': np.float64(0.11)}
+Host.tick {"n": 23864, "median_ms": 0.3883, "p99_ms": 0.5378622899999997, "worst_ms": 8.271247, "over": 5}
+Host.frame {"n": 3580, "median_ms": 0.259099, "p99_ms": 0.36292228000000004, "worst_ms": 2.499383, "over": 1}
+Host.tick + frames {"n": 23864, "median_ms": 0.4004565, "p99_ms": 0.75045511, "worst_ms": 8.271247, "over": 6}
