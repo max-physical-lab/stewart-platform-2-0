@@ -1,0 +1,17 @@
+93f0a3914a3cedb2a0600071b99494935426b60e
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T02:49:15.794+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+SLOW wait_s,k 0.7160378901929221 0.0005 first 1 expired_before 0
+REVERT knee_s 1.4001375289999487 k 1.0 link_ms 475.81551284286047 beat_still False
+ACTUAL wall_ms 716.118 link_ms 0.0 targets 0 polls 0 telem 1 expired 0 max_age_ms 0 trial_alive True runner_failed None
+MAX outside gap ms 716.2801000004038 sender link ms 9.641779881148338
+STOP stopped Hold
+sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
