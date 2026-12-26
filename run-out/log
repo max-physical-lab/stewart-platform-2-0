@@ -1,0 +1,23 @@
+689454840b27d452b7bd1b6c50ee29f462bb519d
+ control/balancer.py                               |  51 +++++-
+ control/estimator.py                              |  67 +++++++-
+ control/kfkernel.py                               | 184 +++++++++++++++++++---
+ host/served/tickwarm.py                           |   2 +-
+ host/session/modes.py                             |   7 +-
+ tests/estimates.py                                |  11 +-
+ tests/goldens/shared/test_kfkernel.kf_frames.json |  10 +-
+ tests/goldens/shared/test_kfkernel.kf_step.json   |   8 +-
+ tests/kernel_inputs.py                            |  36 ++++-
+ tests/test_balance_heard.py                       |   4 +-
+ tests/test_balance_sensing.py                     |  17 +-
+ tests/test_balancer.py                            |  17 ++
+ tests/test_ball_push.py                           |   5 +-
+ tests/test_ballfilter.py                          | 102 +++++++++++-
+ tests/test_ballgate.py                            |  10 ++
+ tests/test_kfkernel.py                            |  21 ++-
+ tests/test_real_modes_emu.py                      |   2 +-
+ tests/test_tickwarm.py                            |   2 +-
+ 18 files changed, 475 insertions(+), 81 deletions(-)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+................                                                         [100%]
+16 passed in 4.93s
