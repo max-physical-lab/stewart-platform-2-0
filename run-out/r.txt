@@ -1,0 +1,278 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_ test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power[cut] _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-45/test_a_balance_on_old_targets_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f28bfeed940>
+capsys = <_pytest.capture.CaptureFixture object at 0x7f28bfe7b230>
+delay = False
+
+    @pytest.mark.parametrize("delay", [False, True], ids=["cut", "in-flight"])
+    def test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power(
+        tmp_path: Path, monkeypatch, capsys, delay
+    ):
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        margins: list[LoopMargin] = []
+    
+        async def go():
+            async with emu_server(booted=True, camera="emu") as (c, hub, live):
+                a = await c.ws_connect("/ws")
+                me = (await next_msg(a, "hello"))["you"]
+                await a.send_str(json.dumps({"type": "claim"}))
+                await until(lambda: hub.lease.holder == me)
+                await enable_on(a, live, 60)
+                await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+                await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, 0], "height": 0, "v": [0, 0]}))
+                s = live.session
+                link = s.machine
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 9, "record": "late"}))
+                await until(lambda: _margin(live), 120)
+                margin, mode = _margin(live), s.host.mode
+                assert isinstance(mode, Balance)
+                law = mode.policy
+                assert margin is not None and isinstance(law, Balancer) and law.K is not None and law.limits is not None
+                assert margin.period_s == loop_margin(law.K, law.limits.omega, law.spec.calm, law.lag).period_s, (
+                    "the period is of another law than the one that runs"
+                )
+                margins.append(margin)
+                bound = margin.max_command_age_s * 1e3
+                t0 = s.host.t
+                await until(lambda: s.host.t > t0 + 1.5, 60)
+                stats = link.stats
+                assert _margin(live) == margin and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, stats
+                assert link.log.events("rt_stream_expired") == [], "a stream that is fed was written down as run out"
+    
+                why, ended = await disturb(a, link, mode, monkeypatch, delay)
+                assert bound == BUDGET_MS
+                assert "averaging" in why and "ms old" in why and f"{bound:.0f} ms" in why, why
+                assert ended != why  # (the balance was not ended for its late commands)
+                assert (await next_msg(a, "recorded", timeout=180))["name"] == "late"
+                assert isinstance(s.host.mode, Hold) and s.runner.tripped is None
+                assert s.status().state == "on" and set(s.status().drives) == {"on"}  # held, with power
+    
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 2}))
+                assert (await next_msg(a, "trial", timeout=120))["ended"] == "done"
+                await a.close()
+    
+>       run(go(), 500)
+
+tests/test_command_age_emu.py:129: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+            a = await c.ws_connect("/ws")
+            me = (await next_msg(a, "hello"))["you"]
+            await a.send_str(json.dumps({"type": "claim"}))
+            await until(lambda: hub.lease.holder == me)
+            await enable_on(a, live, 60)
+            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+            await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, 0], "height": 0, "v": [0, 0]}))
+            s = live.session
+            link = s.machine
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 9, "record": "late"}))
+            await until(lambda: _margin(live), 120)
+            margin, mode = _margin(live), s.host.mode
+            assert isinstance(mode, Balance)
+            law = mode.policy
+            assert margin is not None and isinstance(law, Balancer) and law.K is not None and law.limits is not None
+            assert margin.period_s == loop_margin(law.K, law.limits.omega, law.spec.calm, law.lag).period_s, (
+                "the period is of another law than the one that runs"
+            )
+            margins.append(margin)
+            bound = margin.max_command_age_s * 1e3
+            t0 = s.host.t
+            await until(lambda: s.host.t > t0 + 1.5, 60)
+            stats = link.stats
+>           assert _margin(live) == margin and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, stats
+E           AssertionError: {'sent': 1599, 'dropped': 0, 'status': 2063, 'missed': 0, ...}
+E           assert (LoopMargin(ma...7134622626657) == LoopMargin(ma...7134622626657)
+E             
+E             Omitting 2 identical items, use -vv to show
+E             Use -v to get more diff and 16914.879259543988 < 80.0)
+
+tests/test_command_age_emu.py:114: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T08:31:44.755+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+_ test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power[in-flight] _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-45/test_a_balance_on_old_targets_1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f28bc603890>
+capsys = <_pytest.capture.CaptureFixture object at 0x7f28bfd9c050>, delay = True
+
+    @pytest.mark.parametrize("delay", [False, True], ids=["cut", "in-flight"])
+    def test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power(
+        tmp_path: Path, monkeypatch, capsys, delay
+    ):
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        margins: list[LoopMargin] = []
+    
+        async def go():
+            async with emu_server(booted=True, camera="emu") as (c, hub, live):
+                a = await c.ws_connect("/ws")
+                me = (await next_msg(a, "hello"))["you"]
+                await a.send_str(json.dumps({"type": "claim"}))
+                await until(lambda: hub.lease.holder == me)
+                await enable_on(a, live, 60)
+                await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+                await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, 0], "height": 0, "v": [0, 0]}))
+                s = live.session
+                link = s.machine
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 9, "record": "late"}))
+                await until(lambda: _margin(live), 120)
+                margin, mode = _margin(live), s.host.mode
+                assert isinstance(mode, Balance)
+                law = mode.policy
+                assert margin is not None and isinstance(law, Balancer) and law.K is not None and law.limits is not None
+                assert margin.period_s == loop_margin(law.K, law.limits.omega, law.spec.calm, law.lag).period_s, (
+                    "the period is of another law than the one that runs"
+                )
+                margins.append(margin)
+                bound = margin.max_command_age_s * 1e3
+                t0 = s.host.t
+                await until(lambda: s.host.t > t0 + 1.5, 60)
+                stats = link.stats
+                assert _margin(live) == margin and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, stats
+                assert link.log.events("rt_stream_expired") == [], "a stream that is fed was written down as run out"
+    
+                why, ended = await disturb(a, link, mode, monkeypatch, delay)
+                assert bound == BUDGET_MS
+                assert "averaging" in why and "ms old" in why and f"{bound:.0f} ms" in why, why
+                assert ended != why  # (the balance was not ended for its late commands)
+                assert (await next_msg(a, "recorded", timeout=180))["name"] == "late"
+                assert isinstance(s.host.mode, Hold) and s.runner.tripped is None
+                assert s.status().state == "on" and set(s.status().drives) == {"on"}  # held, with power
+    
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 2}))
+                assert (await next_msg(a, "trial", timeout=120))["ended"] == "done"
+                await a.close()
+    
+>       run(go(), 500)
+
+tests/test_command_age_emu.py:129: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+            a = await c.ws_connect("/ws")
+            me = (await next_msg(a, "hello"))["you"]
+            await a.send_str(json.dumps({"type": "claim"}))
+            await until(lambda: hub.lease.holder == me)
+            await enable_on(a, live, 60)
+            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+            await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, 0], "height": 0, "v": [0, 0]}))
+            s = live.session
+            link = s.machine
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 9, "record": "late"}))
+            await until(lambda: _margin(live), 120)
+            margin, mode = _margin(live), s.host.mode
+            assert isinstance(mode, Balance)
+            law = mode.policy
+            assert margin is not None and isinstance(law, Balancer) and law.K is not None and law.limits is not None
+            assert margin.period_s == loop_margin(law.K, law.limits.omega, law.spec.calm, law.lag).period_s, (
+                "the period is of another law than the one that runs"
+            )
+            margins.append(margin)
+            bound = margin.max_command_age_s * 1e3
+            t0 = s.host.t
+            await until(lambda: s.host.t > t0 + 1.5, 60)
+            stats = link.stats
+>           assert _margin(live) == margin and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, stats
+E           AssertionError: {'sent': 1636, 'dropped': 2, 'status': 1785, 'missed': 0, ...}
+E           assert (LoopMargin(ma...7134622626657) == LoopMargin(ma...7134622626657)
+E             
+E             Omitting 2 identical items, use -vv to show
+E             Use -v to get more diff and 13407.287451190961 < 80.0)
+
+tests/test_command_age_emu.py:114: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-26T08:32:03.347+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_command_age_emu.py::test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power[cut]
+FAILED tests/test_command_age_emu.py::test_a_balance_on_old_targets_is_spoken_of_in_the_log_and_runs_on_with_power[in-flight]
+2 failed in 46.34s
+..............................                                           [100%]
+30 passed in 15.64s
+...................F...                                                  [100%]
+=================================== FAILURES ===================================
+_ test_the_cause_names_the_mean_the_bound_and_what_to_do_and_distinguishes_silence_from_late_feedback _
+
+    def test_the_cause_names_the_mean_the_bound_and_what_to_do_and_distinguishes_silence_from_late_feedback():
+        _, behind = reported(balance(), [812.0] * 100)
+        margin = balance().loop_margin()
+        assert margin is not None
+        allows = f"{1e3 * margin.max_command_age_s:.0f} ms"
+        assert behind is not None and "averaging 812 ms old" in behind and allows in behind and "1.8 s" in behind, behind
+        assert "bench.ballrun" in behind
+        rule, mode = CommandAge(), balance()
+        for i in range(100):
+            rule.judge(mode, telemetry(link_s=i / HZ, aim_age_ms=100.0 + 20 * i, flags=FLAG_STREAM_EXPIRED))
+        silent = rule.take(mode)
+>       assert (
+            silent is not None
+            and "no newer command reached the plate" in silent
+            and "Late commands" in silent
+            and "check the log" in silent
+        )
+E       AssertionError: assert ('the plate followed commands averaging 1000 ms old over 1.8 s, over the 80 ms balancing allows: no newer command reached the plate. The log around this time shows what held the host up' is not None and 'no newer command reached the plate' in 'the plate followed commands averaging 1000 ms old over 1.8 s, over the 80 ms balancing allows: no newer command reached the plate. The log around this time shows what held the host up' and 'Late commands' in 'the plate followed commands averaging 1000 ms old over 1.8 s, over the 80 ms balancing allows: no newer command reached the plate. The log around this time shows what held the host up')
+
+tests/test_command_age.py:203: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_command_age.py::test_the_cause_names_the_mean_the_bound_and_what_to_do_and_distinguishes_silence_from_late_feedback
+1 failed, 22 passed in 1.17s
