@@ -1,0 +1,87 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected rha02 control/kfkernel.py 1
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..F..........F.......................................................... [ 34%]
+........................................................................ [ 68%]
+..................................................................       [100%]
+=================================== FAILURES ===================================
+_________________ test_the_slopes_are_those_of_the_step[0.03] __________________
+
+dt = 0.03
+
+    @pytest.mark.parametrize("dt", [1 / 800, 0.03])
+    def test_the_slopes_are_those_of_the_step(dt):
+        """By central differences, heavy side and all."""
+        m = Mix(3)
+        for n in range(200):
+            x, _ = kf_state(m)
+            if n % 4 == 0:
+                x[2:4] = 0.0
+            a, D = (m.span(-1500, 1500), m.span(-1500, 1500)), np.zeros((kfkernel.N, kfkernel.N))
+            for j in range(kfkernel.N):
+                h = 1e-5 * max(1.0, abs(x[j]))
+                up, down = x.copy(), x.copy()
+                up[j] += h
+                down[j] -= h
+                kfkernel.ahead(up, *a, dt, S)
+                kfkernel.ahead(down, *a, dt, S)
+                D[:, j] = (up - down) / (2 * h)
+            F = kfkernel.slopes(x, *a, dt, S)
+>           assert np.allclose(F, D, rtol=1e-5, atol=1e-5), np.abs(F - D).max()
+E           AssertionError: np.float64(1.0690445607275243)
+E           assert False
+E            +  where False = <function allclose at 0x7fc84ff854f0>(array([[ 1.00000000e+00,  0.00000000e+00,  2.99421559e-02,\n        -2.96474941e-05,  2.79210775e-04,  1.38334286e-05,\n... 0.00000000e+00,  0.00000000e+00,\n         0.00000000e+00,  5.70012352e-01, -6.97456572e-01,\n         2.48831483e-01]]), array([[ 1.00000000e+00,  0.00000000e+00,  2.98717146e-02,\n        -2.73861038e-05,  2.55098594e-04,  4.33487552e-05,\n...-4.35054015e-04, -3.37271224e-05,\n         6.83948250e-04,  5.69302869e-01, -6.97626335e-01,\n         2.49073919e-01]]), rtol=1e-05, atol=1e-05)
+E            +    where <function allclose at 0x7fc84ff854f0> = np.allclose
+
+tests/test_kfkernel.py:44: AssertionError
+__________________ test_the_step_is_pinned_on_every_platform ___________________
+
+golden = <function golden.<locals>.check at 0x7fc838e551c0>
+
+    def test_the_step_is_pinned_on_every_platform(golden):
+>       golden("kf_step", kf_step(), shared=True)
+
+tests/test_kfkernel.py:87: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'kf_step'
+got = {'digests': ['c5f79406aad900ef036f61bf2824355c56c51c2cfefdded5697a6c795d1b7b1b', 'b60f4cfd65ef4a67bae0f491035df8602354...1a441ee5458afa5b9f0f95ae924046fb8e2a8', '83225b91742b17b730479747a9ce5a9f7089f562446c9fd3e8a8ed4ff0613b44'], 'n': 2000}
+shared = True
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the shared golden test_kfkernel.kf_step.json
+E       assert {'digests': [...'], 'n': 2000} == {'digests': [...'], 'n': 2000}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'digests': ['c5f79406aad900ef036f61bf2824355c56c51c2cfefdded5697a6c795d1b7b1b', 'b60f4cfd65ef4a67bae0f491035df8602354...25a552d4a941a441ee5458afa5b9f0f95ae924046fb8e2a8', '83225b91742b17b730479747a9ce5a9f7089f562446c9fd3e8a8ed4ff0613b44']} != {'digests': ['b936414276b24098511552584ce21eefefbcb53a6bcf111724a4f2e7d0beca55', 'b7dd665dff7e48ac985c1af7a0ad36d62578...9b277a2a588aede1e06d91fed43fe1d6cd2253ce9e37d5be', 'bfc2fa39ca187fa5b761f98e5e07cd981937dec0742aaa9b8c51e3941e5e5cd0']}
+E         Use -v to get more diff
+
+tests/goldens.py:80: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_kfkernel.py::test_the_slopes_are_those_of_the_step[0.03] - ...
+FAILED tests/test_kfkernel.py::test_the_step_is_pinned_on_every_platform - As...
+2 failed, 208 passed in 110.91s (0:01:50)
