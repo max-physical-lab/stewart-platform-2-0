@@ -1,0 +1,28 @@
+34c7f7722e6e67f56118a57f73c63c8747308553
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T03:19:40.155+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+RXA_ASCENT [{'outcome': 'done', 't': 15.78507, 'job': '6b2f32531a372f-2'}, {'outcome': 'done', 't': 17.657206, 'job': '6b2f32531a372f-4'}, {'outcome': 'done', 't': 19.532218, 'job': '6b2f32531a372f-6'}, {'outcome': 'done', 't': 21.405737, 'job': '6b2f32531a372f-8'}, {'outcome': 'done', 't': 23.244263, 'job': '6b2f32531a372f-10'}]
+RXA_MOVE 115 10 0 on {'outcome': 'done', 't': 23.244263, 'job': '6b2f32531a372f-10'} {'stream_expiries': 0, 'losses': 0, 'trips': 0, 'abandons': 0, 'bad': 0, 'missed': 0, 'tube_overflow': 0, 'telem_dropped': 0} {'stream_expiries': 0, 'losses': 0, 'trips': 0, 'abandons': 0, 'bad': 0, 'missed': 0, 'tube_overflow': 0, 'telem_dropped': 0}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-26T03:20:07.882+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+RXA_BEGIN Balance 1.0 34c7f7722e6e67f56118a57f73c63c8747308553 {'stream_expiries': 0, 'losses': 0, 'trips': 0, 'abandons': 0, 'bad': 0, 'missed': 0, 'tube_overflow': 0, 'telem_dropped': 0}
+RXA_BAL ordinary {"turns": 2000, "sent": 2000, "skips": 0, "delays": 0, "work": 0, "ttl_min_p50": [48.7, 49.921], "gap_p95_max": [3.3, 5.631], "over_ttl": 0, "over50": 0, "rx_max": 26.862, "delta": {"stream_expiries": 0, "losses": 0, "trips": 0, "abandons": 0, "bad": 0, "missed": 0, "tube_overflow": 0, "telem_dropped": 0}, "on": "on", "same_mode": true, "failed": null}
+RXA_BAL rxjitter {"turns": 2000, "sent": 2000, "skips": 0, "delays": 63, "work": 0, "ttl_min_p50": [48.7, 49.913], "gap_p95_max": [3.0, 5.572], "over_ttl": 0, "over50": 0, "rx_max": 61.713, "delta": {"stream_expiries": 0, "losses": 0, "trips": 0, "abandons": 0, "bad": 0, "missed": 0, "tube_overflow": 0, "telem_dropped": 0}, "on": "on", "same_mode": true, "failed": null}
+RXA_BAL pair {"turns": 400, "sent": 400, "skips": 0, "delays": 0, "work": 20, "ttl_min_p50": [34.661, 49.915], "gap_p95_max": [19.005, 43.052], "over_ttl": 20, "over50": 0, "rx_max": 25.684, "delta": {"stream_expiries": 20, "losses": 0, "trips": 0, "abandons": 0, "bad": 0, "missed": 0, "tube_overflow": 0, "telem_dropped": 0}, "on": "on", "same_mode": true, "failed": null}
+RXA_BAL work46 {"turns": 200, "sent": 190, "skips": 10, "delays": 0, "work": 10, "ttl_min_p50": [49.691, 49.92], "gap_p95_max": [32.351, 52.996], "over_ttl": 10, "over50": 10, "rx_max": 21.907, "delta": {"stream_expiries": 10, "losses": 0, "trips": 0, "abandons": 0, "bad": 0, "missed": 0, "tube_overflow": 0, "telem_dropped": 0}, "on": "on", "same_mode": true, "failed": null}
+RXA_TX_LOCK {'made': 24.50146792115148, 'ttl': 0.04993653706752284, 'original_expiries': 30, 'before': ('Hold', True, 31, 'on'), 'delivered': 24.862096672109725, 'fresh_after': False, 'reactivated': ('PoseStream', False, 31, 'on'), 'after': ('Hold', True, 32, 'on'), 'losses': 0, 'trips': 0}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+2 passed in 83.60s (0:01:23)
