@@ -2965,3 +2965,6 @@ trn-m3-a3 cmd trn-mut3-am3 trn-m3-am3 sh tools/rust-test.sh --test turn_relabel_
 trn-m3-a4 cmd trn-mut3-am4 trn-m3-am4 sh tools/rust-test.sh --test turn_relabel_trip a_fast_move
 trn-m3-a5 cmd trn-mut3-am5 trn-m3-am5 sh tools/rust-test.sh --lib a_step_with_no_known_command
 trn-m3-a6 cmd trn-mut3-am6 trn-m3-am6 sh tools/rust-test.sh --lib a_turn_off_at_the_first_read_back
+trn-fin-1 cmd fast-moves trn-fin-all sh tools/rust-test.sh
+trn-fin-2 cmd fast-moves trn-fin-lint npm run lint
+trn-fin-3 cmd fast-moves trn-fin-py sh tools/test-one.sh tests/test_relabel_reach_emu.py tests/test_emu_relabel.py tests/test_trip_doubt_daemon_emu.py tests/test_continuity.py
