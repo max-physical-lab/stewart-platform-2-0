@@ -30,15 +30,24 @@ CHUNK = 20  # plant steps between looks (2 ms)
 
 
 def put(plant: Plant, at: dict) -> None:
-    """A plant whose drives are all disabled, at rest at a placement (space/trajectory.place)."""
+    """Place a disabled plant at rest with its springs unloaded. Reject IK solutions past a joint stop."""
     if not at["ok"]:
         raise ValueError(f"no placement: legs {at['legs']} out of reach")
     if any(dv.enabled for dv in plant.drives):
         raise ValueError("place only an unpowered plant: an enabled drive holds its own target")
     m, qpos = plant.m, plant.d.qpos.copy()
-    for i, q in enumerate(at["q"]):  # every leg joint (the gimbal's too: the welds closed)
+    for i, q in enumerate(at["q"]):
         for k, j in enumerate(plant.rig["legs"][i]["joints"]):
-            qpos[m.joint(f"{j['name']}{i}").qposadr[0]] = q[k]
+            joint = m.joint(f"{j['name']}{i}")
+            if joint.limited[0] and not joint.range[0] <= q[k] <= joint.range[1]:
+                lo, hi = np.degrees(joint.range)
+                raise ValueError(
+                    f"no placement: leg {i} {j['name']} at {np.degrees(q[k]):.2f} deg outside [{lo:.2f}, {hi:.2f}] deg"
+                )
+            qpos[joint.qposadr[0]] = q[k]
+    if plant.give is not None:
+        foot = m.jnt_qposadr[m.jnt_bodyid == m.body("foot").id]
+        qpos[foot] = m.qpos_spring[foot]
     R, t = np.reshape(at["Tp"]["R"], (3, 3)), np.asarray(at["Tp"]["t"], float)
     quat = np.zeros(4)
     mujoco.mju_mat2Quat(quat, R.ravel())
