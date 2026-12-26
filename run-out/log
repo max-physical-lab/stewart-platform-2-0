@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rxb fault host/served/realmove.py np.max(h.sync.local(s.runner.clock.now()) - h.enc.t) => np.nanmax(h.sync.local(s.runner.clock.now()) - h.enc.t)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..............F                                                          [100%]
+=================================== FAILURES ===================================
+_________ test_a_move_that_ran_its_length_gives_no_reason[0-nan-stale] _________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-13/test_a_move_that_ran_its_lengt4')
+delay = 0, one_leg = nan, outcome = 'stale'
+
+    @pytest.mark.parametrize(
+        ("delay", "one_leg", "outcome"), [(0, 0, "done"), (0, 0.099, "done"), (0, 0.101, "stale"), (5, 0, "stale"), (0, float("nan"), "stale")]
+    )
+    def test_a_move_that_ran_its_length_gives_no_reason(tmp_path, delay, one_leg, outcome):
+        _go, s, live = running(tmp_path)
+        s.runner.clock = ManualClock(s.host.t + delay)
+        s.host.enc.t[3] -= one_leg
+        live.hold()
+>       assert live.idle.moved["outcome"] == outcome and "why" not in live.idle.moved
+E       AssertionError: assert ('done' == 'stale'
+E         
+E         - stale
+E         + done)
+
+tests/test_move_end_verdict.py:124: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_move_end_verdict.py::test_a_move_that_ran_its_length_gives_no_reason[0-nan-stale]
+1 failed, 14 passed in 1.30s
