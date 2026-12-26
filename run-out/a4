@@ -1,0 +1,38 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.94s
+     Running tests/daemon_e2e.rs (rtcore/target/debug/build/sp2-daemon/538bed8de0bd9f51/out/daemon_e2e-538bed8de0bd9f51)
+
+running 2 tests
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: writing to the client failed: Broken pipe (os error 32) (34 telemetry frames were dropped for it)
+test slow_client::a_client_that_stopped_reading_is_told_how_many_telemetry_frames_it_missed ... FAILED
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 351 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: reading from the client failed: Connection reset by peer (os error 104) (309 telemetry frames were dropped for it)
+test slow_client::a_client_that_stopped_reading_is_told_how_many_tape_samples_it_missed ... ok
+
+failures:
+
+---- slow_client::a_client_that_stopped_reading_is_told_how_many_telemetry_frames_it_missed stdout ----
+
+thread 'slow_client::a_client_that_stopped_reading_is_told_how_many_telemetry_frames_it_missed' (8626) panicked at crates/sp2-daemon/tests/daemon_e2e/slow_client.rs:101:52:
+assertion `left == right` failed
+  left: 139
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    slow_client::a_client_that_stopped_reading_is_told_how_many_telemetry_frames_it_missed
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 33 filtered out; finished in 22.65s
+
+error: test failed, to rerun pass `-p sp2-daemon --test daemon_e2e`
