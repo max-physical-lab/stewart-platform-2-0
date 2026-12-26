@@ -1,0 +1,75 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 124, in run
+    _, log = run(
+             ~~~^
+        {"kind": "test", "program": p, "level": level},
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+        truth=truth,
+        ^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/stewart-platform-2-0/evals/scenarios.py", line 200, in run
+    return _run(*args, contacts=False)
+  File "/home/user/stewart-platform-2-0/evals/scenarios.py", line 236, in _run
+    p = _machine(truth, servo, j0, pt, seed)
+  File "/home/user/stewart-platform-2-0/evals/scenarios.py", line 210, in _machine
+    p = Plant(truth, servo=servo, **plant_kwargs(pt))
+  File "/home/user/stewart-platform-2-0/plant/plant.py", line 123, in __init__
+    p, fixed = load()  # vdc: the dq motor's ceiling at this supply; None: the bench's fitted P/|ω|
+               ~~~~^^
+  File "/home/user/stewart-platform-2-0/hw/servo.py", line 47, in load
+    js = json.loads(path.read_text())
+                    ~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/pathlib/_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/user/stewart-platform-2-0/web/assets/servo.json'
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 455, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 444, in main
+    ladders = _simulated(a) if a.hub is None else _at_hub(a)
+              ~~~~~~~~~~^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 434, in _simulated
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 345, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+FileNotFoundError: [Errno 2] No such file or directory: '/home/user/stewart-platform-2-0/web/assets/servo.json'
