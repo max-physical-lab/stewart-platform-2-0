@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [ 34%]
+........................................................................ [ 68%]
+.......ssssssss..............F....................................       [100%]
+=================================== FAILURES ===================================
+_______________________ test_frames_at_the_cameras_rate ________________________
+[gw2] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python
+
+rows = array([[1.19853086e+01, 1.20080000e+01, 7.13085027e+02, ...,
+        2.45528954e+02, 2.00038055e+01, 2.67590771e-05],
+...000e+01, 1.95040000e+01, 7.13123390e+02, ...,
+        2.44895968e+02, 2.00041036e+01, 2.60631839e-05]], shape=(203, 7))
+
+    def test_frames_at_the_cameras_rate(rows):
+        t = rows[:, 0]
+        fps = (len(t) - 1) / (t[-1] - t[0])
+>       assert abs(fps - CameraSpec().fps) <= 2.0, fps
+E       AssertionError: np.float64(26.954568509528286)
+E       assert np.float64(93.04543149047171) <= 2.0
+E        +  where np.float64(93.04543149047171) = abs((np.float64(26.954568509528286) - 120.0))
+E        +    where 120.0 = CameraSpec(fps=120.0, latency=0.02, noise_px=0.3, noise_d_px=0.5, stamp=0.0, wire=0.0).fps
+E        +      where CameraSpec(fps=120.0, latency=0.02, noise_px=0.3, noise_d_px=0.5, stamp=0.0, wire=0.0) = CameraSpec()
+
+tests/test_emucam.py:54: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+{"ts": "2026-12-26T00:51:33.911+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+=========================== short test summary info ============================
+FAILED tests/test_emucam.py::test_frames_at_the_cameras_rate - AssertionError...
+1 failed, 201 passed, 8 skipped in 143.94s (0:02:23)
