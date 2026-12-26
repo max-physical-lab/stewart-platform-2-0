@@ -1,0 +1,34 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.68s
+     Running tests/fma_probe.rs (rtcore/target/debug/build/sp2-core/b5431479677615d5/out/fma_probe-b5431479677615d5)
+
+running 3 tests
+FMA-C 44ms still +1turn: gap=0.044 step_deg=22.50 vmax_allow_deg=49.50 relabel=Some(1)
+FMA-C 45ms exact still +1turn: gap=0.045 step_deg=22.50 vmax_allow_deg=50.62 relabel=Some(1)
+FMA-C 46ms still +1turn: gap=0.046 step_deg=22.50 vmax_allow_deg=51.75 relabel=None
+FMA-C 160ms still +1turn: gap=0.16 step_deg=22.50 vmax_allow_deg=180.00 relabel=None
+FMA-C 320ms still +3turns: gap=0.32 step_deg=67.50 vmax_allow_deg=360.00 relabel=None
+FMA-C 470ms still +5turns: gap=0.47 step_deg=112.50 vmax_allow_deg=528.75 relabel=None
+FMA-C 10ms fast-opposite net: gap=0.01 step_deg=21.70 vmax_allow_deg=11.25 relabel=Some(1)
+FMA-C 160ms 80deg/s opposite net: gap=0.16 step_deg=9.70 vmax_allow_deg=180.00 relabel=None
+test fma_c_judge_matrix_prints_the_absorb_window ... ok
+FMA return: tripped=None relabels=[0, 0, 0, 0, 0, 0] power_stop=false sent2=-0.0000 before2=-0.0000 step_deg=0.00
+FMA return: tripped=None relabels=[0, 0, 0, 0, 0, 0] power_stop=false sent2=-0.0000 before2=-0.0000 step_deg=0.00
+
+thread 'fma_a_servo_compensation_after_an_absorbed_relabel_moves_the_true_crank_one_turn' (9897) panicked at crates/sp2-core/tests/fma_probe.rs:196:9:
+assertion `left == right` failed: compensation tick 0 tripped: Some(TurnRelabel { legs: 4, was_deg: [0.0, 0.0, 22.499999999999986, 0.0, 0.0, 0.0] })
+  left: Some(TurnRelabel { legs: 4, was_deg: [0.0, 0.0, 22.499999999999986, 0.0, 0.0, 0.0] })
+ right: None
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FMA-B tripped=None sent2=0.3927 pre-silence-cmd2=-0.0000 step_deg=22.50
+test fma_a_servo_compensation_after_an_absorbed_relabel_moves_the_true_crank_one_turn ... FAILED
+test fma_b_follow_truth_after_an_absorbed_relabel_commands_the_turn_off ... ok
+
+failures:
+
+failures:
+    fma_a_servo_compensation_after_an_absorbed_relabel_moves_the_true_crank_one_turn
+
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --test fma_probe`
