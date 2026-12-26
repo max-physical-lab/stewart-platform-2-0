@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+applied rva72h rtcore/crates/sp2-daemon/src/ipc/flush.rs
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.03s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 1 test
+test ipc::flush::tests::rva_fast_reports ... rva Fast [String("follow_diag"), String("motor_supply"), String("events_dropped")]
+
+thread 'ipc::flush::tests::rva_fast_reports' (8278) panicked at crates/sp2-daemon/src/ipc/flush.rs:588:9:
+assertion `left == right` failed
+  left: 3
+ right: 4
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    ipc::flush::tests::rva_fast_reports
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 212 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`
