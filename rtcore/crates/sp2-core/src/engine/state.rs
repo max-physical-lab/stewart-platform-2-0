@@ -218,7 +218,11 @@ impl EncoderReading {
         for i in 0..LEGS {
             if t[i].is_finite() && (!self.t[i].is_finite() || t[i] > self.t[i]) {
                 self.qd[i] = if self.t[i].is_finite() {
-                    (q[i] - self.q[i] - zero_step[i]) / (t[i] - self.t[i])
+                    if zero_step[i] != 0.0 {
+                        0.0
+                    } else {
+                        (q[i] - self.q[i]) / (t[i] - self.t[i])
+                    }
                 } else {
                     0.0
                 };
