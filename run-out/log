@@ -1,0 +1,37 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T06:16:22.924+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+{"ts": "2026-12-26T06:16:22.936+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+the lamp read 0 with 1 asked last: sent again
+G3-pingpong-5-move a 33.07 [False, False, 37.3, 8.19, None] [None, None, False, 0.0037]
+G3-pingpong-15-move a 41.88 [False, False, 30.9, 2.18, None] [None, None, False, 0.00121]
+G3-pingpong-5-move b 49.06 [False, False, 83.1, 18.1, 0.5834] [None, None, True, 0.00123]
+G3-pingpong-15-move b 60.81 [False, False, 36.4, 2.46, 0.5331] [None, None, True, 0.00218]
+G3-pingpong-5-move l0 67.71 [False, False, 86.1, 17.61, 0.7084] [0.0328, 0.4781, True, 0.00118]
+G3-pingpong-15-move l0 77.78 [False, False, 33.0, 2.39, 0.55] [0.0255, 1.1068, True, 0.00463]
+G3-pingpong-5-move s14 84.85 [False, False, 82.5, 18.18, 1.1668] [0.4757, 0.692, True, 0.00156]
+G3-pingpong-15-move s14 95.74 [False, False, 34.5, 2.34, None] [0.4482, 0.9561, True, 0.00035]
+G3-pingpong-5-move r.05 99.63 [False, False, 84.6, 17.71, None] [None, None, False, 0.0008]
+G3-pingpong-15-move r.05 112.9 [False, False, 39.5, 2.66, None] [None, None, False, 0.00072]
+G3-pingpong-5-move r.2 115.42 [False, False, 84.9, 18.02, None] [None, None, False, 0.0004]
+G3-pingpong-15-move r.2 130.62 [False, False, 34.1, 2.39, None] [None, None, False, 0.00145]
+G3-pingpong-5-move r.4 132.57 [False, False, 82.9, 18.2, None] [None, None, False, 0.00201]
+G3-pingpong-15-move r.4 147.83 [False, False, 32.4, 2.4, None] [None, None, False, 0.00145]
+G3-pingpong-5-move r1 149.17 [False, False, 83.4, 17.98, None] [None, None, False, 0.0016]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+G3-pingpong-15-move r1 165.42 [False, False, 35.1, 2.39, None] [None, None, False, 0.00071]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
