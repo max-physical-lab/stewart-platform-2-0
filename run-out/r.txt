@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+P1 far65: levelling=0.24999999999999467 levelled=0.2674999999999943 hold=0.2999999999999936 lies=True est_r=64.99999999996966 ended=None ok=None
+P1 near30: levelling=0.24999999999999467 levelled=0.26499999999999435 hold=0.2999999999999936 lies=True est_r=29.999999999994312 ended=None ok=None
+P1 near10: levelling=0.24999999999999467 levelled=0.7124999999999849 hold=0.7499999999999841 lies=True est_r=9.999999999900261 ended=None ok=None
+P2 stop_late far65: levelling=0.24999999999999467 levelled=0.2674999999999943 hold=0.2999999999999936 ended=None ok=None
+P3 back_late far65: levelling=0.24999999999999467 levelled=0.2674999999999943 hold=0.2999999999999936 ended=None ok=None reason='the camera sent no picture for 0.2 s: levelling the plate'
+P4 lean237drag: levelled=True rest=[169.6 138.3] level=[169.6 138.3] diff=0.0 lean=[169.6 138.3] r=1.5 v=0.0 tried=False rolling=False
+P4 bumps300: levelled=True rest=[-0.  0.] level=[-0.  0.] diff=0.0 lean=[-0.  0.] r=0.0 v=0.0 tried=False rolling=False
+P4 bumps600off: levelled=True rest=[78.6 -0. ] level=[78.6 -0. ] diff=0.0 lean=[78.6 -0. ] r=6.8 v=0.0 tried=False rolling=False
+P4 hold150: levelled=True rest=[-0.  0.] level=[-0.  0.] diff=0.0 lean=[-0.  0.] r=0.0 v=0.0 tried=False rolling=False
+P4 lean237bumps: levelled=True rest=[157.3 172.4] level=[155.  170.5] diff=3.1 lean=[157.3 172.4] r=9.9 v=0.0 tried=False rolling=False
+P5 lean: levelled=True lean=[103.4  74.9] resid_accel=[133.6 103.1] |resid|=168.7 r=44.5 v=57.78 pose_tilt=[ 0.678 -0.937]
+PROBE DONE
+rc=0
