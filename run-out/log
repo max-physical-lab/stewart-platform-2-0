@@ -1,0 +1,8 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+bringing up nodes...
+bringing up nodes...
+
+............................................s........................... [ 45%]
+........................................................................ [ 90%]
+...............                                                          [100%]
+158 passed, 1 skipped in 97.97s (0:01:37)
