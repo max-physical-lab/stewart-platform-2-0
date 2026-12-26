@@ -1,0 +1,47 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+injected f } => stops.ids.remove(token).map -> } if out.has_room() => stops.ids.remove(token).map
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.230
+   Compiling crc32fast v1.5.3
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.157
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+   Compiling libc v0.2.191
+   Compiling serde v1.0.230
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling cfg-if v1.0.5
+   Compiling syn v3.0.10
+   Compiling miniz_oxide v0.9.1
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+   Compiling flate2 v1.1.10
+   Compiling serde_derive v1.0.230
+   Compiling rtrb v0.3.6
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.21s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 4 tests
+test ipc::dispatch::tests::confirmed_stop_coalescing_never_answers_a_different_request ... ok
+test ipc::dispatch::tests::resume_motion_tells_the_engine_the_cone_before_it_asks_the_board ... ok
+test ipc::dispatch::tests::full_confirmation_table_does_not_prevent_an_urgent_stop ... ok
+test ipc::dispatch::tests::old_session_stop_outcome_cannot_answer_reused_ipc_id ... FAILED
+
+failures:
+
+---- ipc::dispatch::tests::old_session_stop_outcome_cannot_answer_reused_ipc_id stdout ----
+
+thread 'ipc::dispatch::tests::old_session_stop_outcome_cannot_answer_reused_ipc_id' (9795) panicked at crates/sp2-daemon/src/ipc/dispatch.rs:470:9:
+assertion failed: stops.ids.is_empty()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    ipc::dispatch::tests::old_session_stop_outcome_cannot_answer_reused_ipc_id
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 207 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`
