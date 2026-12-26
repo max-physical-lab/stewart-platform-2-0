@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T00:45:56.516+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial: 488 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the motor supply is wanted on and is not switched on yet: the supply reads 'off', want 'off'
+the lamp read 0 with 1 asked last: sent again
+RATE ('off', 'link', 5) 2.011 2.02 {'imu': 22623, 'tape': 131821, 'telem': 23206, 'motor_supply': 398, 'health': 6165, 'reply': 567} (6.324861252999994, 'fault', 'Hold', False, None) off
+WAKE ('off', 'link', 5) 5.129 5.0 stale daemon telemetry 0 5.009 None
+the event loop was held 5042 ms (no request answered meanwhile)
+the motor supply is wanted on and is not switched on yet: the link is lost, so the supply is not read: stale daemon telemetry
+waiting for the motor power: a look failed (ValueError: reboot: the motor supply is off (switch it on: MPWR)); it is tried again
+the motor supply is wanted on and is not switched on yet: the supply reads 'off', want 'off'
+RESULT ('off', 'link', 5) fatal False failed None ipc True None last (12.919070816999783, 'fault', 'Hold', False, None) mode Hold auxlost 781 lease 2 drops {'telemetry_dropped': 230, 'tape_dropped': 1015, 'events_dropped': 820} expiry []
+CHECK ('off', 'link', 5) qok 0 lost None stale 1 silent 0 sent_after [] prehold 0 target_during 0
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (230 telemetry frames were dropped for it)
+BOARD ('off', 'link', 5) [(0.0, ('fault', ['off']))] through 5.0 quiet [(0, 0)] aux 1000
