@@ -234,44 +234,27 @@ def _aged(ages: Any) -> RunLog:
     return cast(RunLog, SimpleNamespace(tick_t=50.0 + np.arange(1000) * 0.005, aim_age_ms=ages))
 
 
-def test_the_lag_is_the_age_of_the_command_followed_between_the_first_and_last_frame_against_the_laws_bound():
+def test_the_lag_is_the_age_of_the_command_followed_between_the_first_and_last_frame():
     ages = np.full(1000, 8.0)
     ages[:100] = np.nan  # (0.5 s before a stream was followed)
-    ages[200:240], ages[300:500] = 200.0, 500.0  # 0.2 s and 1 s past the bound
+    ages[200:240], ages[300:500] = 200.0, 500.0
     ages[900:] = 3000.0  # after the last frame
-    line, doc = lag(_aged(ages), {"max_command_age_ms": 116.0}, 50.0, 54.0)
-    assert (
-        line is not None
-        and line.allowed == 116.0
-        and line.t[0] == pytest.approx(0.5)
-        and line.t[-1] == pytest.approx(4.0)
-    )
-    assert doc == {
-        "median_ms": 8.0,
-        "p95_ms": 500.0,
-        "max_ms": 500.0,
-        "allowed_ms": 116.0,
-        "over_s": pytest.approx(1.2, abs=0.02),
-        "over_longest_s": pytest.approx(1.0, abs=0.02),
-    }
+    line, doc = lag(_aged(ages), 50.0, 54.0)
+    assert line is not None and line.t[0] == pytest.approx(0.5) and line.t[-1] == pytest.approx(4.0)
+    assert doc == {"median_ms": 8.0, "p95_ms": 500.0, "max_ms": 500.0}
 
 
-def test_a_tape_that_kept_no_age_says_none_and_a_law_that_kept_no_bound_is_measured_against_none():
-    law = {"max_command_age_ms": 116.0}
-    assert lag(_aged(None), law, 50.0, 54.0) == (None, None)
-    assert lag(_aged(np.full(1000, np.nan)), law, 50.0, 54.0) == (None, None)
-    _, doc = lag(_aged(np.full(1000, 8.0)), {}, 50.0, 54.0)
-    assert doc == {"median_ms": 8.0, "p95_ms": 8.0, "max_ms": 8.0, "allowed_ms": None}
-    _, fresh = lag(_aged(np.full(1000, 8.0)), law, 50.0, 54.0)
-    assert fresh is not None and (fresh["over_s"], fresh["over_longest_s"]) == (0.0, 0.0)
+def test_a_tape_that_kept_no_age_says_none():
+    assert lag(_aged(None), 50.0, 54.0) == (None, None)
+    assert lag(_aged(np.full(1000, np.nan)), 50.0, 54.0) == (None, None)
+    _, doc = lag(_aged(np.full(1000, 8.0)), 50.0, 54.0)
+    assert doc == {"median_ms": 8.0, "p95_ms": 8.0, "max_ms": 8.0}
 
 
-def test_the_lags_axis_is_the_measured_lags_and_the_limit_is_on_it_once_the_lag_came_near():
-    assert ballplots.lag_scale(26.0, 126.0) == (pytest.approx(36.4), False)  # a healthy run fills its panel
-    assert ballplots.lag_scale(26.0, None) == (pytest.approx(36.4), False)
-    assert ballplots.lag_scale(0.0, 126.0) == (pytest.approx(7.0), False)
-    assert ballplots.lag_scale(70.0, 126.0) == (pytest.approx(176.4), True)
-    assert ballplots.lag_scale(500.0, 126.0) == (pytest.approx(700.0), True)
+def test_the_lags_axis_is_the_measured_lag():
+    assert ballplots.lag_scale(26.0) == pytest.approx(36.4)  # a healthy run fills its panel
+    assert ballplots.lag_scale(0.0) == pytest.approx(7.0)
+    assert ballplots.lag_scale(500.0) == pytest.approx(700.0)
 
 
 def test_the_lags_line_is_the_oldest_age_of_each_tenth_of_a_second_and_loses_no_peak():

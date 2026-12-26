@@ -100,7 +100,7 @@ def test_a_recordings_ticks_are_the_ticks_its_tape_holds():
     assert len(tape.rows) == 13 and loop["ticks"] == 13, (len(tape.rows), loop)
 
 
-def test_each_tape_tick_keeps_its_own_pose_and_command_age_not_the_latest_telemetrys():
+def test_each_tape_tick_keeps_its_own_pose_and_age_not_the_latest_telemetrys():
     runner = RtRunner(host_stub(), cast(Any, _Machine()), ManualClock(), rate=RATE)
     runner.on_telemetry(_snap(100))
     tape = _Tape()

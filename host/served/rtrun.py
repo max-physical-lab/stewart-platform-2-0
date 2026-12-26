@@ -23,7 +23,6 @@ from host.rtclient.rises import Rises
 from host.session import heard
 from host.session.host import Reading
 
-from .cmdage import CommandAge
 from .loopstats import LoopStats
 from .orders import Orders
 from .realsensor import poll_sensor
@@ -68,7 +67,6 @@ class RtRunner:
         # the ticks heard of and not in the host's history yet (host time s, setpoint), under _rec_lock: more than the history keeps is of no use
         self._heard: deque[tuple[float, Sequence[float]]] = deque(maxlen=math.ceil(HISTORY * self.rate))
         self._rises = Rises()
-        self.command_age = CommandAge()  # judged per telemetry frame, taken by the watchdog (realhold.watch)
         self.orders = Orders(self)  # what the daemon is told, and the host's mode with it
 
     def set_recording(
@@ -153,7 +151,6 @@ class RtRunner:
             self.doubt(
                 self.tripped or "sp2-daemon guard trip", rotation
             )  # (once per trip: the trip stays latched in the telemetry)
-        self.command_age.judge(self.host.mode, snap)
 
     def on_tape(self, samples: list[TapeSample]) -> None:
         timed = self.machine.timed(
