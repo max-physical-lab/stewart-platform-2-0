@@ -1,0 +1,25 @@
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.18s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 4 tests
+test ipc::dispatch::tests::confirmed_stop_coalescing_never_answers_a_different_request ... ok
+test ipc::dispatch::tests::full_confirmation_table_does_not_prevent_an_urgent_stop ... ok
+test ipc::dispatch::tests::resume_motion_tells_the_engine_the_cone_before_it_asks_the_board ... ok
+test ipc::dispatch::tests::old_session_stop_outcome_cannot_answer_reused_ipc_id ... FAILED
+
+failures:
+
+---- ipc::dispatch::tests::old_session_stop_outcome_cannot_answer_reused_ipc_id stdout ----
+
+thread 'ipc::dispatch::tests::old_session_stop_outcome_cannot_answer_reused_ipc_id' (18259) panicked at crates/sp2-daemon/src/ipc/dispatch.rs:470:9:
+assertion failed: stops.ids.is_empty()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    ipc::dispatch::tests::old_session_stop_outcome_cannot_answer_reused_ipc_id
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 207 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`
