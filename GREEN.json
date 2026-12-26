@@ -1,0 +1,618 @@
+{
+ "base": "0bb98473c1160d512878c1944b2ae275e930f19c",
+ "by": "vm-c0f5c8",
+ "commit": "bc3df12e50ffe5b9d96d47f9f86e92f33b70b44e",
+ "ended": 1798306464,
+ "parts": [
+  {
+   "all": "08f962ed41b2c670",
+   "file": "tests/test_balance_target.py",
+   "part": true,
+   "peak": 1126,
+   "rc": 0,
+   "red": [],
+   "s": 37.6,
+   "shared": {
+    "plant": 0.24
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_target.py::test_a_balance_that_puts_its_ball_down_takes_no_target": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_a_ball_test_takes_no_target_but_its_own": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_a_target_at_the_reach_settles_inside_the_edge_margin": [
+     9.98,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_a_target_told_while_the_ball_rolls_on_a_leaning_plate_never_sends_it_to_the_rail[again]": [
+     8.05,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_beyond_the_reach_the_approach_breaks_s2": [
+     5.32,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_targets_told_before_the_ball_arrives_keep_it_off_the_rail_on_the_bench_too": [
+     8.7,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_the_reach_is_the_plate_less_the_edge_margin_and_the_approach": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_the_verb_moves_a_running_balance_and_refuses_what_it_cannot": [
+     0.01,
+     "plant"
+    ]
+   }
+  },
+  {
+   "all": "7fd61007ee5ad10b",
+   "file": "tests/test_balance_evals.py",
+   "peak": 833,
+   "rc": 0,
+   "red": [],
+   "s": 12.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_evals.py::test_a_run_counts_the_rail_by_where_the_ball_is_on_the_plate_in_the_frames_that_saw_it": [
+     0.0
+    ],
+    "tests/test_balance_evals.py::test_a_served_trials_sway_is_the_held_balls_and_not_of_the_ball_being_put_down[an older tape]": [
+     0.01
+    ],
+    "tests/test_balance_evals.py::test_a_served_trials_sway_is_the_held_balls_and_not_of_the_ball_being_put_down[put down]": [
+     0.0
+    ],
+    "tests/test_balance_evals.py::test_again_tells_the_target_once_more_while_the_plate_stops_the_flicked_ball": [
+     8.1
+    ]
+   }
+  },
+  {
+   "all": "bc23d08891f53763",
+   "file": "tests/test_rtclient_stop_rows.py",
+   "peak": 342,
+   "rc": 0,
+   "red": [],
+   "s": 4.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtclient_stop_rows.py::test_a_board_found_on_at_connect_is_stopped_and_the_stop_is_logged_with_cause_connect": [
+     0.3
+    ],
+    "tests/test_rtclient_stop_rows.py::test_a_brake_that_cannot_be_written_as_the_link_goes_down_is_logged_as_stop_failed": [
+     0.17
+    ],
+    "tests/test_rtclient_stop_rows.py::test_a_stop_the_board_never_answers_is_logged_as_stop_failed": [
+     0.65
+    ],
+    "tests/test_rtclient_stop_rows.py::test_a_stop_the_board_refuses_is_logged_as_stop_refused_with_its_words": [
+     0.15
+    ],
+    "tests/test_rtclient_stop_rows.py::test_close_stops_the_board_and_logs_the_stop_before_the_daemon_ends": [
+     0.17
+    ],
+    "tests/test_rtclient_stop_rows.py::test_public_stop_reports_no_reply_without_treating_status_as_an_ack": [
+     0.64
+    ],
+    "tests/test_rtclient_stop_rows.py::test_public_stop_reports_this_board_refusal_while_internal_stop_still_returns": [
+     0.15
+    ],
+    "tests/test_rtclient_stop_rows.py::test_the_brake_written_as_the_link_goes_down_is_logged_with_cause_link_loss": [
+     0.44
+    ]
+   }
+  },
+  {
+   "all": "52ab3148730c9435",
+   "file": "tests/test_ball_lag.py",
+   "peak": 279,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.26
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_ball_lag.py::test_a_missing_product_refuses_balance_and_moves_still_run": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ball_lag.py::test_the_built_product_has_a_lag_for_each_ball": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ball_lag.py::test_the_judge_calls_the_product_stale_when_an_input_or_a_term_changes": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ball_lag.py::test_the_judge_refuses_a_product_without_a_record": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ball_lag.py::test_the_producer_writes_each_balls_fit_and_the_real_path_reads_it": [
+     0.08,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ball_lag.py::test_the_real_path_reads_the_lag_and_fits_nothing": [
+     0.54,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "5057a51a2b668096",
+   "file": "tests/test_realsession_lifecycle.py",
+   "peak": 270,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realsession_lifecycle.py::test_a_failure_after_the_session_is_built_closes_it_once": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_a_log_that_cannot_be_created_leaves_no_clock_file": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_a_machine_that_fails_to_open_leaves_no_part_behind": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_a_scale_the_clock_refuses_leaves_no_clock_file[-1.0]": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_a_scale_the_clock_refuses_leaves_no_clock_file[0.0]": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_an_emulator_whose_machine_cannot_be_built_is_closed": [
+     0.11
+    ],
+    "tests/test_realsession_lifecycle.py::test_an_undo_that_raises_masks_neither_the_failure_nor_the_other_undos[AssertionError]": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_an_undo_that_raises_masks_neither_the_failure_nor_the_other_undos[OSError]": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_close_stops_the_machine_when_the_sensor_close_raises": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_close_writes_the_rest_of_released_drives_before_the_keeper_stops": [
+     0.0
+    ],
+    "tests/test_realsession_lifecycle.py::test_open_closes_the_machine_when_a_step_after_it_opened_fails": [
+     0.05
+    ],
+    "tests/test_realsession_lifecycle.py::test_the_pipe_check_distinguishes_a_reused_descriptor": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "6007d47671ee6ab5",
+   "file": "tests/test_realbuild_notready.py",
+   "peak": 243,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realbuild_notready.py::test_a_device_not_ready_is_served_absent_and_its_port_let_go": [
+     0.18
+    ],
+    "tests/test_realbuild_notready.py::test_another_refusal_still_raises": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "964a51020af08779",
+   "file": "tests/disturb_glevel.test.mjs",
+   "peak": 91,
+   "rc": 0,
+   "red": [],
+   "s": 0.4,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_glevel.test.mjs::1 a rotate across the \u00b1\u03c0 seam goes the short way: the sweep is the short arc, not the long one": [
+     0
+    ],
+    "tests/disturb_glevel.test.mjs::2 a drag: the level is its length over the radius, along the hand on the plate (not the screen)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "08106d4cf056976f",
+   "file": "tests/test_reprobe.py",
+   "peak": 310,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_reprobe.py::test_a_drive_that_refuses_f3_0_is_stopped_and_released_again_then_every_leg_is_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_with_the_drive_heartbeat_has_only_the_legs_it_reports_back_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_with_the_heartbeat_that_reports_no_drive_back_is_sent_nothing": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_with_the_heartbeat_whose_drives_came_up_enabled_is_released_once_first": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_without_the_heartbeat_is_probed_the_old_way_even_after_an_open_waited_for_it": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_leg_its_stale_health_names_is_neither_sent_nor_rebooted_and_the_wait_says_why": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_leg_left_unread_while_off_is_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_leg_named_before_the_release_whose_health_stops_with_it_is_neither_sent_nor_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_look_that_reboots_nothing_is_logged_once_not_at_every_look": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_reboot_failed_otherwise_stays_a_link_error": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_reboot_the_g474_does_not_answer_is_the_legs_unread_not_a_dead_link": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_stop_the_g474_refuses_while_off_is_nothing_to_brake_not_a_failure": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_an_open_waits_for_the_first_report_of_a_g474_whose_heartbeat_has_not_come_round_yet": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_another_legs_drive_on_does_not_hold_back_the_reboot_of_a_silent_leg_whose_own_drive_is_off": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_drives_that_came_up_on_are_released_once_then_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_drives_that_do_not_go_off_end_the_open_with_why": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_legs_given_up_on_with_the_drives_off_are_rebooted_once_each": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_no_health_since_open_holds_every_silent_leg_and_says_why": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_nothing_is_done_unless_the_g474_is_off_or_in_fault_with_a_leg_unread": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_the_q_ref_sent_after_a_release_is_the_whole_turn_of_the_camera_read_after_it": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "b7e25b86d9efd5fa",
+   "file": "tests/control_inflight_store.test.mjs",
+   "peak": 99,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_inflight_store.test.mjs::1 the loop goes on across a hello: a shown run stays shown when the new session ends the asking commands": [
+     0.01
+    ],
+    "tests/control_inflight_store.test.mjs::10 a shown command is not overwritten: a refusal or the lapse after the answer changes nothing": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::11 the repeat policy: E-stop and Stop repeat after stopRepeat while they ask, a burst is one press; a state change already asking is not sent twice": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::12 the timescale is shown at the float the host reports for the asked value (0.1 \u00d7 3 is not 0.3 exactly)": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::13 a compile that keeps telling its progress outlasts its wait; one the host goes silent on lapses a wait after its last word": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::2 a stale frame of a finished run of the same script confirms no new Run; the host starting this one does": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::3 a mode certification is pending, not its answer: the wait is the planning one, and only host.mode confirms it": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::4 a frame received before the press is not its answer, even when playout hands it on after the press": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::5 the arrival stamp is kept outside the frame: a recorded or copied frame carries no field of the page": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::6 link.js stamps each frame on arrival (before playout holds it), so the store can tell an older frame from a newer one": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::7 a Go the link refuses at once leaves no planning row: the refusal ends the wait and clears the row": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::8 the planned reply ends the Go wait (shown), and the row says it was planned in": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::9 Pause: the press shows its asking state; the lapse with no frame repaints the host's state (through the store)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "5f763e8434c232a2",
+   "file": "tests/script_rundata.test.mjs",
+   "peak": 90,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/script_rundata.test.mjs::1 the hubs to read: this page's own first, the others that are up in their plain view; a page no hub lists is its own hub's only": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::2 each hub is read at its own origin and carries its kind; one that does not answer says so and the others are still read": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::3 when /api/hubs does not answer, this hub is still read and the failure is an error row of its own": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::4 a run's pose series is at most 600 points, keeps the last sample and the run's length": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::5 runs of both machines are listed newest first, each labelled emu or real": [
+     0.01
+    ],
+    "tests/script_rundata.test.mjs::6 Delete of this hub's run is two presses then the runs.delete verb (no lease, no power); the other hub's run has a link to that hub's page instead": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::7 forget (the line down) clears the list and the open detail, like the Recorder": [
+     0.01
+    ],
+    "tests/script_rundata.test.mjs::8 inspecting a run says what it is and reads its document from the hub that recorded it": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "010356acd7a4abe5",
+   "file": "tests/control_loader.test.mjs",
+   "peak": 107,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_loader.test.mjs::1 the line says the page loads, then the machine starts, then why it waits; never a file count or a step": [
+     0
+    ],
+    "tests/control_loader.test.mjs::2 a failure stays on the line, without its cause (the console has it)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "52c26f04e77826a7",
+   "file": "tests/control_camera_panel.test.mjs",
+   "peak": 94,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_camera_panel.test.mjs::1 a real machine shows the camera stream and builds no model view": [
+     0.01
+    ],
+    "tests/control_camera_panel.test.mjs::2 the sim and the emulator show the model view": [
+     0.01
+    ],
+    "tests/control_camera_panel.test.mjs::3 the real stream is held only while the panel is open and on screen": [
+     0
+    ],
+    "tests/control_camera_panel.test.mjs::4 a line moved to another machine shows that machine's picture, and the old stream is freed at once": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e955f8dba92b2df2",
+   "file": "tests/control_reason_slot.test.mjs",
+   "peak": 101,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_reason_slot.test.mjs::1 a window with four locked cards has one reason line in the DOM; the top-most lock says it": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::2 unlock the top: the next lock (in card order) says it; unlock all: the line is empty": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::3 a lane that repeats its own reason does not move the line; a lower lane never overrides a higher one": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::4 the Target window: Go (rank 1) and Run (rank 2) lock together; the one line says the Go words, and neither card keeps a line": [
+     0.01
+    ],
+    "tests/control_reason_slot.test.mjs::5 a lane holding only an absent reason adds no line; a real reason on a lower lane still shows": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::6 reasonSlot: the line shows the top-most lane that is on show AND locked (mode x lock table)": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::7 Auto lane: its words are cleared on select(), so a stale Auto reason does not come back with the mode": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::8 reasonSlot: two lanes on show and locked: the higher (lower rank) says the line, whatever the order they were made in": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "7ad72257236bf600",
+   "file": "tests/catch.test.mjs",
+   "peak": 99,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/catch.test.mjs::1 onPlate: at home, rolled by hand, and anywhere back to where it was put": [
+     0
+    ],
+    "tests/catch.test.mjs::10 arcPoints: the host rows [t, x, y, z] as the line points, flat": [
+     0
+    ],
+    "tests/catch.test.mjs::11 aim: the host's world points are drawn as they are, so Balance about home (z 30) puts the ring on the plate": [
+     0
+    ],
+    "tests/catch.test.mjs::12 command: the aimed form host/world/pitch.py takes, one launch setter, backspin lifting": [
+     0
+    ],
+    "tests/catch.test.mjs::13 presets and random throws are complete shots; the log sliders invert": [
+     0
+    ],
+    "tests/catch.test.mjs::14 tracker: a throw from the side is falling while it is in the air beyond the edge": [
+     0
+    ],
+    "tests/catch.test.mjs::15 trail keeps the last second": [
+     0
+    ],
+    "tests/catch.test.mjs::16 tracker: r is from the balancer target; the edge from the plate center": [
+     0
+    ],
+    "tests/catch.test.mjs::17 tracker: a drop that never shows is given up after a second; speed in every phase": [
+     0
+    ],
+    "tests/catch.test.mjs::18 tracker: a bounce between frames at impact speed lands it; caught, then moved on, ends the follow": [
+     0
+    ],
+    "tests/catch.test.mjs::19 every catch module loads (the DOM ones too: no DOM is touched at import)": [
+     0
+    ],
+    "tests/catch.test.mjs::2 the judge is hello's: no threshold in hello, no catch judged, the speed still read": [
+     0
+    ],
+    "tests/catch.test.mjs::20 tracker: a caught ball taken away is the follow over, not lost": [
+     0
+    ],
+    "tests/catch.test.mjs::3 the judge comes from hello.judge alone: a hello with no sim judges a catch; none in hello judges nothing": [
+     0
+    ],
+    "tests/catch.test.mjs::4 the catch thresholds come from hello.judge alone: a host bounce limit changes what a rise is": [
+     0
+    ],
+    "tests/catch.test.mjs::5 tracker: stale frames, fall, landing, catching, settling, caught": [
+     0
+    ],
+    "tests/catch.test.mjs::6 tracker: a bounce lands it; leaving the settle radius restarts the dwell": [
+     0
+    ],
+    "tests/catch.test.mjs::7 tracker: lost when the ball goes or rolls off the edge; a new ball or reset is ready again": [
+     0
+    ],
+    "tests/catch.test.mjs::8 catchStatus: text and tone for every phase, nothing when nothing is followed": [
+     0
+    ],
+    "tests/catch.test.mjs::9 clampDisc: inside unchanged; the moved axis gives way": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "c696f90a70fd8be1",
+   "file": "tests/control_readiness_fresh.test.mjs",
+   "peak": 94,
+   "rc": 0,
+   "red": [],
+   "s": 0.4,
+   "skipped": [],
+   "tests": {
+    "tests/control_readiness_fresh.test.mjs::1 hello with the power off locks Balance with the host's words (the page's own gate is open)": [
+     0
+    ],
+    "tests/control_readiness_fresh.test.mjs::2 a pushed readiness after the power comes on unlocks Balance, with no reload": [
+     0
+    ],
+    "tests/control_readiness_fresh.test.mjs::3 an older document never replaces a newer one; an equal revision (a repeat) is taken": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a63ceff19b76532e",
+   "file": "tests/test_realdiag_emu.py",
+   "peak": 1861,
+   "rc": 0,
+   "red": [],
+   "s": 88.1,
+   "shared": {
+    "booted": 8.75,
+    "cold": 4.07
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_realdiag_emu.py::test_a_streaming_machine_refuses_and_reads_nothing": [
+     0.54,
+     "booted"
+    ],
+    "tests/test_realdiag_emu.py::test_fw_log_on_the_emulator_is_the_cores_text_and_parses": [
+     0.01,
+     "cold"
+    ]
+   }
+  },
+  {
+   "all": "5a5da1ff6cf5bf29",
+   "file": "tests/test_session_rec.py",
+   "part": true,
+   "peak": 1693,
+   "rc": 0,
+   "red": [],
+   "s": 111.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_rec.py::test_the_automatic_recording_holds_through_a_fault_until_park": [
+     34.84
+    ]
+   }
+  },
+  {
+   "all": "36a8438e8eef57ef",
+   "file": "tests/test_real_modes_emu.py",
+   "part": true,
+   "peak": 1110,
+   "rc": 0,
+   "red": [],
+   "s": 115.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_modes_emu.py::test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended": [
+     20.27
+    ],
+    "tests/test_real_modes_emu.py::test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out_of_reach_is_refused_first": [
+     20.31
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
