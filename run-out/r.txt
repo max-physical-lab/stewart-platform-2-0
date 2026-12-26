@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+trial t0=0.40000000000000024 secs=10 meter.end=10.4 cut=False
+STOP at rel=0.5512 over=False meter_cut=True meter_end_rel=0.5500 level_reason='the camera sent no picture for 0.5 s: levelling the plate' levelling=True levelled=False rolling=False ending=True est_x=False
+  _trial_done(guarded)=False
+ended='stopped' ok=False
+PROBE4 DONE
+rc=0
