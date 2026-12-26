@@ -1,0 +1,53 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T06:22:52.616+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+{"ts": "2026-12-26T06:22:52.725+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+G1-tennis-8-move a 20.21 [False, False, 46.0, 4.45, 1.075] [None, None, False, 0.00227]
+G1-tennis-18-move a 20.27 [False, False, 36.5, 1.81, None] [None, None, False, 0.00447]
+G1-tennis-8-move b 29.71 [False, False, 44.7, 3.8, 0.6667] [None, None, True, 0.0008]
+G1-tennis-18-move b 31.75 [False, False, 34.4, 1.59, 0.6584] [None, None, True, 0.00308]
+G1-tennis-8-move l0 39.37 [False, False, 51.7, 4.39, 0.9501] [0.0368, 0.675, True, 0.00359]
+G1-tennis-18-move l0 43.21 [False, False, 33.6, 1.59, 0.7665] [0.0255, 1.0612, True, 0.00066]
+G1-tennis-8-move s14 46.89 [False, False, 42.0, 3.59, None] [0.4358, 0.6808, True, 0.00079]
+G1-tennis-18-move s14 52.31 [False, False, 36.4, 1.65, None] [0.4476, 0.7238, True, 0.00102]
+G1-tennis-8-move r.05 55.08 [False, False, 86.6, 9.73, None] [None, None, False, 0.0]
+G1-tennis-18-move r.05 62.13 [False, False, 33.1, 1.53, None] [None, None, False, 0.00034]
+G1-tennis-8-move r.2 63.24 [False, False, 41.8, 3.61, None] [None, None, False, 0.0]
+G1-tennis-8-move r.4 71.7 [False, False, 55.8, 4.5, None] [None, None, False, 0.0012]
+G1-tennis-18-move r.2 71.94 [False, False, 35.6, 1.71, None] [None, None, False, 0.00068]
+G1-tennis-8-move r1 79.92 [False, False, 53.2, 4.35, None] [None, None, False, 0.0]
+G1-tennis-18-move r.4 81.32 [False, False, 36.6, 1.71, None] [None, None, False, 0.0]
+G3-tennis-8-move a 88.36 [False, False, 141.2, 13.21, None] [None, None, False, 0.00117]
+G1-tennis-18-move r1 90.68 [False, False, 37.1, 1.76, None] [None, None, False, 0.0]
+G3-tennis-8-move b 98.72 [False, False, 136.6, 12.64, 0.5084] [None, None, True, 0.00078]
+G3-tennis-18-move a 98.95 [False, False, 47.8, 2.93, None] [None, None, False, 0.00039]
+G3-tennis-8-move l0 108.62 [False, False, 142.7, 13.27, 0.6751] [0.0308, 0.5283, True, 0.00268]
+G3-tennis-18-move b 109.54 [False, False, 43.7, 2.54, 1.0083] [None, None, True, 0.00039]
+G3-tennis-8-move s14 115.8 [False, False, 136.6, 14.0, None] [0.4576, 0.9963, True, 0.00236]
+G3-tennis-18-move l0 118.69 [False, False, 47.0, 2.71, None] [0.0388, 0.5714, True, 0.00397]
+G3-tennis-8-move r.05 124.33 [False, False, 142.7, 13.66, None] [None, None, False, 0.0]
+G3-tennis-18-move s14 127.31 [False, False, 50.4, 3.04, None] [0.4491, 0.4731, True, 0.0]
+G3-tennis-8-move r.2 132.84 [False, False, 150.0, 14.19, None] [None, None, False, 0.00039]
+G3-tennis-18-move r.05 135.74 [False, False, 46.2, 2.72, None] [None, None, False, 0.0]
+G3-tennis-8-move r.4 140.71 [False, False, 130.8, 11.62, None] [None, None, False, 0.0]
+G3-tennis-18-move r.2 143.75 [False, False, 47.4, 3.04, None] [None, None, False, 0.0]
+G3-tennis-8-move r1 148.56 [False, False, 137.2, 13.05, None] [None, None, False, 0.00116]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+G3-tennis-18-move r.4 151.77 [False, False, 48.8, 3.17, None] [None, None, False, 0.00039]
+G3-tennis-18-move r1 159.78 [False, False, 48.9, 3.03, None] [None, None, False, 0.00039]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
