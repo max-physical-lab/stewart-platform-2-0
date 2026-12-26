@@ -1,0 +1,466 @@
+{
+ "base": "0bb98473c1160d512878c1944b2ae275e930f19c",
+ "by": "vm-6f29a2",
+ "commit": "bc3df12e50ffe5b9d96d47f9f86e92f33b70b44e",
+ "ended": 1798306440,
+ "parts": [
+  {
+   "all": "da994108cd0cec1a",
+   "file": "tests/test_zero_lock_hold.py",
+   "peak": 542,
+   "rc": 0,
+   "red": [],
+   "s": 53.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zero_lock_hold.py::test_platform_writer_holds_the_runner_lock_for_o1_only[core_rezero]": [
+     5.95
+    ],
+    "tests/test_zero_lock_hold.py::test_platform_writer_holds_the_runner_lock_for_o1_only[rezero_direct]": [
+     6.07
+    ],
+    "tests/test_zero_lock_hold.py::test_platform_writer_holds_the_runner_lock_for_o1_only[vision_apply]": [
+     6.81
+    ],
+    "tests/test_zero_lock_hold.py::test_rezero_seed_of_the_reference_holds_r_for_o1_only": [
+     6.35
+    ],
+    "tests/test_zero_lock_hold.py::test_stop_between_origin_and_publish_rolls_the_machine_and_the_file_back": [
+     5.47
+    ],
+    "tests/test_zero_lock_hold.py::test_stop_in_the_staged_phase_discards_before_any_write": [
+     4.67
+    ],
+    "tests/test_zero_lock_hold.py::test_vision_apply_writes_every_leg_from_the_camera_and_records_each_residual": [
+     13.07
+    ]
+   }
+  },
+  {
+   "all": "5a483dba90763993",
+   "file": "tests/test_relabel_reach_emu.py",
+   "peak": 618,
+   "rc": 0,
+   "red": [],
+   "s": 60.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relabel_reach_emu.py::test_a_leg_back_a_turn_off_after_its_silence_is_told_at_the_returning_read": [
+     26.3
+    ],
+    "tests/test_relabel_reach_emu.py::test_one_relabelled_status_under_drive_reaches_the_detector_and_stops_the_drives": [
+     30.65
+    ]
+   }
+  },
+  {
+   "all": "d7392659c3bb6e5d",
+   "file": "tests/control_target.test.mjs",
+   "peak": 266,
+   "rc": 0,
+   "red": [],
+   "s": 9.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_target.test.mjs::1 invariants (a)\u2013(g) over 3000 random event orders": [
+     8.21
+    ]
+   }
+  },
+  {
+   "all": "a4c26384f9056b62",
+   "file": "tests/test_spawn_main.py",
+   "peak": 514,
+   "rc": 0,
+   "red": [],
+   "s": 6.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.43
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_spawn_main.py::test_a_spawn_child_of_the_hub_entry_does_not_load_the_hub": [
+     4.79,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "816f2fcaad6485b6",
+   "file": "tests/test_real_enable_emu.py",
+   "peak": 513,
+   "rc": 0,
+   "red": [],
+   "s": 25.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_enable_emu.py::test_enable_before_the_trim_ramp_has_finished_moves_no_crank": [
+     8.34
+    ],
+    "tests/test_real_enable_emu.py::test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read": [
+     12.83
+    ]
+   }
+  },
+  {
+   "all": "4cc10a82fb7a2871",
+   "file": "tests/test_sim_restart_enable_emu.py",
+   "part": true,
+   "peak": 836,
+   "rc": 0,
+   "red": [],
+   "s": 80.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_restart_enable_emu.py::test_a_new_dark_emulator_is_not_judged_against_the_last_ones_legs[_leg_4_moved]": [
+     76.29
+    ]
+   }
+  },
+  {
+   "all": "2cc74ad4f1397d38",
+   "file": "tests/test_verbs_parity.py",
+   "peak": 326,
+   "rc": 0,
+   "red": [],
+   "s": 4.9,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.59
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_verbs_parity.py::test_cli_none_has_reason": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs_parity.py::test_every_camd_post_route_is_a_verb_row": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs_parity.py::test_every_cli_round_trips": [
+     0.28,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs_parity.py::test_every_route_is_listed": [
+     0.64,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs_parity.py::test_gui_only_has_no_flag": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "94d786befffb2ad0",
+   "file": "tests/pose_param.test.mjs",
+   "peak": 98,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "skipped": [],
+   "tests": {
+    "tests/pose_param.test.mjs::1 ?pose=1,,2,3,4,5 is rejected: an empty field is a typo, not 0": [
+     0
+    ],
+    "tests/pose_param.test.mjs::2 ?pose= as six numbers; absent is the zero pose": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b8488f3f2024c1d2",
+   "file": "tests/test_host_switch.py",
+   "peak": 309,
+   "rc": 0,
+   "red": [],
+   "s": 5.2,
+   "shared": {
+    "rig_json": 0.5
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_host_switch.py::test_a_tick_takes_the_offset_out_by_the_time_that_passed": [
+     0.0
+    ],
+    "tests/test_host_switch.py::test_the_hosts_own_enable_request_ends_when_the_machine_is_heard_on": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_host_switch.py::test_the_hosts_own_enable_request_lapses_at_its_deadline_and_a_new_one_holds_the_fresh_read": [
+     0.07,
+     "rig_json"
+    ],
+    "tests/test_host_switch.py::test_the_switch_takes_its_offset_out_at_the_trim_ramp_rate": [
+     0.32
+    ],
+    "tests/test_host_switch.py::test_the_switch_takes_out_a_held_residual_passes_a_larger_one_on_and_keeps_each": [
+     0.02
+    ],
+    "tests/test_host_switch.py::test_the_targets_are_continuous_from_the_enable_into_the_hold": [
+     0.02,
+     "rig_json"
+    ],
+    "tests/test_host_switch.py::test_the_targets_are_continuous_when_the_first_read_on_finds_the_carried_read_overshot": [
+     0.0,
+     "rig_json"
+    ],
+    "tests/test_host_switch.py::test_the_targets_hold_still_from_the_hosts_own_enable_when_it_never_hears_enabling": [
+     0.01,
+     "rig_json"
+    ],
+    "tests/test_host_switch.py::test_the_targets_hold_still_while_the_drives_energize": [
+     0.01,
+     "rig_json"
+    ]
+   }
+  },
+  {
+   "all": "2b0dcfaaac704f4d",
+   "file": "tests/theme_rules.test.mjs",
+   "peak": 60,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/theme_rules.test.mjs::1 the detector sees the bug it is for, and passes the rules that are right": [
+     0.01
+    ],
+    "tests/theme_rules.test.mjs::2 a state rule sets its fill and its ink together; a fill ink only goes with its fill; no literal white or black": [
+     0.01
+    ],
+    "tests/theme_rules.test.mjs::3 every SAFE entry still names a rule that exists (a stale entry hides nothing, but misleads)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "66991c654340fb00",
+   "file": "tests/test_relink_freeze.py",
+   "peak": 310,
+   "rc": 0,
+   "red": [],
+   "s": 5.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_detach_raises_saves_it_and_tells_the_page": [
+     0.03
+    ],
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_finish_raises_still_closes_and_lets_the_port_go": [
+     0.04
+    ],
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_log_add_and_detach_both_raise_still_saves_and_tells_the_page": [
+     0.04
+    ],
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_log_add_raises_saves_it_and_tells_the_page": [
+     0.03
+    ],
+    "tests/test_relink_freeze.py::test_a_rec_start_whose_device_is_demoted_meanwhile_is_refused_and_records_nothing": [
+     0.03
+    ],
+    "tests/test_relink_freeze.py::test_a_session_opened_before_a_stop_shares_the_cell_the_stop_froze": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_stop_freeze_survives_a_demote_and_an_adopt": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "e0706b4c7977c258",
+   "file": "tests/control_gate.test.mjs",
+   "peak": 104,
+   "rc": 0,
+   "red": [],
+   "s": 2.1,
+   "skipped": [],
+   "tests": {
+    "tests/control_gate.test.mjs::1 the gate: a move is open when linked, running, powered and nobody else drives; one reason each, the link first": [
+     0
+    ],
+    "tests/control_gate.test.mjs::10 a turn in doubt: the lost leg is the alarm and Calibrate is the way out, until the frame clears": [
+     0.01
+    ],
+    "tests/control_gate.test.mjs::2 has: whether this hub takes a verb (hello.verbs), not a kind flag": [
+     0
+    ],
+    "tests/control_gate.test.mjs::3 refusals: one route per type, and per sim action; a pause or a rate never lands on the Pitcher": [
+     0
+    ],
+    "tests/control_gate.test.mjs::4 a refusal goes to the window that owns it: the top bar for a pause or a rate or a mode, the Pitcher only for its own actions": [
+     0
+    ],
+    "tests/control_gate.test.mjs::5 out of reach is one format; the Target says what its sliders do now": [
+     0
+    ],
+    "tests/control_gate.test.mjs::6 a refused target says it in the one out-of-reach format, whatever leg the host names": [
+     0
+    ],
+    "tests/control_gate.test.mjs::7 P pauses or resumes only where the Pause button is shown (a sim) and the link is up": [
+     0.01
+    ],
+    "tests/control_gate.test.mjs::8 Resume (Enable while the motors still hold) waits with its reason while gated; Release stays (the host takes it while paused)": [
+     0.03
+    ],
+    "tests/control_gate.test.mjs::9 Go waits with its reason while gated; Escape drops a pending Go, which is then never sent": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "5105eef608d27f06",
+   "file": "tests/control_modeswitch.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 1.7,
+   "skipped": [],
+   "tests": {
+    "tests/control_modeswitch.test.mjs::1 the host's groups, in its order: Position holds Move and Script": [
+     0.02
+    ],
+    "tests/control_modeswitch.test.mjs::2 no modes: an empty row with the same API, and nothing to press": [
+     0
+    ],
+    "tests/control_modeswitch.test.mjs::3 a locked pill says why; unlocked, its own title back; a retitle while locked keeps the reason": [
+     0.01
+    ],
+    "tests/control_modeswitch.test.mjs::4 Pose control shows one template a mode": [
+     0.01
+    ],
+    "tests/control_modeswitch.test.mjs::5 a readiness-locked mode pill has its words on Pose control (rank 4): the first in the host's order, for all 5 modes x 32 lock combinations": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "8c01fdd0e1657a4c",
+   "file": "tests/control_drives_meter.test.mjs",
+   "peak": 80,
+   "rc": 0,
+   "red": [],
+   "s": 1.7,
+   "skipped": [],
+   "tests": {
+    "tests/control_drives_meter.test.mjs::1 before any frame: an empty fill and the dash in the value cell": [
+     0.02
+    ],
+    "tests/control_drives_meter.test.mjs::2 an unknown load (NaN, Infinity, -Infinity, null frame) is an empty fill and the dash, never NaN%": [
+     0.01
+    ],
+    "tests/control_drives_meter.test.mjs::3 a known load: its width and percent text; past the share the fill is the alarm tone, not the ones below": [
+     0.01
+    ],
+    "tests/control_drives_meter.test.mjs::4 the share is the kit tick: shown from the first frame, at torqueShare": [
+     0
+    ],
+    "tests/control_drives_meter.test.mjs::5 configure moves the tick to the new share, in every meter": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "1171b848a22de13c",
+   "file": "tests/control_ask_hub.test.mjs",
+   "peak": 60,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_ask_hub.test.mjs::1 by default a question goes to the hub that served the page (a relative URL), a POST as JSON": [
+     0
+    ],
+    "tests/control_ask_hub.test.mjs::2 once the page names its line's hub, every question follows it at the next ask, a switch back included": [
+     0
+    ],
+    "tests/control_ask_hub.test.mjs::3 start.js hands the line's origin to ask before the page asks anything (shared/ does not import control/)": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "511e17913cec483c",
+   "file": "tests/control_recorder.test.mjs",
+   "peak": 89,
+   "rc": 0,
+   "red": [],
+   "s": 8.9,
+   "skipped": [],
+   "tests": {
+    "tests/control_recorder.test.mjs::1 Record sends rec.start (with the typed name), End sends rec.end; a frame says which of the two shows": [
+     0.03
+    ],
+    "tests/control_recorder.test.mjs::2 one line says what is recorded now, and the Auto switch is the host's: a press asks, the next frame shows it": [
+     0.01
+    ],
+    "tests/control_recorder.test.mjs::3 Delete takes two presses; a redraw of the catalogue leaves no gate subscription behind; the playback is let go of a run that is gone": [
+     0.01
+    ],
+    "tests/control_recorder.test.mjs::4 the list is the recordings, newest first, by title, time, length and how each ended; the automatic ones are folded at the end; no file name, no size": [
+     0
+    ],
+    "tests/control_recorder.test.mjs::5 the line going down or moving to another machine forgets the catalogue and an armed Delete": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "516133f807c9ffe4",
+   "file": "tests/control_rig_rows.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 7.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_rig_rows.test.mjs::1 the words of an absent control are the page's: \"Not available\"; isAbsent names exactly them": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::10 the page shows the absent reason nowhere as a lock: the console line, the notice lines and the bound controls read isAbsent": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::11 a reason line bound to an absent row shows nothing; a present reason shows": [
+     0.02
+    ],
+    "tests/control_rig_rows.test.mjs::2 real page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0.01
+    ],
+    "tests/control_rig_rows.test.mjs::3 real page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::4 real page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::5 emu page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::6 emu page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::7 emu page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::8 a key and its object form are one control: the stop check follows the name, not the spelling": [
+     0.01
+    ],
+    "tests/control_rig_rows.test.mjs::9 a stop with no row on the page is still never locked; a non-stop with no row is not here": [
+     0
+    ]
+   }
+  },
+  {
+   "file": "lint",
+   "peak": 2522,
+   "rc": 0,
+   "s": 142.0
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
