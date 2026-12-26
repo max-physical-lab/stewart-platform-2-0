@@ -186,11 +186,7 @@ impl ControlEngine {
             self.q[i] += step[i];
         }
         match &mut self.mode {
-            ControlMode::CrankBrake { q0, .. } => {
-                for i in 0..LEGS {
-                    q0[i] += step[i];
-                }
-            }
+            ControlMode::CrankBrake { .. } => {}
             ControlMode::CrankHold { q } => {
                 for i in 0..LEGS {
                     q[i] += step[i];
