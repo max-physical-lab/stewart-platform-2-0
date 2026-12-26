@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+M3 applied: stamp of the entry frame returned, not the cfg-matching frame
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...................................................                      [100%]
+51 passed in 94.15s (0:01:34)
+exit=0
