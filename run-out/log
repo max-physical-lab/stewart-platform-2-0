@@ -1,0 +1,26 @@
+34c7f7722e6e67f56118a57f73c63c8747308553
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+rtcore/crates/sp2-daemon/src/lib.rs DropOldestRing::new(HEALTH_SLOTS, Arc::default()) -> DropOldestRing::new(HEALTH_SLOTS, Arc::clone(&events_refused))
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.72s
+     Running tests/daemon_e2e.rs (rtcore/target/debug/build/sp2-daemon/538bed8de0bd9f51/out/daemon_e2e-538bed8de0bd9f51)
+
+running 1 test
+RXA_HEALTH max_seq_step=1360 (normal 10) telemetry_dropped=394 events_dropped=135
+
+thread 'lifecycle::rxa_health_stream_under_pressure' (5187) panicked at crates/sp2-daemon/tests/daemon_e2e/lifecycle.rs:517:5:
+assertion `left == right` failed
+  left: 135
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test lifecycle::rxa_health_stream_under_pressure ... FAILED
+
+failures:
+
+failures:
+    lifecycle::rxa_health_stream_under_pressure
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 7.44s
+
+error: test failed, to rerun pass `-p sp2-daemon --test daemon_e2e`
