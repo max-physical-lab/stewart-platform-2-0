@@ -1,0 +1,93 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+margin LoopMargin(max_command_age_s=0.11054909592455271, period_s=1.0547134622626657)
+0 tennis G1 9 T20 None True None None [23.09, 27.24, 37.47, 47.69, 51.84] 3.71
+20 tennis H1 9 T60 None True None None [23.09, 30.17, 57.26, 84.76, 91.84] 12.01
+40 pingpong G1 9 D20 None True None None [26.31, 43.81, 49.23, 54.66, 56.73] 20.67
+60 pingpong H1 9 D80 None True None None [26.31, 103.39, 109.23, 114.66, 116.73] 29.55
+80 tennis H1 10 0 None True None None [20.51, 22.57, 28.01, 33.45, 35.93] 36.72
+100 pingpong G1 10 T50 None False None late [24.82, 29.76, 53.36, 76.97, 81.9] 44.37
+120 pingpong H1 10 D20 None True None None [33.15, 43.15, 48.99, 54.4, 56.49] 53.09
+140 tennis G1 11 D80 None True None None [32.87, 103.29, 109.54, 114.95, 117.04] 62.02
+160 pingpong G1 11 T20 None False None late [22.78, 26.93, 37.16, 47.39, 51.53] 70.9
+180 pingpong H1 11 T60 None False push 1 gave the ball 107 mm/s of the 50 asked: too fast None [22.78, 29.87, 56.95, 84.45, 91.53] 79.59
+200 tennis G1 12 D20 None False None late [26.35, 42.19, 48.02, 53.46, 55.94] 88.03
+220 tennis H1 12 D80 None True None None [26.35, 102.19, 108.02, 113.46, 115.94] 97.18
+240 pingpong H1 12 T20 None False push 1 was not made: the ball did not rest where it starts, or got to its speed too late None [23.11, 27.26, 37.48, 47.71, 51.86] 105.97
+260 tennis G1 13 T60 None False None late [22.58, 29.67, 56.75, 84.25, 91.33] 114.48
+280 tennis H1 13 D20 None True None None [32.58, 43.42, 49.25, 54.67, 57.17] 123.23
+300 pingpong G1 13 D80 None True None None [32.65, 102.65, 108.48, 114.32, 115.98] 130.96
+320 tennis G1 14 T20 None False None late [21.5, 26.06, 36.7, 47.35, 51.91] 139.78
+340 tennis H1 14 T80 12.17 False None rail [26.5, 33.16, 69.0, 105.25, 111.91] 147.48
+360 pingpong G1 14 D20 None False None late [32.91, 42.49, 48.32, 53.76, 55.82] 156.32
+380 pingpong H1 14 D80 None True None None [32.91, 102.47, 108.32, 113.76, 115.82] 165.74
+400 tennis H1 15 0 None True None None [22.41, 24.47, 29.91, 35.32, 37.41] 173.61
+420 pingpong G1 15 T60 None False None late [23.19, 30.27, 57.35, 84.85, 91.94] 182.04
+440 pingpong H1 15 D20 None True None None [33.19, 43.19, 49.02, 54.44, 56.94] 191.08
+460 tennis G1 16 D80 None False None late [34.55, 104.11, 109.96, 115.4, 117.46] 198.72
+480 pingpong G1 16 0 None True None None [20.3, 22.78, 28.21, 33.65, 35.71] 207.07
+500 pingpong H1 16 T60 None False None shakes [21.13, 28.63, 56.13, 83.65, 91.55] 215.12
+SUM 0 pingpong G1 n ok rail void 8 7 0 0
+SUM 0 pingpong H1 n ok rail void 8 6 0 2
+SUM 0 tennis G1 n ok rail void 8 5 0 0
+SUM 0 tennis H1 n ok rail void 8 8 0 0
+SUM D100 pingpong G1 n ok rail void 8 1 0 0
+SUM D100 pingpong H1 n ok rail void 8 6 0 2
+SUM D100 tennis G1 n ok rail void 8 2 0 0
+SUM D100 tennis H1 n ok rail void 8 7 0 1
+SUM D110 pingpong G1 n ok rail void 8 0 0 0
+SUM D110 pingpong H1 n ok rail void 8 5 0 3
+SUM D110 tennis G1 n ok rail void 8 1 0 0
+SUM D110 tennis H1 n ok rail void 8 6 0 1
+SUM D20 pingpong G1 n ok rail void 8 5 0 0
+SUM D20 pingpong H1 n ok rail void 8 6 0 2
+SUM D20 tennis G1 n ok rail void 8 5 0 0
+SUM D20 tennis H1 n ok rail void 8 8 0 0
+SUM D40 pingpong G1 n ok rail void 8 5 0 0
+SUM D40 pingpong H1 n ok rail void 8 5 0 3
+SUM D40 tennis G1 n ok rail void 8 4 0 0
+SUM D40 tennis H1 n ok rail void 8 6 0 1
+SUM D50 pingpong G1 n ok rail void 8 5 0 0
+SUM D50 pingpong H1 n ok rail void 8 5 0 3
+SUM D50 tennis G1 n ok rail void 8 3 0 0
+SUM D50 tennis H1 n ok rail void 8 8 0 0
+SUM D60 pingpong G1 n ok rail void 8 4 0 0
+SUM D60 pingpong H1 n ok rail void 8 6 0 2
+SUM D60 tennis G1 n ok rail void 8 3 0 0
+SUM D60 tennis H1 n ok rail void 8 8 0 0
+SUM D80 pingpong G1 n ok rail void 8 3 0 0
+SUM D80 pingpong H1 n ok rail void 8 6 0 2
+SUM D80 tennis G1 n ok rail void 8 4 0 0
+SUM D80 tennis H1 n ok rail void 8 7 0 1
+SUM J pingpong G1 n ok rail void 8 3 0 0
+SUM J pingpong H1 n ok rail void 8 5 0 3
+SUM J tennis G1 n ok rail void 8 1 0 0
+SUM J tennis H1 n ok rail void 8 7 0 1
+SUM T100 pingpong G1 n ok rail void 8 3 0 0
+SUM T100 pingpong H1 n ok rail void 8 5 0 2
+SUM T100 tennis G1 n ok rail void 8 2 1 0
+SUM T100 tennis H1 n ok rail void 8 3 0 2
+SUM T110 pingpong G1 n ok rail void 8 0 1 0
+SUM T110 pingpong H1 n ok rail void 8 4 0 3
+SUM T110 tennis G1 n ok rail void 8 3 2 0
+SUM T110 tennis H1 n ok rail void 8 7 0 0
+SUM T20 pingpong G1 n ok rail void 8 6 0 0
+SUM T20 pingpong H1 n ok rail void 8 4 0 3
+SUM T20 tennis G1 n ok rail void 8 5 0 0
+SUM T20 tennis H1 n ok rail void 8 7 0 1
+SUM T40 pingpong G1 n ok rail void 8 0 1 0
+SUM T40 pingpong H1 n ok rail void 8 0 1 2
+SUM T40 tennis G1 n ok rail void 8 0 1 0
+SUM T40 tennis H1 n ok rail void 8 0 0 4
+SUM T50 pingpong G1 n ok rail void 8 1 1 0
+SUM T50 pingpong H1 n ok rail void 8 0 0 3
+SUM T50 tennis G1 n ok rail void 8 1 0 0
+SUM T50 tennis H1 n ok rail void 8 0 0 0
+SUM T60 pingpong G1 n ok rail void 8 1 1 0
+SUM T60 pingpong H1 n ok rail void 8 0 0 2
+SUM T60 tennis G1 n ok rail void 8 3 1 0
+SUM T60 tennis H1 n ok rail void 8 3 2 1
+SUM T80 pingpong G1 n ok rail void 8 2 2 0
+SUM T80 pingpong H1 n ok rail void 8 2 1 2
+SUM T80 tennis G1 n ok rail void 8 2 3 0
+SUM T80 tennis H1 n ok rail void 8 3 3 0
+done 512 220.5
