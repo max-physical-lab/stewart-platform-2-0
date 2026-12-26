@@ -1,0 +1,17 @@
+== established rolling track, coast a=0: sigma vs gap ==
+last taken ball=(10.4, array([60.,  0.])) est=[60.11971356  0.        ] vel=[149.57127194   0.        ] sigma=0.22
+gap=0.05 sigma=0.22 est_r=67.6 lies=False can=True
+gap=0.10 sigma=0.22 est_r=75.0 lies=False can=True
+gap=0.15 sigma=0.22 est_r=82.3 lies=False can=True
+gap=0.20 sigma=0.80 est_r=89.6 lies=False can=True
+gap=0.25 sigma=2.08 est_r=96.8 lies=False can=False
+gap=0.30 sigma=3.86 est_r=104.0 lies=False can=False
+gap=0.35 sigma=6.09 est_r=111.1 lies=False can=False
+gap=0.40 sigma=8.74 est_r=118.2 lies=False can=False
+gap=0.45 sigma=11.79 est_r=125.2 lies=False can=False
+gap=0.50 sigma=15.24 est_r=132.2 lies=False can=False
+gap=0.55 sigma=19.07 est_r=139.0 lies=False can=False
+== converse: last taken x=40 (<45) at vel 100, then accel +300 for 0.30s (est far) ==
+ball=(10.4, array([40.,  0.])) est_pos=[82.21686779  0.        ] est_r=82.2 sigma=4.06 lies=False can(gap=.30)=True
+== direction A: last taken x=60 (>45) at vel -150 (track from 120 down), accel -300 0.35s (est near centre) ==
+ball=(10.4, array([60.,  0.])) est_pos=[-9.43622186  0.        ] est_r=9.4 sigma=6.04 lies=False can(gap=.35)=False
