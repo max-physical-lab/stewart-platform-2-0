@@ -2804,3 +2804,7 @@ rhbplainpnoclamp cmd heavy-side rhbplainpnoclamp test "$(git rev-parse HEAD)" = 
 trn-rv2-3 cmd fast-moves trn-rv-all2 sh tools/rust-test.sh
 trn-rv2-4 cmd fast-moves trn-rv-lint2 npm run lint
 trn-rv2-5 cmd fast-moves trn-rv-py1 sh tools/test-one.sh tests/test_emu_relabel.py tests/test_trip_doubt_daemon_emu.py tests/test_continuity.py
+agfW0 cmd target-age agfW0 npm run lint
+agfW1 cmd target-age agfW1 sh tools/test-one.sh tests/test_command_age.py
+agfW3 cmd target-age agfW3 sh tools/test-one.sh tests/test_command_age_emu.py
+agfW7 cmd target-age agfW7 uv run python -I tools/test_weaken_check.py origin/main HEAD
