@@ -4,7 +4,6 @@ when the start fails and kept by the trial it installs."""
 
 from __future__ import annotations
 
-import threading
 from itertools import chain, repeat
 from types import SimpleNamespace
 from typing import Any, cast
@@ -153,7 +152,6 @@ class _Source:
     def __init__(self, events: list[str], why: str | None):
         self.events, self.open_error, self.phase = events, why, "idle"
         self.error: str | None = None
-        self.came = threading.Event()
 
     def acquire(self):
         self.events.append("hold")

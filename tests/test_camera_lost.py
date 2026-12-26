@@ -7,18 +7,21 @@ from __future__ import annotations
 
 import threading
 import time
+from queue import SimpleQueue
 from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
 import pytest
 
+from host.base.rate import HOST_HZ
 from host.served import realhold, realmodes, realsensor, rtrun
 from host.served.realsensor import RealSensor
 from host.served.reallive import WATCH_HZ
 from host.session.host import Hold as HoldMode
+from host.session.host import Host
 from host.session.modes import LOST
-from tests.livestub import host_stub, real_live, rt_runner_stub, runner_stub, session_stub
+from tests.livestub import host_stub, real_live, rt_runner_stub, runner_stub, session_stub, started
 from tests.manualclock import ManualClock
 from tests.test_camera_hold import WAIT_S, Camd, lazy, ticked, until
 from tests.waiting import holds_within
@@ -225,41 +228,155 @@ def test_a_camera_that_breaks_before_its_first_frame_says_why_at_once(run):
     rs.close()
 
 
-def test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning(monkeypatch):
-    """The hub's own loop, which would sleep for the whole test were it not for the frames."""
-    monkeypatch.setattr(rtrun, "FRAME_S", 10 * WAIT_S)
-    camd, balance, passes = Camd(), Balancing(), []
-    rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
-    host = host_stub(mode=balance, setpoint=None)
-    host.frame = lambda f: host.mode.frame and host.mode.frame(f, host)
-    runner = rt_runner_stub(host=host, sensor=rs)
-    poll = rs.poll
-    monkeypatch.setattr(rs, "poll", lambda: passes.append(1) or poll())
-    hold = rs.hold()
-    runner.start()
-    try:
-        host.mode = balance
-        assert until(lambda: balance.seen > 20)
-        assert balance.seen <= len(passes) + 5, "the frames were read in lumps, not each as it came"
-        monkeypatch.setattr(rtrun, "FRAME_S", 0.001)
+class UnevenPictures:
+    """A held camera. Its next arrival can wake a listener even when the link clock is moved by hand."""
+
+    phase = "live"
+    open_error = None
+    error: str | None = None
+
+    def __init__(self, clock, frames):
+        self.clock, self.frames, self.came = clock, frames, self
+
+    def acquire(self): ...
+    def release(self): ...
+
+    def update(self):
+        if self.clock.now() >= 35.5 / HOST_HZ:
+            self.error = "gone"
+        batch = []
+        while self.frames and self.frames[0].ready <= self.clock.now():
+            batch.append(self.frames.pop(0))
+        return batch
+
+    def wait(self, timeout):
+        self.clock.sleep(min(timeout, self.frames[0].ready - self.clock.now()) if self.frames else timeout)
+
+
+def advance_beat(clock, dt, case, i, runner, law):
+    period = 1 / HOST_HZ
+    if (case, i) == ("restart", 0):
+        assert runner.lock.acquire(blocking=False)
+        try:
+            runner.orders.hold()
+            assert runner.machine.client.sent[-1] == "hold"
+        finally:
+            runner.lock.release()
+    clock.sleep(max(dt, 1e-12))  # wall time must advance even for a rounding remainder
+    if (case, i) == ("restart", 1):
+        clock.sleep(0.3 * period)
+        started(runner, law)
+    if (case, i) == ("late wake", 0):
+        clock.sleep(0.8 * period)
+    if (case, i) in (("paused", 3), ("speed up", 0)):
+        clock.set_scale(1)
+
+
+def run_until_camera_breaks(monkeypatch, runner, camera, clock, case, law):
+    # Give the test thread the wall wait, including the opportunity to take the machine during it.
+    waits: SimpleQueue[float] = SimpleQueue()
+    resume = threading.Semaphore(0)
+    wait = threading.Event.wait
+
+    def sleep(event, timeout=None):
+        if threading.current_thread() is not runner.thread or timeout is None:
+            return wait(event, timeout)
+        waits.put(timeout)
+        if camera.fault:
+            return wait(event, timeout)
+        assert resume.acquire(timeout=WAIT_S)
+        return event.is_set()
+
+    monkeypatch.setattr(threading.Event, "wait", sleep)
+    if case == "uneven":
         monkeypatch.setattr(rtrun, "SYNC_HZ", 1 / (10 * WAIT_S))
-        seen = balance.seen
-        assert until(lambda: balance.seen > seen + 1)  # (its longest sleep is over)
-        camd.drop()
-        assert until(lambda: isinstance(host.mode, HoldMode))  # (the pass that found it broken)
-        at = len(passes)
-        time.sleep(0.2)
-        assert len(passes) == at
+    if case == "paused":
+        clock.pause(True)
+    if case == "speed up":
+        clock.set_scale(0.0004)
+    try:
+        with runner.lock:
+            runner.start()
+            started(runner, law)
+        for i in range(60):
+            dt = waits.get(timeout=WAIT_S)
+            if camera.fault:
+                break
+            assert 0 < dt <= 0.005
+            advance_beat(clock, dt, case, i, runner, law)
+            resume.release()
+        assert isinstance(runner.host.mode, HoldMode), runner.failed
+        assert runner.machine.client.sent[-1] == "hold" and camera.fault == "gone"
+        if case == "uneven":
+            at = runner.beat_at
+            time.sleep(0.2)
+            assert runner.beat_at == at
     finally:
-        hold.release()
+        resume.release()
         runner.stop()
-        rs.close()
+
+
+@pytest.mark.parametrize(
+    ("case", "beats"),
+    [
+        ("uneven", [*range(10), *range(12, 36)]),
+        ("slow pose", [0, 2.95, *range(4, 36)]),
+        ("overload", range(4, 40, 5)),
+        ("late wake", [0, 1.8, *range(3, 36)]),
+        ("paused", range(36)),
+        ("speed up", range(36)),
+        ("restart", [0, *np.arange(5.3, 35.5)]),
+    ],
+)
+def test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it(
+    monkeypatch, rig_json, case, beats
+):
+    """Observe order times and which exposures the law has heard, including a pair arriving together and one missing."""
+    period = 1 / HOST_HZ
+    arrivals = [1.25, 7.2, 15.4, 15.8, 27.3, 32.1]
+    exposures = [i / 120 - 0.035 for i in (0, 1, 2, 3, 5, 6)]
+    frames = [SimpleNamespace(t=t, ready=k * period) for t, k in zip(exposures, arrivals, strict=True)]
+    sent: list[float] = []
+    seen: list[float] = []
+    clock = ManualClock()
+
+    class Law(Balancing):
+        def frame(self, f, host):
+            seen.append(f.t)
+
+        def pose(self, t, host):
+            if case == "slow pose" and len(sent) == 1:
+                clock.sleep(1.95 * period)
+            if case == "overload":
+                clock.sleep(4 * period)
+            return np.array([len(seen), seen[-1] if seen else -1, t, 0, 0, 0])
+
+    camera = RealSensor(UnevenPictures(clock, frames), cast(Any, None), clock)
+    host = Host(rig_json)
+    runner = rt_runner_stub(host=host, sensor=camera, clock=clock, rate=HOST_HZ)
+
+    def heard(cmd):
+        if cmd == "target":
+            sent.append(clock.now() / period)
+            if case == "uneven":
+                clock.sleep((2.25 if len(sent) == 10 else 0.1) * period)
+
+    client = runner.machine.client
+    client.on = heard
+    run_until_camera_breaks(monkeypatch, runner, camera, clock, case, Law())
+    assert sent == pytest.approx(list(beats))
+    assert seen == exposures
+    for i, (beat, target) in enumerate(zip(sent, client.of("target"), strict=True)):
+        cost = 4 if case == "overload" else (1.95 if case == "slow pose" and i == 1 else 0)
+        assert target[2] / period == pytest.approx(beat - cost)
+        n = sum(k <= beat - cost for k in arrivals)
+        assert target[:2] == [n, exposures[n - 1] if n else -1]
 
 
 def test_a_silent_camera_ends_its_trial_within_the_life_of_the_filters_estimate():
     """The law steers on the estimate alone from camd's last line on: the client's timeout, a pass of the tick that reads it and one of the watchdog that
     ends the trial. One heartbeat lost is not a dead camd."""
-    assert remote.DEAD_AFTER_S + rtrun.FRAME_S + 1 / WATCH_HZ <= LOST + 0.1
+    assert remote.DEAD_AFTER_S + 1 / HOST_HZ + 1 / WATCH_HZ <= LOST + 0.1
     assert 2 * HB_S < remote.DEAD_AFTER_S
 
 
@@ -322,7 +439,7 @@ class Breaks:
     def __init__(self) -> None:
         self.error: str | None = None
         self.open_error: str | None = None
-        self.phase, self.frames, self.came = "live", ["one"], threading.Event()
+        self.phase, self.frames = "live", ["one"]
 
     def acquire(self) -> None: ...
 
