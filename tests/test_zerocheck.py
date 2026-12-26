@@ -382,9 +382,8 @@ def test_a_restore_that_changes_nothing_takes_the_flags_from_the_restored_file(t
     the machine's refusal follows it."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        assert run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))[
-            "ok"
-        ]  # trusted in the file
+        out = run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))
+        assert out["ok"] is True, out["msg"]  # trusted in the file
         store = CalStore(path)
         s.machine.zeros_unverified = "zeros rev 2 unverified: stale"  # (what a restart left in memory)
         calwrites.restore(session_live(s), {"rev": store.rev(), "expect_rev": store.rev()})

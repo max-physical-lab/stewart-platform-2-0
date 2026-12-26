@@ -63,7 +63,6 @@ def run_check(monkeypatch, s, row, ok: bool = True) -> dict:
     """The zero check on this camera still -> its answer. `ok`: whether it goes through; one that does not do as said fails with its words."""
     monkeypatch.setattr(zerocheck, "trusted_still", lambda _vc, label: row)
     out = zerocheck.run(check_vc(s))
-    print("ZCK_OUT", out, flush=True)  # temporary (#1976 reproduction)
     assert out["ok"] is ok, out["msg"]
     return out
 
