@@ -2999,3 +2999,4 @@ agc2 cmd late-commands-do-not-end agcbase-cmdage sh tools/test-one.sh tests/test
 agc3 cmd late-commands-do-not-end agcbase-loopmargin sh tools/test-one.sh tests/test_loopmargin.py
 agc4 cmd late-commands-do-not-end agcbase-feasible sh tools/test-one.sh tests/test_balance_feasible.py
 agc5 cmd late-commands-do-not-end agcbase-ballrun sh tools/test-one.sh tests/test_ballrun.py
+agc6 cmd late-commands-do-not-end agcbase-camera sh tools/test-one.sh tests/test_camera_lost.py
