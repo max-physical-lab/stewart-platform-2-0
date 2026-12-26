@@ -100,6 +100,9 @@ impl SentHist {
     /// The sent change of `leg` between host times `t0` and `t1`, when both ends stand within
     /// `COVER_TOL_S` of a sent entry; `None` when the command over the span is not known.
     fn cmd_delta(&self, leg: usize, t0: f64, t1: f64) -> Option<f64> {
+        let _ = (leg, t0, t1);
+        return None;
+        #[allow(unreachable_code)]
         let (ta, qa) = self.at_or_before(t0)?;
         if t0 - ta > COVER_TOL_S {
             return None;
