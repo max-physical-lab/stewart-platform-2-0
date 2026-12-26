@@ -1,0 +1,69 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /home/user/stewart-platform-2-0/.venv/bin/python
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 56 items / 1 deselected / 55 selected
+
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs PASSED [  1%]
+tests/test_espota.py::test_the_whole_image_arrives_in_order_and_the_new_image_is_confirmed PASSED [  3%]
+tests/test_espota.py::test_a_buffer_that_never_drains_fails_the_update_instead_of_waiting_forever PASSED [  5%]
+tests/test_espota.py::test_a_lost_line_is_sent_again_from_the_last_k PASSED [  7%]
+tests/test_espota.py::test_many_lost_lines_far_apart_do_not_end_the_update_while_the_esp_keeps_advancing PASSED [  9%]
+tests/test_espota.py::test_nothing_is_sent_while_the_esp_writes_a_sector PASSED [ 10%]
+tests/test_espota.py::test_a_link_lost_mid_update_comes_back_and_the_update_goes_on_from_the_last_k PASSED [ 12%]
+tests/test_espota.py::test_an_image_that_does_not_come_up_is_not_confirmed PASSED [ 14%]
+tests/test_espota.py::test_what_is_not_an_esp_image_is_refused_before_anything_is_sent PASSED [ 16%]
+tests/test_espota.py::test_a_data_line_is_one_line_body PASSED           [ 18%]
+tests/test_espota.py::test_rtmachine_carries_the_update_through_the_daemon_and_logs_it PASSED [ 20%]
+tests/test_espota.py::test_the_esp_flash_verb_runs_on_an_rtmachine_and_logs_the_update PASSED [ 21%]
+tests/test_espota.py::test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream PASSED [ 23%]
+tests/test_relabel_reach_emu.py::test_one_relabelled_status_under_drive_reaches_the_detector_and_stops_the_drives PASSED [ 25%]
+tests/test_modectx.py::test_tilt_cap_is_the_certified_cone_alone_and_swallows_runtimeerror_with_reason PASSED [ 27%]
+tests/test_modectx.py::test_from_real_reads_the_session_and_scales_the_certified_cap PASSED [ 29%]
+tests/test_modectx.py::test_a_balance_keeps_its_filters_settings_and_the_level_after_the_ball_was_lost PASSED [ 30%]
+tests/test_modectx.py::test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint[on its way to base] PASSED [ 32%]
+tests/test_modectx.py::test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint[plate with no lag] PASSED [ 34%]
+tests/test_modectx.py::test_a_frame_ahead_of_the_filter_takes_it_on_by_the_setpoint_of_the_frames_time PASSED [ 36%]
+tests/test_modectx.py::test_balance_takes_the_level_off_the_filters_input PASSED [ 38%]
+tests/test_modectx.py::test_a_frame_ahead_of_the_filter_takes_the_level_off_its_input_too PASSED [ 40%]
+tests/test_modectx.py::test_level_pose_is_the_stored_base_level_while_fresh_and_base_adds_it PASSED [ 41%]
+tests/test_modectx.py::test_hello_s_level_is_read_again_only_when_the_calibration_file_changes_and_never_fails_the_hello PASSED [ 43%]
+tests/test_modectx.py::test_a_levelled_balance_stays_in_the_certified_cone PASSED [ 45%]
+tests/test_modectx.py::test_a_level_balance_is_posed_as_before PASSED    [ 47%]
+tests/test_modectx.py::test_a_cone_is_about_a_level_home PASSED          [ 49%]
+tests/test_modectx.py::test_the_balance_is_built_on_the_certified_cone PASSED [ 50%]
+tests/test_replug.py::test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_held PASSED [ 52%]
+tests/test_replug.py::test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes PASSED [ 54%]
+tests/test_replug.py::test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go PASSED [ 56%]
+tests/test_replug.py::test_a_link_down_whose_serial_resolves_to_another_port_is_taken_down_as_a_missing_device PASSED [ 58%]
+tests/test_rtclient_rawlog_e2e.py::test_a_real_daemon_session_keeps_a_raw_log_whose_clock_rows_map_it_to_wall_time PASSED [ 60%]
+tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-manual] PASSED [ 61%]
+tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-landing] PASSED [ 63%]
+tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-vision] PASSED [ 65%]
+tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-imu] PASSED [ 67%]
+tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[zero.apply-slip] PASSED [ 69%]
+tests/test_camera_authority.py::test_retired_raw_commands_are_rejected_before_any_writer[trim-None] PASSED [ 70%]
+tests/test_camera_authority.py::test_camera_apply_remains_a_registered_command PASSED [ 72%]
+tests/test_camera_authority.py::test_camera_writer_has_no_client_source_override PASSED [ 74%]
+tests/test_hold_finish_thread.py::test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_the_holds_own_thread PASSED [ 76%]
+tests/test_machine_link_states.py::test_an_absent_machine_has_a_fault_that_says_why_and_refuses_every_drive_and_read PASSED [ 78%]
+tests/test_machine_link_states.py::test_an_absent_machines_link_counters_are_unknown_not_zero PASSED [ 80%]
+tests/test_machine_link_states.py::test_no_device_names_no_power_verb PASSED [ 81%]
+tests/test_machine_link_states.py::test_the_frames_say_no_device_while_absent_and_connected_once_adopted PASSED [ 83%]
+tests/test_machine_link_states.py::test_a_motion_or_calibration_verb_is_refused_with_no_device_while_absent PASSED [ 85%]
+tests/test_machine_link_states.py::test_a_stop_or_a_release_is_refused_with_no_device_while_absent[stop] PASSED [ 87%]
+tests/test_machine_link_states.py::test_a_stop_or_a_release_is_refused_with_no_device_while_absent[release] PASSED [ 89%]
+tests/test_machine_link_states.py::test_retries_until_the_device_is_there_and_takes_it_over PASSED [ 90%]
+tests/test_entrypoints.py::test_every_listener_is_registered PASSED      [ 92%]
+tests/test_entrypoints.py::test_entrypoints_doc_names_every_service_and_lab PASSED [ 94%]
+tests/test_entrypoints.py::test_doc_paths_exist PASSED                   [ 96%]
+tests/test_entrypoints.py::test_no_orphan_entrypoints PASSED             [ 98%]
+tests/test_entrypoints.py::test_registry_and_code_agree_on_start_able_programs PASSED [100%]
+
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798257871-10081.xml -
+================= 55 passed, 1 deselected in 125.23s (0:02:05) =================
