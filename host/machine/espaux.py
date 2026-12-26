@@ -175,7 +175,7 @@ class Heard:
         self.cfg: str | None = (
             None  # the last `imu cfg` answer heard (`ok imu accel=… gyro=… dlpf=…`): the ranges the imu lines are in
         )
-        self.tap: Callable[[float, Any], None] | None = (
+        self.tap: Callable[[float, Any, int], None] | None = (
             None  # a recording's AUX tap while one runs (host/served/realrecord.py _aux)
         )
         self.pong_us = (
@@ -186,7 +186,7 @@ class Heard:
 
     def __call__(self, now: float, m, lost: int) -> None:
         if (tap := self.tap) is not None:
-            tap(now, m)
+            tap(now, m, lost)
         if parse_cfg(m.text) is not None:
             self.cfg = m.text
         f = m.text.split() or [""]

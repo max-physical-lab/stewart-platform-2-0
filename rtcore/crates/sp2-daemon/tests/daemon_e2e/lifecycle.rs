@@ -254,6 +254,13 @@ impl Drop for BoardDaemon {
     }
 }
 
+pub(super) fn stalled_health_stream() -> Vec<IpcEvent> {
+    let mut d = BoardDaemon::start("stalled-health", BoardState::Off, None);
+    *d.quiet.lock().unwrap() = Some(0);
+    thread::sleep(Duration::from_millis(5500));
+    events_for(&mut d.stream, Duration::from_millis(1600))
+}
+
 /// A child sp2-daemon on a status board put in `state`, paused as a whole process (SIGSTOP for 300 ms) and continued. Returns the TARGETs
 /// the board read before the pause and every event in the 2 s after it.
 fn paused_daemon(name: &str, state: BoardState) -> (usize, Vec<IpcEvent>) {

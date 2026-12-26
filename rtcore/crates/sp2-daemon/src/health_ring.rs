@@ -14,7 +14,7 @@ pub const HEALTH_SLOTS: usize = 64;
 pub struct DropOldestRing<T> {
     entries: Mutex<VecDeque<T>>,
     slots: usize,
-    refused: Arc<AtomicU64>,
+    pub(crate) refused: Arc<AtomicU64>,
 }
 
 impl<T> DropOldestRing<T> {

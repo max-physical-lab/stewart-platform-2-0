@@ -777,7 +777,7 @@ def test_aux_sensor_timing_does_not_move_command_replies_before_the_send() -> No
     machine = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
     machine.hear(LatencyMeter(Clocks(0.01, 1.0)))
     seen = []
-    machine.link.on_aux.tap = lambda received, _line: seen.append(received)
+    machine.link.on_aux.tap = lambda received, _line, _lost: seen.append(received)
     machine.handle_telemetry(
         decode_telemetry(_telemetry(1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0, *(0,) * 6))
     )

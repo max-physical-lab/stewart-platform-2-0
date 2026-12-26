@@ -91,6 +91,20 @@ fn a_client_that_stopped_reading_is_told_how_many_telemetry_frames_it_missed() {
         told.is_some(),
         "the client was never told how many telemetry frames it missed"
     );
+
+    let mut health = Vec::new();
+    let mut missed = 0;
+    for event in super::lifecycle::stalled_health_stream() {
+        match event {
+            IpcEvent::Health(h) => health.push(h.seq),
+            IpcEvent::TelemetryDropped { dropped } => missed = dropped,
+            IpcEvent::EventsDropped { dropped } => assert_eq!(dropped, 0),
+            _ => {}
+        }
+    }
+    // The board sends HEALTH every tenth STATUS.
+    assert!(health.windows(2).any(|p| p[1].wrapping_sub(p[0]) > 10));
+    assert!(missed > 0);
 }
 
 /// What cannot be dropped is not dropped: a client whose replies pile up unread is disconnected (its queue is bounded), and the

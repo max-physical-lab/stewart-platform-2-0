@@ -6,7 +6,10 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from host.served import realhold
 from host.session.scriptrun import AtHome, ScriptRun
+from tests.livestub import host_stub, live_stub, rt_runner_stub, session_stub
+from tests.manualclock import ManualClock
 
 
 def test_a_run_starts_where_it_is_installed_and_goes_home_before_its_script():
@@ -88,14 +91,62 @@ def test_a_run_whose_command_froze_or_ended_elsewhere_is_not_done():
     assert played(lambda t, asks: asks[-1] + tilted).outcome().startswith("off its path by 2.6 mm")
 
 
-@pytest.mark.parametrize(("gap", "outcome"), [(0.09, "done"), (0.9, "stood still for 0.85 s in all")])
-def test_a_run_whose_host_waited_goes_on_from_where_it_stood_and_says_so(gap, outcome):
+@pytest.mark.parametrize(
+    ("gap", "bursts", "outcome"),
+    [
+        (0.09, (0,), "done"),
+        (0.4, (0,), "stood still for 0.35 s in all"),
+        (0.9, (0,), "stood still for 0.85 s in all"),
+        (1.4, (0,), "stood still for 1.35 s in all"),
+        (0.4, (1,), "stood still for 0.40 s in all"),
+        (0, (12, 12), "stood still for 1.03 s in all"),
+        (0, (23,), "the host was too slow to send the script's targets: none got through for 1 s"),
+    ],
+)
+def test_a_run_whose_host_waited_goes_on_from_where_it_stood_and_says_so(gap, bursts, outcome):
     """The recording's windows are cut from the run's start: a run late against them is not `done` (host/calrun/calmarks.py collects no such one)."""
-    run, host = ScriptRun("sway", AtHome(np.zeros(6)), 0.0), SimpleNamespace(setpoint=np.zeros(6))
-    t = 0.0
-    while not run.over(t):
-        t += gap if t == 0.0 else 0.005
-        before = run.elapsed(t)
-        host.setpoint = run.pose(t, host)
-        assert run.elapsed(t) - before <= 0.05 + 1e-9
+    clock, held = ManualClock(), []
+
+    class Run(ScriptRun):
+        work = 0.0
+
+        def pose(self, t, host):
+            ask = super().pose(t, host)
+            clock.sleep(self.work)
+            return ask
+
+    run = Run("sway", AtHome(np.zeros(6)), 0.0)
+    host = host_stub(power="on", mode=run)
+    runner = rt_runner_stub(host=host, clock=clock)
+    session = session_stub(host=host, runner=runner, machine=runner.machine)
+    live = live_stub(session=session, hold=lambda why, ends: held.append(why))
+
+    def send(dt):
+        clock.sleep(dt)
+        before = run.elapsed(clock.t)
+        runner.orders.step()
+        assert host.asked[-1][0] == clock.t
+        host.setpoint = host.asked[-1][1]
+        assert run.elapsed(clock.t) - before <= 0.05 + 1e-9
+
+    for _ in range(200):
+        send(0.005)
+    clock.sleep(gap)
+    realhold.watch(live)
+    assert not held
+    for n in bursts:  # n slow passes followed by one send
+        run.work = 0.046
+        before = run.elapsed(clock.t)
+        for i in range(n):
+            clock.sleep(0.001)
+            runner.orders.step()
+            assert run.elapsed(clock.t) == before
+            realhold.watch(live)
+            if held:
+                assert i == 22 and held == [outcome] and run.outcome() == outcome
+                return
+        run.work = 0.0
+        send(0)
+    while not run.over(clock.t):
+        send(0.005)
     assert run.outcome() == outcome

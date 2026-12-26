@@ -159,7 +159,14 @@ def _streaming() -> tuple[Any, ManualClock, list[tuple[float, list[float]]]]:
     clock, sent = ManualClock(5.0), []
     runner = rt_runner_stub(host=Host(rig_of(), RATE), clock=clock)
     runner.host.power = "on"
-    runner.machine.client.send_pose_target = lambda pose, ttl: sent.append((clock.now(), list(pose)))
+
+    def send(pose, ttl):
+        if ttl() is None:
+            return False
+        sent.append((clock.now(), list(pose)))
+        return True
+
+    runner.machine.client.send_pose_target = send
     return runner, clock, sent
 
 
@@ -200,7 +207,8 @@ def test_after_the_runner_was_held_up_the_history_is_the_last_of_what_it_missed(
     assert max(_off(t, x) for t, x in d.run(0.1)) < 1.1 * ONE_TICK
 
 
-def test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from() -> None:
+@pytest.mark.parametrize("gap", ["untimed", "held"])
+def test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from(gap: str) -> None:
     """#1327 (fw-safety R1 B1): while the link time is unknown (NaN link_s) the daemon may still move the setpoint, so the setpoint history
     (host.ticks, timed by link time) must not stand as now: a stop then holds where the setpoint is, never brakes back from the last timed
     ticks."""
@@ -208,9 +216,14 @@ def test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from() ->
     d.run(0.1)
     d.host.mode = Follow(plate)  # (a run under way: what a stop brakes)
     assert isinstance(stop_mode(d.host), Brake)  # moving: two timed ticks a stop would brake from
-    d.timed = False  # the link time is lost while the setpoint goes on
-    d.run(0.02)
-    mode = stop_mode(d.host)
+    if gap == "untimed":
+        d.timed = False
+        d.run(0.02)
+        mode = stop_mode(d.host)
+    else:
+        d.clock.sleep(5)
+        d.runner.orders.hold()
+        mode = d.runner.host.mode
     assert not isinstance(mode, Brake) and np.allclose(mode.target, d.host.setpoint), (type(mode), mode.target)
 
 

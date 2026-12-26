@@ -392,6 +392,12 @@ mod tests {
 
     #[test]
     fn old_session_stop_outcome_cannot_answer_reused_ipc_id() {
+        for (slow, ok) in [(false, true), (true, true), (true, false)] {
+            confirm_after_reconnect(slow, ok);
+        }
+    }
+
+    fn confirm_after_reconnect(slow: bool, ok: bool) {
         let mut ch = quiet_channels();
         let (mut tx, rx) = RingBuffer::new(4);
         ch.ser_event_rx = rx;
@@ -444,7 +450,13 @@ mod tests {
         }
         assert!(events.iter().all(|event| event["event"] != "reply"));
 
-        tx.push(crate::stop_owed::signal_answered(new, true, "new accepted"))
+        if slow {
+            let pad = serde_json::to_vec(&" ".repeat(OUT_QUEUE_BYTES / 2)).unwrap();
+            assert!(out.push(KIND_JSON_EVENT, &pad));
+            assert!(!out.has_room());
+        }
+        let reason = if ok { "new accepted" } else { "new refused" };
+        tx.push(crate::stop_owed::signal_answered(new, ok, reason))
             .unwrap();
         assert!(flush_to_client(
             &mut ch,
@@ -463,10 +475,14 @@ mod tests {
         while let Ok(Some((_, payload))) = reader.try_read(&mut input) {
             events.push(serde_json::from_slice::<serde_json::Value>(&payload).unwrap());
         }
-        assert!(
-            events
-                .iter()
-                .any(|event| event["event"] == "reply" && event["id"] == 1 && event["ok"] == true)
-        );
+        let pair = &events[usize::from(slow)..];
+        assert_eq!(pair.len(), 2);
+        assert_eq!(pair[0]["event"], "stop_outcome");
+        assert_eq!(pair[1]["event"], "reply");
+        assert_eq!(pair[1]["id"], 1);
+        for event in pair {
+            assert_eq!(event["ok"], ok);
+            assert!(event["text"].as_str().unwrap().ends_with(reason));
+        }
     }
 }
