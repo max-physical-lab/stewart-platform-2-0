@@ -3225,3 +3225,4 @@ gbis1 cmd g1-rest-diag gbis1 git fetch -q origin main && git checkout -q --detac
 gbis2 cmd g1-rest-diag gbis2 git fetch -q origin main && git checkout -q --detach f337a1b913 && uv sync -q --frozen && PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 > $OUT/r.txt
 gbis3 cmd g1-rest-diag gbis3 git fetch -q origin main && git checkout -q --detach d921413973 && uv sync -q --frozen && PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 > $OUT/r.txt
 gbis4 cmd g1-rest-diag gbis4 git fetch -q origin main && git checkout -q --detach 9cb2af7a84 && uv sync -q --frozen && PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 > $OUT/r.txt
+gbis5 cmd g1-rest-diag gbis5 git fetch -q origin main && git checkout -q --detach a3ab7ce38e && uv sync -q --frozen && PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-39 -j 4 > $OUT/r.txt
