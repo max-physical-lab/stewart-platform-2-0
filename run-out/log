@@ -1,0 +1,42 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+diff --git a/control/balancer.py b/control/balancer.py
+index ac98d43ba..208e074e2 100644
+--- a/control/balancer.py
++++ b/control/balancer.py
+@@ -213,7 +213,10 @@ def bias_ahead(est: dict[str, Any], late: float) -> NDArray[np.float64]:
+         return base
+     # The side's uncertainty adds late² tr(P_xy) to the mean squared speed. Drag can only act along
+     # this direction until it stops the ball, limiting its impulse even on a noisy reversal.
+-    confidence = speed / math.sqrt(speed * speed + late * late * est["heavy_var"])
++    horizon = est["age"] + late
++    variance = est["extra"] + horizon * (2 * est["cross"] + horizon * est["heavy_var"])
++    variance += horizon * est["velocity_q"]
++    confidence = speed / math.sqrt(speed * speed + variance)
+     if late * est["drag"] > speed:
+         confidence *= speed / (late * est["drag"])
+     angle = speed * late / r
+diff --git a/control/estimator.py b/control/estimator.py
+index e14299678..083d989eb 100644
+--- a/control/estimator.py
++++ b/control/estimator.py
+@@ -221,6 +221,10 @@ class BallKF:
+             "lies": self.lies,
+             "pull": x[4:6].copy(),
+             "heavy": x[13:16].copy(),
++            "age": self.t - self._at,
++            "velocity_q": 2 * self.spec.accel**2,
++            "cross": float(self.P[2, 13] + self.P[3, 14]),
++            "extra": float(self.P[2, 2] + self.P[3, 3]),
+             "heavy_var": float(self.P[13, 13] + self.P[14, 14]),
+             "radius": float(self._s.radius_mm),
+             "gain": float(x[9]),
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heavy 113.0 44.36207092245782 40.17855504322941
+heavy 0.0 13.356770006693866 2.4958668765461884
+circle 0 0 71.96249528388846 135.00091049353836 61.127031082222274 86.81011210766117
+circle -3 0 78.7273953676775 135.36557842092947 65.87723852280669 86.81011210766117
+circle 3 0 75.87758434382324 134.63100246702135 63.979596841298616 86.81011210766117
+circle -8 0 96.06651058732504 135.98092394525221 78.37192824425676 86.81011210766117
+circle 8 0 91.24209464257726 134.01699361125017 75.22288137516729 86.81011210766117
+circle 0 0.2 72.05126172145492 134.99832635182625 60.54080357081224 86.36145778956539
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
