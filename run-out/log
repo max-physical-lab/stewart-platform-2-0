@@ -1,0 +1,27 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T07:22:11.097+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+{"ts": "2026-12-26T07:22:11.165+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+the lamp read 0 with 1 asked last: sent again
+the lamp read 0 with 1 asked last: sent again
+G1-tennis-2-move v.15 16.9 [False, False, 57.9, 5.91, None] [None, None, False, 0.00479, None]
+G1-tennis-12-move v.15 18.24 [False, False, 31.4, 2.65, None] [None, None, False, 0.00886, None]
+G3-tennis-2-move v.05 22.44 [False, False, 110.0, 12.6, None] [None, None, False, 0.00693, None]
+G3-tennis-12-move v.05 25.74 [False, False, 30.7, 4.65, None] [None, None, False, 0.00046, None]
+G1-tennis-2-move v.08 28.41 [False, False, 56.3, 5.51, None] [None, None, False, 0.00336, None]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+G1-tennis-12-move v.08 32.76 [False, False, 30.8, 3.59, None] [None, None, False, 0.00098, None]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
