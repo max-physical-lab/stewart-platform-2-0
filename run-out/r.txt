@@ -1,0 +1,28 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sd  len  speed  vel_rms_norm  pos_rms_norm  sig_learned  noise_mm
+0.00  1.0     30      3.89     0.138  None  None
+0.00  1.0     50      4.49     0.146  None  None
+0.00  1.0    100      4.84     0.151  None  None
+0.00  1.0    200      4.63     0.152  None  None
+0.21  1.0     30      8.89     0.373  None  None
+0.21  1.0     50     11.00     0.355  None  None
+0.21  1.0    100      9.25     0.296  None  None
+0.21  1.0    200      5.83     0.233  None  None
+0.21  3.0     30      6.75     0.367  None  None
+0.21  3.0     50      9.03     0.385  None  None
+0.21  3.0    100     11.64     0.399  None  None
+0.21  3.0    200     11.47     0.366  None  None
+0.21  8.0     30      4.44     0.353  None  None
+0.21  8.0     50      5.72     0.363  None  None
+0.21  8.0    100      8.06     0.374  None  None
+0.21  8.0    200     10.98     0.405  None  None
+0.30  1.0     30     12.70     0.531  None  None
+0.30  1.0     50     14.93     0.483  None  None
+0.30  1.0    100     10.95     0.377  None  None
+0.30  1.0    200      5.92     0.274  None  None
+0.10  1.0     30      5.42     0.215  None  None
+0.10  1.0     50      6.34     0.215  None  None
+0.10  1.0    100      6.35     0.196  None  None
+0.10  1.0    200      5.39     0.183  None  None
+nodrag 0.00  1.0  50      4.55     0.146  None  None
+nodrag 0.21  1.0  50     11.72     0.360  None  None
