@@ -1,0 +1,27 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+diff --git a/control/balancer.py b/control/balancer.py
+index ac98d43ba..782ef1d4a 100644
+--- a/control/balancer.py
++++ b/control/balancer.py
+@@ -222,7 +222,10 @@ def bias_ahead(est: dict[str, Any], late: float) -> NDArray[np.float64]:
+     along = (v[0] * h[0] + v[1] * h[1]) / speed
+     change = (math.cos(angle) - 1) * along + math.sin(angle) * h[2]
+     turned = math.exp(-angle / HEAVY_RAD) * (h[:2] + (change / speed) * v)
+-    return base + confidence * (turned - faded * h[:2] + (est["bias"] - est["pull"]))
++    signal = float(h @ h)
++    noise = est["drag"]**2
++    weight = signal / (signal + noise) if signal else 0.0
++    return base + confidence * (weight * (turned - faded * h[:2]) + (est["bias"] - est["pull"]))
+ 
+ 
+ class Balancer:
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heavy 113.0 49.76219042787625 40.17855504322941
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/measures.py", line 7, in <module>
+    test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "tests/test_ballfilter.py", line 127, in test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under
+    assert math.sqrt(np.mean(np.square(heavy))) < most_heavy, np.sqrt(np.mean(np.square(heavy)))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 49.76219042787625
