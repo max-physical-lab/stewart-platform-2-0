@@ -1,6 +1,6 @@
-"""How late the balance law's command may reach the plate before the loop it closes stops being stable, and how long one turn of that loop is.
+"""The measured exposure budget for balancing and the linear margin for a freely rolling ball.
 
-The law (control/balancer.py) feeds back the ball's e and v and its own three stages x0 (corner c), x1 and a (corner ω). Broken at the plate, with the
+With instantaneous sensing and no hollows, the law (control/balancer.py) feeds back the ball's e and v and its own three stages x0 (corner c), x1 and a (corner ω). Broken at the plate, with the
 gains K, the loop is
 
     L(s) = c·ω²·(K0 + K1·s) / (s²·N(s)),   N(s) = (s + c·(1 + K2))·(s + ω)² + c·ω·K3·(s + ω) + c·ω²·K4
@@ -24,8 +24,16 @@ class LoopMargin(NamedTuple):
     period_s: float  # one turn of the loop at its crossover
 
 
+def balance_margin(gains: Iterable[float], omega: float, calm: float) -> LoopMargin:
+    """The exposure budget and crossover period. The free ball's phase margin excludes sensing and intermittent renewals."""
+    # #2020: the mean age over 2 s stays under 80 ms on every healthy and REAL-like run measured (300 runs, timing
+    # experiment), and is over it from 60 ms of sustained lateness on, in every run. The bound is that round number.
+    _, period = _without_lag(tuple(float(k) for k in gains), float(omega), float(calm))
+    return LoopMargin(0.080, period)
+
+
 def loop_margin(gains: Iterable[float], omega: float, calm: float, lag: float) -> LoopMargin:
-    """The margin of the law with `gains` K (control/balancer.py gains) at the shaper's corner `omega` and the feedback's `calm` (rad/s), on drives that
+    """The free-ball margin of the law with `gains` K (control/balancer.py gains) at the shaper's corner `omega` and the feedback's `calm` (rad/s), on drives that
     lag by `lag` s."""
     delay, turn = _without_lag(tuple(float(k) for k in gains), float(omega), float(calm))
     return LoopMargin(float(delay - lag), float(turn))

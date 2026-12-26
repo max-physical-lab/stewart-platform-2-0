@@ -5,10 +5,10 @@ a = g/(1+k)·(sin pitch, −sin roll·cos pitch), control/ctlkernel.py tilt_pose
 
 **The command shaper.** The law does not stream the tilt it wants (u) but a state that follows it:
 
-    x1 ← x1 + ω·h·(u − x1)     (this step no longer than r·min(h, h of the tick before))
-    a  ← a  + ω·h·(x1 − a)     → the plate
+    x1 ← x1 + (1 − e^{−ωh})·(u − x1)     (this step no longer than r·min(h, h of the tick before))
+    a  ← a  + (1 − e^{−ωh})·(x1 − a)     → the plate
 
-h = min(dt, 1/ω), r the tilt-rate bound in a-units. ω·h ≤ 1, so each step is a convex combination, and with |u| ≤ a_cap:
+h = min(dt, 1/ω), r the tilt-rate bound in a-units. The factor is the exact step of a held input, so a long tick lags as the continuous stage does — the explicit ω·h removes that lag as ωh → 1 (#2020). ω·h ≤ 1, so each step is a convex combination, and with |u| ≤ a_cap:
 
 - |x1|, |a| ≤ a_cap: the cap is never crossed, with no clamp and no braking rule;
 - |ȧ| ≤ r;
@@ -469,7 +469,7 @@ class Balancer:
         """x0, a step of dt s toward the feedback u. All the way for a ball that is held, whose place does not move the plate, and when it comes loose: the
         push that freed it is taken back at once."""
         at_once, self.held = held or self.held, held
-        self.x0 = self.x0 + (1.0 if at_once else min(self.spec.calm * dt, 1.0)) * (u - self.x0)
+        self.x0 = self.x0 + (1.0 if at_once else 1.0 - math.exp(-self.spec.calm * dt)) * (u - self.x0)
         return self.x0
 
     def _bias(self, est: dict) -> NDArray[np.float64]:
@@ -489,11 +489,12 @@ class Balancer:
             self.way = self.walked = self.thrown = None  # (a path is an order, and goes on without the ball)
             self.way_due = True  # (a ball found again: from where it is found)
         u, rate = (self._want(t, dt, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
-        self.x1 = self.x1 + _clip(self.omega * h * (u - self.x1), rate * min(h, self.h_prev))
+        step = 1.0 - math.exp(-self.omega * h)  # the exact held-input step (the docstring's shaper)
+        self.x1 = self.x1 + _clip(step * (u - self.x1), rate * min(h, self.h_prev))
         self.x1 = self.a + _clip(
             self.x1 - self.a, r / self.omega
         )  # (|ȧ| = ω·|x1 − a| ≤ r where r has come down: farther out)
-        a = self.a + self.omega * h * (self.x1 - self.a)
+        a = self.a + step * (self.x1 - self.a)
         if dt > 0:
             self.w, self.h_prev = (a - self.a) / dt, h
         self.a = a

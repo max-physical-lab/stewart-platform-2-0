@@ -276,6 +276,7 @@ fn a_trim_drop_in_hold_past_the_fk_edge_reseats_to_crank_hold_without_a_pose() {
     );
     assert!(
         !eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose: eng.setpoint,
             expires_at: t + 1.0,
         }),
@@ -336,6 +337,7 @@ fn a_trim_drop_in_pose_stream_reseats_the_filter_at_the_sent_pose() {
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
     assert!(
         eng.apply_cmd(EngineCmd::SetPoseTarget {
+            exposure_s: None,
             pose: ZERO_POSE,
             expires_at: t + 10.0,
         }),
@@ -426,6 +428,7 @@ fn a_dropped_trim_is_back_after_the_motion_that_leaves_the_edge() {
         for k in 0..ticks {
             if k % 8 == 0 {
                 let taken = eng.apply_cmd(EngineCmd::SetPoseTarget {
+                    exposure_s: None,
                     pose,
                     expires_at: t + 1.0,
                 });
@@ -466,6 +469,7 @@ fn on_a_cone() -> (ControlEngine, f64, TiltRegion) {
     let (t, _, _) = bring_on(&mut eng, q);
     assert!(eng.apply_cmd(EngineCmd::StreamRegion(Some(region))));
     assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        exposure_s: None,
         pose: leans,
         expires_at: t + 1.0,
     }));
@@ -519,6 +523,7 @@ fn the_filter_s_steps_are_checked_in_the_coordinates_of_its_region() {
     for k in 0..400 {
         if k < 40 {
             assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+                exposure_s: None,
                 pose: far,
                 expires_at: t + 1.0,
             }));
@@ -556,7 +561,7 @@ fn the_filter_s_steps_are_checked_in_the_coordinates_of_its_region() {
 fn a_region_is_not_taken_with_corners_ahead() {
     let (mut eng, _, region) = on_a_cone();
     assert!(eng.apply_cmd(EngineCmd::StreamRegion(None)));
-    eng.take_stream();
+    eng.take_stream(None);
     assert_eq!(eng.tube.region(), None, "at rest with nothing ahead");
     let mut corner = eng.setpoint;
     for i in [0, 1] {
@@ -565,6 +570,6 @@ fn a_region_is_not_taken_with_corners_ahead() {
     }
     assert!(!eng.tube.caught_up() && !eng.pose_filter.is_moving());
     assert!(eng.apply_cmd(EngineCmd::StreamRegion(Some(region))));
-    eng.take_stream();
+    eng.take_stream(None);
     assert!(eng.tube.region().is_none() && !eng.tube.caught_up());
 }

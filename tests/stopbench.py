@@ -124,7 +124,9 @@ class Daemon:
     def load_trajectory(self, traj_id: int, dt: float, poses: Any, **_: Any) -> None:
         self.rpc("load_trajectory")
 
-    def send_pose_target(self, pose: Any, ttl_s: float | Callable[[], float | None]) -> bool:
+    def send_pose_target(
+        self, pose: Any, ttl_s: float | Callable[[], float | None], exposure_s: float | None = None
+    ) -> bool:
         if callable(ttl_s) and ttl_s() is None:
             return False
         with contextlib.suppress(RtRpcRefused):  # (a target is sent without an answer)
