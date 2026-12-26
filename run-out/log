@@ -1,0 +1,102 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+MUTANT sbf1a8
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /home/user/stewart-platform-2-0/.venv/bin/python
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 33 items / 26 deselected / 7 selected
+
+tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[uneven-beats0] PASSED
+tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[slow pose-beats1] PASSED
+tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[overload-beats2] PASSED
+tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[late wake-beats3] PASSED
+tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[paused-beats4] PASSED
+tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[speed up-beats5] PASSED
+tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[restart-beats6] FAILED
+
+=================================== FAILURES ===================================
+_ test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[restart-beats6] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f28a2fed400>
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+case = 'restart'
+beats = [0, np.float64(5.3), np.float64(6.3), np.float64(7.3), np.float64(8.3), np.float64(9.3), ...]
+
+    @pytest.mark.parametrize(
+        ("case", "beats"),
+        [
+            ("uneven", [*range(10), *range(12, 36)]),
+            ("slow pose", [0, 2.95, *range(4, 36)]),
+            ("overload", range(4, 40, 5)),
+            ("late wake", [0, 1.8, *range(3, 36)]),
+            ("paused", range(36)),
+            ("speed up", range(36)),
+            ("restart", [0, *np.arange(5.3, 35.5)]),
+        ],
+    )
+    def test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it(
+        monkeypatch, rig_json, case, beats
+    ):
+        """Observe order times and which exposures the law has heard, including a pair arriving together and one missing."""
+        period = 1 / HOST_HZ
+        arrivals = [1.25, 7.2, 15.4, 15.8, 27.3, 32.1]
+        exposures = [i / 120 - 0.035 for i in (0, 1, 2, 3, 5, 6)]
+        frames = [SimpleNamespace(t=t, ready=k * period) for t, k in zip(exposures, arrivals, strict=True)]
+        sent: list[float] = []
+        seen: list[float] = []
+        clock = ManualClock()
+    
+        class Law(Balancing):
+            def frame(self, f, host):
+                seen.append(f.t)
+    
+            def pose(self, t, host):
+                if case == "slow pose" and len(sent) == 1:
+                    clock.sleep(1.95 * period)
+                if case == "overload":
+                    clock.sleep(4 * period)
+                return np.array([len(seen), seen[-1] if seen else -1, t, 0, 0, 0])
+    
+        camera = RealSensor(UnevenPictures(clock, frames), cast(Any, None), clock)
+        host = Host(rig_json)
+        runner = rt_runner_stub(host=host, sensor=camera, clock=clock, rate=HOST_HZ)
+    
+        def heard(cmd):
+            if cmd == "target":
+                sent.append(clock.now() / period)
+                if case == "uneven":
+                    clock.sleep((2.25 if len(sent) == 10 else 0.1) * period)
+    
+        client = runner.machine.client
+        client.on = heard
+>       run_until_camera_breaks(monkeypatch, runner, camera, clock, case, Law())
+
+tests/test_camera_lost.py:366: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_camera_lost.py:306: in run_until_camera_breaks
+    advance_beat(clock, dt, case, i, runner, law)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+clock = <tests.manualclock.ManualClock object at 0x7f28a392f680>, dt = 0.00125
+case = 'restart', i = 0
+runner = <host.served.rtrun.RtRunner object at 0x7f28a39cb490>
+law = <test_camera_lost.test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it.<locals>.Law object at 0x7f28a497fb60>
+
+    def advance_beat(clock, dt, case, i, runner, law):
+        period = 1 / HOST_HZ
+        if (case, i) == ("restart", 0):
+>           assert runner.lock.acquire(blocking=False)
+E           assert False
+E            +  where False = <built-in method acquire of _thread.RLock object at 0x7f28a399f100>(blocking=False)
+E            +    where <built-in method acquire of _thread.RLock object at 0x7f28a399f100> = <locked _thread.RLock object owner=139812471305920 count=1 at 0x7f28a399f100>.acquire
+E            +      where <locked _thread.RLock object owner=139812471305920 count=1 at 0x7f28a399f100> = <host.served.rtrun.RtRunner object at 0x7f28a39cb490>.lock
+
+tests/test_camera_lost.py:259: AssertionError
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798254751-8308.xml -
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_uneven_pictures_leave_the_balance_stream_on_its_beat_and_a_broken_camera_stops_it[restart-beats6]
+================== 1 failed, 6 passed, 26 deselected in 1.02s ==================
