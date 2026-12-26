@@ -122,6 +122,7 @@ be-bench2 cmd ball-env be-ballenv-bench2 uv run python -m evals.ballenv G1 --see
 be-test3 cmd ball-env be-ballenv-test3 sh tools/test-one.sh tests/test_ballenv.py
 be-lint3 cmd ball-env be-ballenv-lint3 npm run lint
 be-bench3 cmd ball-env be-ballenv-bench3 uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
+lspingpongf3g1old cmd cloud/law-step-base ls-pingpong-f3g1-old uv run python -m evals.simgap sim F3 G1 --truth pingpong --draws 0-19 --learned -j 4
 lspingpongf3g1new cmd law-step ls-pingpong-f3g1-new uv run python -m evals.simgap sim F3 G1 --truth pingpong --draws 0-19 --learned -j 4
 lspingpongg4h3old cmd cloud/law-step-base ls-pingpong-g4h3-old uv run python -m evals.simgap sim G4 H3 --truth pingpong --draws 0-19 --learned -j 4
 lspingpongg4h3new cmd law-step ls-pingpong-g4h3-new uv run python -m evals.simgap sim G4 H3 --truth pingpong --draws 0-19 --learned -j 4
