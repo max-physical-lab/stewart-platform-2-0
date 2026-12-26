@@ -1,0 +1,55 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..                                                                       [100%]
+=============================== warnings summary ===============================
+tests/test_rtclient_health.py::test_a_frame_of_the_last_versions_size_ahead_of_the_pong_refuses_the_daemon_and_is_never_read[130-5248]
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-1 (old_daemon)
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_rtclient_health.py", line 541, in old_daemon
+      read_frame(sock)  # until the host closes
+      ~~~~~~~~~~^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/protocol.py", line 304, in read_frame
+      if (hdr := recv_exact(sock, 4)) is None:
+                 ~~~~~~~~~~^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/protocol.py", line 295, in recv_exact
+      if (chunk := sock.recv_into(view[got:])) == 0:
+                   ~~~~~~~~~~~~~~^^^^^^^^^^^^
+  ConnectionResetError: [Errno 104] Connection reset by peer
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_rtclient_health.py::test_a_frame_of_the_last_versions_size_ahead_of_the_pong_refuses_the_daemon_and_is_never_read[130-5248]
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-2 (old_daemon)
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_rtclient_health.py", line 541, in old_daemon
+      read_frame(sock)  # until the host closes
+      ~~~~~~~~~~^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/protocol.py", line 304, in read_frame
+      if (hdr := recv_exact(sock, 4)) is None:
+                 ~~~~~~~~~~^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/protocol.py", line 295, in recv_exact
+      if (chunk := sock.recv_into(view[got:])) == 0:
+                   ~~~~~~~~~~~~~~^^^^^^^^^^^^
+  ConnectionResetError: [Errno 104] Connection reset by peer
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2 passed, 2 warnings in 0.74s
