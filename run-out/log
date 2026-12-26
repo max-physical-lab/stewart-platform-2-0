@@ -1,0 +1,38 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+   --> tests/test_command_age.py:203:12
+    |
+202 |     silent = rule.take(mode)
+    -     assert silent is not None and "no newer command reached the plate" in silent and "Late commands" in silent and "check the log" in silent
+203 +     assert (
+204 +         silent is not None
+205 +         and "no newer command reached the plate" in silent
+206 +         and "Late commands" in silent
+207 +         and "check the log" in silent
+208 +     )
+209 |
+    |
+
+1 file would be reformatted, 1596 files already formatted
+lint: ruff-format FAILED (1 s)
+lint: baseline ok (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+complexity: new offender host/session/modes.py::Balance.pose: cc 17, statements <=50
+complexity: 78 offenders (failed)
+lint: complexity FAILED (1 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (1 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+lint: rust ok (5 s)
+lint: failed: ruff-format complexity (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 7s  (01-sh-tools-lint-sh.log)
