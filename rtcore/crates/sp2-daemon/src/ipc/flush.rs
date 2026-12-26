@@ -5,6 +5,7 @@ use crate::client_out::ClientOut;
 use crate::protocol::*;
 use crate::rawlog::RawAnchor;
 use crate::serial_io::IpcToSerial;
+use sp2_core::imu::{ImuLine, parse};
 
 use super::{ANCHOR_BATCH_MAX, AnchorCursor, Held, IpcChannels, StopWaiters, TAPE_BATCH_MAX};
 
@@ -168,7 +169,7 @@ pub(super) fn flush_to_client(
     }
     // Each one, so that a snapshot a newer one replaces unsent is counted, whichever of the two threads was late.
     while let Ok(snap) = ch.telem_rx.pop() {
-        out.push_telemetry(&snap.to_bytes());
+        out.push_latest(KIND_BIN_TELEMETRY, &snap.to_bytes());
     }
     if let Some(dropped) = out.take_drop_report(Instant::now())
         && !send_event(out, &IpcEvent::TelemetryDropped { dropped })
@@ -212,8 +213,37 @@ pub(super) fn flush_to_client(
     true
 }
 
+fn streamed_imu(out: &mut ClientOut, ev: &IpcEvent) -> bool {
+    let (text, at) = match ev {
+        IpcEvent::AuxLine {
+            text, rx_link_s, ..
+        } => (text, *rx_link_s),
+        IpcEvent::LinkState { .. } => {
+            out.imu_error = None;
+            return false;
+        }
+        _ => return false,
+    };
+    let periodic = match parse(text) {
+        Some(ImuLine::Sample { .. }) => out.imu_error.take().is_none(),
+        Some(ImuLine::Restarted) => {
+            out.imu_error = None;
+            false
+        }
+        _ if text.starts_with("imu none") => {
+            out.imu_error.replace(text.clone()).as_ref() == Some(text)
+        }
+        _ => false,
+    };
+    periodic && at.unwrap_or_default() > out.imu_reply_until
+}
+
 pub(super) fn send_event(out: &mut ClientOut, ev: &IpcEvent) -> bool {
     match serde_json::to_vec(ev) {
+        Ok(bytes) if streamed_imu(out, ev) && !out.has_room() => {
+            out.push_latest(KIND_JSON_EVENT, &bytes);
+            true
+        }
         Ok(bytes) => out.push(KIND_JSON_EVENT, &bytes),
         Err(e) => {
             out.end(format!("an event could not be encoded: {e}"));
@@ -238,6 +268,20 @@ mod tests {
         drops: &mut Drops,
         out: &mut ClientOut,
     ) -> Vec<(String, u64)> {
+        flush_events(ch, drops, out)
+            .into_iter()
+            .filter_map(|ev| {
+                let name = ev["event"].as_str().filter(|n| n.ends_with("_dropped"))?;
+                Some((name.to_string(), ev["dropped"].as_u64().unwrap()))
+            })
+            .collect()
+    }
+
+    fn flush_events(
+        ch: &mut IpcChannels,
+        drops: &mut Drops,
+        out: &mut ClientOut,
+    ) -> Vec<serde_json::Value> {
         let mut tape_buf = Vec::new();
         let mut anchors = AnchorCursor::default();
         assert!(flush_to_client(
@@ -258,10 +302,7 @@ mod tests {
             if kind != KIND_JSON_EVENT {
                 continue;
             }
-            let ev: serde_json::Value = serde_json::from_slice(&payload).unwrap();
-            if let Some(name) = ev["event"].as_str().filter(|n| n.ends_with("_dropped")) {
-                got.push((name.to_string(), ev["dropped"].as_u64().unwrap()));
-            }
+            got.push(serde_json::from_slice(&payload).unwrap());
         }
         got
     }
@@ -273,6 +314,139 @@ mod tests {
         while out.has_room() {
             assert!(out.push(KIND_JSON_EVENT, filler));
         }
+    }
+
+    #[test]
+    fn a_stalled_reader_keeps_the_latest_imu_and_every_transition_and_reply() {
+        let mut ch = quiet_channels();
+        let (mut tx, rx) = rtrb::RingBuffer::new(9000);
+        ch.ser_event_rx = rx;
+        let mut drops = Drops::new(&ch);
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        let line = |seq, text: &str| IpcEvent::AuxLine {
+            seq,
+            text: text.into(),
+            rx_link_s: Some(f64::from(seq) / 200.0),
+        };
+        let sample = "imu 100 -200 8000 -12 34 5 6000 0123456";
+        let fault = "imu none (short read)";
+        let no_ack = "imu none (no ack at 0x68)";
+        fill(&mut out);
+        for seq in 1..=4000 {
+            tx.push(line(seq, fault)).unwrap();
+        }
+        for (seq, text) in [(4001, no_ack), (4002, no_ack), (4003, sample)] {
+            tx.push(line(seq, text)).unwrap();
+        }
+        for seq in 4004..=8003 {
+            tx.push(line(seq, sample)).unwrap();
+        }
+        let diag: IpcEvent = serde_json::from_str(include_str!(
+            "../../../../../tests/fixtures/ipc_follow_diag_event.json"
+        ))
+        .unwrap();
+        let IpcEvent::FollowDiag(mut other) = diag.clone() else {
+            unreachable!()
+        };
+        other.leg = 1;
+        let other = IpcEvent::FollowDiag(other);
+        let off = IpcEvent::MotorSupply { on: false };
+        let events = [
+            diag.clone(),
+            diag,
+            other.clone(),
+            other,
+            off.clone(),
+            off.clone(),
+            IpcEvent::LinkState {
+                up: false,
+                lost: true,
+                reason: "lost".into(),
+            },
+            IpcEvent::LinkState {
+                up: true,
+                lost: false,
+                reason: "connected".into(),
+            },
+            off,
+            line(8004, "boot"),
+            line(8005, "ok imu accel=4g gyro=500dps dlpf=3"),
+            IpcEvent::Reply {
+                id: 42,
+                ok: true,
+                text: "ok".into(),
+            },
+        ];
+        for ev in &events {
+            tx.push(ev.clone()).unwrap();
+        }
+        let wire = flush_events(&mut ch, &mut drops, &mut out);
+        let got: Vec<_> = wire
+            .into_iter()
+            .filter(|e| e["event"] != "filler")
+            .collect();
+        let mut want = vec![
+            line(1, fault),
+            line(4001, no_ack),
+            line(4003, sample),
+            line(8003, sample),
+        ];
+        want.extend(events);
+        assert_eq!(
+            serde_json::Value::Array(got),
+            serde_json::to_value(want).unwrap()
+        );
+        tx.push(line(8006, sample)).unwrap();
+        tx.push(line(8007, sample)).unwrap();
+        let resumed = flush_events(&mut ch, &mut drops, &mut out);
+        assert_eq!(resumed[0]["seq"], 8006);
+        assert_eq!(resumed[1]["seq"], 8007);
+        assert_eq!(
+            &resumed[2..],
+            &[serde_json::json!({"event":"telemetry_dropped","dropped":7999})]
+        );
+    }
+
+    #[test]
+    fn an_imu_query_and_the_stream_have_indistinguishable_answers() {
+        use super::super::{LinkTime, handle_client_frame};
+        let mut ch = quiet_channels();
+        let (mut tx, rx) = rtrb::RingBuffer::new(8);
+        ch.ser_event_rx = rx;
+        let mut drops = Drops::new(&ch);
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        let mut clock = LinkTime::new(Instant::now(), None);
+        fill(&mut out);
+        assert!(handle_client_frame(
+            &mut out,
+            (KIND_JSON_CMD, br#"{"cmd":"aux","id":5,"text":"imu"}"#),
+            &mut clock,
+            &false.into(),
+            &0.into(),
+            &mut ch,
+            &mut StopWaiters::default()
+        ));
+        tx.push(IpcEvent::Reply {
+            id: 5,
+            ok: true,
+            text: "ok".into(),
+        })
+        .unwrap();
+        for (seq, t) in [(7, 0.01), (8, 0.02), (9, 0.025), (10, 6.0), (11, 6.005)] {
+            tx.push(IpcEvent::AuxLine {
+                seq,
+                text: "imu 100 -200 8000 -12 34 5 6000 0123456".into(),
+                rx_link_s: Some(t),
+            })
+            .unwrap();
+        }
+        let got = flush_events(&mut ch, &mut drops, &mut out);
+        assert_eq!(
+            got.iter()
+                .filter_map(|e| e["seq"].as_u64())
+                .collect::<Vec<_>>(),
+            [7, 8, 9, 11]
+        );
     }
 
     #[test]

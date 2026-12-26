@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+import select
 import socket
+import struct
 import tempfile
 import threading
 import time
+from copy import replace
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +22,9 @@ from host.rtclient.conn import RtClient, RtDaemonProcess, RtError
 from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine, silence_s
 from host.rtclient.protocol import Telemetry
+from host.served.rtrun import RtRunner
+from host.session.basicmodes import Follow
+from tests.livestub import host_stub
 from tests.manualclock import ManualClock
 from tests.test_rtclient_telemetry_golden import GOLDEN
 from tests.waiting import wait_until
@@ -156,4 +162,60 @@ def test_a_daemon_that_says_nothing_is_a_lost_link_and_a_host_that_has_yet_to_re
             m.gate.set()
             wait_until(lambda: m.frames == 3, what="the frames that lay there")
             assert not m.client.unread() and m.lost is None
+            assert m.rx == 0, "reading the backlog did not advance the board's clock"
         m.client.close()
+
+
+@pytest.mark.parametrize(
+    ("age", "work", "interruption", "ttl"),
+    [
+        (0, 0, "", 0.050),
+        (0, 0.020, "", 0.030),
+        (0, 0.046, "", None),
+        (0, 5, "", None),
+        (0, 0.010, "stop", None),
+        (0.265, 0.010, "", None),
+        (5, 0, "pending", None),
+        (5, 0, "applied", 0.050),
+        (0, 0, "untimed", None),
+    ],
+)
+def test_a_stream_target_expires_from_its_computation_on_the_applied_reads(
+    age: float, work: float, interruption: str, ttl: float | None
+) -> None:
+    def pose(_t: float) -> list[float]:
+        m.clock.sleep(work)
+        if interruption == "stop":
+            runner.stop_pending = lambda: True
+        return [0.0] * 6
+
+    with tempfile.TemporaryDirectory(dir="/tmp") as d, socket.socket(socket.AF_UNIX) as listener:
+        listener.bind(f"{d}/s")
+        listener.listen(1)
+        m = _Connected(Path(d) / "s")
+        assert m.client is not None
+        daemon, _ = listener.accept()
+        try:
+            runner = RtRunner(host_stub(mode=Follow(pose)), m, m.clock)
+            m.telemetry_cb = runner.on_telemetry
+            m.handle_event({"event": "link_state", "up": True, "reason": ""})
+            snap = proto.decode_telemetry(bytes.fromhex(GOLDEN["hex"]))
+            m.take(snap)
+            runner.mirror_host()
+            m.clock.sleep(age)
+            if interruption in ("pending", "applied", "untimed"):
+                stamp = float("nan") if interruption == "untimed" else snap.link_s + age
+                m.take(replace(snap, ticks=snap.ticks + 1, link_s=stamp))
+                if interruption != "pending":
+                    runner.mirror_host()
+            runner.orders.step()
+            assert bool(select.select([daemon], [], [], 0)[0]) == (ttl is not None)
+            assert bool(runner.host.asked) == (ttl is not None)
+            if ttl is not None:
+                daemon.settimeout(1)
+                target = proto.read_frame(daemon)
+                assert target is not None and target[0] == proto.KIND_BIN_POSE
+                assert struct.unpack("<7d", target[1])[-1] == pytest.approx(ttl)
+        finally:
+            m.client.close()
+            daemon.close()

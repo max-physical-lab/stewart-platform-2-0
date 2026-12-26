@@ -382,7 +382,13 @@ fn handle_client_frame(
             ),
         },
         KIND_JSON_CMD => match serde_json::from_slice::<IpcCommand>(payload) {
-            Ok(cmd) => dispatch_json_cmd(out, cmd, shutdown, estop, ch, stops),
+            Ok(cmd) => {
+                // One-shot IMU answers look like stream samples throughout espaux.WAIT_MAX.
+                if matches!(&cmd, IpcCommand::Aux { text, .. } if text.trim().starts_with("imu")) {
+                    out.imu_reply_until = link.tick_s() + 5.0;
+                }
+                dispatch_json_cmd(out, cmd, shutdown, estop, ch, stops)
+            }
             Err(e) => send_event(
                 out,
                 &IpcEvent::Reply {

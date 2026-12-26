@@ -937,7 +937,7 @@ class RtMachine:
         self._rises.watch(self.log, snap, now)
         if snap.link_up:
             # the loss reason belongs to link_state alone: a frame sampled before the loss can land after its report
-            self.rx = now
+            self.rx = self.host_time(snap.link_s)
             self._last_said = snap.board_state or self._last_said
         self._log_relabels(snap)
         if self.telemetry_cb is not None:
