@@ -3006,3 +3006,4 @@ agc12 cmd late-commands-do-not-end agcbase2-cmdage sh tools/test-one.sh tests/te
 agc13 cmd late-commands-do-not-end agcbase2-loopmargin sh tools/test-one.sh tests/test_loopmargin.py
 agc14 cmd late-commands-do-not-end agcbase2-feasible sh tools/test-one.sh tests/test_balance_feasible.py
 agc15 cmd late-commands-do-not-end agcbase2-ballrun sh tools/test-one.sh tests/test_ballrun.py
+agc16 cmd late-commands-do-not-end agcbase2-camera sh tools/test-one.sh tests/test_camera_lost.py
