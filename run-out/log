@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_gyro_alarm_emu.py 58.9 s 606 MB
+ok  tests/test_motor_supply_emu.py 64.1 s 641 MB
+ok  tests/test_agentbench_emu.py 90.2 s 1810 MB
+ok  tests/test_sim_stack_parity.py 33.6 s 936 MB
+ok  tests/test_hold_hub.py 33.8 s 1086 MB
+ok  tests/test_balance_ending_emu.py 98.4 s 1100 MB
+ok  tests/test_real_server.py 15.8 s 1067 MB
+ok  tests/test_emucam.py 18.1 s 599 MB
+ok  tests/test_stream_omega.py 5.9 s 374 MB
+ok  tests/test_rtclient_rawlog_e2e.py 4.1 s 336 MB
+ok  tests/test_trim_freeze_owners.py 28.9 s 1088 MB
+ok  tests/test_apart.py 32.7 s 803 MB
+ok  tests/test_rtclient_config_ref.py 4.1 s 344 MB
+ok  tests/test_modectx.py 3.9 s 347 MB
+ok  tests/test_real_stop_modes.py 3.7 s 341 MB
+ok  tests/test_follow_check_parity.py 6.7 s 251 MB
+ok  tests/test_host_shutdown.py 3.1 s 284 MB
+ok  tests/test_run_replaced.py 3.3 s 343 MB
+ok  tests/control_gate_table.test.mjs 0.6 s 87 MB
+ok  tests/test_stream_verb.py 3.1 s 315 MB
+ok  tests/test_session_end_fatal.py 2.6 s 315 MB
+ok  tests/test_rezero_handshake.py 3.5 s 282 MB
+ok  tests/control_follow.test.mjs 0.8 s 96 MB
+ok  tests/test_calib.py 2.2 s 174 MB
+ok  tests/script_rundata.test.mjs 1.0 s 94 MB
+ok  tests/test_thread_qos.py 1.8 s 283 MB
+ok  tests/desk_dispose.test.mjs 0.8 s 115 MB
+ok  tests/control_drag.test.mjs 0.6 s 89 MB
+ok  tests/control_refusal_route.test.mjs 0.6 s 99 MB
+cloudgreen: the cores were 96 % busy, memory peaked at 3.0 GB
+parts 29 passed 161 skipped 8 red 0 red_once []
