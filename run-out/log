@@ -1,0 +1,49 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new single 1000 us med p99 max over1250 wall/cpu (2.44, 4.52, 29.38, 0) (2.82, 6.1, 30.04, 0)
+new step128 1000 us med p99 max over1250 wall/cpu (67.57, 87.06, 106.92, 0) (67.96, 87.68, 107.64, 0)
+hist first N 128
+new hist128 1000 us med p99 max over1250 wall/cpu (153.92, 301.82, 580.07, 0) (154.57, 303.01, 588.87, 0)
+hist first N 1
+new hist120 1000 us med p99 max over1250 wall/cpu (404.43, 517.86, 994.21, 0) (405.2, 518.87, 999.18, 0)
+Traceback (most recent call last):
+  File "<string>", line 47, in <module>
+    elif tag.startswith('frame'):obj=copy.deepcopy(b)
+                                     ~~~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.13/copy.py", line 163, in deepcopy
+    y = _reconstruct(x, memo, *rv)
+  File "/usr/local/lib/python3.13/copy.py", line 260, in _reconstruct
+    state = deepcopy(state, memo)
+  File "/usr/local/lib/python3.13/copy.py", line 137, in deepcopy
+    y = copier(x, memo)
+  File "/usr/local/lib/python3.13/copy.py", line 222, in _deepcopy_dict
+    y[deepcopy(key, memo)] = deepcopy(value, memo)
+                             ~~~~~~~~^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/copy.py", line 163, in deepcopy
+    y = _reconstruct(x, memo, *rv)
+  File "/usr/local/lib/python3.13/copy.py", line 260, in _reconstruct
+    state = deepcopy(state, memo)
+  File "/usr/local/lib/python3.13/copy.py", line 137, in deepcopy
+    y = copier(x, memo)
+  File "/usr/local/lib/python3.13/copy.py", line 222, in _deepcopy_dict
+    y[deepcopy(key, memo)] = deepcopy(value, memo)
+                             ~~~~~~~~^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/copy.py", line 163, in deepcopy
+    y = _reconstruct(x, memo, *rv)
+  File "/usr/local/lib/python3.13/copy.py", line 260, in _reconstruct
+    state = deepcopy(state, memo)
+  File "/usr/local/lib/python3.13/copy.py", line 137, in deepcopy
+    y = copier(x, memo)
+  File "/usr/local/lib/python3.13/copy.py", line 222, in _deepcopy_dict
+    y[deepcopy(key, memo)] = deepcopy(value, memo)
+                             ~~~~~~~~^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/copy.py", line 152, in deepcopy
+    rv = reductor(4)
+TypeError: cannot pickle 'ruckig.Trajectory' object
+Traceback (most recent call last):
+  File "<stdin>", line 69, in <module>
+  File "<stdin>", line 68, in measure
+  File "/usr/local/lib/python3.13/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['uv', 'run', 'python', '-c', '\nfrom collections import deque\nfrom types import SimpleNamespace\nimport time,sys,copy,json\nimport numpy as np\nfrom host.session.modes import Balance\nfrom hw.camera import Camera,Frame\nfrom control.balancer import Balancer\nfrom control import kfkernel as K\nfrom control.estimator import BallKF\ncam=Camera(json.load(open(\'web/assets/rig.json\')))\nlevel=np.array([0.,0.,30.,0.,0.,0.])\nR,x=np.eye(3),cam.center+level[:3]\nhost=SimpleNamespace(setpoint=level.copy(),ticks=deque(),belief=lambda t:(R,x,0.))\ndef init():\n    law=Balancer(.55,(0.,0.,60.),12.)\n    law.shape(18.6,9000.)\n    b=Balance(law,.55,12.,cam,base=level,log=False)\n    b.pose(0.,host)\n    return b\ndef make(t):\n    p=x+np.array([50.*np.cos(4*t),50.*np.sin(4*t),cam.plate_top+12.])\n    return Frame(t,t,cam.project(p,R),np.zeros(2),d_px=cam.diameter(p,R,12.))\ndef report(tag,wall,cpu):\n    print(sys.argv[1],tag,len(wall),\'us med p99 max over1250 wall/cpu\',*[(*np.round(np.percentile(a,[50,99,100]),2).tolist(),np.sum(np.array(a)>1250).item()) for a in [wall,cpu]],flush=True)\nb=init(); lag=0.\nfor j in range(1,801):\n    if j%7==0:b.frame(make(j/800),host)\n    b.pose(j/800,host)\nfor tag in [\'single\',\'step128\',\'hist128\',\'hist120\',\'frame1\',\'frame15\',\'frame24\']:\n    times=[]; run=[]\n    if tag.startswith(\'frame\'):\n        m=int(tag.removeprefix(\'frame\'))\n        batch=[make(1.+i/120) for i in range(1,m+1)]\n    if tag in (\'hist128\',\'hist120\'):\n        k=init()\n        f=k.est;f.correct(0.,np.array([-120.,0.]))\n        f._x[2]=f.x[2]=2000. if tag==\'hist128\' else 200.\n        if tag==\'hist128\':\n            f.predict(.12,np.zeros(2)); at=.271\n        else:\n            for i in range(1,121):f.predict(i/800,np.zeros(2))\n            at=.301\n        if hasattr(K,"_turns"):print(\'hist first N\',K._turns(f._x,f._in[0][1],f._s))\n    for j in range(1100 if tag!=\'frame24\' else 650):\n        if tag.startswith(\'hist\'):obj=copy.deepcopy(k)\n        elif tag.startswith(\'frame\'):obj=copy.deepcopy(b)\n        else:\n            X=np.zeros(K.N);P=np.eye(K.N);dt=.12 if tag==\'step128\' else 1/800\n            X[2]=2000. if tag==\'step128\' else 200.\n            if K.N==16:X[15]=100.\n        cpu=time.thread_time_ns(); start=time.perf_counter_ns()\n        if tag.startswith(\'hist\'):obj.pose(at,host)\n        elif tag.startswith(\'frame\'):\n            for frame in batch:obj.frame(frame,host)\n            obj.pose(batch[-1].t,host)\n        else:K.step(X,P,50.,0.,dt,b.est._s)\n        elapsed=(time.perf_counter_ns()-start)/1e3\n        own=(time.thread_time_ns()-cpu)/1e3\n        if j>=100:times.append(elapsed);run.append(own)\n    report(tag,times,run)\n', 'new']' returned non-zero exit status 1.
