@@ -1,0 +1,51 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.27s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/fc1d7d68edf0662c/out/sp2_core-fc1d7d68edf0662c)
+
+running 11 tests
+test safety::turnjump::tests::a_repeated_stamp_is_no_going_back_so_it_does_not_reopen_the_settle ... ok
+test safety::turnjump::tests::a_stamp_that_went_back_opens_a_new_settle ... ok
+test safety::turnjump::tests::a_step_past_the_sent_history_is_a_relabel_at_any_span ... FAILED
+test safety::turnjump::tests::a_step_with_no_known_command_is_a_relabel ... ok
+test safety::turnjump::tests::a_step_the_command_explains_is_motion_and_one_it_does_not_is_a_relabel ... FAILED
+test safety::turnjump::tests::a_turn_off_at_the_first_read_back_after_a_long_gap_is_a_relabel ... ok
+test safety::turnjump::tests::a_turn_one_status_after_a_gap_is_a_relabel_though_the_crank_could_move_it ... ok
+test safety::turnjump::tests::the_drives_of_the_previous_frame_count_as_driven ... FAILED
+test safety::turnjump::tests::the_same_step_after_the_settle_is_motion_when_the_crank_could_make_it ... ok
+test safety::turnjump::tests::v_max_is_the_shared_f5_ceiling_through_the_gearbox ... ok
+test safety::turnjump::tests::the_first_read_of_a_session_opens_the_settle_too ... ok
+
+failures:
+
+---- safety::turnjump::tests::a_step_past_the_sent_history_is_a_relabel_at_any_span stdout ----
+
+thread 'safety::turnjump::tests::a_step_past_the_sent_history_is_a_relabel_at_any_span' (1576) panicked at crates/sp2-core/src/safety/turnjump.rs:385:13:
+assertion `left == right` failed: span 0.04 s
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- safety::turnjump::tests::a_step_the_command_explains_is_motion_and_one_it_does_not_is_a_relabel stdout ----
+
+thread 'safety::turnjump::tests::a_step_the_command_explains_is_motion_and_one_it_does_not_is_a_relabel' (1577) panicked at crates/sp2-core/src/safety/turnjump.rs:325:13:
+assertion `left == right` failed: span 0.04 s, sent 0 deg, step 11.25 deg
+  left: 0
+ right: 1
+
+---- safety::turnjump::tests::the_drives_of_the_previous_frame_count_as_driven stdout ----
+
+thread 'safety::turnjump::tests::the_drives_of_the_previous_frame_count_as_driven' (1581) panicked at crates/sp2-core/src/safety/turnjump.rs:372:9:
+assertion `left == right` failed
+  left: None
+ right: Some((1, true))
+
+
+failures:
+    safety::turnjump::tests::a_step_past_the_sent_history_is_a_relabel_at_any_span
+    safety::turnjump::tests::a_step_the_command_explains_is_motion_and_one_it_does_not_is_a_relabel
+    safety::turnjump::tests::the_drives_of_the_previous_frame_count_as_driven
+
+test result: FAILED. 8 passed; 3 failed; 0 ignored; 0 measured; 127 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
