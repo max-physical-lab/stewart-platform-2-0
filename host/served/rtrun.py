@@ -64,7 +64,8 @@ class RtRunner:
         # the daemon's ticks as its tape brought them (each sample, timed or not): what mark/since count (#1528)
         self.tape_ticks = 0
         self._stop = threading.Event()
-        self._applied_ticks = -1
+        self.applied_snap: Telemetry | None = None
+        self._gap: str | None = None
         # the ticks heard of and not in the host's history yet (host time s, setpoint), under _rec_lock: more than the history keeps is of no use
         self._heard: deque[tuple[float, Sequence[float]]] = deque(maxlen=math.ceil(HISTORY * self.rate))
         self._timed = True  # the last telemetry mirrored had a host time
@@ -186,19 +187,28 @@ class RtRunner:
 
     def mirror_host(self) -> None:
         """Mirror what the daemon has said since into the host (the runner loop's step): the latest telemetry, once, and the ticks the tape brought."""
-        if (snap := self._pending_snap) is not None and snap.ticks != self._applied_ticks:
-            self._mirror_snap(snap)
-        elif (why := self.machine.silent) is not None and self.host.power != "fault":
-            with self.lock:
-                self.host.power = "fault"  # as a frame with the link down has it: what drives is over (#2003)
-            if self.log is not None:
-                self.log.add("daemon_silent", why=why)
+        self._mirror_snap()
         self._mirror_tape()
 
-    def _mirror_snap(self, snap: Telemetry) -> None:
-        self._applied_ticks, st, now = snap.ticks, self.machine.to_status(snap), self.clock.now()
-        ts = self.machine.host_time(snap.link_s)  # (NaN: no link time; the setpoint history keeps only timed ticks)
+    def _withhold_board(self, why: str) -> None:
+        self.host.power = "fault"
+        self._timed = False
+        self.host.ticks.clear()
+        if self.log is not None and self._gap != why:
+            self.log.add("daemon_silent" if self.machine.silent else "telemetry_stale", why=why)
+        self._gap = why
+
+    def _mirror_snap(self) -> None:
         with self.lock:
+            snap = self._pending_snap
+            if (why := self.machine.telemetry_gap(snap)) is not None:
+                self._withhold_board(why)
+                return
+            self._gap = None
+            if snap is None or snap is self.applied_snap:
+                return
+            self.applied_snap, st, now = snap, self.machine.to_status(snap), self.clock.now()
+            ts = self.machine.host_time(snap.link_s)
             self.host.t, self.host.power, self.host.unreachable = now, snap.board_state or "fault", snap.unreachable
             self.host.lost = "the crank angles have no platform pose" if snap.lost_pose else None
             if (

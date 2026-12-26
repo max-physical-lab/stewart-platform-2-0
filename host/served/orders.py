@@ -258,6 +258,9 @@ class Orders:
                 self._held_at = r.clock.now()
             elif self._hold.late is not None and self._hold.sent is None:
                 self._hold.send(client)
+            # The loop can stall between mirroring the board and taking this lock.
+            if r.machine.telemetry_gap(r.applied_snap) is not None:
+                return
             mode = r.host.mode
             if self._path is not None:
                 if zeros.recovering(mode):

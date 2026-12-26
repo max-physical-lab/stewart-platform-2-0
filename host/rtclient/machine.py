@@ -406,8 +406,16 @@ class RtMachine:
             return None
         return f"sp2-daemon has said nothing for over {limit:.2g} s"
 
+    def telemetry_gap(self, snap: Telemetry | None) -> str | None:
+        """Why a frame cannot describe the board now. Unread bytes rule out silence, but cannot make an old sample current."""
+        if self._client is None or snap is None:
+            return self.silent
+        if self.clock.now() - self.host_time(snap.link_s) <= silence_s(self._rate_hz):
+            return None
+        return self.silent or "stale daemon telemetry"
+
     def _snap(self) -> Telemetry | None:
-        """The daemon's last frame; None: no daemon. While it is silent the frame says of the board what one with the link down does: nothing."""
+        """The daemon's last frame, with the board fields withheld until current. None when disconnected."""
         if (
             (c := self._client) is None
             or not c.connected
@@ -415,7 +423,7 @@ class RtMachine:
             or (s := c.latest_telemetry()) is None
         ):
             return None
-        return s if self.silent is None else s.unlinked()
+        return s if self.telemetry_gap(s) is None else s.unlinked()
 
     @property
     def client(self) -> RtClient | None:
@@ -432,7 +440,7 @@ class RtMachine:
         if (s := self._snap()) is None:
             return self.reader_failed or self._link_lost or "IPC disconnected"
         # a recorded loss outranks the snapshot: telemetry can trail the link_state report either way
-        return self._link_lost or (None if s.link_up else self.silent or "link down")
+        return self._link_lost or (None if s.link_up else self.telemetry_gap(s) or "link down")
 
     @property
     def qok(self) -> int:
@@ -571,7 +579,7 @@ class RtMachine:
         valid = np.array([(snap.qok >> i) & 1 for i in range(6)], dtype=bool)
         t_a, q_a = np.where(valid, snap.t_read, np.nan), np.where(valid, snap.q_read, np.nan)
         st = snap.board_state or ("fault" if not snap.link_up else "off")
-        fault = self.last_trip if snap.tripped else (self.board_fault if snap.link_up else self._lost_fault())
+        fault = self.last_trip if snap.tripped else (self.board_fault if snap.link_up else self._lost_fault(snap))
         return Status(
             t_a,
             q_a,
@@ -584,10 +592,10 @@ class RtMachine:
             snap.back,
         )
 
-    def _lost_fault(self) -> str:
-        """A lost link's fault (#1532): the daemon's reason, or that it is silent, and the state the board last said while the link was up, when it said one."""
+    def _lost_fault(self, snap: Telemetry) -> str:
+        """The reason reads are unavailable and the state the board last reported while linked."""
         said = f" (the G474 last said {self._last_said})" if self._last_said is not None else ""
-        return f"link lost: {self._link_lost or self.silent or 'link down'}{said}"
+        return f"link lost: {self._link_lost or self.telemetry_gap(snap) or 'link down'}{said}"
 
     def _call_rpc(self, cmd: str, params: dict[str, Any] | None = None) -> str:
         try:
@@ -937,7 +945,7 @@ class RtMachine:
         self._rises.watch(self.log, snap, now)
         if snap.link_up:
             # the loss reason belongs to link_state alone: a frame sampled before the loss can land after its report
-            self.rx = now
+            self.rx = self.host_time(snap.link_s)
             self._last_said = snap.board_state or self._last_said
         self._log_relabels(snap)
         if self.telemetry_cb is not None:
@@ -1259,8 +1267,8 @@ class RtMachine:
         """Events `handle_event` does not route. `config_reply` is the daemon's steady CONFIG outcome (no client waits on it);
         `telemetry_dropped` is the running total of telemetry frames this client missed because its socket or the daemon's IPC
         thread was behind (rtcore client_out.rs, #1328), and `tape_dropped` the running total of tape samples the daemon dropped since this client connected
-        because its ring was full (ipc.rs `DropReport`, #1328), and `events_dropped` the running total of one-shot events the daemon's
-        threads could not queue to the IPC thread (event_tx.rs, #1458): each is a gap in what the client got. Any other event is logged,
+        because its ring was full (ipc.rs `DropReport`, #1328), and `events_dropped` the running total of ring losses and periodic
+        events omitted for a slow reader: each is a gap in what the client got. Any other event is logged,
         never dropped (rule 13)."""
         if kind == "config_reply":
             self.log.add(
