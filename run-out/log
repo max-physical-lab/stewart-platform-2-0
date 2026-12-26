@@ -1,0 +1,20 @@
+244 +             levelled.append(
+245 +                 pose.copy()
+246 +             )  # (the pose the watchdog holds from: judged there, not at the braked Hold after it)
+247 |         return pose
+    |
+
+1 file would be reformatted, 1596 files already formatted
+lint: ruff-format FAILED (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (1 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (1 s)
+lint: imports ok (0 s)
+lint: lizard ok (0 s)
+lint: failed: ruff-format (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 1s  (01-sh-tools-lint-sh.log)
+lint_rc=1
