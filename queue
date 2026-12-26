@@ -3016,3 +3016,4 @@ agc24 cmd late-commands-do-not-end agcfin-tapeticks sh tools/test-one.sh tests/t
 agc25 cmd late-commands-do-not-end agcfin-feasible sh tools/test-one.sh tests/test_balance_feasible.py
 agc26 cmd late-commands-do-not-end agcfin-realmodes sh tools/test-one.sh tests/test_real_modes_emu.py
 agc27 cmd late-commands-do-not-end agcfin-balancer sh tools/test-one.sh tests/test_balancer.py
+agc28 cmd late-commands-do-not-end agcfin-clockoffset sh tools/test-one.sh tests/test_rtclient_clock_offset.py
