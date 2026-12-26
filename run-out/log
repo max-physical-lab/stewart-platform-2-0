@@ -1,0 +1,23 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.74s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/fc1d7d68edf0662c/out/sp2_core-fc1d7d68edf0662c)
+
+running 1 test
+test engine::tick::tests::trim_snap::a_crank_that_moved_before_the_snap_is_carried_by_its_own_rate ... FAILED
+
+failures:
+
+---- engine::tick::tests::trim_snap::a_crank_that_moved_before_the_snap_is_carried_by_its_own_rate stdout ----
+
+thread 'engine::tick::tests::trim_snap::a_crank_that_moved_before_the_snap_is_carried_by_its_own_rate' (18391) panicked at crates/sp2-core/src/engine/tick/tests/trim_snap.rs:132:5:
+leg 1 moved 0.19999999999999987 deg: its own rate over the read age was not carried
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    engine::tick::tests::trim_snap::a_crank_that_moved_before_the_snap_is_carried_by_its_own_rate
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 130 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
