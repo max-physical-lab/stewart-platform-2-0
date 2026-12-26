@@ -1,0 +1,48 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T02:59:01.411+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 488 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the motor supply is wanted on and is not switched on yet: the supply reads 'off', want 'off'
+the lamp read 0 with 1 asked last: sent again
+RATE ('off', 'loop', 5) 2.002 2.566 {'tape': 129429, 'imu': 22691, 'telem': 22583, 'motor_supply': 400, 'health': 6190, 'reply': 749} (11.185196475739891, 'fault', 'Hold', False, None) off
+WAKE ('off', 'loop', 5) 5.0 4.011 None 0 0.013 None
+the event loop was held 4926 ms (no request answered meanwhile)
+RESULT ('off', 'loop', 5) fatal False failed None ipc True None last (16.474342470030123, 'fault', 'Hold', False, None) mode Hold auxlost 0 lease 2 drops {} expiry []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+BOARD ('off', 'loop', 5) [(0.0, ('fault', ['off']))] through 4.01 quiet [(0, 0)] aux 801
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T02:59:20.916+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 488 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the motor supply is wanted on and is not switched on yet: the supply reads 'off', want 'off'
+the lamp read 0 with 1 asked last: sent again
+RATE ('off', 'loop', 10) 2.004 2.494 {'tape': 129442, 'imu': 22641, 'telem': 22562, 'motor_supply': 399, 'health': 6176, 'reply': 718} (7.417148572000378, 'fault', 'Hold', False, None) off
+WAKE ('off', 'loop', 10) 10.0 7.637 None 0 0.009 None
+the event loop was held 9992 ms (no request answered meanwhile)
+RESULT ('off', 'loop', 10) fatal False failed None ipc True None last (16.271448572000377, 'fault', 'Hold', False, None) mode Hold auxlost 0 lease 2 drops {} expiry []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+BOARD ('off', 'loop', 10) [(0.001, ('fault', ['off']))] through 7.636 quiet [(0, 0)] aux 1527
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T02:59:45.735+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 488 bytes held from before the open: in the raw log, not decoded
+the motor supply is wanted on and is not switched on yet: the supply reads 'off', want 'off'
+the lamp read 0 with 1 asked last: sent again
+RATE ('off', 'loop', 20) 2.005 2.647 {'telem': 23270, 'tape': 131958, 'imu': 22582, 'motor_supply': 399, 'health': 6176, 'reply': 748} (7.791958252999897, 'fault', 'Hold', False, None) off
+WAKE ('off', 'loop', 20) 20.0 14.758 None 0 0.005 None
+the event loop was held 19997 ms (no request answered meanwhile)
+RESULT ('off', 'loop', 20) fatal False failed None ipc True None last (23.70160293749003, 'fault', 'Hold', False, None) mode Hold auxlost 0 lease 2 drops {} expiry []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+BOARD ('off', 'loop', 20) [(0.0, ('fault', ['off']))] through 14.757 quiet [(0, 0)] aux 2952
