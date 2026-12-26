@@ -1,0 +1,48 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-26T00:33:12.550+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+RATE ('balance', 'link', 10) 2.001 3.796 {'tape': 134370, 'imu': 23467, 'telem': 23311, 'motor_supply': 390, 'health': 6348, 'reply': 242} (11.115554285748008, 'on', 'PoseStream', False, 0.0) on
+sp2-daemon ipc: client disconnected: its output queue (262144 bytes) is full: a frame of kind 0x83 could not be queued (308 telemetry frames were dropped for it)
+WAKE ('balance', 'link', 10) 17.125 10.0 None 63 10.012 None
+the event loop was held 17056 ms (no request answered meanwhile)
+Exception in thread rt-syncwaiting for the motor power: a look failed (LinkError: IPC send failed: [Errno 32] Broken pipe); it is tried again
+:
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 241, in _send_raw
+    self._sock.sendall(data)
+    ~~~~~~~~~~~~~~~~~~^^^^^^
+OSError: [Errno 9] Bad file descriptor
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/local/lib/python3.13/threading.py", line 995, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+    fn()
+    ~~^^
+  File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 256, in _loop
+    self.orders.step()
+    ~~~~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/host/served/orders.py", line 267, in step
+    client.send_pose_target(pose, POSE_TTL_S)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 250, in send_pose_target
+    self._send_raw(proto.pack_fast_target(proto.KIND_BIN_POSE, tuple(map(float, pose)), ttl_s))
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 247, in _send_raw
+    raise RtError(why) from e
+host.rtclient.conn.RtError: IPC send failed: [Errno 9] Bad file descriptor
+fatal: the host died: RtError: IPC send failed: [Errno 9] Bad file descriptor (the host's stop did not reach sp2-daemon (LinkError: sp2-daemon IPC not connected); the board's host-quiet hold is the backstop)
+RESULT ('balance', 'link', 10) fatal True failed RtError: IPC send failed: [Errno 9] Bad file descriptor (the host's stop did not reach sp2-daemon (LinkError: sp2-daemon IPC not connected); the board's host-quiet hold is the backstop) ipc False IPC send failed: [Errno 32] Broken pipe last (11.13555088812214, 'on', 'PoseStream', False, 7.507462762918138) mode Brake auxlost 0 lease None drops {} expiry []
+BOARD ('balance', 'link', 10) [(0.0, ('on', ['on'])), (6.629, ('stopped', ['on']))] through 9.998 quiet [(0, 0)] aux 2001
