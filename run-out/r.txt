@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+S4-control-fifo: mark=10 judged=B(post-origin) leg0=0.3927 (TURN=0.3927)
+S1-two-snap-older: mark=90 judged=A(pre-origin) leg0=0.0000 (TURN=0.3927)
+S1b same-snap mark would be: 100 (read_after needs now>that: A@95/96 excluded)
+S2-msg-none-entry: mark=50 judged=A(pre-origin) leg0=0.0000 (TURN=0.3927)
+S3-nan-mark: mark=nan isfinite=False -> zero_round uses -inf
+S5-noop-crc: mark=10 judged=A(pre-origin) leg0=0.0000 (TURN=0.3927)
+S6-cfg-timeout: _applied_stamp RAISED ValueError: rezero: the G474 reports cfg 0xaaaa not the ORIGIN's 0xbbbb within 0.5 s: the relabel is not confirmed, nothing is judged from its reads (link-clock t=0.50)
+S7-reboot-gap: mark=2 judged=B(post-origin) leg0=0.3927 (TURN=0.3927)
+done
