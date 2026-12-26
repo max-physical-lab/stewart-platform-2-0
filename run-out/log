@@ -1,0 +1,26 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T05:35:26.720+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+G1-tennis-0-move a 15.65 [True, False, 0.0, 1.16, None] [None, None, False, 0.00192]
+G1-tennis-0-move b 24.63 [True, False, 0.0, 1.02, 0.65] [None, None, True, 0.00164]
+G1-tennis-0-move l0 33.84 [True, False, 0.0, 1.1, 0.8668] [0.0274, 1.0899, True, 0.00032]
+G1-tennis-0-move l.3 40.84 [True, False, 0.0, 1.05, None] [0.3008, 0.4632, True, 0.0]
+G1-tennis-0-move r.1 47.61 [False, False, 31.2, 0.47, None] [None, None, False, 0.0]
+H3-tennis-0-move a 58.97 [False, True, 31.7, 41.95, None] [None, None, False, 0.0]
+H3-tennis-0-move b 71.43 [False, True, 32.6, 40.29, 0.625] [None, None, True, 0.00022]
+H3-tennis-0-move l0 82.97 [False, True, 30.9, 41.48, 0.8084] [0.0313, 0.8085, True, 0.00131]
+H3-tennis-0-move l.3 92.63 [False, True, 31.1, 41.27, None] [0.3008, 0.542, True, 0.00131]
+H3-tennis-0-move r.1 103.27 [False, True, 43.5, 41.29, None] [None, None, False, 0.00022]
+F3-tennis-0-move a 117.17 [False, True, 47.6, 58.32, 1.2501] [None, None, False, 0.0]
+F3-tennis-0-move b 130.37 [False, True, 58.0, 58.04, 1.1167] [None, None, True, 0.0004]
+F3-tennis-0-move l0 142.0 [False, True, 69.2, 59.15, None] [0.0342, 0.4667, True, 0.0]
+F3-tennis-0-move l.3 156.46 [False, True, 49.5, 59.45, 1.3081] [0.3011, 0.8248, True, 0.0004]
+F3-tennis-0-move r.1 168.85 [False, True, 42.1, 58.06, None] [None, None, False, 0.0]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
