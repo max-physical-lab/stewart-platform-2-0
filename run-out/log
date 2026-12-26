@@ -1,0 +1,69 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /home/user/stewart-platform-2-0/.venv/bin/python
+rootdir: /home/user/stewart-platform-2-0
+configfile: pyproject.toml
+plugins: xdist-3.8.0, timeout-2.4.0, platformdirs-4.13.3
+timeout: 600.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 56 items / 1 deselected / 55 selected
+
+tests/test_motor_supply_emu.py::test_off_asks_no_drive_anything_and_on_boots_every_leg_with_no_host_command PASSED [  1%]
+tests/test_motor_supply_emu.py::test_the_origins_of_a_power_up_stand_and_the_machine_enables PASSED [  3%]
+tests/test_motor_supply_emu.py::test_an_off_under_enabled_drives_is_taken_and_the_next_on_boots_them PASSED [  5%]
+tests/test_motor_supply_emu.py::test_an_off_in_the_middle_of_the_power_up_ends_it PASSED [  7%]
+tests/test_motor_supply_emu.py::test_an_off_after_a_drive_said_enabled_and_before_its_power_up_ended_is_recovered_by_the_next_on PASSED [  9%]
+tests/test_motor_supply_emu.py::test_a_drive_with_no_supply_takes_no_enable_zero_or_hold_and_the_power_up_gap_is_the_benchs PASSED [ 10%]
+tests/test_motor_supply_emu.py::test_a_drive_still_powering_up_answers_and_keeps_nothing_it_is_sent PASSED [ 12%]
+tests/test_motor_supply_emu.py::test_a_dark_drive_on_a_bus_another_drive_acknowledges_keeps_no_setting PASSED [ 14%]
+tests/test_motor_supply_emu.py::test_power_motor_on_makes_a_waiting_session_drivable_and_the_host_sends_no_power_command PASSED [ 16%]
+tests/test_motor_supply_emu.py::test_an_emulated_machine_nobody_asked_anything_of_is_fed_by_the_hub_and_a_deliberate_off_stays PASSED [ 18%]
+tests/test_motor_supply_emu.py::test_a_g474_reset_under_a_supply_asked_on_is_fed_again_and_one_asked_off_stays_off PASSED [ 20%]
+tests/test_motor_supply_emu.py::test_a_powered_emulator_is_fed_at_once_and_its_motor_off_darkens_the_drives_and_on_feeds_them_again PASSED [ 21%]
+tests/test_motor_supply_emu.py::test_frames_no_powered_drive_acknowledges_are_retransmitted_then_cancelled PASSED [ 23%]
+tests/test_motor_supply_emu.py::test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called[a finished move's hold] PASSED [ 25%]
+tests/test_motor_supply_emu.py::test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called[driving] PASSED [ 27%]
+tests/test_camd_lazy.py::test_a_video_frame_nobody_wants_is_not_decoded_and_a_wanted_one_is_bit_equal_to_the_plain_read PASSED [ 29%]
+tests/test_camd_lazy.py::test_idle_the_head_detects_at_the_idle_rate_and_decodes_only_the_frames_that_are_due PASSED [ 30%]
+tests/test_camd_lazy.py::test_a_camd_that_reads_at_the_cameras_full_rate_while_idle_is_caught PASSED [ 32%]
+tests/test_camd_lazy.py::test_a_stream_tap_gets_every_frame_decoded PASSED [ 34%]
+tests/test_camd_lazy.py::test_the_http_face_keeps_one_connection_for_many_requests PASSED [ 36%]
+tests/test_camd_lazy.py::test_the_hub_client_reuses_one_connection_and_redoes_one_camd_closed_while_idle PASSED [ 38%]
+tests/test_camd_lazy.py::test_a_consumer_that_does_not_watch_leaves_detection_at_the_idle_rate PASSED [ 40%]
+tests/test_camd_lazy.py::test_the_stream_asks_for_the_full_rate_only_while_its_owner_needs_it PASSED [ 41%]
+tests/test_camd_lazy.py::test_the_full_rate_is_asked_for_by_live_a_tap_power_or_a_pose_that_is_wanted PASSED [ 43%]
+tests/test_camd_lazy.py::test_an_emulated_machine_takes_the_cameras_full_rate_for_live_only_and_no_slip_verdict PASSED [ 45%]
+tests/test_balance_feasible.py::test_a_throw_of_the_ball_asks_for_less_than_the_plate_turns PASSED [ 47%]
+tests/test_balance_feasible.py::test_the_limits_hold_the_crank_within_the_budget PASSED [ 49%]
+tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it PASSED [ 50%]
+tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law PASSED [ 52%]
+tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[golf] PASSED [ 54%]
+tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[pingpong] PASSED [ 56%]
+tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[tennis] PASSED [ 58%]
+tests/test_balance_feasible.py::test_half_again_the_limit_breaks_the_budget PASSED [ 60%]
+tests/test_balance_feasible.py::test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses[False] PASSED [ 61%]
+tests/test_balance_feasible.py::test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses[True] PASSED [ 63%]
+tests/test_balance_feasible.py::test_a_shaper_too_fast_for_the_crank_breaks_the_budget PASSED [ 65%]
+tests/test_balance_feasible.py::test_the_grid_is_one_compiled_pass_the_links_reader_does_not_wait_behind PASSED [ 67%]
+tests/test_spawn_main.py::test_a_spawn_child_of_the_hub_entry_does_not_load_the_hub PASSED [ 69%]
+tests/test_realbuild_notready.py::test_a_device_not_ready_is_served_absent_and_its_port_let_go PASSED [ 70%]
+tests/test_realbuild_notready.py::test_another_refusal_still_raises PASSED [ 72%]
+tests/test_job_stopped_contract.py::test_the_sent_message_passes_the_schema_definition[written] PASSED [ 74%]
+tests/test_job_stopped_contract.py::test_the_sent_message_passes_the_schema_definition[before-first-stage] PASSED [ 76%]
+tests/test_job_stopped_contract.py::test_the_sent_message_passes_the_schema_definition[lens-record] PASSED [ 78%]
+tests/test_job_stopped_contract.py::test_the_message_carries_exactly_the_schema_fields PASSED [ 80%]
+tests/test_job_stopped_contract.py::test_a_stop_that_cancels_nothing_sends_no_message PASSED [ 81%]
+tests/test_job_stopped_contract.py::test_a_card_stop_of_a_lens_record_sends_its_report_after_the_verb_reply PASSED [ 83%]
+tests/test_job_stopped_contract.py::test_a_card_stop_of_a_running_fit_sends_its_report_once PASSED [ 85%]
+tests/test_drive_needs_machine_on.py::test_a_running_stream_is_not_re_targeted_when_the_machine_cannot_be_driven[machine off] PASSED [ 87%]
+tests/test_drive_needs_machine_on.py::test_a_running_stream_is_not_re_targeted_when_the_machine_cannot_be_driven[pose lost] PASSED [ 89%]
+tests/test_zerogate.py::test_the_gate_asks_once_per_backoff PASSED       [ 90%]
+tests/test_zerogate.py::test_a_busy_thread_is_reasked_at_the_next_gate PASSED [ 92%]
+tests/test_zerogate.py::test_no_ask_when_the_zeros_are_not_doubted PASSED [ 94%]
+tests/test_zerogate.py::test_the_gate_asks_the_check_while_the_fraction_is_pending PASSED [ 96%]
+tests/test_zerogate.py::test_a_refused_drive_while_a_recovery_move_runs_ends_no_proof_and_asks_nothing PASSED [ 98%]
+tests/test_zerogate.py::test_install_after_admission_finds_the_proof_it_was_admitted_under PASSED [100%]
+
+- generated xml file: /home/user/stewart-platform-2-0/design/out/estimates/junit/001798256727-25647.xml -
+================= 55 passed, 1 deselected in 179.24s (0:02:59) =================
