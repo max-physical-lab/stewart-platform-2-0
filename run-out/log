@@ -1,0 +1,37 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+daemon /root/.cache/sp2-rtcore/sp2-daemon-fce1d089fb03
+{"ts": "2026-12-26T06:12:16.822+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+{"ts": "2026-12-26T06:12:17.006+00:00", "level": "INFO", "event": "geometry", "logger": "host.emu.emulator", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+the lamp read 0 with 1 asked last: sent again
+G1-tennis-9-lie a 38.77 [True, True, 0.0, 42.69, None] [None, None, False, 0.00079]
+G1-tennis-19-lie a 38.72 [True, True, 0.0, 42.15, None] [None, None, False, 0.00052]
+G1-tennis-19-lie b 57.99 [True, True, 0.0, 42.1, None] [None, None, True, 0.00084]
+G1-tennis-9-lie b 58.28 [True, True, 0.0, 42.58, None] [None, None, True, 0.0]
+G1-tennis-9-lie l0 77.08 [True, True, 0.0, 42.5, None] [0.0365, 0.2965, True, 0.00057]
+G1-tennis-19-lie l0 77.44 [True, True, 0.0, 41.94, None] [0.026, 0.3635, True, 0.00053]
+G1-tennis-9-lie s14 94.44 [True, True, 0.0, 42.66, None] [0.2004, 0.4156, True, 0.0]
+G1-tennis-19-lie s14 95.47 [True, True, 0.0, 42.13, None] [0.2003, 0.4662, True, 0.00115]
+G1-tennis-9-lie r.05 113.93 [True, True, 0.0, 42.62, None] [None, None, False, 0.00204]
+G1-tennis-19-lie r.05 119.29 [True, True, 0.0, 42.96, None] [None, None, False, 0.00356]
+G1-tennis-9-lie r.2 134.48 [True, True, 0.0, 39.95, None] [None, None, False, 0.00079]
+G1-tennis-19-lie r.2 141.18 [True, True, 0.0, 42.15, None] [None, None, False, 0.00056]
+G1-tennis-9-lie r.4 153.41 [True, True, 0.0, 42.64, None] [None, None, False, 0.00058]
+G1-tennis-19-lie r.4 161.51 [True, True, 0.0, 41.28, None] [None, None, False, 0.00027]
+G1-tennis-9-lie r1 172.79 [True, True, 0.0, 43.71, None] [None, None, False, 0.00085]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+G1-tennis-19-lie r1 180.51 [True, False, 0.0, 41.3, None] [None, None, False, 0.0]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
