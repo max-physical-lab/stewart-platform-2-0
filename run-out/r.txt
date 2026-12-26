@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== steep pull, no sight
+t=1.0 sig=0.000 drag=143 P44=48415 lies=False
+t=2.0 sig=0.000 drag=130 P44=5025 lies=True
+t=3.0 sig=0.000 drag=118 P44=117559 lies=False
+t=4.0 sig=0.000 drag=118 P44=3412 lies=True
+t=5.0 sig=0.000 drag=118 P44=3412 lies=True
+t=6.0 sig=0.000 drag=101 P44=59439 lies=False
+t=7.0 sig=0.000 drag=102 P44=2860 lies=True
+t=8.0 sig=0.078 drag=105 P44=99795 lies=False
+t=9.0 sig=0.077 drag=105 P44=4856 lies=True
+t=10.0 sig=0.077 drag=105 P44=4856 lies=True
+t=11.0 sig=0.018 drag=101 P44=46163 lies=False
+t=12.0 sig=0.000 drag=100 P44=1056 lies=True
+end sig=0.000 drag=100.2
+== steep pull + sight .21 L1
+t=1.0 sig=0.207 drag=374 P44=31969 lies=True
+t=2.0 sig=0.208 drag=374 P44=24027 lies=True
+t=3.0 sig=0.240 drag=192 P44=121066 lies=False
+t=4.0 sig=0.079 drag=176 P44=3039 lies=True
+t=5.0 sig=0.079 drag=176 P44=3039 lies=True
+t=6.0 sig=0.000 drag=132 P44=61832 lies=False
+t=7.0 sig=0.040 drag=145 P44=7678 lies=True
+t=8.0 sig=0.000 drag=143 P44=101083 lies=False
+t=9.0 sig=0.085 drag=146 P44=5079 lies=True
+t=10.0 sig=0.085 drag=146 P44=5079 lies=True
+t=11.0 sig=0.307 drag=143 P44=45125 lies=False
+t=12.0 sig=0.331 drag=145 P44=2078 lies=True
+end sig=0.331 drag=144.5
