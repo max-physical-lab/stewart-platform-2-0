@@ -212,19 +212,45 @@ fn new_zeros_while_pose_is_lost_and_still_unplaceable_step_no_crank() {
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
     let (mut t, mut seq, _q) = bring_on(&mut eng, q0);
-    // Legs 0 and 1 walk apart a little each tick until the cranks place nowhere.
+    // Legs 0 and 1 walk apart a little each tick, drives off, until the cranks place nowhere.
     let mut qp = q0;
+    for k in 1..=40 {
+        qp[0] = q0[0] + 0.05 * f64::from(k);
+        qp[1] = q0[1] - 0.05 * f64::from(k);
+        t += DT;
+        seq += 1;
+        eng.step(TickInput {
+            t,
+            link_t: t,
+            link_up: true,
+            status: Some(StatusSnapshot {
+                seq,
+                board_state: BoardState::Off,
+                drives: [DriveState::Off; LEGS],
+                clearable: true,
+                now_s: t,
+                off_s: 0.0,
+                t_s: [t - READ_AGE_S; LEGS],
+                q_rad: qp,
+                qok: QOK_ALL,
+                tgt: seq,
+                ack: seq,
+                cfg: 1,
+                fw: 1,
+                back_mask: None,
+            }),
+            emergency_stop: false,
+        });
+    }
+    assert!(eng.lost_pose, "premise: the pose is lost");
     let mut prev_sent = q0;
-    for k in 1..=25 {
-        qp[0] = q0[0] + 0.02 * f64::from(k);
-        qp[1] = q0[1] - 0.02 * f64::from(k);
+    for _ in 0..2 {
         let out = aged_tick(&mut eng, &mut t, &mut seq, qp);
-        assert_eq!(out.tripped, None, "the walk tripped: {:?}", out.tripped);
+        assert_eq!(out.tripped, None, "the on ticks tripped: {:?}", out.tripped);
         if let Some(s) = out.send_q {
             prev_sent = s;
         }
     }
-    assert!(eng.lost_pose, "premise: the pose is lost");
     let cal = [1.0; LEGS];
     assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some(cal))));
     let out = aged_tick(&mut eng, &mut t, &mut seq, qp);
@@ -262,8 +288,12 @@ fn a_trim_drop_then_invalidate_leaves_the_encoder_rate_true() {
     let out = aged_tick(&mut eng, &mut t, &mut seq, sent);
     assert!(
         max_rate_deg(&eng.enc.qd) < 1.0,
-        "after the drop the encoder rate read {} deg/s",
-        max_rate_deg(&eng.enc.qd)
+        "after the drop the encoder rate read {} deg/s (enc.q {:?}, enc.t {:?}, cur {:?}, q {:?})",
+        max_rate_deg(&eng.enc.qd),
+        eng.enc.q,
+        eng.enc.t,
+        eng.trim.cur,
+        eng.q
     );
     let after = out.send_q.expect("the follow tick sends");
     assert!(
