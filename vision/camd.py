@@ -26,10 +26,9 @@ import cv2
 import numpy as np
 
 from core import paths, threadqos
-from hwc.ops.jsonlog import (
-    configure,
-    event,
-)  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
+
+# (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
+from hwc.ops.jsonlog import configure, event
 
 from . import camd_age, camd_recorder, camowner, uvc
 from .camopen import open_camera_quiet, wait_for_camera
@@ -43,10 +42,8 @@ from .plate import SQUARE, plate_target
 from .stickers import STICKERS
 from .target import Target, detect, detector
 
-BIND, PORT = (
-    paths.bind_addr("camd"),
-    paths.port("camd"),
-)  # deploy/ops.json (loopback: other machines reach it through the hub, #1207)
+# deploy/ops.json (loopback: other machines reach it through the hub, #1207)
+BIND, PORT = paths.bind_addr("camd"), paths.port("camd")
 OUT = paths.board_dir()
 MAX_FPS = 15.0  # frames detected per second while recording or watched (one per IDLE_S otherwise): the CPU budget of 11-28 (6/s at 56 ms a frame,
 IDLE_S = 5.0  # s between detections when nothing records or watches (#550: at 1/s the idle search held ~19% of a core on felix even half-size; a watching consumer ends the wait via the wake)
@@ -56,9 +53,8 @@ GRAB_IDLE_S = 0.8  # s the grab thread waits between reads at idle (#550 follow-
 DET_KEEP = 1200  # detections kept for the consumers (a consumer that falls further behind gets a gap, counted)
 WAIT_MAX = 2.0  # s: the longest a /detections call waits for a detection it asked past
 WATCH_S = 3.0  # s: a consumer's ask keeps detection at MAX_FPS this long
-SNAP_WAIT_S = (
-    1.0  # s: snap() waits this long for the frame it asked the grab thread to decode (that second decodes every frame)
-)
+# s: snap() waits this long for the frame it asked the grab thread to decode (that second decodes every frame)
+SNAP_WAIT_S = 1.0
 EXIT_DEAD = 3  # the exit when the camera died (deploy/camd.command starts it again)
 frame_age_bound = camd_age.frame_age_bound  # re-exported: callers name it on this module
 frame_age_summary = camd_age.frame_age_summary
@@ -94,9 +90,8 @@ def gray(img: np.ndarray) -> np.ndarray:
 def _sha() -> str | None:
     """The commit this checkout runs, 12 hex digits: deploy-felix.sh polls /status for the sha it staged (the table's probe). The host's
     /api/deploy reads the same parse: hwc.ops.describe.parse_describe, which source/provenance.py re-exports (tests/test_deploy_info.py)."""
-    from source import (
-        provenance,
-    )  # lazy: importing source installs its recorder, which the daemon does not need at start
+    # lazy: importing source installs its recorder, which the daemon does not need at start
+    from source import provenance
 
     return provenance.parse_describe(provenance.commit())[0]
 
@@ -108,38 +103,28 @@ class Camd:
         self.open_src, self.target, self.period, self.profile = open_src, target, 1.0 / max_fps, profile
         self.det = detector(target)  # the board head's detector: used by work only
         self.sdet = detector(STICKERS)  # the plate's stickers (vision/stickers.py, #1030): the head's second detector
-        self.primary, self.probe_due = (
-            "board",
-            0.0,
-        )  # the target searched every frame, and when the other is next (PROBE_S)
-        self.snap_det, self.snap_lock = (
-            detector(target),
-            threading.Lock(),
-        )  # snap() has its own: never shared with the head
+        # the target searched every frame, and when the other is next (PROBE_S)
+        self.primary, self.probe_due = "board", 0.0
+        # snap() has its own: never shared with the head
+        self.snap_det, self.snap_lock = detector(target), threading.Lock()
         self.lock = threading.Lock()  # guards everything below that is written by more than one thread
         self.profile_lock = threading.Lock()  # serializes reopen and record admission
         self.src = open_src(profile)
         self.frame, self.t, self.n, self.t0 = None, 0.0, 0, time.monotonic()
         self.frame_seq, self.frame_cv = 0, threading.Condition(self.lock)  # frames decoded; snap() waits for a new one
-        self.next_due, self.snap_until = (
-            0.0,
-            0.0,
-        )  # monotonic: the head's next detection is due; a snap is asked until (read lock-free)
+        # monotonic: the head's next detection is due; a snap is asked until (read lock-free)
+        self.next_due, self.snap_until = 0.0, 0.0
         self.video: Video | None = None
-        self.balls = (
-            0  # who holds the ball stream (hold_ball; under profile_lock): above 0 the camera stays on the ball profile
-        )
-        self.home: str | None = (
-            None  # "board", asked while recording (the last holder of the ball stream left): taken when the recording ends (#1180)
-        )
+        # who holds the ball stream (hold_ball; under profile_lock): above 0 the camera stays on the ball profile
+        self.balls = 0
+        # "board", asked while recording (the last ball-stream holder left): taken at recording end (#1180)
+        self.home: str | None = None
         self.seq = 0  # the last detection's number (consumers ask for the ones after theirs)
-        self.dets: deque[dict] = deque(
-            maxlen=DET_KEEP
-        )  # {seq, mono (the grab's arrival, host monotonic), wall, ids, px, sids, spx}
+        # {seq, mono (the grab's arrival, host monotonic), wall, ids, px, sids, spx}
+        self.dets: deque[dict] = deque(maxlen=DET_KEEP)
         self.cv = threading.Condition(self.lock)  # a detection notifies: /detections waits on it
-        self.wake = (
-            threading.Event()
-        )  # a consumer asked: the next frame is detected, not the one a 1 s timer lets through
+        # a consumer asked: the next frame is detected, not the one a 1 s timer lets through
+        self.wake = threading.Event()
         self.watched = 0.0  # monotonic: a consumer asked until then (frames are detected at max_fps, not 1/s)
         self.dead: str | None = None
         self.exit = 0  # the process exit code once the camera died (EXIT_DEAD), else 0
@@ -147,9 +132,8 @@ class Camd:
         self.frame_ages = FrameAgeTracker()  # the frame ages at detection (#1272 chain), owned with their lock
         self.gen = 0  # the camera generation: a closed source's thread must not kill the new one
         self.taps: list[TapSource] = []
-        self.board_recorder = BoardRecorder(
-            self.t0, self._stop_board, clock=time
-        )  # the board recording owns its state, file and PNG writer; clock=time, captured here, so a patched camd.time covers recording
+        # the board recording owns its state, file and writer; clock=time, so a patched camd.time covers recording
+        self.board_recorder = BoardRecorder(self.t0, self._stop_board, clock=time)
         self.board_tap = self.tap()
         self._start_grab()
         threading.Thread(target=self.work, args=(self.board_tap,), daemon=True, name="work").start()
@@ -454,9 +438,8 @@ class Camd:
         sha = _sha()  # a subprocess, once per process: outside the lock
         with self.lock:
             by_name: dict[str, list[threading.Thread]] = {}
-            for (
-                t
-            ) in threading.enumerate():  # (several share a name: a subscriber per vision thread, two grabs at a switch)
+            # (several share a name: a subscriber per vision thread, two grabs at a switch)
+            for t in threading.enumerate():
                 by_name.setdefault(t.name, []).append(t)
             corners = len(self.dets[-1]["ids"]) if self.dets else 0
             rec = self.rec  # once: stop/start run under the recorder's lock, not this one, so a second read could see a different recording (or none)
@@ -538,9 +521,8 @@ class Camd:
         with self.lock:
             if self.dead:
                 raise Unavailable(self.dead)
-            self.snap_until = (
-                time.monotonic() + SNAP_WAIT_S
-            )  # the frames that come now are decoded: the next one is the snap's
+            # the frames that come now are decoded: the next one is the snap's
+            self.snap_until = time.monotonic() + SNAP_WAIT_S
             self.wake.set()  # (end the grab thread's idle wait, if it is in one)
             seq = self.frame_seq
             self.frame_cv.wait_for(lambda: self.frame_seq != seq or self.dead, SNAP_WAIT_S)

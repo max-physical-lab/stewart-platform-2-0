@@ -213,14 +213,16 @@ class _Device:
     def __init__(self):
         self.fmt_objs = [_Fmt(*f) for f in _Cur.st.formats]
         self.active_format = self.min_dur = self.max_dur = None
-        self.unlocked = False
+        self.unlocked = self.locked = False
 
     def formats(self):
         return self.fmt_objs
 
     def lockForConfiguration_(self, _err):
         _Cur.st.order.append("lock")
-        return _Cur.st.lock
+        got = _Cur.st.lock
+        self.locked = bool(got[0] if isinstance(got, tuple) else got)
+        return got
 
     def setActiveFormat_(self, fmt):
         if fmt not in self.fmt_objs:
@@ -257,7 +259,8 @@ class _Device:
         return self.max_dur
 
     def unlockForConfiguration(self):
-        self.unlocked = True
+        _Cur.st.order.append("unlock")
+        self.locked, self.unlocked = False, True
 
 
 class _DevInput(_Alloc):
@@ -305,8 +308,8 @@ class _Session(_Alloc):
 
     def startRunning(self):
         _Cur.st.order.append("startRunning")
-        if _Cur.st.reset_on_start:  # (the session reconfigures its input when it starts: another format and rate)
-            dev = _Cur.st.device
+        dev = _Cur.st.device
+        if _Cur.st.always_reset or not dev.locked:  # (started unlocked, the session puts its preset's format back)
             dev.active_format = dev.fmt_objs[0]
             dev.min_dur = dev.max_dur = dev.fmt_objs[0].ranges[0].min_dur
         _Cur.st.start_asked = _Cur.st.started = True
@@ -383,7 +386,7 @@ def _real_backend(monkeypatch, **over):
         device=None,
         order=[],
         pool_drains=0,
-        reset_on_start=False,
+        always_reset=False,
         settings_error=None,
     )
     for k, v in over.items():
@@ -481,6 +484,7 @@ def test_the_real_backend_picks_and_reads_back_the_mode(monkeypatch):
     ]
     assert st.order.index("addInput") < st.order.index("beginConfiguration") < st.order.index("lock")
     assert st.order.index("setFormat") < st.order.index("commitConfiguration") < st.order.index("startRunning")
+    assert st.order.index("startRunning") < st.order.index("unlock") and not dev.locked
     src.close()
 
 
@@ -630,13 +634,15 @@ def test_a_framework_failure_becomes_a_camera_error_and_leaves_nothing_running(m
     with pytest.raises(CameraError) as e:
         AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
     assert isinstance(e.value.__cause__, RuntimeError)  # (the original failure, as the cause)
+    assert st.device.unlocked and not st.device.locked  # (released on the failure path too)
     assert st.stopped and not st.session.isRunning()  # (stop undid the setup: nothing left running)
 
 
 def test_a_session_reset_on_start_is_refused_saying_both_rates(monkeypatch):
-    st, clock = _real_backend(monkeypatch, reset_on_start=True)
+    st, clock = _real_backend(monkeypatch, always_reset=True)
     with pytest.raises(CameraError, match="asked 1280x960 at 120 fps, the device runs 640x480 at 120 fps"):
         AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
+    assert st.device.unlocked and not st.device.locked
     assert st.stopped and not st.session.isRunning()
 
 
