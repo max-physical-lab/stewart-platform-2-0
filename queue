@@ -3802,3 +3802,4 @@ lopz746 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-h3-tennisb uv run pyt
 lopz747 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-h5-tennisa uv run python -m evals.balltests H5 --seeds 100-115 --truth tennis -j 4 > $OUT/r.txt 2>&1
 lopz748 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-h5-tennisb uv run python -m evals.balltests H5 --seeds 116-131 --truth tennis -j 4 > $OUT/r.txt 2>&1
 lopz749 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f1-randa uv run python -m evals.balltests F1 --seeds 100-115 --truth rand -j 4 > $OUT/r.txt 2>&1
+lopz750 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f1-randb uv run python -m evals.balltests F1 --seeds 116-131 --truth rand -j 4 > $OUT/r.txt 2>&1
