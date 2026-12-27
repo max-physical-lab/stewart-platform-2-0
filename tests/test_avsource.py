@@ -663,14 +663,21 @@ def test_the_real_delegate_delivers_real_frames_pixel_by_pixel():
     for _ in range(200):
         delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, sample, None)
         g = src.read()
-        assert g is not None and np.array_equal(g.image, want) and g.t_recv == 111.0  # (stamped at the callback)
+        assert (
+            g is not None and g.image is not None and np.array_equal(g.image, want) and g.t_recv == 111.0
+        )  # (stamped at the callback)
         assert Foundation.CFGetRetainCount(pb) == base
     assert src.info["queue_priority"] == threadqos.priority()  # (the first callback's readback, this thread's)
     delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, sample, None)
     delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, sample, None)  # (the first superseded unread)
     assert Foundation.CFGetRetainCount(pb) == base + 1
     g = src.read()
-    assert g is not None and np.array_equal(g.image, want) and Foundation.CFGetRetainCount(pb) == base
+    assert (
+        g is not None
+        and g.image is not None
+        and np.array_equal(g.image, want)
+        and Foundation.CFGetRetainCount(pb) == base
+    )
     delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, sample, None)
     assert Foundation.CFGetRetainCount(pb) == base + 1
     src.close()
@@ -705,8 +712,8 @@ def _assert_at_most_one_held_beside_the_decoding(pb, sample, want, delegate, CM,
     assert held == (1, 0, 1)
     release.set()
     t.join(5)
-    assert got and got[0] is not None and np.array_equal(got[0].image, want)
+    assert got and got[0] is not None and got[0].image is not None and np.array_equal(got[0].image, want)
     g = src2.read()
-    assert g is not None and np.array_equal(g.image, want)
+    assert g is not None and g.image is not None and np.array_equal(g.image, want)
     src2.close()
     assert tuple(Foundation.CFGetRetainCount(p) for p in (pb, pb2, pb3)) == bases
