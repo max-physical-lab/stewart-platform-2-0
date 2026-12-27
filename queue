@@ -3474,3 +3474,4 @@ nocam2145sightfin3 cmd sight-turns-with-the-ball nocam2145-hage00 PYTHONPATH=. u
 2057rac1010 cmd arrived-ball-stays 2057rac1010 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 10-19 -j 4 --kf accel=10 > $OUT/r.txt
 2057rac1020 cmd arrived-ball-stays 2057rac1020 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 20-29 -j 4 --kf accel=10 > $OUT/r.txt
 2057rac1030 cmd arrived-ball-stays 2057rac1030 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 30-39 -j 4 --kf accel=10 > $OUT/r.txt
+2149lint3 cmd camera-keeps-its-rate 2149lint3 npm run lint
