@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -158,7 +159,7 @@ _DEFAULT_FORMATS = [
 
 
 class _Cur:
-    st = None  # (the running _real_backend state: a test drives one backend at a time)
+    st: Any = None  # (the running _real_backend state: a test drives one backend at a time)
 
 
 class _Alloc:
