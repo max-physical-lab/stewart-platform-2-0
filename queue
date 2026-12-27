@@ -3478,3 +3478,4 @@ nocam2145sightfin3 cmd sight-turns-with-the-ball nocam2145-hage00 PYTHONPATH=. u
 2149t6 cmd camera-keeps-its-rate 2149t6 sh tools/test-one.sh tests/test_avsource.py tests/test_threadqos_role.py
 2149t7 cmd camera-keeps-its-rate 2149t7 sh tools/test-one.sh tests/test_camd_uds.py tests/test_vision_sensor.py tests/test_vision_usb.py
 2149lint4 cmd camera-keeps-its-rate 2149lint4 npm run lint
+2149t8 cmd camera-keeps-its-rate 2149t8 sh tools/test-one.sh tests/test_avsource.py tests/test_threadqos_role.py
