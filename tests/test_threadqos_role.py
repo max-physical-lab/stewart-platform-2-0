@@ -34,7 +34,18 @@ def mac(monkeypatch):
         return m.rc
 
     def thread_policy_set(thread, flavor, policy, count):
-        m.asked.append(("policy", thread, flavor, policy.at.period, policy.at.computation, policy.at.constraint, policy.at.preemptible, count))
+        m.asked.append(
+            (
+                "policy",
+                thread,
+                flavor,
+                policy.at.period,
+                policy.at.computation,
+                policy.at.constraint,
+                policy.at.preemptible,
+                count,
+            )
+        )
         return m.policy_rc
 
     def mach_timebase_info(info):

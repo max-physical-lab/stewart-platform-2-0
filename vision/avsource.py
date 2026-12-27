@@ -73,7 +73,10 @@ class AvSource(Source):
         self._closed, self._died = False, None
         self._decode = decode or _decode_pixel_buffer
         self._backend = backend or _AvBackend()
-        self.info: dict[str, Any] = {"source": f"usb:{index}", "queue_priority": None}  # (the callback reads it: before `begin`)
+        self.info: dict[str, Any] = {
+            "source": f"usb:{index}",
+            "queue_priority": None,
+        }  # (the callback reads it: before `begin`)
         got = self._backend.begin(index, width, height, fps, fourcc, self._push, self._die)
         if tuple(got["size"]) != (width, height):
             self._backend.stop()
@@ -106,7 +109,11 @@ class AvSource(Source):
             self._cv.notify_all()
         if noted:  # (outside the lock: the log writes)
             level = logging.INFO if (queue_priority or 0) >= 46 else logging.WARNING
-            what = f"capture queue class {queue_class:#x}, priority {queue_priority}" if queue_class is not None else f"priority {queue_priority}"
+            what = (
+                f"capture queue class {queue_class:#x}, priority {queue_priority}"
+                if queue_class is not None
+                else f"priority {queue_priority}"
+            )
             if level == logging.WARNING:
                 what += ": frames wait there behind other programs' work"
             event(_LOG, level, "camera_queue", what)
@@ -162,7 +169,11 @@ def _decode_pixel_buffer(pb: Any) -> np.ndarray:
 
     Quartz.CVPixelBufferLockBaseAddress(pb, Quartz.kCVPixelBufferLock_ReadOnly)
     try:
-        h, w, row = Quartz.CVPixelBufferGetHeight(pb), Quartz.CVPixelBufferGetWidth(pb), Quartz.CVPixelBufferGetBytesPerRow(pb)
+        h, w, row = (
+            Quartz.CVPixelBufferGetHeight(pb),
+            Quartz.CVPixelBufferGetWidth(pb),
+            Quartz.CVPixelBufferGetBytesPerRow(pb),
+        )
         addr = int(Quartz.CVPixelBufferGetBaseAddress(pb))
         if not addr:
             raise RuntimeError("pixel buffer without a base address")
@@ -335,7 +346,9 @@ def _delegate_class() -> Any:
         import Foundation
 
         class _Delegate(Foundation.NSObject):
-            def captureOutput_didOutputSampleBuffer_fromConnection_(self, output: Any, sample: Any, connection: Any) -> None:
+            def captureOutput_didOutputSampleBuffer_fromConnection_(
+                self, output: Any, sample: Any, connection: Any
+            ) -> None:
                 self._on_frame(sample)
 
             def sessionError_(self, note: Any) -> None:
