@@ -5234,3 +5234,4 @@ bh6t2 cmd ball-card-hub bh-t-emu-solid sh tools/test-one.sh tests/test_ballid_em
 bh6t3 cmd ball-card-hub bh-t-emu-thin sh tools/test-one.sh tests/test_ballid_emu.py -k thin
 bh6t4 cmd ball-card-hub bh-t-emu-heavy sh tools/test-one.sh tests/test_ballid_emu.py -k heavy
 bh6t5 cmd ball-card-hub bh-t-balltestemu sh tools/test-one.sh tests/test_balltest_emu.py
+bh6t6 cmd ball-card-hub bh-t-balltests sh tools/test-one.sh tests/test_balltests.py
