@@ -4690,3 +4690,4 @@ pr1zk17 cmd path-recovers pr1-z-k17 echo ZGlmZiAtLWdpdCBhL2NvbnRyb2wvYmFsYW5jZXI
 bi2-bi2j24 cmd ball-identity bi2j24 PYTHONPATH=. uv run python -m evals.ballid --study 544-549 --jobs 4 --kfspec v7 --innov > $OUT/r.txt 2> $OUT/e.txt
 bi2-bi2j25 cmd ball-identity bi2j25 PYTHONPATH=. uv run python -m evals.ballid --study 550-555 --jobs 4 --kfspec v7 --innov > $OUT/r.txt 2> $OUT/e.txt
 bi2-bi2j26 cmd ball-identity bi2j26 PYTHONPATH=. uv run python -m evals.ballid --study 556-561 --jobs 4 --kfspec v7 --innov > $OUT/r.txt 2> $OUT/e.txt
+bi2-bi2j27 cmd ball-identity bi2j27 PYTHONPATH=. uv run python -m evals.ballid --study 562-567 --jobs 4 --kfspec v7 --innov > $OUT/r.txt 2> $OUT/e.txt
