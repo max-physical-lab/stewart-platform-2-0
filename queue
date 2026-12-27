@@ -3599,3 +3599,8 @@ lopb010 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f4-ping uv run python
 lopb011 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f4-tennis uv run python -m evals.balltests F4 --seeds 0-15 --truth tennis -j 4 > $OUT/r.txt 2>&1
 lopb012 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f4-rand uv run python -m evals.balltests F4 --seeds 0-15 --truth rand -j 4 > $OUT/r.txt 2>&1
 lopb013 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f6-soft uv run python -m evals.balltests F6 --seeds 0-15 --truth tennis:heavy=1.6e-3,relief=0.0169,roll=1.02e-3,k=0.94 -j 4 > $OUT/r.txt 2>&1
+2149s-av1 cmd camera-keeps-its-rate 2149s-av1 sh tools/test-one.sh tests/test_avsource.py
+2149s-role1 cmd camera-keeps-its-rate 2149s-role1 sh tools/test-one.sh tests/test_threadqos_role.py
+2149s-qos1 cmd camera-keeps-its-rate 2149s-qos1 sh tools/test-one.sh tests/test_thread_qos.py
+2149s-camd1 cmd camera-keeps-its-rate 2149s-camd1 sh tools/test-one.sh tests/test_camd.py
+2149s-lint1 cmd camera-keeps-its-rate 2149s-lint1 npm run lint
