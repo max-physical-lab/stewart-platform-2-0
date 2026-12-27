@@ -382,7 +382,8 @@ class _AvBackend:
 
             Foundation.NSNotificationCenter.defaultCenter().removeObserver_(self._delegate)
             self._session.stopRunning()
-            self._out.setSampleBufferDelegate_queue_(None, None)  # (the output releases the queue it retained)
+            if self._out is not None:  # (set with the session in begin)
+                self._out.setSampleBufferDelegate_queue_(None, None)  # (the output releases the queue it retained)
             self._session = self._delegate = self._out = self._queue = None
 
 
