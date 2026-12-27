@@ -3675,3 +3675,7 @@ lopt402 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-s60-f2-soft uv run pyth
 lopt403 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-s60-f1-ping uv run python -m evals.balltests F1 --seeds 0-15 --ball pingpong --truth pingpong:heavy=0.44e-3 --kf heavy_sd=60,heavy_walk=3 -j 4 > $OUT/r.txt 2>&1
 lopt404 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-s60-f1-tennis uv run python -m evals.balltests F1 --seeds 0-15 --truth tennis --kf heavy_sd=60,heavy_walk=3 -j 4 > $OUT/r.txt 2>&1
 lopt405 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-s60-f1-rand uv run python -m evals.balltests F1 --seeds 0-15 --truth rand --kf heavy_sd=60,heavy_walk=3 -j 4 > $OUT/r.txt 2>&1
+camrt3-li1 cmd camera-keeps-its-rate camrt3-lint npm run lint
+camrt3-av1 cmd camera-keeps-its-rate camrt3-avsource sh tools/test-one.sh tests/test_avsource.py
+camrt3-ca1 cmd camera-keeps-its-rate camrt3-camd sh tools/test-one.sh tests/test_camd.py
+camrt3-mu1 cmd camera-keeps-its-rate camrt3-mutant echo cCA9ICJ2aXNpb24vYXZzb3VyY2UucHkiCnMgPSBvcGVuKHApLnJlYWQoKQpvbGQgPSAiICAgICAgICAgICAgc2Vzc2lvbi5zdGFydFJ1bm5pbmcoKVxuIgphc3NlcnQgcy5jb3VudChvbGQpID09IDEsIHMuY291bnQob2xkKQpzID0gcy5yZXBsYWNlKG9sZCwgIiAgICAgICAgICAgIGRldmljZS51bmxvY2tGb3JDb25maWd1cmF0aW9uKCkgICMgTVVUQU5UXG4iICsgb2xkKQpvcGVuKHAsICJ3Iikud3JpdGUocykKcHJpbnQoIm11dGFudDogdW5sb2NrIGJlZm9yZSBzdGFydFJ1bm5pbmciKQo= | base64 -d > /tmp/mutant.py && uv run python /tmp/mutant.py && sh tools/test-one.sh tests/test_avsource.py
