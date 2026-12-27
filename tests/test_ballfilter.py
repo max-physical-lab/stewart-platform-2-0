@@ -284,7 +284,9 @@ def test_what_a_hand_holds_is_not_pulled_there():
     s = b.kf.state()
     assert max(pulls) <= PULL_SD * KFSpec().uneven + 1e-6 and s["lies"] and np.hypot(*s["pull"]) < 300.0, s
     x = b.kf.x
-    assert x is not None and not x[10:].any(), x  # (#2086: the hand also forgets the slope of the place it learned)
+    assert x is not None and not x[10:18].any(), (
+        x
+    )  # (#2086: the hand also forgets the slope of the place it learned; heavy 18:21 is the ball's own, re-learned from the rolls the tremble induces)
 
 
 def test_the_drag_is_open_again_after_a_hand():
@@ -498,3 +500,179 @@ def test_a_ball_seen_off_its_middle_is_not_read_as_faster_or_slower(speed, way, 
         b.run(4.0, lambda t: np.array([DRAG, 0.0]), look)
         off += told[round(1.0 / DT) :]
     assert math.sqrt(np.mean(np.sum(np.square(off), axis=1))) < most
+
+
+def _rot(th: Vec) -> Vec:
+    """The rotation (3, 3) by the vector `th` rad (Rodrigues)."""
+    phi = float(np.linalg.norm(th))
+    if phi == 0.0:
+        return np.eye(3)
+    x = th / phi
+    K = np.array([[0.0, -x[2], x[1]], [x[2], 0.0, -x[0]], [-x[1], x[0], 0.0]])
+    return np.eye(3) + math.sin(phi) * K + (1 - math.cos(phi)) * (K @ K)
+
+
+class HeavyBall:
+    """A ball seen by the filter whose centre of mass is off its middle: `h` (mm/s², 3,) turns exactly with the ball (ω = z × v/r, no spin) and the acceleration gains h[:2]
+    (plant/rolling.py `heavy`: g·d_h/(r(1+k)) toward the heavy side). Drag as in `Ball`; no place's pull."""
+
+    def __init__(self, h=(0.0, 0.0, 0.0), r=33.5, drag=DRAG, noise=0.15, seed=0, p=(0.0, 0.0), v=(0.0, 0.0)):
+        self.kf, self.t = BallKF(0.55, KFSpec(), radius_mm=r), 0.0
+        self.p, self.v = np.array(p, float), np.array(v, float)
+        self.h, self.R, self.r, self.drag = np.array(h, float), np.eye(3), r, drag
+        self.noise, self.rng, self.n, self.way, self.hold = noise, np.random.default_rng(seed), 0, 0.0, 0.0
+
+    def step(self, tilt) -> None:
+        a = np.asarray(tilt, float)
+        self.kf.predict(self.t, a)
+        if self.n % FRAME == 0:
+            self.kf.correct(self.t, self.p + self.rng.normal(0, self.noise, 2), radius=self.r)
+        self.kf.predict(self.t + DT, a)
+        f = a + self.h[:2]
+        if (
+            self.v.any() or float(np.hypot(*f)) > self.hold
+        ):  # (held by a hand: it does not move under the tilt, as in `Ball`)
+            v = self.v + f * DT
+            speed, slowed = float(np.hypot(*v)), self.drag * DT
+            self.v = v * (1 - slowed / speed) if speed > slowed else v * 0.0
+        self.p = self.p + self.v * DT
+        self.way += float(np.hypot(*self.v)) * DT
+        step_rot = _rot(np.array([-self.v[1], self.v[0], 0.0]) * DT / self.r)
+        self.R, self.h = step_rot @ self.R, step_rot @ self.h
+        self.t, self.n = self.t + DT, self.n + 1
+
+    def run(self, secs: float, tilt) -> None:
+        for _ in range(round(secs / DT)):
+            self.step(tilt(self))
+
+    def roll_on(self, secs: float, tilt) -> None:
+        """The truth rolls on `secs` with no frame told the filter: a host stalled, the plate holding its tilt."""
+        for _ in range(round(secs / DT)):
+            a = np.asarray(tilt(self), float)
+            v = self.v + (a + self.h[:2]) * DT
+            speed, slowed = float(np.hypot(*v)), self.drag * DT
+            self.v = v * (1 - slowed / speed) if speed > slowed else v * 0.0
+            self.p = self.p + self.v * DT
+            self.way += float(np.hypot(*self.v)) * DT
+            step_rot = _rot(np.array([-self.v[1], self.v[0], 0.0]) * DT / self.r)
+            self.R, self.h = step_rot @ self.R, step_rot @ self.h
+            self.t, self.n = self.t + DT, self.n + 1
+
+
+def _circle(b: HeavyBall, t0: float, radius=120.0, w=1.2) -> Vec:
+    """The tilt that holds `b` on a circle (oracle: it knows the ball's own pull and cancels it; the filter is told the tilt and must find the pull from the frames)."""
+    ph = w * (b.t - t0)
+    pref = radius * np.array([math.cos(ph), math.sin(ph)])
+    vref = radius * w * np.array([-math.sin(ph), math.cos(ph)])
+    aref = -radius * w * w * np.array([math.cos(ph), math.sin(ph)])
+    speed = max(float(np.hypot(*vref)), 1e-9)
+    return aref + DRAG * vref / speed - b.h[:2] - 6.0 * (b.p - pref) - 3.5 * (b.v - vref)
+
+
+def _on_circle(h, seed=0) -> HeavyBall:
+    return HeavyBall(h=h, seed=seed, p=(120.0, 0.0), v=(0.0, 144.0))
+
+
+def test_the_heavy_vector_is_found_over_turns_and_said_half_a_turn_ahead():
+    """mm/s². |h| ≈ 200 (a soft baseball's 247, 12-27) against a place pull that can hold the same force for 2.5 mm: the filter's h is within 130 of the truth after the ball has rolled two turns of itself (2πr of way each), within 100 after four, and turned by the next half turn's rolling it is still within 100 of the truth then — the turn is exact, the finding is over way."""
+    b = _on_circle((120.0, 60.0, -150.0))
+    snaps = []
+    for _ in range(round(8.0 / DT)):
+        b.step(_circle(b, 0.0))
+        s = b.kf.state()
+        if s["ok"]:
+            snaps.append((b.way, s["heavy"].copy(), b.h.copy(), b.R.copy()))
+    turn = 2 * math.pi * b.r
+    for turns, most in ((2, 130.0), (4, 100.0)):
+        at = next(x for x in snaps if x[0] >= turns * turn)
+        assert float(np.linalg.norm(at[1] - at[2])) < most, (turns, at)
+    first = next(x for x in snaps if x[0] >= 4 * turn)
+    half = next(x for x in snaps if x[0] >= 4 * turn + math.pi * b.r)
+    said = half[3] @ first[3].T @ first[1]
+    assert float(np.linalg.norm(said - half[2])) < 100.0, (said, half[2])
+
+
+def test_a_round_ball_learns_no_heavy_vector():
+    """mm/s²: a ball with none (a tennis ball's ~35 is nothing, 12-27) is told no heavy vector worth the name, however it rolls."""
+    b = _on_circle((0.0, 0.0, 0.0), seed=1)
+    b.run(3.0, lambda ball: _circle(ball, 0.0))
+    assert float(np.linalg.norm(b.kf.state()["heavy"])) < 45.0, b.kf.state()
+
+
+def test_a_new_ball_forgets_the_heavy_vector():
+    """The next ball is told no heavy vector and no surer than any ball's: the filter is restarted (host/session/modes.py Balance does as much for a ball swapped)."""
+    b = _on_circle((120.0, 60.0, -150.0))
+    b.run(2.0, lambda ball: _circle(ball, 0.0))
+    assert float(np.linalg.norm(b.kf.state()["heavy"])) > 50.0, b.kf.state()
+    b.kf.restart()
+    kept_t = b.kf.t
+    other = _on_circle((0.0, 0.0, 0.0), seed=7)
+    other.kf, other.t = b.kf, kept_t + 0.05
+    other.kf.predict(other.t, np.zeros(2))
+    other.kf.correct(other.t, other.p)
+    assert other.kf.P[18, 18] == pytest.approx(KFSpec().heavy_sd ** 2)
+    other.run(1.5, lambda ball: _circle(ball, kept_t + 0.05))
+    assert float(np.linalg.norm(other.kf.state()["heavy"])) < 45.0, other.kf.state()
+
+
+def test_the_heavy_vector_turns_at_the_radius_the_sighting_was_read_with():
+    """mm: a 20 mm ball (a ping-pong ball's) seen by a filter that believes in a tennis ball (33.5 mm): told 20 at every sighting, its heavy vector
+    (|h| ≈ 120, its measured pull) is found over its turns, and `state` says the radius it was read with; told 33.5 after, what was learnt of heavy is
+    another ball's and is forgotten. At the believed radius the vector would turn 1.67 times too slowly and not be found."""
+    b = HeavyBall(h=(70.0, 40.0, -90.0), r=20.0, seed=3, p=(120.0, 0.0), v=(0.0, 144.0))
+    b.kf = BallKF(
+        0.55, KFSpec()
+    )  # (it believes in a tennis ball; `step` tells it the sighting's radius, as Balance._read does)
+    b.run(8.0, lambda ball: _circle(ball, 0.0))
+    s = b.kf.state()
+    assert s["radius"] == 20.0 and float(np.linalg.norm(s["heavy"] - b.h)) < 100.0, (s, b.h)
+    b.kf.predict(b.t, np.zeros(2))
+    b.kf.correct(b.t, b.p, radius=33.5)
+    s = b.kf.state()
+    assert (
+        s["radius"] == 33.5
+        and not np.linalg.norm(s["heavy"])
+        and b.kf.P[18, 18] == pytest.approx(KFSpec().heavy_sd ** 2)
+    ), s
+
+
+def test_a_heavy_ball_a_hand_puts_down_after_a_round_one_is_found():
+    """mm/s²: a ball learnt near-round (|h| ≈ 10) is taken up by a hand (held trembling under a hard tilt) and put down heavy (247, a soft baseball's,
+    the same size): the filter finds the new pull over its turns. After the hand it is no surer of heavy than the prior; at the length learnt (a variance
+    of ~30) the new pull would never be learnt."""
+    b = _on_circle((10.0, 0.0, 0.0), seed=5)
+    b.run(2.0, lambda ball: _circle(ball, 0.0))
+    assert float(np.linalg.norm(b.kf.state()["heavy"])) < 45.0, b.kf.state()
+    b.v, b.hold = np.zeros(2), 1e9
+    for i in range(4):
+        b.p = b.p + np.array([2.0 if i % 2 else -2.0, 0.0])
+        b.run(0.5, lambda ball: np.array([-1500.0, 0.0]))
+    b.hold, b.h, b.R, b.p, b.v = (
+        0.0,
+        np.array([0.0, 0.0, 247.0]),
+        np.eye(3),
+        np.array([120.0, 0.0]),
+        np.array([0.0, 144.0]),
+    )
+    t0 = b.t
+    b.run(8.0, lambda ball: _circle(ball, t0))
+    assert float(np.linalg.norm(b.kf.state()["heavy"] - b.h)) < 100.0, (b.kf.state(), b.h)
+
+
+def test_a_stall_of_the_host_keeps_the_covariance_and_finds_the_ball_again():
+    """#2123: a longer state once lost its covariance after a stall and ended the mode. A 20 mm ball at 1000 mm/s (|h| = 247) rolls through a 2 s
+    stall (one predict segment): P stays finite, symmetric and positive to rounding (the F P Fᵀ step and the told downdate are congruences), and the
+    frames after find the ball again to millimetres."""
+    b = HeavyBall(h=(0.0, 0.0, 247.0), r=20.0, seed=2, p=(120.0, 0.0), v=(0.0, 1000.0))
+    w = 1000.0 / 120.0
+    b.run(2.0, lambda ball: _circle(ball, 0.0, w=w))
+    b.roll_on(2.0, lambda ball: _circle(ball, 0.0, w=w))
+    b.kf.predict(b.t, np.array(_circle(b, 0.0, w=w)))
+    b.kf.correct(b.t, b.p + b.rng.normal(0, b.noise, 2), radius=20.0)
+    P = b.kf.P
+    scale = float(np.abs(np.diag(P)).max())
+    assert np.isfinite(P).all() and float(np.abs(P - P.T).max()) < 1e-12 * scale, P
+    assert float(np.linalg.eigvalsh((P + P.T) / 2)[0]) > -1e-12 * scale, P
+    b.run(1.5, lambda ball: _circle(ball, 0.0, w=w))
+    s = b.kf.state()
+    assert s["ok"] and float(np.linalg.norm(s["pos"] - b.p)) < 3.0 and np.isfinite(s["heavy"]).all(), (s, b.p)

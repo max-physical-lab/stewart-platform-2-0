@@ -35,14 +35,15 @@ sway going, whatever its frequency is. The
 feedforward has no part in that loop and does not go through x0: the plate leads the ball along its way as fast as the crank can.
 
 b is what will pull when the plate gets to answer, `_late` s from now, not what pulls now: a ball that rolls has left the bump it is on by then, and a
-tilt against that bump would only shake it. So the pull of the place fades toward the plate's level with the way rolled until then.
+tilt against that bump would only shake it. So the pull of the place fades toward the plate's level with the way rolled until then. The ball's own
+pull (`heavy`) does not fade: it is turned by the way the ball will have rolled until then, which at its speed now is known.
 Without a ball (none yet, or a lost one forgotten) the plate goes to where a ball put on it stays, by the `level` the last one showed, at up to
 `level` deg/s.
 
 **A ball that friction holds** (`lies`). Its place says nothing about the tilt it needs, so there is nothing for the feedback to follow:
 
-- where it is to rest (`_stays`: it lies within NEAR_MM of there, or rolls so slowly that its drag stops it there) it is left to its friction: u = −pull, the
-  tilt under which nothing pulls it. The plate stands still, and what is not known of the pull is held by the friction as long as it is less;
+- where it is to rest (`_stays`: it lies within NEAR_MM of there, or rolls so slowly that its drag stops it there) it is left to its friction: u = −(pull + heavy), the
+  tilt under which nothing pulls it (the ball's own pull pulls it lying still like any other). The plate stands still, and what is not known of the pull is held by the friction as long as it is less;
 - anywhere else it is pushed toward where it is to be, by the feedback and PUSH mm/s³ more, until it comes loose. Never so hard that the plate, once the
   camera shows the ball roll, could not take it back before it is PAST_MM past (`most`): a push against a hand that holds the ball stays within that too, so
   it counts from the plate's level, not from what the ball's place is taken to pull. Loose, the ball has the speed of a tilt that has just sufficed;
@@ -213,7 +214,8 @@ class Balancer:
 
     def __init__(self, k: float, pivot_mm: ArrayLike, cone: float, spec: ControlSpec = ControlSpec(), lag: float = 0.0):
         """`cone`: the tilt (deg) the plant certifies reachable about the pivot (plant/plant.py tilt_cap); `lag`: the drives' (s),
-        which a path's feedforward leads by. It runs once bound (or shaped)."""
+        which a path's feedforward leads by. It runs once bound (or shaped). The ball's own pull turns at |v|/radius with the radius the estimate
+        was read at (`est["radius"]`, control/estimator.py `state`): the law has no ball of its own to take one from."""
         if not (math.isfinite(cone) and 0 < cone < 90):
             raise ValueError(f"cone {cone!r}: a tilt in (0, 90) deg")
         self.k, self.spec, self.lag, self.cone = k, spec, float(lag), float(cone)
@@ -433,7 +435,8 @@ class Balancer:
         held, age = est["lies"], max(t - est["seen"], 0.0)
         if (self.way is None and self._stays(e, est)) or (held and age > BLIND_S):
             self.push = 0.0
-            return _clip(self._calmed(_clip(-est["pull"], self.a_cap), held, dt), self.a_cap)
+            still = -(est["pull"] + est["heavy"][:2])
+            return _clip(self._calmed(_clip(still, self.a_cap), held, dt), self.a_cap)
         x = (self.x0 + b, self.x1 + b - f1, self.a + b - f0)
         u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * x[0] + K[3] * x[1] + K[4] * x[2])
         d = math.hypot(e[0], e[1])
@@ -475,7 +478,20 @@ class Balancer:
     def _bias(self, est: dict) -> NDArray[np.float64]:
         """b: what will pull the ball beside the tilt when the plate gets to answer (mm/s²; the module docstring)."""
         far = est["fades"] * self._late
-        return est["bias"] - (1 - (1 + far) * math.exp(-far)) * (est["pull"] - est["level"])
+        b = est["bias"] - (1 - (1 + far) * math.exp(-far)) * (est["pull"] - est["level"])
+        heavy = est["heavy"]
+        if np.any(heavy):
+            tx, ty = np.array([-est["vel"][1], est["vel"][0]]) / est["radius"] * self._late
+            phi = math.hypot(tx, ty)
+            if phi > 0.0:
+                ux, uy, uz = ty * heavy[2], -tx * heavy[2], tx * heavy[1] - ty * heavy[0]
+                turned = (
+                    heavy[:2]
+                    + (math.sin(phi) / phi) * np.array([ux, uy])
+                    + ((1 - math.cos(phi)) / phi**2) * np.array([ty * uz, -tx * uz])
+                )
+                b = b - heavy[:2] + turned
+        return b
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
         """The pose for this tick (the module docstring's two steps)."""

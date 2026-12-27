@@ -112,7 +112,7 @@ class Balance:
         self.approach = approach
         self.level = np.zeros(6) if level is None else np.asarray(level, float)
         self.cone = cone
-        self.est = BallKF(k, kf)
+        self.est = BallKF(k, kf, radius_mm=radius_mm)
         self.gate, self.size, self.nudge = BallGate(), BallSize(radius_mm), Nudge()
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
@@ -184,18 +184,20 @@ class Balance:
         if not (math.dist(pos, CENTRE) <= REST_MM and speed <= SETTLE_V):
             self.still = t
         if t - self.still >= (PULL_S if self.tried else REST_S):
-            # (the filter's pull and level are in the units its gain scales the tilt by: the tilt that held
-            # the ball still is the pull over (1 + gain), not the pull itself)
-            src = est["level"] if not self.tried else est["pull"]
-            self.rest = np.asarray(src, float) / (1.0 + est["gain"])
+            self.rest = self._rest_tilt(est)
             self.rest_pos, self.rest_still = pos.copy(), t
             return self.rest
         if t >= end_by:
             # (after a level that did not hold it, this tilt is one it was never seen to lie on)
             self.levelling, self.rolling = True, self.tried or speed > SETTLE_V
-            src = est["pull"] if self.tried else est["level"]
-            return np.asarray(src, float) / (1.0 + est["gain"])
+            return self._rest_tilt(est)
         return None
+
+    def _rest_tilt(self, est: dict) -> np.ndarray:
+        """The tilt to rest the ball at: the filter's level, or, where that did not hold it (`tried`), what does: the place's pull and the ball's own.
+        Both are in the units the filter's gain scales the tilt by: the tilt that held the ball still is the pull over (1 + gain)."""
+        pull = est["pull"] + est["heavy"][:2] if self.tried else est["level"]
+        return np.asarray(pull, float) / (1.0 + est["gain"])
 
     def _rest_trial(self, t: float, pos: np.ndarray, speed: float) -> np.ndarray | None:
         """Try `rest`: rested at (`levelling`) once the ball has lain still on it for REST_S, within BREAK_MM
@@ -324,7 +326,7 @@ class Balance:
         self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
         other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
         blur = float(((other - xy) ** 2).sum())
-        self.est.correct(f.t, xy, blur)
+        self.est.correct(f.t, xy, blur, radius)
         return replace(f, xy=xy)
 
     def resting_radius(self, f, R: np.ndarray, x: np.ndarray) -> float | None:
