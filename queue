@@ -4245,3 +4245,4 @@ lop2-pm2012 cmd main lop2-pm2012 echo IiIibG9wMiBwYWlyZWQgYmFsbHRlc3QgcnVuczogb2
 bid-f96 cmd ball-identity bid-f96 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 96-103 --jobs 4 > $OUT/r.txt 2>&1
 bid-f104 cmd ball-identity bid-f104 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 104-111 --jobs 4 > $OUT/r.txt 2>&1
 bid-f112 cmd ball-identity bid-f112 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 112-119 --jobs 4 > $OUT/r.txt 2>&1
+bid-f120 cmd ball-identity bid-f120 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 120-127 --jobs 4 > $OUT/r.txt 2>&1
