@@ -5,6 +5,7 @@ through the `_framework` seam: every value it hands over (size, fps, fourcc, the
 and every refusal (the lock, the session) is judged there, because a fake backend cannot see the real one's mistakes (#2149).
 What macOS does with the queue and the session is measured on felix."""
 
+import logging
 import sys
 import threading
 import time
@@ -171,18 +172,42 @@ class _Alloc:
         return self
 
 
+class _Range:
+    """One supported rate range with the durations the format itself offers at its ends (1/hi, 1/lo seconds)."""
+
+    def __init__(self, lo, hi):
+        self.lo, self.hi = lo, hi
+        self.min_dur = SimpleNamespace(value=1, timescale=round(hi))
+        self.max_dur = SimpleNamespace(value=1, timescale=round(lo))
+
+    def minFrameRate(self):
+        return self.lo
+
+    def maxFrameRate(self):
+        return self.hi
+
+    def minFrameDuration(self):
+        return self.min_dur
+
+    def maxFrameDuration(self):
+        return self.max_dur
+
+
 class _Fmt:
     def __init__(self, w, h, subtype, rates):
         self.desc, self.rates = SimpleNamespace(width=w, height=h, subtype=subtype), rates
+        self.ranges = [_Range(lo, hi) for lo, hi in rates]
 
     def formatDescription(self):
         return self.desc
 
     def videoSupportedFrameRateRanges(self):
-        return [SimpleNamespace(minFrameRate=lambda lo=lo: lo, maxFrameRate=lambda hi=hi: hi) for lo, hi in self.rates]
+        return self.ranges
 
 
 class _Device:
+    """Refuses what the real device refuses: a format that is not its own, a duration its active format does not give."""
+
     def __init__(self):
         self.fmt_objs = [_Fmt(*f) for f in _Cur.st.formats]
         self.active_format = self.min_dur = self.max_dur = None
@@ -192,19 +217,42 @@ class _Device:
         return self.fmt_objs
 
     def lockForConfiguration_(self, _err):
+        _Cur.st.order.append("lock")
         return _Cur.st.lock
 
     def setActiveFormat_(self, fmt):
+        if fmt not in self.fmt_objs:
+            raise ValueError("NSInvalidArgumentException: the format is not one of the device's formats")
+        _Cur.st.order.append("setFormat")
         self.active_format = fmt
 
+    def _duration_supported(self, t):
+        if self.active_format is None:
+            return False
+        return any(
+            (t.value, t.timescale) in ((r.min_dur.value, r.min_dur.timescale), (r.max_dur.value, r.max_dur.timescale))
+            or (t.value == 1 and r.lo <= t.timescale <= r.hi)
+            for r in self.active_format.ranges
+        )
+
     def setActiveVideoMinFrameDuration_(self, t):
+        if not self._duration_supported(t):
+            raise ValueError("NSInvalidArgumentException: unsupported frame duration")
         self.min_dur = t
 
     def setActiveVideoMaxFrameDuration_(self, t):
+        if not self._duration_supported(t):
+            raise ValueError("NSInvalidArgumentException: unsupported frame duration")
         self.max_dur = t
+
+    def activeFormat(self):
+        return self.active_format
 
     def activeVideoMinFrameDuration(self):
         return self.min_dur
+
+    def activeVideoMaxFrameDuration(self):
+        return self.max_dur
 
     def unlockForConfiguration(self):
         self.unlocked = True
@@ -216,19 +264,36 @@ class _DevInput(_Alloc):
         return (self, _Cur.st.input_error)
 
 
+_MACOS_PRESETS = {"high", "medium", "low", "640x480", "1280x720", "1920x1080", "photo"}
+
+
 class _Session(_Alloc):
+    """Refuses what macOS refuses: `AVCaptureSessionPresetInputPriority` is unavailable there (its setter raises)."""
+
     def init(self):
         _Cur.st.session = self
         return self
 
     def setSessionPreset_(self, preset):
+        if preset not in _MACOS_PRESETS:
+            raise ValueError(f"NSInvalidArgumentException: {preset!r} is not a supported preset on macOS")
         _Cur.st.preset = preset
+
+    def canSetSessionPreset_(self, preset):
+        return preset in _MACOS_PRESETS
 
     def canAddInput_(self, _inp):
         return _Cur.st.can_input
 
     def addInput_(self, inp):
+        _Cur.st.order.append("addInput")
         _Cur.st.added_input = inp
+
+    def beginConfiguration(self):
+        _Cur.st.order.append("beginConfiguration")
+
+    def commitConfiguration(self):
+        _Cur.st.order.append("commitConfiguration")
 
     def canAddOutput_(self, _out):
         return _Cur.st.can_output
@@ -237,6 +302,11 @@ class _Session(_Alloc):
         _Cur.st.added_output = out
 
     def startRunning(self):
+        _Cur.st.order.append("startRunning")
+        if _Cur.st.reset_on_start:  # (the session reconfigures its input when it starts: another format and rate)
+            dev = _Cur.st.device
+            dev.active_format = dev.fmt_objs[0]
+            dev.min_dur = dev.max_dur = dev.fmt_objs[0].ranges[0].min_dur
         _Cur.st.start_asked = _Cur.st.started = True
 
     def isRunning(self):
@@ -246,8 +316,15 @@ class _Session(_Alloc):
         _Cur.st.stopped, _Cur.st.started = True, False
 
 
+class _Pool(_Alloc):
+    def drain(self):
+        _Cur.st.pool_drains += 1
+
+
 class _Output(_Alloc):
     def setVideoSettings_(self, settings):
+        if _Cur.st.settings_error:
+            raise RuntimeError(_Cur.st.settings_error)
         _Cur.st.settings = settings
 
     def setAlwaysDiscardsLateVideoFrames_(self, yes):
@@ -302,6 +379,10 @@ def _real_backend(monkeypatch, **over):
         readbacks=[],
         input_device=None,
         device=None,
+        order=[],
+        pool_drains=0,
+        reset_on_start=False,
+        settings_error=None,
     )
     for k, v in over.items():
         setattr(st, k, v)
@@ -317,8 +398,11 @@ def _real_backend(monkeypatch, **over):
             AVCaptureDeviceTypeBuiltInWideAngleCamera="wide",
             AVMediaTypeVideo="video",
             AVCaptureDevicePositionUnspecified="unspecified",
-            AVCaptureSessionPresetInputPriority="priority",
+            AVCaptureSessionPresetHigh="high",
+            AVCaptureSessionPresetInputPriority="inputPriority",
             AVCaptureSessionRuntimeErrorNotification="runtime-error",
+            AVCaptureDeviceWasDisconnectedNotification="disconnected",
+            AVCaptureSessionWasInterruptedNotification="interrupted",
             AVCaptureDeviceDiscoverySession=_Discovery,
             AVCaptureDeviceInput=_DevInput,
             AVCaptureSession=_Session,
@@ -333,6 +417,7 @@ def _real_backend(monkeypatch, **over):
         ),
         "Foundation": SimpleNamespace(
             NSObject=_NSObject,
+            NSAutoreleasePool=_Pool,
             NSNotificationCenter=SimpleNamespace(defaultCenter=lambda: center),
             CFRetain=lambda pb: setattr(pb, "retained", pb.retained + 1),
             CFRelease=lambda pb: setattr(pb, "retained", pb.retained - 1),
@@ -378,16 +463,22 @@ def test_the_real_backend_picks_and_reads_back_the_mode(monkeypatch):
     src, st, _clock = _open(monkeypatch)
     dev = st.device
     assert dev.active_format is dev.fmt_objs[3]  # (right size, MJPEG, a rate holding 120: not the first candidate)
-    assert (dev.min_dur.value, dev.min_dur.timescale) == (1, 120)  # (one frame's duration, 1/120 s)
-    assert (dev.max_dur.value, dev.max_dur.timescale) == (1, 120)
+    assert dev.min_dur is dev.fmt_objs[3].ranges[0].min_dur  # (the format's own duration at its top rate, 1/120 s)
+    assert dev.max_dur is dev.min_dur
     assert dev.unlocked
     assert src.info["size"] == (1280, 960) and src.info["fourcc"] == "MJPG"
     assert src.info["fps"] == pytest.approx(120.0)  # (frames per second: CMTimeGetSeconds gives 1/120 s per frame)
     assert st.discovery == (["external", "wide"], "video", "unspecified")
     assert st.input_device is dev
-    assert st.preset == "priority" and st.discards is True
+    assert st.preset is None and st.discards is True  # (no preset asked: macOS refuses InputPriority, see below)
     assert st.settings == {"width": 1280, "height": 960, "pixelFormat": 0x42475241}
-    assert st.observers == [(st.delegate, "sessionError:", "runtime-error", st.session)]
+    assert st.observers == [
+        (st.delegate, "sessionError:", "runtime-error", st.session),
+        (st.delegate, "deviceDisconnected:", "disconnected", dev),
+        (st.delegate, "sessionInterrupted:", "interrupted", st.session),
+    ]
+    assert st.order.index("addInput") < st.order.index("beginConfiguration") < st.order.index("lock")
+    assert st.order.index("setFormat") < st.order.index("commitConfiguration") < st.order.index("startRunning")
     src.close()
 
 
@@ -502,3 +593,147 @@ def test_decode_unwraps_the_retained_buffer(monkeypatch):
     held.release()
     held.release()  # (exactly once)
     assert len(released) == 1
+
+
+def test_the_stand_in_session_refuses_what_macos_refuses(monkeypatch):
+    st, _clock = _real_backend(monkeypatch)
+    session = _Session()
+    assert not session.canSetSessionPreset_("inputPriority") and session.canSetSessionPreset_("high")
+    with pytest.raises(ValueError, match="not a supported preset"):
+        session.setSessionPreset_("inputPriority")
+    assert st.preset is None
+
+
+def test_the_stand_in_device_refuses_a_duration_its_format_does_not_give(monkeypatch):
+    st, _clock = _real_backend(monkeypatch)
+    dev = st.device
+    dev.setActiveFormat_(dev.fmt_objs[3])
+    with pytest.raises(ValueError, match="unsupported frame duration"):
+        dev.setActiveVideoMinFrameDuration_(SimpleNamespace(value=1, timescale=9999))
+    with pytest.raises(ValueError, match="not one of the device's formats"):
+        dev.setActiveFormat_(_Fmt(1280, 960, _JPEG, [(30, 120)]))
+
+
+def test_no_format_at_the_rate_asked_names_the_rates_there_are(monkeypatch):
+    st, clock = _real_backend(monkeypatch, formats=[(1280, 960, _JPEG, [(15, 30)]), (1280, 960, _OTHER, [(30, 60)])])
+    with pytest.raises(CameraError) as e:
+        AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
+    assert "no 1280x960 format at 120 fps" in str(e.value)
+    assert "15-30" in str(e.value) and "30-60" in str(e.value)
+    assert not st.session  # (no session was made for a camera that cannot give the rate)
+
+
+def test_a_framework_failure_becomes_a_camera_error_and_leaves_nothing_running(monkeypatch):
+    st, clock = _real_backend(monkeypatch, settings_error="NSInvalidArgumentException: bad settings")
+    with pytest.raises(CameraError) as e:
+        AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
+    assert isinstance(e.value.__cause__, RuntimeError)  # (the original failure, as the cause)
+    assert st.stopped and not st.session.isRunning()  # (stop undid the setup: nothing left running)
+
+
+def test_a_session_reset_on_start_is_refused_saying_both_rates(monkeypatch):
+    st, clock = _real_backend(monkeypatch, reset_on_start=True)
+    with pytest.raises(CameraError, match="asked 1280x960 at 120 fps, the device runs 640x480 at 120 fps"):
+        AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
+    assert st.stopped and not st.session.isRunning()
+
+
+def test_a_failing_readback_never_leaves_the_delegate_and_retains_nothing(monkeypatch, caplog):
+    st, clock = _real_backend(monkeypatch)
+
+    def boom():
+        raise RuntimeError("thread_info went away")
+
+    monkeypatch.setattr(avsource, "_queue_readback", boom)  # (after _real_backend installed its own)
+    src = AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
+    pbs = [_PB(str(i)) for i in range(3)]
+    with caplog.at_level(logging.WARNING, logger="vision.camd"):
+        for pb in pbs:
+            _frame_via(st.delegate, pb)  # (nothing raises out of the delegate)
+    assert all(pb.retained == 0 for pb in pbs)  # (the readback runs before retaining: nothing to give back)
+    said = [r for r in caplog.records if "a capture callback failed (readback)" in r.getMessage()]
+    assert len(said) == 1  # (the first failure of the kind, not each frame's)
+    src.close()
+
+
+def test_a_push_failure_after_the_take_keeps_the_buffer_in_the_slot(monkeypatch):
+    st, clock = _real_backend(monkeypatch)
+    src = AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
+    real_event = avsource.event
+
+    def boom(*a, **k):
+        raise RuntimeError("the log went away")
+
+    monkeypatch.setattr(avsource, "event", boom)  # (_push raises at its log line, after taking the frame)
+    pb = _PB("1")
+    _frame_via(st.delegate, pb)  # (still nothing out of the delegate)
+    assert pb.retained == 1  # (kept in the slot: the callback does not give back what the slot holds)
+    monkeypatch.setattr(avsource, "event", real_event)
+    g = src.read()
+    assert g is not None and g.image is pb and pb.retained == 0
+    src.close()
+
+
+def test_disconnect_and_interruption_end_the_source_at_once(monkeypatch):
+    src, st, _clock = _open(monkeypatch)
+    st.delegate.deviceDisconnected_(SimpleNamespace())
+    with pytest.raises(CameraError, match="was disconnected"):
+        src.read()
+    src.close()
+    src, st, _clock = _open(monkeypatch)
+    st.delegate.sessionInterrupted_(SimpleNamespace(userInfo=lambda: {"reason": "in use"}))
+    with pytest.raises(CameraError, match="was interrupted"):
+        src.read()
+    src.close()
+
+
+def test_each_callback_drains_its_pool(monkeypatch):
+    src, st, _clock = _open(monkeypatch)
+    before = st.pool_drains
+    _frame_via(st.delegate, _PB("1"))
+    _frame_via(st.delegate, _PB("2"))
+    st.delegate.sessionError_(SimpleNamespace(userInfo=lambda: {}))
+    assert st.pool_drains == before + 3
+    src.close()
+
+
+def test_a_close_whose_release_fails_still_stops_the_backend():
+    src, backend, _decoded = _src()
+
+    def boom(_pb):
+        raise RuntimeError("CFRelease went away")
+
+    backend.push(_Held(object(), boom), 1.0)
+    with pytest.raises(RuntimeError, match="CFRelease went away"):
+        src.close()
+    assert backend.stopped
+
+
+def test_the_capture_queue_priority_is_said_at_the_level_it_is_worth(caplog):
+    src, backend, _decoded = _src()
+    with caplog.at_level(logging.INFO, logger="vision.camd"):
+        backend.push(_frame(1), 1.0, 0x21, 46)
+    said = [r for r in caplog.records if "capture queue class" in r.getMessage()]
+    assert len(said) == 1 and said[0].levelno == logging.INFO  # (46: the class asked for, worth no warning)
+    src.close()
+    src, backend, _decoded = _src()
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="vision.camd"):
+        backend.push(_frame(1), 1.0, 0x21, 45)
+    said = [r for r in caplog.records if "capture queue class" in r.getMessage()]
+    assert len(said) == 1 and said[0].levelno == logging.WARNING  # (45: frames wait behind other programs' work)
+    src.close()
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="the real PyObjC classes exist only on macOS")
+def test_the_real_framework_classes_answer_without_a_camera():
+    """The same questions against the real frameworks on a Mac with no camera opened: the session refuses the preset
+    this backend no longer asks for, and the output, queue and pool it does make are there."""
+    AVF = avsource._framework("AVFoundation")
+    session = AVF.AVCaptureSession.alloc().init()
+    assert session.canSetSessionPreset_(AVF.AVCaptureSessionPresetInputPriority) is False
+    with pytest.raises(ValueError, match="supported preset"):
+        session.setSessionPreset_(AVF.AVCaptureSessionPresetInputPriority)
+    AVF.AVCaptureVideoDataOutput.alloc().init()
+    assert avsource._capture_queue() is not None
+    avsource._framework("Foundation").NSAutoreleasePool.alloc().init().drain()
