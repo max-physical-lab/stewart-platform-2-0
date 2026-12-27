@@ -5237,3 +5237,4 @@ bh6t5 cmd ball-card-hub bh-t-balltestemu sh tools/test-one.sh tests/test_balltes
 bh6t6 cmd ball-card-hub bh-t-balltests sh tools/test-one.sh tests/test_balltests.py
 bh6t7 cmd ball-card-hub bh-t-verbs sh tools/test-one.sh tests/test_verbs.py tests/test_verbs_parity.py
 bh6t8 cmd ball-card-hub bh-t-oneimpl sh tools/test-one.sh tests/test_one_implementation.py
+bh6t9 cmd ball-card-hub bh-t-balref sh tools/test-one.sh tests/test_balance_reference.py
