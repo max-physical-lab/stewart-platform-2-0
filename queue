@@ -4712,3 +4712,4 @@ pr1jpingpongF7n cmd path-recovers pr1-j-pingpong-F7-new echo ZGlmZiAtLWdpdCBhL2N
 bi2-bi2r00 cmd ball-identity bi2r00 PYTHONPATH=. uv run python -m evals.ballid --ref 700-702 --jobs 4 --kfspec v7 > $OUT/r.txt 2> $OUT/e.txt
 bi2-bi2r01 cmd ball-identity bi2r01 PYTHONPATH=. uv run python -m evals.ballid --ref 703-705 --jobs 4 --kfspec v7 > $OUT/r.txt 2> $OUT/e.txt
 bi2-bi2r02 cmd ball-identity bi2r02 PYTHONPATH=. uv run python -m evals.ballid --ref 706-708 --jobs 4 --kfspec v7 > $OUT/r.txt 2> $OUT/e.txt
+bi2-bi2r03 cmd ball-identity bi2r03 PYTHONPATH=. uv run python -m evals.ballid --ref 709-711 --jobs 4 --kfspec v7 > $OUT/r.txt 2> $OUT/e.txt
