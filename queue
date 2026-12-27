@@ -4371,3 +4371,5 @@ lop2-lint1 cmd ball-heavy-side lop2-lint1 npm run lint
 lop2-tbf2 cmd ball-heavy-side lop2-tbf2 sh tools/test-one.sh tests/test_ballfilter.py
 lop2-tbal2 cmd ball-heavy-side lop2-tbal2 sh tools/test-one.sh tests/test_balancer.py
 lop2-tkf2 cmd ball-heavy-side lop2-tkf2 sh tools/test-one.sh tests/test_kfkernel.py
+lop2-lint2 cmd ball-heavy-side lop2-lint2 npm run lint
+lop2-tbf3 cmd ball-heavy-side lop2-tbf3 sh tools/test-one.sh tests/test_ballfilter.py
