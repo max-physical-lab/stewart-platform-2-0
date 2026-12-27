@@ -3757,3 +3757,4 @@ lopz706 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f4-softb uv run pytho
 lopz707 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f6-softa uv run python -m evals.balltests F6 --seeds 100-115 --truth tennis:heavy=1.6e-3,relief=0.0169,roll=1.02e-3,k=0.94 -j 4 > $OUT/r.txt 2>&1
 lopz708 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f6-softb uv run python -m evals.balltests F6 --seeds 116-131 --truth tennis:heavy=1.6e-3,relief=0.0169,roll=1.02e-3,k=0.94 -j 4 > $OUT/r.txt 2>&1
 lopz709 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-g2-softa uv run python -m evals.balltests G2 --seeds 100-115 --truth tennis:heavy=1.6e-3,relief=0.0169,roll=1.02e-3,k=0.94 -j 4 > $OUT/r.txt 2>&1
+lopz710 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-g2-softb uv run python -m evals.balltests G2 --seeds 116-131 --truth tennis:heavy=1.6e-3,relief=0.0169,roll=1.02e-3,k=0.94 -j 4 > $OUT/r.txt 2>&1
