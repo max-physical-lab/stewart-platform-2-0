@@ -4311,3 +4311,4 @@ bid-lint1 cmd ball-identity bid-lint1 npm run lint > $OUT/r.txt 2>&1
 bid-lint2 cmd ball-identity bid-lint2 npm run lint > $OUT/r.txt 2>&1
 bid-test2 cmd ball-identity bid-test2 sh tools/test-one.sh tests/test_ballid.py > $OUT/r.txt 2>&1
 bid-ga cmd ball-identity bid-ga PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 0-2 --level2 0-2 --jobs 3 > $OUT/r.txt 2>&1
+bid-gb cmd ball-identity bid-gb PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 3-5 --level2 3-5 --jobs 3 > $OUT/r.txt 2>&1
