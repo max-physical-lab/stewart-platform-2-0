@@ -94,8 +94,6 @@ def plan_move(rig: PlanRig, budget: Budget, start, end, speed: float = 1.0, floo
     the straight path leaves the workspace."""
     if not 0 < speed <= 1:
         raise ValueError(f"speed {speed}: need 0 < speed <= 1")
-    if not floor_s >= 0:
-        raise ValueError(f"floor_s {floor_s}: need >= 0")
     a, b = np.asarray(start, float), np.asarray(end, float)
     d = b - a
     if np.abs(d).max() < NULL_MOVE:

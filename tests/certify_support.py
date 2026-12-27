@@ -95,11 +95,9 @@ def live_of(monkeypatch, frames, worker):
         require_on=lambda *a, **k: None,
         host=host_stub(),
         ready=lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None),
-        way_home=lambda plan=None, start=None: plan(
-            np.zeros(6) if start is None else start, stream_home(), 800.0
-        )
-        if plan
-        else PLAN,
+        way_home=lambda plan=None, start=None: (
+            plan(np.zeros(6) if start is None else start, stream_home(), 800.0) if plan else PLAN
+        ),
     )
     ref = {}
     live = live_stub(
