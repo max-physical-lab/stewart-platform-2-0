@@ -135,6 +135,7 @@ def test_open_camera_picks_avfoundation_on_macos_and_opencv_with_the_setting(mon
 
 
 @pytest.mark.skipif(sys.platform == "darwin", reason="the real backend opens a camera there")
+@allowed(premise="off-macOS only: this host is darwin, where the backend would open a camera")
 def test_the_avfoundation_backend_off_macos_is_an_error_naming_the_way_back():
     with pytest.raises(CameraError, match="macOS only.*SP2_CAMERA_BACKEND=opencv"):
         AvSource(0)
