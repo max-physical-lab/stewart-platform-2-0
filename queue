@@ -3817,3 +3817,13 @@ lopz761 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-h3-randa uv run pytho
 lopz762 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-h3-randb uv run python -m evals.balltests H3 --seeds 116-131 --truth rand -j 4 > $OUT/r.txt 2>&1
 lopz763 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-h5-randa uv run python -m evals.balltests H5 --seeds 100-115 --truth rand -j 4 > $OUT/r.txt 2>&1
 lopz764 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-h5-randb uv run python -m evals.balltests H5 --seeds 116-131 --truth rand -j 4 > $OUT/r.txt 2>&1
+lopt801 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-f-kfkernel sh tools/test-one.sh tests/test_kfkernel.py > $OUT/r.txt 2>&1
+lopt802 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-f-ballfilter sh tools/test-one.sh tests/test_ballfilter.py > $OUT/r.txt 2>&1
+lopt803 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-f-balancer sh tools/test-one.sh tests/test_balancer.py > $OUT/r.txt 2>&1
+lopt804 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-f-held sh tools/test-one.sh tests/test_held_ball.py > $OUT/r.txt 2>&1
+lopt805 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-f-reference sh tools/test-one.sh tests/test_balance_reference.py > $OUT/r.txt 2>&1
+lopt806 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-f-sensing sh tools/test-one.sh tests/test_balance_sensing.py > $OUT/r.txt 2>&1
+lopt807 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-f-realmodes sh tools/test-one.sh tests/test_real_modes_emu.py > $OUT/r.txt 2>&1
+lopt808 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-f-ballsample sh tools/test-one.sh tests/test_ballsample.py > $OUT/r.txt 2>&1
+lopt809 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-f-ballenv sh tools/test-one.sh tests/test_ballenv.py > $OUT/r.txt 2>&1
+lopt810 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-f-lint npm run lint > $OUT/r.txt 2>&1
