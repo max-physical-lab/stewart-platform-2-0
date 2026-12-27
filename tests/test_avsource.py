@@ -58,7 +58,14 @@ def test_a_frame_is_decoded_only_when_wanted_and_the_newest_wins():
     f4 = _frame(4)
     backend.push(f4, 4.0)
     g = src.read()
-    assert g is not None and len(decoded) == 1 and decoded[0] is f4 and float(g.image[0, 0, 0]) == 4.0 and g.index == 1
+    assert (
+        g is not None
+        and g.image is not None
+        and len(decoded) == 1
+        and decoded[0] is f4
+        and float(g.image[0, 0, 0]) == 4.0
+        and g.index == 1
+    )
     src.close()
 
 

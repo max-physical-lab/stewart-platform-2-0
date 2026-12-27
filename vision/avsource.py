@@ -19,6 +19,7 @@ on macOS, so this module imports anywhere.
 from __future__ import annotations
 
 import ctypes
+import importlib
 import logging
 import sys
 import threading
@@ -165,7 +166,7 @@ class AvSource(Source):
 
 def _decode_pixel_buffer(pb: Any) -> np.ndarray:
     """A 32BGRA pixel buffer as a BGR image (h, w, 3) uint8 — what OpenCV's retrieve returns for the same buffers."""
-    import Quartz
+    Quartz = _framework("Quartz")
 
     Quartz.CVPixelBufferLockBaseAddress(pb, Quartz.kCVPixelBufferLock_ReadOnly)
     try:
@@ -183,11 +184,16 @@ def _decode_pixel_buffer(pb: Any) -> np.ndarray:
         Quartz.CVPixelBufferUnlockBaseAddress(pb, Quartz.kCVPixelBufferLock_ReadOnly)
 
 
+def _framework(name: str) -> Any:
+    """A PyObjC framework module, loaded on use: this module imports anywhere, and they exist only on macOS."""
+    return importlib.import_module(name)
+
+
 JPEG_SUBTYPE = 0x6A706567  # 'jpeg': the subtype of the camera's MJPEG formats
 
 
 def _dims(desc: Any) -> tuple[int, int]:
-    import CoreMedia
+    CoreMedia = _framework("CoreMedia")
 
     d = CoreMedia.CMVideoFormatDescriptionGetDimensions(desc)
     return (int(d.width), int(d.height)) if hasattr(d, "width") else (int(d[0]), int(d[1]))
@@ -229,10 +235,10 @@ class _AvBackend:
     def begin(self, index: int, width: int, height: int, fps: float, fourcc: str, push: Push, died: Died) -> dict:
         if sys.platform != "darwin":
             raise CameraError("AVFoundation capture is macOS only (SP2_CAMERA_BACKEND=opencv uses OpenCV instead)")
-        import AVFoundation as AVF
-        import CoreMedia as CM
-        import Foundation
-        import Quartz
+        AVF = _framework("AVFoundation")
+        CM = _framework("CoreMedia")
+        Foundation = _framework("Foundation")
+        Quartz = _framework("Quartz")
 
         inp, fmt, subtype, got_fps = self._device(index, width, height, fps, fourcc)
         noted = []
@@ -282,8 +288,8 @@ class _AvBackend:
 
     def _device(self, index: int, width: int, height: int, fps: float, fourcc: str) -> tuple[Any, Any, int, float]:
         """The `index`-th video device configured at the size and rate asked, and its input: (input, format, subtype, fps read back)."""
-        import AVFoundation as AVF
-        import CoreMedia as CM
+        AVF = _framework("AVFoundation")
+        CM = _framework("CoreMedia")
 
         types = [AVF.AVCaptureDeviceTypeExternal, AVF.AVCaptureDeviceTypeBuiltInWideAngleCamera]
         found = AVF.AVCaptureDeviceDiscoverySession.discoverySessionWithDeviceTypes_mediaType_position_(
@@ -315,7 +321,7 @@ class _AvBackend:
     @staticmethod
     def _pick(device: Any, index: int, width: int, height: int, fps: float, fourcc: str) -> tuple[Any, int]:
         """The device's format at the size asked, its MJPEG one when it has it, at a rate that holds `fps`."""
-        import CoreMedia
+        CoreMedia = _framework("CoreMedia")
 
         formats = list(device.formats())
         cands = []
@@ -335,7 +341,7 @@ class _AvBackend:
 
     def stop(self) -> None:
         if self._session is not None:
-            import Foundation
+            Foundation = _framework("Foundation")
 
             Foundation.NSNotificationCenter.defaultCenter().removeObserver_(self._delegate)
             self._session.stopRunning()
@@ -351,11 +357,11 @@ def _delegate_class() -> Any:
     Built lazily so this module imports off macOS too."""
     global _DELEGATE
     if _DELEGATE is None:
-        import Foundation
+        Foundation = _framework("Foundation")
 
         class _Delegate(Foundation.NSObject):
             def captureOutput_didOutputSampleBuffer_fromConnection_(
-                self, output: Any, sample: Any, connection: Any
+                self, _output: Any, sample: Any, _connection: Any
             ) -> None:
                 self._on_frame(sample)
 
