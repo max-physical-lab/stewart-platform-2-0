@@ -254,23 +254,28 @@ def test_a_ball_that_is_back_too_late_or_leaves_again_has_failed():
 
 
 @pytest.mark.parametrize(
-    ("test", "came", "given", "why"),
+    ("test", "came", "given", "back", "said"),
     [
-        ("H4", 1.0, 0.7, "push 1 gave the ball 140 mm/s of the 200 asked: too slow"),
-        ("H4", 0.7, 0.8, None),
-        ("H4", 1.6, 1.45, None),
-        ("H4", 1.0, 1.55, "push 1 gave the ball 310 mm/s of the 200 asked: too fast"),
-        ("H2", 1.0, 1.45, None),
-        ("H2", 1.0, 1.55, "push 1 gave the ball 155 mm/s of the 100 asked: too fast"),
-        ("H1", 1.0, 1.9, None),
-        ("H1", 1.0, 2.1, "push 1 gave the ball 105 mm/s of the 50 asked: too fast"),
+        ("H4", 1.0, 0.7, 1.0, "push 1 gave the ball 140 mm/s of the 200 asked: too slow"),
+        ("H4", 0.7, 0.8, 1.0, "ok"),
+        ("H4", 1.6, 1.45, 1.0, "ok"),
+        ("H4", 1.0, 1.55, 1.0, "ok"),
+        ("H1", 1.0, 2.3, 1.0, "ok"),
+        ("H4", 1.0, 0.7, 1.7, "away"),
+        ("H4", 1.0, 1.45, 1.7, "away"),
+        ("H4", 1.0, 1.55, 1.7, "push 1 gave the ball 310 mm/s of the 200 asked: too fast"),
+        ("H2", 1.0, 1.45, 1.7, "away"),
+        ("H2", 1.0, 1.55, 1.7, "push 1 gave the ball 155 mm/s of the 100 asked: too fast"),
+        ("H1", 1.0, 1.9, 1.7, "away"),
+        ("H1", 1.0, 2.1, 1.7, "push 1 gave the ball 105 mm/s of the 50 asked: too fast"),
     ],
 )
-def test_a_push_is_the_levels_by_the_speed_the_ball_has_from_the_let_go_on(test, came, given, why):
+def test_a_push_unlike_the_levels_counts_where_its_answer_is_the_levels_too(test, came, given, back, said):
+    """Its speed is the one the ball has from the let-go on. Made good at more than the level's, or not even at less, it has answered."""
     p = program(test, 1)
-    s, made = thrown(p, came=came, given=given, out=30.0)
+    s, made = thrown(p, came=came, given=given, out=30.0, back=back)
     v = judge(p, s, p.secs, pushed=made)
-    assert v["void"] == why and v["ok"] is (why is None) and "fail" not in v
+    assert ("ok" if v["ok"] else v["void"] or v["fail"]["why"]) == said
     assert v["pushes"][0]["mm_s"] == pytest.approx(given * 50 * int(test[1]), rel=0.03)
 
 
