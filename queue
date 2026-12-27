@@ -4249,3 +4249,4 @@ bid-f120 cmd ball-identity bid-f120 PYTHONPATH=. timeout 290 uv run python -m ev
 bid-f128 cmd ball-identity bid-f128 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 128-135 --jobs 4 > $OUT/r.txt 2>&1
 bid-f136 cmd ball-identity bid-f136 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 136-143 --jobs 4 > $OUT/r.txt 2>&1
 bid-f144 cmd ball-identity bid-f144 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 144-151 --jobs 4 > $OUT/r.txt 2>&1
+bid-f152 cmd ball-identity bid-f152 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 152-159 --jobs 4 > $OUT/r.txt 2>&1
