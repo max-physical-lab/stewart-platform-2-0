@@ -4766,3 +4766,4 @@ pr2probe1 cmd path-recovers pr2probe1 echo IiIicHIyOiBraWNrIHJ1bGVyICsgQiBmcm9ud
 bi2-lint1 cmd ball-identity bi2lint1 npm run lint
 bi2-test1 cmd ball-identity bi2test1 sh tools/test-one.sh tests/test_ballid.py
 bi2-lint2 cmd ball-identity bi2lint2 npm run lint
+bi2-test2 cmd ball-identity bi2test2 sh tools/test-one.sh tests/test_ballid.py
