@@ -3870,3 +3870,4 @@ lopt932 cmd 92aba6733c77a208622526416461d4724cc1a24b lop-i-ballfilter sh tools/t
 2057lint cmd arrived-ball-stays 2057lint npm run lint > $OUT/r.txt 2>&1
 2057t_test_ball_push cmd arrived-ball-stays 2057t_test_ball_push sh tools/test-one.sh tests/test_ball_push.py > $OUT/r.txt 2>&1
 2057t_test_balancer cmd arrived-ball-stays 2057t_test_balancer sh tools/test-one.sh tests/test_balancer.py > $OUT/r.txt 2>&1
+2057t_test_ballfilter cmd arrived-ball-stays 2057t_test_ballfilter sh tools/test-one.sh tests/test_ballfilter.py > $OUT/r.txt 2>&1
