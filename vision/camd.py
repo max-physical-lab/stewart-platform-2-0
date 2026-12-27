@@ -216,6 +216,7 @@ class Camd:
         )
 
     def _grab(self, src: Source, gen: int) -> None:
+        threadqos.realtime(float(src.info["fps"]))  # one frame period: its frames feed the balance loop (#2149)
         nones = 0
         try:
             while True:
@@ -452,6 +453,7 @@ class Camd:
     def health(self) -> dict:
         sha = _sha()  # a subprocess, once per process: outside the lock
         with self.lock:
+            by_name = {t.name: t for t in threading.enumerate()}
             corners = len(self.dets[-1]["ids"]) if self.dets else 0
             rec = self.rec  # once: stop/start run under the recorder's lock, not this one, so a second read could see a different recording (or none)
             return {
@@ -480,6 +482,8 @@ class Camd:
                 "sha": sha,
                 "wrong_release": paths.wrong_release(),  # (read each time: a deploy moves the link under a running camd)
                 "priority": threadqos.priority(),  # the asked thread's, as every thread's of camd's own (37; 31: core/threadqos.py's warning)
+                "grab_priority": threadqos.priority_of(by_name["grab"]) if "grab" in by_name else None,  # 97: core/threadqos.py `realtime`
+                "vision_priority": threadqos.priority_of(by_name["vision"]) if "vision" in by_name else None,
             }
 
     def detections(self, since: int | None = None, wait: float = 0.0, watch: bool = True) -> dict:

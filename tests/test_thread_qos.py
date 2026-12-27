@@ -153,7 +153,9 @@ def test_every_thread_of_camd_is_raised(monkeypatch):
             pass
         threads = {t.name: t for t in threading.enumerate() if t not in before or t is threading.current_thread()}
         got.update({name: _class(t) for name, t in threads.items()})
-        assert d.health()["priority"] == threadqos.priority() is not None
+        h = d.health()
+        assert h["priority"] == threadqos.priority() is not None
+        assert h["grab_priority"] is not None and h["vision_priority"] is not None
         rd.close()
         s.close()
         threads["uds"].join(5)  # (it puts the board profile back)
@@ -169,9 +171,12 @@ def test_every_thread_of_camd_is_raised(monkeypatch):
         set_class(main)
         threading.setprofile(None)
     # ("ball-seconds" writes one line a second, but it takes the sensor's lock and the GIL for it: at a lower class it would wait for a core
-    # with them in hand, and the detector would wait for it)
+    # with them in hand, and the detector would wait for it. grab and vision enter at user-interactive before their time constraint (#2149);
+    # work, the picture writer and the rest stay user-initiated, at the hub's class and not above it.)
     names = {"MainThread", "grab", "work", "png", "watch", "uds-serve", "uds", "vision", "ball-seconds"}
-    assert got == dict.fromkeys(names, 0x19)
+    want = dict.fromkeys(names, 0x19)
+    want["grab"] = want["vision"] = 0x21
+    assert got == want
 
 
 class _ThreadInfo(ctypes.Structure):
