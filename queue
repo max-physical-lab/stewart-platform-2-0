@@ -3585,3 +3585,4 @@ nocam2145sightfin3 cmd sight-turns-with-the-ball nocam2145-hage00 PYTHONPATH=. u
 lopb001 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f1-tennis uv run python -m evals.balltests F1 --seeds 0-15 --truth tennis -j 4 > $OUT/r.txt 2>&1
 2149rbase1 cmd camera-keeps-its-rate 2149r-base-av sh tools/test-one.sh tests/test_avsource.py
 2149rbase2 cmd camera-keeps-its-rate 2149r-base-role sh tools/test-one.sh tests/test_threadqos_role.py
+lopb002 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f1-soft uv run python -m evals.balltests F1 --seeds 0-15 --truth tennis:heavy=1.6e-3,relief=0.0169,roll=1.02e-3,k=0.94 -j 4 > $OUT/r.txt 2>&1
