@@ -3808,3 +3808,4 @@ lopz752 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f2-randb uv run pytho
 lopz753 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f4-randa uv run python -m evals.balltests F4 --seeds 100-115 --truth rand -j 4 > $OUT/r.txt 2>&1
 lopz754 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f4-randb uv run python -m evals.balltests F4 --seeds 116-131 --truth rand -j 4 > $OUT/r.txt 2>&1
 lopz755 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f6-randa uv run python -m evals.balltests F6 --seeds 100-115 --truth rand -j 4 > $OUT/r.txt 2>&1
+lopz756 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f6-randb uv run python -m evals.balltests F6 --seeds 116-131 --truth rand -j 4 > $OUT/r.txt 2>&1
