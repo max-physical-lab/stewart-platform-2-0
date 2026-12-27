@@ -18,6 +18,7 @@ dependencies = [
     "opencv-python-headless>=5.0.0.93",
     "psutil>=7.2.2",
     "pyobjc-framework-avfoundation; sys_platform == 'darwin'",
+    "pyobjc-framework-libdispatch; sys_platform == 'darwin'",
     "pyserial>=3.5",
     "rtree>=1.4.1",
     "ruckig>=0.19.4",
