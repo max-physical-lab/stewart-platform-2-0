@@ -4124,3 +4124,4 @@ lop2-tb019 cmd ball-heavy-side lop2-tb019 echo IiIibG9wMiBwYWlyZWQgYmFsbHRlc3Qgc
 bid-study120 cmd ball-identity bid-study120 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 120-129 --jobs 4 > $OUT/r.txt 2>&1
 bid-study130 cmd ball-identity bid-study130 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 130-139 --jobs 4 > $OUT/r.txt 2>&1
 bid-study140 cmd ball-identity bid-study140 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 140-149 --jobs 4 > $OUT/r.txt 2>&1
+bid-study150 cmd ball-identity bid-study150 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 150-159 --jobs 4 > $OUT/r.txt 2>&1
