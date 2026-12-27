@@ -4810,3 +4810,4 @@ bc672 cmd ball-card bc672 uv run --frozen python -m evals.ballid --study 672-677
 bc678 cmd ball-card bc678 uv run --frozen python -m evals.ballid --study 678-683 --jobs 4
 bc684 cmd ball-card bc684 uv run --frozen python -m evals.ballid --study 684-689 --jobs 4
 bc690 cmd ball-card bc690 uv run --frozen python -m evals.ballid --study 690-695 --jobs 4
+bc696 cmd ball-card bc696 uv run --frozen python -m evals.ballid --study 696-699 --jobs 4
