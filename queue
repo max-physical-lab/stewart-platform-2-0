@@ -4760,3 +4760,4 @@ bi2-bi2r28 cmd ball-identity bi2r28 PYTHONPATH=. uv run python -m evals.ballid -
 bi2-bi2r29 cmd ball-identity bi2r29 PYTHONPATH=. uv run python -m evals.ballid --ref 787-789 --jobs 4 --kfspec v7 > $OUT/r.txt 2> $OUT/e.txt
 bi2-bi2r30 cmd ball-identity bi2r30 PYTHONPATH=. uv run python -m evals.ballid --ref 790-792 --jobs 4 --kfspec v7 > $OUT/r.txt 2> $OUT/e.txt
 bi2-bi2r31 cmd ball-identity bi2r31 PYTHONPATH=. uv run python -m evals.ballid --ref 793-795 --jobs 4 --kfspec v7 > $OUT/r.txt 2> $OUT/e.txt
+bi2-bi2r32 cmd ball-identity bi2r32 PYTHONPATH=. uv run python -m evals.ballid --ref 796-798 --jobs 4 --kfspec v7 > $OUT/r.txt 2> $OUT/e.txt
