@@ -5228,3 +5228,4 @@ bh5bh-aft825 cmd ball-card-hub bh-aft825 PYTHONPATH=. uv run python -m evals.bal
 bh5bh-aft850 cmd ball-card-hub bh-aft850 PYTHONPATH=. uv run python -m evals.ballid --study 850-874 --jobs 4 > $OUT/rows.jsonl 2> $OUT/summary.txt
 bh5bh-aft875 cmd ball-card-hub bh-aft875 PYTHONPATH=. uv run python -m evals.ballid --study 875-899 --jobs 4 > $OUT/rows.jsonl 2> $OUT/summary.txt
 bh5tst cmd ball-card-hub bh-test-balid sh tools/test-one.sh tests/test_ballid.py
+bh6lint cmd ball-card-hub bh-lint npm run lint
