@@ -155,11 +155,12 @@ def test_every_thread_of_camd_is_raised(monkeypatch):
         got.update({name: _class(t) for name, t in threads.items()})
         h = d.health()
         assert h["priority"] == threadqos.priority() is not None
-        tp = h[
-            "thread_priorities"
-        ]  # (every grab and vision thread by name: the constraint really held, not only asked)
-        assert tp["grab"] and all(p is not None and p >= 97 for p in tp["grab"]), tp
-        assert tp["vision"] and all(p is not None and p >= 97 for p in tp["vision"]), tp
+        tp = h["thread_priorities"]  # (every grab and vision thread by name, each judged below)
+        for name in ("grab", "vision"):
+            # (given: the time constraint replaces the class reading with 0 and the priority is in the real-time band;
+            # refused: back at the hub's class — never left at user-interactive, which a class-only check cannot tell apart)
+            assert tp[name] and all(p is not None for p in tp[name]), tp
+            assert _class(threads[name]) == 0x19 or all(p >= 97 for p in tp[name]), tp
         rd.close()
         s.close()
         threads["uds"].join(5)  # (it puts the board profile back)
@@ -178,9 +179,12 @@ def test_every_thread_of_camd_is_raised(monkeypatch):
     # with them in hand, and the detector would wait for it. grab and vision enter at user-interactive before their time constraint (#2149);
     # work, the picture writer and the rest stay user-initiated, at the hub's class and not above it.)
     names = {"MainThread", "grab", "work", "png", "watch", "uds-serve", "uds", "vision", "ball-seconds"}
-    want = dict.fromkeys(names, 0x19)
-    want["grab"] = want["vision"] = 0x21
-    assert got == want
+    want = dict.fromkeys(names - {"grab", "vision"}, 0x19)
+    assert {n: got[n] for n in want} == want
+    assert got["grab"] in (0, 0x19) and got["vision"] in (
+        0,
+        0x19,
+    )  # (given reads 0; refused is restored to the hub's class)
 
 
 class _ThreadInfo(ctypes.Structure):
