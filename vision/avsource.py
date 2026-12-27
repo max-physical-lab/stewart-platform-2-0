@@ -103,8 +103,8 @@ class AvSource(Source):
     def _push(self, frame: Any, t: float, queue_class: int | None = None, queue_priority: int | None = None) -> None:
         noted = False
         with self._cv:
-            if self._closed:
-                _drop(frame)  # (retained past its callback: released here, never held by a closed source)
+            if self._closed or self._died is not None:
+                _drop(frame)  # (retained past its callback: released here, never held by a closed or dead source)
                 return
             old, self._frame, self._t, self._seq = self._frame, frame, t, self._seq + 1
             _drop(old)  # (superseded before any read took it: its pool memory is free for the next frame)
@@ -127,6 +127,8 @@ class AvSource(Source):
         with self._cv:
             if self._died is None:
                 self._died = why
+            _drop(self._frame)  # (a dead source holds nothing retained)
+            self._frame = None
             self._cv.notify_all()
 
     def read(self, want: Want = always) -> Grab | None:
