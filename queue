@@ -4805,3 +4805,4 @@ bc642 cmd ball-card bc642 uv run --frozen python -m evals.ballid --study 642-647
 bc648 cmd ball-card bc648 uv run --frozen python -m evals.ballid --study 648-653 --jobs 4
 bc654 cmd ball-card bc654 uv run --frozen python -m evals.ballid --study 654-659 --jobs 4
 bc660 cmd ball-card bc660 uv run --frozen python -m evals.ballid --study 660-665 --jobs 4
+bc666 cmd ball-card bc666 uv run --frozen python -m evals.ballid --study 666-671 --jobs 4
