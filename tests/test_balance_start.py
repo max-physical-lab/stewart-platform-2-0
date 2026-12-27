@@ -301,6 +301,14 @@ def test_every_start_plans_the_same_fixed_way_from_the_same_pose(monkeypatch, tw
         assert name == "plan_home"
         return args[0], args[1], args[4] if len(args) > 4 else None
 
+    judged = pose + [
+        0,
+        0,
+        7,
+        0,
+        0,
+        0,
+    ]  # (where a routine was judged from; its way starts there, whatever the setpoint does meanwhile)
     ways = {}
     realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     ways["balance"] = last_way()
@@ -309,7 +317,7 @@ def test_every_start_plans_the_same_fixed_way_from_the_same_pose(monkeypatch, tw
     )
     live.planning = watch
     try:
-        realscripts.way_home(s, SimpleNamespace(home=home, rig=TWIN_RIG, signature="sig"), pose.copy(), watch)
+        realscripts.way_home(s, SimpleNamespace(home=home, rig=TWIN_RIG, signature="sig"), judged.copy(), watch)
     finally:
         live.planning = None
     ways["script"] = last_way()
@@ -323,7 +331,7 @@ def test_every_start_plans_the_same_fixed_way_from_the_same_pose(monkeypatch, tw
     planned = {}
     for name, (start, target, speed) in ways.items():
         assert speed is None, (name, speed)  # no start carries a speed of its own
-        assert np.allclose(start, pose), (name, start)
-        planned[name] = home_plan(safety, rig, 800.0, np.asarray(start, float), np.asarray(target, float)).T
+        assert np.allclose(start, judged if name == "script" else pose), (name, start)
+        planned[name] = home_plan(safety, rig, 800.0, pose, np.asarray(target, float)).T
     assert planned["balance"] == planned["script"] == planned["move"]
     assert planned["park"] == planned["idle"]

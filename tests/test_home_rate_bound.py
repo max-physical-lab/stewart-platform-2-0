@@ -72,6 +72,10 @@ def test_a_path_of_moves_is_bounded_on_its_fastest_move(twin, reverse):
     assert isinstance(plan, Path) and len(plan.plans) == 2
     got, peak = zerogate.planned_rate_deg_s(plan, rig), measured_peak_deg_s(ik, plan)
     assert got is not None and peak <= got <= 1.02 * peak, (got, peak)
+    floored = plan_path(
+        model_for(rig), RATE, points, 1.0, floors=[2.0, 3.0]
+    )  # (each leg its own least time, the later ones too)
+    assert isinstance(floored, Path) and [leg.T for leg in floored.plans] == [2.0, 3.0]
 
 
 def test_a_plan_out_of_the_cranks_reach_has_no_rate_and_the_cap_refuses_it(twin):
@@ -138,6 +142,8 @@ def test_the_planners_null_move_is_no_motion(twin):
     assert zerogate.planned_rate_deg_s(null, rig) == 0.0
     dyn = model_for(rig)
     move = plan_move(dyn, budget(dyn, RATE), home, home + [0, 0, 4, 0, 0, 0])
+    short = plan_move(dyn, budget(dyn, RATE), home, home + [0, 0, 4, 0, 0, 0], 1.0, move.T / 2)
+    assert short.T == move.T > 0  # a least time under what the motors need never hurries them
     alone = zerogate.planned_rate_deg_s(move, rig)
     assert alone is not None and alone > 0
     assert zerogate.planned_rate_deg_s(Path([null, move]), rig) == alone
