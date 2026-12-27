@@ -3616,3 +3616,4 @@ lopb013 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f6-soft uv run python
 2149s-role2 cmd camera-keeps-its-rate 2149s-role2 sh tools/test-one.sh tests/test_threadqos_role.py
 2149s-lint2 cmd camera-keeps-its-rate 2149s-lint2 npm run lint
 lopb014 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f6-ping uv run python -m evals.balltests F6 --seeds 0-15 --ball pingpong --truth pingpong:heavy=0.44e-3 -j 4 > $OUT/r.txt 2>&1
+lopb015 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f6-tennis uv run python -m evals.balltests F6 --seeds 0-15 --truth tennis -j 4 > $OUT/r.txt 2>&1
