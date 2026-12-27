@@ -3931,3 +3931,4 @@ lop2-sm012 cmd main lop2-sm012 echo IiIibG9wMiBwYWlyZWQgYmFsbHRlc3QgcnVuczogb25l
 bid-study0 cmd ball-identity bid-study0 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 0-3 --jobs 4 > $OUT/r.txt 2>&1
 2057hj0 cmd arrived-ball-stays 2057hj0 PYTHONPATH=. uv run --frozen python -m evals.balltests H3 H6 F7 --seeds 0-9 -j 4 --ctl e=2.7 > $OUT/r.txt
 2057hj10 cmd arrived-ball-stays 2057hj10 PYTHONPATH=. uv run --frozen python -m evals.balltests H3 H6 F7 --seeds 10-19 -j 4 --ctl e=2.7 > $OUT/r.txt
+bid-study1 cmd ball-identity bid-study1 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 0-3 --jobs 4 > $OUT/r.txt 2>&1
