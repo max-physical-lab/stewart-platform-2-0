@@ -4106,3 +4106,4 @@ bid-study10 cmd ball-identity bid-study10 PYTHONPATH=. timeout 290 uv run python
 bid-study20 cmd ball-identity bid-study20 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 20-29 --jobs 4 > $OUT/r.txt 2>&1
 bid-study30 cmd ball-identity bid-study30 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 30-39 --jobs 4 > $OUT/r.txt 2>&1
 bid-study40 cmd ball-identity bid-study40 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 40-49 --jobs 4 > $OUT/r.txt 2>&1
+bid-study50 cmd ball-identity bid-study50 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 50-59 --jobs 4 > $OUT/r.txt 2>&1
