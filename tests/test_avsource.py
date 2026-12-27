@@ -108,7 +108,7 @@ def test_a_camera_that_stops_delivering_is_an_error(monkeypatch):
     src.close()
 
 
-def test_open_camera_picks_avfoundation_on_macos_and_opencv_with_the_setting(monkeypatch):
+def test_open_camera_picks_avfoundation_on_macos_and_opencv_elsewhere(monkeypatch):
     made = []
 
     class Fake:
@@ -116,22 +116,18 @@ def test_open_camera_picks_avfoundation_on_macos_and_opencv_with_the_setting(mon
             made.append(self.__class__.__name__)
 
     monkeypatch.setattr(sys, "platform", "darwin")
-    monkeypatch.delenv("SP2_CAMERA_BACKEND", raising=False)
     monkeypatch.setattr(camopen, "AvSource", type("Av", (Fake,), {}))
     monkeypatch.setattr(camopen, "UsbSource", type("Usb", (Fake,), {}))
     camopen.open_camera(None, 120.0)
-    monkeypatch.setenv("SP2_CAMERA_BACKEND", "opencv")
-    camopen.open_camera(None, 120.0)
     monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.delenv("SP2_CAMERA_BACKEND", raising=False)
     camopen.open_camera(None, 120.0)
-    assert made == ["Av", "Usb", "Usb"]
+    assert made == ["Av", "Usb"]
 
 
 @pytest.mark.skipif(sys.platform == "darwin", reason="the real backend opens a camera there")
 @allowed(premise="off-macOS only: this host is darwin, where the backend would open a camera")
-def test_the_avfoundation_backend_off_macos_is_an_error_naming_the_way_back():
-    with pytest.raises(CameraError, match="macOS only.*SP2_CAMERA_BACKEND=opencv"):
+def test_the_avfoundation_backend_off_macos_is_an_error():
+    with pytest.raises(CameraError, match="macOS only"):
         AvSource(0)
 
 
