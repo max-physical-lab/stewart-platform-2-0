@@ -565,15 +565,19 @@ class Session:
         seen = self.host.camera.fresh(self.host.t) if self.host.lost else None
         return self.host.setpoint.copy() if seen is None else seen
 
-    def way_home(self, plan=None):
-        """The planned, certified straight way from the setpoint to home (ValueError: it leaves the motion space), to be run from the tick that
-        installs it: Balance's and the scripts' (host/served/realscripts.py) first leg. `plan(start, home, rate)` makes it somewhere else (the scripts':
-        the certify worker's process, so the host's tick is not made late by seconds of work on this one); default: here."""
+    def way_home(self, plan=None, start=None):
+        """The planned, certified fixed way from `start` (default: the setpoint) to home (ValueError: it leaves the motion space), to be run from
+        the tick that installs it: Balance's and the scripts' (host/served/realscripts.py) first leg, the one way home
+        (host/session/homeplan.py, no speed: the plate's limits). `plan(start, home, rate)` makes it somewhere else (the certify worker's
+        process, so the host's tick is not made late by seconds of work on this one); default: here."""
         p, safety = self.ready()
         with self.runner.lock:
             if self.host.lost:  # a driven way: never from the camera's pose (a dry plan only, plan_start): the stored camera fit sits ~8 mm off
                 raise ValueError(f"the host has no pose to drive home from: {self.host.lost}")
-            start = self.host.setpoint.copy()
+            if start is None:
+                start = self.host.setpoint.copy()
+            else:
+                start = np.asarray(start, float)
         if plan is not None:
             return plan(start, p.home, self.runner.rate)
         return home_plan(safety, p.rig, self.runner.rate, start, p.home)

@@ -6,7 +6,7 @@ replaces it, and then nothing is released. `release` stays the immediate one (wh
 from __future__ import annotations
 
 from host.base.linkvocab import LinkError
-from host.base.rigdata import PARK_POSE, WAY_SPEED, at_park
+from host.base.rigdata import PARK_POSE, at_park
 from . import realmove
 
 SETTLE = (
@@ -15,8 +15,11 @@ SETTLE = (
 
 
 def start(live, page, msg: dict) -> None:
-    """A park's start: the Go to PARK_POSE at `speed` (WAY_SPEED), refused as any move is."""
-    go = {"target": list(PARK_POSE), "speed": msg.get("speed", WAY_SPEED), "dry": msg.get("dry") is True}
+    """A park's start: the Go to PARK_POSE (no speed: the fixed way, host/session/homeplan.py; an explicit
+    `speed` the operator's share), refused as any move is."""
+    go = {"target": list(PARK_POSE), "dry": msg.get("dry") is True}
+    if "speed" in msg:
+        go["speed"] = msg["speed"]
     realmove.start(live, page, go, park=True)
 
 

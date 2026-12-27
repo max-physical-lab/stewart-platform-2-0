@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from core.rig import rig_of
+from host.base.rigdata import PARK_POSE
 from host.cal import zerogate
 from host.cal.calibrate import HOME
 from host.rules.dynamics import model_for
@@ -51,7 +52,7 @@ def measured_peak_deg_s(ik, plan) -> float:
 def test_the_rate_bounds_the_crank_peak_of_a_platform_way_home_and_is_tight(twin, d):
     safety, rig, ik = twin
     home = np.asarray(HOME, float)
-    plan = home_plan(safety, rig, RATE, home + d, home, 1.0)
+    plan = home_plan(safety, rig, RATE, home + d, home)
     got, peak = zerogate.planned_rate_deg_s(plan, rig), measured_peak_deg_s(ik, plan)
     assert got is not None
     assert got >= peak, (got, peak)  # an upper bound: the cap is never checked against less than the cranks do
@@ -156,3 +157,45 @@ def test_a_time_too_short_for_a_finite_bound_has_no_rate(twin, T, why):
     _, rig, _ = twin
     home = np.asarray(HOME, float)
     assert zerogate.planned_rate_deg_s(Plan(home, home + [0, 0, 4, 0, 0, 0], T, 0.0, None), rig) is None, why
+
+
+# The fixed way's plate limits (mm/s, deg/s, mm/s², deg/s²): a way home or to park is timed for the
+# plate, long or short (host/session/homeplan.py, host/base/rigdata.py). Min-jerk peaks are
+# 1.875·d/T and 5.7735·d/T² per leg, translation and tilt each the norm of their three axes.
+WAY_V, WAY_A = (40.0, 8.0), (40.0, 16.0)
+
+
+def _plate_peaks(plan) -> list[tuple[float, float, float, float]]:
+    out = []
+    for m in getattr(plan, "plans", [plan]):
+        if m.T <= 0:
+            continue
+        d = np.asarray(m.end, float) - np.asarray(m.start, float)
+        dt, dr = float(np.linalg.norm(d[:3])), float(np.linalg.norm(d[3:]))
+        out.append((1.875 * dt / m.T, 1.875 * dr / m.T, 5.7735 * dt / m.T**2, 5.7735 * dr / m.T**2))
+    return out
+
+
+@pytest.mark.parametrize(
+    "start",
+    [
+        pytest.param(lambda home: np.asarray(PARK_POSE, float), id="park_to_home"),
+        pytest.param(lambda home: home + [0, 0, 20, 0, 0, 0], id="20mm_down"),
+        pytest.param(lambda home: home + [0, 0, 0, 10, 0, 0], id="10deg_back"),
+        pytest.param(lambda home: home + [0.2, 0, 0, 0, 0, 0], id="a_hair"),
+        pytest.param(lambda home: home + [15, -10, 10, 8, -6, 5], id="mixed"),
+        pytest.param(lambda home: np.zeros(6), id="pose0_way_out"),
+    ],
+)
+def test_no_fixed_way_exceeds_the_plate_limits(twin, start):
+    """Every leg of a fixed way (no speed asked: host/session/homeplan.py) within the four numbers,
+    and never under the motors' own shortest time (Tmin)."""
+    safety, rig, _ = twin
+    home = np.asarray(HOME, float)
+    plan = home_plan(safety, rig, RATE, start(home), home)
+    assert plan.T >= plan.Tmin
+    for v_mm, v_deg, a_mm, a_deg in _plate_peaks(plan):
+        assert v_mm <= WAY_V[0] * (1 + 1e-6), (v_mm, v_deg, a_mm, a_deg)
+        assert v_deg <= WAY_V[1] * (1 + 1e-6), (v_mm, v_deg, a_mm, a_deg)
+        assert a_mm <= WAY_A[0] * (1 + 1e-6), (v_mm, v_deg, a_mm, a_deg)
+        assert a_deg <= WAY_A[1] * (1 + 1e-6), (v_mm, v_deg, a_mm, a_deg)

@@ -79,7 +79,7 @@ def work_of(record_frames: list, live_ref: dict):
             snap(progress, CHECK_STAGE, k / 4)
         return {"bad": None, "peak": 10.0, "cap": 100.0, "k": 1.0, "accel": 0.0}
 
-    def plan_home(progress, start, home, rate, rig, speed=0.5):
+    def plan_home(progress, start, home, rate, rig, speed=None):
         for k in range(3):
             snap(progress, "certifying the way", k / 2)
         snap(progress, "certifying the way", 1.0)
@@ -95,7 +95,11 @@ def live_of(monkeypatch, frames, worker):
         require_on=lambda *a, **k: None,
         host=host_stub(),
         ready=lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None),
-        way_home=lambda plan=None: plan(np.zeros(6), stream_home(), 800.0) if plan else PLAN,
+        way_home=lambda plan=None, start=None: plan(
+            np.zeros(6) if start is None else start, stream_home(), 800.0
+        )
+        if plan
+        else PLAN,
     )
     ref = {}
     live = live_stub(

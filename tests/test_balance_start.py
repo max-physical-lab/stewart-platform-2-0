@@ -11,8 +11,13 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host.served import jobs, realhold, realmodes, realmove
+from core.rig import rig_of
+from host.cal.calibrate import HOME
+from host.safety import certify
+from host.served import idlepark, jobs, realhold, realmodes, realmove, realpark, realscripts
 from host.served.realsensor import RealSensor
+from host.served.realtwin import twin_of
+from host.session.homeplan import home_plan
 from host.session.host import Hold
 from tests.certify_support import CTX, TWIN_RIG, balance_live
 from tests.test_real_stop_epoch import plan_stub
@@ -264,3 +269,61 @@ def test_a_session_without_a_camera_holds_none(monkeypatch):
     live, worker = balance_live(monkeypatch, [])
     realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     assert live.trials.camera is None
+
+
+@pytest.fixture(scope="module")
+def twin():
+    _, safety = twin_of("golf")
+    yield safety, rig_of()
+    safety.close()
+
+
+def test_every_start_plans_the_same_fixed_way_from_the_same_pose(monkeypatch, twin):
+    """Balance, a script, `move --target home` (no speed), `park` (no speed) and the idle park ask
+    the certify worker for the same way from the same pose: no speed of their own (the fixed way,
+    host/session/homeplan.py), so the ways to home share one T and the ways to park share one."""
+    safety, rig = twin
+    live, worker = balance_live(monkeypatch, [])
+    s = live.session
+    home = np.asarray(HOME, float)
+    pose = home + [0, 0, 50, 0, 0, 0]
+    s.host.setpoint = pose.copy()
+    s.runner.rate = 800.0
+
+    def way_home(plan=None, start=None):
+        st = pose.copy() if start is None else np.asarray(start, float)
+        return plan(st, home, 800.0) if plan is not None else plan_stub()
+
+    s.way_home = way_home
+
+    def last_way():
+        name, args = worker.calls[-1]
+        assert name == "plan_home"
+        return args[0], args[1], args[4] if len(args) > 4 else None
+
+    ways = {}
+    realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    ways["balance"] = last_way()
+    watch = certify.Watch(
+        certify.Work(cast(Any, SimpleNamespace(epoch=0))), {"kind": "script", "name": "routine", "mode": "script"}
+    )
+    live.planning = watch
+    try:
+        realscripts.way_home(s, SimpleNamespace(home=home, rig=TWIN_RIG, signature="sig"), pose.copy(), watch)
+    finally:
+        live.planning = None
+    ways["script"] = last_way()
+    realmove.start(live, "page", {"target": home.tolist(), "dry": True})
+    ways["move"] = last_way()
+    realpark.start(live, "page", {"dry": True})
+    ways["park"] = last_way()
+    idlepark.park(live, None, {"type": "park", "dry": True})
+    ways["idle"] = last_way()
+
+    planned = {}
+    for name, (start, target, speed) in ways.items():
+        assert speed is None, (name, speed)  # no start carries a speed of its own
+        assert np.allclose(start, pose), (name, start)
+        planned[name] = home_plan(safety, rig, 800.0, np.asarray(start, float), np.asarray(target, float)).T
+    assert planned["balance"] == planned["script"] == planned["move"]
+    assert planned["park"] == planned["idle"]

@@ -2,7 +2,8 @@
 
 The certified way from the setpoint to `target` in the motion space (a rest
 outside it is left by its way out: host/safety/guard.py move), planned at `speed` (0 < speed <= 1: the share of the fastest move the drives allow,
-host/rules/plan.py: T = Tmin / speed) and run as the host's mode `Go` from the tick that installs it. Certified and planned in the certify worker's
+host/rules/plan.py: T = Tmin / speed) — or, with no speed on a move home or a park, the fixed way (host/session/homeplan.py: the plate's
+limits, as every fixed way) — and run as the host's mode `Go` from the tick that installs it. Certified and planned in the certify worker's
 process (host/safety/certify.py: on this process's GIL the tick would be made late by seconds), under what host/served/realscripts.py asks of a start: the
 machine on and its pose known, nothing already running, the lease the page's. The move ends in a Hold at its target the moment its time
 is up (`RealLive.watchdog`), or when its page is gone, a Stop comes, or the machine leaves `on`. While it is certified and planned the frames
@@ -121,13 +122,16 @@ def pin_unfinished(idle, moved: dict | None) -> None:
 
 
 def _limit_recovery(plan, speed, plan_at_speed, rig):
-    """Fit the recovery plan within the camera's crank-speed bound and verify the new plan."""
+    """Fit the recovery plan within the camera's crank-speed bound and verify the new plan. The way is
+    the slower of its own timing and the cap: `speed` None (the fixed way) replans at the share its T
+    already took (Tmin/T), slowed by the same factor; refusals exactly as at a share's speed."""
     cap, rate = zeros.home_cap_deg_s(), zerogate.planned_rate_deg_s(plan, rig)
     if rate is None or cap is None or not math.isfinite(rate) or not math.isfinite(cap) or cap <= 0:
         raise ValueError("move home refused: recovery crank speed or cap is unavailable")
     if rate > cap:
         # Plan duration is inversely proportional to speed. Leave margin for sampling and rounding.
-        speed *= 0.98 * cap / rate
+        share = speed if speed is not None else (plan.Tmin / plan.T if plan.T > 0 else 1.0)
+        speed = share * 0.98 * cap / rate
         if not math.isfinite(speed) or speed <= 0:
             raise ValueError("move home refused: no finite recovery speed")
         plan = plan_at_speed(speed)
@@ -148,8 +152,10 @@ def _speed(msg: dict) -> float:
 def start(live, page, msg: dict, park: bool = False) -> str | None:
     """A move's start, refused (ValueError) before anything changes: a pose and a speed, the machine on, nothing running, the way
     certified. Then it is the host's under `page`'s lease, and the page is told {planned: T, Tmin, binding, dry}; with `dry: true`
-    the move is planned and told only. Returns the started move's job (host/served/jobs.py; None: only planned). It is this thread's work (RealLive.work): whatever ends that, a Stop first of all, voids this Go (`drive`)."""
-    speed = _speed(msg)
+    the move is planned and told only. Returns the started move's job (host/served/jobs.py; None: only planned). It is this thread's work (RealLive.work): whatever ends that, a Stop first of all, voids this Go (`drive`).
+    No speed given: a move home (or a park) takes the fixed way (host/session/homeplan.py, the plate's limits, as every
+    start does); any other target takes MOVE_SPEED. An explicit speed is always the operator's share."""
+    speed = _speed(msg) if "speed" in msg else None
     target = as_pose(msg.get("target"))
     dry = (
         msg.get("dry") is True
@@ -166,6 +172,8 @@ def start(live, page, msg: dict, park: bool = False) -> str | None:
         p = s.ready()[0]
         # the allow-list's move home (host/rules/zeros.py): the same as at the install
         going_home = not park and bool(np.allclose(target, p.home))
+        if speed is None and not park and not going_home:
+            speed = MOVE_SPEED[PLATFORM]  # (an operator-chosen target: the share; a fixed way stays None)
         if (
             not dry and (why := zerogate.drive_gate(live, action="move_home" if going_home else "move")) is not None
         ):  # driving on zeros the camera has not checked (host/calrun/zerocheck.py)
@@ -177,11 +185,11 @@ def start(live, page, msg: dict, park: bool = False) -> str | None:
         def plan_at_speed(limited_speed):
             return ask(walks, "plan_home", since, target, s.runner.rate, p.rig, limited_speed, watch=watch)
 
-        plan = plan_at_speed(float(speed))
+        plan = plan_at_speed(speed)
         recovery = going_home and zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS
         rate = None
         if recovery:
-            plan, speed, rate = _limit_recovery(plan, float(speed), plan_at_speed, p.rig)
+            plan, speed, rate = _limit_recovery(plan, speed, plan_at_speed, p.rig)
         elif not dry:
             rate = zerogate.planned_rate_deg_s(plan, p.rig)
         go = None
@@ -190,7 +198,9 @@ def start(live, page, msg: dict, park: bool = False) -> str | None:
             digest = jobs.params_digest(target=target.tolist(), speed=msg.get("speed"), park=park)
             job = live.jobs.intent(go, leasing.by(live, page), target.tolist(), digest, park)
             _install(live, page, go, job, since, work, action="move_home" if going_home else "move", rate_deg_s=rate)
-            s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T, job=go.job)
+            s.log.add(
+                "move", target=target.tolist(), speed=None if speed is None else float(speed), T=plan.T, job=go.job
+            )
     if page is not None:  # (the idle park's Go answers nobody)
         named = {} if go is None else {"job": go.job}
         live._out(
