@@ -288,21 +288,16 @@ def test_what_a_hand_holds_is_not_pulled_there():
 
 
 def test_the_drag_is_open_again_after_a_hand():
-    """#2086: when a hand shows itself the drag's certainty is opened again (P[8, 8] to drag_sd²): the ball taken up under a hard tilt
-    and put down with a drag of 250 is told by the way it slows after the hand, where a certainty kept from before it would leave the
-    drag where the first ball taught it."""
+    """#2086: 2 s of rolling tell something of the drag; a hand may have put another ball down, so what is known of it then is what is known of any
+    ball's (KFSpec.drag_sd). Judged by the certainty: rolling 0.4 s on a plate as uneven as REAL's does not tell a drag of 250 from one of 113."""
     b = Ball(v=(100.0, 0.0), drag=DRAG, seed=2)
     b.run(2.0)
-    learned = b.kf.state()["drag"]
+    assert math.sqrt(b.kf.P[8, 8]) < 0.7 * KFSpec().drag_sd
     b.hold = 1e9
     for i in range(4):
         b.p = b.p + np.array([2.0 if i % 2 else -2.0, 0.0])
         b.run(0.5, lambda t: np.array([-1500.0, 0.0]))
-    b.hold, b.drag = 0.0, 250.0
-    for _ in range(3):
-        b.v = np.array([100.0, 0.0])
-        b.run(1.5)
-    assert b.kf.state()["drag"] > learned + 5.0, (learned, b.kf.state())
+    assert math.sqrt(b.kf.P[8, 8]) > 0.8 * KFSpec().drag_sd
 
 
 def test_a_ball_that_a_hand_carries_is_not_pulled_by_more_than_any_place_does():
