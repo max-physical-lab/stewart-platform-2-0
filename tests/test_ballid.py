@@ -64,6 +64,18 @@ def _synthetic(seed: int, k_true: float, heavy_mm: float, radius_mm: float, reli
     return tau, xy, pose, ref, radius_mm, dur
 
 
+def test_the_ball_rolls_on_a_slow_opening_before_the_programme_proper():
+    """The wake (`evals.ballid.WAKE`): before the first fade begins (2.5 s) the path is still slow, and by
+    the ramp's end (3 s) it is out at REACH - a ball friction holds comes loose toward a slow point a full
+    reach away, not far behind a running one (the study ball that left the plate)."""
+    p = programme(60.0).path
+    assert p is not None
+    t = np.arange(0.0, 2.5, 0.002)
+    r, v, _ = p.at(t)
+    assert np.hypot(*v.T).max() <= 80.0
+    assert np.hypot(*p.at(3.0)[0]) >= 55.0
+
+
 def test_programme_caps():
     for secs in (60.0, 30.0):
         p = programme(secs).path
