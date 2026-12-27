@@ -3651,3 +3651,6 @@ lopa102 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-a-f1-ping uv run python
 lopa103 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-a-f1-tennis uv run python -m evals.balltests F1 --seeds 0-15 --truth tennis -j 4 > $OUT/r.txt 2>&1
 lopa104 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-a-f1-rand uv run python -m evals.balltests F1 --seeds 0-15 --truth rand -j 4 > $OUT/r.txt 2>&1
 lopa105 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-a-f2-soft uv run python -m evals.balltests F2 --seeds 0-15 --truth tennis:heavy=1.6e-3,relief=0.0169,roll=1.02e-3,k=0.94 -j 4 > $OUT/r.txt 2>&1
+2149s-av3 cmd camera-keeps-its-rate 2149s-av3 sh tools/test-one.sh tests/test_avsource.py
+2149s-qos3 cmd camera-keeps-its-rate 2149s-qos3 sh tools/test-one.sh tests/test_thread_qos.py
+2149s-lint3 cmd camera-keeps-its-rate 2149s-lint3 npm run lint
