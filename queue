@@ -4767,3 +4767,4 @@ bi2-lint1 cmd ball-identity bi2lint1 npm run lint
 bi2-test1 cmd ball-identity bi2test1 sh tools/test-one.sh tests/test_ballid.py
 bi2-lint2 cmd ball-identity bi2lint2 npm run lint
 bi2-test2 cmd ball-identity bi2test2 sh tools/test-one.sh tests/test_ballid.py
+bi2-lint3 cmd ball-identity bi2lint3 npm run lint
