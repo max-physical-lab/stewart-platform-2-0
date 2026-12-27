@@ -478,6 +478,9 @@ class Camd:
                 "capture_queue_priority": self.src.info.get(
                     "queue_priority"
                 ),  # 46: vision/avsource.py's queue; None on the OpenCV path
+                "frames_passed_over": self.src.info.get(
+                    "passed_over"
+                ),  # replaced before the grab thread took them, since the camera opened
             }
 
     def detections(self, since: int | None = None, wait: float = 0.0, watch: bool = True) -> dict:

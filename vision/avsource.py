@@ -6,7 +6,7 @@ DISPATCH_QUEUE_SERIAL)` in cap_avfoundation_mac.mm), so that queue runs at the d
 other programs' work (#2149). Here the queue is made with `dispatch_queue_attr_make_with_qos_class` at user-interactive, and the priority
 it really runs at is read back in the first frame's callback (recorded in `info["queue_priority"]`, said in the log: a class that was
 asked for says nothing, core/threadqos.py). The frames arrive as 32BGRA pixel buffers, as OpenCV asks for them: macOS decodes the
-camera's MJPEG either way, and the copy to an image runs only when `read`'s `want` says yes (`UsbSource`'s lazy decode, kept). One
+camera's MJPEG either way, and the turn to a gray image runs only when `read`'s `want` says yes (`UsbSource`'s lazy decode, kept). One
 frame is kept, the newest, as with a one-buffer driver, and it is retained past its callback (`CMSampleBufferGetImageBuffer`'s caller
 does not own the buffer, CoreMedia's CMSampleBuffer.h) beside the one a read is decoding at most: the slot is emptied when a read
 takes it, and a superseded or consumed buffer is released at once, so the output's pool never waits on more than two.
@@ -30,6 +30,7 @@ import time
 from collections.abc import Callable
 from typing import Any, Protocol
 
+import cv2
 import numpy as np
 
 from core import threadqos
@@ -80,6 +81,7 @@ class AvSource(Source):
         self.info: dict[str, Any] = {
             "source": f"usb:{index}",
             "queue_priority": None,
+            "passed_over": 0,  # frames a newer one replaced before the reader took them
         }  # (the callback reads it: before `begin`)
         got = self._backend.begin(index, width, height, fps, fourcc, self._push, self._die)
         if tuple(got["size"]) != (width, height):
@@ -108,6 +110,7 @@ class AvSource(Source):
                 _drop(frame)  # (retained past its callback: released here, never held by a closed or dead source)
                 return
             old, self._frame, self._t, self._seq = self._frame, frame, t, self._seq + 1
+            self.info["passed_over"] += old is not None
             _drop(old)  # (superseded before any read took it: its pool memory is free for the next frame)
             if queue_priority is not None and self.info["queue_priority"] is None:
                 self.info["queue_priority"] = queue_priority
@@ -206,7 +209,8 @@ def _drop(frame: Any) -> None:
 
 
 def _decode_pixel_buffer(pb: Any) -> np.ndarray:
-    """A 32BGRA pixel buffer as a BGR image (h, w, 3) uint8 — what OpenCV's retrieve returns for the same buffers."""
+    """A 32BGRA pixel buffer as a gray image (h, w) uint8, the values `COLOR_BGR2GRAY` gives for the same pixels. In one OpenCV call:
+    a frame has 8.3 ms, and numpy's strided copy to BGR alone took 4.5 ms of felix's fast core at full clock (#2149)."""
     Quartz = _framework("Quartz")
     pb = pb.pb if isinstance(pb, _Held) else pb
 
@@ -218,8 +222,8 @@ def _decode_pixel_buffer(pb: Any) -> np.ndarray:
             Quartz.CVPixelBufferGetBytesPerRow(pb),
         )
         raw = Quartz.CVPixelBufferGetBaseAddress(pb)  # (an objc.varlist, not an int: its `as_buffer` is the bytes)
-        bgra = np.frombuffer(raw.as_buffer(row * h), np.uint8).reshape(h, row)[:, : w * 4]
-        return bgra.reshape(h, w, 4)[:, :, :3].copy()
+        rows = np.frombuffer(raw.as_buffer(row * h), np.uint8).reshape(h, row)[:, : w * 4]
+        return cv2.cvtColor(rows.reshape(h, w, 4), cv2.COLOR_BGRA2GRAY)
     finally:
         Quartz.CVPixelBufferUnlockBaseAddress(pb, Quartz.kCVPixelBufferLock_ReadOnly)
 
