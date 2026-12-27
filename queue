@@ -4981,3 +4981,4 @@ calmw14 cmd one-calm-way calmway3-weaken uv run python tools/test_weaken_check.p
 calmw15 cmd one-calm-way calmway3-home-rate sh tools/test-one.sh tests/test_home_rate_bound.py
 calmw16 cmd one-calm-way calmway3-plan-accel sh tools/test-one.sh tests/test_plan_accel.py
 calmw17 cmd one-calm-way calmway3-real-modes-emu sh tools/test-one.sh tests/test_real_modes_emu.py
+pr2lint1 cmd path-recovers-r2 pr2lint1 npm run lint
