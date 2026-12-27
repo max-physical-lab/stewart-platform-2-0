@@ -3978,3 +3978,4 @@ bid-diag2 cmd ball-identity bid-diag2 echo aW1wb3J0IG1hdGgsIG51bXB5IGFzIG5wCmZyb
 2057sc2510 cmd arrived-ball-stays 2057sc2510 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 H6 --seeds 10-19 -j 4 --ctl e=1.7,calm=25 > $OUT/r.txt
 2057sc300 cmd arrived-ball-stays 2057sc300 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 H6 --seeds 0-9 -j 4 --ctl e=1.7,calm=30 > $OUT/r.txt
 2057sc3010 cmd arrived-ball-stays 2057sc3010 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 H6 --seeds 10-19 -j 4 --ctl e=1.7,calm=30 > $OUT/r.txt
+2057sd300 cmd arrived-ball-stays 2057sd300 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 H6 --seeds 0-9 -j 4 --ctl e=2.0,calm=30 > $OUT/r.txt
