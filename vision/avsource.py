@@ -195,8 +195,14 @@ class _Held:
 
 
 def _drop(frame: Any) -> None:
+    """Release a held buffer if it is one. A release that fails is said and swallowed: every caller drops on its way to a
+    wakeup (`notify_all`), a stop or the next camera, and none of those may be skipped for it. `_Held.release` has already
+    marked the buffer gone, so the failure is never retried."""
     if isinstance(frame, _Held):
-        frame.release()
+        try:
+            frame.release()
+        except Exception as e:  # noqa: BLE001
+            event(_LOG, logging.WARNING, "camera_frame", f"releasing a frame buffer failed: {e!r}")
 
 
 def _decode_pixel_buffer(pb: Any) -> np.ndarray:
@@ -211,10 +217,8 @@ def _decode_pixel_buffer(pb: Any) -> np.ndarray:
             Quartz.CVPixelBufferGetWidth(pb),
             Quartz.CVPixelBufferGetBytesPerRow(pb),
         )
-        addr = int(Quartz.CVPixelBufferGetBaseAddress(pb))
-        if not addr:
-            raise RuntimeError("pixel buffer without a base address")
-        bgra = np.ctypeslib.as_array((ctypes.c_ubyte * (row * h)).from_address(addr)).reshape(h, row)[:, : w * 4]
+        raw = Quartz.CVPixelBufferGetBaseAddress(pb)  # (an objc.varlist, not an int: its `as_buffer` is the bytes)
+        bgra = np.frombuffer(raw.as_buffer(row * h), np.uint8).reshape(h, row)[:, : w * 4]
         return bgra.reshape(h, w, 4)[:, :, :3].copy()
     finally:
         Quartz.CVPixelBufferUnlockBaseAddress(pb, Quartz.kCVPixelBufferLock_ReadOnly)
@@ -447,10 +451,13 @@ class _AvBackend:
     @staticmethod
     def _pick(device: Any, index: int, width: int, height: int, fps: float, fourcc: str) -> tuple[Any, Any]:
         """The device's format at the size asked, its MJPEG one when it has it, that holds `fps`, with the frame duration
-        its own rate range gives that rate (the range's `minFrameDuration` at its top rate, its `maxFrameDuration` at its
-        bottom): a duration fabricated as `CMTimeMake(1, fps)` need not be one the device accepts."""
+        its own rate range gives that rate: the range's `minFrameDuration` at a rate within the readback's tolerance
+        (0.5 %) of its top, its `maxFrameDuration` at its bottom (a camera that says 120.00048 or 30.00024 opens at 120
+        or 30; `_readback` judges the result by the same tolerance). A duration fabricated as `CMTimeMake(1, fps)` for a
+        rate inside the range need not be one the device accepts."""
         CoreMedia = _framework("CoreMedia")
 
+        tol = 0.005 * max(fps, 1.0)  # (`_readback`'s tolerance, so a pick it accepts is one the readback passes)
         formats = list(device.formats())
         sized = False
         offered: list[str] = []
@@ -465,10 +472,10 @@ class _AvBackend:
             for r in fmt.videoSupportedFrameRateRanges():
                 lo, hi = float(r.minFrameRate()), float(r.maxFrameRate())
                 offered.append(f"{lo:g}-{hi:g}")
-                if duration is None and lo <= fps <= hi:
-                    if fps == hi:
+                if duration is None and lo - tol <= fps <= hi + tol:
+                    if abs(fps - hi) <= tol:
                         duration = r.minFrameDuration()
-                    elif fps == lo:
+                    elif abs(fps - lo) <= tol:
                         duration = r.maxFrameDuration()
                     elif float(fps).is_integer():  # (inside the range: the whole frame's worth, 1/fps)
                         duration = CoreMedia.CMTimeMake(1, round(fps))
@@ -498,6 +505,18 @@ class _AvBackend:
         self._session = self._delegate = self._out = self._queue = None
 
 
+def _drain(body: Callable[[], None]) -> None:
+    """Run one capture callback in its own autorelease pool (PyObjC does not drain between dispatch blocks), with no
+    exception out: one escaping a PyObjC dispatch callback aborts the process. A module function, not a delegate
+    method: PyObjC makes a selector of every method (`_drain` alone would be a 0-argument `drain` and the class
+    would not build)."""
+    try:
+        with _framework("objc").autorelease_pool():
+            body()
+    except Exception:  # noqa: BLE001 (the callback's own guard logs its failures; this is the last line)
+        pass
+
+
 _DELEGATE: Any = None
 
 
@@ -512,27 +531,16 @@ def _delegate_class() -> Any:
             def captureOutput_didOutputSampleBuffer_fromConnection_(
                 self, _output: Any, sample: Any, _connection: Any
             ) -> None:
-                self._drain(lambda: self._on_frame(sample))
+                _drain(lambda: self._on_frame(sample))
 
             def sessionError_(self, note: Any) -> None:
-                self._drain(lambda: self._on_error(note))
+                _drain(lambda: self._on_error(note))
 
             def deviceDisconnected_(self, note: Any) -> None:
-                self._drain(lambda: self._on_disconnect(note))
+                _drain(lambda: self._on_disconnect(note))
 
             def sessionInterrupted_(self, note: Any) -> None:
-                self._drain(lambda: self._on_interrupt(note))
-
-            def _drain(self, body: Callable[[], None]) -> None:
-                """One autorelease pool per callback (PyObjC does not drain between dispatch blocks), and no exception
-                out: one escaping a PyObjC dispatch callback aborts the process."""
-                pool = _framework("Foundation").NSAutoreleasePool.alloc().init()
-                try:
-                    body()
-                except Exception:  # noqa: BLE001 (the callback's own guard logs its failures; this is the last line)
-                    pass
-                finally:
-                    pool.drain()
+                _drain(lambda: self._on_interrupt(note))
 
         _DELEGATE = _Delegate
     return _DELEGATE
