@@ -3812,3 +3812,4 @@ lopz756 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f6-randb uv run pytho
 lopz757 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-g2-randa uv run python -m evals.balltests G2 --seeds 100-115 --truth rand -j 4 > $OUT/r.txt 2>&1
 lopz758 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-g2-randb uv run python -m evals.balltests G2 --seeds 116-131 --truth rand -j 4 > $OUT/r.txt 2>&1
 lopz759 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-g5-randa uv run python -m evals.balltests G5 --seeds 100-115 --truth rand -j 4 > $OUT/r.txt 2>&1
+lopz760 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-g5-randb uv run python -m evals.balltests G5 --seeds 116-131 --truth rand -j 4 > $OUT/r.txt 2>&1
