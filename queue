@@ -3874,3 +3874,4 @@ lopt932 cmd 92aba6733c77a208622526416461d4724cc1a24b lop-i-ballfilter sh tools/t
 2057t_test_kfkernel cmd arrived-ball-stays 2057t_test_kfkernel sh tools/test-one.sh tests/test_kfkernel.py > $OUT/r.txt 2>&1
 2057fin0 cmd arrived-ball-stays 2057fin0 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 --seeds 0-9 -j 4 > $OUT/r.txt
 2057fin10 cmd arrived-ball-stays 2057fin10 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 --seeds 10-19 -j 4 > $OUT/r.txt
+2057fin20 cmd arrived-ball-stays 2057fin20 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 --seeds 20-29 -j 4 > $OUT/r.txt
