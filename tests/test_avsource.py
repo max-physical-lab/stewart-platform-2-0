@@ -13,6 +13,7 @@ import time
 from types import SimpleNamespace
 from typing import Any
 
+import cv2
 import numpy as np
 import pytest
 
@@ -64,6 +65,7 @@ def test_a_frame_is_decoded_only_when_wanted_and_the_newest_wins():
     g = src.read(lambda: False)
     assert g is not None and g.image is None and decoded == []  # (not decoded: `want` said no)
     assert (g.t_recv, g.t_capture, g.index) == (3.0, None, 0)  # (the newest, stamped when it arrived)
+    assert src.info["passed_over"] == 2
     f4 = _frame(4)
     backend.push(f4, 4.0)
     g = src.read()
@@ -616,7 +618,7 @@ def test_the_real_framework_classes_answer_without_a_camera():
 
 
 def _real_sample(w=5, h=4):
-    """A real 32BGRA CVPixelBuffer of known colours in a real CMSampleBuffer, and the BGR picture it must decode to.
+    """A real 32BGRA CVPixelBuffer of known colours in a real CMSampleBuffer, and the gray picture it must decode to.
     The buffer's own row stride is used (padding past the last pixel is poisoned): the decode must honour it."""
     Quartz = avsource._framework("Quartz")
     CM = avsource._framework("CoreMedia")
@@ -635,7 +637,7 @@ def _real_sample(w=5, h=4):
     Quartz.CVPixelBufferUnlockBaseAddress(pb, 0)
     desc = CM.CMVideoFormatDescriptionCreateForImageBuffer(None, pb, None)[1]
     sample = CM.CMSampleBufferCreateReadyWithImageBuffer(None, pb, desc, CM.CMSampleTimingInfo(), None)[1]
-    return pb, sample, want
+    return pb, sample, cv2.cvtColor(want, cv2.COLOR_BGR2GRAY)
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="the real PyObjC classes exist only on macOS")
