@@ -5231,3 +5231,4 @@ bh5tst cmd ball-card-hub bh-test-balid sh tools/test-one.sh tests/test_ballid.py
 bh6lint cmd ball-card-hub bh-lint npm run lint
 bh6t1 cmd ball-card-hub bh-t-ballid sh tools/test-one.sh tests/test_ballid.py
 bh6t2 cmd ball-card-hub bh-t-emu-solid sh tools/test-one.sh tests/test_ballid_emu.py -k solid
+bh6t3 cmd ball-card-hub bh-t-emu-thin sh tools/test-one.sh tests/test_ballid_emu.py -k thin
