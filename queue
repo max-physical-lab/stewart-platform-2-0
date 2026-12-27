@@ -4976,3 +4976,4 @@ calmw9 cmd one-calm-way calmway2-plan-accel sh tools/test-one.sh tests/test_plan
 calmw10 cmd one-calm-way calmway2-balance-start sh tools/test-one.sh tests/test_balance_start.py
 calmw11 cmd one-calm-way calmway2-weaken uv run python tools/test_weaken_check.py 3198eb1c84 HEAD
 calmw12 cmd one-calm-way calmway3-lint npm run lint
+calmw13 cmd one-calm-way calmway3-balance-start sh tools/test-one.sh tests/test_balance_start.py
