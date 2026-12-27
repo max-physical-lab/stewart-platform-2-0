@@ -4983,3 +4983,4 @@ calmw16 cmd one-calm-way calmway3-plan-accel sh tools/test-one.sh tests/test_pla
 calmw17 cmd one-calm-way calmway3-real-modes-emu sh tools/test-one.sh tests/test_real_modes_emu.py
 pr2lint1 cmd path-recovers-r2 pr2lint1 npm run lint
 pr2test1 cmd path-recovers-r2 pr2test1 sh tools/test-one.sh tests/test_balance_reference.py
+pr2red1 cmd path-recovers-r2 pr2red1 git show origin/main:control/balancer.py > control/balancer.py; sh tools/test-one.sh tests/test_balance_reference.py -k kicked_along
