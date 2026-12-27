@@ -245,6 +245,27 @@ def test_on_a_path_the_push_goes_by_how_far_behind_the_ball_is_not_by_where_the_
     assert a == pytest.approx(np.hypot(*streamed(at, held, 5.0)[-1]), rel=0.03)
 
 
+def test_a_bump_is_answered_gently_by_a_ball_near_its_path_and_firmly_by_one_far_off_it_or_just_begun() -> None:
+    def answer(off: float, since: float, until: float) -> float:
+        """mm/s² rms of tilt that a 15 mm/s flutter at 3 Hz calls for, on a ball `off` mm beside its path."""
+        leans: list[NDArray[np.float64]] = []
+        for bump in (0.0, 15.0):
+            law = Balancer(0.55, PIVOT, 19.5)
+            law.shape(18.5, 4700.0)
+            law.set_path(way := path("circle", 40.0, 6.0, 1.0, 30.0), 0.0)
+            seen: list[float] = []
+            for t in np.arange(0.0, until, 1 / 400):
+                r, v, _ = way.at(t)
+                law(t, ball_at(r + [off, 0.0], v + bump * math.sin(6 * math.pi * t)))
+                seen.append(float(law.a[0]))
+            leans.append(np.array(seen[int(since * 400) :]))
+        return float(np.std(leans[1] - leans[0]))
+
+    firm = answer(20.0, 9.0, 11.0)
+    assert answer(4.0, 9.0, 11.0) < 0.8 * firm
+    assert answer(4.0, 0.0, 1.0) == pytest.approx(answer(20.0, 0.0, 1.0), rel=0.05)
+
+
 def test_a_way_that_waits_for_a_ball_does_not_make_the_push_on_it_smaller() -> None:
     """The ball is as far from where it is to rest, though the point it is led by stands close ahead of it."""
     led, told = Balancer(0.55, PIVOT, 19.5), law_at((60.0, 0.0))

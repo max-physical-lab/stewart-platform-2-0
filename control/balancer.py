@@ -34,6 +34,11 @@ the ball any more, and the plate sways on its legs (plant/sway.py), each machine
 sway going, whatever its frequency is. The
 feedforward has no part in that loop and does not go through x0: the plate leads the ball along its way as fast as the crank can.
 
+A ball that follows a path closely enough gets a gentler feedback (`_gain`). A tennis ball's felt changes its speed by some 15 mm/s all the time, and the
+firm gain answers each of these bumps with a tilt that shakes the plate at 1.5 to 6 Hz and gains the ball little. So how far the ball has been off its path
+over the last AHEAD_S (rms) sets the gain: gentle within NEAR_OFF_MM[0], whose weights make a tilt that turns fast cost (`turn`), firm from NEAR_OFF_MM[1] on
+and as a path begins. A ball that goes to a point or is pushed has no such room: there the gain is the firm one.
+
 b is what will pull when the plate gets to answer, `_late` s from now, not what pulls now: a ball that rolls has left the bump it is on by then, and a
 tilt against that bump would only shake it. So the pull of the place fades toward the plate's level with the way rolled until then. The ball's own
 pull (`heavy`) does not fade: it is turned by the way the ball will have rolled until then, which at its speed now is known.
@@ -90,6 +95,11 @@ from core.units import G_MM
 REST_DEG = 0.02  # deg: a plate this near the tilt it goes to without a ball is there (`rests`)
 ON_WAY_MM = 25.0  # mm: a ball this near the way's point follows it (a push takes it farther: the next way then starts from the ball)
 BEHIND_MM = (5.0, 15.0)  # mm: how far behind its way a ball is when the way begins to wait, and when it stands
+NEAR_OFF_MM = (
+    7.0,
+    12.0,
+)  # mm rms over the last AHEAD_S: how far off its path a ball is when the feedback stops being gentle, and when it is firm
+AHEAD_S = 3.0
 NEAR_MM = 9.5  # mm: a ball that lies this near its target has arrived (a test asks for 10, control/balltests.py)
 STOP_MM, STOP_V = 7.5, 50.0  # mm, mm/s: and so has one no faster than this whose drag will stop it this near
 PUSH = 4000.0  # mm/s³: how fast the push on a ball that is held grows
@@ -107,6 +117,7 @@ class ControlSpec:
     e: float = 2.7  # mm } Bryson weights: errors of equal cost
     v: float = 120.0  # mm/s
     u: float = 82.0  # mm/s² of tilt (≈ 0.8° for a solid ball)
+    turn: float = 500.0  # mm/s³ of tilt, of the gentle feedback alone: how fast the plate turns
     calm: float = 19.0  # rad/s, the corner above which the feedback fades (the module docstring)
     level: float = 10.0  # deg/s, the rate back to rest without an estimate (no faster than the rate bound)
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
@@ -132,6 +143,7 @@ TUNABLE = (
     "e",
     "v",
     "u",
+    "turn",
     "calm",
     "level",
     "plan",
@@ -162,12 +174,13 @@ def trial_overrides(text: str) -> dict[str, float]:
     return out
 
 
-def gains(spec: ControlSpec, omega: float) -> NDArray[np.float64]:
+def gains(spec: ControlSpec, omega: float, turn: float = math.inf) -> NDArray[np.float64]:
     """K (5,) of u = −b − K·[e, v, x0 + b, x1 + b, a + b] (the module docstring's plant at the shaper corner `omega`)."""
     c, w = spec.calm, omega
     A = np.array([[0, 1, 0, 0, 0], [0, 0, 0, 0, 1], [0, 0, -c, 0, 0], [0, 0, w, -w, 0], [0, 0, 0, w, -w]], float)
     B = np.array([[0], [0], [c], [0], [0.0]])
     Q = np.diag([1 / spec.e**2, 1 / spec.v**2, 0.0, 0.0, 0.0])
+    Q[3:, 3:] += (w / turn) ** 2 * np.array([[1.0, -1.0], [-1.0, 1.0]])  # (δ̇2 = ω(δ1 − δ2))
     R = np.array([[1 / spec.u**2]])
     P = solve_continuous_are(A, B, Q, R)
     return (np.linalg.solve(R, B.T @ P))[0]
@@ -231,7 +244,7 @@ class Balancer:
     def shape(self, omega: float, w_cap: float) -> None:
         """The shaper's corner ω (rad/s) and one rate bound r (mm/s³) for the whole cone: a test's own (`bound` reads the crank's)."""
         self.omega, self.w_cap = float(omega), float(w_cap)
-        self.K = gains(self.spec, self.omega)
+        self.K, self.K_gentle = gains(self.spec, self.omega), gains(self.spec, self.omega, self.spec.turn)
         self.along: tuple[Path, Path] | None = None  # a path and the way led along it (`_way_along`)
 
     @overload
@@ -302,6 +315,7 @@ class Balancer:
         self.asked = path
         self.way = self._way_along(path)
         self.way_t0, self.way_due = float(t0), False
+        self.off2 = NEAR_OFF_MM[1] ** 2  # mm²: how far off its path the ball has been lately (`_gain`)
         self.walked = self.thrown = None
 
     @property
@@ -430,8 +444,8 @@ class Balancer:
         """The tilt the law wants from an estimate (inside the cap's disk): the feedback, through its stage x0, and the feedforward."""
         self._way(t, est)
         r, rd, f0, f1, f2 = self._led(t, dt, est)
-        e, b, K = est["pos"] - r, self._bias(est), self.K
-        assert K is not None  # (shaped: __call__)
+        e, b = est["pos"] - r, self._bias(est)
+        K = self._gain(e, dt)
         held, age = est["lies"], max(t - est["seen"], 0.0)
         if (self.way is None and self._stays(e, est)) or (held and age > BLIND_S):
             self.push = 0.0
@@ -474,6 +488,14 @@ class Balancer:
         at_once, self.held = held or self.held, held
         self.x0 = self.x0 + (1.0 if at_once else 1.0 - math.exp(-self.spec.calm * dt)) * (u - self.x0)
         return self.x0
+
+    def _gain(self, e: NDArray[np.float64], dt: float) -> NDArray[np.float64]:
+        """K, as gentle on a ball that follows a path as `e` (mm off it) has left room for."""
+        assert self.K is not None  # (shaped: __call__)
+        if not isinstance(self.way, Path):
+            return self.K
+        self.off2 += (1.0 - math.exp(-dt / AHEAD_S)) * (float(e @ e) - self.off2)
+        return self.K_gentle + _between(math.sqrt(self.off2), *NEAR_OFF_MM) * (self.K - self.K_gentle)
 
     def _bias(self, est: dict) -> NDArray[np.float64]:
         """b: what will pull the ball beside the tilt when the plate gets to answer (mm/s²; the module docstring)."""

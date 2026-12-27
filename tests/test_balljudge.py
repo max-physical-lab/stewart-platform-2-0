@@ -51,6 +51,14 @@ def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, l
         assert v["ok"] and [c["ok"] for c in v["checks"]] == [True] * 5 and json.loads(json.dumps(v)) == v, v
 
 
+def test_the_shaking_told_is_that_from_one_and_a_half_to_six_hertz():
+    p = program("F2", 1)
+    t = np.arange(0.0, p.secs, 1 / 800)
+    slow, shaking, fast = (a * np.sin(2 * np.pi * f * t) for a, f in ((5.0, 0.5), (0.5, 3.0), (0.02, 15.0)))
+    v = judge(p, along(p), p.secs, tilt=np.column_stack([t, slow + shaking + fast, slow]))
+    assert v["shake_deg_s"] == pytest.approx(0.5 * 2 * np.pi * 3.0 / math.sqrt(2), rel=0.03) and v["ok"], v
+
+
 def test_a_lag_longer_than_any_looked_for_is_none():
     p = program("F2", 1)
     v = judge(p, along(p, 0.7), p.secs)
