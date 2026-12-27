@@ -16,8 +16,8 @@ application role get USER_INTERACTIVE and USER_INITIATED squashed to LEGACY"): w
 camd, where the board detector and the picture writer would then go before the hub that drives the machine. A class that was asked for says nothing
 about the priority it gave, so `install` reads that back and says in the log when it is too low; camd's /status shows it.
 
-Out of reach are the threads that `threading` did not start: macOS's camera threads set their own priority (55 to 58 in camd), and the queue OpenCV
-takes the camera's frames on names no class, so it stays at 31.
+Out of reach are the threads that `threading` did not start: macOS's camera threads set their own priority (55 to 58 in camd). The queue OpenCV
+takes the camera's frames on names no class, so it stays at 31; camd's own capture queue is made with a class (vision/avsource.py).
 
 The camera daemon's grab thread and its ball detector go further (`realtime`): at 37 they decay as they run and wait behind window programs at 46 and
 47, so frames hole under other programs' load (#2149). A Mach time constraint puts them in the real-time band (97) with a deadline one frame period

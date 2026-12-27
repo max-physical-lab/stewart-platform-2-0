@@ -484,6 +484,7 @@ class Camd:
                 "priority": threadqos.priority(),  # the asked thread's, as every thread's of camd's own (37; 31: core/threadqos.py's warning)
                 "grab_priority": threadqos.priority_of(by_name["grab"]) if "grab" in by_name else None,  # 97: core/threadqos.py `realtime`
                 "vision_priority": threadqos.priority_of(by_name["vision"]) if "vision" in by_name else None,
+                "capture_queue_priority": self.src.info.get("queue_priority"),  # 46: vision/avsource.py's queue; None on the OpenCV path
             }
 
     def detections(self, since: int | None = None, wait: float = 0.0, watch: bool = True) -> dict:
