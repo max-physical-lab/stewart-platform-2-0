@@ -109,6 +109,10 @@ class AvSource(Source):
             if self._closed or self._died is not None:
                 _drop(frame)  # (retained past its callback: released here, never held by a closed or dead source)
                 return
+            if (
+                self.beat is not None
+            ):  # (every arrival is counted, also one no read will take: that one is no lost frame)
+                t = self.beat(t)
             old, self._frame, self._t, self._seq = self._frame, frame, t, self._seq + 1
             self.info["passed_over"] += old is not None
             _drop(old)  # (superseded before any read took it: its pool memory is free for the next frame)
@@ -169,7 +173,7 @@ class AvSource(Source):
                 continue
             self.bad = 0
             self.index += 1
-            return Grab(img, t if self.beat is None else self.beat(t), None, self.index - 1)
+            return Grab(img, t, None, self.index - 1)
 
     def close(self) -> None:
         try:

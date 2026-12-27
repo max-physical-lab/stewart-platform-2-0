@@ -18,7 +18,9 @@ import numpy as np
 import pytest
 
 from core import threadqos
+from hw.beat import Beat
 from tests.allowance import allowed
+from tests.test_beat import KNOWN, arrivals
 from vision import avsource, camopen
 from vision.avsource import AvSource, _AvBackend, _Held
 from vision.source import CameraError
@@ -715,3 +717,19 @@ def _assert_at_most_one_held_beside_the_decoding(pb, sample, want, delegate, CM,
     assert g is not None and g.image is not None and np.array_equal(g.image, want)
     src2.close()
     assert tuple(Foundation.CFGetRetainCount(p) for p in (pb, pb2, pb3)) == bases
+
+
+def test_a_frame_passed_over_is_no_lost_one_to_the_even_beat():
+    """The reader misses one frame of seven of a wire that brings them in transfers: the times told stay even."""
+    src, backend, _ = _src()
+    src.beat = Beat(120.0)
+    ready, came = arrivals(1200)
+    late = []
+    for k in range(1200):
+        backend.push(_frame(1), float(came[k]))
+        if k % 7:
+            g = src.read(lambda: False)
+            assert g is not None
+            late.append(1e3 * (g.t_recv - ready[k]))
+    assert np.ptp(late[KNOWN:]) < 1.0
+    src.close()
