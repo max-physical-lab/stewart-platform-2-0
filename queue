@@ -3832,3 +3832,4 @@ camrr09b cmd camera-keeps-its-rate camrr3-av sh tools/test-one.sh tests/test_avs
 camrr09c cmd camera-keeps-its-rate camrr3-role sh tools/test-one.sh tests/test_threadqos_role.py
 camrr09d cmd camera-keeps-its-rate camrr3-qos sh tools/test-one.sh tests/test_thread_qos.py
 camrr09e cmd camera-keeps-its-rate camrr3-uds sh tools/test-one.sh tests/test_camd_uds.py
+lopt901 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-red-main echo aW1wb3J0IG51bXB5IGFzIG5wCmZyb20gY29udHJvbC5lc3RpbWF0b3IgaW1wb3J0IEJhbGxLRgprZiA9IEJhbGxLRigwLjU1KQprZi5wcmVkaWN0KDAuMCwgbnAuemVyb3MoMikpCmtmLmNvcnJlY3QoMC4wLCBucC5hcnJheShbMTAuMCwgMC4wXSkpCnMgPSBrZi5zdGF0ZSgpCmFzc2VydCAiaGVhdnkiIGluIHMsICJGQUlMOiBubyBoZWF2eSBzdGF0ZSBpbiBCYWxsS0Yuc3RhdGUoKSAob2xkIGZpbHRlcikiCmFzc2VydCBsZW4oc1siaGVhdnkiXSkgPT0gMwpwcmludCgiaGVhdnkgcHJlc2VudDoiLCBzWyJoZWF2eSJdKQo= | base64 -d > /tmp/lop-red.py && PYTHONPATH=. uv run python /tmp/lop-red.py > $OUT/r.txt 2>&1
