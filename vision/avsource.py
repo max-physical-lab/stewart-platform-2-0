@@ -298,6 +298,37 @@ class _AvBackend:
 
         device, inp, fmt, _subtype, duration = self._device(index, width, height, fps, fourcc)
         self._device_obj = device
+        delegate = _delegate_class().alloc().init()
+        delegate._on_frame = self._frame_handler(push, CM, Foundation)
+        delegate._on_error = lambda note: died(f"camera usb:{index}: the capture session ended ({note.userInfo()})")
+        delegate._on_disconnect = lambda note: died(f"camera usb:{index}: the camera was disconnected")
+        delegate._on_interrupt = lambda note: died(
+            f"camera usb:{index}: the capture session was interrupted ({note.userInfo()})"
+        )
+        session = AVF.AVCaptureSession.alloc().init()
+        self._session = session  # (from here `stop` can undo every step below)
+        if not session.canAddInput_(inp):
+            raise CameraError(f"camera {index} did not open (in use, no permission, or not there)")
+        session.addInput_(inp)  # (the input first: a session may reset its inputs' format on add, AVCaptureDevice.h)
+        session.beginConfiguration()
+        try:
+            self._apply(device, fmt, duration, index)
+        finally:
+            session.commitConfiguration()
+        out = self._open_output(AVF, Quartz, session, index, width, height)
+        self._out = out
+        self._queue = _capture_queue()
+        out.setSampleBufferDelegate_queue_(delegate, self._queue)
+        self._delegate = delegate
+        self._observe(Foundation, AVF, delegate, session, device)
+        session.startRunning()
+        if not session.isRunning():
+            raise CameraError(f"camera {index} did not open (in use, no permission, or not there)")
+        return self._readback(CM, device, index, width, height, fps)
+
+    def _frame_handler(self, push: Push, CM: Any, Foundation: Any) -> Callable[[Any], None]:
+        """The per-frame callback: readback and stamp before retaining, a buffer push did not take given back, the
+        first failure of a kind logged — and nothing raised (PyObjC would abort the process on an escape)."""
         noted: list[bool] = []
         failed: set[str] = set()
 
@@ -316,12 +347,12 @@ class _AvBackend:
                     return
             try:
                 t = self._clock()
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:  # noqa: BLE001 the stamp is this callback's own; a failure drops the frame, said once
                 fail("clock", e)
                 return
             try:
                 pb = CM.CMSampleBufferGetImageBuffer(sample)
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:  # noqa: BLE001 a sample with no image buffer is dropped, said once
                 fail("sample", e)
                 return
             if pb is None:
@@ -333,41 +364,31 @@ class _AvBackend:
                     push(held, t)
                 else:
                     push(held, t, cls, prio)
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:  # noqa: BLE001 push failing must not abort the process or leak the retain
                 if not held.kept:  # (given back unless the slot took it: a taken buffer is the slot's to release)
                     _drop(held)
                 fail("push", e)
                 return
             noted.append(True)
 
-        delegate = _delegate_class().alloc().init()
-        delegate._on_frame = on_frame
-        delegate._on_error = lambda note: died(f"camera usb:{index}: the capture session ended ({note.userInfo()})")
-        delegate._on_disconnect = lambda note: died(f"camera usb:{index}: the camera was disconnected")
-        delegate._on_interrupt = lambda note: died(
-            f"camera usb:{index}: the capture session was interrupted ({note.userInfo()})"
-        )
-        session = AVF.AVCaptureSession.alloc().init()
-        self._session = session  # (from here `stop` can undo every step below)
-        if not session.canAddInput_(inp):
-            raise CameraError(f"camera {index} did not open (in use, no permission, or not there)")
-        session.addInput_(inp)  # (the input first: a session may reset its inputs' format on add, AVCaptureDevice.h)
-        session.beginConfiguration()
+        return on_frame
+
+    @staticmethod
+    def _apply(device: Any, fmt: Any, duration: Any, index: int) -> None:
+        locked = device.lockForConfiguration_(None)
+        ok, err = locked if isinstance(locked, tuple) else (locked, None)
+        if not ok:
+            raise CameraError(f"camera {index}: the device refused its configuration ({err})")
         try:
-            locked = device.lockForConfiguration_(None)
-            ok, err = locked if isinstance(locked, tuple) else (locked, None)
-            if not ok:
-                raise CameraError(f"camera {index}: the device refused its configuration ({err})")
-            try:
-                device.setActiveFormat_(fmt)
-                device.setActiveVideoMinFrameDuration_(duration)
-                device.setActiveVideoMaxFrameDuration_(duration)
-            finally:
-                device.unlockForConfiguration()
+            device.setActiveFormat_(fmt)
+            device.setActiveVideoMinFrameDuration_(duration)
+            device.setActiveVideoMaxFrameDuration_(duration)
         finally:
-            session.commitConfiguration()
+            device.unlockForConfiguration()
+
+    @staticmethod
+    def _open_output(AVF: Any, Quartz: Any, session: Any, index: int, width: int, height: int) -> Any:
         out = AVF.AVCaptureVideoDataOutput.alloc().init()
-        self._out = out
         out.setVideoSettings_(
             {
                 str(Quartz.kCVPixelBufferWidthKey): width,
@@ -379,9 +400,9 @@ class _AvBackend:
         if not session.canAddOutput_(out):
             raise CameraError(f"camera {index} did not open (in use, no permission, or not there)")
         session.addOutput_(out)
-        self._queue = _capture_queue()
-        out.setSampleBufferDelegate_queue_(delegate, self._queue)
-        self._delegate = delegate
+        return out
+
+    def _observe(self, Foundation: Any, AVF: Any, delegate: Any, session: Any, device: Any) -> None:
         center = Foundation.NSNotificationCenter.defaultCenter()
         center.addObserver_selector_name_object_(
             delegate, "sessionError:", AVF.AVCaptureSessionRuntimeErrorNotification, session
@@ -393,10 +414,11 @@ class _AvBackend:
             delegate, "sessionInterrupted:", AVF.AVCaptureSessionWasInterruptedNotification, session
         )
         self._observing = True
-        session.startRunning()
-        if not session.isRunning():
-            raise CameraError(f"camera {index} did not open (in use, no permission, or not there)")
-        active = device.activeFormat()  # (read back from the device: what it runs, not what was asked of it)
+
+    @staticmethod
+    def _readback(CM: Any, device: Any, index: int, width: int, height: int, fps: float) -> dict:
+        """What the device runs after the start, read back from it — against what was asked, both said on a mismatch."""
+        active = device.activeFormat()
         size = _dims(active.formatDescription())
         subtype = int(CM.CMFormatDescriptionGetMediaSubType(active.formatDescription()))
         span_min = float(CM.CMTimeGetSeconds(device.activeVideoMinFrameDuration()))

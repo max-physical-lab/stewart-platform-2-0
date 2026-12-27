@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from tests.allowance import allowed
 from vision import avsource, camopen
 from vision.avsource import AvSource, _AvBackend, _Held
 from vision.source import CameraError
@@ -726,6 +727,7 @@ def test_the_capture_queue_priority_is_said_at_the_level_it_is_worth(caplog):
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="the real PyObjC classes exist only on macOS")
+@allowed(premise="the real PyObjC classes exist only on macOS: this host is not darwin")
 def test_the_real_framework_classes_answer_without_a_camera():
     """The same questions against the real frameworks on a Mac with no camera opened: the session refuses the preset
     this backend no longer asks for, and the output, queue and pool it does make are there."""
