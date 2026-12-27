@@ -7,7 +7,9 @@ other programs' work (#2149). Here the queue is made with `dispatch_queue_attr_m
 it really runs at is read back in the first frame's callback (recorded in `info["queue_priority"]`, said in the log: a class that was
 asked for says nothing, core/threadqos.py). The frames arrive as 32BGRA pixel buffers, as OpenCV asks for them: macOS decodes the
 camera's MJPEG either way, and the copy to an image runs only when `read`'s `want` says yes (`UsbSource`'s lazy decode, kept). One
-frame is kept, the newest, as with a one-buffer driver.
+frame is kept, the newest, as with a one-buffer driver, and it is retained past its callback (`CMSampleBufferGetImageBuffer`'s caller
+does not own the buffer, CoreMedia's CMSampleBuffer.h) beside the one a read is decoding at most: the slot is emptied when a read
+takes it, and a superseded or consumed buffer is released at once, so the output's pool never waits on more than two.
 
 The camera's own promises are `UsbSource`'s: the mode is set explicitly and read back (a size it does not give is an error), a camera
 that dies or stops delivering is a `CameraError`, `close()` during a read returns None, and `t_recv` is when the frame reached this
@@ -73,7 +75,7 @@ class AvSource(Source):
         self._t, self._seq, self._taken = 0.0, 0, 0
         self._closed, self._died = False, None
         self._decode = decode or _decode_pixel_buffer
-        self._backend = backend or _AvBackend()
+        self._backend = backend or _AvBackend(clock)
         self.info: dict[str, Any] = {
             "source": f"usb:{index}",
             "queue_priority": None,
@@ -102,8 +104,10 @@ class AvSource(Source):
         noted = False
         with self._cv:
             if self._closed:
+                _drop(frame)  # (retained past its callback: released here, never held by a closed source)
                 return
-            self._frame, self._t, self._seq = frame, t, self._seq + 1
+            old, self._frame, self._t, self._seq = self._frame, frame, t, self._seq + 1
+            _drop(old)  # (superseded before any read took it: its pool memory is free for the next frame)
             if queue_priority is not None and self.info["queue_priority"] is None:
                 self.info["queue_priority"] = queue_priority
                 noted = True
@@ -142,17 +146,22 @@ class AvSource(Source):
                 if self._seq == self._taken:
                     return None  # closed, and nothing newer than the last read
                 frame, t, self._taken = self._frame, self._t, self._seq
+                self._frame = None  # (the slot empties: this read alone holds the buffer until it is released below)
             img = None
-            if want():
+            wanted = want()
+            if wanted:
                 try:
                     img = self._decode(frame)
                 except Exception:  # noqa: BLE001 a frame that cannot be read counts bad, as an undelivered one does
                     img = None
-                if img is None:
-                    self.bad += 1
-                    if self.bad >= MAX_BAD:
-                        raise CameraError(f"camera {self.info['source']}: {self.bad} frames in a row not delivered")
-                    continue
+            _drop(
+                frame
+            )  # (consumed or unreadable: released before the next wait, never held beside the slot's next frame)
+            if wanted and img is None:
+                self.bad += 1
+                if self.bad >= MAX_BAD:
+                    raise CameraError(f"camera {self.info['source']}: {self.bad} frames in a row not delivered")
+                continue
             self.bad = 0
             self.index += 1
             return Grab(img, t if self.beat is None else self.beat(t), None, self.index - 1)
@@ -160,13 +169,36 @@ class AvSource(Source):
     def close(self) -> None:
         with self._cv:
             self._closed = True
+            _drop(self._frame)  # (the held frame follows the source: released, not left for the collector)
+            self._frame = None
             self._cv.notify_all()
         self._backend.stop()
+
+
+class _Held:
+    """A pixel buffer retained past its callback (`CMSampleBufferGetImageBuffer`'s caller does not own it, CoreMedia's
+    CMSampleBuffer.h): `release` CFReleases it exactly once, when AvSource drops it."""
+
+    __slots__ = ("_done", "_release", "pb")
+
+    def __init__(self, pb: Any, release: Callable[[Any], None]) -> None:
+        self.pb, self._release, self._done = pb, release, False
+
+    def release(self) -> None:
+        if not self._done:
+            self._done = True
+            self._release(self.pb)
+
+
+def _drop(frame: Any) -> None:
+    if isinstance(frame, _Held):
+        frame.release()
 
 
 def _decode_pixel_buffer(pb: Any) -> np.ndarray:
     """A 32BGRA pixel buffer as a BGR image (h, w, 3) uint8 — what OpenCV's retrieve returns for the same buffers."""
     Quartz = _framework("Quartz")
+    pb = pb.pb if isinstance(pb, _Held) else pb
 
     Quartz.CVPixelBufferLockBaseAddress(pb, Quartz.kCVPixelBufferLock_ReadOnly)
     try:
@@ -203,18 +235,17 @@ def _fourcc_name(subtype: int) -> str:
     return "MJPG" if subtype == JPEG_SUBTYPE else "".join(chr((subtype >> shift) & 0xFF) for shift in (24, 16, 8, 0))
 
 
-def _capture_queue() -> ctypes.c_void_p:
-    """A serial dispatch queue at user-interactive: the class OpenCV's camera queue does not name (cap_avfoundation_mac.mm)."""
-    lib = ctypes.CDLL("/usr/lib/libSystem.dylib")
-    lib.dispatch_queue_attr_make_with_qos_class.restype = ctypes.c_void_p
-    lib.dispatch_queue_attr_make_with_qos_class.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_long]
-    lib.dispatch_queue_create.restype = ctypes.c_void_p
-    lib.dispatch_queue_create.argtypes = [ctypes.c_char_p, ctypes.c_void_p]
-    attr = lib.dispatch_queue_attr_make_with_qos_class(None, USER_INTERACTIVE, 0)
-    queue = lib.dispatch_queue_create(b"sp2.camera", attr)
-    if not queue:
+def _capture_queue() -> Any:
+    """A serial dispatch queue at user-interactive: the class OpenCV's camera queue does not name (cap_avfoundation_mac.mm).
+    PyObjC's libdispatch bindings type the setter's queue argument as an OS_dispatch_queue object (the runtime's method
+    encoding is @"NSObject<OS_dispatch_queue>"), so the queue is made through them, not as a bare pointer."""
+    dispatch = _framework("dispatch")
+
+    attr = dispatch.dispatch_queue_attr_make_with_qos_class(None, USER_INTERACTIVE, 0)
+    queue = dispatch.dispatch_queue_create(b"sp2.camera", attr)
+    if queue is None:
         raise CameraError("the capture queue could not be made (dispatch_queue_create)")
-    return ctypes.c_void_p(queue)
+    return queue
 
 
 def _queue_readback() -> tuple[int, int | None]:
@@ -229,8 +260,9 @@ class _AvBackend:
     """AVFoundation through PyObjC. Loaded only when begun (so the module imports on any system); the session's frames land on
     our QoS queue, and its runtime errors come back through `died`."""
 
-    def __init__(self) -> None:
-        self._session = self._delegate = self._queue = None
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self._session = self._delegate = self._out = self._queue = None
 
     def begin(self, index: int, width: int, height: int, fps: float, fourcc: str, push: Push, died: Died) -> dict:
         if sys.platform != "darwin":
@@ -247,12 +279,14 @@ class _AvBackend:
             pb = CM.CMSampleBufferGetImageBuffer(sample)
             if pb is None:
                 return
+            Foundation.CFRetain(pb)  # (not ours to keep: retained until AvSource drops it, _Held)
+            held = _Held(pb, Foundation.CFRelease)
             if not noted:  # (the first frame says what the queue really runs at)
                 noted.append(True)
                 cls, prio = _queue_readback()
-                push(pb, time.monotonic(), cls, prio)
+                push(held, self._clock(), cls, prio)
             else:
-                push(pb, time.monotonic())
+                push(held, self._clock())
 
         delegate = _delegate_class().alloc().init()
         delegate._on_frame = on_frame
@@ -265,8 +299,8 @@ class _AvBackend:
         out = AVF.AVCaptureVideoDataOutput.alloc().init()
         out.setVideoSettings_(
             {
-                str(Quartz.kCVPixelBufferWidthKey): float(width),
-                str(Quartz.kCVPixelBufferHeightKey): float(height),
+                str(Quartz.kCVPixelBufferWidthKey): width,
+                str(Quartz.kCVPixelBufferHeightKey): height,
                 str(Quartz.kCVPixelBufferPixelFormatTypeKey): Quartz.kCVPixelFormatType_32BGRA,
             }
         )
@@ -279,7 +313,7 @@ class _AvBackend:
         Foundation.NSNotificationCenter.defaultCenter().addObserver_selector_name_object_(
             delegate, "sessionError:", AVF.AVCaptureSessionRuntimeErrorNotification, session
         )
-        self._session, self._delegate = session, delegate
+        self._session, self._delegate, self._out = session, delegate, out
         session.startRunning()
         if not session.isRunning():
             self.stop()
@@ -311,7 +345,10 @@ class _AvBackend:
             device.setActiveVideoMaxFrameDuration_(span)
         finally:
             device.unlockForConfiguration()
-        got_fps = float(CM.CMTimeGetSeconds(device.activeVideoMinFrameDuration()))
+        span_s = float(
+            CM.CMTimeGetSeconds(device.activeVideoMinFrameDuration())
+        )  # (seconds per frame, not frames: 1/120 at 120 fps)
+        got_fps = 1.0 / span_s if span_s > 0 else 0.0
         made = AVF.AVCaptureDeviceInput.alloc().initWithDevice_error_(device, None)
         inp, err = made if isinstance(made, tuple) else (made, None)
         if err is not None or inp is None:
@@ -345,8 +382,8 @@ class _AvBackend:
 
             Foundation.NSNotificationCenter.defaultCenter().removeObserver_(self._delegate)
             self._session.stopRunning()
-            ctypes.CDLL("/usr/lib/libSystem.dylib").dispatch_release(self._queue)
-            self._session = self._delegate = self._queue = None
+            self._out.setSampleBufferDelegate_queue_(None, None)  # (the output releases the queue it retained)
+            self._session = self._delegate = self._out = self._queue = None
 
 
 _DELEGATE: Any = None
