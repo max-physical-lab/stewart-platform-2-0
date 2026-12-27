@@ -88,11 +88,14 @@ class Plan:
 NULL_MOVE = 1e-9  # pose units: a move shorter than this in every axis is none, planned at T = 0 (plan_move)
 
 
-def plan_move(rig: PlanRig, budget: Budget, start, end, speed: float = 1.0) -> Plan:
+def plan_move(rig: PlanRig, budget: Budget, start, end, speed: float = 1.0, floor_s: float = 0.0) -> Plan:
     """Minimum-jerk move start -> end (poses; mm, deg) at `speed` of the fastest `budget`
-    allows. Raises if the straight path leaves the workspace."""
+    allows, taking at least `floor_s` s (a caller's own floor, over the motors' Tmin). Raises if
+    the straight path leaves the workspace."""
     if not 0 < speed <= 1:
         raise ValueError(f"speed {speed}: need 0 < speed <= 1")
+    if not floor_s >= 0:
+        raise ValueError(f"floor_s {floor_s}: need >= 0")
     a, b = np.asarray(start, float), np.asarray(end, float)
     d = b - a
     if np.abs(d).max() < NULL_MOVE:
@@ -145,7 +148,7 @@ def plan_move(rig: PlanRig, budget: Budget, start, end, speed: float = 1.0) -> P
             T = float(np.sqrt(q / B.a_crank))
             if T > Tmin:
                 Tmin, binding = T, {"kind": "accel", "leg": i, "tau": tau}
-    return Plan(a, b, Tmin / speed, Tmin, binding)
+    return Plan(a, b, max(Tmin / speed, floor_s), Tmin, binding)
 
 
 def _qdd1(rig: PlanRig, a, d, i: int, tau: float) -> float:

@@ -29,7 +29,7 @@ from host.session.modes import Balance
 from . import realrecord, realsessionrec, seenball
 from .realtarget import check_reach
 from ..safety import certify
-from .realscripts import CertifyTimeout, ask
+from .realscripts import CertifyTimeout, ask_way_home
 
 
 @dataclass(frozen=True)
@@ -193,7 +193,7 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
         since = s.host.setpoint.copy()  # (where the way home starts: looked at again at the install)
     try:
         walks = watch.worker = certify.planner(s.ready()[0].signature)
-        way = s.way_home(lambda start, _home, r: ask(walks, "plan_home", start, ctx.base, r, rig, watch=watch))
+        way = s.way_home(lambda start, _home, r: ask_way_home(walks, start, ctx.base, r, rig, watch))
     except CertifyTimeout as e:  # (the certify worker said nothing for CERTIFY_S: refused, nothing installed)
         raise ValueError(
             f"mode {p.mode}: its way home was not certified: the certify worker said nothing for {CERTIFY_S:g} s (stuck): not run"
@@ -336,8 +336,10 @@ def _player(live, mode: Balance, tr: Trial, meter: Meter, rig: dict) -> ballplay
     assert test is not None and isinstance(mode.policy, Targets)  # (`_start`: ballplay.check)
     log, fps = live.session.log, camera_fps(rig)
 
+    way_t = mode.approach[0].T if getattr(mode, "approach", None) else 0.0
+
     def start(t: float) -> None:
-        live.trials.trial = begun = tr.begin(t)
+        live.trials.trial = begun = tr.begin(t, way_t)
         live.trials.meter = fresh = Meter(begun, meter.home, meter.cap_deg, fps)
         mode.on_sight, mode.on_pose = fresh.see, fresh.lean
         log.add("ball_test", test=test.test, seed=test.seed, start_s=begun.start_s)
@@ -354,7 +356,9 @@ def begin_trial(live, p: Request, mode: Balance, hold) -> None:
     now, the ball test it plays, and the camera's `hold`, which the hold that ends the trial lets go of."""
     s = live.session
     automodes.rebase(mode, s.runner.next)  # (the way home starts at the next tick: building took seconds)
-    secs = p.secs if p.test is None else balltests.START_S
+    # (a ball test's start allowance: the way home first (its planned T, the fixed way), then the ball to CENTRE)
+    way_t = mode.approach[0].T if getattr(mode, "approach", None) else 0.0
+    secs = p.secs if p.test is None else balltests.START_S + way_t
     tr = Trial(p.mode, p.scale, s.host.t, secs, p.record, p.ctl, p.test, asked=p.asked)
     plant = s.ready()[0]
     meter = Meter(tr, plant.home, automodes.limits(mode).get("cone_deg"))

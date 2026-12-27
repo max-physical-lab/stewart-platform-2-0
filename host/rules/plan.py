@@ -120,8 +120,15 @@ class Path:
         return p.rate(s)
 
 
-def plan_path(dyn: Dynamics, rate: float, points, speed: float = 1.0) -> Plan | Path:
-    """Minimum-jerk moves through `points` (the certified waypoints, start first), at rest at each."""
+def plan_path(dyn: Dynamics, rate: float, points, speed: float = 1.0, floors=None) -> Plan | Path:
+    """Minimum-jerk moves through `points` (the certified waypoints, start first), at rest at each.
+    `floors`: one least duration (s) per leg, over the motors' (host/rules/planning.py plan_move)."""
     B = budget(dyn, rate)
-    plans = [plan_move(dyn, B, a, b, speed) for a, b in pairwise(points)]
+    pts = list(points)
+    if floors is not None and len(floors) != len(pts) - 1:
+        raise ValueError(f"floors: {len(floors)} for {len(pts) - 1} legs")
+    plans = [
+        plan_move(dyn, B, a, b, speed, 0.0 if floors is None else float(floors[i]))
+        for i, (a, b) in enumerate(pairwise(pts))
+    ]
     return plans[0] if len(plans) == 1 else Path(plans)

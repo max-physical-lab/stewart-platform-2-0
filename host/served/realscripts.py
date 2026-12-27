@@ -86,14 +86,22 @@ def judged(s, p, loaded: routinerun.Loaded, watch) -> routinerun.Loaded:
     return replace(loaded, stamp=VERDICTS[key])
 
 
+def ask_way_home(walks, start, home, rate, rig, watch, share: tuple[float, float] = (0.0, 1.0)):
+    """The fixed way home asked of the certify worker (host/served/certjobs.py plan_home, no speed:
+    host/session/homeplan.py). Balance's start (host/served/realmodes.py) and a routine's ask alike."""
+    return ask(walks, "plan_home", start, home, rate, rig, watch=watch, share=share)
+
+
 def way_home(s, p, since: np.ndarray, watch):
-    """The plate's way from where it stands to home before the routine: nothing (T 0) when it stands at home, else the certified way home that a
-    Balance trial plays first (host/session/homeplan.py, planned in the certify worker)."""
+    """The plate's way from where it stands to home before the routine: nothing (T 0) when it stands at home, else the one certified fixed way
+    home (Session.way_home, planned in the certify worker), from `since`."""
     home = np.asarray(p.home, float)
     if np.allclose(since, home, rtol=0.0, atol=AT_HOME):
         return AtHome(home)
     walks = watch.worker = certify.planner(p.signature)
-    return ask(walks, "plan_home", since, home, s.runner.rate, p.rig, watch=watch, share=(0.8, 1.0))
+    return s.way_home(
+        lambda start, _home, r: ask_way_home(walks, start, home, r, p.rig, watch, share=(0.8, 1.0)), start=since
+    )
 
 
 def refuse_running(live) -> None:

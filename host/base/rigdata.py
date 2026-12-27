@@ -2,7 +2,7 @@
 definition per number. Theta is a leg's crank angle (90 = vertical up, 0 = horizontal out); the crank map is host/rules/rigmap.py.
 
   MOVE_SPEED            a `move`'s speed: a share (0,1] of the rig's budget (the platform's plan_move speed)
-  WAY_SPEED             a way home's share (0,1] of the fastest move (host/session/homeplan.py)
+  WAY_V_*, WAY_A_*      a fixed way's plate limits: peak speed and acceleration (host/session/homeplan.py)
   TORQUE_SHARE          the share of the fitted acceleration ceiling a plan may use
   PARK_POSE, PARK_TOL   the park pose, and how near it the encoders must say before `park` releases (host/served/realpark.py)
   FK_SEEDS, FK_STARTS   poses FK's Newton also starts from when pose 0 does not converge (the park pose's height among them)
@@ -17,8 +17,11 @@ from core.paths import hardware_json
 
 PLATFORM = "platform"  # the served rig: the Stewart platform (the one rig a machine is served as)
 MOVE_SPEED = {PLATFORM: 0.6}  # a `move`'s share of the platform's budget (the Move page's slider: web/control/move.js)
-# A way home (a script's, a Balance trial's) is a move too: its share of the fastest move. 0.25: the user's, 2026-12-07 (0.5, then 0.4, felt abrupt on the real machine).
-WAY_SPEED = 0.25
+# A fixed way (any way home, any way to the park pose: its ends are not the operator's choice of the
+# moment) is timed for the plate, not as a share of the motors: peak speed and acceleration of the
+# plate (translation: norm of x,y,z in mm; tilt: norm of roll,pitch,yaw in deg). Chosen 2026-12-28.
+WAY_V_MM_S, WAY_V_DEG_S = 40.0, 8.0
+WAY_A_MM_S2, WAY_A_DEG_S2 = 40.0, 16.0
 # Share of the fitted acceleration ceiling a plan may use; the rest is the
 # servo's feedback headroom (delays, leg-to-leg skew, model error).
 # 0.8 is chosen, not derived: the three headroom terms above were never measured (a sweep of 0.6-1.0 on the emulator would show the knee).

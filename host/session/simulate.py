@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 FPS = 60
 TAIL = 0.2  # s past the script's end: the platform settling
-HOME_TIMEOUT_S = 20  # s: the host's move home before a script, at most (past it the run is refused as stuck)
+SLACK_S = 2.0  # s past the planned way home and script: tick rounding (past it the run is refused as stuck)
 SIMULATOR: web.AppKey["Simulator"] = web.AppKey("simulator")
 
 
@@ -47,7 +47,8 @@ class OnMachine:
                 old.wall.close()
             spaces.clear()
             safety = spaces[p.signature] = Safety(p.signature)
-        home = home_plan(safety, p.rig, HOST_HZ, host.setpoint, p.home)
+        home = home_plan(safety, p.rig, HOST_HZ, host.setpoint, p.home)  # (the fixed way: no speed)
+        self._way_T = home.T
         played, self.k = admission.in_process(
             safety.mover, script, p.home, HOST_HZ
         )  # judged as served (host/safety/admission.py)
@@ -59,9 +60,8 @@ class OnMachine:
     def steps(self) -> Iterator[float]:
         p, host, runner = self.sim.plant, self.sim.host, self.sim.runner
         t0 = p.t
-        for k in range(
-            1, int(FPS * (HOME_TIMEOUT_S + self.T + TAIL)) + 1
-        ):  # at absolute times: no step's rounding adds up
+        limit = self._way_T + self.T + TAIL + SLACK_S  # derived from the planned way home, not a guess
+        for k in range(1, int(FPS * limit) + 1):  # at absolute times: no step's rounding adds up
             runner.advance(t0 + k / FPS)
             if host.lost or host.mode is not self.mode:
                 raise RuntimeError(f"the machine left the script: {host.lost or type(host.mode).__name__}")
@@ -69,7 +69,7 @@ class OnMachine:
             yield elapsed
             if elapsed >= self.T + TAIL - 1e-9:
                 return
-        raise RuntimeError(f"{self.name} did not finish in {HOME_TIMEOUT_S + self.T + TAIL:.1f} s of simulated time")
+        raise RuntimeError(f"{self.name} did not finish in {limit:.1f} s of simulated time")
 
 
 class Simulator:

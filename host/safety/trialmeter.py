@@ -50,10 +50,11 @@ class Trial:
     def over(self, t: float) -> bool:
         return t >= self.t0 + self.secs
 
-    def begin(self, t: float) -> Trial:
-        """The trial from link time t on, when the ball has come to rest at the start: the program's own time."""
+    def begin(self, t: float, way_s: float = 0.0) -> Trial:
+        """The trial from link time t on, when the ball has come to rest at the start: the program's own time.
+        `way_s`: s the fixed way home before it (from the trial's start): not the ball's, so not in `start_s`."""
         assert self.test is not None
-        return replace(self, t0=t, secs=self.test.secs, start_s=round(t - self.t0, 3))
+        return replace(self, t0=t, secs=self.test.secs, start_s=round(t - self.t0 - way_s, 3))
 
 
 class Meter:

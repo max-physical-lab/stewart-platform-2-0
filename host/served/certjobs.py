@@ -10,7 +10,6 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ..safety.certify import Call
-from host.base.rigdata import WAY_SPEED
 from host.session.homeplan import (
     home_plan,
 )  # the certified, planned way home (host/session/homeplan.py), a small picklable plan
@@ -68,10 +67,11 @@ class Walks:
         }
 
     def plan_home(
-        self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, rig: dict, speed: float = WAY_SPEED
+        self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, rig: dict, speed: float | None = None
     ) -> object:
         """The way home, planned and judged on `rig`: the session's twin's rig (its identified legs, when calibrated), not the served rig JSON
-        (host/session policy: plant/plant.py builds the twin's rig from the calibration; `rig_of()` is the uncalibrated one)."""
+        (host/session policy: plant/plant.py builds the twin's rig from the calibration; `rig_of()` is the uncalibrated one).
+        `speed` None: the fixed way (host/session/homeplan.py); a share: an explicit Go/park speed."""
         return home_plan(self.safety, rig, rate, start, home, speed, call.cancelled, call.progress)
 
     def move(self, call: Call, start: ArrayLike, target: ArrayLike, enter: bool = False) -> list[NDArray[np.float64]]:
