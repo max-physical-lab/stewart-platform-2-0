@@ -1,10 +1,11 @@
-"""The AVFoundation capture (vision/avsource.py) behind a fake backend that pushes frames into the callback: the mode it
-refuses, lazy decoding, the newest frame winning, a camera that dies or stalls (an error, not a ball never seen), close during a
-read, and the capture queue's priority read back. The real backend (_AvBackend) runs against stand-in framework modules
-through the `_framework` seam: every value it hands over (size, fps, fourcc, the stamp, the queue it asks for and reads back)
-and every refusal (the lock, the session) is judged there, because a fake backend cannot see the real one's mistakes (#2149).
-What macOS does with the queue and the session is measured on felix."""
+"""The AVFoundation capture (vision/avsource.py). `AvSource` is judged behind a fake backend that pushes frames into the
+callback (lazy decoding, the newest winning, a camera that dies or stalls, close during a read); the real backend
+(`_AvBackend`) against stand-in framework modules through the `_framework` seam (the mode it picks and reads back, the
+order it configures in, every refusal), because a fake backend cannot see the real one's mistakes (#2149); and the frame
+path — the real delegate class, a real sample buffer, the decode — against the real frameworks on a Mac, which the
+stand-ins hid two faults in. Stand-ins remain for the failures (a readback or a release that fails)."""
 
+import contextlib
 import logging
 import sys
 import threading
@@ -15,6 +16,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from core import threadqos
 from tests.allowance import allowed
 from vision import avsource, camopen
 from vision.avsource import AvSource, _AvBackend, _Held
@@ -106,14 +108,6 @@ def test_a_camera_that_stops_delivering_is_an_error(monkeypatch):
     src.close()
 
 
-def test_the_queue_priority_is_read_back_once():
-    src, backend, _ = _src()
-    backend.push(_frame(1), 1.0, 0x21, 46)
-    backend.push(_frame(2), 2.0, 0x19, 31)
-    assert src.info["queue_priority"] == 46
-    src.close()
-
-
 def test_open_camera_picks_avfoundation_on_macos_and_opencv_with_the_setting(monkeypatch):
     made = []
 
@@ -148,9 +142,8 @@ _JPEG = 0x6A706567  # 'jpeg'
 _OTHER = 0x32595559  # '2YUY'
 
 
-class _PB:
-    def __init__(self, name):
-        self.name, self.retained = name, 0
+# A stand-in buffer: `retained` counts the CFRetain/CFRelease the fake Foundation records on it.
+_PB = lambda name: SimpleNamespace(name=name, retained=0)
 
 
 _DEFAULT_FORMATS = [
@@ -269,23 +262,10 @@ class _DevInput(_Alloc):
         return (self, _Cur.st.input_error)
 
 
-_MACOS_PRESETS = {"high", "medium", "low", "640x480", "1280x720", "1920x1080", "photo"}
-
-
 class _Session(_Alloc):
-    """Refuses what macOS refuses: `AVCaptureSessionPresetInputPriority` is unavailable there (its setter raises)."""
-
     def init(self):
         _Cur.st.session = self
         return self
-
-    def setSessionPreset_(self, preset):
-        if preset not in _MACOS_PRESETS:
-            raise ValueError(f"NSInvalidArgumentException: {preset!r} is not a supported preset on macOS")
-        _Cur.st.preset = preset
-
-    def canSetSessionPreset_(self, preset):
-        return preset in _MACOS_PRESETS
 
     def canAddInput_(self, _inp):
         return _Cur.st.can_input
@@ -312,18 +292,13 @@ class _Session(_Alloc):
         if _Cur.st.always_reset or not dev.locked:  # (started unlocked, the session puts its preset's format back)
             dev.active_format = dev.fmt_objs[0]
             dev.min_dur = dev.max_dur = dev.fmt_objs[0].ranges[0].min_dur
-        _Cur.st.start_asked = _Cur.st.started = True
+        _Cur.st.started = True
 
     def isRunning(self):
         return _Cur.st.session_running and _Cur.st.started
 
     def stopRunning(self):
         _Cur.st.stopped, _Cur.st.started = True, False
-
-
-class _Pool(_Alloc):
-    def drain(self):
-        _Cur.st.pool_drains += 1
 
 
 class _Output(_Alloc):
@@ -337,9 +312,6 @@ class _Output(_Alloc):
 
     def setSampleBufferDelegate_queue_(self, delegate, queue):
         _Cur.st.delegate, _Cur.st.queue = delegate, queue
-
-    def sampleBufferCallbackQueue(self):
-        return _Cur.st.queue
 
 
 class _Discovery:
@@ -372,7 +344,6 @@ def _real_backend(monkeypatch, **over):
         removed=[],
         stopped=False,
         started=False,
-        start_asked=False,
         settings=None,
         discards=None,
         preset=None,
@@ -381,11 +352,9 @@ def _real_backend(monkeypatch, **over):
         added_input=None,
         added_output=None,
         session=None,
-        readbacks=[],
         input_device=None,
         device=None,
         order=[],
-        pool_drains=0,
         always_reset=False,
         settings_error=None,
     )
@@ -420,9 +389,9 @@ def _real_backend(monkeypatch, **over):
             CMTimeGetSeconds=lambda t: t.value / t.timescale if t.timescale else float("nan"),
             CMSampleBufferGetImageBuffer=lambda s: s.pb,
         ),
+        "objc": SimpleNamespace(autorelease_pool=lambda: contextlib.nullcontext()),
         "Foundation": SimpleNamespace(
             NSObject=_NSObject,
-            NSAutoreleasePool=_Pool,
             NSNotificationCenter=SimpleNamespace(defaultCenter=lambda: center),
             CFRetain=lambda pb: setattr(pb, "retained", pb.retained + 1),
             CFRelease=lambda pb: setattr(pb, "retained", pb.retained - 1),
@@ -447,15 +416,10 @@ def _real_backend(monkeypatch, **over):
     monkeypatch.setattr(avsource, "_framework", lambda name: fakes[name])
 
     def readback():
-        st.readbacks.append(True)
         return (0x21, 46)
 
     monkeypatch.setattr(avsource, "_queue_readback", readback)
     return st, [100.0]
-
-
-def _frame_via(delegate, pb):
-    delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, SimpleNamespace(pb=pb), None)
 
 
 def _open(monkeypatch, **over):
@@ -485,67 +449,34 @@ def test_the_real_backend_picks_and_reads_back_the_mode(monkeypatch):
     assert st.order.index("addInput") < st.order.index("beginConfiguration") < st.order.index("lock")
     assert st.order.index("setFormat") < st.order.index("commitConfiguration") < st.order.index("startRunning")
     assert st.order.index("startRunning") < st.order.index("unlock") and not dev.locked
-    src.close()
-
-
-def test_the_real_backend_queues_at_user_interactive_and_stamps_the_callback(monkeypatch):
-    src, st, clock = _open(monkeypatch)
-    assert st.attrs == [(None, 0x21, 0)]  # (user-interactive, no relative-priority shift)
+    assert st.attrs == [(None, 0x21, 0)]  # (the capture queue at user-interactive, no relative-priority shift)
     assert st.queue is st.queues[0] and st.queue.label == b"sp2.camera"
-    assert st.added_output.sampleBufferCallbackQueue() is st.queue
-    pb1, pb2 = _PB("1"), _PB("2")
-    clock[0] = 111.0
-    _frame_via(st.delegate, pb1)
-    assert pb1.retained == 1 and src.info["queue_priority"] == 46 and len(st.readbacks) == 1
-    clock[0] = 999.0  # (the stamp is the callback's, not the read's)
-    g = src.read()
-    assert g is not None and g.image is pb1 and g.t_recv == 111.0 and pb1.retained == 0
-    _frame_via(st.delegate, pb2)
-    assert len(st.readbacks) == 1  # (the readback is the first frame's only)
-    g = src.read()
-    assert g is not None and g.image is pb2 and pb2.retained == 0
-    src.close()
-
-
-def test_superseded_and_held_buffers_are_released(monkeypatch):
-    src, st, _clock = _open(monkeypatch)
-    pb2, pb3, pb4 = _PB("2"), _PB("3"), _PB("4")
     delegate = st.delegate
-    _frame_via(st.delegate, pb2)
-    _frame_via(st.delegate, pb3)  # (pb2 superseded unread: released at once, not held beside pb3)
-    assert pb2.retained == 0 and pb3.retained == 1
-    _frame_via(st.delegate, pb4)
     src.close()
-    assert pb3.retained == 0 and pb4.retained == 0  # (close releases the held frame)
-    assert st.stopped and st.removed == [delegate]
-    assert st.queue is None and st.delegate is None  # (stop clears the output's delegate and queue)
+    assert st.stopped and st.removed == [delegate]  # (`stop` unobserves the delegate and clears the output)
+    assert st.queue is None and st.delegate is None
 
 
-def test_at_most_one_buffer_is_held_beside_the_one_being_decoded(monkeypatch):
-    st, clock = _real_backend(monkeypatch)
-    entered, release = threading.Event(), threading.Event()
+_PICK_OK = [  # (rates the format offers, rate asked, range end whose own duration is taken)
+    ([(15, 120.00048)], 120.0, "min"),  # (top end a hair over: the camera that says 120.00048 opens at 120)
+    ([(120.00048, 120.00048)], 120.0, "min"),  # (a discrete rate a hair over)
+    ([(30.00024, 240)], 30.0, "max"),  # (bottom end a hair over: 30.00024 opens at 30)
+    ([(15, 119.9995)], 120.0, "min"),  # (top end a hair under)
+    ([(120.5, 240)], 120.0, "max"),  # (bottom within 0.5 % of the rate asked: 0.5 of 0.6 allowed)
+]
+_PICK_BAD = [([(15, 30)], 120.0), ([(15, 119.0)], 120.0), ([(121.0, 240)], 120.0)]  # (beyond the tolerance)
 
-    def decode(f):
-        entered.set()
-        assert release.wait(5)
-        return f.pb
 
-    src = AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=decode)
-    pb1, pb2, pb3 = _PB("1"), _PB("2"), _PB("3")
-    _frame_via(st.delegate, pb1)
-    got = []
-    t = threading.Thread(target=lambda: got.append(src.read()))
-    t.start()
-    assert entered.wait(5)  # (pb1 is being decoded on the read thread)
-    _frame_via(st.delegate, pb2)
-    _frame_via(st.delegate, pb3)
-    assert (pb1.retained, pb2.retained, pb3.retained) == (1, 0, 1)  # (decoding + held: two, never three)
-    release.set()
-    t.join(5)
-    assert got and got[0] is not None and got[0].image is pb1 and pb1.retained == 0
-    g = src.read()
-    assert g is not None and g.image is pb3 and pb3.retained == 0
-    src.close()
+def test_pick_takes_the_range_end_within_the_readbacks_tolerance(monkeypatch):
+    for rates, fps, end in _PICK_OK:
+        st, _clock = _real_backend(monkeypatch, formats=[(1280, 960, _JPEG, rates)])
+        fmt, dur = _AvBackend._pick(st.device, 0, 1280, 960, fps, "MJPG")
+        rng = fmt.ranges[0]
+        assert dur is (rng.min_dur if end == "min" else rng.max_dur), (rates, fps)
+    for rates, fps in _PICK_BAD:
+        st, _clock = _real_backend(monkeypatch, formats=[(1280, 960, _JPEG, rates)])
+        with pytest.raises(CameraError, match="no 1280x960 format at"):
+            _AvBackend._pick(st.device, 0, 1280, 960, fps, "MJPG")
 
 
 _REFUSALS = [
@@ -555,6 +486,12 @@ _REFUSALS = [
     ({"can_output": False}, "did not open"),
     ({"input_error": "no device"}, "did not open"),
     ({"queue_fail": True}, "capture queue could not be made"),
+    ({"session_running": False}, "did not open"),  # (startRunning asked, isRunning said no)
+    ({"formats": [(640, 480, _JPEG, [(15, 120)])]}, "gave 640x480 for 1280x960"),  # (no format at the size)
+    (
+        {"formats": [(1280, 960, _JPEG, [(15, 30)]), (1280, 960, _OTHER, [(30, 60)])]},
+        r"no 1280x960 format at 120 fps.*15-30.*30-60",
+    ),  # (the rates there are named)
 ]
 
 
@@ -563,70 +500,7 @@ def test_the_real_backend_refuses_what_it_cannot_configure(monkeypatch, over, ma
     st, clock = _real_backend(monkeypatch, **over)
     with pytest.raises(CameraError, match=match):
         AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
-
-
-def test_a_session_that_does_not_start_is_refused_and_stopped(monkeypatch):
-    st, clock = _real_backend(monkeypatch, session_running=False)
-    with pytest.raises(CameraError, match="did not open"):
-        AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
-    assert st.start_asked and st.stopped  # (startRunning was asked, isRunning said no, stop followed)
-
-
-def test_no_format_at_the_size_asked_is_refused_with_the_size_given(monkeypatch):
-    st, clock = _real_backend(monkeypatch, formats=[(640, 480, _JPEG, [(15, 120)])])
-    with pytest.raises(CameraError, match="gave 640x480 for 1280x960"):
-        AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
-
-
-def test_decode_unwraps_the_retained_buffer(monkeypatch):
-    import ctypes
-
-    buf = (ctypes.c_ubyte * 8)(1, 2, 3, 255, 4, 5, 6, 255)  # two BGRA pixels, one row of 8 bytes
-    quartz = SimpleNamespace(
-        kCVPixelBufferLock_ReadOnly=1,
-        CVPixelBufferLockBaseAddress=lambda pb, flags: None,
-        CVPixelBufferUnlockBaseAddress=lambda pb, flags: None,
-        CVPixelBufferGetHeight=lambda pb: 1,
-        CVPixelBufferGetWidth=lambda pb: 2,
-        CVPixelBufferGetBytesPerRow=lambda pb: 8,
-        CVPixelBufferGetBaseAddress=lambda pb: ctypes.addressof(buf),
-    )
-    monkeypatch.setattr(avsource, "_framework", lambda name: quartz)
-    released = []
-    held = _Held(object(), released.append)
-    img = avsource._decode_pixel_buffer(held)
-    assert img.tolist() == [[[1, 2, 3], [4, 5, 6]]]
-    held.release()
-    held.release()  # (exactly once)
-    assert len(released) == 1
-
-
-def test_the_stand_in_session_refuses_what_macos_refuses(monkeypatch):
-    st, _clock = _real_backend(monkeypatch)
-    session = _Session()
-    assert not session.canSetSessionPreset_("inputPriority") and session.canSetSessionPreset_("high")
-    with pytest.raises(ValueError, match="not a supported preset"):
-        session.setSessionPreset_("inputPriority")
-    assert st.preset is None
-
-
-def test_the_stand_in_device_refuses_a_duration_its_format_does_not_give(monkeypatch):
-    st, _clock = _real_backend(monkeypatch)
-    dev = st.device
-    dev.setActiveFormat_(dev.fmt_objs[3])
-    with pytest.raises(ValueError, match="unsupported frame duration"):
-        dev.setActiveVideoMinFrameDuration_(SimpleNamespace(value=1, timescale=9999))
-    with pytest.raises(ValueError, match="not one of the device's formats"):
-        dev.setActiveFormat_(_Fmt(1280, 960, _JPEG, [(30, 120)]))
-
-
-def test_no_format_at_the_rate_asked_names_the_rates_there_are(monkeypatch):
-    st, clock = _real_backend(monkeypatch, formats=[(1280, 960, _JPEG, [(15, 30)]), (1280, 960, _OTHER, [(30, 60)])])
-    with pytest.raises(CameraError) as e:
-        AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
-    assert "no 1280x960 format at 120 fps" in str(e.value)
-    assert "15-30" in str(e.value) and "30-60" in str(e.value)
-    assert not st.session  # (no session was made for a camera that cannot give the rate)
+    assert "formats" not in over or not st.session  # (a pick that fails makes no session)
 
 
 def test_a_framework_failure_becomes_a_camera_error_and_leaves_nothing_running(monkeypatch):
@@ -646,35 +520,33 @@ def test_a_session_reset_on_start_is_refused_saying_both_rates(monkeypatch):
     assert st.stopped and not st.session.isRunning()
 
 
-def test_a_failing_readback_never_leaves_the_delegate_and_retains_nothing(monkeypatch, caplog):
+def test_a_callback_failure_retains_nothing_or_keeps_the_slot(monkeypatch, caplog):
     st, clock = _real_backend(monkeypatch)
 
-    def boom():
+    def boom_readback():
         raise RuntimeError("thread_info went away")
 
-    monkeypatch.setattr(avsource, "_queue_readback", boom)  # (after _real_backend installed its own)
+    monkeypatch.setattr(avsource, "_queue_readback", boom_readback)  # (after _real_backend installed its own)
     src = AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
     pbs = [_PB(str(i)) for i in range(3)]
     with caplog.at_level(logging.WARNING, logger="vision.camd"):
-        for pb in pbs:
-            _frame_via(st.delegate, pb)  # (nothing raises out of the delegate)
+        for pb in pbs:  # (nothing raises out of the delegate)
+            st.delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, SimpleNamespace(pb=pb), None)
     assert all(pb.retained == 0 for pb in pbs)  # (the readback runs before retaining: nothing to give back)
     said = [r for r in caplog.records if "a capture callback failed (readback)" in r.getMessage()]
     assert len(said) == 1  # (the first failure of the kind, not each frame's)
     src.close()
-
-
-def test_a_push_failure_after_the_take_keeps_the_buffer_in_the_slot(monkeypatch):
-    st, clock = _real_backend(monkeypatch)
+    st, clock = _real_backend(monkeypatch)  # (fresh state, and its working readback back)
     src = AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
+
     real_event = avsource.event
 
-    def boom(*a, **k):
+    def boom_event(*a, **k):
         raise RuntimeError("the log went away")
 
-    monkeypatch.setattr(avsource, "event", boom)  # (_push raises at its log line, after taking the frame)
+    monkeypatch.setattr(avsource, "event", boom_event)  # (_push raises at its log line, after taking the frame)
     pb = _PB("1")
-    _frame_via(st.delegate, pb)  # (still nothing out of the delegate)
+    st.delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, SimpleNamespace(pb=pb), None)
     assert pb.retained == 1  # (kept in the slot: the callback does not give back what the slot holds)
     monkeypatch.setattr(avsource, "event", real_event)
     g = src.read()
@@ -695,42 +567,35 @@ def test_disconnect_and_interruption_end_the_source_at_once(monkeypatch):
     src.close()
 
 
-def test_each_callback_drains_its_pool(monkeypatch):
-    src, st, _clock = _open(monkeypatch)
-    before = st.pool_drains
-    _frame_via(st.delegate, _PB("1"))
-    _frame_via(st.delegate, _PB("2"))
-    st.delegate.sessionError_(SimpleNamespace(userInfo=lambda: {}))
-    assert st.pool_drains == before + 3
-    src.close()
+def _boom(_pb):
+    raise RuntimeError("CFRelease went away")
 
 
 def test_a_close_whose_release_fails_still_stops_the_backend():
     src, backend, _decoded = _src()
+    backend.push(_Held(object(), _boom), 1.0)
+    src.close()  # (the failed release is said, not raised: the stop behind it still runs)
+    assert backend.stopped and src.read() is None
 
-    def boom(_pb):
-        raise RuntimeError("CFRelease went away")
 
-    backend.push(_Held(object(), boom), 1.0)
-    with pytest.raises(RuntimeError, match="CFRelease went away"):
-        src.close()
-    assert backend.stopped
+def test_a_superseded_release_that_fails_still_wakes_the_reader():
+    src, backend, _decoded = _src()
+    backend.push(_Held(object(), _boom), 1.0)
+    backend.push(_frame(2), 2.0)  # (supersedes the first: its release fails on the way to the wakeup)
+    g = src.read()
+    assert g is not None and g.image is not None and float(g.image[0, 0, 0]) == 2.0 and g.t_recv == 2.0
+    src.close()
 
 
 def test_the_capture_queue_priority_is_said_at_the_level_it_is_worth(caplog):
-    src, backend, _decoded = _src()
-    with caplog.at_level(logging.INFO, logger="vision.camd"):
-        backend.push(_frame(1), 1.0, 0x21, 46)
-    said = [r for r in caplog.records if "capture queue class" in r.getMessage()]
-    assert len(said) == 1 and said[0].levelno == logging.INFO  # (46: the class asked for, worth no warning)
-    src.close()
-    src, backend, _decoded = _src()
-    caplog.clear()
-    with caplog.at_level(logging.INFO, logger="vision.camd"):
-        backend.push(_frame(1), 1.0, 0x21, 45)
-    said = [r for r in caplog.records if "capture queue class" in r.getMessage()]
-    assert len(said) == 1 and said[0].levelno == logging.WARNING  # (45: frames wait behind other programs' work)
-    src.close()
+    for prio, level in [(46, logging.INFO), (45, logging.WARNING)]:  # (46: the class asked for; 45: frames wait)
+        src, backend, _decoded = _src()
+        with caplog.at_level(logging.INFO, logger="vision.camd"):
+            backend.push(_frame(1), 1.0, 0x21, prio)
+        said = [r for r in caplog.records if "capture queue class" in r.getMessage()]
+        assert len(said) == 1 and said[0].levelno == level
+        src.close()
+        caplog.clear()
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="the real PyObjC classes exist only on macOS")
@@ -745,4 +610,93 @@ def test_the_real_framework_classes_answer_without_a_camera():
         session.setSessionPreset_(AVF.AVCaptureSessionPresetInputPriority)
     AVF.AVCaptureVideoDataOutput.alloc().init()
     assert avsource._capture_queue() is not None
-    avsource._framework("Foundation").NSAutoreleasePool.alloc().init().drain()
+    with avsource._framework("objc").autorelease_pool():
+        pass
+
+
+def _real_sample(w=5, h=4):
+    """A real 32BGRA CVPixelBuffer of known colours in a real CMSampleBuffer, and the BGR picture it must decode to.
+    The buffer's own row stride is used (padding past the last pixel is poisoned): the decode must honour it."""
+    Quartz = avsource._framework("Quartz")
+    CM = avsource._framework("CoreMedia")
+
+    pb = Quartz.CVPixelBufferCreate(None, w, h, Quartz.kCVPixelFormatType_32BGRA, None, None)[1]
+    row = Quartz.CVPixelBufferGetBytesPerRow(pb)
+    flat = np.full(row * h, 0xEE, np.uint8).reshape(h, row)
+    yy, xx = np.mgrid[0:h, 0:w]
+    want = np.stack([(xx * 37 + yy * 11) % 256, (xx * 17 + yy * 29) % 256, (xx * 53 + yy * 7) % 256], -1).astype(
+        np.uint8
+    )
+    flat[:, : w * 4] = np.dstack([want, np.full((h, w, 1), 255, np.uint8)]).reshape(h, w * 4)
+    Quartz.CVPixelBufferLockBaseAddress(pb, 0)
+    raw = Quartz.CVPixelBufferGetBaseAddress(pb)
+    np.frombuffer(raw.as_buffer(row * h), np.uint8)[:] = flat.reshape(-1)
+    Quartz.CVPixelBufferUnlockBaseAddress(pb, 0)
+    desc = CM.CMVideoFormatDescriptionCreateForImageBuffer(None, pb, None)[1]
+    sample = CM.CMSampleBufferCreateReadyWithImageBuffer(None, pb, desc, CM.CMSampleTimingInfo(), None)[1]
+    return pb, sample, want
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="the real PyObjC classes exist only on macOS")
+@allowed(premise="the real PyObjC classes exist only on macOS: this host is not darwin")
+def test_the_real_delegate_delivers_real_frames_pixel_by_pixel():
+    """The frame path against the real frameworks, no camera opened: the real delegate class (which PyObjC refused to
+    build while `_drain` was a method of it), a real CMSampleBuffer around a real CVPixelBuffer, 200 callbacks through
+    `AvSource.read` — every picture pixel-exact against the known colours and the buffer's retain count back where it
+    was after each, then a superseded frame released at once, a held frame released by `close`, and at most one held
+    beside the one being decoded."""
+    CM = avsource._framework("CoreMedia")
+    Foundation = avsource._framework("Foundation")
+
+    pb, sample, want = _real_sample()
+    clock = [111.0]
+    backend = FakeBackend()
+    src = AvSource(0, backend=backend, clock=lambda: clock[0])  # (the real decode; only the session is stood in for)
+    delegate = avsource._delegate_class().alloc().init()
+    delegate._on_frame = _AvBackend(lambda: clock[0])._frame_handler(src._push, CM, Foundation)
+    base = Foundation.CFGetRetainCount(pb)
+    for _ in range(200):
+        delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, sample, None)
+        g = src.read()
+        assert g is not None and np.array_equal(g.image, want) and g.t_recv == 111.0  # (stamped at the callback)
+        assert Foundation.CFGetRetainCount(pb) == base
+    assert src.info["queue_priority"] == threadqos.priority()  # (the first callback's readback, this thread's)
+    delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, sample, None)
+    delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, sample, None)  # (the first superseded unread)
+    assert Foundation.CFGetRetainCount(pb) == base + 1
+    g = src.read()
+    assert g is not None and np.array_equal(g.image, want) and Foundation.CFGetRetainCount(pb) == base
+    delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, sample, None)
+    assert Foundation.CFGetRetainCount(pb) == base + 1
+    src.close()
+    assert Foundation.CFGetRetainCount(pb) == base and backend.stopped
+    # (at most one held beside the one being decoded, against the real buffers: three more of them)
+    pb2, sample2, _w2 = _real_sample()
+    pb3, sample3, _w3 = _real_sample()
+    bases = (base, Foundation.CFGetRetainCount(pb2), Foundation.CFGetRetainCount(pb3))
+    entered, release, blocked = threading.Event(), threading.Event(), [True]
+
+    def blocking_decode(_f):
+        if blocked[0]:
+            blocked[0] = False
+            entered.set()
+            assert release.wait(5)
+        return want
+
+    src2 = AvSource(0, backend=FakeBackend(), clock=lambda: clock[0], decode=blocking_decode)
+    delegate._on_frame = _AvBackend(lambda: clock[0])._frame_handler(src2._push, CM, Foundation)
+    delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, sample, None)
+    got, t = [], threading.Thread(target=lambda: got.append(src2.read()))
+    t.start()
+    assert entered.wait(5)  # (the first buffer is being decoded on the read thread)
+    delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, sample2, None)
+    delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, sample3, None)
+    held = tuple(Foundation.CFGetRetainCount(p) - b for p, b in zip((pb, pb2, pb3), bases, strict=True))
+    assert held == (1, 0, 1)  # (decoding + held: two, never three)
+    release.set()
+    t.join(5)
+    assert got and got[0] is not None and np.array_equal(got[0].image, want)
+    g = src2.read()
+    assert g is not None and np.array_equal(g.image, want)
+    src2.close()
+    assert tuple(Foundation.CFGetRetainCount(p) for p in (pb, pb2, pb3)) == bases

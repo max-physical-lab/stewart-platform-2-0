@@ -157,10 +157,9 @@ def test_every_thread_of_camd_is_raised(monkeypatch):
         assert h["priority"] == threadqos.priority() is not None
         tp = h["thread_priorities"]  # (every grab and vision thread by name, each judged below)
         for name in ("grab", "vision"):
-            # (given: the time constraint replaces the class reading with 0 and the priority is in the real-time band;
-            # refused: back at the hub's class — never left at user-interactive, which a class-only check cannot tell apart)
+            # (grab and vision enter at user-interactive: the class reading is 0x21, the priority 46 in camd)
             assert tp[name] and all(p is not None for p in tp[name]), tp
-            assert _class(threads[name]) == 0x19 or all(p >= 97 for p in tp[name]), tp
+            assert _class(threads[name]) == 0x21, tp
         rd.close()
         s.close()
         threads["uds"].join(5)  # (it puts the board profile back)
@@ -176,15 +175,12 @@ def test_every_thread_of_camd_is_raised(monkeypatch):
         set_class(main)
         threading.setprofile(None)
     # ("ball-seconds" writes one line a second, but it takes the sensor's lock and the GIL for it: at a lower class it would wait for a core
-    # with them in hand, and the detector would wait for it. grab and vision enter at user-interactive before their time constraint (#2149);
+    # with them in hand, and the detector would wait for it. grab and vision take user-interactive (#2149);
     # work, the picture writer and the rest stay user-initiated, at the hub's class and not above it.)
     names = {"MainThread", "grab", "work", "png", "watch", "uds-serve", "uds", "vision", "ball-seconds"}
     want = dict.fromkeys(names - {"grab", "vision"}, 0x19)
     assert {n: got[n] for n in want} == want
-    assert got["grab"] in (0, 0x19) and got["vision"] in (
-        0,
-        0x19,
-    )  # (given reads 0; refused is restored to the hub's class)
+    assert got["grab"] == 0x21 and got["vision"] == 0x21  # (user-interactive, above the hub's class)
 
 
 class _ThreadInfo(ctypes.Structure):

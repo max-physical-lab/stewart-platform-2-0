@@ -200,7 +200,7 @@ class Camd:
         )
 
     def _grab(self, src: Source, gen: int) -> None:
-        threadqos.realtime(float(src.info["fps"]))  # one frame period: its frames feed the balance loop (#2149)
+        threadqos.interactive()  # its frames feed the balance loop (#2149)
         nones = 0
         try:
             while True:
@@ -417,7 +417,10 @@ class Camd:
             self.gen += 1
             gen, old, self.profile, was = self.gen, self.src, name, self.profile
         event(_LOG, logging.INFO, "profile", f"camera profile {was} -> {name}")
-        old.close()
+        try:
+            old.close()
+        except Exception as e:  # noqa: BLE001 the switch goes on to the new camera; a half switch leaves no camera at all
+            event(_LOG, logging.WARNING, "profile", f"closing the {was} camera failed ({e!r}); opening {name} anyway")
         try:
             src = self.open_src(name)
         except Exception as e:  # noqa: BLE001 returned in the reply's msg
@@ -471,7 +474,7 @@ class Camd:
                 "priority": threadqos.priority(),  # the asked thread's, as every thread's of camd's own (37; 31: core/threadqos.py's warning)
                 "thread_priorities": {
                     name: [threadqos.priority_of(t) for t in by_name.get(name, [])] for name in ("grab", "vision")
-                },  # (each thread by name, all of them: 97 is core/threadqos.py `realtime`)
+                },  # (each thread by name, all of them: grab and vision at user-interactive, core/threadqos.py `interactive`)
                 "capture_queue_priority": self.src.info.get(
                     "queue_priority"
                 ),  # 46: vision/avsource.py's queue; None on the OpenCV path

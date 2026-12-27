@@ -24,45 +24,22 @@ HOOK_NEW_THREADS = threading.setprofile  # (the real one: `mac` puts its own in 
 
 @pytest.fixture
 def mac(monkeypatch):
-    """A Mac that gives a thread 37 once its process has the role and it has asked for the class, 31 before. `asked`: in order. `rc`: the role's
-    answer; `best`: the most it gives; `unread`: thread_info's own failure. `policy_rc`/`rt_best`: a time constraint's answer and the priority it gives."""
-    m = SimpleNamespace(
-        asked=[], rc=0, best=37, unread=0, policy_rc=0, rt_best=97, platform="darwin", setprofile=sys.setprofile
-    )
+    """A Mac that gives a thread 37 once its process has the role and it has asked for user-initiated, 31 before; a thread that asked for
+    user-interactive gets `ui_best`. `asked`: in order. `rc`: the role's answer; `best`: the most user-initiated gives; `unread`: thread_info's
+    own failure."""
+    m = SimpleNamespace(asked=[], rc=0, best=37, ui_best=46, unread=0, platform="darwin", setprofile=sys.setprofile)
 
     def task_policy_set(task, flavor, role, count):
         m.asked.append(("role", task, flavor, role.at.value, count))
         return m.rc
 
-    def thread_policy_set(thread, flavor, policy, count):
-        m.asked.append(
-            (
-                "policy",
-                thread,
-                flavor,
-                policy.at.period,
-                policy.at.computation,
-                policy.at.constraint,
-                policy.at.preemptible,
-                count,
-            )
-        )
-        return m.policy_rc
-
-    def mach_timebase_info(info):
-        info.at.numer, info.at.denom = 125, 3  # (Apple silicon's ratio)
-        return 0
-
     def thread_info(thread, flavor, info, count):
-        constrained = any(a[0] == "policy" for a in m.asked)
         raised = ROLE in m.asked and ("class", 0x19) in m.asked
-        info[10] = m.rt_best if constrained else m.best if raised else 31
+        info[10] = m.ui_best if ("class", 0x21) in m.asked else m.best if raised else 31
         return m.unread or (0 if (thread, flavor, count.at.value) == (42, 5, 28) else 4)
 
     lib = SimpleNamespace(
         task_policy_set=task_policy_set,
-        thread_policy_set=thread_policy_set,
-        mach_timebase_info=mach_timebase_info,
         thread_info=thread_info,
         pthread_mach_thread_np=lambda _: 42,
         qos_class_self=lambda: 0x19,  # (the class a camd thread has when it asks: the hub's)
@@ -134,50 +111,29 @@ def test_a_refused_role_that_does_no_harm_says_nothing(mac, caplog):
     assert _said(caplog, mac) == []
 
 
-def test_realtime_asks_one_frame_period_as_a_time_constraint_and_says_nothing(mac, caplog):
-    """#2149: at 120 frames a second the period and the constraint are 8.33 ms (200000 mach units at 125/3) and the computation half of it,
-    entered at the user-interactive class as sp2-daemon's control thread is (rtcore's os_rt.rs), preemptible so an earlier
-    deadline (rt-tick's) runs ahead of it."""
-    assert threadqos.realtime(120.0)
-    assert ("class", 0x21) in mac.asked
-    assert ("policy", 42, 2, 200000, 100000, 200000, 1, 4) in mac.asked
-    assert [a for a in mac.asked if a[0] == "class"] == [("class", 0x21)]  # (kept: it was given)
+def test_interactive_asks_user_interactive_and_says_nothing_when_it_got_it(mac, caplog):
+    """#2149: camd's grab thread and ball detector ask for user-interactive (0x21); at 46, as camd gives it, no warning."""
+    assert threadqos.interactive()
+    assert mac.asked == [("class", 0x21)]
     assert [r for r in caplog.records if "priority" in r.getMessage()] == []
 
 
-def test_realtime_below_the_real_time_band_is_one_warning_and_the_old_class_back(mac, caplog):
-    mac.rt_best = 46
+@pytest.mark.parametrize("ui_best, unread, word", [(31, 0, "priority 31"), (46, 5, "priority None")])
+def test_interactive_below_37_or_unread_is_one_warning(mac, caplog, ui_best, unread, word):
+    """As `install` judges the hub's class: what was got is read back, and too low (or unread) is said once."""
+    mac.ui_best, mac.unread = ui_best, unread
     with caplog.at_level(logging.INFO, logger=threadqos.log.name):
-        assert not threadqos.realtime(120.0)
+        assert not threadqos.interactive()
     said = [r for r in caplog.records if "priority" in r.getMessage()]
     assert len(said) == 1 and said[0].levelno == logging.WARNING
-    assert "runs at priority 46, not 97" in said[0].getMessage() and "period 8.33 ms" in said[0].getMessage()
-    assert [a for a in mac.asked if a[0] == "class"] == [("class", 0x21), ("class", 0x19)]
+    assert (
+        word in said[0].getMessage() and "not 37" in said[0].getMessage() and "user-interactive" in said[0].getMessage()
+    )
 
 
-def test_a_refused_constraint_is_a_warning_and_the_old_class_back_even_at_priority_97(mac, caplog):
-    """`thread_policy_set` refused it: the priority reading 97 is no proof the constraint was given (#2149 tq4)."""
-    mac.policy_rc = 4
-    with caplog.at_level(logging.INFO, logger=threadqos.log.name):
-        assert not threadqos.realtime(120.0)
-    said = [r for r in caplog.records if "priority" in r.getMessage()]
-    assert len(said) == 1 and said[0].levelno == logging.WARNING
-    assert "runs at priority 97, not 97" in said[0].getMessage() and "thread_policy_set 4" in said[0].getMessage()
-    assert [a for a in mac.asked if a[0] == "class"] == [("class", 0x21), ("class", 0x19)]
-
-
-def test_a_rate_that_is_no_rate_is_said_and_asks_for_nothing(mac, caplog):
-    with caplog.at_level(logging.INFO, logger=threadqos.log.name):
-        assert not threadqos.realtime(float("nan")) and not threadqos.realtime(0.0)
-    said = [r for r in caplog.records if "is not a rate" in r.getMessage()]
-    assert len(said) == 2 and all(r.levelno == logging.WARNING for r in said)
-    assert mac.asked == []
-
-
-def test_realtime_off_mac_and_without_a_rate_asks_for_nothing(mac):
-    assert not threadqos.realtime(0.0) and mac.asked == []
+def test_interactive_off_mac_asks_for_nothing(mac):
     mac.platform = "linux"
-    assert not threadqos.realtime(120.0) and mac.asked == []
+    assert not threadqos.interactive() and mac.asked == []
 
 
 def test_the_hook_raises_a_thread_once_as_it_begins(mac, monkeypatch):
@@ -195,10 +151,9 @@ def test_the_hook_raises_a_thread_once_as_it_begins(mac, monkeypatch):
     assert asked == [("new", 0x19)]
 
 
-def test_the_grab_and_the_detector_ask_the_constraint_at_the_cameras_rate(monkeypatch):
-    """#2149 (F6/camd1): judged outside macOS by what the threads ask for. Camd's grab thread and the ball head's
-    reading thread each ask at their camera's rate — at 120 fps, not the 30 of the fake camera the QoS test ran on,
-    where a grab asking 30.0 passed everything."""
+def test_the_grab_and_the_detector_take_user_interactive(monkeypatch):
+    """#2149: judged outside macOS by what the threads ask for. Camd's grab thread takes the user-interactive class when
+    it starts, and so does the ball head's reading thread when it is made user-interactive."""
     from typing import cast
 
     from hw.camera import Camera
@@ -207,29 +162,24 @@ def test_the_grab_and_the_detector_ask_the_constraint_at_the_cameras_rate(monkey
     from vision.detect import Detector, DetectorSpec
     from vision.sensor import VisionSensor
 
-    asked: list[float] = []
-    monkeypatch.setattr(threadqos, "realtime", lambda fps: asked.append(fps) or True)
-
-    def src120() -> FakeSrc:
-        s = FakeSrc()
-        s.info = dict(s.info, fps=120.0)
-        return s
+    asked: list[str] = []
+    monkeypatch.setattr(threadqos, "interactive", lambda: asked.append(threading.current_thread().name) or True)
 
     def until_asked(n: int) -> None:
         deadline = time.monotonic() + 5.0
         while len(asked) < n and time.monotonic() < deadline:
             time.sleep(0.01)
 
-    d = camd.Camd(lambda _p: src120(), camd.Target())
+    d = camd.Camd(lambda _p: FakeSrc(), camd.Target())
     sensor = None
     try:
-        until_asked(1)  # (the grab thread asks first, at its source's rate)
+        until_asked(1)  # (the grab thread asks first)
         cam = cast(Camera, SimpleNamespace(f=100.0, cx=0.0, cy=0.0))  # (the detector reads only f, cx, cy)
-        sensor = VisionSensor(src120(), cam, Detector(DetectorSpec(), 100.0, (0.0, 0.0)), realtime=True)
+        sensor = VisionSensor(FakeSrc(), cam, Detector(DetectorSpec(), 100.0, (0.0, 0.0)), user_interactive=True)
         until_asked(2)
     finally:
         d.gen += 1  # (a deliberate close, not a camera death)
         d.src.close()
         if sensor is not None:
             sensor.stop()
-    assert asked == [120.0, 120.0]
+    assert asked == ["grab", "vision"]
