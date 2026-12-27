@@ -43,7 +43,9 @@ def _plate_s(start, end) -> float:
     1.875·d/v and sqrt(5.7735·d/a) over translation (norm of x,y,z) and tilt (norm of roll,pitch,yaw)."""
     d = np.asarray(end, float) - np.asarray(start, float)
     dt, dr = float(np.linalg.norm(d[:3])), float(np.linalg.norm(d[3:]))
-    return max(1.875 * dt / 40.0, float(np.sqrt(5.7735 * dt / 40.0)), 1.875 * dr / 8.0, float(np.sqrt(5.7735 * dr / 16.0)))
+    return max(
+        1.875 * dt / 40.0, float(np.sqrt(5.7735 * dt / 40.0)), 1.875 * dr / 8.0, float(np.sqrt(5.7735 * dr / 16.0))
+    )
 
 
 @pytest.mark.parametrize("d", MOVES)

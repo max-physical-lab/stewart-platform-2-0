@@ -149,13 +149,26 @@ def _speed(msg: dict) -> float:
     return speed
 
 
+def _asked_speed(msg: dict) -> float | None:
+    """The operator's explicit share, or None when no speed was given (the fixed way decides)."""
+    return _speed(msg) if "speed" in msg else None
+
+
+def _resolved_speed(asked: float | None, park: bool, going_home: bool) -> float | None:
+    """No speed given: a move home or a park takes the fixed way (None, host/session/homeplan.py); any
+    other target takes MOVE_SPEED. An explicit share stands."""
+    if asked is not None:
+        return asked
+    return None if park or going_home else MOVE_SPEED[PLATFORM]
+
+
 def start(live, page, msg: dict, park: bool = False) -> str | None:
     """A move's start, refused (ValueError) before anything changes: a pose and a speed, the machine on, nothing running, the way
     certified. Then it is the host's under `page`'s lease, and the page is told {planned: T, Tmin, binding, dry}; with `dry: true`
     the move is planned and told only. Returns the started move's job (host/served/jobs.py; None: only planned). It is this thread's work (RealLive.work): whatever ends that, a Stop first of all, voids this Go (`drive`).
     No speed given: a move home (or a park) takes the fixed way (host/session/homeplan.py, the plate's limits, as every
     start does); any other target takes MOVE_SPEED. An explicit speed is always the operator's share."""
-    speed = _speed(msg) if "speed" in msg else None
+    speed = _asked_speed(msg)
     target = as_pose(msg.get("target"))
     dry = (
         msg.get("dry") is True
@@ -172,8 +185,7 @@ def start(live, page, msg: dict, park: bool = False) -> str | None:
         p = s.ready()[0]
         # the allow-list's move home (host/rules/zeros.py): the same as at the install
         going_home = not park and bool(np.allclose(target, p.home))
-        if speed is None and not park and not going_home:
-            speed = MOVE_SPEED[PLATFORM]  # (an operator-chosen target: the share; a fixed way stays None)
+        speed = _resolved_speed(speed, park, going_home)
         if (
             not dry and (why := zerogate.drive_gate(live, action="move_home" if going_home else "move")) is not None
         ):  # driving on zeros the camera has not checked (host/calrun/zerocheck.py)
@@ -198,9 +210,7 @@ def start(live, page, msg: dict, park: bool = False) -> str | None:
             digest = jobs.params_digest(target=target.tolist(), speed=msg.get("speed"), park=park)
             job = live.jobs.intent(go, leasing.by(live, page), target.tolist(), digest, park)
             _install(live, page, go, job, since, work, action="move_home" if going_home else "move", rate_deg_s=rate)
-            s.log.add(
-                "move", target=target.tolist(), speed=None if speed is None else float(speed), T=plan.T, job=go.job
-            )
+            s.log.add("move", target=target.tolist(), speed=speed, T=plan.T, job=go.job)
     if page is not None:  # (the idle park's Go answers nobody)
         named = {} if go is None else {"job": go.job}
         live._out(
