@@ -4,10 +4,14 @@ offset, drag. The simulator study and the card.
     uv run python -m evals.ballid [--seeds 0-2] [--secs 60]     cards for drawn balls (simulated)
     uv run python -m evals.ballid --study 0-49 [--jobs 4]
 
-The programme (`programme`): 60 s of rocking (3-6 deg of tilt) in nine segments of 6-7 s - figure-8s
-and circles of different sizes, laps and turns, one irregular - driven through Balance as a
-control/balltests.py Program whose path is a control/reference.py Path (the only pose verbs of
-CLAUDE.md rule 10: a path the balancer follows). The host believes in a tennis ball throughout.
+The programme (`programme`): a 4 s wake circle of 62 mm at under 60 mm/s, then 60 s of rocking
+(3-6 deg of tilt) in nine segments of 6-7 s - figure-8s and circles of different sizes, laps and turns,
+one irregular - driven through Balance as a control/balltests.py Program whose path is a
+control/reference.py Path (the only pose verbs of CLAUDE.md rule 10: a path the balancer follows). The
+host believes in a tennis ball throughout. The wake is the ball rolling before the programme proper
+begins: the path spirals out to 62 mm over its 3 s ramp, slow throughout, so a ball that friction
+holds comes loose toward a point still slow and close (the push on it grows to what breaks it loose
+within the ramp) instead of far behind a running path, which threw it across the plate.
 
 Why this shape (Fisher information, D-optimal design as in robot payload identification: Swevers et
 al., Optimal robot excitation and identification; Pintelon & Schoukens, System Identification):
@@ -21,10 +25,8 @@ is set by the acceleration cap (720 mm/s^2 of path acceleration per segment = 6.
 ball), the reach by the rail (path within 62 mm). A shorter fade
 or a wider path threw a heavy ball off the plate at the fade's acceleration spike.
 
-What it reaches in simulation, on 100 drawn balls it was not tuned on (seeds 600-699), after 60 s: k off by 0.065 rms
-(bias +0.010), 95 % of them within twice the error the card states, the offset off by 0.09 mm rms. One of the 100 left the
-plate and has no card: friction held it until 8 deg of tilt while its path went on, so it came loose far behind. The
-programme does not yet see to it that the ball rolls before the path begins.
+The study below measures it in simulation on drawn balls it was not tuned on: seeds 600-699 (the
+range the first study used) and 700-899 (new balls).
 
 The estimator is evals/ballidfit.py (instrumental variables on the commanded reference; Ljung,
 closed-loop identification). This module is the programme, the study harness and the card. The words
@@ -60,6 +62,10 @@ SPEED = 330.0  # mm/s: the path's fastest point
 DURATIONS = (10.0, 20.0, 30.0, 60.0)
 # (seconds, shape, size mm, lap s, turn rad, drawn): nine segments, 60 s. Every 20 s the mix repeats
 # turned and resized, so even a 10 s prefix holds two shapes at two speeds.
+WAKE = (4.0, "circle", REACH, 8.0, 0.0, 0)  # (seconds, shape, size mm, lap s, turn rad, drawn): the
+# opening the ball rolls on before the programme proper: the path spirals out to REACH over the 3 s ramp at
+# under 60 mm/s, so a ball that friction holds comes loose (the push on it grows to its breakaway within the
+# ramp) while the point it is pushed toward is still slow and REACH away - never far behind a running path.
 SEGMENTS = (
     (7.0, "figure8", 62.0, 2.6, 0.0, 0),
     (7.0, "circle", 48.0, 1.8, 0.0, 0),
@@ -88,10 +94,9 @@ def _seg_terms(shape, size, lap, turn, drawn):
 
 def programme(secs: float = 60.0, seed: int = 0) -> Program:
     """The rocking programme of `secs` s as a ball-test Program (its path the Balancer follows)."""
-    first = SEGMENTS[0]
-    out = Path(_seg_terms(first[1], first[2], first[3], first[4], first[5]), first[3], 3.0, secs)
-    at = first[0]  # cumulative segment ends are the change times
-    for dur, shape, size, lap, turn, drawn in SEGMENTS[1:]:
+    out = Path(_seg_terms(WAKE[1], WAKE[2], WAKE[3], WAKE[4], WAKE[5]), WAKE[3], 3.0, secs)
+    at = WAKE[0]  # cumulative segment ends are the change times
+    for dur, shape, size, lap, turn, drawn in SEGMENTS:
         if at >= secs - 1.3:
             break
         out = out.change(at, FADE, _seg_terms(shape, size, lap, turn, drawn), lap)
