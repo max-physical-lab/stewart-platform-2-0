@@ -1,9 +1,8 @@
 """Opening camd's camera: the first one that gives 1280 x 960, and
 waiting for one that is not there yet. Split from vision/camd.py (the daemon) for its 500 lines.
 
-On macOS the frames come through our own AVFoundation session on a QoS queue (vision/avsource.py, #2149); elsewhere, and with
-`SP2_CAMERA_BACKEND=opencv` set on macOS, through OpenCV (`UsbSource`). That setting is the way back if the AVFoundation capture
-fails on a camera."""
+On macOS the frames come through our own AVFoundation session on a QoS queue (vision/avsource.py, #2149); elsewhere through OpenCV
+(`UsbSource`)."""
 
 from __future__ import annotations
 
@@ -74,18 +73,11 @@ def open_camera(exposure_ms: float | None, fps: float = 30.0) -> Source:
     """The first camera that gives 1280 × 960 MJPG (the DECXIN; felix's own FaceTime camera does not), asked for `fps`. Frames are
     decoded only when wanted (Camd._want): decoding every grabbed frame cost 1.3 cores at 120 fps on felix (2026-11-28), and the USB
     hub is shared with the G474."""
-
-    def via_av(i: int) -> Source:
-        return AvSource(i, fps=fps, exposure_ms=exposure_ms)
-
-    def via_usb(i: int) -> Source:
-        return UsbSource(i, fps=fps, exposure_ms=exposure_ms)
-
-    make = via_av if sys.platform == "darwin" and os.environ.get("SP2_CAMERA_BACKEND") != "opencv" else via_usb
+    make = AvSource if sys.platform == "darwin" else UsbSource
     errs = []
     for i in range(4):
         try:
-            return make(i)
+            return make(i, fps=fps, exposure_ms=exposure_ms)
         except CameraError as e:
             errs.append(f"{i}: {e}")
     raise CameraError("no 1280x960 camera (is it plugged into felix, and was Allow clicked?): " + "; ".join(errs))

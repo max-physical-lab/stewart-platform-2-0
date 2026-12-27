@@ -276,7 +276,7 @@ class _AvBackend:
         """Whatever the framework refuses becomes a `CameraError` (its cause kept), with `stop` undoing what was set
         up first: `open_camera` tries the next camera on `CameraError` alone, so a raw NSException here would kill camd."""
         if sys.platform != "darwin":
-            raise CameraError("AVFoundation capture is macOS only (SP2_CAMERA_BACKEND=opencv uses OpenCV instead)")
+            raise CameraError("AVFoundation capture is macOS only")
         try:
             return self._begin(index, width, height, fps, fourcc, push, died)
         except CameraError:
