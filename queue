@@ -3639,3 +3639,10 @@ lopb029 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-h5-soft uv run python
 lopb030 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-h5-ping uv run python -m evals.balltests H5 --seeds 0-15 --ball pingpong --truth pingpong:heavy=0.44e-3 -j 4 > $OUT/r.txt 2>&1
 lopb031 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-h5-tennis uv run python -m evals.balltests H5 --seeds 0-15 --truth tennis -j 4 > $OUT/r.txt 2>&1
 lopb032 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-h5-rand uv run python -m evals.balltests H5 --seeds 0-15 --truth rand -j 4 > $OUT/r.txt 2>&1
+lopt001 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-t-kfkernel sh tools/test-one.sh tests/test_kfkernel.py > $OUT/r.txt 2>&1
+lopt002 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-t-ballfilter sh tools/test-one.sh tests/test_ballfilter.py > $OUT/r.txt 2>&1
+lopt003 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-t-balancer sh tools/test-one.sh tests/test_balancer.py > $OUT/r.txt 2>&1
+lopt004 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-t-held sh tools/test-one.sh tests/test_held_ball.py > $OUT/r.txt 2>&1
+lopt005 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-t-reference sh tools/test-one.sh tests/test_balance_reference.py > $OUT/r.txt 2>&1
+lopt006 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-t-sensing sh tools/test-one.sh tests/test_balance_sensing.py > $OUT/r.txt 2>&1
+lopt007 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-t-realmodes sh tools/test-one.sh tests/test_real_modes_emu.py > $OUT/r.txt 2>&1
