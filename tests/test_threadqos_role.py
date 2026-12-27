@@ -24,19 +24,36 @@ HOOK_NEW_THREADS = threading.setprofile  # (the real one: `mac` puts its own in 
 @pytest.fixture
 def mac(monkeypatch):
     """A Mac that gives a thread 37 once its process has the role and it has asked for the class, 31 before. `asked`: in order. `rc`: the role's
-    answer; `best`: the most it gives; `unread`: thread_info's own failure."""
-    m = SimpleNamespace(asked=[], rc=0, best=37, unread=0, platform="darwin", setprofile=sys.setprofile)
+    answer; `best`: the most it gives; `unread`: thread_info's own failure. `policy_rc`/`rt_best`: a time constraint's answer and the priority it gives."""
+    m = SimpleNamespace(
+        asked=[], rc=0, best=37, unread=0, policy_rc=0, rt_best=97, platform="darwin", setprofile=sys.setprofile
+    )
 
     def task_policy_set(task, flavor, role, count):
         m.asked.append(("role", task, flavor, role.at.value, count))
         return m.rc
 
+    def thread_policy_set(thread, flavor, policy, count):
+        m.asked.append(("policy", thread, flavor, policy.at.period, policy.at.computation, policy.at.constraint, policy.at.preemptible, count))
+        return m.policy_rc
+
+    def mach_timebase_info(info):
+        info.at.numer, info.at.denom = 125, 3  # (Apple silicon's ratio)
+        return 0
+
     def thread_info(thread, flavor, info, count):
+        constrained = any(a[0] == "policy" for a in m.asked)
         raised = ROLE in m.asked and ("class", 0x19) in m.asked
-        info[10] = m.best if raised else 31
+        info[10] = m.rt_best if constrained else m.best if raised else 31
         return m.unread or (0 if (thread, flavor, count.at.value) == (42, 5, 28) else 4)
 
-    lib = SimpleNamespace(task_policy_set=task_policy_set, thread_info=thread_info, pthread_mach_thread_np=lambda _: 42)
+    lib = SimpleNamespace(
+        task_policy_set=task_policy_set,
+        thread_policy_set=thread_policy_set,
+        mach_timebase_info=mach_timebase_info,
+        thread_info=thread_info,
+        pthread_mach_thread_np=lambda _: 42,
+    )
     word = SimpleNamespace(in_dll=lambda _, name: name)
     fake = SimpleNamespace(
         CDLL=lambda _: lib,
@@ -102,6 +119,30 @@ def test_a_refused_role_that_does_no_harm_says_nothing(mac, caplog):
     """A hub below launchd has 37 with or without it."""
     mac.rc = 4
     assert _said(caplog, mac) == []
+
+
+def test_realtime_asks_one_frame_period_as_a_time_constraint_and_says_nothing(mac, caplog):
+    """#2149: at 120 frames a second the period and the constraint are 8.33 ms (200000 mach units at 125/3) and the computation half of it,
+    entered at the user-interactive class as sp2-daemon's control thread is (rtcore's os_rt.rs)."""
+    assert threadqos.realtime(120.0)
+    assert ("class", 0x21) in mac.asked
+    assert ("policy", 42, 2, 200000, 100000, 200000, 0, 4) in mac.asked
+    assert [r for r in caplog.records if "priority" in r.getMessage()] == []
+
+
+def test_realtime_below_the_real_time_band_is_one_warning(mac, caplog):
+    mac.rt_best = 46
+    with caplog.at_level(logging.INFO, logger=threadqos.log.name):
+        assert not threadqos.realtime(120.0)
+    said = [r for r in caplog.records if "priority" in r.getMessage()]
+    assert len(said) == 1 and said[0].levelno == logging.WARNING
+    assert "runs at priority 46, not 97" in said[0].getMessage() and "period 8.33 ms" in said[0].getMessage()
+
+
+def test_realtime_off_mac_and_without_a_rate_asks_for_nothing(mac):
+    assert not threadqos.realtime(0.0) and mac.asked == []
+    mac.platform = "linux"
+    assert not threadqos.realtime(120.0) and mac.asked == []
 
 
 def test_the_hook_raises_a_thread_once_as_it_begins(mac, monkeypatch):

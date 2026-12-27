@@ -25,6 +25,7 @@ import cv2
 import numpy as np
 
 from control.ballgate import R_MM, V_MAX
+from core import threadqos
 from hw.camera import Camera
 from hw.camera import Frame
 
@@ -80,9 +81,11 @@ class VisionSensor:
         autostart: bool = True,
         probe: Callable[[np.ndarray, Frame, Grab], None] | None = None,
         exposure_s: float = 0.0,
+        realtime: bool = False,
     ):
         """clock: the host's (s); None: the source's own. decoys(t) -> (k × 3) markers' (u, v, d px) where the host believes
-        the plate was at t (vision/markers.py). keep: how many (Frame, Detection) pairs `log` holds, for tools."""
+        the plate was at t (vision/markers.py). keep: how many (Frame, Detection) pairs `log` holds, for tools.
+        realtime: the reading thread takes a Mach time constraint at the source's rate (camd's ball head, #2149)."""
         self.source, self.cam, self.clock, self.stamp_lag, self.decoys = source, cam, clock, stamp_lag, decoys
         self.detector = detector or Detector(DetectorSpec(), cam.f, (cam.cx, cam.cy))
         self.queue: deque[Frame] = deque(maxlen=queue_max)
@@ -96,6 +99,7 @@ class VisionSensor:
             probe,
         )  # probe(gray, frame, grab): called on the thread per frame (ident/camlatency.py reads the LED from it)
         self.exposure_s = exposure_s  # s, asked of the camera (0: not asked: no smear is told the detector)
+        self.realtime = realtime
         self.stamp = "none"
         self.anchor = Anchor()
         self.offset: float | None = None  # host clock − source clock, set at the first frame (`_anchor`)
@@ -158,6 +162,8 @@ class VisionSensor:
         return (self.clock or self.source.now)()
 
     def _run(self) -> None:
+        if self.realtime:
+            threadqos.realtime(float(self.source.info.get("fps") or 0.0))  # its frames feed the balance loop (#2149)
         try:
             while not self.stop_flag.is_set():
                 g = self.source.read()

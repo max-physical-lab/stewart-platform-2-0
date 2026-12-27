@@ -102,6 +102,7 @@ class UdsServer:
             queue,
             keep=queue,
             exposure_s=(tap.info.get("exposure_asked_ms") or 0.0) / 1000,
+            realtime=True,  # the detector thread: a time constraint at the camera's rate (#2149)
         )
 
     def _pump(self, conn: socket.socket, sensor: VisionSensor, tap) -> None:

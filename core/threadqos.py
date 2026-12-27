@@ -19,6 +19,13 @@ about the priority it gave, so `install` reads that back and says in the log whe
 Out of reach are the threads that `threading` did not start: macOS's camera threads set their own priority (55 to 58 in camd), and the queue OpenCV
 takes the camera's frames on names no class, so it stays at 31.
 
+The camera daemon's grab thread and its ball detector go further (`realtime`): at 37 they decay as they run and wait behind window programs at 46 and
+47, so frames hole under other programs' load (#2149). A Mach time constraint puts them in the real-time band (97) with a deadline one frame period
+out: the kernel runs them by that deadline ahead of time-shared threads of any class, and overrunning the computation only lets it preempt them for a
+thread with an earlier deadline (the daemon's, at 1 ms, stays first). Waiting for the GIL is invisible to the kernel: the deadline starts when the
+thread becomes runnable, and the holder it waits for runs at 37, above the default class. Nothing else is raised: the hub's threads and the daemon stay
+ahead of the board detector and the picture and video writers, which keep 37.
+
 `install(kind)` hooks `threading.setprofile`: the first event of every thread started afterwards puts it in the class and removes the hook. A thread that wants less
 (host/base/lowthread.py asks for the default class on purpose) sets it afterwards and keeps it. Call it before the first thread starts; a thread that already runs is left at its class and named in the log (`threadqos_late`). A no-op elsewhere."""
 
@@ -30,14 +37,16 @@ import sys
 import threading
 
 from hwc.ops import jsonlog
-from hwc.serve.qos import set_class
+from hwc.serve.qos import USER_INTERACTIVE, set_class
 
 log = logging.getLogger(__name__)
 
 TASK_CATEGORY_POLICY, TASK_DEFAULT_APPLICATION = 1, 7  # (Mach's task_policy header)
 THREAD_EXTENDED_INFO, INFO_WORDS, PRIORITY_AT = 5, 28, 10  # (Mach's thread_info header; pth_priority)
+THREAD_TIME_CONSTRAINT_POLICY = 2  # (Mach's thread_policy header; rtcore's os_rt.rs asks the same)
 USER_INITIATED = 0x19  # QOS_CLASS_USER_INITIATED (macOS's QoS header)
 PRIORITY = 37  # what that class is scheduled at; a default thread's is 31
+REALTIME_PRIORITY = 97  # what a time-constraint thread is scheduled at (the bottom of the real-time band)
 
 
 def _first_event(frame, event, arg) -> None:
@@ -47,12 +56,61 @@ def _first_event(frame, event, arg) -> None:
 
 def priority() -> int | None:
     """The priority macOS schedules the calling thread at (`ps -M` shows it); None elsewhere, or where it cannot be read."""
-    if sys.platform != "darwin":
+    return priority_of(threading.current_thread())
+
+
+def priority_of(thread: threading.Thread) -> int | None:
+    """`thread`'s priority as `priority` reads it; None elsewhere, for a thread not started, or where it cannot be read."""
+    if sys.platform != "darwin" or thread.ident is None:
         return None
     lib = ctypes.CDLL("/usr/lib/libSystem.dylib")
     info, n = (ctypes.c_int32 * INFO_WORDS)(), ctypes.c_uint32(INFO_WORDS)
-    me = lib.pthread_mach_thread_np(ctypes.c_void_p(threading.get_ident()))
+    me = lib.pthread_mach_thread_np(ctypes.c_void_p(thread.ident))
     return None if lib.thread_info(me, THREAD_EXTENDED_INFO, info, ctypes.byref(n)) else info[PRIORITY_AT]
+
+
+class _Timebase(ctypes.Structure):
+    _fields_ = [("numer", ctypes.c_uint32), ("denom", ctypes.c_uint32)]
+
+
+class _TimeConstraint(ctypes.Structure):
+    _fields_ = [
+        ("period", ctypes.c_uint32),
+        ("computation", ctypes.c_uint32),
+        ("constraint", ctypes.c_uint32),
+        ("preemptible", ctypes.c_int32),
+    ]
+
+
+def realtime(fps: float) -> bool:
+    """Put the calling thread under a Mach time constraint for a stream at `fps` frames a second, as sp2-daemon's control thread is
+    (rtcore/crates/sp2-daemon/src/os_rt.rs): period and constraint one frame time, computation half of it (the kernel holds computation at
+    least half the constraint). False elsewhere. What it got is read back; a priority below the real-time band is said in the log."""
+    if sys.platform != "darwin" or not fps > 0:
+        return False
+    lib = ctypes.CDLL("/usr/lib/libSystem.dylib")
+    set_class(USER_INTERACTIVE)
+    period_s = 1.0 / fps
+    tb = _Timebase(1, 1)
+    rc_timebase = lib.mach_timebase_info(ctypes.byref(tb))
+
+    def units(seconds: float) -> int:
+        return int(seconds * tb.denom / tb.numer * 1e9 + 0.5)
+
+    if rc_timebase or not tb.numer:
+        rc = rc_timebase
+    else:
+        pol = _TimeConstraint(units(period_s), units(period_s / 2), units(period_s), 0)
+        me = lib.pthread_mach_thread_np(ctypes.c_void_p(threading.get_ident()))
+        rc = lib.thread_policy_set(me, THREAD_TIME_CONSTRAINT_POLICY, ctypes.byref(pol), 4)
+    got = priority()
+    if rc or got is None or got < REALTIME_PRIORITY:
+        why = (
+            f"this thread runs at priority {got}, not {REALTIME_PRIORITY} (period {period_s * 1e3:.2f} ms, "
+            f"thread_policy_set {rc}): its frames come late under other programs' load on this Mac"
+        )
+        jsonlog.event(log, logging.WARNING, "threadqos_realtime", why)
+    return not rc and got is not None and got >= REALTIME_PRIORITY
 
 
 def raised() -> bool:
