@@ -20,6 +20,7 @@ on macOS, so this module imports anywhere.
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import importlib
 import logging
@@ -107,6 +108,8 @@ class AvSource(Source):
                 _drop(frame)  # (retained past its callback: released here, never held by a closed or dead source)
                 return
             old, self._frame, self._t, self._seq = self._frame, frame, t, self._seq + 1
+            if isinstance(frame, _Held):
+                frame.kept = True  # (the callback must not give back a buffer the slot now holds)
             _drop(old)  # (superseded before any read took it: its pool memory is free for the next frame)
             if queue_priority is not None and self.info["queue_priority"] is None:
                 self.info["queue_priority"] = queue_priority
@@ -169,22 +172,24 @@ class AvSource(Source):
             return Grab(img, t if self.beat is None else self.beat(t), None, self.index - 1)
 
     def close(self) -> None:
-        with self._cv:
-            self._closed = True
-            _drop(self._frame)  # (the held frame follows the source: released, not left for the collector)
-            self._frame = None
-            self._cv.notify_all()
-        self._backend.stop()
+        try:
+            with self._cv:
+                self._closed = True
+                frame, self._frame = self._frame, None  # (the held frame follows the source: released below)
+                self._cv.notify_all()
+            _drop(frame)
+        finally:
+            self._backend.stop()  # (a failed release must not leave the session running)
 
 
 class _Held:
     """A pixel buffer retained past its callback (`CMSampleBufferGetImageBuffer`'s caller does not own it, CoreMedia's
     CMSampleBuffer.h): `release` CFReleases it exactly once, when AvSource drops it."""
 
-    __slots__ = ("_done", "_release", "pb")
+    __slots__ = ("_done", "_release", "kept", "pb")
 
     def __init__(self, pb: Any, release: Callable[[Any], None]) -> None:
-        self.pb, self._release, self._done = pb, release, False
+        self.pb, self._release, self._done, self.kept = pb, release, False, False
 
     def release(self) -> None:
         if not self._done:
@@ -264,41 +269,105 @@ class _AvBackend:
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
-        self._session = self._delegate = self._out = self._queue = None
+        self._session = self._delegate = self._out = self._queue = self._device_obj = None
+        self._observing = False
 
     def begin(self, index: int, width: int, height: int, fps: float, fourcc: str, push: Push, died: Died) -> dict:
+        """Whatever the framework refuses becomes a `CameraError` (its cause kept), with `stop` undoing what was set
+        up first: `open_camera` tries the next camera on `CameraError` alone, so a raw NSException here would kill camd."""
         if sys.platform != "darwin":
             raise CameraError("AVFoundation capture is macOS only (SP2_CAMERA_BACKEND=opencv uses OpenCV instead)")
+        try:
+            return self._begin(index, width, height, fps, fourcc, push, died)
+        except CameraError:
+            self._undo()
+            raise
+        except Exception as e:
+            self._undo()
+            raise CameraError(f"camera {index} did not open ({e})") from e
+
+    def _undo(self) -> None:
+        with contextlib.suppress(Exception):  # (undo best-effort: the failure being raised is the one that matters)
+            self.stop()
+
+    def _begin(self, index: int, width: int, height: int, fps: float, fourcc: str, push: Push, died: Died) -> dict:
         AVF = _framework("AVFoundation")
         CM = _framework("CoreMedia")
         Foundation = _framework("Foundation")
         Quartz = _framework("Quartz")
 
-        inp, fmt, subtype, got_fps = self._device(index, width, height, fps, fourcc)
-        noted = []
+        device, inp, fmt, _subtype, duration = self._device(index, width, height, fps, fourcc)
+        self._device_obj = device
+        noted: list[bool] = []
+        failed: set[str] = set()
+
+        def fail(kind: str, why: object) -> None:
+            if kind not in failed:  # (the first failure of a kind is said, not every frame's)
+                failed.add(kind)
+                event(_LOG, logging.WARNING, "camera_frame", f"a capture callback failed ({kind}): {why!r}")
 
         def on_frame(sample: Any) -> None:
-            pb = CM.CMSampleBufferGetImageBuffer(sample)
+            cls = prio = None  # (readback and stamp before retaining: a failure there retains nothing)
+            if not noted:
+                try:
+                    cls, prio = _queue_readback()
+                except Exception as e:  # noqa: BLE001 no exception leaves the delegate (PyObjC would abort the process)
+                    fail("readback", e)
+                    return
+            try:
+                t = self._clock()
+            except Exception as e:  # noqa: BLE001
+                fail("clock", e)
+                return
+            try:
+                pb = CM.CMSampleBufferGetImageBuffer(sample)
+            except Exception as e:  # noqa: BLE001
+                fail("sample", e)
+                return
             if pb is None:
                 return
             Foundation.CFRetain(pb)  # (not ours to keep: retained until AvSource drops it, _Held)
             held = _Held(pb, Foundation.CFRelease)
-            if not noted:  # (the first frame says what the queue really runs at)
-                noted.append(True)
-                cls, prio = _queue_readback()
-                push(held, self._clock(), cls, prio)
-            else:
-                push(held, self._clock())
+            try:
+                if noted:
+                    push(held, t)
+                else:
+                    push(held, t, cls, prio)
+            except Exception as e:  # noqa: BLE001
+                if not held.kept:  # (given back unless the slot took it: a taken buffer is the slot's to release)
+                    _drop(held)
+                fail("push", e)
+                return
+            noted.append(True)
 
         delegate = _delegate_class().alloc().init()
         delegate._on_frame = on_frame
         delegate._on_error = lambda note: died(f"camera usb:{index}: the capture session ended ({note.userInfo()})")
+        delegate._on_disconnect = lambda note: died(f"camera usb:{index}: the camera was disconnected")
+        delegate._on_interrupt = lambda note: died(
+            f"camera usb:{index}: the capture session was interrupted ({note.userInfo()})"
+        )
         session = AVF.AVCaptureSession.alloc().init()
-        session.setSessionPreset_(AVF.AVCaptureSessionPresetInputPriority)
+        self._session = session  # (from here `stop` can undo every step below)
         if not session.canAddInput_(inp):
             raise CameraError(f"camera {index} did not open (in use, no permission, or not there)")
-        session.addInput_(inp)
+        session.addInput_(inp)  # (the input first: a session may reset its inputs' format on add, AVCaptureDevice.h)
+        session.beginConfiguration()
+        try:
+            locked = device.lockForConfiguration_(None)
+            ok, err = locked if isinstance(locked, tuple) else (locked, None)
+            if not ok:
+                raise CameraError(f"camera {index}: the device refused its configuration ({err})")
+            try:
+                device.setActiveFormat_(fmt)
+                device.setActiveVideoMinFrameDuration_(duration)
+                device.setActiveVideoMaxFrameDuration_(duration)
+            finally:
+                device.unlockForConfiguration()
+        finally:
+            session.commitConfiguration()
         out = AVF.AVCaptureVideoDataOutput.alloc().init()
+        self._out = out
         out.setVideoSettings_(
             {
                 str(Quartz.kCVPixelBufferWidthKey): width,
@@ -312,20 +381,44 @@ class _AvBackend:
         session.addOutput_(out)
         self._queue = _capture_queue()
         out.setSampleBufferDelegate_queue_(delegate, self._queue)
-        Foundation.NSNotificationCenter.defaultCenter().addObserver_selector_name_object_(
+        self._delegate = delegate
+        center = Foundation.NSNotificationCenter.defaultCenter()
+        center.addObserver_selector_name_object_(
             delegate, "sessionError:", AVF.AVCaptureSessionRuntimeErrorNotification, session
         )
-        self._session, self._delegate, self._out = session, delegate, out
+        center.addObserver_selector_name_object_(
+            delegate, "deviceDisconnected:", AVF.AVCaptureDeviceWasDisconnectedNotification, device
+        )
+        center.addObserver_selector_name_object_(
+            delegate, "sessionInterrupted:", AVF.AVCaptureSessionWasInterruptedNotification, session
+        )
+        self._observing = True
         session.startRunning()
         if not session.isRunning():
-            self.stop()
             raise CameraError(f"camera {index} did not open (in use, no permission, or not there)")
-        return {"size": _dims(fmt.formatDescription()), "fps": got_fps, "fourcc": _fourcc_name(subtype)}
+        active = device.activeFormat()  # (read back from the device: what it runs, not what was asked of it)
+        size = _dims(active.formatDescription())
+        subtype = int(CM.CMFormatDescriptionGetMediaSubType(active.formatDescription()))
+        span_min = float(CM.CMTimeGetSeconds(device.activeVideoMinFrameDuration()))
+        span_max = float(CM.CMTimeGetSeconds(device.activeVideoMaxFrameDuration()))
+        got_fps = 1.0 / span_min if span_min > 0 else 0.0
+        if (
+            size != (width, height)
+            or span_min <= 0
+            or abs(span_min - span_max) > 1e-9
+            or abs(got_fps - fps) > 0.005 * max(fps, 1.0)
+        ):
+            raise CameraError(
+                f"camera {index}: asked {width}x{height} at {fps:g} fps, "
+                f"the device runs {size[0]}x{size[1]} at {got_fps:g} fps (the session changed its format)"
+            )
+        return {"size": size, "fps": got_fps, "fourcc": _fourcc_name(subtype)}
 
-    def _device(self, index: int, width: int, height: int, fps: float, fourcc: str) -> tuple[Any, Any, int, float]:
-        """The `index`-th video device configured at the size and rate asked, and its input: (input, format, subtype, fps read back)."""
+    def _device(self, index: int, width: int, height: int, fps: float, fourcc: str) -> tuple[Any, Any, Any, int, Any]:
+        """The `index`-th video device, the input made from it, and the format at the size and rate asked with the frame
+        duration that format's own range gives that rate. Configuring the device happens in `begin`, inside the
+        session's configuration transaction, after the input is added."""
         AVF = _framework("AVFoundation")
-        CM = _framework("CoreMedia")
 
         types = [AVF.AVCaptureDeviceTypeExternal, AVF.AVCaptureDeviceTypeBuiltInWideAngleCamera]
         found = AVF.AVCaptureDeviceDiscoverySession.discoverySessionWithDeviceTypes_mediaType_position_(
@@ -335,58 +428,67 @@ class _AvBackend:
         if index >= len(devices):
             raise CameraError(f"camera {index} did not open (in use, no permission, or not there)")
         device = devices[index]
-        fmt, subtype = self._pick(device, index, width, height, fps, fourcc)
-        locked = device.lockForConfiguration_(None)
-        ok, err = locked if isinstance(locked, tuple) else (locked, None)
-        if not ok:
-            raise CameraError(f"camera {index}: the device refused its configuration ({err})")
-        try:
-            device.setActiveFormat_(fmt)
-            span = CM.CMTimeMake(1, round(fps))
-            device.setActiveVideoMinFrameDuration_(span)
-            device.setActiveVideoMaxFrameDuration_(span)
-        finally:
-            device.unlockForConfiguration()
-        span_s = float(
-            CM.CMTimeGetSeconds(device.activeVideoMinFrameDuration())
-        )  # (seconds per frame, not frames: 1/120 at 120 fps)
-        got_fps = 1.0 / span_s if span_s > 0 else 0.0
+        fmt, subtype, duration = self._pick(device, index, width, height, fps, fourcc)
         made = AVF.AVCaptureDeviceInput.alloc().initWithDevice_error_(device, None)
         inp, err = made if isinstance(made, tuple) else (made, None)
         if err is not None or inp is None:
             raise CameraError(f"camera {index} did not open (in use, no permission, or not there): {err}")
-        return inp, fmt, subtype, got_fps
+        return device, inp, fmt, subtype, duration
 
     @staticmethod
-    def _pick(device: Any, index: int, width: int, height: int, fps: float, fourcc: str) -> tuple[Any, int]:
-        """The device's format at the size asked, its MJPEG one when it has it, at a rate that holds `fps`."""
+    def _pick(device: Any, index: int, width: int, height: int, fps: float, fourcc: str) -> tuple[Any, int, Any]:
+        """The device's format at the size asked, its MJPEG one when it has it, that holds `fps`, with the frame duration
+        its own rate range gives that rate (the range's `minFrameDuration` at its top rate, its `maxFrameDuration` at its
+        bottom): a duration fabricated as `CMTimeMake(1, fps)` need not be one the device accepts."""
         CoreMedia = _framework("CoreMedia")
 
         formats = list(device.formats())
-        cands = []
+        sized = False
+        offered: list[str] = []
+        cands: list[tuple[bool, Any, int, Any]] = []
         for fmt in formats:
             desc = fmt.formatDescription()
             if _dims(desc) != (width, height):
                 continue
+            sized = True
             subtype = int(CoreMedia.CMFormatDescriptionGetMediaSubType(desc))
-            rates = [(float(r.minFrameRate()), float(r.maxFrameRate())) for r in fmt.videoSupportedFrameRateRanges()]
-            exact = any(lo <= fps <= hi for lo, hi in rates)
-            cands.append(((subtype != JPEG_SUBTYPE) + (not exact), fmt, subtype))
-        if not cands:
+            duration = None
+            for r in fmt.videoSupportedFrameRateRanges():
+                lo, hi = float(r.minFrameRate()), float(r.maxFrameRate())
+                offered.append(f"{lo:g}-{hi:g}")
+                if duration is None and lo <= fps <= hi:
+                    if fps == hi:
+                        duration = r.minFrameDuration()
+                    elif fps == lo:
+                        duration = r.maxFrameDuration()
+                    elif float(fps).is_integer():  # (inside the range: the whole frame's worth, 1/fps)
+                        duration = CoreMedia.CMTimeMake(1, round(fps))
+            if duration is not None:
+                cands.append(((subtype != JPEG_SUBTYPE), fmt, subtype, duration))
+        if not sized:
             w0, h0 = _dims(formats[0].formatDescription()) if formats else (0, 0)
             raise CameraError(f"camera {index} gave {w0}x{h0} for {width}x{height} {fourcc} (the mode is not offered)")
+        if not cands:
+            rates = ", ".join(sorted(set(offered)))
+            raise CameraError(
+                f"camera {index}: no {width}x{height} format at {fps:g} fps (rates offered there: {rates})"
+            )
         cands.sort(key=lambda c: c[0])
-        return cands[0][1], cands[0][2]
+        return cands[0][1], cands[0][2], cands[0][3]
 
     def stop(self) -> None:
-        if self._session is not None:
-            Foundation = _framework("Foundation")
+        if self._session is None:
+            self._delegate = self._out = self._queue = self._device_obj = None
+            return
+        Foundation = _framework("Foundation")
 
+        if self._observing and self._delegate is not None:
             Foundation.NSNotificationCenter.defaultCenter().removeObserver_(self._delegate)
-            self._session.stopRunning()
-            if self._out is not None:  # (set with the session in begin)
-                self._out.setSampleBufferDelegate_queue_(None, None)  # (the output releases the queue it retained)
-            self._session = self._delegate = self._out = self._queue = None
+        self._session.stopRunning()
+        if self._out is not None:  # (set with the session in begin)
+            self._out.setSampleBufferDelegate_queue_(None, None)  # (the output releases the queue it retained)
+        self._session = self._delegate = self._out = self._queue = self._device_obj = None
+        self._observing = False
 
 
 _DELEGATE: Any = None
@@ -403,10 +505,27 @@ def _delegate_class() -> Any:
             def captureOutput_didOutputSampleBuffer_fromConnection_(
                 self, _output: Any, sample: Any, _connection: Any
             ) -> None:
-                self._on_frame(sample)
+                self._drain(lambda: self._on_frame(sample))
 
             def sessionError_(self, note: Any) -> None:
-                self._on_error(note)
+                self._drain(lambda: self._on_error(note))
+
+            def deviceDisconnected_(self, note: Any) -> None:
+                self._drain(lambda: self._on_disconnect(note))
+
+            def sessionInterrupted_(self, note: Any) -> None:
+                self._drain(lambda: self._on_interrupt(note))
+
+            def _drain(self, body: Callable[[], None]) -> None:
+                """One autorelease pool per callback (PyObjC does not drain between dispatch blocks), and no exception
+                out: one escaping a PyObjC dispatch callback aborts the process."""
+                pool = _framework("Foundation").NSAutoreleasePool.alloc().init()
+                try:
+                    body()
+                except Exception:  # noqa: BLE001 (the callback's own guard logs its failures; this is the last line)
+                    pass
+                finally:
+                    pool.drain()
 
         _DELEGATE = _Delegate
     return _DELEGATE
