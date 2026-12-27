@@ -2,8 +2,9 @@
 
     G  every point reached within `arrive_s` and kept to the next order.
     H  after every push the ball within BACK_MM of CENTRE inside BACK_S, and there until the next order. A push that was not made BACK_S before that, that
-       was let go of with the ball not at CENTRE, or that gave it less or more than the level's (`_unlike`), as the camera measured it from there on, does
-       not ask what the level is to ask: the run is void.
+       was let go of with the ball not at CENTRE, does not ask what the level is to ask: the run is void. So is one with a push that gave the ball less
+       speed than the level's and was made good, or more and was not (`_unlike`), as the camera measured it from there on. The other way round it says of
+       the level's what it says of itself: made good at more, or not even at less.
     F  the ball's distance from where the path has it be at each moment, over the whole program, no more than `off_mm`; how long the ball comes after the
        path is told and not judged. A push off the path is judged as one of H is, from the path instead of CENTRE.
 
@@ -24,7 +25,7 @@ from control.reference import Path
 
 from . import tracking
 
-PUSH_MIN, PUSH_MAX = 0.75, 1.5  # of the speed asked: a push that gave the ball less or more was not the level's
+PUSH_MIN, PUSH_MAX = 0.75, 1.5  # of the speed asked: less is an easier push than the level's, more a harder one
 PUSH_OWN = 50.0  # mm/s more than asked are the level's at any speed: so much an uneven ball at 50 mm/s gains by itself as it rolls (SIM, tennis ball)
 PRECISE_MM = (5.0, 10.0)  # mm rms off the path that `precision` reads the speed at
 SPEED_S = 0.12  # s of sightings a push's speed is read over (15 frames: their 0.5 mm of noise is 4 mm/s of it)
@@ -92,11 +93,11 @@ def _pushes(p: Program, t: np.ndarray, xy: np.ndarray, pushed: np.ndarray) -> As
 
 
 def _unlike(n: int, one: dict[str, Any]) -> str | None:
-    """Why push `n` was not the level's (None: it was)."""
+    """Why push `n` does not say how the level's would have ended (None: it does)."""
     given, asked = one["mm_s"], one["asked_mm_s"]
     if given is None:
         return f"push {n} was let go of with the ball not where it was to go through"
-    if PUSH_MIN * asked <= given <= max(PUSH_MAX * asked, asked + PUSH_OWN):
+    if given >= PUSH_MIN * asked if one["ok"] else given <= max(PUSH_MAX * asked, asked + PUSH_OWN):
         return None
     return f"push {n} gave the ball {given} mm/s of the {asked:g} asked: too {'slow' if given < asked else 'fast'}"
 
