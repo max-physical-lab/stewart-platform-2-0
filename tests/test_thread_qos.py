@@ -155,7 +155,11 @@ def test_every_thread_of_camd_is_raised(monkeypatch):
         got.update({name: _class(t) for name, t in threads.items()})
         h = d.health()
         assert h["priority"] == threadqos.priority() is not None
-        assert h["grab_priority"] is not None and h["vision_priority"] is not None
+        tp = h[
+            "thread_priorities"
+        ]  # (every grab and vision thread by name: the constraint really held, not only asked)
+        assert tp["grab"] and all(p is not None and p >= 97 for p in tp["grab"]), tp
+        assert tp["vision"] and all(p is not None and p >= 97 for p in tp["vision"]), tp
         rd.close()
         s.close()
         threads["uds"].join(5)  # (it puts the board profile back)
