@@ -3906,3 +3906,4 @@ lop2-cf005 cmd ball-heavy-side lop2-cf005 echo IiIibG9wMiBwYWlyZWQgYmFsbHRlc3Qgc
 2057h200 cmd arrived-ball-stays 2057h200 PYTHONPATH=. uv run --frozen python -m evals.balltests H3 H6 F7 --seeds 0-9 -j 4 --ctl e=2.0 > $OUT/r.txt
 2057h220 cmd arrived-ball-stays 2057h220 PYTHONPATH=. uv run --frozen python -m evals.balltests H3 H6 F7 --seeds 0-9 -j 4 --ctl e=2.2 > $OUT/r.txt
 2057h2010 cmd arrived-ball-stays 2057h2010 PYTHONPATH=. uv run --frozen python -m evals.balltests H3 H6 F7 --seeds 10-19 -j 4 --ctl e=2.0 > $OUT/r.txt
+2057h2210 cmd arrived-ball-stays 2057h2210 PYTHONPATH=. uv run --frozen python -m evals.balltests H3 H6 F7 --seeds 10-19 -j 4 --ctl e=2.2 > $OUT/r.txt
