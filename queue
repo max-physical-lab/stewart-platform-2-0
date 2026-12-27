@@ -3768,3 +3768,4 @@ lopz717 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f1-pinga uv run pytho
 lopz718 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f1-pingb uv run python -m evals.balltests F1 --seeds 116-131 --ball pingpong --truth pingpong:heavy=0.44e-3 -j 4 > $OUT/r.txt 2>&1
 lopz719 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f2-pinga uv run python -m evals.balltests F2 --seeds 100-115 --ball pingpong --truth pingpong:heavy=0.44e-3 -j 4 > $OUT/r.txt 2>&1
 lopz720 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f2-pingb uv run python -m evals.balltests F2 --seeds 116-131 --ball pingpong --truth pingpong:heavy=0.44e-3 -j 4 > $OUT/r.txt 2>&1
+lopz721 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f4-pinga uv run python -m evals.balltests F4 --seeds 100-115 --ball pingpong --truth pingpong:heavy=0.44e-3 -j 4 > $OUT/r.txt 2>&1
