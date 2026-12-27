@@ -210,7 +210,7 @@ def _decode_pixel_buffer(pb: Any) -> np.ndarray:
         addr = int(Quartz.CVPixelBufferGetBaseAddress(pb))
         if not addr:
             raise RuntimeError("pixel buffer without a base address")
-        bgra = np.ctypeslib.as_array((ctypes.c_ubyte * (row * h)).from_address(addr), shape=(h, row))[:, : w * 4]
+        bgra = np.ctypeslib.as_array((ctypes.c_ubyte * (row * h)).from_address(addr)).reshape(h, row)[:, : w * 4]
         return bgra.reshape(h, w, 4)[:, :, :3].copy()
     finally:
         Quartz.CVPixelBufferUnlockBaseAddress(pb, Quartz.kCVPixelBufferLock_ReadOnly)

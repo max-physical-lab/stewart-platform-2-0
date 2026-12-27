@@ -149,20 +149,133 @@ class _PB:
         self.name, self.retained = name, 0
 
 
+_DEFAULT_FORMATS = [
+    (640, 480, _JPEG, [(15, 120)]),  # wrong size
+    (1280, 960, _OTHER, [(15, 120)]),  # right size, not MJPEG
+    (1280, 960, _JPEG, [(15, 30)]),  # MJPEG, rate cannot hold 120
+    (1280, 960, _JPEG, [(30, 120)]),  # the one asked for
+]
+
+
+class _Cur:
+    st = None  # (the running _real_backend state: a test drives one backend at a time)
+
+
+class _Alloc:
+    @classmethod
+    def alloc(cls):
+        return cls()
+
+    def init(self):
+        return self
+
+
+class _Fmt:
+    def __init__(self, w, h, subtype, rates):
+        self.desc, self.rates = SimpleNamespace(width=w, height=h, subtype=subtype), rates
+
+    def formatDescription(self):
+        return self.desc
+
+    def videoSupportedFrameRateRanges(self):
+        return [SimpleNamespace(minFrameRate=lambda lo=lo: lo, maxFrameRate=lambda hi=hi: hi) for lo, hi in self.rates]
+
+
+class _Device:
+    def __init__(self):
+        self.fmt_objs = [_Fmt(*f) for f in _Cur.st.formats]
+        self.active_format = self.min_dur = self.max_dur = None
+        self.unlocked = False
+
+    def formats(self):
+        return self.fmt_objs
+
+    def lockForConfiguration_(self, _err):
+        return _Cur.st.lock
+
+    def setActiveFormat_(self, fmt):
+        self.active_format = fmt
+
+    def setActiveVideoMinFrameDuration_(self, t):
+        self.min_dur = t
+
+    def setActiveVideoMaxFrameDuration_(self, t):
+        self.max_dur = t
+
+    def activeVideoMinFrameDuration(self):
+        return self.min_dur
+
+    def unlockForConfiguration(self):
+        self.unlocked = True
+
+
+class _DevInput(_Alloc):
+    def initWithDevice_error_(self, device, _err):
+        _Cur.st.input_device = device
+        return (self, _Cur.st.input_error)
+
+
+class _Session(_Alloc):
+    def init(self):
+        _Cur.st.session = self
+        return self
+
+    def setSessionPreset_(self, preset):
+        _Cur.st.preset = preset
+
+    def canAddInput_(self, _inp):
+        return _Cur.st.can_input
+
+    def addInput_(self, inp):
+        _Cur.st.added_input = inp
+
+    def canAddOutput_(self, _out):
+        return _Cur.st.can_output
+
+    def addOutput_(self, out):
+        _Cur.st.added_output = out
+
+    def startRunning(self):
+        _Cur.st.start_asked = _Cur.st.started = True
+
+    def isRunning(self):
+        return _Cur.st.session_running and _Cur.st.started
+
+    def stopRunning(self):
+        _Cur.st.stopped, _Cur.st.started = True, False
+
+
+class _Output(_Alloc):
+    def setVideoSettings_(self, settings):
+        _Cur.st.settings = settings
+
+    def setAlwaysDiscardsLateVideoFrames_(self, yes):
+        _Cur.st.discards = yes
+
+    def setSampleBufferDelegate_queue_(self, delegate, queue):
+        _Cur.st.delegate, _Cur.st.queue = delegate, queue
+
+    def sampleBufferCallbackQueue(self):
+        return _Cur.st.queue
+
+
+class _Discovery:
+    @classmethod
+    def discoverySessionWithDeviceTypes_mediaType_position_(cls, types, media, position):
+        _Cur.st.discovery = (types, media, position)
+        return SimpleNamespace(devices=lambda: [_Cur.st.device])
+
+
+class _NSObject(_Alloc):
+    pass
+
+
 def _real_backend(monkeypatch, **over):
     """Stand-in AVFoundation/CoreMedia/Foundation/Quartz/dispatch modules in `avsource._framework`, a device whose formats
     are `over`'s (`formats`: the right-size MJPEG at a rate holding 120 last, worse candidates first), and the queue
     readback the first callback will report. Returns (state, clock cell) to drive and to judge."""
     st = SimpleNamespace(
-        formats=over.get(
-            "formats",
-            [
-                (640, 480, _JPEG, [(15, 120)]),  # wrong size
-                (1280, 960, _OTHER, [(15, 120)]),  # right size, not MJPEG
-                (1280, 960, _JPEG, [(15, 30)]),  # MJPEG, rate cannot hold 120
-                (1280, 960, _JPEG, [(30, 120)]),  # the one asked for
-            ],
-        ),
+        formats=_DEFAULT_FORMATS,
         lock=(True, None),
         session_running=True,
         can_input=True,
@@ -176,6 +289,7 @@ def _real_backend(monkeypatch, **over):
         removed=[],
         stopped=False,
         started=False,
+        start_asked=False,
         settings=None,
         discards=None,
         preset=None,
@@ -185,116 +299,13 @@ def _real_backend(monkeypatch, **over):
         added_output=None,
         session=None,
         readbacks=[],
+        input_device=None,
+        device=None,
     )
-
-    class Fmt:
-        def __init__(self, w, h, subtype, rates):
-            self.desc, self.rates = SimpleNamespace(width=w, height=h, subtype=subtype), rates
-
-        def formatDescription(self):
-            return self.desc
-
-        def videoSupportedFrameRateRanges(self):
-            return [
-                SimpleNamespace(minFrameRate=lambda lo=lo: lo, maxFrameRate=lambda hi=hi: hi) for lo, hi in self.rates
-            ]
-
-    class Device:
-        def __init__(self):
-            self.fmt_objs = [Fmt(*f) for f in st.formats]
-            self.active_format = self.min_dur = self.max_dur = None
-            self.unlocked = False
-
-        def formats(self):
-            return self.fmt_objs
-
-        def lockForConfiguration_(self, _err):
-            return st.lock
-
-        def setActiveFormat_(self, fmt):
-            self.active_format = fmt
-
-        def setActiveVideoMinFrameDuration_(self, t):
-            self.min_dur = t
-
-        def setActiveVideoMaxFrameDuration_(self, t):
-            self.max_dur = t
-
-        def activeVideoMinFrameDuration(self):
-            return self.min_dur
-
-        def unlockForConfiguration(self):
-            self.unlocked = True
-
     for k, v in over.items():
-        if k != "formats":
-            setattr(st, k, v)
-    st.device = Device()
-
-    class Alloc:
-        @classmethod
-        def alloc(cls):
-            return cls()
-
-        def init(self):
-            return self
-
-    class DevInput(Alloc):
-        def initWithDevice_error_(self, device, _err):
-            st.input_device = device
-            return (self, st.input_error)
-
-    class Session(Alloc):
-        def init(self):
-            st.session = self
-            return self
-
-        def setSessionPreset_(self, preset):
-            st.preset = preset
-
-        def canAddInput_(self, _inp):
-            return st.can_input
-
-        def addInput_(self, inp):
-            st.added_input = inp
-
-        def canAddOutput_(self, _out):
-            return st.can_output
-
-        def addOutput_(self, out):
-            st.added_output = out
-
-        def startRunning(self):
-            st.started = True
-
-        def isRunning(self):
-            return st.session_running and st.started
-
-        def stopRunning(self):
-            st.stopped, st.started = True, False
-
-    class Output(Alloc):
-        def setVideoSettings_(self, settings):
-            st.settings = settings
-
-        def setAlwaysDiscardsLateVideoFrames_(self, yes):
-            st.discards = yes
-
-        def setSampleBufferDelegate_queue_(self, delegate, queue):
-            st.delegate, st.queue = delegate, queue
-
-        def sampleBufferCallbackQueue(self):
-            return st.queue
-
-    class Discovery:
-        @classmethod
-        def discoverySessionWithDeviceTypes_mediaType_position_(cls, types, media, position):
-            st.discovery = (types, media, position)
-            return SimpleNamespace(devices=lambda: [st.device])
-
-    class NSObject(Alloc):
-        pass
-
+        setattr(st, k, v)
+    _Cur.st = st
+    st.device = _Device()
     center = SimpleNamespace(
         addObserver_selector_name_object_=lambda obs, sel, name, obj: st.observers.append((obs, sel, name, obj)),
         removeObserver_=lambda obs: st.removed.append(obs),
@@ -307,10 +318,10 @@ def _real_backend(monkeypatch, **over):
             AVCaptureDevicePositionUnspecified="unspecified",
             AVCaptureSessionPresetInputPriority="priority",
             AVCaptureSessionRuntimeErrorNotification="runtime-error",
-            AVCaptureDeviceDiscoverySession=Discovery,
-            AVCaptureDeviceInput=DevInput,
-            AVCaptureSession=Session,
-            AVCaptureVideoDataOutput=Output,
+            AVCaptureDeviceDiscoverySession=_Discovery,
+            AVCaptureDeviceInput=_DevInput,
+            AVCaptureSession=_Session,
+            AVCaptureVideoDataOutput=_Output,
         ),
         "CoreMedia": SimpleNamespace(
             CMVideoFormatDescriptionGetDimensions=lambda d: SimpleNamespace(width=d.width, height=d.height),
@@ -320,7 +331,7 @@ def _real_backend(monkeypatch, **over):
             CMSampleBufferGetImageBuffer=lambda s: s.pb,
         ),
         "Foundation": SimpleNamespace(
-            NSObject=NSObject,
+            NSObject=_NSObject,
             NSNotificationCenter=SimpleNamespace(defaultCenter=lambda: center),
             CFRetain=lambda pb: setattr(pb, "retained", pb.retained + 1),
             CFRelease=lambda pb: setattr(pb, "retained", pb.retained - 1),
@@ -349,21 +360,21 @@ def _real_backend(monkeypatch, **over):
         return (0x21, 46)
 
     monkeypatch.setattr(avsource, "_queue_readback", readback)
-    clock = [100.0]
-    return st, clock
+    return st, [100.0]
 
 
 def _frame_via(delegate, pb):
     delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, SimpleNamespace(pb=pb), None)
 
 
-def _av_source(st, clock, **kw):
-    return AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb, **kw)
+def _open(monkeypatch, **over):
+    st, clock = _real_backend(monkeypatch, **over)
+    src = AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
+    return src, st, clock
 
 
-def test_the_real_backend_asks_and_reads_back_the_mode_it_was_given(monkeypatch):
-    st, clock = _real_backend(monkeypatch)
-    src = _av_source(st, clock)
+def test_the_real_backend_picks_and_reads_back_the_mode(monkeypatch):
+    src, st, _clock = _open(monkeypatch)
     dev = st.device
     assert dev.active_format is dev.fmt_objs[3]  # (right size, MJPEG, a rate holding 120: not the first candidate)
     assert (dev.min_dur.value, dev.min_dur.timescale) == (1, 120)  # (one frame's duration, 1/120 s)
@@ -375,11 +386,16 @@ def test_the_real_backend_asks_and_reads_back_the_mode_it_was_given(monkeypatch)
     assert st.input_device is dev
     assert st.preset == "priority" and st.discards is True
     assert st.settings == {"width": 1280, "height": 960, "pixelFormat": 0x42475241}
+    assert st.observers == [(st.delegate, "sessionError:", "runtime-error", st.session)]
+    src.close()
+
+
+def test_the_real_backend_queues_at_user_interactive_and_stamps_the_callback(monkeypatch):
+    src, st, clock = _open(monkeypatch)
     assert st.attrs == [(None, 0x21, 0)]  # (user-interactive, no relative-priority shift)
     assert st.queue is st.queues[0] and st.queue.label == b"sp2.camera"
     assert st.added_output.sampleBufferCallbackQueue() is st.queue
-    assert st.observers == [(st.delegate, "sessionError:", "runtime-error", st.session)]
-    pb1, pb2, pb3 = _PB("1"), _PB("2"), _PB("3")
+    pb1, pb2 = _PB("1"), _PB("2")
     clock[0] = 111.0
     _frame_via(st.delegate, pb1)
     assert pb1.retained == 1 and src.info["queue_priority"] == 46 and len(st.readbacks) == 1
@@ -387,10 +403,19 @@ def test_the_real_backend_asks_and_reads_back_the_mode_it_was_given(monkeypatch)
     g = src.read()
     assert g is not None and g.image is pb1 and g.t_recv == 111.0 and pb1.retained == 0
     _frame_via(st.delegate, pb2)
-    _frame_via(st.delegate, pb3)  # (pb2 superseded unread: released at once, not held beside pb3)
-    assert pb2.retained == 0 and pb3.retained == 1 and len(st.readbacks) == 1
-    pb4 = _PB("4")
+    assert len(st.readbacks) == 1  # (the readback is the first frame's only)
+    g = src.read()
+    assert g is not None and g.image is pb2 and pb2.retained == 0
+    src.close()
+
+
+def test_superseded_and_held_buffers_are_released(monkeypatch):
+    src, st, _clock = _open(monkeypatch)
+    pb2, pb3, pb4 = _PB("2"), _PB("3"), _PB("4")
     delegate = st.delegate
+    _frame_via(st.delegate, pb2)
+    _frame_via(st.delegate, pb3)  # (pb2 superseded unread: released at once, not held beside pb3)
+    assert pb2.retained == 0 and pb3.retained == 1
     _frame_via(st.delegate, pb4)
     src.close()
     assert pb3.retained == 0 and pb4.retained == 0  # (close releases the held frame)
@@ -439,20 +464,20 @@ _REFUSALS = [
 def test_the_real_backend_refuses_what_it_cannot_configure(monkeypatch, over, match):
     st, clock = _real_backend(monkeypatch, **over)
     with pytest.raises(CameraError, match=match):
-        _av_source(st, clock)
+        AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
 
 
 def test_a_session_that_does_not_start_is_refused_and_stopped(monkeypatch):
     st, clock = _real_backend(monkeypatch, session_running=False)
     with pytest.raises(CameraError, match="did not open"):
-        _av_source(st, clock)
-    assert st.started and st.stopped  # (startRunning was asked, isRunning said no, stop followed)
+        AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
+    assert st.start_asked and st.stopped  # (startRunning was asked, isRunning said no, stop followed)
 
 
 def test_no_format_at_the_size_asked_is_refused_with_the_size_given(monkeypatch):
     st, clock = _real_backend(monkeypatch, formats=[(640, 480, _JPEG, [(15, 120)])])
     with pytest.raises(CameraError, match="gave 640x480 for 1280x960"):
-        _av_source(st, clock)
+        AvSource(0, backend=_AvBackend(lambda: clock[0]), clock=lambda: clock[0], decode=lambda f: f.pb)
 
 
 def test_decode_unwraps_the_retained_buffer(monkeypatch):
