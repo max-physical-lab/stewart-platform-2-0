@@ -3827,3 +3827,8 @@ lopt807 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-f-realmodes sh tools/te
 lopt808 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-f-ballsample sh tools/test-one.sh tests/test_ballsample.py > $OUT/r.txt 2>&1
 lopt809 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-f-ballenv sh tools/test-one.sh tests/test_ballenv.py > $OUT/r.txt 2>&1
 lopt810 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-f-lint npm run lint > $OUT/r.txt 2>&1
+camrr09a cmd camera-keeps-its-rate camrr3-lint npm run lint
+camrr09b cmd camera-keeps-its-rate camrr3-av sh tools/test-one.sh tests/test_avsource.py
+camrr09c cmd camera-keeps-its-rate camrr3-role sh tools/test-one.sh tests/test_threadqos_role.py
+camrr09d cmd camera-keeps-its-rate camrr3-qos sh tools/test-one.sh tests/test_thread_qos.py
+camrr09e cmd camera-keeps-its-rate camrr3-uds sh tools/test-one.sh tests/test_camd_uds.py
