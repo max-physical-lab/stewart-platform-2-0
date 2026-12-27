@@ -121,6 +121,7 @@ be-bench2 cmd ball-env be-ballenv-bench2 uv run python -m evals.ballenv G1 --see
 be-test3 cmd ball-env be-ballenv-test3 sh tools/test-one.sh tests/test_ballenv.py
 be-lint3 cmd ball-env be-ballenv-lint3 npm run lint
 be-bench3 cmd ball-env be-ballenv-bench3 uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
+he2 cmd main he-2 sh -c 'for q in 1 2 3 4 5 6 7 8 9 10 11 12; do uv run --frozen python -m evals.balltests F2 --seeds 0-0 --truth tennis:relief=0.0169,roll=1.02e-3,k=0.59,heavy=1.46e-3,relief_seed=$q >> $OUT/r.jsonl; done'
 he1 cmd main he-1 sh -c 'for q in 1 2 3 4 5 6 7 8 9 10 11 12; do uv run --frozen python -m evals.balltests F1 --seeds 0-0 --truth tennis:relief=0.0169,roll=1.02e-3,k=0.59,heavy=1.46e-3,relief_seed=$q >> $OUT/r.jsonl; done'
 hd2 cmd main hd-2 sh -c 'for q in 7 8 9 10 11 12; do uv run --frozen python -m evals.balltests F6 --seeds 0-1 --truth tennis:relief=0.0169,roll=1.02e-3,k=0.59,heavy=1.46e-3,relief_seed=$q >> $OUT/r.jsonl; done'
 hd1 cmd main hd-1 sh -c 'for q in 1 2 3 4 5 6; do uv run --frozen python -m evals.balltests F6 --seeds 0-1 --truth tennis:relief=0.0169,roll=1.02e-3,k=0.59,heavy=1.46e-3,relief_seed=$q >> $OUT/r.jsonl; done'
