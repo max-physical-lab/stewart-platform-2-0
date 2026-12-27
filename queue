@@ -4307,3 +4307,4 @@ lop2-rm2012 cmd main lop2-rm2012 echo IiIibG9wMiBwYWlyZWQgYmFsbHRlc3QgcnVuczogb2
 bid-g0b cmd ball-identity bid-g0b PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 0-5 --level2 0-5 --jobs 4 > $OUT/r.txt 2>&1
 bid-g2b cmd ball-identity bid-g2b PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 12-17 --level2 12-17 --jobs 4 > $OUT/r.txt 2>&1
 bid-test1 cmd ball-identity bid-test1 sh tools/test-one.sh tests/test_ballid.py > $OUT/r.txt 2>&1
+bid-lint1 cmd ball-identity bid-lint1 npm run lint > $OUT/r.txt 2>&1
