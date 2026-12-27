@@ -3716,3 +3716,4 @@ lopa126 cmd ca8dd3d6f9aec9e8611032969c0480ea85b7e586 lop-a-h3-ping uv run python
 lopa127 cmd ca8dd3d6f9aec9e8611032969c0480ea85b7e586 lop-a-h3-tennis uv run python -m evals.balltests H3 --seeds 0-15 --truth tennis -j 4 > $OUT/r.txt 2>&1
 lopa128 cmd ca8dd3d6f9aec9e8611032969c0480ea85b7e586 lop-a-h3-rand uv run python -m evals.balltests H3 --seeds 0-15 --truth rand -j 4 > $OUT/r.txt 2>&1
 lopa129 cmd ca8dd3d6f9aec9e8611032969c0480ea85b7e586 lop-a-h5-ping uv run python -m evals.balltests H5 --seeds 0-15 --ball pingpong --truth pingpong:heavy=0.44e-3 -j 4 > $OUT/r.txt 2>&1
+lopa130 cmd ca8dd3d6f9aec9e8611032969c0480ea85b7e586 lop-a-h5-tennis uv run python -m evals.balltests H5 --seeds 0-15 --truth tennis -j 4 > $OUT/r.txt 2>&1
