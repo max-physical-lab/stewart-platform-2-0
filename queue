@@ -3647,3 +3647,4 @@ lopt005 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-t-reference sh tools/te
 lopt006 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-t-sensing sh tools/test-one.sh tests/test_balance_sensing.py > $OUT/r.txt 2>&1
 lopt007 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-t-realmodes sh tools/test-one.sh tests/test_real_modes_emu.py > $OUT/r.txt 2>&1
 lopa101 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-a-f1-soft uv run python -m evals.balltests F1 --seeds 0-15 --truth tennis:heavy=1.6e-3,relief=0.0169,roll=1.02e-3,k=0.94 -j 4 > $OUT/r.txt 2>&1
+lopa102 cmd 679a2b7aef8d1471a29224f1030728eb5aa760fc lop-a-f1-ping uv run python -m evals.balltests F1 --seeds 0-15 --ball pingpong --truth pingpong:heavy=0.44e-3 -j 4 > $OUT/r.txt 2>&1
