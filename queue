@@ -3772,3 +3772,8 @@ lopz721 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f4-pinga uv run pytho
 lopz722 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f4-pingb uv run python -m evals.balltests F4 --seeds 116-131 --ball pingpong --truth pingpong:heavy=0.44e-3 -j 4 > $OUT/r.txt 2>&1
 lopz723 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f6-pinga uv run python -m evals.balltests F6 --seeds 100-115 --ball pingpong --truth pingpong:heavy=0.44e-3 -j 4 > $OUT/r.txt 2>&1
 lopz724 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f6-pingb uv run python -m evals.balltests F6 --seeds 116-131 --ball pingpong --truth pingpong:heavy=0.44e-3 -j 4 > $OUT/r.txt 2>&1
+camrr08a cmd camera-keeps-its-rate camrr2-lint npm run lint
+camrr08b cmd camera-keeps-its-rate camrr2-av sh tools/test-one.sh tests/test_avsource.py
+camrr08c cmd camera-keeps-its-rate camrr2-role sh tools/test-one.sh tests/test_threadqos_role.py
+camrr08d cmd camera-keeps-its-rate camrr2-qos sh tools/test-one.sh tests/test_thread_qos.py
+camrr08e cmd camera-keeps-its-rate camrr2-uds sh tools/test-one.sh tests/test_camd_uds.py
