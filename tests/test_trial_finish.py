@@ -78,7 +78,9 @@ def test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate():
     live, mode = _live([]), Balance(law, 0.55, 33.5, camera=None, log=False)  # pyright: ignore[reportArgumentType] — no frame here
     live.session.ready = lambda: [SimpleNamespace(home=np.zeros(6), rig={"camera": {"fps": 90}})]
     req = realmodes.Request("balance", 10.0, 1.0, None, "home", test=program("G4", 2))
+    mode.approach = cast(Any, (SimpleNamespace(T=3.0), 0.0))
     realmodes.begin_trial(live, req, mode, None)
+    assert live.trials.trial.secs == START_S + 3.0  # (the way home comes on top of the ball's time to settle)
     assert mode.play is not None
     mode.play.start(12.5)
     assert live.trials.meter.fps == 90.0 and mode.on_sight == live.trials.meter.see

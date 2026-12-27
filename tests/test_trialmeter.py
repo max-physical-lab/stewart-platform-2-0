@@ -112,8 +112,8 @@ def test_a_ball_tests_clock_and_meter_begin_when_the_ball_has_come_to_rest():
     p = program("G4", 0)
     tr = Trial("balance", 1.0, 50.0, START_S, "t", test=p)
     assert not tr.over(50.0 + START_S - 0.01) and tr.over(50.0 + START_S)
-    begun = tr.begin(53.25)
-    assert (begun.t0, begun.secs, begun.start_s, begun.test, begun.record) == (53.25, p.secs, 3.25, p, "t")
+    begun = tr.begin(53.25, 1.25)  # (1.25 s of it was the way home, which is no settling)
+    assert (begun.t0, begun.secs, begun.start_s, begun.test, begun.record) == (53.25, p.secs, 2.0, p, "t")
     assert not begun.over(53.25 + p.secs - 0.01) and begun.over(53.25 + p.secs)
 
 
