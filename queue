@@ -3497,3 +3497,4 @@ nocam2145sightfin3 cmd sight-turns-with-the-ball nocam2145-hage00 PYTHONPATH=. u
 2057se200 cmd arrived-ball-stays 2057se200 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 0-9 -j 4 --ctl e=2.0 > $OUT/r.txt
 2057sf150 cmd arrived-ball-stays 2057sf150 PYTHONPATH=. uv run --frozen python -m evals.balltests F3 --seeds 0-9 -j 4 --ctl e=1.5 > $OUT/r.txt
 2057se1010 cmd arrived-ball-stays 2057se1010 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 10-19 -j 4 --ctl e=1.0 > $OUT/r.txt
+2057se2010 cmd arrived-ball-stays 2057se2010 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 --seeds 10-19 -j 4 --ctl e=2.0 > $OUT/r.txt
