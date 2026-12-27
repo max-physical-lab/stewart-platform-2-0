@@ -73,23 +73,22 @@ class AvSource(Source):
         self._closed, self._died = False, None
         self._decode = decode or _decode_pixel_buffer
         self._backend = backend or _AvBackend()
+        self.info: dict[str, Any] = {"source": f"usb:{index}", "queue_priority": None}  # (the callback reads it: before `begin`)
         got = self._backend.begin(index, width, height, fps, fourcc, self._push, self._die)
         if tuple(got["size"]) != (width, height):
             self._backend.stop()
             raise CameraError(
                 f"camera {index} gave {got['size'][0]}x{got['size'][1]} for {width}x{height} {fourcc} (the mode is not offered)"
             )
-        self.info = {
-            "source": f"usb:{index}",
-            "requested": {"size": (width, height), "fps": fps, "fourcc": fourcc},
-            "size": tuple(got["size"]),
-            "fps": float(got["fps"]),
-            "fourcc": got["fourcc"],
-            "exposure": 0.0,  # (not read through AVFoundation: camd sets it through uvc-util, vision/uvc.py)
-            "auto_exposure": 0.0,
-            "exposure_asked_ms": exposure_ms,
-            "queue_priority": None,  # the capture queue's, read back at its first frame
-        }
+        self.info.update(
+            requested={"size": (width, height), "fps": fps, "fourcc": fourcc},
+            size=tuple(got["size"]),
+            fps=float(got["fps"]),
+            fourcc=got["fourcc"],
+            exposure=0.0,  # (not read through AVFoundation: camd sets it through uvc-util, vision/uvc.py)
+            auto_exposure=0.0,
+            exposure_asked_ms=exposure_ms,
+        )
         self.beat: Beat | None = None
 
     def now(self) -> float:
@@ -233,7 +232,8 @@ class _AvBackend:
             raise CameraError(f"camera {index} did not open (in use, no permission, or not there)")
         device = devices[index]
         fmt, subtype = self._pick(device, index, width, height, fps, fourcc)
-        ok, err = device.lockForConfiguration_(None)
+        locked = device.lockForConfiguration_(None)
+        ok, err = locked if isinstance(locked, tuple) else (locked, None)
         if not ok:
             raise CameraError(f"camera {index}: the device refused its configuration ({err})")
         try:
@@ -244,7 +244,8 @@ class _AvBackend:
         finally:
             device.unlockForConfiguration()
         got_fps = float(CM.CMTimeGetSeconds(device.activeVideoMinFrameDuration()))
-        inp, err = AVF.AVCaptureDeviceInput.alloc().initWithDevice_error_(device, None)
+        made = AVF.AVCaptureDeviceInput.alloc().initWithDevice_error_(device, None)
+        inp, err = made if isinstance(made, tuple) else (made, None)
         if err is not None or inp is None:
             raise CameraError(f"camera {index} did not open (in use, no permission, or not there): {err}")
         noted = []
