@@ -5196,3 +5196,4 @@ shk8-base-pingpong-F11 cmd less-shake-final shk8-base-pingpong-F11 uv run --froz
 shk8-new-pingpong-F11 cmd path-recovers-eval shk8-new-pingpong-F11 uv run --frozen python -m evals.shake --kind pingpong --tests F11,F12 --seeds 1000-1011 --ctl 'new:' --workers 4
 bh1bh-base600 cmd ball-card-hub bh-base600 PYTHONPATH=. uv run python -m evals.ballid --study 600-624 --jobs 4 > $OUT/rows.jsonl 2> $OUT/summary.txt
 bh1bh-base625 cmd ball-card-hub bh-base625 PYTHONPATH=. uv run python -m evals.ballid --study 625-649 --jobs 4 > $OUT/rows.jsonl 2> $OUT/summary.txt
+bh1bh-base650 cmd ball-card-hub bh-base650 PYTHONPATH=. uv run python -m evals.ballid --study 650-674 --jobs 4 > $OUT/rows.jsonl 2> $OUT/summary.txt
