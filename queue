@@ -121,6 +121,7 @@ be-bench2 cmd ball-env be-ballenv-bench2 uv run python -m evals.ballenv G1 --see
 be-test3 cmd ball-env be-ballenv-test3 sh tools/test-one.sh tests/test_ballenv.py
 be-lint3 cmd ball-env be-ballenv-lint3 npm run lint
 be-bench3 cmd ball-env be-ballenv-bench3 uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
+ugnrH3 cmd law-uses-gain ug-nrH3 sh -c 'uv run --frozen python -m evals.balltests H3 --seeds 0-15 --truth rand > $OUT/r.jsonl'
 ugorG5 cmd main ug-orG5 sh -c 'uv run --frozen python -m evals.balltests G5 --seeds 0-15 --truth rand > $OUT/r.jsonl'
 ugnrG5 cmd law-uses-gain ug-nrG5 sh -c 'uv run --frozen python -m evals.balltests G5 --seeds 0-15 --truth rand > $OUT/r.jsonl'
 ugorG2 cmd main ug-orG2 sh -c 'uv run --frozen python -m evals.balltests G2 --seeds 0-15 --truth rand > $OUT/r.jsonl'
