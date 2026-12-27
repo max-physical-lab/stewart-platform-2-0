@@ -199,8 +199,12 @@ def test_the_grab_and_the_detector_ask_the_constraint_at_the_cameras_rate(monkey
     """#2149 (F6/camd1): judged outside macOS by what the threads ask for. Camd's grab thread and the ball head's
     reading thread each ask at their camera's rate — at 120 fps, not the 30 of the fake camera the QoS test ran on,
     where a grab asking 30.0 passed everything."""
+    from typing import cast
+
+    from hw.camera import Camera
     from tests.camd_fakes import FakeSrc
     from vision import camd
+    from vision.detect import Detector, DetectorSpec
     from vision.sensor import VisionSensor
 
     asked: list[float] = []
@@ -220,7 +224,8 @@ def test_the_grab_and_the_detector_ask_the_constraint_at_the_cameras_rate(monkey
     sensor = None
     try:
         until_asked(1)  # (the grab thread asks first, at its source's rate)
-        sensor = VisionSensor(src120(), SimpleNamespace(f=100.0, cx=0.0, cy=0.0), object(), realtime=True)
+        cam = cast(Camera, SimpleNamespace(f=100.0, cx=0.0, cy=0.0))  # (the detector reads only f, cx, cy)
+        sensor = VisionSensor(src120(), cam, Detector(DetectorSpec(), 100.0, (0.0, 0.0)), realtime=True)
         until_asked(2)
     finally:
         d.gen += 1  # (a deliberate close, not a camera death)
