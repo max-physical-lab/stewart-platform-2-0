@@ -449,6 +449,11 @@ def test_the_real_backend_picks_and_reads_back_the_mode(monkeypatch):
     assert st.order.index("addInput") < st.order.index("beginConfiguration") < st.order.index("lock")
     assert st.order.index("setFormat") < st.order.index("commitConfiguration") < st.order.index("startRunning")
     assert st.order.index("startRunning") < st.order.index("unlock") and not dev.locked
+    src.close()
+
+
+def test_the_capture_queue_is_made_at_user_interactive_and_stop_clears_it(monkeypatch):
+    src, st, _clock = _open(monkeypatch)
     assert st.attrs == [(None, 0x21, 0)]  # (the capture queue at user-interactive, no relative-priority shift)
     assert st.queue is st.queues[0] and st.queue.label == b"sp2.camera"
     delegate = st.delegate
@@ -670,10 +675,15 @@ def test_the_real_delegate_delivers_real_frames_pixel_by_pixel():
     assert Foundation.CFGetRetainCount(pb) == base + 1
     src.close()
     assert Foundation.CFGetRetainCount(pb) == base and backend.stopped
-    # (at most one held beside the one being decoded, against the real buffers: three more of them)
+    _assert_at_most_one_held_beside_the_decoding(pb, sample, want, delegate, CM, Foundation, clock)
+
+
+def _assert_at_most_one_held_beside_the_decoding(pb, sample, want, delegate, CM, Foundation, clock):
+    """Against real buffers: while one frame is being decoded on the read thread, the next is held and the one after
+    supersedes it (released at once) — decoding + held, never three retained."""
     pb2, sample2, _w2 = _real_sample()
     pb3, sample3, _w3 = _real_sample()
-    bases = (base, Foundation.CFGetRetainCount(pb2), Foundation.CFGetRetainCount(pb3))
+    bases = tuple(Foundation.CFGetRetainCount(p) for p in (pb, pb2, pb3))
     entered, release, blocked = threading.Event(), threading.Event(), [True]
 
     def blocking_decode(_f):
@@ -692,7 +702,7 @@ def test_the_real_delegate_delivers_real_frames_pixel_by_pixel():
     delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, sample2, None)
     delegate.captureOutput_didOutputSampleBuffer_fromConnection_(None, sample3, None)
     held = tuple(Foundation.CFGetRetainCount(p) - b for p, b in zip((pb, pb2, pb3), bases, strict=True))
-    assert held == (1, 0, 1)  # (decoding + held: two, never three)
+    assert held == (1, 0, 1)
     release.set()
     t.join(5)
     assert got and got[0] is not None and np.array_equal(got[0].image, want)
