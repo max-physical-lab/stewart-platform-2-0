@@ -3604,3 +3604,4 @@ lopb013 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f6-soft uv run python
 2149s-qos1 cmd camera-keeps-its-rate 2149s-qos1 sh tools/test-one.sh tests/test_thread_qos.py
 2149s-camd1 cmd camera-keeps-its-rate 2149s-camd1 sh tools/test-one.sh tests/test_camd.py
 2149s-lint1 cmd camera-keeps-its-rate 2149s-lint1 npm run lint
+2057k8a0 cmd arrived-ball-stays 2057k8a0 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 --seeds 0-9 -j 4 --ctl e=1.0,calm=8 > $OUT/r.txt
