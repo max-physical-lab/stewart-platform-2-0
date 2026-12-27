@@ -15,7 +15,7 @@ import aiohttp
 import pytest
 
 from evals import balltests as bt
-from evals import legs
+from evals import legs, spare
 from host.base.refused import Refused
 from host.camera import visioncal
 from space.scene import home_pose
@@ -90,6 +90,7 @@ def on(monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(subprocess, "run", hub.run)
         monkeypatch.setattr(bt, "commit", lambda: None)  # it asks git through the same subprocess.run
         monkeypatch.setattr(legs, "Client", lambda url, who: nullcontext(hub))
+        monkeypatch.setattr(spare, "short", lambda: None)
         return hub
 
     return put
@@ -284,6 +285,44 @@ def test_chosen_runs_on_the_real_machine_are_looked_after_too_and_do_not_end_at_
         ("r-H2-4", False, False),
     ]
     assert lines[2]["otherwise"] == "H2 seed 4: passed"
+
+
+def test_a_run_waits_while_the_mac_is_busy_and_is_made_as_soon_as_it_is_not(on, monkeypatch, capsys):
+    hub = on(Hub([row(SOUND)] * 3, ["ok", "ok"]))
+    found = iter(["0.2 cores are idle", "it is hot", None, None])
+
+    def short() -> str | None:
+        hub.asked.append("short")
+        return next(found)
+
+    monkeypatch.setattr(spare, "short", short)
+    with pytest.raises(SystemExit) as end:
+        bt.main(["G1", "--seeds", "0-1", "--hub", "real"])
+    out = capsys.readouterr()
+    assert not end.value.code
+    assert [x for x in hub.asked if x in ("short", "trial")] == ["short"] * 3 + ["trial", "short", "trial"]
+    assert len(out.out.splitlines()) == 2, "stdout is the verdicts, a line each"
+    assert "waiting: this Mac is busy: 0.2 cores are idle" in out.err and out.err.count("going on after") == 1
+
+
+@pytest.mark.parametrize(
+    ("busy_pct", "heat", "says"),
+    [
+        (40, 0, None),
+        (40, 1, None),
+        (40, None, None),
+        (99, 0, "0.1 cores are idle"),
+        (85, 0, "1.2 cores are"),
+        (40, 2, "it is hot"),
+    ],
+)
+def test_a_mac_can_carry_a_run_with_cores_free_and_cool_whatever_its_load_average(monkeypatch, busy_pct, heat, says):
+    monkeypatch.setattr(spare.os, "cpu_count", lambda: 8)
+    monkeypatch.setattr(spare.os, "getloadavg", lambda: (300.0, 300.0, 300.0))
+    monkeypatch.setattr(spare.psutil, "cpu_percent", lambda over: busy_pct)
+    monkeypatch.setattr(spare.cpuuse, "thermal", lambda: lambda: heat)
+    got = spare.short()
+    assert got is None if says is None else got is not None and got.startswith(says)
 
 
 def test_a_simulated_hubs_legs_are_not_looked_at(monkeypatch, capsys):

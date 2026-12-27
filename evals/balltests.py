@@ -13,7 +13,7 @@ whether that holds for any ball and stops nothing. `--truth` climbs it once, wit
 `tennis:relief=0` is even). A hub (`--hub sim|real|URL`): one run, through `host.client mode balance --test`, each recorded as
 RECORD-<test>-<seed>; with `--runs` more, the level ends at its first failure. A void run (host/base/balljudge.py) is neither: it is run again, counted, and VOIDS_MAX of them in
 a level end the ladder. On the real machine the camera looks at the legs before and after each run (evals/legs.py): a leg that has come loose voids the run
-and ends every ladder there and then, with exit code 1.
+and ends every ladder there and then, with exit code 1. A run there also waits while the Mac is too busy to give the camera's frames in time (evals/spare.py).
 
 Chosen runs (`G4 --seeds 0-4`: a level in parts for several machines, or the runs of an earlier round again on a hub): those and no others, whatever comes
 of them, each as one line of json on stdout when it is over (the verdict; `ok` passed, `void` no verdict, `truth` the ball on a simulated plate).
@@ -42,7 +42,7 @@ from control import balltests
 from control.balancer import ControlSpec, overrides
 from control.estimator import KFSpec
 from core import paths, procpool
-from evals import legs, machines
+from evals import legs, machines, spare
 from evals.scenarios import run
 from host.base.balljudge import judge, said
 from host.base.ballmarks import precision, precision_said
@@ -153,7 +153,8 @@ def verdict(p: balltests.Program, log: dict[str, Any]) -> Verdict:
 def on_hub(hub: str, place: bool, record: str, ctl: str) -> Runs:
     """The runs of a level on a hub, one `host.client` command each (the one way a trial is run there). `place`: a simulated hub, whose ball is put on
     the plate first and whose legs no camera sees; the real one's ball is there, and each of its verdicts has `legs`: the looks at them `before` and `after`.
-    One with a leg loose is void whatever it was, and `stop` says why no run is to follow."""
+    One with a leg loose is void whatever it was, and `stop` says why no run is to follow. A run on the real one waits until this Mac, the hub's own, has a
+    core to spare for it (evals/spare.py)."""
 
     def client(*words: str) -> dict[str, Any]:
         out = subprocess.run(
@@ -189,6 +190,8 @@ def on_hub(hub: str, place: bool, record: str, ctl: str) -> Runs:
                 name,
                 *(["--ctl", ctl] if ctl else []),
             ]
+            if not place:
+                spare.wait(lambda text: print(text, file=sys.stderr, flush=True))
             doc = client(*words)
             if (trial := doc["result"].get("trial")) is None:  # refused, or the hub went away: no run was made
                 raise SystemExit(f"{test} seed {seed}: {doc['error'].get('message', 'no answer from host.client')}")
