@@ -121,6 +121,10 @@ be-bench2 cmd ball-env be-ballenv-bench2 uv run python -m evals.ballenv G1 --see
 be-test3 cmd ball-env be-ballenv-test3 sh tools/test-one.sh tests/test_ballenv.py
 be-lint3 cmd ball-env be-ballenv-lint3 npm run lint
 be-bench3 cmd ball-env be-ballenv-bench3 uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
+fpold1 cmd f-before-1226 fpold-tennis sh -c 'uv run --frozen python -m evals.balltests F1 F2 F3 F4 --seeds 0-15 --truth tennis > $OUT/r.jsonl'
+fpold2 cmd f-before-1226 fpold-rand sh -c 'uv run --frozen python -m evals.balltests F1 F2 F3 F4 --seeds 0-15 --truth rand > $OUT/r.jsonl'
+fpnew1 cmd f-now-1227 fpnew-tennis sh -c 'uv run --frozen python -m evals.balltests F1 F2 F3 F4 --seeds 0-15 --truth tennis > $OUT/r.jsonl'
+fpnew2 cmd f-now-1227 fpnew-rand sh -c 'uv run --frozen python -m evals.balltests F1 F2 F3 F4 --seeds 0-15 --truth rand > $OUT/r.jsonl'
 so40 cmd cloud/soff so40 PYTHONPATH=. uv run --frozen python -m evals.balltests F3 G1 G2 --seeds 40-59 -j 4  > $OUT/r.txt
 so60 cmd cloud/soff so60 PYTHONPATH=. uv run --frozen python -m evals.balltests F3 G1 G2 --seeds 60-79 -j 4  > $OUT/r.txt
 soh cmd cloud/soff soh PYTHONPATH=. uv run --frozen python -m evals.balltests H3 H6 F7 --seeds 40-59 -j 4  > $OUT/r.txt
