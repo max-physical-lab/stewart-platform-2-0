@@ -4014,3 +4014,4 @@ lop2-pb008 cmd ball-heavy-side lop2-pb008 echo IiIibG9wMiBwYWlyZWQgYmFsbHRlc3Qgc
 2057v_test_balancer cmd arrived-ball-stays 2057v_test_balancer sh tools/test-one.sh tests/test_balancer.py > $OUT/r.txt 2>&1
 2057v_test_ballfilter cmd arrived-ball-stays 2057v_test_ballfilter sh tools/test-one.sh tests/test_ballfilter.py > $OUT/r.txt 2>&1
 2057v_test_kfkernel cmd arrived-ball-stays 2057v_test_kfkernel sh tools/test-one.sh tests/test_kfkernel.py > $OUT/r.txt 2>&1
+2057vf0 cmd arrived-ball-stays 2057vf0 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 --seeds 0-9 -j 4 > $OUT/r.txt
