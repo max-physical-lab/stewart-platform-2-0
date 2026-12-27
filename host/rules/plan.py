@@ -30,6 +30,8 @@ filter: host/rules/streambudget.py.
 
 from __future__ import annotations
 
+import math
+from dataclasses import replace
 from itertools import pairwise
 
 import numpy as np
@@ -118,6 +120,15 @@ class Path:
     def rate(self, t: float) -> np.ndarray:
         p, s = self._at(t)
         return p.rate(s)
+
+
+def slowed(plan: Plan | Path, by: float) -> Plan | Path:
+    """The same way, every move of it `by` (>= 1) times as long: its poses stay as certified, and every speed on it is `by` times lower."""
+    if not (math.isfinite(by) and by >= 1):
+        raise ValueError(f"slowed by {by}: need a number of at least 1")
+    if isinstance(plan, Path):
+        return Path([replace(p, T=p.T * by) for p in plan.plans])
+    return replace(plan, T=plan.T * by)
 
 
 def plan_path(dyn: Dynamics, rate: float, points, speed: float = 1.0, floors=None) -> Plan | Path:

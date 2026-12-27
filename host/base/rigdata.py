@@ -19,7 +19,7 @@ PLATFORM = "platform"  # the served rig: the Stewart platform (the one rig a mac
 MOVE_SPEED = {PLATFORM: 0.6}  # a `move`'s share of the platform's budget (the Move page's slider: web/control/move.js)
 # A fixed way (any way home, any way to the park pose: its ends are not the operator's choice of the
 # moment) is timed for the plate, not as a share of the motors: peak speed and acceleration of the
-# plate (translation: norm of x,y,z in mm; tilt: norm of roll,pitch,yaw in deg). Chosen 2026-12-28.
+# plate (translation: norm of x,y,z in mm; tilt: norm of roll,pitch,yaw in deg).
 WAY_V_MM_S, WAY_V_DEG_S = 40.0, 8.0
 WAY_A_MM_S2, WAY_A_DEG_S2 = 40.0, 16.0
 # Share of the fitted acceleration ceiling a plan may use; the rest is the

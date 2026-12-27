@@ -121,24 +121,19 @@ def pin_unfinished(idle, moved: dict | None) -> None:
         )
 
 
-def _limit_recovery(plan, speed, plan_at_speed, rig):
-    """Fit the recovery plan within the camera's crank-speed bound and verify the new plan. The way is
-    the slower of its own timing and the cap: `speed` None (the fixed way) replans at the share its T
-    already took (Tmin/T), slowed by the same factor; refusals exactly as at a share's speed."""
+def _limit_recovery(plan, rig):
+    """The recovery `plan` within the camera's crank-speed bound, slowed as a whole where it is over, and the crank speed it then asks (deg/s)."""
     cap, rate = zeros.home_cap_deg_s(), zerogate.planned_rate_deg_s(plan, rig)
     if rate is None or cap is None or not math.isfinite(rate) or not math.isfinite(cap) or cap <= 0:
         raise ValueError("move home refused: recovery crank speed or cap is unavailable")
     if rate > cap:
-        # Plan duration is inversely proportional to speed. Leave margin for sampling and rounding.
-        share = speed if speed is not None else (plan.Tmin / plan.T if plan.T > 0 else 1.0)
-        speed = share * 0.98 * cap / rate
-        if not math.isfinite(speed) or speed <= 0:
-            raise ValueError("move home refused: no finite recovery speed")
-        plan = plan_at_speed(speed)
+        from host.rules.plan import slowed  # lazy: defers mujoco (host/rules/plan.py imports the dynamics model)
+
+        plan = slowed(plan, rate / (0.98 * cap))  # (2 % under it: the rate is read off samples)
         rate = zerogate.planned_rate_deg_s(plan, rig)
     if why := zeros.home_refusal(rate, cap):
         raise ValueError(why)
-    return plan, speed, rate
+    return plan, rate
 
 
 def _speed(msg: dict) -> float:
@@ -193,15 +188,11 @@ def start(live, page, msg: dict, park: bool = False) -> str | None:
         with s.runner.lock:
             since = s.plan_start()  # what the certification starts from (the setpoint, or the camera's pose while lost): `drive` looks at it again
         walks = watch.worker = certify.planner(p.signature)
-
-        def plan_at_speed(limited_speed):
-            return ask(walks, "plan_home", since, target, s.runner.rate, p.rig, limited_speed, watch=watch)
-
-        plan = plan_at_speed(speed)
+        plan = ask(walks, "plan_home", since, target, s.runner.rate, p.rig, speed, watch=watch)
         recovery = going_home and zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS
         rate = None
         if recovery:
-            plan, speed, rate = _limit_recovery(plan, speed, plan_at_speed, p.rig)
+            plan, rate = _limit_recovery(plan, p.rig)
         elif not dry:
             rate = zerogate.planned_rate_deg_s(plan, p.rig)
         go = None
