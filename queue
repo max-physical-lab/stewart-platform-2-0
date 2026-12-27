@@ -3877,3 +3877,4 @@ lopt932 cmd 92aba6733c77a208622526416461d4724cc1a24b lop-i-ballfilter sh tools/t
 2057fin20 cmd arrived-ball-stays 2057fin20 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 --seeds 20-29 -j 4 > $OUT/r.txt
 2057fin30 cmd arrived-ball-stays 2057fin30 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 --seeds 30-39 -j 4 > $OUT/r.txt
 2057fh0 cmd arrived-ball-stays 2057fh0 PYTHONPATH=. uv run --frozen python -m evals.balltests H3 H6 F7 --seeds 0-9 -j 4 > $OUT/r.txt
+2057fh10 cmd arrived-ball-stays 2057fh10 PYTHONPATH=. uv run --frozen python -m evals.balltests H3 H6 F7 --seeds 10-19 -j 4 > $OUT/r.txt
