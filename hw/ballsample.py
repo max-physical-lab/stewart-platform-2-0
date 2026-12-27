@@ -126,8 +126,9 @@ RANGES: dict[str, Range] = {
     ),
     "heavy_mm": Range(
         0.0,
-        0.6,
-        "MEASURED, REAL ping-pong ball: its centre of mass 0.44 mm off its middle, its pull 113 mm/s² (#2123); the upper bound ASSUMED",
+        2.0,
+        "MEASURED, REAL soft baseball: 247 mm/s² over 9 runs of 12-27 (its centre of mass about 1.6 mm off its middle: 247 mm/s² · 33.5 mm · 1.9 / 9810); "
+        "MEASURED, REAL ping-pong ball: its centre of mass 0.44 mm off its middle, its pull 116 mm/s² (#2123); the upper bound ASSUMED past the soft baseball's",
     ),
     "sight_mm": Range(
         0.0,

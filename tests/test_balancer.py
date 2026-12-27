@@ -356,3 +356,15 @@ def test_a_trial_may_set_the_law_and_the_estimator_and_nothing_else() -> None:
     for bad in ("tilt_max=5", "slew=60", "omega=15", "share=0.1", "meas_mm=1", "uneven=0"):
         with pytest.raises(ValueError):
             trial_overrides(bad)
+
+
+def test_the_law_turns_the_heavy_vector_by_the_way_rolled_until_it_answers() -> None:
+    """mm/s²: a heavy vector pointing up (0,0,H) on a ball rolling +x has turned toward +x by the way rolled in `_late` (toward the heavy side, as the
+    simulator pulls it, plant/rolling.py), and at rest it is in the pull unturned."""
+    law = Balancer(K_BALL, PIVOT, 12.0, ControlSpec())
+    law.shape(15.0, RATE)
+    phi = 200.0 * law._late / 20.0  # pyright: ignore[reportPrivateUsage] -- _late is the prediction's horizon under test
+    b = law._bias(ball_at(vel=(200.0, 0.0), heavy=(0.0, 0.0, 180.0), radius=20.0))  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType] -- _bias is the law's prediction under test
+    assert b[0] == pytest.approx(180.0 * math.sin(phi), rel=1e-9) and b[1] == pytest.approx(0.0, abs=1e-9), b
+    at_rest = law._bias(ball_at(vel=(0.0, 0.0), heavy=(30.0, -40.0, 180.0), radius=20.0))  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType] -- _bias is the law's prediction under test
+    assert np.allclose(at_rest, [30.0, -40.0]), at_rest

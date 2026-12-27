@@ -71,13 +71,15 @@ def _cross(a, b):
 
 # ---------------------------------------------------------------- control/kfkernel.py
 
-KF = {  # KFSpec's numbers, written out (this module builds no filter)
+KF = {  # KFSpec's numbers, written out (this module builds no filter); radius_mm below is the sighting's, not the spec's
     "meas_mm": 0.3,
     "accel": 30.0,
     "uneven": 350.0,
     "uneven_mm": 2.5,
     "sight_mm": 0.2,
     "sight_way": 1.0,
+    "heavy_sd": 70.0,
+    "heavy_walk": 3.0,
     "v0": 300.0,
     "level0": 240.0,
     "drag0": 120.0,
@@ -86,12 +88,12 @@ KF = {  # KFSpec's numbers, written out (this module builds no filter)
     "adapt": 0.02,
     "adapt_scale": 1.5,
 }
-_Kf = namedtuple("_Kf", KF)
+_Kf = namedtuple("_Kf", [*KF, "radius_mm"], defaults=[33.5])
 
 
 def kf_state(m: Mix) -> tuple[np.ndarray, np.ndarray]:
     """A ball anywhere the filter can have it, and a covariance (L Lᵀ, of what each number can be off by)."""
-    most = (*[150.0] * 2, *[900.0] * 2, *[500.0] * 2, *[200.0] * 2, 400.0, 0.3, *[150.0] * 3, *[0.3] * 5)
+    most = (*[150.0] * 2, *[900.0] * 2, *[500.0] * 2, *[200.0] * 2, 400.0, 0.3, *[150.0] * 3, *[0.3] * 5, *[250.0] * 3)
     x = np.array([m.span(-v, v) for v in most])
     x[8] = abs(x[8])
     L = [
@@ -131,7 +133,7 @@ def kf_frames(n: int = 40, chunk: int = 10, seed: int = 12) -> dict:
     s = _Kf(**KF)
     for i in range(n):
         x, now, P = np.zeros(kfkernel.N), np.zeros(kfkernel.N), np.zeros((kfkernel.N, kfkernel.N))
-        k, Z = np.zeros(kfkernel.M), np.zeros((kfkernel.FRAMES, 7))
+        k, Z = np.zeros(kfkernel.M), np.zeros((kfkernel.FRAMES, 10))
         k[kfkernel.NOISE] = 0.04
         p, v, pull = m.vec(2, -60.0, 60.0), [0.0, 0.0], m.vec(2, -200.0, 200.0)
         drag, frees, wide = m.span(0.0, 300.0), m.span(0.1, 1.2), m.span(0.05, 0.4)
