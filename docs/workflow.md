@@ -60,6 +60,7 @@
 
 - `jobdesk run --why "<為什麼>" -c 2 -m 2.5 -- uv run python -m evals.servedbalance [--cases a,b,c,d,e] [--seeds 4] [--shard i/k]` — 每趟約 1 分鐘：這份 checkout 的主機、守護程式與模擬板一起跑平衡，從 REAL 12-24 的起始球位開始；每趟一行、每案例一行（成功率、安定時間、rms、最大誤差、擺動、tube 出界）。改控制律或守護程式時用它判斷，`evals.balltests` 的模擬不含守護程式。
 - `uv run python -m evals.balltests` — 球的測試，見上節 → `<state>/balltests/balltests.json`。
+- `uv run python -m evals.ballid [--seeds 0-2] [--secs 60]` — 這顆球是什麼（目前只在模擬）：搖晃一分鐘，印半徑、k = I/(m·r²) 與誤差（誤差允許時加 solid／thick shell／thin shell 的字，假設一顆均質空心球、裡面沒有東西）、質心偏移、阻力；`--study 0-49 [--jobs 4]` 跑模擬研究（每行一顆球的 JSON，stderr 是匯總表）。
 - `uv run python -m evals.simgap sim|real|cover` — 模擬抽出來的一批機器，蓋不蓋得住實機：同一關的模擬與實機錄影讀出同一組數字（增益、延遲、阻力、模型解釋不了的力、手抖各頻段），`cover` 說每個數字實機落在模擬的哪裡：蓋住、落在外面（缺了什麼）、抽得太寬。模擬對不上實機時改的是抽樣的範圍或補上缺的干擾，不是把一個常數調到像。機器怎麼抽只在 `evals/machines.py`，球怎麼抽只在 `hw/ballsample.py`。`cover` 另外說所有數字一起看時，實機那一趟像不像模擬裡的任何一趟。
 - `uv run --with sbi==0.28.1 python -m evals.allowed BALL --real … --sim …（`simgap sim --wide` 的列）[--without H]` — 從實機錄影學出哪些機器說得通，寫成 `evals/allowed_<球>.json`；`simgap sim --learned` 就抽這些機器。換了球、機器修過或錄影變多時重學。先 `--without H` 學一次，用沒學過的 H 跑 `cover`；過了才用全部的錄影學要留下的那份。
 - `uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 [--profile]` — RL 環境（`evals/ballenv.py`）：一個球測試的程式＋一台 `draw(seed)` 抽出的機器，走球測試同一個模擬器與主機路徑；動作是加在控制律傾角上的殘差（零動作＝控制律本身，cone 與 rate 照綁），obs 只有主機當下知道的（晚到的 sighting、問過的傾角、目標與它 0.4 秒內要去的地方、控制律這一刻想要的傾角），critic 用 `info["privileged"]`（真狀態＋抽到的數字）。gymnasium 不是此 repo 的依賴（2026-12-26 查，現行 1.4.0），故 plain class 用同一 reset/step 簽名，訓練程式落地時再加依賴。
