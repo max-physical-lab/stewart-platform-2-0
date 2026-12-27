@@ -336,7 +336,8 @@ def _player(live, mode: Balance, tr: Trial, meter: Meter, rig: dict) -> ballplay
     assert test is not None and isinstance(mode.policy, Targets)  # (`_start`: ballplay.check)
     log, fps = live.session.log, camera_fps(rig)
 
-    way_t = mode.approach[0].T if getattr(mode, "approach", None) else 0.0
+    approach = getattr(mode, "approach", None)
+    way_t = float(approach[0].T) if approach else 0.0
 
     def start(t: float) -> None:
         live.trials.trial = begun = tr.begin(t, way_t)
@@ -357,7 +358,8 @@ def begin_trial(live, p: Request, mode: Balance, hold) -> None:
     s = live.session
     automodes.rebase(mode, s.runner.next)  # (the way home starts at the next tick: building took seconds)
     # (a ball test's start allowance: the way home first (its planned T, the fixed way), then the ball to CENTRE)
-    way_t = mode.approach[0].T if getattr(mode, "approach", None) else 0.0
+    approach = getattr(mode, "approach", None)
+    way_t = float(approach[0].T) if approach else 0.0
     secs = p.secs if p.test is None else balltests.START_S + way_t
     tr = Trial(p.mode, p.scale, s.host.t, secs, p.record, p.ctl, p.test, asked=p.asked)
     plant = s.ready()[0]

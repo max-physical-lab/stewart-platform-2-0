@@ -248,14 +248,14 @@ def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_star
             await until(lambda: s.host.t >= trial.t0 + trial.secs - 0.2, 60)
             assert np.abs(s.host.setpoint - mode.base).max() > 1.0, s.host.setpoint  # tilted while it balances
             await until(lambda: mode.ending, 60)
-            tilted, moved, ask = s.host.setpoint.copy(), threading.Event(), realmodes.ask
+            tilted, moved, ask = s.host.setpoint.copy(), threading.Event(), realmodes.ask_way_home
 
             def planned_meanwhile(*args, **kw):  # (a plan made before the plate moves is a good one: it would start)
                 way = ask(*args, **kw)
                 assert moved.wait(60)
                 return way
 
-            monkeypatch.setattr(realmodes, "ask", planned_meanwhile)
+            monkeypatch.setattr(realmodes, "ask_way_home", planned_meanwhile)
             await a.send_str(start)
             await until(lambda: not np.allclose(s.host.setpoint, tilted), 60)
             moved.set()
