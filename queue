@@ -4318,3 +4318,23 @@ bid-ga2 cmd ball-identity bid-ga2 PYTHONPATH=. timeout 290 uv run python -m eval
 bid-lint4 cmd ball-identity bid-lint4 npm run lint > $OUT/r.txt 2>&1
 bid-test4 cmd ball-identity bid-test4 sh tools/test-one.sh tests/test_ballid.py > $OUT/r.txt 2>&1
 bid-card1 cmd ball-identity bid-card1 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --seeds 0 --secs 30 > $OUT/r.txt 2>&1
+bidv-200 cmd ball-identity bidv-200 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 200-209 --jobs 4 > $OUT/r.txt'
+bidv-210 cmd ball-identity bidv-210 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 210-219 --jobs 4 > $OUT/r.txt'
+bidv-220 cmd ball-identity bidv-220 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 220-229 --jobs 4 > $OUT/r.txt'
+bidv-230 cmd ball-identity bidv-230 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 230-239 --jobs 4 > $OUT/r.txt'
+bidv-240 cmd ball-identity bidv-240 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 240-249 --jobs 4 > $OUT/r.txt'
+bidv-250 cmd ball-identity bidv-250 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 250-259 --jobs 4 > $OUT/r.txt'
+bidv-260 cmd ball-identity bidv-260 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 260-269 --jobs 4 > $OUT/r.txt'
+bidv-270 cmd ball-identity bidv-270 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 270-279 --jobs 4 > $OUT/r.txt'
+bidv-280 cmd ball-identity bidv-280 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 280-289 --jobs 4 > $OUT/r.txt'
+bidv-290 cmd ball-identity bidv-290 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 290-299 --jobs 4 > $OUT/r.txt'
+bidv-300 cmd ball-identity bidv-300 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 300-309 --jobs 4 > $OUT/r.txt'
+bidv-310 cmd ball-identity bidv-310 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 310-319 --jobs 4 > $OUT/r.txt'
+bidv-320 cmd ball-identity bidv-320 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 320-329 --jobs 4 > $OUT/r.txt'
+bidv-330 cmd ball-identity bidv-330 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 330-339 --jobs 4 > $OUT/r.txt'
+bidv-340 cmd ball-identity bidv-340 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 340-349 --jobs 4 > $OUT/r.txt'
+bidv-350 cmd ball-identity bidv-350 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 350-359 --jobs 4 > $OUT/r.txt'
+bidv-360 cmd ball-identity bidv-360 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 360-369 --jobs 4 > $OUT/r.txt'
+bidv-370 cmd ball-identity bidv-370 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 370-379 --jobs 4 > $OUT/r.txt'
+bidv-380 cmd ball-identity bidv-380 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 380-389 --jobs 4 > $OUT/r.txt'
+bidv-390 cmd ball-identity bidv-390 sh -c 'PYTHONPATH=. timeout 290 uv run --frozen python -m evals.ballid --study 390-399 --jobs 4 > $OUT/r.txt'
