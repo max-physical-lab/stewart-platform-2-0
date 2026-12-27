@@ -4012,3 +4012,4 @@ lop2-pb008 cmd ball-heavy-side lop2-pb008 echo IiIibG9wMiBwYWlyZWQgYmFsbHRlc3Qgc
 2057lint3 cmd arrived-ball-stays 2057lint3 npm run lint > $OUT/r.txt 2>&1
 2057v_test_ball_push cmd arrived-ball-stays 2057v_test_ball_push sh tools/test-one.sh tests/test_ball_push.py > $OUT/r.txt 2>&1
 2057v_test_balancer cmd arrived-ball-stays 2057v_test_balancer sh tools/test-one.sh tests/test_balancer.py > $OUT/r.txt 2>&1
+2057v_test_ballfilter cmd arrived-ball-stays 2057v_test_ballfilter sh tools/test-one.sh tests/test_ballfilter.py > $OUT/r.txt 2>&1
