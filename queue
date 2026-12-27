@@ -121,6 +121,36 @@ be-bench2 cmd ball-env be-ballenv-bench2 uv run python -m evals.ballenv G1 --see
 be-test3 cmd ball-env be-ballenv-test3 sh tools/test-one.sh tests/test_ballenv.py
 be-lint3 cmd ball-env be-ballenv-lint3 npm run lint
 be-bench3 cmd ball-env be-ballenv-bench3 uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
+shk5-s1-tennis-F1 cmd less-shake-trial5 shk5-s1-tennis-F1 uv run --frozen python -m evals.shake --kind tennis --tests F1,F2,F5 --seeds 800-807 --ctl 's1:soft=1,soft_turn=500,gives=1,gives_mm=16' --workers 4
+shk5-s1-tennis-F8 cmd less-shake-trial5 shk5-s1-tennis-F8 uv run --frozen python -m evals.shake --kind tennis --tests F8,F10,F3 --seeds 800-807 --ctl 's1:soft=1,soft_turn=500,gives=1,gives_mm=16' --workers 4
+shk5-s1-tennis-F4 cmd less-shake-trial5 shk5-s1-tennis-F4 uv run --frozen python -m evals.shake --kind tennis --tests F4,F6,F7 --seeds 800-807 --ctl 's1:soft=1,soft_turn=500,gives=1,gives_mm=16' --workers 4
+shk5-s2-tennis-F1 cmd less-shake-trial5 shk5-s2-tennis-F1 uv run --frozen python -m evals.shake --kind tennis --tests F1,F2,F5 --seeds 800-807 --ctl 's2:soft=1,soft_turn=300,gives=1,gives_mm=16' --workers 4
+shk5-s2-tennis-F8 cmd less-shake-trial5 shk5-s2-tennis-F8 uv run --frozen python -m evals.shake --kind tennis --tests F8,F10,F3 --seeds 800-807 --ctl 's2:soft=1,soft_turn=300,gives=1,gives_mm=16' --workers 4
+shk5-s2-tennis-F4 cmd less-shake-trial5 shk5-s2-tennis-F4 uv run --frozen python -m evals.shake --kind tennis --tests F4,F6,F7 --seeds 800-807 --ctl 's2:soft=1,soft_turn=300,gives=1,gives_mm=16' --workers 4
+shk5-s3-tennis-F1 cmd less-shake-trial5 shk5-s3-tennis-F1 uv run --frozen python -m evals.shake --kind tennis --tests F1,F2,F5 --seeds 800-807 --ctl 's3:soft=1,soft_turn=500,near=7,far=12' --workers 4
+shk5-s3-tennis-F8 cmd less-shake-trial5 shk5-s3-tennis-F8 uv run --frozen python -m evals.shake --kind tennis --tests F8,F10,F3 --seeds 800-807 --ctl 's3:soft=1,soft_turn=500,near=7,far=12' --workers 4
+shk5-s3-tennis-F4 cmd less-shake-trial5 shk5-s3-tennis-F4 uv run --frozen python -m evals.shake --kind tennis --tests F4,F6,F7 --seeds 800-807 --ctl 's3:soft=1,soft_turn=500,near=7,far=12' --workers 4
+shk5-base-tennis-F4 cmd less-shake-trial5 shk5-base-tennis-F4 uv run --frozen python -m evals.shake --kind tennis --tests F4,F6,F7 --seeds 800-807 --ctl 'base:' --workers 4
+shk5-r16-tennis-F1 cmd less-shake-trial5 shk5-r16-tennis-F1 uv run --frozen python -m evals.shake --kind tennis --tests F1,F2,F5 --seeds 800-807 --ctl 'r16:gives=1,gives_mm=16' --workers 4
+shk5-r16-tennis-F8 cmd less-shake-trial5 shk5-r16-tennis-F8 uv run --frozen python -m evals.shake --kind tennis --tests F8,F10,F3 --seeds 800-807 --ctl 'r16:gives=1,gives_mm=16' --workers 4
+shk5-r16-tennis-F4 cmd less-shake-trial5 shk5-r16-tennis-F4 uv run --frozen python -m evals.shake --kind tennis --tests F4,F6,F7 --seeds 800-807 --ctl 'r16:gives=1,gives_mm=16' --workers 4
+shk5-r16-tennis-G1 cmd less-shake-trial5 shk5-r16-tennis-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1,G2,G4 --seeds 800-807 --ctl 'r16:gives=1,gives_mm=16' --workers 4
+shk5-r16-tennis-H2 cmd less-shake-trial5 shk5-r16-tennis-H2 uv run --frozen python -m evals.shake --kind tennis --tests H2,H3,H5 --seeds 800-807 --ctl 'r16:gives=1,gives_mm=16' --workers 4
+shk5-s1-rand-F1 cmd less-shake-trial5 shk5-s1-rand-F1 uv run --frozen python -m evals.shake --kind rand --tests F1,F2,F5 --seeds 800-807 --ctl 's1:soft=1,soft_turn=500,gives=1,gives_mm=16' --workers 4
+shk5-s1-rand-F8 cmd less-shake-trial5 shk5-s1-rand-F8 uv run --frozen python -m evals.shake --kind rand --tests F8,F10,F3 --seeds 800-807 --ctl 's1:soft=1,soft_turn=500,gives=1,gives_mm=16' --workers 4
+shk5-s1-rand-F4 cmd less-shake-trial5 shk5-s1-rand-F4 uv run --frozen python -m evals.shake --kind rand --tests F4,F6,F7 --seeds 800-807 --ctl 's1:soft=1,soft_turn=500,gives=1,gives_mm=16' --workers 4
+shk5-s2-rand-F1 cmd less-shake-trial5 shk5-s2-rand-F1 uv run --frozen python -m evals.shake --kind rand --tests F1,F2,F5 --seeds 800-807 --ctl 's2:soft=1,soft_turn=300,gives=1,gives_mm=16' --workers 4
+shk5-s2-rand-F8 cmd less-shake-trial5 shk5-s2-rand-F8 uv run --frozen python -m evals.shake --kind rand --tests F8,F10,F3 --seeds 800-807 --ctl 's2:soft=1,soft_turn=300,gives=1,gives_mm=16' --workers 4
+shk5-s2-rand-F4 cmd less-shake-trial5 shk5-s2-rand-F4 uv run --frozen python -m evals.shake --kind rand --tests F4,F6,F7 --seeds 800-807 --ctl 's2:soft=1,soft_turn=300,gives=1,gives_mm=16' --workers 4
+shk5-s3-rand-F1 cmd less-shake-trial5 shk5-s3-rand-F1 uv run --frozen python -m evals.shake --kind rand --tests F1,F2,F5 --seeds 800-807 --ctl 's3:soft=1,soft_turn=500,near=7,far=12' --workers 4
+shk5-s3-rand-F8 cmd less-shake-trial5 shk5-s3-rand-F8 uv run --frozen python -m evals.shake --kind rand --tests F8,F10,F3 --seeds 800-807 --ctl 's3:soft=1,soft_turn=500,near=7,far=12' --workers 4
+shk5-s3-rand-F4 cmd less-shake-trial5 shk5-s3-rand-F4 uv run --frozen python -m evals.shake --kind rand --tests F4,F6,F7 --seeds 800-807 --ctl 's3:soft=1,soft_turn=500,near=7,far=12' --workers 4
+shk5-base-rand-F4 cmd less-shake-trial5 shk5-base-rand-F4 uv run --frozen python -m evals.shake --kind rand --tests F4,F6,F7 --seeds 800-807 --ctl 'base:' --workers 4
+shk5-r16-rand-F1 cmd less-shake-trial5 shk5-r16-rand-F1 uv run --frozen python -m evals.shake --kind rand --tests F1,F2,F5 --seeds 800-807 --ctl 'r16:gives=1,gives_mm=16' --workers 4
+shk5-r16-rand-F8 cmd less-shake-trial5 shk5-r16-rand-F8 uv run --frozen python -m evals.shake --kind rand --tests F8,F10,F3 --seeds 800-807 --ctl 'r16:gives=1,gives_mm=16' --workers 4
+shk5-r16-rand-F4 cmd less-shake-trial5 shk5-r16-rand-F4 uv run --frozen python -m evals.shake --kind rand --tests F4,F6,F7 --seeds 800-807 --ctl 'r16:gives=1,gives_mm=16' --workers 4
+shk5-r16-rand-G1 cmd less-shake-trial5 shk5-r16-rand-G1 uv run --frozen python -m evals.shake --kind rand --tests G1,G2,G4 --seeds 800-807 --ctl 'r16:gives=1,gives_mm=16' --workers 4
+shk5-r16-rand-H2 cmd less-shake-trial5 shk5-r16-rand-H2 uv run --frozen python -m evals.shake --kind rand --tests H2,H3,H5 --seeds 800-807 --ctl 'r16:gives=1,gives_mm=16' --workers 4
 shk4-base-tennis-F1 cmd less-shake-trial3 shk4-base-tennis-F1 uv run --frozen python -m evals.shake --kind tennis --tests F1,F2,F5 --seeds 800-807 --ctl 'base:' --workers 4
 shk4-rt8-tennis-F1 cmd less-shake-trial3 shk4-rt8-tennis-F1 uv run --frozen python -m evals.shake --kind tennis --tests F1,F2,F5 --seeds 800-807 --ctl 'rt8:gives=1,gives_mm=16,turn=800' --workers 4
 shk4-rt5-tennis-F1 cmd less-shake-trial3 shk4-rt5-tennis-F1 uv run --frozen python -m evals.shake --kind tennis --tests F1,F2,F5 --seeds 800-807 --ctl 'rt5:gives=1,gives_mm=16,turn=500' --workers 4
