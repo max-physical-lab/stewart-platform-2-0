@@ -4973,3 +4973,4 @@ pr2jq35 cmd path-recovers pr2j35 echo IiIicHIyOiBraWNrIHJ1bGVyICsgQiBmcm9udGllci
 calmw7 cmd one-calm-way calmway2-lint npm run lint
 calmw8 cmd one-calm-way calmway2-home-rate sh tools/test-one.sh tests/test_home_rate_bound.py
 calmw9 cmd one-calm-way calmway2-plan-accel sh tools/test-one.sh tests/test_plan_accel.py
+calmw10 cmd one-calm-way calmway2-balance-start sh tools/test-one.sh tests/test_balance_start.py
