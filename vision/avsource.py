@@ -201,7 +201,7 @@ def _drop(frame: Any) -> None:
     if isinstance(frame, _Held):
         try:
             frame.release()
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001 (the wakeup, stop or next camera behind the drop still runs)
             event(_LOG, logging.WARNING, "camera_frame", f"releasing a frame buffer failed: {e!r}")
 
 
