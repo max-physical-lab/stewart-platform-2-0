@@ -3722,3 +3722,4 @@ lopa132 cmd ca8dd3d6f9aec9e8611032969c0480ea85b7e586 lop-a-h5-soft uv run python
 lopw101 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-w-f1-rand uv run python -m evals.balltests F1 --seeds 0-15 --truth rand -j 4 > $OUT/r.txt 2>&1
 lopw102 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-w-f2-rand uv run python -m evals.balltests F2 --seeds 0-15 --truth rand -j 4 > $OUT/r.txt 2>&1
 lopw103 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-w-f4-rand uv run python -m evals.balltests F4 --seeds 0-15 --truth rand -j 4 > $OUT/r.txt 2>&1
+lopw104 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-w-f6-rand uv run python -m evals.balltests F6 --seeds 0-15 --truth rand -j 4 > $OUT/r.txt 2>&1
