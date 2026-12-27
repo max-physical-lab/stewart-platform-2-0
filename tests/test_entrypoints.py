@@ -21,7 +21,7 @@ ROOT = (
 
 REG = ROOT / "deploy" / "entrypoints.json"
 LISTENER = re.compile(
-    r"run_app\(|serve_with_signals\(|HTTPServer\(|serve_forever\(|TCPSite\(|serial\.Serial\(|open_serial\(|SerialTransport\(|UsbSource\(|cv2\.VideoCapture\("
+    r"run_app\(|serve_with_signals\(|HTTPServer\(|serve_forever\(|TCPSite\(|serial\.Serial\(|open_serial\(|SerialTransport\(|UsbSource\(|cv2\.VideoCapture\(|\.AVCaptureSession\."
 )
 MAIN = re.compile(r"""if __name__ == ["']__main__["']""")
 ROLES = {"service", "client", "lab", "analysis", "study", "build", "tool", "library"}
