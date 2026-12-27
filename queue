@@ -3612,3 +3612,6 @@ lopb013 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f6-soft uv run python
 2057k8b20 cmd arrived-ball-stays 2057k8b20 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 --seeds 20-29 -j 4 --ctl e=1.5,calm=8 > $OUT/r.txt
 2057k8a30 cmd arrived-ball-stays 2057k8a30 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 --seeds 30-39 -j 4 --ctl e=1.0,calm=8 > $OUT/r.txt
 2057k8b30 cmd arrived-ball-stays 2057k8b30 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 --seeds 30-39 -j 4 --ctl e=1.5,calm=8 > $OUT/r.txt
+2149s-av2 cmd camera-keeps-its-rate 2149s-av2 sh tools/test-one.sh tests/test_avsource.py
+2149s-role2 cmd camera-keeps-its-rate 2149s-role2 sh tools/test-one.sh tests/test_threadqos_role.py
+2149s-lint2 cmd camera-keeps-its-rate 2149s-lint2 npm run lint
