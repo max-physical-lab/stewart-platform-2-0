@@ -5239,3 +5239,4 @@ bh6t7 cmd ball-card-hub bh-t-verbs sh tools/test-one.sh tests/test_verbs.py test
 bh6t8 cmd ball-card-hub bh-t-oneimpl sh tools/test-one.sh tests/test_one_implementation.py
 bh6t9 cmd ball-card-hub bh-t-balref sh tools/test-one.sh tests/test_balance_reference.py
 bh7lint cmd ball-card-hub bh-lint2 npm run lint
+bh7verb cmd ball-card-hub bh-t-verbs2 sh tools/test-one.sh tests/test_verbs.py tests/test_verbs_parity.py
