@@ -4979,3 +4979,4 @@ calmw12 cmd one-calm-way calmway3-lint npm run lint
 calmw13 cmd one-calm-way calmway3-balance-start sh tools/test-one.sh tests/test_balance_start.py
 calmw14 cmd one-calm-way calmway3-weaken uv run python tools/test_weaken_check.py 3198eb1c84 HEAD
 calmw15 cmd one-calm-way calmway3-home-rate sh tools/test-one.sh tests/test_home_rate_bound.py
+calmw16 cmd one-calm-way calmway3-plan-accel sh tools/test-one.sh tests/test_plan_accel.py
