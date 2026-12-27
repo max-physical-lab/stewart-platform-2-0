@@ -13,6 +13,9 @@ balancer turns the plate about the point where its rotation leaves the ball alon
   in motion and reading noise at rest: one of 500 mm/s² per √s is off by as much as the whole pull while a tennis ball moves (tests/test_ballfilter.py).
 - f, the drag of its rolling, which turns with the way it goes: kept apart from g, since it turns at once when the ball does.
 - c, by how much the ball feels a tilt more than one of the host's k.
+- the sighting's own error: how far off its middle a ball that is not alike all round is taken to be, by the side it shows. What a frame sees is the
+  place and this error together. It stands still with the ball and changes as g does with the way rolled, which costs no acceleration where a real movement
+  does: that tells the two apart. Its size is not learnt: any ball may have it, and one that has none is told no worse for it (tests/test_ballfilter.py).
 
 **A ball that lies** says only that friction holds it: the tilt does not move it, so the frames say nothing about g, and a filter that goes on would take
 its hold for a pull. It is said to lie once its frames show no speed (control/kfkernel.py `_stands`), and that is the one time it tells of its pull: nothing
@@ -59,6 +62,8 @@ class KFSpec:
     accel: float = 30.0  # mm/s^1.5 (√PSD), unmodeled white acceleration: low, so camera noise does not read as velocity
     uneven: float = 350.0  # mm/s², σ of the pull of one place about the plate's level (a tennis ball's: 180; docs/balance-limits.md)
     uneven_mm: float = 2.5  # mm, the way over which it changes
+    sight_mm: float = 0.2  # mm, σ per axis of the error of a sighting that turns with the ball: a capsule-toy ball's measured 0.21 (hw/ballsample.py)
+    sight_way: float = 1.0  # mm, the way over which it changes: that ball's
     v0: float = 300.0  # mm/s, initial speed uncertainty
     level0: float = 240.0  # mm/s², initial uncertainty of the level and the most it is taken for: REAL's base leans by up to 2.1° (17 runs of 12-25)
     drag0: float = 120.0  # mm/s², the drag of a ball nothing is known of,

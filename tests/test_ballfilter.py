@@ -20,6 +20,15 @@ def uneven(p: Vec) -> Vec:
     return 180.0 * np.array([math.sin(p[0] / 4.2), math.sin(p[1] / 4.2 + 1.0)])
 
 
+def sight_error(sd: float, length: float, seed=3) -> Callable[[Vec], Vec]:
+    """mm, a sighting error of `sd` per axis that is another after `length` mm of way rolled: waves over the way rolled (hw/ball.py `sight`)."""
+    rng = np.random.default_rng(seed)
+    k = rng.normal(0, 1.0 / length, (16, 2))
+    ph = rng.uniform(0, 2 * math.pi, 16)
+    amp = sd * length * math.sqrt(2.0 / 16)
+    return lambda q: (amp * np.sin(k @ q + ph)) @ k
+
+
 class Ball:
     """A ball seen by the filter: `tilt(t)` the acceleration the plate gives it, `pull(p)` what else does, `hold` how much of both it takes to move it."""
 
@@ -33,15 +42,18 @@ class Ball:
         noise=0.15,
         seed=0,
         odd=0.0,
+        sight: Callable[[Vec], Vec] | None = None,
     ):
-        """`odd`: the share of its frames that saw something else, 20 mm off this way or that."""
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `sight`: how far off its middle the camera takes it,
+        by the way it has rolled to where it is seen from."""
         self.kf, self.t = BallKF(0.55), 0.0
         self.p, self.v = np.array(p, float), np.array(v, float)
         self.drag, self.hold, self.pull = drag, hold, pull or (lambda p: np.zeros(2))
         self.noise, self.rng, self.n, self.odd = noise, np.random.default_rng(seed), 0, odd
+        self.sight = sight or (lambda p: np.zeros(2))
 
     def seen(self, off=(0.0, 0.0)) -> None:
-        self.kf.correct(self.t, self.p + off + self.rng.normal(0, self.noise, 2))
+        self.kf.correct(self.t, self.p + off + self.sight(self.p) + self.rng.normal(0, self.noise, 2))
 
     def run(
         self,
@@ -463,3 +475,31 @@ def test_the_numbers_a_kernel_is_given_are_all_it_reads():
         x = b.kf.state()["pos"].copy()
         b.kf.correct(b.t - late, b.p + 3.0)
         assert np.array_equal(b.kf.state()["pos"], x)
+
+
+@pytest.mark.parametrize(
+    ("speed", "way", "sd", "most"),
+    [
+        (30.0, 1.0, 0.0, 1.6),
+        (100.0, 1.0, 0.0, 2.0),
+        (30.0, 1.0, 0.2, 7.7),
+        (50.0, 1.0, 0.2, 8.7),
+        (100.0, 3.0, 0.2, 9.2),
+    ],
+)
+def test_a_ball_seen_off_its_middle_is_not_read_as_faster_or_slower(speed, way, sd, most):
+    """mm/s, rms of the speed told less the true one, over the last 3 s of three even rolls. `sd` (mm, per axis) and `way` (mm) of the error: a capsule-toy
+    ball's, and one that changes more slowly. With an error taken for new in every frame it is 8.0, 9.3 and 10.0; a ball that has none is told as well."""
+    off = []
+    for seed in range(3):
+        error = sight_error(sd, way, seed + 3) if sd else None
+        b = Ball(v=(speed, 0.0), drag=DRAG, noise=0.05, seed=seed, sight=error)
+        told = []
+
+        def look(s, b=b, told=told):
+            if s["ok"]:
+                told.append(s["vel"] - b.v)
+
+        b.run(4.0, lambda t: np.array([DRAG, 0.0]), look)
+        off += told[round(1.0 / DT) :]
+    assert math.sqrt(np.mean(np.sum(np.square(off), axis=1))) < most

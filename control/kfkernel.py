@@ -1,8 +1,9 @@
 """The steps of the ball's filter, compiled; the model they stand for is control/estimator.py's. No call here is answered by the platform's math
 library (`math.sqrt` is IEEE's), so their results are the same bits on every platform (tests/test_kfkernel.py).
 
-    x (13,)          the ball: place 0:2, speed 2:4, pull 4:6, level 6:8, drag 8, gain 9, slope of the pull 10:13 (xx, xy, yy)
-    P (13, 13)       its covariance
+    x (18,)          the ball: place 0:2, speed 2:4, pull 4:6, level 6:8, drag 8, gain 9, slope of the pull 10:13 (xx, xy, yy), sighting error
+                     13:15 and its slope along the way rolled 15:18 (xx, xy, yy)
+    P (18, 18)       its covariance
     m (14,)          what else is known of it: LIES, AT (2), NOISE, COUNT, SINCE, MISS, ODD, ODDS (2 × 3)
     Z (FRAMES, 7)    its last frames, a ring: (t, x, y); the odd ones are not among them; and level, drag and gain as they were told before each
     s                KFSpec's numbers by name
@@ -19,7 +20,7 @@ from source.jitcache import fresh
 
 fresh(__file__)
 
-N = 13
+N = 18
 # m: 1 while it lies; where it does, or did last (mm); the frames' noise (mm²); how many; since when it lies; what the frames miss its forecast by, as a
 # share of the variance that is expected of it; how many odd ones came in a row (2 at most), and the last two of them: (t, x, y) each, the older first
 LIES, AT, NOISE, COUNT, SINCE, MISS, ODD, ODDS, M = 0, 1, 3, 4, 5, 6, 7, 8, 14
@@ -64,19 +65,26 @@ def ahead(x, a0, a1, dt, s):
     x[3] = (vy + ((1 + x[9]) * a1 + x[5]) * dt) / slows
     x[0] += (vx + x[2]) * dt / 2
     x[1] += (vy + x[3]) * dt / 2
-    keep, back = _keeps(speed2, dt, s), dt / (s.uneven_mm * s.uneven_mm)
-    ex, ey = x[4] - x[6], x[5] - x[7]
-    x[10] = keep * (x[10] - back * ex * vx)
-    x[11] = keep * (x[11] - back * (ex * vy + ey * vx) / 2)
-    x[12] = keep * (x[12] - back * ey * vy)
-    x[4] += (x[10] * vx + x[11] * vy) * dt
-    x[5] += (x[11] * vx + x[12] * vy) * dt
+    _changes(x, 4, 10, x[4] - x[6], x[5] - x[7], vx, vy, dt, s.uneven_mm)
+    _changes(x, 13, 15, x[13], x[14], vx, vy, dt, s.sight_way)
 
 
 @numba.njit(cache=True)
-def _keeps(speed2, dt, s):
-    """The share of the pull's slope that is left after dt s at that speed."""
-    u = 1 + math.sqrt(speed2) * dt / s.uneven_mm
+def _changes(x, i, j, ex, ey, vx, vy, dt, way):
+    """What a ball meets as it rolls and is another after `way` mm (x[i:i + 2], off its mean by e; its slope x[j:j + 3]), dt s on: the pull of its place,
+    the error of its sighting."""
+    keep, back = _keeps(vx * vx + vy * vy, dt, way), dt / (way * way)
+    x[j] = keep * (x[j] - back * ex * vx)
+    x[j + 1] = keep * (x[j + 1] - back * (ex * vy + ey * vx) / 2)
+    x[j + 2] = keep * (x[j + 2] - back * ey * vy)
+    x[i] += (x[j] * vx + x[j + 1] * vy) * dt
+    x[i + 1] += (x[j + 1] * vx + x[j + 2] * vy) * dt
+
+
+@numba.njit(cache=True)
+def _keeps(speed2, dt, way):
+    """The share of such a slope that is left after dt s at that speed."""
+    u = 1 + math.sqrt(speed2) * dt / way
     return 1 / (u * u)
 
 
@@ -99,23 +107,33 @@ def slopes(x, a0, a1, dt, s):
         F[0, j], F[1, j] = F[2, j] * dt / 2, F[3, j] * dt / 2
     F[0, 2] += dt / 2
     F[1, 3] += dt / 2
-    keep, back = _keeps(speed2, dt, s), dt / (s.uneven_mm * s.uneven_mm)
-    ex, ey, d = x[4] - x[6], x[5] - x[7], keep * back
-    F[10, 10] = F[11, 11] = F[12, 12] = keep
-    F[10, 2], F[10, 4], F[10, 6] = -d * ex, -d * vx, d * vx
-    F[12, 3], F[12, 5], F[12, 7] = -d * ey, -d * vy, d * vy
-    F[11, 2], F[11, 4], F[11, 6] = -d * ey / 2, -d * vy / 2, d * vy / 2
-    F[11, 3], F[11, 5], F[11, 7] = -d * ex / 2, -d * vx / 2, d * vx / 2
-    jxx, jyy = keep * (x[10] - back * ex * vx), keep * (x[12] - back * ey * vy)
-    jxy = keep * (x[11] - back * (ex * vy + ey * vx) / 2)
-    for j in range(2, N):
-        F[4, j] += (vx * F[10, j] + vy * F[11, j]) * dt
-        F[5, j] += (vx * F[11, j] + vy * F[12, j]) * dt
-    F[4, 2] += jxx * dt
-    F[4, 3] += jxy * dt
-    F[5, 2] += jxy * dt
-    F[5, 3] += jyy * dt
+    _changes_slopes(F, x, 4, 10, x[4] - x[6], x[5] - x[7], 6, vx, vy, dt, s.uneven_mm)
+    _changes_slopes(F, x, 13, 15, x[13], x[14], -1, vx, vy, dt, s.sight_way)
     return F
+
+
+@numba.njit(cache=True)
+def _changes_slopes(F, x, i, j, ex, ey, mean, vx, vy, dt, way):
+    """`_changes`'s rows of F; `mean`: where x has the mean that e is off by (-1: it is 0)."""
+    keep, back = _keeps(vx * vx + vy * vy, dt, way), dt / (way * way)
+    d = keep * back
+    F[j, j] = F[j + 1, j + 1] = F[j + 2, j + 2] = keep
+    F[j, 2], F[j, i] = -d * ex, -d * vx
+    F[j + 2, 3], F[j + 2, i + 1] = -d * ey, -d * vy
+    F[j + 1, 2], F[j + 1, i] = -d * ey / 2, -d * vy / 2
+    F[j + 1, 3], F[j + 1, i + 1] = -d * ex / 2, -d * vx / 2
+    if mean >= 0:
+        F[j, mean], F[j + 2, mean + 1] = d * vx, d * vy
+        F[j + 1, mean], F[j + 1, mean + 1] = d * vy / 2, d * vx / 2
+    jxx, jyy = keep * (x[j] - back * ex * vx), keep * (x[j + 2] - back * ey * vy)
+    jxy = keep * (x[j + 1] - back * (ex * vy + ey * vx) / 2)
+    for k in range(2, N):
+        F[i, k] += (vx * F[j, k] + vy * F[j + 1, k]) * dt
+        F[i + 1, k] += (vx * F[j + 1, k] + vy * F[j + 2, k]) * dt
+    F[i, 2] += jxx * dt
+    F[i, 3] += jxy * dt
+    F[i + 1, 2] += jxy * dt
+    F[i + 1, 3] += jyy * dt
 
 
 @numba.njit(cache=True)
@@ -137,31 +155,43 @@ def through(F, P):
 
 @numba.njit(cache=True)
 def step(x, P, a0, a1, dt, s):
-    """x and P of a ball that rolls, dt s on. What each step forgets of the pull and of its slope is made up for, so that over a long way they are known as
-    those of any place are: `uneven`² and what that is to a slope."""
+    """x and P of a ball that rolls, dt s on. What each step forgets of the pull, of the sighting's error and of their slopes is made up for, so that over a long
+    way they are known as those of any place and any side are: `uneven`², `sight_mm`² and what that is to a slope."""
     F = slopes(x, a0, a1, dt, s)
     through(F, P)
     for i in range(2):
         P[2 + i, 2 + i] += s.accel * s.accel * dt
         P[6 + i, 6 + i] += LEVEL_WALK * LEVEL_WALK * dt
     P[8, 8] += DRAG_WALK * DRAG_WALK * dt
-    pull2 = s.uneven * s.uneven
-    slope2 = pull2 / (s.uneven_mm * s.uneven_mm)
-    of, any_ = (4, 5, 10, 11, 12), (pull2, pull2, slope2, slope2 / 2, slope2)
-    for i in range(5):
-        P[of[i], of[i]] += any_[i]
-        for j in range(5):
-            for k in range(5):
-                P[of[i], of[j]] -= F[of[i], of[k]] * any_[k] * F[of[j], of[k]]
+    _made_up(F, P, 4, 10, s.uneven, s.uneven_mm)
+    _made_up(F, P, 13, 15, s.sight_mm, s.sight_way)
     ahead(x, a0, a1, dt, s)
 
 
 @numba.njit(cache=True)
+def _made_up(F, P, i, j, sd, way):
+    """What a step forgets of what `_changes` with the way, put back into P: any one's is `sd`."""
+    var, slope = sd * sd, sd * sd / (way * way)
+    of, any_ = (i, i + 1, j, j + 1, j + 2), (var, var, slope, slope / 2, slope)
+    for a in range(5):
+        P[of[a], of[a]] += any_[a]
+        for b in range(5):
+            for c in range(5):
+                P[of[a], of[b]] -= F[of[a], of[c]] * any_[c] * F[of[b], of[c]]
+
+
+@numba.njit(cache=True)
+def _sighting_var(P, i):
+    """The variance of what a frame sees along axis i: the place and the sighting error together."""
+    return P[i, i] + P[13 + i, 13 + i] + 2 * P[i, 13 + i]
+
+
+@numba.njit(cache=True)
 def told(x, P, i, z, R):
-    """Every number of x learns from a reading z of x[i] with the variance R."""
-    K = P[:, i] / (P[i, i] + R)
-    x += K * (z - x[i])
-    P -= np.outer(K, P[i].copy())
+    """Every number of x learns from a reading z of the place and its sighting error along axis i together, with the variance R beyond them."""
+    K = (P[:, i] + P[:, 13 + i]) / (_sighting_var(P, i) + R)
+    x += K * (z - x[i] - x[13 + i])
+    P -= np.outer(K, (P[i] + P[13 + i]).copy())
 
 
 @numba.njit(cache=True)
@@ -197,7 +227,8 @@ def line(Z, n, t0, t1):
 
 @numba.njit(cache=True)
 def _unsure(x, P, level2, s):
-    """What x has of the level (with the variance level2), the drag and the gain may be wrong by as much as any ball's, and nothing is known of its place."""
+    """What x has of the level (with the variance level2), the drag and the gain may be wrong by as much as any ball's, and nothing is known of its place
+    or of a sighting's error."""
     P[4:] = 0.0
     P[:, 4:] = 0.0
     uneven2 = s.uneven * s.uneven
@@ -256,9 +287,9 @@ def _noise(m, Z, t, z0, z1, s):
 
 @numba.njit(cache=True)
 def _rolls(x, P, m, on, R, sv):
-    """The ball that lay rolls: where the line `on` says and as fast, to within sv mm/s."""
+    """The ball that lay rolls: where the line `on` (of sightings) says and as fast, to within sv mm/s."""
     m[LIES] = 0.0
-    x[0], x[1], x[2], x[3] = on[0], on[1], on[2], on[3]
+    x[0], x[1], x[2], x[3] = on[0] - x[13], on[1] - x[14], on[2], on[3]
     P[:4] = 0.0
     P[:, :4] = 0.0
     for i in range(2):
@@ -289,7 +320,7 @@ def _lay(x, P, m, Z, t, z0, z1, blur, a0, a1, R, s):
             return
     m[AT] += 0.05 * (z0 - m[AT])
     m[AT + 1] += 0.05 * (z1 - m[AT + 1])
-    x[0], x[1] = m[AT], m[AT + 1]
+    x[0], x[1] = m[AT] - x[13], m[AT + 1] - x[14]
 
 
 @numba.njit(cache=True)
@@ -299,9 +330,9 @@ def _odd(x, P, m, Z, t, z0, z1, R, s):
     the ball can have brought it there (`far`; for a ball that lay the one way to be odd) that one is not believed either, but where the three lie on one line,
     as two always do: then the ball was hit. It is where they say, and as fast as the time they span can tell, against `v0`. Three that agree with nothing, not
     with each other either, and the last of them within BESIDE, are a camera that has got worse: the noise is taken for twice as much, until they agree again."""
-    dx, dy, n = z0 - x[0], z1 - x[1], m[ODD]
+    dx, dy, n = z0 - x[0] - x[13], z1 - x[1] - x[14], m[ODD]
     off = dx * dx + dy * dy
-    miss = off / ((P[0, 0] + P[1, 1]) / 2 + R)
+    miss = off / ((_sighting_var(P, 0) + _sighting_var(P, 1)) / 2 + R)
     far = miss > ODD_SD * ODD_SD
     if not far:
         m[MISS] = max(m[MISS] * (1 - s.adapt if miss < 2 * HALF * m[MISS] else 1 + s.adapt), MISS_MIN)
@@ -336,13 +367,13 @@ def _hit(x, P, m, Z, said, z0, z1, R, now, s):
     (BESIDE). `now` is then the ball there, as fast as it must have gone since the last frame that was kept (as far as they can tell, against `v0`; the frame
     is no younger than it is `said` to be), until the next frame. The third one decides what is remembered; a plate that waits for it lets the ball go on for
     as long. A frame that is taken for a hit by mistake turns the plate for one frame's time, at no more than its rate bound."""
-    dx, dy = z0 - x[0], z1 - x[1]
+    dx, dy = z0 - x[0] - x[13], z1 - x[1] - x[14]
     off = dx * dx + dy * dy
-    if not ODD_SD * ODD_SD * ((P[0, 0] + P[1, 1]) / 2 + R) < off < BESIDE * BESIDE:
+    if not ODD_SD * ODD_SD * ((_sighting_var(P, 0) + _sighting_var(P, 1)) / 2 + R) < off < BESIDE * BESIDE:
         return False
     gap = said - Z[(int(m[COUNT]) - 1) % FRAMES, 0]
     w = s.v0 * s.v0 / (s.v0 * s.v0 + 2 * R / (gap * gap))
-    now[0], now[1], now[2], now[3] = z0, z1, x[2] + w * dx / gap, x[3] + w * dy / gap
+    now[0], now[1], now[2], now[3] = z0 - x[13], z1 - x[14], x[2] + w * dx / gap, x[3] + w * dy / gap
     return True
 
 
@@ -415,7 +446,7 @@ def frame(x, P, m, Z, t, z0, z1, R, blur, a0, a1, s):
     if yes:
         elsewhere = math.hypot(px - m[AT], py - m[AT + 1]) > 2 * s.uneven_mm
         m[LIES], m[AT], m[AT + 1], m[SINCE] = 1.0, px, py, t
-        x[0], x[1], x[2], x[3] = px, py, 0.0, 0.0
+        x[0], x[1], x[2], x[3] = px - x[13], py - x[14], 0.0, 0.0
         _unlearns(x, m, Z, t - STILL_S)  # (it stood all that time)
         zx, zy, most = -(1 + x[9]) * a0, -(1 + x[9]) * a1, PULL_SD * s.uneven
         if (zx - x[6]) ** 2 + (zy - x[7]) ** 2 > most * most:  # (held by something else, it says nothing)
