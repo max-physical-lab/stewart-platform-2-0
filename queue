@@ -5241,4 +5241,3 @@ bh6t9 cmd ball-card-hub bh-t-balref sh tools/test-one.sh tests/test_balance_refe
 bh7lint cmd ball-card-hub bh-lint2 npm run lint
 bh7verb cmd ball-card-hub bh-t-verbs2 sh tools/test-one.sh tests/test_verbs.py tests/test_verbs_parity.py
 bh8lint cmd ball-card-hub bh-lint3 npm run lint
-bh9emu cmd ball-card-hub bh-t-emu-final sh tools/test-one.sh tests/test_ballid_emu.py -k solid
