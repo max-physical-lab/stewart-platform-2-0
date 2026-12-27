@@ -3574,3 +3574,4 @@ nocam2145sightfin3 cmd sight-turns-with-the-ball nocam2145-hage00 PYTHONPATH=. u
 2149rav4 cmd 2149r-av4 2149r-av4 sh tools/test-one.sh tests/test_avsource.py
 2149rcamd1 cmd 2149r-camd1 2149r-camd1 sh tools/test-one.sh tests/test_thread_qos.py
 2149rcamopen1 cmd 2149r-camopen1 2149r-camopen1 sh tools/test-one.sh tests/test_avsource.py
+2057n10 cmd arrived-ball-stays 2057n10 PYTHONPATH=. uv run --frozen python -m evals.balltests G1 G2 F3 --seeds 0-9 -j 4 --ctl e=1.0 --kf accel=10 > $OUT/r.txt
