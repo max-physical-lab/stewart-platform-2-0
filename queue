@@ -3788,3 +3788,4 @@ lopz732 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-h5-pingb uv run pytho
 lopz733 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f1-tennisa uv run python -m evals.balltests F1 --seeds 100-115 --truth tennis -j 4 > $OUT/r.txt 2>&1
 lopz734 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f1-tennisb uv run python -m evals.balltests F1 --seeds 116-131 --truth tennis -j 4 > $OUT/r.txt 2>&1
 lopz735 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f2-tennisa uv run python -m evals.balltests F2 --seeds 100-115 --truth tennis -j 4 > $OUT/r.txt 2>&1
+lopz736 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-z-f2-tennisb uv run python -m evals.balltests F2 --seeds 116-131 --truth tennis -j 4 > $OUT/r.txt 2>&1
