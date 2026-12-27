@@ -3970,3 +3970,4 @@ lop2-anr008 cmd ball-heavy-side lop2-anr008 echo IiIibG9wMiBwYWlyZWQgYmFsbHRlc3Q
 bid-study2 cmd ball-identity bid-study2 PYTHONPATH=. timeout 290 uv run python -m evals.ballid --study 0-3 --jobs 4 > $OUT/r.txt 2>&1
 2057lint2 cmd arrived-ball-stays 2057lint2 npm run lint > $OUT/r.txt 2>&1
 2057u_test_kfkernel cmd arrived-ball-stays 2057u_test_kfkernel sh tools/test-one.sh tests/test_kfkernel.py > $OUT/r.txt 2>&1
+2057u_test_ballfilter cmd arrived-ball-stays 2057u_test_ballfilter sh tools/test-one.sh tests/test_ballfilter.py > $OUT/r.txt 2>&1
