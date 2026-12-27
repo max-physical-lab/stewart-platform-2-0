@@ -3594,3 +3594,4 @@ lopb007 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f2-tennis uv run pyth
 lopb008 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f2-rand uv run python -m evals.balltests F2 --seeds 0-15 --truth rand -j 4 > $OUT/r.txt 2>&1
 lopb009 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f4-soft uv run python -m evals.balltests F4 --seeds 0-15 --truth tennis:heavy=1.6e-3,relief=0.0169,roll=1.02e-3,k=0.94 -j 4 > $OUT/r.txt 2>&1
 lopb010 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f4-ping uv run python -m evals.balltests F4 --seeds 0-15 --ball pingpong --truth pingpong:heavy=0.44e-3 -j 4 > $OUT/r.txt 2>&1
+lopb011 cmd a24d17fa669d3bca3c273ac4f9c59c43f2b26196 lop-b-f4-tennis uv run python -m evals.balltests F4 --seeds 0-15 --truth tennis -j 4 > $OUT/r.txt 2>&1
