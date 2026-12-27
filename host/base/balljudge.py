@@ -23,7 +23,7 @@ from numpy.typing import ArrayLike
 from control.balltests import CENTRE, SEEN_MIN, START_S, Program
 
 from . import ballmarks, tracking
-from .steady import SPARE_MAX, travel
+from .steady import SPARE_MAX, shake, travel
 
 BEFORE_S = 0.5  # s before a contact in which the data is asked what went wrong (a ball crosses half the plate in it), and in which frames are counted
 AT_CAP = 0.95  # of the law's tilt cap: the tilt has no room left
@@ -45,7 +45,7 @@ def judge(
     """`seen`: [(t, x, y)] of each camera frame that had the ball (s from the program's start, mm on the plate); `secs`: how long the program ran;
     `ended`: "done", or why it was cut short; `started`: the ball came to rest at the start (False: `seen` and `secs` are the start's own); `pushed`:
     [(t, vx, vy)] of each push made; `plate`: [(t, tilt asked, tilt off the asked)] deg; `cap_deg`: the law's tilt cap; `camera`: when each frame was
-    exposed, with the ball or without, and how many a second there should be (None: a simulated camera misses none); `tilt`: [(t, roll, pitch)] deg asked at each tick (none: how steady the plate was is not judged). `ok`: passed; `void`: why the run is no
+    exposed, with the ball or without, and how many a second there should be (None: a simulated camera misses none); `tilt`: [(t, roll, pitch)] deg asked at each tick (none: how steady the plate was is not judged; `shake_deg_s`: how much of it looks like shaking, told and not judged). `ok`: passed; `void`: why the run is no
     verdict (None: it is one); `fail`: the first failure."""
     s = np.asarray(seen, float).reshape(-1, 3)
     s = s[(s[:, 0] >= 0) & (s[:, 0] <= secs)]
@@ -63,7 +63,10 @@ def judge(
         "rail": rail,
         **asked.more,
     }
-    marks = [*asked.marks, *_steady(tilt, secs)]
+    q = np.asarray(tilt, float).reshape(-1, 3)
+    q = q[(q[:, 0] >= 0) & (q[:, 0] <= secs)]
+    out |= _shaken(q)
+    marks = [*asked.marks, *_steady(q)]
     played = secs >= p.secs - 0.05
     if share < SEEN_MIN:
         out["void"] = f"the camera had the ball {100 * share:.0f} % of the time (needs {100 * SEEN_MIN:g} %)"
@@ -87,10 +90,13 @@ def judge(
     return out
 
 
-def _steady(tilt: ArrayLike, secs: float) -> Iterator[dict[str, Any]]:
+def _shaken(q: np.ndarray) -> dict[str, float]:
+    shook = shake(q[:, 0], q[:, 1:])
+    return {} if shook is None else {"shake_deg_s": round(shook, 2)}
+
+
+def _steady(q: np.ndarray) -> Iterator[dict[str, Any]]:
     """The mark of a plate that does not tremble (host/base/steady.py), at any level: the ball may be where it should and the machine shake all the same."""
-    q = np.asarray(tilt, float).reshape(-1, 3)
-    q = q[(q[:, 0] >= 0) & (q[:, 0] <= secs)]
     if (way := travel(q[:, 0], q[:, 1:])) is not None:
         yield {
             "mark": "tilt travelled for nothing (deg/s)",

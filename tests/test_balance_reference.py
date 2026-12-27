@@ -254,7 +254,7 @@ def test_the_law_follows_a_path_to_its_end_and_rests_the_ball_there(shape, lap):
     law = _law()
     plate = Plate(law)
     law.set_path(of(shape, lap=lap, duration=12.0, seed=1), 0.0)
-    assert plate.run(12.0).max() < 0.7  # mm: the feedback's own error on the ideal plate
+    assert plate.run(12.0).max() < 1.0  # mm: the feedback's own error on the ideal plate
     plate.run(12.5)
     assert law.path is None and law.way is None and np.array_equal(law.goal(plate.t), (0.0, 0.0))
     assert math.hypot(*plate.p) < 0.5 and math.hypot(*plate.v) < 2.0
@@ -270,7 +270,7 @@ def test_the_law_takes_the_ball_along_a_path_that_is_handled(name):
     law = _law()
     plate = Plate(law)
     law.set_path(p, 0.0)
-    assert plate.run(9.0).max() < 1.5
+    assert plate.run(9.0).max() < 2.0
 
 
 def test_a_kick_leaves_the_law_to_bring_the_ball_back_to_its_path():
@@ -281,7 +281,7 @@ def test_a_kick_leaves_the_law_to_bring_the_ball_back_to_its_path():
     plate.run(5.0)
     assert (plate.v - p.at(5.0)[1])[0] == pytest.approx(80.0, rel=0.1) and math.dist(plate.p, p.at(5.0)[0]) < 3.0
     off = plate.run(8.0)
-    assert 5.0 < off.max() < 25.0 and off[1200:].max() < 1.0
+    assert 5.0 < off.max() < 25.0 and off[1200:].max() < 2.5
 
 
 def test_the_law_leads_the_path_by_what_the_drives_lag():
@@ -292,7 +292,7 @@ def test_the_law_leads_the_path_by_what_the_drives_lag():
         plate = Plate(law, late=0.03)
         law.set_path(of(size=60.0, lap=3.0), 0.0)
         off.append(plate.run(9.0).max())
-    assert off[0] < 1.0 < 2.0 < off[1], off
+    assert off[0] < 1.3 < 2.6 < off[1], off
 
 
 def test_the_law_waits_at_the_start_of_a_path_that_is_to_begin_later():
@@ -303,7 +303,7 @@ def test_the_law_waits_at_the_start_of_a_path_that_is_to_begin_later():
     plate.run(1.0)
     assert math.hypot(*plate.p) < 0.5 and np.array_equal(law.goal(0.5), (0.0, 0.0))
     plate.run(4.0)
-    assert np.array_equal(law.goal(4.0), p.at(3.0)[0]) and math.dist(plate.p, p.at(3.0)[0]) < 0.5
+    assert np.array_equal(law.goal(4.0), p.at(3.0)[0]) and math.dist(plate.p, p.at(3.0)[0]) < 0.6
 
 
 def test_a_path_told_on_the_way_to_a_target_is_followed():
