@@ -234,31 +234,7 @@ class _AvBackend:
         import Foundation
         import Quartz
 
-        types = [AVF.AVCaptureDeviceTypeExternal, AVF.AVCaptureDeviceTypeBuiltInWideAngleCamera]
-        found = AVF.AVCaptureDeviceDiscoverySession.discoverySessionWithDeviceTypes_mediaType_position_(
-            types, AVF.AVMediaTypeVideo, AVF.AVCaptureDevicePositionUnspecified
-        )
-        devices = list(found.devices())
-        if index >= len(devices):
-            raise CameraError(f"camera {index} did not open (in use, no permission, or not there)")
-        device = devices[index]
-        fmt, subtype = self._pick(device, index, width, height, fps, fourcc)
-        locked = device.lockForConfiguration_(None)
-        ok, err = locked if isinstance(locked, tuple) else (locked, None)
-        if not ok:
-            raise CameraError(f"camera {index}: the device refused its configuration ({err})")
-        try:
-            device.setActiveFormat_(fmt)
-            span = CM.CMTimeMake(1, round(fps))
-            device.setActiveVideoMinFrameDuration_(span)
-            device.setActiveVideoMaxFrameDuration_(span)
-        finally:
-            device.unlockForConfiguration()
-        got_fps = float(CM.CMTimeGetSeconds(device.activeVideoMinFrameDuration()))
-        made = AVF.AVCaptureDeviceInput.alloc().initWithDevice_error_(device, None)
-        inp, err = made if isinstance(made, tuple) else (made, None)
-        if err is not None or inp is None:
-            raise CameraError(f"camera {index} did not open (in use, no permission, or not there): {err}")
+        inp, fmt, subtype, got_fps = self._device(index, width, height, fps, fourcc)
         noted = []
 
         def on_frame(sample: Any) -> None:
@@ -303,6 +279,38 @@ class _AvBackend:
             self.stop()
             raise CameraError(f"camera {index} did not open (in use, no permission, or not there)")
         return {"size": _dims(fmt.formatDescription()), "fps": got_fps, "fourcc": _fourcc_name(subtype)}
+
+    def _device(self, index: int, width: int, height: int, fps: float, fourcc: str) -> tuple[Any, Any, int, float]:
+        """The `index`-th video device configured at the size and rate asked, and its input: (input, format, subtype, fps read back)."""
+        import AVFoundation as AVF
+        import CoreMedia as CM
+
+        types = [AVF.AVCaptureDeviceTypeExternal, AVF.AVCaptureDeviceTypeBuiltInWideAngleCamera]
+        found = AVF.AVCaptureDeviceDiscoverySession.discoverySessionWithDeviceTypes_mediaType_position_(
+            types, AVF.AVMediaTypeVideo, AVF.AVCaptureDevicePositionUnspecified
+        )
+        devices = list(found.devices())
+        if index >= len(devices):
+            raise CameraError(f"camera {index} did not open (in use, no permission, or not there)")
+        device = devices[index]
+        fmt, subtype = self._pick(device, index, width, height, fps, fourcc)
+        locked = device.lockForConfiguration_(None)
+        ok, err = locked if isinstance(locked, tuple) else (locked, None)
+        if not ok:
+            raise CameraError(f"camera {index}: the device refused its configuration ({err})")
+        try:
+            device.setActiveFormat_(fmt)
+            span = CM.CMTimeMake(1, round(fps))
+            device.setActiveVideoMinFrameDuration_(span)
+            device.setActiveVideoMaxFrameDuration_(span)
+        finally:
+            device.unlockForConfiguration()
+        got_fps = float(CM.CMTimeGetSeconds(device.activeVideoMinFrameDuration()))
+        made = AVF.AVCaptureDeviceInput.alloc().initWithDevice_error_(device, None)
+        inp, err = made if isinstance(made, tuple) else (made, None)
+        if err is not None or inp is None:
+            raise CameraError(f"camera {index} did not open (in use, no permission, or not there): {err}")
+        return inp, fmt, subtype, got_fps
 
     @staticmethod
     def _pick(device: Any, index: int, width: int, height: int, fps: float, fourcc: str) -> tuple[Any, int]:
