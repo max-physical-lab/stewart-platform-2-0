@@ -21,10 +21,11 @@ takes the camera's frames on names no class, so it stays at 31; camd's own captu
 
 The camera daemon's grab thread and its ball detector go further (`realtime`): at 37 they decay as they run and wait behind window programs at 46 and
 47, so frames hole under other programs' load (#2149). A Mach time constraint puts them in the real-time band (97) with a deadline one frame period
-out: the kernel runs them by that deadline ahead of time-shared threads of any class, and overrunning the computation only lets it preempt them for a
-thread with an earlier deadline (the daemon's, at 1 ms, stays first). Waiting for the GIL is invisible to the kernel: the deadline starts when the
-thread becomes runnable, and the holder it waits for runs at 37, above the default class. Nothing else is raised: the hub's threads and the daemon stay
-ahead of the board detector and the picture and video writers, which keep 37.
+out (the kernel sets it to now + constraint when the thread becomes runnable): between two time-constraint threads the earlier deadline goes first —
+the daemon's rt-tick (1.25 ms) and serial-io (1 ms) against the camera's 8.33 ms — and past its computation a thread's deadline protection expires, so
+a thread with an earlier deadline runs ahead of it. `preemptible=1` asks for that interruption. Waiting for the GIL is invisible to the kernel: the
+deadline starts when the thread becomes runnable, and the holder it waits for runs at 37, above the default class. Nothing else is raised: the hub's
+threads and the daemon stay ahead of the board detector and the picture and video writers, which keep 37.
 
 `install(kind)` hooks `threading.setprofile`: the first event of every thread started afterwards puts it in the class and removes the hook. A thread that wants less
 (host/base/lowthread.py asks for the default class on purpose) sets it afterwards and keeps it. Call it before the first thread starts; a thread that already runs is left at its class and named in the log (`threadqos_late`). A no-op elsewhere."""
@@ -33,6 +34,7 @@ from __future__ import annotations
 
 import ctypes
 import logging
+import math
 import sys
 import threading
 
@@ -85,10 +87,20 @@ class _TimeConstraint(ctypes.Structure):
 def realtime(fps: float) -> bool:
     """Put the calling thread under a Mach time constraint for a stream at `fps` frames a second, as sp2-daemon's control thread is
     (rtcore/crates/sp2-daemon/src/os_rt.rs): period and constraint one frame time, computation half of it (the kernel holds computation at
-    least half the constraint). False elsewhere. What it got is read back; a priority below the real-time band is said in the log."""
-    if sys.platform != "darwin" or not fps > 0:
+    least half the constraint), preemptible. False elsewhere. What it got is read back; below the real-time band the thread goes back to the
+    class it had (the hub's, not the entered user-interactive) and the refusal is said in the log, as a rate that is no rate is."""
+    if sys.platform != "darwin":
+        return False
+    if not math.isfinite(fps) or fps <= 0:
+        jsonlog.event(
+            log,
+            logging.WARNING,
+            "threadqos_realtime",
+            f"fps {fps!r} is not a rate: this thread was not given a time constraint",
+        )
         return False
     lib = ctypes.CDLL("/usr/lib/libSystem.dylib")
+    was = lib.qos_class_self()
     set_class(USER_INTERACTIVE)
     period_s = 1.0 / fps
     tb = _Timebase(1, 1)
@@ -100,11 +112,12 @@ def realtime(fps: float) -> bool:
     if rc_timebase or not tb.numer:
         rc = rc_timebase
     else:
-        pol = _TimeConstraint(units(period_s), units(period_s / 2), units(period_s), 0)
+        pol = _TimeConstraint(units(period_s), units(period_s / 2), units(period_s), 1)
         me = lib.pthread_mach_thread_np(ctypes.c_void_p(threading.get_ident()))
         rc = lib.thread_policy_set(me, THREAD_TIME_CONSTRAINT_POLICY, ctypes.byref(pol), 4)
     got = priority()
     if rc or got is None or got < REALTIME_PRIORITY:
+        set_class(was)  # (refused: back to the class it had, not left above the hub's threads)
         why = (
             f"this thread runs at priority {got}, not {REALTIME_PRIORITY} (period {period_s * 1e3:.2f} ms, "
             f"thread_policy_set {rc}): its frames come late under other programs' load on this Mac"

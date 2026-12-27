@@ -453,7 +453,11 @@ class Camd:
     def health(self) -> dict:
         sha = _sha()  # a subprocess, once per process: outside the lock
         with self.lock:
-            by_name = {t.name: t for t in threading.enumerate()}
+            by_name: dict[str, list[threading.Thread]] = {}
+            for (
+                t
+            ) in threading.enumerate():  # (several share a name: a subscriber per vision thread, two grabs at a switch)
+                by_name.setdefault(t.name, []).append(t)
             corners = len(self.dets[-1]["ids"]) if self.dets else 0
             rec = self.rec  # once: stop/start run under the recorder's lock, not this one, so a second read could see a different recording (or none)
             return {
@@ -482,10 +486,9 @@ class Camd:
                 "sha": sha,
                 "wrong_release": paths.wrong_release(),  # (read each time: a deploy moves the link under a running camd)
                 "priority": threadqos.priority(),  # the asked thread's, as every thread's of camd's own (37; 31: core/threadqos.py's warning)
-                "grab_priority": threadqos.priority_of(by_name["grab"])
-                if "grab" in by_name
-                else None,  # 97: core/threadqos.py `realtime`
-                "vision_priority": threadqos.priority_of(by_name["vision"]) if "vision" in by_name else None,
+                "thread_priorities": {
+                    name: [threadqos.priority_of(t) for t in by_name.get(name, [])] for name in ("grab", "vision")
+                },  # (each thread by name, all of them: 97 is core/threadqos.py `realtime`)
                 "capture_queue_priority": self.src.info.get(
                     "queue_priority"
                 ),  # 46: vision/avsource.py's queue; None on the OpenCV path
