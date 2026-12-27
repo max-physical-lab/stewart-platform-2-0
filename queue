@@ -3723,3 +3723,4 @@ lopw101 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-w-f1-rand uv run python
 lopw102 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-w-f2-rand uv run python -m evals.balltests F2 --seeds 0-15 --truth rand -j 4 > $OUT/r.txt 2>&1
 lopw103 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-w-f4-rand uv run python -m evals.balltests F4 --seeds 0-15 --truth rand -j 4 > $OUT/r.txt 2>&1
 lopw104 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-w-f6-rand uv run python -m evals.balltests F6 --seeds 0-15 --truth rand -j 4 > $OUT/r.txt 2>&1
+lopw105 cmd 55638d1fb77871529eb8df665bfef3de3c366ae4 lop-w-g2-rand uv run python -m evals.balltests G2 --seeds 0-15 --truth rand -j 4 > $OUT/r.txt 2>&1
