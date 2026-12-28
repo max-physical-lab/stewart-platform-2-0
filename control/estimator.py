@@ -66,7 +66,7 @@ class KFSpec:
     uneven_mm: float = 2.5  # mm, the way over which it changes
     sight_mm: float = 0.2  # mm, σ per axis of the error of a sighting that turns with the ball: a capsule-toy ball's measured 0.21 (hw/ballsample.py)
     sight_way: float = 1.0  # mm, the way over which it changes: that ball's
-    heavy_sd: float = 70.0  # mm/s² per axis, prior σ of h (one assumption for every ball): the pulls measured on the real machine are 247 (a soft baseball, the largest), 116 (ping-pong) and ~35, nothing (tennis), 12-27 — √3·70 ≈ 121 of length at one σ (the ping-pong ball's pull), the mean being free to go past it as frames tell (the soft baseball's 247 is two of those)
+    heavy_sd: float = 160.0  # mm/s² per axis, prior σ of h, any ball's: √3·160 ≈ 277 of length, the largest pull measured on the real machine (247, a soft baseball; ping-pong 116, tennis ~35)
     heavy_walk: float = 3.0  # mm/s² per √s, what the turn leaves out: spin about the vertical and slip in a hit
     v0: float = 300.0  # mm/s, initial speed uncertainty
     level0: float = 240.0  # mm/s², initial uncertainty of the level and the most it is taken for: REAL's base leans by up to 2.1° (17 runs of 12-25)

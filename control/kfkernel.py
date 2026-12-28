@@ -31,7 +31,8 @@ SLOW = 8.0  # mm/s: the speed about which the drag turns round with the ball
 HEAVY_STEP = 0.1  # rad: the largest turn of the heavy vector done in one piece (`_heavy_ab`'s polynomials are exact to the last bit there)
 # mm/s² and a share: no ball rolls worse, none feels a tilt more differently from the one the host takes it for
 DRAG_MAX, GAIN_MAX = 1000.0, 0.3
-# × `uneven`: no place pulls a ball farther than this off the plate's level: what seems to is a hand that holds the ball, or carries it (`_not_its_own`)
+# × `uneven`: no place pulls a ball farther than this off the plate's level: what seems to is a hand that holds the ball, or carries it (`_not_its_own`). A deep
+# pit and a heavy side together do too, up to 7 times in 20 s; at 3 none does, but a ball that a hand carries off and lets go runs 60 mm past its target
 PULL_SD = 2.0
 LEVEL_WALK, DRAG_WALK = 20.0, 10.0  # mm/s² per √s
 
@@ -366,8 +367,8 @@ def line(Z, n, t0, t1):
 @numba.njit(cache=True)
 def _unsure(x, P, level2, s):
     """What x has of the level (with the variance level2), the drag and the gain may be wrong by as much as any ball's, and nothing is known of its place
-    or of a sighting's error. Of the heavy vector the way it faces is forgotten (a hand turns the ball), its length is not: a ball just found has no length
-    known and takes the prior's, one put down again keeps what it had rolled with."""
+    or of a sighting's error. The heavy vector stays the best guess (a ball that only seemed to be in a hand still faces that way) and is as unsure as one that a
+    hand has turned: by the prior, or by its own length where that is more."""
     P[4:] = 0.0
     P[:, 4:] = 0.0
     uneven2 = s.uneven * s.uneven
@@ -383,7 +384,7 @@ def _unsure(x, P, level2, s):
     )  # (never surer than the prior: a like-sized heavy ball put down by a hand is still to be found)
     for i in range(3):
         P[18 + i, 18 + i] = heavy2
-    x[10:] = 0.0
+    x[10:18] = 0.0
 
 
 @numba.njit(cache=True)
@@ -558,12 +559,16 @@ def _stands(x, P, m, Z, t):
 
 @numba.njit(cache=True)
 def _unlearns(x, m, Z, t):
-    """The level, the drag, the gain and the heavy vector are again as they were at t: what the ball has done since was not its own."""
+    """The level, the drag, the gain and the heavy vector's length are again as they were at t: what the ball has done since was not its own. The heavy vector
+    has turned with it since, and faces as it does now."""
     n = int(m[COUNT])
     for j in range(max(0, n - FRAMES), n):
         if Z[j % FRAMES, 0] >= t:
             x[6:10] = Z[j % FRAMES, 3:7]
-            x[18:21] = Z[j % FRAMES, 7:10]
+            was, now = Z[j % FRAMES, 7:10], x[18:21]
+            size = math.sqrt(now[0] * now[0] + now[1] * now[1] + now[2] * now[2])
+            if size > 0.0:
+                x[18:21] = now * (math.sqrt(was[0] * was[0] + was[1] * was[1] + was[2] * was[2]) / size)
             break
     for j in range(FRAMES):
         Z[j, 3:7] = x[6:10]

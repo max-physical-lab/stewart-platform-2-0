@@ -159,7 +159,7 @@ def test_a_ball_that_turns_round_fast_does_not_lie():
 def test_what_friction_is_known_to_hold_a_ball_is_told(drag):
     """One that rolls almost freely comes to rest on a level plate too: nothing but the plate keeps it there."""
     b = Ball(v=(60.0, 0.0), drag=drag)
-    b.run(6.0, lambda t: -9 * (b.p - [40 * math.sin(3 * t), 40 * math.cos(2 * t)]) - 4 * b.v)
+    b.run(8.0, lambda t: -9 * (b.p - [40 * math.sin(3 * t), 40 * math.cos(2 * t)]) - 4 * b.v)
     b.run(2.0, lambda t: -4 * b.v)
     b.run(0.6)
     s = b.kf.state()
@@ -404,7 +404,8 @@ def test_a_ball_that_lay_and_was_out_of_sight_is_pulled_as_the_plate_that_holds_
     b.run(3 * HISTORY, lambda t: tilt, blind=True)
     b.p = b.p + [2.0, 0.0]  # (it crept)
     b.run(FRAME * DT, lambda t: tilt)
-    assert np.hypot(*(b.kf.state()["pull"] + tilt)) < DRAG / 2
+    s = b.kf.state()
+    assert np.hypot(*(s["pull"] + s["heavy"][:2] + tilt)) < DRAG / 2, s  # (what the law leans against)
 
 
 def test_a_frame_exposed_within_a_stalled_tick_is_taken_on_by_the_rest_of_it_only():
@@ -514,12 +515,12 @@ def _rot(th: Vec) -> Vec:
 
 class HeavyBall:
     """A ball seen by the filter whose centre of mass is off its middle: `h` (mm/s², 3,) turns exactly with the ball (ω = z × v/r, no spin) and the acceleration gains h[:2]
-    (plant/rolling.py `heavy`: g·d_h/(r(1+k)) toward the heavy side). Drag as in `Ball`; no place's pull."""
+    (plant/rolling.py `heavy`: g·d_h/(r(1+k)) toward the heavy side). Drag as in `Ball`; `pit`: the pull of the place it is at."""
 
     def __init__(self, h=(0.0, 0.0, 0.0), r=33.5, drag=DRAG, noise=0.15, seed=0, p=(0.0, 0.0), v=(0.0, 0.0)):
         self.kf, self.t = BallKF(0.55, KFSpec(), radius_mm=r), 0.0
         self.p, self.v = np.array(p, float), np.array(v, float)
-        self.h, self.R, self.r, self.drag = np.array(h, float), np.eye(3), r, drag
+        self.h, self.R, self.r, self.drag, self.pit = np.array(h, float), np.eye(3), r, drag, np.zeros(2)
         self.noise, self.rng, self.n, self.way, self.hold = noise, np.random.default_rng(seed), 0, 0.0, 0.0
 
     def step(self, tilt) -> None:
@@ -528,7 +529,7 @@ class HeavyBall:
         if self.n % FRAME == 0:
             self.kf.correct(self.t, self.p + self.rng.normal(0, self.noise, 2), radius=self.r)
         self.kf.predict(self.t + DT, a)
-        f = a + self.h[:2]
+        f = a + self.h[:2] + self.pit
         if (
             self.v.any() or float(np.hypot(*f)) > self.hold
         ):  # (held by a hand: it does not move under the tilt, as in `Ball`)
@@ -590,6 +591,22 @@ def test_the_heavy_vector_is_found_over_turns_and_said_half_a_turn_ahead():
     half = next(x for x in snaps if x[0] >= 4 * turn + math.pi * b.r)
     said = half[3] @ first[3].T @ first[1]
     assert float(np.linalg.norm(said - half[2])) < 100.0, (said, half[2])
+
+
+def test_a_deep_pit_does_not_make_a_heavy_ball_forget_its_heavy_side():
+    """mm/s²: a pit deeper than any place is taken for reads as a hand (`kfkernel._not_its_own`), and what a hand has turned faces anew. Right after the pit the
+    heavy vector is still within 130 of the truth (about 95; forgotten: 190; facing as it did before the pit was felt: 330), and as open as any ball's."""
+    b = _on_circle((120.0, 60.0, -150.0))
+    b.run(8.0, lambda ball: _circle(ball, 0.0))
+    b.pit = np.array([4000.0, 0.0])
+    b.run(0.04, lambda ball: _circle(ball, 0.0))
+    b.pit = np.zeros(2)
+    open_ = 0.0
+    for _ in range(round(0.1 / DT)):
+        b.step(_circle(b, 0.0))
+        open_ = max(open_, b.kf.P[18, 18])
+    assert open_ > 0.9 * KFSpec().heavy_sd ** 2, "the pit was not taken for a hand"
+    assert float(np.linalg.norm(b.kf.state()["heavy"] - b.h)) < 130.0, (b.kf.state(), b.h)
 
 
 def test_a_round_ball_learns_no_heavy_vector():
