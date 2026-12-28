@@ -5314,3 +5314,31 @@ bis-09-G1 cmd bis-09 bis-09-G1 uv run --frozen python -m evals.balltests G1 --se
 bis-09-G2 cmd bis-09 bis-09-G2 uv run --frozen python -m evals.balltests G2 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
 bis-10-G1 cmd bis-10 bis-10-G1 uv run --frozen python -m evals.balltests G1 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
 bis-10-G2 cmd bis-10 bis-10-G2 uv run --frozen python -m evals.balltests G2 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+gl-base-G1 cmd gl-eval gl-base-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1231 --ctl base: --workers 4
+gl-fast-G1 cmd gl-eval gl-fast-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1231 --ctl fast:calm=1000,e=4,v=100,u=100 --workers 4
+gl-nocalm-G1 cmd gl-eval gl-nocalm-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1231 --ctl nocalm:calm=1000 --workers 4
+gl-c40-G1 cmd gl-eval gl-c40-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1231 --ctl c40:calm=40 --workers 4
+gl-c28-G1 cmd gl-eval gl-c28-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1231 --ctl c28:calm=28 --workers 4
+gl-oldw-G1 cmd gl-eval gl-oldw-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1231 --ctl oldw:e=4,v=100,u=100 --workers 4
+gl-base-G2 cmd gl-eval gl-base-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl base: --workers 4
+gl-fast-G2 cmd gl-eval gl-fast-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl fast:calm=1000,e=4,v=100,u=100 --workers 4
+gl-nocalm-G2 cmd gl-eval gl-nocalm-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl nocalm:calm=1000 --workers 4
+gl-c40-G2 cmd gl-eval gl-c40-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl c40:calm=40 --workers 4
+gl-c28-G2 cmd gl-eval gl-c28-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl c28:calm=28 --workers 4
+gl-oldw-G2 cmd gl-eval gl-oldw-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl oldw:e=4,v=100,u=100 --workers 4
+gl-base-H1 cmd gl-eval gl-base-H1 uv run --frozen python -m evals.shake --kind tennis --tests H1 --seeds 1200-1231 --ctl base: --workers 4
+gl-fast-H1 cmd gl-eval gl-fast-H1 uv run --frozen python -m evals.shake --kind tennis --tests H1 --seeds 1200-1231 --ctl fast:calm=1000,e=4,v=100,u=100 --workers 4
+gl-nocalm-H1 cmd gl-eval gl-nocalm-H1 uv run --frozen python -m evals.shake --kind tennis --tests H1 --seeds 1200-1231 --ctl nocalm:calm=1000 --workers 4
+gl-c40-H1 cmd gl-eval gl-c40-H1 uv run --frozen python -m evals.shake --kind tennis --tests H1 --seeds 1200-1231 --ctl c40:calm=40 --workers 4
+gl-c28-H1 cmd gl-eval gl-c28-H1 uv run --frozen python -m evals.shake --kind tennis --tests H1 --seeds 1200-1231 --ctl c28:calm=28 --workers 4
+gl-oldw-H1 cmd gl-eval gl-oldw-H1 uv run --frozen python -m evals.shake --kind tennis --tests H1 --seeds 1200-1231 --ctl oldw:e=4,v=100,u=100 --workers 4
+gl-base-F2 cmd gl-eval gl-base-F2 uv run --frozen python -m evals.shake --kind tennis --tests F2 --seeds 1200-1231 --ctl base: --workers 4
+gl-fast-F2 cmd gl-eval gl-fast-F2 uv run --frozen python -m evals.shake --kind tennis --tests F2 --seeds 1200-1231 --ctl fast:calm=1000,e=4,v=100,u=100 --workers 4
+gl-nocalm-F2 cmd gl-eval gl-nocalm-F2 uv run --frozen python -m evals.shake --kind tennis --tests F2 --seeds 1200-1231 --ctl nocalm:calm=1000 --workers 4
+gl-c40-F2 cmd gl-eval gl-c40-F2 uv run --frozen python -m evals.shake --kind tennis --tests F2 --seeds 1200-1231 --ctl c40:calm=40 --workers 4
+gl-c28-F2 cmd gl-eval gl-c28-F2 uv run --frozen python -m evals.shake --kind tennis --tests F2 --seeds 1200-1231 --ctl c28:calm=28 --workers 4
+gl-oldw-F2 cmd gl-eval gl-oldw-F2 uv run --frozen python -m evals.shake --kind tennis --tests F2 --seeds 1200-1231 --ctl oldw:e=4,v=100,u=100 --workers 4
+gl-nom-base-G1 cmd gl-eval gl-nom-base-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1231 --ctl baseNominal: --workers 4 --build {}
+gl-nom-fast-G1 cmd gl-eval gl-nom-fast-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1231 --ctl fastNominal:calm=1000,e=4,v=100,u=100 --workers 4 --build {}
+gl-nom-base-G2 cmd gl-eval gl-nom-base-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl baseNominal: --workers 4 --build {}
+gl-nom-fast-G2 cmd gl-eval gl-nom-fast-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl fastNominal:calm=1000,e=4,v=100,u=100 --workers 4 --build {}
