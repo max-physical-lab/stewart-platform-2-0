@@ -15,9 +15,10 @@ import math
 import numpy as np
 import pytest
 
+from control.ballid import A_CAP, REACH, SPEED, programme
 from control.reference import asks
 from core.units import G_MM
-from evals.ballid import A_CAP, REACH, SPEED, classify, programme, shell_wall_mm
+from evals.ballid import _no_card, card_from_estimate, classify, shell_wall_mm
 from evals.ballidfit import DT, estimate
 from hw.ball import shell_k
 
@@ -65,7 +66,7 @@ def _synthetic(seed: int, k_true: float, heavy_mm: float, radius_mm: float, reli
 
 
 def test_the_ball_rolls_on_a_slow_opening_before_the_programme_proper():
-    """The wake (`evals.ballid.WAKE`): before the first fade begins (2.5 s) the path is still slow, and by
+    """The wake (`control/ballid.py WAKE`): before the first fade begins (2.5 s) the path is still slow, and by
     the ramp's end (3 s) it is out at REACH - a ball friction holds comes loose toward a slow point a full
     reach away, not far behind a running one (the study ball that left the plate)."""
     p = programme(60.0).path
@@ -110,6 +111,41 @@ def test_shell_words_only_where_the_error_allows():
     ]
     for k, se, words in cases:
         assert classify(k, se, 33.5) == words
+
+
+def test_the_card_says_plainly_what_the_ball_is():
+    e = {"k": 0.40, "k_se": 0.02, "offset_mm": 0.8, "offset_se": 0.3, "drag_c": 90.0, "drag_q": 0.0012}
+    said = card_from_estimate(33.5, e)
+    assert said.startswith("radius 33.5 mm; k = 0.400 ± 0.020 (solid); heavy side 0.80 ± 0.30 mm off centre")
+    assert "drag 90 mm/s² rolling + 0.0012/mm quadratic" in said
+    wide = card_from_estimate(33.5, {**e, "k_se": 0.09})
+    assert "too wide to call solid or shell" in wide and "hollow ball" not in wide
+
+
+@pytest.mark.parametrize(
+    ("verdict", "said"),
+    [
+        ({"rail": {"contacts": 1}, "seen_pct": 100.0, "void": None}, "the ball left the plate"),
+        (
+            {
+                "rail": {"contacts": 0},
+                "seen_pct": 81.0,
+                "void": "the camera had the ball 81 % of the time (needs 95 %)",
+            },
+            "the camera lost the ball",
+        ),
+        (
+            {"rail": {"contacts": 0}, "seen_pct": 100.0, "void": "the run ended after 3.0 of its 60 s: stopped"},
+            "the run ended after 3.0 of its 60 s: stopped",
+        ),
+        ({"rail": {"contacts": 0}, "seen_pct": 100.0, "void": None}, None),
+    ],
+)
+def test_a_run_that_must_give_no_card_says_why(verdict, said):
+    """Off the plate, too little of it seen, or void for another reason: no card, one plain sentence.
+    A path kept badly (a fail, no void) is none of these: ID is no level to pass."""
+    got = _no_card(verdict)
+    assert (said is None and got is None) or (got is not None and said in got)
 
 
 def test_shell_wall_inverts_shell_k():

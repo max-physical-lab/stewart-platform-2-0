@@ -1,35 +1,25 @@
 """What is this ball? Play with it for a minute and say: radius, k = I/(m r^2), centre-of-mass
-offset, drag. The simulator study and the card.
+offset, drag. The simulator study and the card, simulated or off a hub's own recording.
 
     uv run python -m evals.ballid [--seeds 0-2] [--secs 60]     cards for drawn balls (simulated)
     uv run python -m evals.ballid --study 0-49 [--jobs 4]
+    uv run python -m evals.ballid --hub sim|real|URL [--record NAME]
 
-The programme (`programme`): a 4 s wake circle of 62 mm at under 60 mm/s, then 60 s of rocking
-(3-6 deg of tilt) in nine segments of 6-7 s - figure-8s and circles of different sizes, laps and turns,
-one irregular - driven through Balance as a control/balltests.py Program whose path is a
-control/reference.py Path (the only pose verbs of CLAUDE.md rule 10: a path the balancer follows). The
-host believes in a tennis ball throughout. The wake is the ball rolling before the programme proper
-begins: the path spirals out to 62 mm over its 3 s ramp, slow throughout, so a ball that friction
-holds comes loose toward a point still slow and close (the push on it grows to what breaks it loose
-within the ramp) instead of far behind a running path, which threw it across the plate.
-
-Why this shape (Fisher information, D-optimal design as in robot payload identification: Swevers et
-al., Optimal robot excitation and identification; Pintelon & Schoukens, System Identification):
-k is told from the tilt's gain, the offset from a pull that turns with the ball (wavelength the
-circumference), drag from a force that turns with the velocity, the level from a constant. One
-circle at one speed confounds all four (the offset's regressor is collinear with the tilt's there -
-the Fisher score of a plain circle is ~15x worse than a varied programme's, and measured single-run
-k from ordinary path tests scattered -1.6..2 for one tennis ball). Varied directions, laps and
-speeds (a figure-8's speed runs 0 to its max inside a lap) decorrelate the four; the tilt amplitude
-is set by the acceleration cap (720 mm/s^2 of path acceleration per segment = 6.5 deg for the believed tennis
-ball), the reach by the rail (path within 62 mm). A shorter fade
-or a wider path threw a heavy ball off the plate at the fade's acceleration spike.
+The programme is control/ballid.py (`programme`, its wake and why it is shaped so): a hub plays it by
+`mode balance --test ID` (control/balltests.py Program, CLAUDE.md rule 10 - no new motion verb, and no
+level to pass), and this module imports the same one home for the study. The host believes in a tennis
+ball throughout. `--hub` plays it once there the way the ball tests run on a hub
+(evals/balltests.py `on_hub`: the ball placed on a simulated hub, the legs looked at before and after on
+the real one), then reads the card from the run's own recording (bench/ballrun.py, the one tape reader)
+with only what a host knows: the sightings at their exposure times, the commanded poses, the path asked,
+and the radius the camera read. A run whose ball left the plate, whose camera lost too much of it, or
+whose leg is loose gives no card, and says why in one sentence.
 
 The study below measures it in simulation on drawn balls it was not tuned on: seeds 600-699 (the
-range the first study used) and 700-899 (new balls).
+range the first study used) and 700-899 (new balls); the numbers are in control/ballid.py.
 
 The estimator is evals/ballidfit.py (instrumental variables on the commanded reference; Ljung,
-closed-loop identification). This module is the programme, the study harness and the card. The words
+closed-loop identification). This module is the study harness and the card. The words
 "solid / thick shell of about x mm / thin shell" assume one homogeneous shell with nothing inside
 (hw/ball.py `shell_k` inverted); the card says so.
 """
@@ -41,67 +31,19 @@ import json
 import math
 import multiprocessing as mp
 import sys
+import time
 from dataclasses import replace
 
 import numpy as np
 
-from control.balltests import Program
-from control.reference import Path, asks, path
+from control.ballid import TEST, programme
+from control.balltests import SEEN_MIN, Program
 from evals import ballidfit, machines
 from evals.scenarios import run as play
 from hw.ball import Ball, shell_k
 from hw.ballsample import sample_ball
 
-HOST_K = 0.55  # the tennis ball the host believes in (hw/ball.py BALLS["tennis"].k)
-A_CAP = 720.0  # mm/s^2 of path acceleration per segment: (1+HOST_K)*A_CAP/G_MM of tilt = 6.5 deg;
-# the fades between segments spike the asked acceleration briefly (tests/test_ballid.py pins the assembled
-# numbers: peak tilt 6.5 deg inside a segment, far inside the certified cone)
-REACH = 62.0  # mm: the path's farthest from the centre (the rail is at 120, control/balltests.py REACH_MM=100)
-FADE = 3.0  # s: the blend between segments (a shorter fade's spike threw a heavy ball off the plate)
-SPEED = 330.0  # mm/s: the path's fastest point
 DURATIONS = (10.0, 20.0, 30.0, 60.0)
-# (seconds, shape, size mm, lap s, turn rad, drawn): nine segments, 60 s. Every 20 s the mix repeats
-# turned and resized, so even a 10 s prefix holds two shapes at two speeds.
-WAKE = (4.0, "circle", REACH, 8.0, 0.0, 0)  # (seconds, shape, size mm, lap s, turn rad, drawn): the
-# opening the ball rolls on before the programme proper: the path spirals out to REACH over the 3 s ramp at
-# under 60 mm/s, so a ball that friction holds comes loose (the push on it grows to its breakaway within the
-# ramp) while the point it is pushed toward is still slow and REACH away - never far behind a running path.
-SEGMENTS = (
-    (7.0, "figure8", 62.0, 2.6, 0.0, 0),
-    (7.0, "circle", 48.0, 1.8, 0.0, 0),
-    (6.0, "figure8", 54.0, 2.2, 1.57, 0),
-    (7.0, "circle", 66.0, 2.4, 0.0, 0),
-    (7.0, "figure8", 58.0, 2.3, 0.7, 0),
-    (6.0, "irregular", 68.0, 6.0, 0.0, 4),
-    (7.0, "figure8", 66.0, 2.8, 2.1, 0),
-    (7.0, "circle", 52.0, 2.0, 0.0, 0),
-    (6.0, "figure8", 50.0, 1.9, 1.3, 0),
-)
-
-
-def _seg_terms(shape, size, lap, turn, drawn):
-    """One segment's curve terms, scaled so the segment meets the caps on its own (the blend of two
-    capped curves stays capped, bar the fade's cross terms, which the assembled check below catches)."""
-    probe = path(shape, size, lap, 3.0, max(20.0, 3 * lap), drawn, turn)
-    a = asks(probe)
-    s = min(1.0, A_CAP / a["accel"], REACH / a["reach"], SPEED / a["speed"])
-
-    def down4(v: float) -> float:  # toward zero: rounding a scaled term up would pass the cap
-        return math.copysign(math.floor(abs(v) * 1e4) / 1e4, v)
-
-    return tuple((k, down4(x * s), down4(y * s)) for k, x, y in probe.terms)
-
-
-def programme(secs: float = 60.0, seed: int = 0) -> Program:
-    """The rocking programme of `secs` s as a ball-test Program (its path the Balancer follows)."""
-    out = Path(_seg_terms(WAKE[1], WAKE[2], WAKE[3], WAKE[4], WAKE[5]), WAKE[3], 3.0, secs)
-    at = WAKE[0]  # cumulative segment ends are the change times
-    for dur, shape, size, lap, turn, drawn in SEGMENTS:
-        if at >= secs - 1.3:
-            break
-        out = out.change(at, FADE, _seg_terms(shape, size, lap, turn, drawn), lap)
-        at += dur
-    return Program("ID", seed, secs, path=out)
 
 
 def shell_wall_mm(k: float, radius_mm: float) -> float | None:
@@ -217,9 +159,26 @@ def run_one(seed: int, secs: float = 60.0) -> dict:
     return row
 
 
+def card_from_estimate(radius_mm: float, e: dict) -> str:
+    """The card for one read ball, in plain words for the person at the machine: its size, its k with
+    its error (and the solid/shell word the error allows), how far its heavy side is off centre with its
+    error, and its drag."""
+    words = classify(e["k"], e["k_se"], radius_mm)
+    said = (
+        f"k = {e['k']:.3f} ± {e['k_se']:.3f} ({words})"
+        if words
+        else f"k = {e['k']:.3f} ± {e['k_se']:.3f} (too wide to call solid or shell)"
+    )
+    note = " (the shell word takes one hollow ball with nothing inside)" if words else ""
+    return (
+        f"radius {radius_mm:.1f} mm; {said}; "
+        f"heavy side {e['offset_mm']:.2f} ± {e['offset_se']:.2f} mm off centre; "
+        f"drag {e['drag_c']:.0f} mm/s² rolling + {e['drag_q']:.4f}/mm quadratic{note}"
+    )
+
+
 def card(seed: int, secs: float = 60.0) -> str:
-    """One simulated ball played and read: radius, k with its error and the words the error allows,
-    the offset with its error, the drag."""
+    """One simulated ball played and read (its card, `card_from_estimate`)."""
     row = run_one(seed, secs)
     if "error" in row:
         return f"seed {seed}: not identified ({row['error']})"
@@ -227,14 +186,70 @@ def card(seed: int, secs: float = 60.0) -> str:
     e = row["est"][str(int(secs))]
     if "error" in e:
         return f"seed {seed}: radius {radius:.1f} mm, not identified ({e['error']})"
-    words = classify(e["k"], e["k_se"], radius)
-    said = f"k = {e['k']:.3f} ± {e['k_se']:.3f}" + (f", {words}" if words else ", no shell word the error allows")
-    return (
-        f"seed {seed}: radius {radius:.1f} mm; {said}; "
-        f"centre offset {e['offset_mm']:.2f} ± {e['offset_se']:.2f} mm; "
-        f"drag {e['drag_c']:.0f} mm/s² rolling + {e['drag_q']:.4f}/mm quadratic "
-        f"(a homogeneous shell with nothing inside is assumed for the words)"
-    )
+    return f"seed {seed}: {card_from_estimate(radius, e)}"
+
+
+def _no_card(verdict: dict) -> str | None:
+    """Why a hub run gives no card (None: it gives one), from its verdict (host/base/balljudge.py):
+    the ball left the plate, or the camera had it for less than SEEN_MIN of the run, or the run is void
+    for another reason the judge states. Whether the ball kept to the path is not asked: ID is no level."""
+    if verdict.get("rail", {}).get("contacts"):
+        return "No card: the ball left the plate."
+    if (seen := verdict.get("seen_pct")) is not None and seen < 100 * SEEN_MIN:
+        return f"No card: the camera lost the ball for too much of the run (it saw it {seen:g} % of the time)."
+    if verdict.get("void"):
+        return f"No card: {verdict['void']}."
+    return None
+
+
+def card_from_recording(name: str) -> str:
+    """The card of one recorded ID run (`name`: its record name or tape file), read back by the one tape
+    reader (bench/ballrun.py) with only what a host knows: the sightings at their exposure times, the
+    commanded poses, the path the recording kept, and the radius the camera read (its `ball` meta)."""
+    from bench import ballrun, inputs
+    from host.tapes import tape as tapemod
+
+    file, rig, cam = inputs.of(name)
+    meta = tapemod.run_meta(tapemod.header_of(str(file)))
+    kept, ball = meta.get("test"), meta.get("ball") or {}
+    if kept is None:
+        return "No card: the recording has no ball programme in it."
+    if (why := _no_card(kept["verdict"])) is not None:
+        return why
+    radius = ball.get("radius_mm")
+    if radius is None:
+        return "No card: the camera never sized the ball."
+    prog = Program.from_dict(kept["program"])
+    path = prog.path
+    assert path is not None  # (an ID run's recording keeps its path)
+    read = ballrun.read_ball(name, cam, np.asarray(rig["platform"]["center"], float), float(radius))
+    t0 = kept["t0"]
+
+    def ref(q):
+        return path.at(np.asarray(q, float))[2]
+
+    try:
+        e = ballidfit.estimate(
+            read.t - t0, read.xy, read.run.tick_t - t0, read.run.setpoint, ref, float(radius), prog.secs
+        )
+    except ValueError:
+        return "No card: the ball did not roll enough to tell what it is."
+    return card_from_estimate(float(radius), e)
+
+
+def hub_card(hub: str, record: str | None) -> str:
+    """Play the programme once on `hub` (sim, real or a URL) through `host.client mode balance --test ID`
+    (evals/balltests.py `on_hub`, the way the ball tests run there), and read its card off the recording
+    it makes. A loose leg on the real hub (looked at before and after) gives no card."""
+    from evals.balltests import on_hub
+
+    runs = on_hub(hub, hub != "real", record or time.strftime("ballid-%m%d-%H%M"), "")
+    verdict = next(iter(runs(TEST, [0], 0)))
+    if "stop" in verdict:  # (a leg loose, before or after the run: evals/legs.py via on_hub)
+        return "No card: a leg is loose, so the run cannot be trusted."
+    if (name := verdict.get("run")) is None:
+        return "No card: the run was not made."
+    return card_from_recording(name)
 
 
 def _seeds(text: str) -> range:
@@ -279,13 +294,24 @@ def summary(rows: list[dict]) -> str:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="evals.ballid", description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("--seeds", type=_seeds, default=range(3), help="card mode: simulated balls to play (0-2)")
+    ap.add_argument("--seeds", type=_seeds, default=None, help="card mode: simulated balls to play (0-2)")
     ap.add_argument("--secs", type=float, choices=DURATIONS, default=60.0, help="card mode: programme length, s")
     ap.add_argument("--study", type=_seeds, default=None, help="study mode: seed range, one JSON row each on stdout")
     ap.add_argument("--jobs", type=int, default=1, help="study mode: worker processes")
+    ap.add_argument(
+        "--hub",
+        default=None,
+        help="play the programme once on this hub (sim, real or a URL) and print the card from its recording",
+    )
+    ap.add_argument("--record", default=None, help="--hub: the recording's name (default: ballid-<date>-<time>)")
     a = ap.parse_args(argv)
+    if a.hub is not None:
+        if a.study is not None or a.seeds is not None or a.secs != 60.0:
+            ap.error("--hub plays the one programme: no --study, --seeds or --secs with it")
+        print(hub_card(a.hub, a.record), flush=True)
+        return
     if a.study is None:
-        for seed in a.seeds:
+        for seed in a.seeds or range(3):
             print(card(seed, a.secs), flush=True)
         return
     rows = []

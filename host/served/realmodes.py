@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from core import paths
 
-from control import balltests
+from control import ballid, balltests
 from control.balancer import trial_overrides
 from host.base.policyhooks import Policed, Targets
 from host.base import balljudge
@@ -81,6 +81,8 @@ def test_of(msg: dict, mode: str) -> balltests.Program | None:
         raise ValueError(
             f"mode {mode}: test {msg['test']} says itself how long it is and where the ball goes: no {', '.join(both)}"
         )
+    if msg["test"] == ballid.TEST:  # (the ball-id programme: no level to pass, control/ballid.py)
+        return ballid.programme(seed=msg.get("seed", 0))
     return balltests.program(msg["test"], msg.get("seed", 0))
 
 

@@ -18,7 +18,7 @@ from host.world.actions import BALL_ACTIONS, SIM_HELP  # the world's hand and it
 
 SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, timescale), a world to touch (the hand)
 MODE_ENUM = "enum(host.contract.modereg:MODES)"
-TEST_ENUM = "enum(control.balltests:TESTS)"
+TEST_ENUM = "enum(control.balltests:TESTABLE)"
 TEST_NAMES = "|".join(f"{mode}1..{mode}{len(levels)}" for mode, levels in LEVELS.items())
 BALANCE_MIN_S = 10.0  # s: the shortest trial that can pass (host/safety/ladder.py MIN_SECS: tests/test_verbs.py pins it; ladder is not imported here, it pulls numpy)
 BALANCE_OVERRUN_PCT = 0.75  # %: the trial's overrun ceiling (host/safety/ladder.py OVERRUN_MAX x 100: tests/test_ladder_overrun.py pins it)
@@ -180,7 +180,7 @@ _ROWS: tuple[Verb, ...] = (
         widget="bar.modes",
         value_defaults=(("mode", "balance", "secs", BALANCE_TRIAL_S, "test"),),
         cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--ctl K=V,…] "
-        f"[--test {TEST_NAMES}] [--seed N]",
+        f"[--test {TEST_NAMES}|ID] [--seed N]",
         summary=(  # (lines: `mode --help` keeps them; the first is the listing's)
             "switch the mode: only `balance` and `idle` need this verb.\n"
             "`move`, `stream` and `script` start from their own verbs. `mode` keeps naming the last one: `status.busy` says whether anything moves.\n"
@@ -195,6 +195,9 @@ _ROWS: tuple[Verb, ...] = (
             "- --test G4 --seed N runs a ball test instead of --secs: once the ball rests at 0,0 the hub plays the level's points (G) or path (F), or pushes the ball "
             f"itself (H), for {SECS:g} s; a contact with the rail fails it, a run the camera did not see is void (`trial.test`). "
             "`uv run python -m evals.balltests G` (or H, F) climbs the levels.\n"
+            "- --test ID plays the ball-id programme instead (control/ballid.py): a minute of rocking that "
+            "tells what the ball is; no level to pass - `uv run python -m evals.ballid --hub` reads the card "
+            "from its recording.\n"
             "- --ctl e=1.5,plan=0.3 sets this trial's balance law (control/balancer.py ControlSpec).\n"
             f"- check `overrun` (late host ticks, <= {BALANCE_OVERRUN_PCT:g} %) fails a trial on a loaded computer.\n"
             "idle is taken at any power state."
