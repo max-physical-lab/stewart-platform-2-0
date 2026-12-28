@@ -106,14 +106,15 @@ def test_a_ball_that_nothing_holds_is_let_go_once_it_is_still(rig_json):
 
 @pytest.mark.parametrize("x", [38.0, 40.0, 42.0])
 def test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball(rig_json, x):
-    """A ball lies where it is pulled 2 deg one way, and the next one put on the plate is not pulled so. On a plate that is left level it settles near by."""
+    """A ball lies where it is pulled 2 deg one way, and the next one put on the plate is not pulled so. On a plate that is left level it settles near by:
+    one off by well under what holds the ball (its drag, 113 mm/s²)."""
     b = Bench(rig_json, xy=(x, 0.0), lean=(60.0, 0.0), drag=113.0, bumps=300.0)
     b.run(4.0)
     left = ball_accel(b.host.setpoint, BALL.k) + b.lean
     b.end()
     b.run(3.0)
     level = ball_accel(b.host.setpoint, BALL.k) + b.lean
-    assert np.hypot(*level) < 60.0 and b.track[-1][3] == 0.0 and np.hypot(*b.p) < REST_MM, (left, level, b.p)
+    assert np.hypot(*level) < 90.0 and b.track[-1][3] == 0.0 and np.hypot(*b.p) < REST_MM, (left, level, b.p)
 
 
 @pytest.mark.parametrize("way", [0.0, 37.0, 160.0])

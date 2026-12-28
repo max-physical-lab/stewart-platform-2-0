@@ -78,7 +78,7 @@ KF = {  # KFSpec's numbers, written out (this module builds no filter); radius_m
     "uneven_mm": 2.5,
     "sight_mm": 0.2,
     "sight_way": 1.0,
-    "heavy_sd": 70.0,
+    "heavy_sd": 160.0,
     "heavy_walk": 3.0,
     "v0": 300.0,
     "level0": 240.0,

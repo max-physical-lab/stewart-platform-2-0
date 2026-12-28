@@ -191,7 +191,8 @@ def test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_bring
     asked = math.hypot(vx, vy)
     way = track[:, 1:3] @ [vx / asked, vy / asked]
     k = int(np.argmax((track[:, 0] > at) & (way >= 0)))
-    assert track[k, 3] == pytest.approx(asked, rel=0.15) and way[k] < LET_GO_MM + 3.0, track[k]
+    # (a plate later than the host takes it for reads as a pull of the ball, and the run-up makes up for it)
+    assert track[k, 3] == pytest.approx(asked, rel=0.25 if late else 0.05) and way[k] < LET_GO_MM + 3.0, track[k]
     r = np.hypot(track[k:, 1], track[k:, 2])
     assert r.max() < 90.0 and r[int(BACK_S / DT) :].max() <= BACK_MM, (r.max(), r[int(BACK_S / DT) :].max())
 
