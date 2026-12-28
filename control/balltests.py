@@ -129,6 +129,8 @@ LEVELS: dict[str, tuple[Goals | Pushes | Follow, ...]] = {
     ),
 }
 TESTS = tuple(f"{mode}{n}" for mode, levels in LEVELS.items() for n in range(1, len(levels) + 1))
+TESTABLE = TESTS + ("ID",)  # what `--test` takes: the levels, and the ball-id programme
+# (control/ballid.py TEST) - a programme, not a level: no ladder climbs it and no verdict passes it
 
 
 Rows = tuple[tuple[float, float, float], ...]
