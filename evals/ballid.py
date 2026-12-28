@@ -10,7 +10,8 @@ The programme is control/ballid.py (`programme`, its wake and why it is shaped s
 level to pass), and this module imports the same one home for the study. The host believes in a tennis
 ball throughout. `--hub` plays it once there the way the ball tests run on a hub
 (evals/balltests.py `on_hub`: the ball placed on a simulated hub, the legs looked at before and after on
-the real one), then reads the card from the run's own recording (bench/ballrun.py, the one tape reader)
+the real one), takes the run's recording from the hub, whichever Mac it runs on, and reads the card from
+it (bench/ballrun.py, the one tape reader)
 with only what a host knows: the sightings at their exposure times, the commanded poses, the path asked,
 and the radius the camera read. A run whose ball left the plate, whose camera lost too much of it, or
 whose leg is loose gives no card, and says why in one sentence.
@@ -30,9 +31,12 @@ import argparse
 import json
 import math
 import multiprocessing as mp
+import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 
@@ -237,10 +241,19 @@ def card_from_recording(name: str) -> str:
     return card_from_estimate(float(radius), e)
 
 
+def card_from_hub(hub: str, name: str) -> str:
+    """The card of the ID run `name` of `hub`, whichever Mac that runs on: its recording is fetched from it
+    (`runs tape`) and holds the rig and the calibration the run had."""
+    with tempfile.TemporaryDirectory(prefix="ballid.") as d:
+        file = Path(d) / f"{name}.tape.mcap"
+        words = ["--hub", hub, "runs", "tape", name, "--out", str(file)]
+        subprocess.run([sys.executable, "-m", "host.client", *words], check=True, stdout=sys.stderr)
+        return card_from_recording(str(file))
+
+
 def hub_card(hub: str, record: str | None) -> str:
     """Play the programme once on `hub` (sim, real or a URL) through `host.client mode balance --test ID`
-    (evals/balltests.py `on_hub`, the way the ball tests run there), and read its card off the recording
-    it makes. A loose leg on the real hub (looked at before and after) gives no card."""
+    (evals/balltests.py `on_hub`, the way the ball tests run there), and read its card. A loose leg on the real hub (looked at before and after) gives no card."""
     from evals.balltests import on_hub
 
     runs = on_hub(hub, hub != "real", record or time.strftime("ballid-%m%d-%H%M"), "")
@@ -249,7 +262,7 @@ def hub_card(hub: str, record: str | None) -> str:
         return "No card: a leg is loose, so the run cannot be trusted."
     if (name := verdict.get("run")) is None:
         return "No card: the run was not made."
-    return card_from_recording(name)
+    return card_from_hub(hub, name)
 
 
 def _seeds(text: str) -> range:

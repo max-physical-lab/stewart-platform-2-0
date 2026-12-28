@@ -1,17 +1,19 @@
 """The ball-id programme on the emulated hub (`mode balance --test ID`): the host plays it, and the card
-read from its recording (evals/ballid.py `card_from_recording`, the way `--hub` reads it) tells two balls
+read from its recording (evals/ballid.py `card_from_hub`, the way `--hub` reads it) tells two balls
 of clearly different k apart, and a heavy-sided ball's offset. ID is no level: the hub's verdict on the
 path is not the card's gate, so a `Fail` from the trial (its marks missed) still gives the recording."""
 
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
+from bench import inputs
 from control import ballid
-from evals.ballid import card_from_recording
+from evals.ballid import card_from_hub
 from host import client as hc
 from host.client.envelope import Fail
 from host.client.trials import run_trial
@@ -80,14 +82,17 @@ def read(said: str) -> tuple[float, float]:
     ],
     ids=["solid", "thin shell", "2 mm heavy side"],
 )
-def test_the_card_off_the_emulated_hub_tells_what_the_ball_is(ball, k_in, heavy_in):
+def test_the_card_off_the_emulated_hub_tells_what_the_ball_is(monkeypatch, ball, k_in, heavy_in):
+    """Read on a Mac that is not the hub's: no recording of that name is found on it."""
+    monkeypatch.setattr(inputs, "tape_file", lambda name: Path("/not-this-mac") / name)
+
     async def go():
         async with emu_server(booted=True, camera="emu", ball=ball) as (c, hub, live):
-            return await played_id(c, live)
+            out = await played_id(c, live)
+            return out, await off_loop(card_from_hub, client_url(c), "bid")
 
-    out = run(go(), 500)
+    out, said = run(go(), 500)
     assert out["trial"]["test"]["test"] == "ID", out["trial"]
-    said = card_from_recording("bid")
     k, heavy = read(said)
     assert k_in[0] < k < k_in[1], said
     assert heavy_in is None or heavy_in[0] < heavy < heavy_in[1], said
