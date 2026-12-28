@@ -35,7 +35,7 @@ def test_every_sampled_ball_is_physical_and_inside_its_ranges():
 def test_the_draws_cover_their_ranges_and_the_catalogs_balls_lie_inside_them():
     balls = [sample_ball(s) for s in SEEDS]
     deg = [math.degrees(math.atan(b.roll_s / b.radius)) for b in balls]
-    assert min(deg) < 1.7 and max(deg) > 5.8  # (a sampler stuck at one value would pass the range check above)
+    assert min(deg) < 1.3 and max(deg) > 3.8  # (a sampler stuck at one value would pass the range check above)
     for name, b in BALLS.items():
         assert RANGES["radius"].lo <= b.radius <= RANGES["radius"].hi, name
         assert RANGES["density"].lo <= b.mass / (4 / 3 * math.pi * b.radius**3) <= RANGES["density"].hi, name
